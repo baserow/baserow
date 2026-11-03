@@ -1888,5 +1888,34 @@
     },
     "managementPages": {
         "you": "Tú"
+    },
+    "untrustedContentReviewModal": {
+        "confirmation": "Esta lista es una instantánea de la importación y puede haber cambiado. Marcar como confiable, activa todo el contenido personalizado actual. Publica de nuevo para habilitarlo en la versión publicada.",
+        "description": "El contenido importado está bloqueado para proteger tus datos y a los visitantes. Solo habilítalo si confías en su origen y has revisado lo que hace.",
+        "riskCode": "Ejecuta código que puede leer, cambiar o enviar datos a servicios externos usando el acceso configurado del flujo de trabajo.",
+        "empty": "No se registró ningún contenido activo en la importación. Revisa el contenido actual en el editor antes de marcarlo como confiable.",
+        "riskStyles": "Cambia la apariencia de la página y puede ocultar o camuflar contenido. Las hojas de estilo externas también contactan con un servidor de terceros.",
+        "riskScript": "Ejecuta JavaScript en los navegadores de los visitantes, el cual puede acceder a los datos de la página o enviar información a servicios externos.",
+        "riskIframe": "Incrusta otra página o HTML que puede mostrar contenido engañoso o recopilar información introducida por los visitantes.",
+        "riskUnknown": "Podría ejecutar código o cargar recursos externos. Revisa su configuración antes de habilitarlo.",
+        "errorMessage": "El contenido sigue bloqueado. Verifica tus permisos e inténtalo de nuevo.",
+        "typeIframe": "IFrame",
+        "publishBlocked": "Revisa y confía en el contenido importado antes de publicar.",
+        "errorTitle": "No se pudo confiar en el contenido",
+        "contents": "Contenido encontrado durante la importación",
+        "typeCss": "CSS personalizado",
+        "typeJs": "JavaScript personalizado",
+        "typeScript": "Script externo",
+        "typeStylesheet": "Hoja de estilo externa",
+        "typeUnknown": "Contenido activo",
+        "typeCodeNode": "Nodo de código",
+        "page": "Página: {name}",
+        "trust": "Confiar en el contenido",
+        "title": "Revisar el contenido importado",
+        "typeCodeAction": "Acción de código"
+    },
+    "applicationUntrustedContentAlert": {
+        "review": "Revisar y confiar",
+        "title": "Contenido no confiable bloqueado"
     }
 }
