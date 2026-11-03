@@ -127,7 +127,9 @@
         "title": "Zaproszenie",
         "message": "Zostałeś zaproszony przez {by} do obszaru roboczego {workspace}.",
         "reject": "Odrzuć",
-        "accept": "Przyjmij"
+        "accept": "Przyjmij",
+        "emailNotVerified": "Aby przyjąć to zaproszenie, najpierw zweryfikuj swój adres e-mail lub otwórz link we wiadomości z zaproszeniem.",
+        "sendVerificationEmail": "Wyślij e-mail weryfikujący"
     },
     "workspaceMemberModal": {
         "membersModalTitle": "Członkowie {group}",
@@ -521,7 +523,11 @@
     },
     "InstallTemplateJobType": {
         "installedTitle": "Szablon został zainstalowany",
-        "installing": "Instalowanie"
+        "installing": "Instalowanie",
+        "installingTitle": "Instalacja {name}",
+        "installedMessage": "Pomyślnie zainstalowano {name}",
+        "failedTitle": "Nie udało się zainstalować {name}",
+        "dismiss": "Zignoruj"
     },
     "membersSettings": {
         "membersTable": {
@@ -543,7 +549,8 @@
             },
             "emptyTitle": "Nie ma jeszcze żadnych członków",
             "emptyDescription": "Zaproś do współpracy w obszarze roboczym. Każdej zaproszonej osobie przypisz jakąś rolę. Pozwoli to określić, co dana osoba będzie mogła edytować lub przeglądać.",
-            "search": "Wyszukiwanie członków"
+            "search": "Wyszukiwanie członków",
+            "pendingInvitations": "Zaproszenia oczekujące ({count})"
         },
         "invitesTable": {
             "title": "Liczba zaproszeń oczekujących na potwierdzenie w obszarze {workspaceName}: {invitesAmount}",
@@ -1707,7 +1714,11 @@
         "areaDatabase": "Bazy danych",
         "databaseRead": "Odczyt tabel i wierszy",
         "databaseEdit": "Tworzenie i modyfikacja",
-        "databaseDelete": "Usuwanie"
+        "databaseDelete": "Usuwanie",
+        "areaAutomation": "Automatyzacje",
+        "automationRead": "Odczyt procesów i węzłów",
+        "automationEdit": "Tworzenie i zmiany",
+        "automationDelete": "Usuwanie"
     },
     "createUserTemplateJobType": {
         "name": "Tworzenie szablonów"
@@ -1721,7 +1732,8 @@
         "linkEmptyDescription": "Możesz utworzyć wiele linków z różnymi rolami.",
         "pendingTitle": "Wysłane zaproszenia",
         "pendingEmptyTitle": "Brak wysłanych zaproszeń.",
-        "pendingEmptyDescription": "Zaproszenia będą tutaj widoczne, dopóki nie zostaną zaakceptowane."
+        "pendingEmptyDescription": "Zaproszenia będą tutaj widoczne, dopóki nie zostaną zaakceptowane.",
+        "backTo": "Powrót do {level}: {title}"
     },
     "inviteInput": {
         "batchLimitExceeded": "Możesz jednorazowo wysłać zaproszenia na maksymalnie {limit} adresy/ów.",
@@ -1734,7 +1746,9 @@
         "alreadyInvited": "Zaproszenie zostało już wysłane.\nZamiast wysyłać ponownie, możesz zmodyfikować rolę na stronie zaproszenia.",
         "alreadyMember": "Jest już członkiem tego obszaru roboczego",
         "roleNotForEmails": "Nowy użytkownik nie może być zaproszony jako {role}",
-        "noResults": "Aby wysłać zaproszenie, wpisz pełny adres e-mail."
+        "noResults": "Aby wysłać zaproszenie, wpisz pełny adres e-mail.",
+        "invitedHint": "Zaproszony",
+        "memberHint": "Członek"
     },
     "templateEmptyState": {
         "noResultsTitle": "Brak szablonów",
@@ -1744,14 +1758,19 @@
         "use": "Użyj tego szablonu",
         "selectWorkspace": "Wybierz obszar roboczy",
         "more": "Więcej",
-        "copyLink": "Skopiuj link do współdzielenia"
+        "copyLink": "Skopiuj link do współdzielenia",
+        "workspaceNoPermission": "Nie masz uprawnień, aby dodać aplikacje w tym obszarze roboczym.",
+        "noWorkspace": "Szablony sa instalowane w ramach obszarów roboczych. Zacznij od utworzenia obszaru, następnie zainstaluj w nim szablon.",
+        "noWorkspaceAskInvite": "Nie należysz do żadnego obszaru roboczego. Szablony instalowane są w obszarach roboczych, wobec czego najpierw musisz zostać zaproszony do jakiegoś obszaru przez administratora.",
+        "createWorkspace": "Utwórz obszar roboczy"
     },
     "templateDetails": {
         "back": "Powrót do Szablonów",
         "contents": "Co zawiera",
         "actions": "Operacje",
         "editDetails": "Edytuj szczegóły",
-        "updateContent": "Zmodyfikuj zawartość szablonu"
+        "updateContent": "Zmodyfikuj zawartość szablonu",
+        "delete": "Usuń"
     },
     "templateModal": {
         "officialTemplates": "Oficjalne szablony",
@@ -1800,7 +1819,8 @@
         "noticePersonalViews": "Własne widoki.",
         "noticeReferences": "Połączenia z bazami danych które nie są uwzgędnione. Należy ponownie skonfigurować źródła danych, filtry i triggery, które z nich korzystają.",
         "noticeRest": "Pozostałe treści zostaną udostępnione bez zmian.",
-        "selectedApplications": "Wybano 0 aplikacji | Wybrano 1 aplikację | Liczba wybranych aplikacji: {count}"
+        "selectedApplications": "Wybano 0 aplikacji | Wybrano 1 aplikację | Liczba wybranych aplikacji: {count}",
+        "noticePasswords": "Wartości pól haseł w Twoich tabelach, w tym hasła użytkowników Twojej aplikacji."
     },
     "templateIconSelectContext": {
         "search": "Wyszukiwanie ikon",
@@ -1828,7 +1848,10 @@
         "retry": "Spróbuj ponownie",
         "actions": "Operacje",
         "editDetails": "Edytuj szczegóły",
-        "updateContent": "Zmodyfikuj zawartość szablonu"
+        "updateContent": "Zmodyfikuj zawartość szablonu",
+        "used": "Użyty",
+        "usedTimes": "{count} raz | {count} razy",
+        "delete": "Usuń"
     },
     "crudTable": {
         "empty": "Jeszcze nie ma żadnych pozycji",
@@ -1840,5 +1863,39 @@
     },
     "managementPages": {
         "you": "Ty"
+    },
+    "untrustedContentReviewModal": {
+        "title": "Sprawdź co zostało zaimportowane",
+        "publishBlocked": "Zanim opublikujesz, sprawdź i potwierdź to, co zostało zaimportowane.",
+        "description": "Import został zablokowany w celu ochrony Twoich danych i odwiedzających. Włącz opcję wyłącznie, jeżeli sprawdziłeś źródło importu i to, co zawiera.",
+        "contents": "Treści znajdujące się w imporcie",
+        "riskIframe": "Zawiera stronę lub kod HTML, które mogą wyświetlać mylące treści lub zbierać dane wprowadzane przez odwiedzających.",
+        "riskCode": "Uruchamia kod, który może odczytywać, modyfikować lub wysyłać dane, korzystając z dostępu skonfigurowanego dla tego procesu.",
+        "riskScript": "Uruchamia kod JavaScript w przeglądarkach odwiedzających, który może uzyskiwać dostęp do danych lub wysyłać informacje na zewnątrz.",
+        "riskStyles": "Zmienia wygląd strony oraz może ukryć lub podmienić jej zawartość. Ponadto zewnętrzne arkusze stylów łączą się z serwerami osób trzecich.",
+        "riskUnknown": "Może uruchomić kod i ładować zasoby zewnętrzne. Zanim włączysz tę funkcję, sprawdź jej konfigurację.",
+        "confirmation": "Ta lista zawiera migawkę z importu, która mogła ulec zmianie. Potwierdzenie importu spowoduje włączenie wszystkich zawartych w nim treści niestandardowych. Opublikuj ponownie, aby je włączyć w opublikowanej wersji.",
+        "trust": "Potwierdź zawartość",
+        "empty": "W imporcie nie ma żadnych aktywnych treści. Zanim je potwierdzisz, sprawdź zawartość importu w edytorze.",
+        "page": "Strona: {name}",
+        "typeIframe": "Ramka iframe",
+        "typeCodeAction": "Uruchomienie kodu",
+        "typeCodeNode": "Węzeł kodu",
+        "typeCss": "Własny kod CSS",
+        "typeJs": "Własny kod JavaScript",
+        "typeScript": "Zewnętrzny skrypt",
+        "typeStylesheet": "Zewnętrzny arkusz stylów",
+        "typeUnknown": "Treści aktywne",
+        "errorTitle": "Treści nie zostały potwierdzone",
+        "errorMessage": "Treści nadal są zablokowane. Sprawdź swoje uprawnienia i spróbuj ponownie."
+    },
+    "applicationUntrustedContentAlert": {
+        "title": "Zablokowano niepotwierdzone treści",
+        "review": "Sprawdź i potwierdź"
+    },
+    "deleteUserTemplateModal": {
+        "title": "Czy na pewno chcesz usunąć \"{name}\"?",
+        "description": "Ten szablon zostanie usunięty i dotyczy to wszystkich użytkowników tej instancji. Nie ma to jednak wpływu na kopie, które użytkownicy zainstalowali już w swoich obszarach roboczych.",
+        "delete": "Usuń szablon"
     }
 }
