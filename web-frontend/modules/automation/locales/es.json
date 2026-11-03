@@ -80,7 +80,8 @@
         "switchLabelDisabled": "Deshabilitado",
         "switchLabelPaused": "Pausado",
         "switchLabelLive": "En vivo",
-        "lastPublished": "Última publicación"
+        "lastPublished": "Última publicación",
+        "untrustedContentWarning": "Los nodos de código personalizado están bloqueados. Revisa el informe de importación antes de marcar como confiable el contenido de este flujo de trabajo."
     },
     "dataProviderType": {
         "currentIteration": "Iteración actual",
