@@ -99,7 +99,12 @@
         "cantSelectAutomationWorkflowDescription": "이 자동화에는 워크플로가 없어 선택할 수 없습니다. 사이드바를 사용해 워크플로를 생성하세요.",
         "agent": "에이전트",
         "agents": "에이전트",
-        "agentDesc": "워크스페이스에 에이전트를 만드세요."
+        "agentDesc": "워크스페이스에 에이전트를 만드세요.",
+        "viewDatabase": "데이터베이스 보기",
+        "viewBuilder": "애플리케이션 보기",
+        "viewDashboard": "대시보드 보기",
+        "viewAutomation": "자동화 보기",
+        "viewAgent": "에이전트 보기"
     },
     "settingType": {
         "account": "계정",
@@ -482,7 +487,15 @@
         "fieldDataConstraintTitle": "필드 데이터 제약 조건 위반",
         "fieldDataConstraintDescription": "기존 제약 조건 위반으로 인해 작업을 완료할 수 없습니다.",
         "userFileDoesNotExistTitle": "이미지가 존재하지 않습니다",
-        "userFileDoesNotExistDescription": "값이 더 이상 존재하지 않는 이미지를 참조합니다. 해당 참조를 제거하고 다시 시도하세요."
+        "userFileDoesNotExistDescription": "값이 더 이상 존재하지 않는 이미지를 참조합니다. 해당 참조를 제거하고 다시 시도하세요.",
+        "invitationEmailNotVerifiedTitle": "초대가 수락되지 않았습니다.",
+        "templateBlockedTitle": "템플릿이 차단되었습니다",
+        "invitationEmailNotVerifiedDescription": "초대 이메일의 링크를 열어 초대를 수락하거나, 먼저 이메일 주소를 인증하세요.",
+        "templateBlockedDescription": "템플릿이 차단되어 설치할 수 없습니다.",
+        "templateHasNoContentTitle": "템플릿에 내용이 없습니다",
+        "templateUpdatedDescription": "템플릿을 연 이후 내용이 변경되었습니다. 현재 최신 버전이 표시되어 있습니다. 다시 설치하세요.",
+        "templateUpdatedTitle": "이 템플릿이 업데이트되었습니다",
+        "templateHasNoContentDescription": "이 템플릿에는 내용이 없습니다."
     },
     "importerType": {
         "csv": "CSV 파일 가져오기",
