@@ -41,7 +41,10 @@
         "createdColumn": "Utworzono",
         "roleHelpText": "Można nadpisać rolami na poziomie baz danych i tabel.",
         "subjectsColumn": "Członkowie",
-        "roleColumn": "Domyślna rola"
+        "roleColumn": "Domyślna rola",
+        "emptyTitle": "Nie ma jeszcze żadnych zespołów",
+        "emptyDescription": "Pogrupowanie użytkowników i agentów w zespoły umożliwi Ci zbiorcze zarządzanie dostępem. Utwórz zespół obejmujący dział lub projekt, a następnie przypisz mu rolę.",
+        "search": "Wyszukaj zespoły"
     },
     "subjectSampleField": {
         "titleAttr": "{subjectCount} członków tego zespołu."
@@ -321,7 +324,8 @@
     },
     "membersRoleField": {
         "noAccessHelpText": "Ten użytkownik wymaga indywidualnie przyznanego dostępu do zasobów.",
-        "adminHelpText": "Administratorzy mogą ograniczać role innych administratorów."
+        "adminHelpText": "Administratorzy mogą ograniczać role innych administratorów.",
+        "adminFullAccessHelpText": "Administratorzy mają pełen dostęp w obrębie tego obszaru roboczego i ich rola w zakresie bazy danych, tabeli lub widoku nie może być ograniczona. Aby ograniczyć uprawnienia administratora, najpierw należy zmienić jego rolę w obrębie obszaru roboczego."
     },
     "membersPagePlugin": {
         "roleHelpText": "Może być zamieniony na role określone dla baz danych i tabel."
@@ -961,7 +965,8 @@
     },
     "subjectType": {
         "team": "Zespół",
-        "teams": "Zespoły"
+        "teams": "Zespoły",
+        "teamMembers": "{count} członków"
     },
     "fieldPermissionSubjectsSelector": {
         "accessNote": "Wybór nie oznacza przyznania dostępu do tabeli. W miejscu, gdzie znajduje się tabela, wybrany użytkownik, agent lub członek wybranego zespołu musi również mieć nadaną rolę Edytora, Konfiguratora lub Administratora.",
@@ -1003,5 +1008,66 @@
         "title": "Co chciałbyć przygotować",
         "placeholder": "Skonfiguruj narzędzie do zarządzania zasobami firmy",
         "build": "Zbuduj to"
+    },
+    "inviteModal": {
+        "memberRoute": "Zaproś członków"
+    },
+    "scopeInvitationTarget": {
+        "title": "Udostęp {name}",
+        "application": "Aplikacja",
+        "table": "Tabela",
+        "view": "Widok"
+    },
+    "shareScope": {
+        "pendingNoWorkspaceRole": "Brak roli w obszarze",
+        "searchPlaceholder": "Wyszukaj {subjects} lub wpisz e-mail",
+        "searchSubjectsPlaceholder": "Wyszukaj {subjects}",
+        "workspaceInvitationRequired": "Zapraszanie nowych użytkowników wymaga uprawnień na poziomie obszaru roboczego. Nadal możesz jednak przyznawać dostęp już istniejącym członkom obszaru.",
+        "add": "Dodaj",
+        "addAs": "Dodaj {count} jako {role}",
+        "inviteEmailDescription": "Otrzyma rolę {role} wyłącznie w zakresie {type} - bez roli w obszarze roboczym",
+        "alreadyInvited": "Zaproszenie do {type} zostało już wysłane.\nZamiast wysłać ponowne zaproszenie, na liście poniżej możesz zmienić zakres roli.",
+        "alreadyAssigned": "Już ma rolę w zakresie {type}.\nMożesz ją zmienić, korzystając z listy poniżej.",
+        "alreadyAdmin": "Administrator na poziomie {level}: ma już pełen dostęp do {type}.\nAby je ograniczyć, najpierw zmień poziom {level} ich roli.",
+        "roleHere": "[role} tutaj",
+        "adminHint": "Administrator",
+        "noResults": "Żadne {subjects} nie zostały dopasowane. Wpisz pełen adres e-mail, aby zaprosić kogoś nowego.",
+        "noSubjectResults": "Żadne {subjects} nie zostały dopasowane.",
+        "directAccess": "Dostęp bezpośredni na tym zakresie {type}",
+        "emptyTitle": "Nikomu jeszcze nie przypisano roli w tym zakresie {type}.",
+        "emptyDescription": "Wszyscy poniżej dziedziczą uprawnienia dostępu od wyższych poziomów.",
+        "invitePending": "Zaproszenie oczekujące",
+        "noWorkspaceRole": "Bez roli w obszarze roboczym - wyłącznie ten zakres {type}",
+        "inheritedAdminHelpText": "Administrator na poziomie {level}: zawsze ma pełen dostęp do tego zakresu {type}. Ustawiona tutaj rola nie ma na to wpływu. Aby ograniczyć, najpierw zmień poziom {level} roli.",
+        "scopeAdminHelpText": "Ma pełen dostęp do tego zakresu {type} oraz wszystkiego w jego obrębie. Role ustawione wewnątrz nie mają żadnego wpływu. Aby je ograniczyć, najpierw obniż zakres roli.",
+        "inheritedAccess": "Ma również dostęp",
+        "inherited": "(odziedziczony)",
+        "everyoneAt": "Wszyscy w {name}",
+        "roleCount": "{count} {role}",
+        "fromWorkspace": "Z obszaru roboczego",
+        "fromWorkspaceExplanation": "W obrębie tego obszaru roboczego żadne role nie zostaną zmienione, w tym do tego {type}.",
+        "manageWorkspaceRoles": "Zarządzanie rolami w obszarze roboczym",
+        "agentRoleCount": "{count} agent mający rolę {role} | {count} agentów mających rolę {role}",
+        "noInheritedAccess": "Nikt inny nie ma dostępu do tego {type}.",
+        "everyoneWithRoleOn": "Wszyscy z rolami w {name}",
+        "fromLevel": "Od poziomu {level}",
+        "fromLevelExplanation": "O ile nie przyznano innej roli, w ramach poziomu {level} żadne role nie zmieniają się, w tym do tego {type}.",
+        "manageLevelRoles": "Zarządzanie rolami na poziomie {level}",
+        "noAccessTitle": "Nie zezwalać na dostęp?",
+        "noAccessDescription": "{name} nie będzie już mieć dostępu do zakresu {zakresu} ani do niczego w jego obrębie, o ile nie zostanie im przyznana tam jakaś rola.",
+        "noAccessSelectionDescription": "Wybrany członek, zespół lub agent nie będzie już miał dostępu do tego {type} ani do niczego w jego obrębie, o ile nie zostanie mu tam przypisana jakaś rola. | Wybranych {count} członków, zespołów lub agentów nie będzie już miało dostępu do tego {type} ani do niczego w jego obrębie, o ile nie zostanie im tam przypisana jakaś rola.",
+        "noAccessConfirm": "Nie udzielić dostępu",
+        "error": {
+            "title": "Błąd pobrania danych",
+            "description": "W trakcie pobierania danych członków wystąpił błąd."
+        }
+    },
+    "subjectRoleAssignments": {
+        "location": "{type} w {path}",
+        "application": "Aplikacja",
+        "table": "Tabela",
+        "view": "Widok",
+        "remove": "Usuń rolę na {name}",
+        "showMore": "Wyświetl kolejną {count} rolę | Wyświetl kolejne {count} role/ról"
     }
 }
