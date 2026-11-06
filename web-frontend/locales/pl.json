@@ -362,7 +362,7 @@
         "automation_node": "węzeł automatyzacji",
         "builder_page": "strona konfiguratora",
         "builder_element": "element konfiguratora",
-        "agent": "agent",
+        "agent": "profil",
         "database_workflow_action": "operacja przycisku"
     },
     "webhook": {
@@ -491,11 +491,11 @@
         "invitationEmailNotVerifiedTitle": "Zaproszenie nie zostało zaakceptowane.",
         "invitationEmailNotVerifiedDescription": "Otwórz link w e-mailu z zaproszeniem, aby je zaakceptować. Alternatywnie, najpierw zweryfikuj adres e-mail.",
         "templateBlockedTitle": "Szablon jest zablokowany",
-        "templateBlockedDescription": "Ten szablon jest zablokowany i nie można go zainstalować.",
+        "templateBlockedDescription": "Ten szablon jest zablokowany i nie można go zainstalować ani pobrać.",
         "templateHasNoContentTitle": "Szablon bez zawartości",
         "templateHasNoContentDescription": "Ten szablon nie zawiera żadnych treści.",
         "templateUpdatedTitle": "Ten szablon został uaktualniony",
-        "templateUpdatedDescription": "Ten szablon został zmieniony od czasu, gdy go otworzyłeś. Najnowsza wersja jest teraz widoczna; zainstaluj szablon ponownie."
+        "templateUpdatedDescription": "Ten szablon został zmieniony od czasu, gdy go otworzyłeś. Spróbuj ponownie, korzystając z najnowszej wersji."
     },
     "importerType": {
         "csv": "Importuj plik CSV",
