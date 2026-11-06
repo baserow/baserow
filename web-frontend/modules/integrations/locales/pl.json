@@ -138,7 +138,10 @@
         "userMessage": "Tworząc to połączenie, upoważniasz aplikację do korzystania z Twojego konta w celu wprowadzania zmian w lokalnym obszarze roboczym Baserow.",
         "subject": "Uwierzytelnij jako",
         "currentUser": "Moje konto użytkownika",
-        "subjectMessage": "Operacje korzystają z uprawnień wybranych użytkowników lub agenta. Operacje wykonywane przez agenta będą wyróżnione w logu audytu."
+        "subjectMessage": "Operacje korzystają z uprawnień wybranych użytkowników lub profili. Operacje wykonywane przy pomocy profili zostaną wyróżnione w logu audytu.",
+        "currentUserDescription": "Uwaga: korzystanie z konta umożliwia użytkownikom posiadającym uprawnienia do edycji aplikacji pełny dostęp do tych samych danych, do których Ty masz dostęp.",
+        "identityRole": "Rola w obszarze roboczym: {role}",
+        "noIdentities": "Nie masz jeszcze żadnego profilu"
     },
     "localBaserowTableSelector": {
         "databaseFieldLabel": "Baza danych",
@@ -178,7 +181,8 @@
         "localBaserowNoUser": "Lokalna instalacja Baserow - nie skonfigurowano",
         "localBaserowSubjectSummary": "Lokalna instalacja Baserow - {type}: {name}",
         "errorTrashedAgent": "Agent posiadający autoryzację został usunięty",
-        "errorNoUser": "Ta integracja nie została zatwierdzona przez żadnego użytkownika ani agenta."
+        "errorNoUser": "Ta integracja nie została jeszcze zatwierdzona przez żadnego użytkownika ani przy użyciu żadnego profilu.",
+        "errorTrashedIdentity": "Profil z uprawnieniami został usunięty"
     },
     "localBaserowAggregateRowsForm": {
         "filterTabTitle": "Filtry",
