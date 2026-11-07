@@ -422,7 +422,8 @@
         "settingsVerifyImportSignatureDescription": "Aby upewnić się, że dane nie zostały sfałszowane, po włączeniu tej opcji sprawdzany jest podpis importowanych plików.",
         "settingsVerifyImportSignature": "Zweryfikuj podpis importu",
         "settingAllowReportingAbuseName": "Zezwól na zgłaszanie nadużyć",
-        "settingAllowReportingAbuseDescription": "Po włączeniu tej funkcji osoby odwiedzające publicznie udostępnione widoki i formularze mogą zgłaszać nadużycia. W takim przypadku wszyscy administratorzy otrzymają powiadomienia o zgłoszeniach."
+        "settingAllowReportingAbuseDescription": "Po włączeniu tej funkcji osoby odwiedzające publicznie udostępnione widoki i formularze mogą zgłaszać nadużycia. W takim przypadku wszyscy administratorzy otrzymają powiadomienia o zgłoszeniach.",
+        "settingAllowSignupsViaWorkspaceInvitationOrLinkDescription": "Nawet jeśli tworzenie nowych kont jest wyłączone, ta opcja pozwala na utworzenie konta użytkownikom zaproszonym bezpośrednio oraz wszystkim osobom, które otworzą link z zaproszeniem do obszaru roboczego."
     },
     "formSidebar": {
         "actions": {
@@ -1657,7 +1658,9 @@
         "anonymousUser": "Użytkownik anonimowy",
         "agent": "Agent",
         "agents": "Agenci",
-        "members": "Członkowie"
+        "members": "Członkowie",
+        "identity": "Profil",
+        "identities": "Profile"
     },
     "agents": {
         "saved": "Zmiany zostały zapisane",
@@ -1718,14 +1721,22 @@
         "areaAutomation": "Automatyzacje",
         "automationRead": "Odczyt procesów i węzłów",
         "automationEdit": "Tworzenie i zmiany",
-        "automationDelete": "Usuwanie"
+        "automationDelete": "Usuwanie",
+        "areaWorkspace": "Obszar roboczy",
+        "workspaceRead": "Wyszukaj obszar roboczy",
+        "areaDashboard": "Pulpity",
+        "dashboardRead": "Odczytaj pulpity i widżety",
+        "dashboardEdit": "Utwórz i modyfikuj",
+        "dashboardDelete": "Usuń",
+        "areaAuditLog": "Log audytu",
+        "auditLogRead": "Odczytaj log audytu"
     },
     "createUserTemplateJobType": {
         "name": "Tworzenie szablonów"
     },
     "inviteModal": {
         "emailRoute": "E-mail z zaproszeniem",
-        "linkRoute": "Utwórz link",
+        "linkRoute": "Linki z zaproszeniami",
         "emailTitle": "Zaproś członków e-mailem",
         "linkTitle": "Zaproś członków używając linku",
         "linkEmptyTitle": "Jeszcze nie utworzono linku z zaproszeniem",
@@ -1733,7 +1744,14 @@
         "pendingTitle": "Wysłane zaproszenia",
         "pendingEmptyTitle": "Brak wysłanych zaproszeń.",
         "pendingEmptyDescription": "Zaproszenia będą tutaj widoczne, dopóki nie zostaną zaakceptowane.",
-        "backTo": "Powrót do {level}: {title}"
+        "backTo": "Powrót do {level}: {title}",
+        "linkColumn": "Link",
+        "linkName": "Nazwa",
+        "linkNamePlaceholder": "Np. Dział Sprzedaży",
+        "linkAdd": "Dodaj link",
+        "linkInviteAs": "Zaproś jako",
+        "linkCopy": "Skopiuj link",
+        "linkDelete": "Usuń link"
     },
     "inviteInput": {
         "batchLimitExceeded": "Możesz jednorazowo wysłać zaproszenia na maksymalnie {limit} adresy/ów.",
@@ -1762,7 +1780,8 @@
         "workspaceNoPermission": "Nie masz uprawnień, aby dodać aplikacje w tym obszarze roboczym.",
         "noWorkspace": "Szablony sa instalowane w ramach obszarów roboczych. Zacznij od utworzenia obszaru, następnie zainstaluj w nim szablon.",
         "noWorkspaceAskInvite": "Nie należysz do żadnego obszaru roboczego. Szablony instalowane są w obszarach roboczych, wobec czego najpierw musisz zostać zaproszony do jakiegoś obszaru przez administratora.",
-        "createWorkspace": "Utwórz obszar roboczy"
+        "createWorkspace": "Utwórz obszar roboczy",
+        "download": "Pobranie"
     },
     "templateDetails": {
         "back": "Powrót do Szablonów",
@@ -1770,21 +1789,29 @@
         "actions": "Operacje",
         "editDetails": "Edytuj szczegóły",
         "updateContent": "Zmodyfikuj zawartość szablonu",
-        "delete": "Usuń"
+        "delete": "Usuń",
+        "you": "Ty",
+        "private": "Tylko ty masz dostęp do tego szablonu",
+        "makePublic": "Ustaw jako publiczny",
+        "makePrivate": "Ustaw jako prywatny"
     },
     "templateModal": {
         "officialTemplates": "Oficjalne szablony",
-        "yourTemplates": "Twoje szablony"
+        "yourTemplates": "Twoje szablony",
+        "publicTemplates": "Szablony wspólne",
+        "unavailableTitle": "Niedostępny szablon",
+        "unavailableDescription": "Ten szablon nie jest już wspólny. Na liście widać, które szablony są obecnie wspólne."
     },
     "createUserTemplateModal": {
         "detailsTitle": "Nowe szablony",
-        "detailsDescription": "Zapisz co zrobiłeś, jako szablon do ponownego wykorzystania.",
+        "detailsDescription": "Skopiuj i opublikuj to, co zrobiłeś, aby inni użytkownicy tej instancji mogli z tego korzystać.",
         "continue": "Kontynuuj",
         "contentTitle": "Wybierz zawartość szablonu",
         "contentDescription": "Wybierz obszar roboczy, a następnie elementy, które będzie zawierał szablon.",
         "create": "Utwórz szablon",
         "cannotBeCancelled": "Nie można anulować, ponieważ szablon został już utworzony.",
-        "failedAfterCreated": "Szablon został utworzony, ale po utworzeniu wystąpił błąd."
+        "failedAfterCreated": "Szablon został utworzony, ale po utworzeniu wystąpił błąd.",
+        "failedPublicAfterCreated": "Szablon został utworzony, ale nie można go było upublicznić, więc nadal jest prywatny. Możesz go ustawić jako publiczny w \"Twoich szablonach\"."
     },
     "updateUserTemplateModal": {
         "detailsTitle": "Edytuj szablon",
@@ -1796,7 +1823,8 @@
         "updated": "Szablon został zaktualizowany",
         "failedAfterUpdated": "Szablon został zaktualizowany, ale po aktualizacji wystąpił błąd.",
         "cannotBeCancelled": "Nie można anulować, ponieważ szablon został już zaktualizowany.",
-        "invalidKeptDetails": "Ta ikona lub kategoria szablonu nie może już być użyta. Aby je zmodyfikować, użyj opcji \"Edytuj szczegóły”, a następnie zaktualizuj zawartość."
+        "invalidKeptDetails": "Ta ikona lub kategoria szablonu nie może już być użyta. Aby je zmodyfikować, użyj opcji \"Edytuj szczegóły”, a następnie zaktualizuj zawartość.",
+        "failedPublicAfterUpdated": "Szablon został zmodyfikowany, ale nie można go było upublicznić, więc nadal jest prywatny. Możesz go ustawić jako publiczny w \"Twoich szablonach\"."
     },
     "userTemplateDetailsForm": {
         "name": "Nazwa",
@@ -1834,8 +1862,8 @@
         "name": "Nazwa",
         "visibility": "Widoczność",
         "lastUpdated": "Ostatnia aktualizacja",
-        "emptyTitle": "Nie ma jeszcze żadnych szablonów",
-        "emptyDescription": "Zapisz to, co zrobiłeś jako szablon, który będziesz mógł zobaczyć w podglądzie oraz udostępnić.",
+        "emptyTitle": "Nie udostępniłeś/aś jeszcze żadnych szablonów",
+        "emptyDescription": "Zapisz to, co zrobiłeś/aś, jako szablon, który wszyscy w tej instancji będą mogli zainstalować przy pomocy jednego kliknięcia.",
         "noWorkspace": "Szablon tworzony jest na podstawie obszaru roboczego. Musisz najpierw utworzyć nowy obszar lub dołączyć do istniejącego.",
         "noContent": "Szablon jest tworzony na podstawie zawartości obszaru roboczego. Musisz najpierw dodać bazę danych, aplikację lub automatyzację.",
         "statePrivate": "Prywatny",
@@ -1851,7 +1879,10 @@
         "updateContent": "Zmodyfikuj zawartość szablonu",
         "used": "Użyty",
         "usedTimes": "{count} raz | {count} razy",
-        "delete": "Usuń"
+        "delete": "Usuń",
+        "download": "Pobranie",
+        "makePublic": "Ustaw jako publiczny",
+        "makePrivate": "Ustaw jako prywatny"
     },
     "crudTable": {
         "empty": "Jeszcze nie ma żadnych pozycji",
@@ -1897,5 +1928,85 @@
         "title": "Czy na pewno chcesz usunąć \"{name}\"?",
         "description": "Ten szablon zostanie usunięty i dotyczy to wszystkich użytkowników tej instancji. Nie ma to jednak wpływu na kopie, które użytkownicy zainstalowali już w swoich obszarach roboczych.",
         "delete": "Usuń szablon"
+    },
+    "downloadTemplateToast": {
+        "preparingTitle": "Trwa przygotowywanie pobrania…",
+        "preparingMessage": "Eksport \"{name}\" jako pliku obszaru roboczego",
+        "readyTitle": "Plik gotowy do pobrania",
+        "readyMessage": "Plik \"{name}\" jest gotowy do pobrania",
+        "failedTitle": "Pobranie nie powiodło się",
+        "download": "Pobranie",
+        "dismiss": "Zignoruj"
+    },
+    "invitationLinkMessage": "Masz zaproszenie do obszaru roboczego {workspace}.",
+    "invitationLinkJoin": {
+        "title": "Dołącz do obszaru {workspace}",
+        "joinAs": "Dołączysz jako {email}. Twoja nazwa użytkownika oraz adres e-mail będą widoczne w obszarze roboczym.",
+        "join": "Dołącz do obszaru",
+        "upgradeTitle": "Zmień swoją rolę w obszarze {workspace}",
+        "upgradeRole": "Już należysz do tego obszaru roboczego. Twoja rola zostanie zmieniona z {from} na {to}.",
+        "upgrade": "Zmiana roli",
+        "scopeIn": "{name} w {workspace}",
+        "upgradeScopeTitle": "Zmiana roli użytkownika {name}",
+        "upgradeScopeRole": "Należysz już do obszaru {workspace}. Twoja rola przypisana do {name} zmieni się z {from} na {to}.",
+        "failed": "Dołączenie do obszaru roboczego nie powiodło się",
+        "failedMessage": "Wystąpił błąd podczas dołączania do obszaru roboczego. Spróbuj ponownie.",
+        "invalidLinkMessage": "Link z zaproszeniem stracił ważność. Poproś, aby osoba, która ci go wysłała, wygenerowała nowy."
+    },
+    "invitationLinkDeleteModal": {
+        "title": "Usuń link",
+        "deleteWarning": "Czy na pewno chcesz usunąć ten link z zaproszeniem do {workspaceName}? Po usunięciu tego linku nie będzie już można go użyć, aby dołączyć do tego obszaru roboczego i osoby, którym go udostępniłeś, nie będą mogły z niego skorzystać. Osoby, które wcześniej dołączyły za jego pośrednictwem, zachowają dostęp.",
+        "delete": "Usuń link"
+    },
+    "invitationLinkAdminConfirmModal": {
+        "title": "Zaprosić jako administratora za pomocą linku?",
+        "message": "Przy pomocy tego linku można dołączyć do obszaru roboczego jako administrator. Administratorzy mogą zarządzać wszystkim w tym obszarze, w tym jego członkami i linkami z zaproszeniami. Sprawdź, komu udostępniasz link.",
+        "confirm": "Zaproś jako administrator"
+    },
+    "userTemplateVisibilityForm": {
+        "visibility": "Widoczność",
+        "private": "Prywatny",
+        "privateDescription": "Niewidoczny w przeglądarce szablonów. Tylko Ty możesz go zobaczyć i zainstalować.",
+        "public": "Publiczny",
+        "publicDescription": "W tej instancji szablony nie są sprawdzane i są widoczne natychmiast po opublikowaniu.",
+        "consent": "Widoczny na liście szablonów w tej instancji. Zgadzasz się również, aby Twoja nazwa użytkownika, tj. {author}, była wyświetlana jako autora szablonu."
+    },
+    "makeTemplatePublicModal": {
+        "title": "Ustaw szablon \"{name}\" jako publiczny?",
+        "description": "Szablon \"{name}\" zostanie opublikowany na liście szablonów w tej instancji, a Twoja nazwa użytkownika, tj. {author}, będzie widoczna jako autora. Szablon można będzie ponownie ustawić jako prywatny.",
+        "makePublic": "Ustaw jako publiczny"
+    },
+    "publicTemplateList": {
+        "title": "Szablony udostępnione",
+        "you": "Ty",
+        "updated": "Zmieniono {ago}",
+        "emptyTitle": "Nie ma jeszcze żadnych udostępnionych szablonów",
+        "emptyCategoryTitle": "W tej kategorii nie ma jeszcze żadnych udostępnionych szablonów",
+        "emptyDescription": "Tutaj pokazują się szablony, które w tej instancji zostały ustawione jako publiczne.",
+        "errorTitle": "Nie można było załadować szablonów udostępnionych",
+        "errorDescription": "Podczas ładowania szablonów udostępnionych wystąpił błąd.",
+        "retry": "Spróbuj ponownie"
+    },
+    "identities": {
+        "saved": "Zmiany zostały zapisane",
+        "tabTitle": "Profile",
+        "title": "Liczba profili w obszarze {workspace}: {count}",
+        "create": "Utwórz profil",
+        "createTitle": "Utwórz profil",
+        "updateTitle": "Edytuj profil",
+        "save": "Zapisz zmiany",
+        "edit": "Edytuj profil",
+        "delete": "Usuń profil",
+        "general": "Ogólne",
+        "mcpServerPlaceholder": "Tutaj będą dostępne ustawienia serwera MCP.",
+        "name": "Nazwa",
+        "invalidNameTitle": "Niedozwolona nazwa profilu",
+        "lastActive": "Ostatnia aktywność",
+        "workspaceRole": "Rola w obszarze roboczym",
+        "search": "Wyszukiwanie profili",
+        "emptyTitle": "Nie ma jeszcze profili",
+        "emptyDescription": "Utwórz profil, aby podłączyć swój obszar roboczy do narzędzi AI. Aby skonfigurować opcje dostępu, wybierz rolę oraz zespoły.",
+        "new": "Nowy",
+        "roleHelpText": "Zacznij od braku dostępu, następnie, w zależności od potrzeb, udziel dostępu do konkretnej bazy danych, tabel oraz widoków."
     }
 }
