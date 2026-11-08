@@ -2007,6 +2007,6 @@
         "emptyTitle": "Nie ma jeszcze profili",
         "emptyDescription": "Utwórz profil, aby podłączyć swój obszar roboczy do narzędzi AI. Aby skonfigurować opcje dostępu, wybierz rolę oraz zespoły.",
         "new": "Nowy",
-        "roleHelpText": "Zacznij od braku dostępu, następnie, w zależności od potrzeb, udziel dostępu do konkretnej bazy danych, tabel oraz widoków."
+        "roleHelpText": "Zacznij od ustawienia braku dostępu, następnie, w zależności od potrzeb, udziel dostępu do konkretnej bazy danych, tabel oraz widoków."
     }
 }
