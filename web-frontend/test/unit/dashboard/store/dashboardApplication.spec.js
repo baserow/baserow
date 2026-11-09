@@ -40,6 +40,7 @@ vi.mock('@baserow/modules/core/utils/auth', async (importOriginal) => ({
 }))
 
 const providerRegistry = {
+  get: () => ({ prepareResult: async () => {} }),
   getAll: () => [new WidgetDataProviderType({ app: {} })],
 }
 
@@ -240,6 +241,7 @@ describe('Dashboard application store', () => {
       }
       return actions.dispatchDataSource.call(
         {
+          $registry: resultRegistry,
           $client: {},
           $registry: providerRegistry,
           $config: {
@@ -554,6 +556,27 @@ describe('Dashboard application store', () => {
       expect(dashboardState.data[1]).toEqual({ ...newData, _loaded: true })
     }
   )
+  test('waits for result formatting dependencies before publishing dashboard data', async () => {
+    const dashboardState = createDashboardState()
+    dashboardState.dataSources = [
+      { id: 1, type: 'local_baserow_aggregate_rows' },
+    ]
+    const prepared = deferred()
+    const prepareResult = vi.fn(() => prepared.promise)
+    DataSourceService.mockReturnValue({
+      dispatch: vi.fn().mockResolvedValue({ data: { result: '30' } }),
+    })
+    const dispatch = actions.dispatchDataSource.call(
+      { $client: {}, $registry: { get: () => ({ prepareResult }) } },
+      { state: dashboardState, commit: applyCommit(dashboardState) },
+      1
+    )
+    await vi.waitFor(() => expect(prepareResult).toHaveBeenCalledOnce())
+    expect(dashboardState.data[1]).toEqual({})
+    prepared.resolve()
+    await dispatch
+    expect(dashboardState.data[1]).toEqual({ result: '30' })
+  })
 
   test('ignores an obsolete dispatch response for the same data source', async () => {
     const dashboardState = createDashboardState()
