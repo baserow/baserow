@@ -233,7 +233,7 @@
         "name": "Duplicar página"
     },
     "defaultStyleForm": {
-        "widthLabel": "Anchura",
+        "widthLabel": "Ancho",
         "boxTop": "Arriba",
         "backgroundLabel": "Fondo",
         "backgroundColor": "Color de fondo",
@@ -311,9 +311,9 @@
         "passwordTypeWarning": "Las contraseñas son datos sensibles. Tenga cuidado con la forma en que maneja y almacena las contraseñas en su aplicación."
     },
     "widthSelector": {
-        "widthFull": "Anchura completa",
+        "widthFull": "Ancho total",
         "widthAuto": "Auto",
-        "width": "Anchura"
+        "width": "Ancho"
     },
     "domainCard": {
         "detailLabel": "Mostrar detalles",
@@ -350,7 +350,7 @@
         "medium": "Medio",
         "normal": "Normal",
         "fullBleed": "Sangrado total",
-        "fullWidth": "Anchura total"
+        "fullWidth": "Ancho total"
     },
     "userSourceSettings": {
         "titleOverview": "Fuentes del usuario",
@@ -652,7 +652,7 @@
         "urlHelp": "Nota: asegúrate de que controlas o confías en la URL introducida.",
         "embedLabel": "Incrustar",
         "embedPlaceholder": "Contenido HTML en bruto para incrustar",
-        "heightLabel": "Altura (en px)",
+        "heightLabel": "Altura (px)",
         "heightPlaceholder": "Altura en píxeles",
         "missingValue": "Falta la fuente iFrame...",
         "emptyValue": "Fuente iFrame vacía...",
@@ -840,7 +840,7 @@
         "hoverState": "Estado de la imagen flotante",
         "textAlignment": "Alineación del texto",
         "alignment": "Alineación",
-        "width": "Anchura",
+        "width": "Ancho",
         "padding": "Margen interno",
         "textColor": "Color del texto",
         "size": "Tamaño de letra",
@@ -865,16 +865,16 @@
     },
     "imageThemeConfigBlock": {
         "alignment": "Alineación",
-        "maxWidthLabel": "Anchura máxima",
+        "maxWidthLabel": "Ancho máximo",
         "maxHeightLabel": "Altura máxima",
         "maxHeightPlaceholder": "Introduce una altura máxima",
-        "maxWidthPlaceholder": "Introduce una anchura máxima",
+        "maxWidthPlaceholder": "Introduce un ancho máximo",
         "imageConstraintsLabel": "Restricciones",
-        "imageConstraintFullWidth": "Extender a la anchura máxima",
+        "imageConstraintFullWidth": "Extender al ancho máximo",
         "imageConstraintCover": "Portada",
         "imageConstraintContain": "Contener",
-        "imageConstraintContainDisabled": "No disponible con altura máxima.",
-        "imageConstraintCoverDisabled": "No disponible con altura máxima vacía.",
+        "imageConstraintContainDisabled": "No disponible con una altura máxima.",
+        "imageConstraintCoverDisabled": "No disponible con la altura máxima vacía.",
         "imageBorderRadiusLabel": "Radio de borde",
         "imageBorderRadiusPlaceholder": "Introduce el radio de borde de la imagen."
     },
