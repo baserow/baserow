@@ -368,7 +368,7 @@
         "builder_page": "página del constructor",
         "builder_element": "elemento del constructor",
         "database_workflow_action": "acción del botón",
-        "agent": "agente"
+        "agent": "identidad"
     },
     "webhook": {
         "request": "Requerimiento",
@@ -494,8 +494,8 @@
         "userFileDoesNotExistDescription": "El valor hace referencia a una imagen que ya no existe. Elimínala e inténtalo de nuevo.",
         "userFileDoesNotExistTitle": "La imagen no existe",
         "invitationEmailNotVerifiedDescription": "Abre el enlace del correo de invitación para aceptarla, o verifica primero tu dirección de correo electrónico.",
-        "templateUpdatedDescription": "La plantilla cambió desde que la abriste. Ahora se muestra la última versión; instálala de nuevo.",
-        "templateBlockedDescription": "La plantilla está bloqueada y no se puede instalar.",
+        "templateUpdatedDescription": "La plantilla cambió desde que la abriste. Inténtalo de nuevo con su última versión.",
+        "templateBlockedDescription": "La plantilla está bloqueada y no se puede instalar ni descargar.",
         "templateHasNoContentDescription": "La plantilla no tiene contenido.",
         "templateUpdatedTitle": "Esta plantilla fue actualizada",
         "templateHasNoContentTitle": "Plantilla no tiene contenido",
