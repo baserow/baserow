@@ -164,9 +164,12 @@
     "localBaserowForm": {
         "user": "Usuario",
         "userMessage": "Al crear esta conexión, estás autorizando a la aplicación a usar tu cuenta para realizar cambios en tu espacio de trabajo local de Baserow.",
-        "subjectMessage": "Las acciones usan los permisos del usuario o agente seleccionado. Las acciones del agente se identifican como tales en el registro de auditoría.",
+        "subjectMessage": "Las acciones usan los permisos del usuario o identidad seleccionados. Las acciones de identidad se identifican como tales en el registro de auditoría.",
         "currentUser": "Mi cuenta de usuario",
-        "subject": "Autenticar como"
+        "subject": "Autenticar como",
+        "currentUserDescription": "Advertencia: usar tu cuenta da a todos los que tienen permisos de edición en la aplicación acceso completo a los datos a los que tú tienes acceso.",
+        "noIdentities": "Todavía no tienes ninguna identidad",
+        "identityRole": "Rol en el espacio de trabajo: {role}"
     },
     "localBaserowIntegrationType": {
         "localBaserowNoUser": "Baserow local - No configurado",
@@ -174,7 +177,8 @@
         "localBaserowWarning": "Al autorizar tu cuenta, cualquier persona con permisos de edición en la aplicación tendrá acceso total a los datos a los que tú tienes acceso. Puedes crear un segundo usuario, asignarle los permisos adecuados y utilizar ese usuario.",
         "errorTrashedAgent": "El agente autorizado ha sido eliminado a la papelera",
         "localBaserowSubjectSummary": "Baserow Local - {type}: {name}",
-        "errorNoUser": "Ningún usuario o agente ha autorizado esta integración."
+        "errorNoUser": "Ningún usuario o identidad ha autorizado esta integración.",
+        "errorTrashedIdentity": "La identidad autorizada ha sido enviada a la papelera"
     },
     "integrationsCommon": {
         "singleRow": "una sola fila",
