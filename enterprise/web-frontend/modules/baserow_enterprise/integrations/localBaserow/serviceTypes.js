@@ -5,11 +5,14 @@ import {
 } from '@baserow/modules/integrations/localBaserow/serviceTypes'
 import EnterpriseFeatures from '@baserow_enterprise/features'
 import PaidFeaturesModal from '@baserow_premium/components/PaidFeaturesModal'
-import {
-  SemanticSearchPaidFeature,
-  RowCommentTriggerPaidFeature,
-} from '@baserow_enterprise/paidFeatures'
-import LocalBaserowSemanticSearchServiceForm from '@baserow_enterprise/integrations/localBaserow/components/services/LocalBaserowSemanticSearchServiceForm'
+import { SemanticSearchPaidFeature, RowCommentTriggerPaidFeature } from '@baserow_enterprise/paidFeatures'
+import { lazyComponent } from '@baserow/modules/core/utils/lazyComponent'
+
+const LocalBaserowSemanticSearchServiceForm = lazyComponent(() =>
+  import('@baserow_enterprise/components/authoringBundle').then(
+    (bundle) => bundle.serviceTypesLocalBaserowSemanticSearchServiceForm
+  )
+)
 
 export class LocalBaserowSemanticSearchServiceType extends LocalBaserowListRowsServiceType {
   static getType() {
