@@ -55,7 +55,7 @@ export class AgentApplicationType extends ApplicationType {
   }
 
   getTemplateSidebarComponent() {
-    return AgentTemplateSidebar
+    return getApplicationComponent(this.app, 'agent', 'AgentTemplateSidebar')
   }
 
   getTemplatesPageComponent() {
