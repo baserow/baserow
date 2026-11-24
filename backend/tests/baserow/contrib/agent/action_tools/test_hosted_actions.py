@@ -37,6 +37,7 @@ NODE_TYPES_NOT_HOSTED = {
     "xls_file_reader": "not hosted yet",
     "code": "not hosted yet",
     "microsoft_teams_write_message": "not hosted yet",
+    "microsoft_outlook_send_email": "not hosted yet",
 }
 
 
