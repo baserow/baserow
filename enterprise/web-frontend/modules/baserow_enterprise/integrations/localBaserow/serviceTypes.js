@@ -5,7 +5,10 @@ import {
 } from '@baserow/modules/integrations/localBaserow/serviceTypes'
 import EnterpriseFeatures from '@baserow_enterprise/features'
 import PaidFeaturesModal from '@baserow_premium/components/PaidFeaturesModal'
-import { SemanticSearchPaidFeature, RowCommentTriggerPaidFeature } from '@baserow_enterprise/paidFeatures'
+import {
+  SemanticSearchPaidFeature,
+  RowCommentTriggerPaidFeature,
+} from '@baserow_enterprise/paidFeatures'
 import { lazyComponent } from '@baserow/modules/core/utils/lazyComponent'
 
 const LocalBaserowSemanticSearchServiceForm = lazyComponent(() =>

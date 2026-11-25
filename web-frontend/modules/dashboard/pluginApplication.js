@@ -1,6 +1,6 @@
 import {
   WidgetDataProviderType,
-  DashboardDataSourceContextDataProviderType,
+  DashboardTableContextDataProviderType,
 } from '@baserow/modules/dashboard/dataProviderTypes'
 import dashboardApplicationStore from '@baserow/modules/dashboard/store/dashboardApplication'
 import {
@@ -19,7 +19,7 @@ export default async function register(nuxtApp) {
   )
   $registry.register(
     'dashboardDataProvider',
-    new DashboardDataSourceContextDataProviderType(context)
+    new DashboardTableContextDataProviderType(context)
   )
   if (!$store.hasModule('dashboardApplication')) {
     $store.registerModuleNuxtSafe(

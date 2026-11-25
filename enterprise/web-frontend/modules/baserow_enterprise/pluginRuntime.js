@@ -1,9 +1,12 @@
 import {
+  LocalBaserowRowCommentPostedTriggerServiceType,
+  LocalBaserowSemanticSearchServiceType,
+} from '@baserow_enterprise/integrations/localBaserow/serviceTypes'
+import {
   AdvancedLicenseType,
   EnterpriseLicenseType,
   EnterpriseWithoutSupportLicenseType,
 } from '@baserow_enterprise/licenseTypes'
-import { LocalBaserowSemanticSearchServiceType } from '@baserow_enterprise/integrations/localBaserow/serviceTypes'
 import { EnterpriseRuntimePlugin } from '@baserow_enterprise/pluginsRuntime'
 import {
   RolePermissionManagerType,
@@ -44,6 +47,11 @@ import {
 export default async function register(nuxtApp) {
   const { $config, $registry, $store, $featureFlagIsEnabled } = nuxtApp
   const context = { app: nuxtApp }
+  $registry.register(
+    'service',
+    new LocalBaserowRowCommentPostedTriggerServiceType(context)
+  )
+
   // Published pages check licensed elements without administrator authentication.
   $registry.register('license', new AdvancedLicenseType(context))
   $registry.register(

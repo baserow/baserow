@@ -1,3 +1,4 @@
+import { AgentParticipationPermissionManagerType } from '@baserow/modules/agent/permissionManagerTypes'
 import {
   HTTPAgentTriggerType,
   RowsCreatedAgentTriggerType,
@@ -23,6 +24,10 @@ import {
 export default async function register(nuxtApp) {
   const { $registry } = nuxtApp
   const context = { app: nuxtApp }
+  $registry.register(
+    'permissionManager',
+    new AgentParticipationPermissionManagerType(context)
+  )
   for (const ToolPresentation of agentToolPresentationTypes) {
     $registry.register('toolPresentation', new ToolPresentation(context))
   }

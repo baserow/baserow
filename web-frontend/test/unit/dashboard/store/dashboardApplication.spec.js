@@ -574,10 +574,10 @@ describe('Dashboard application store', () => {
       1
     )
     await vi.waitFor(() => expect(prepareResult).toHaveBeenCalledOnce())
-    expect(dashboardState.data[1]).toEqual({})
+    expect(dashboardState.data[1]).toEqual({ _loading: true })
     prepared.resolve()
     await dispatch
-    expect(dashboardState.data[1]).toEqual({ result: '30' })
+    expect(dashboardState.data[1]).toEqual({ result: '30', _loaded: true })
   })
 
   test('ignores an obsolete dispatch response for the same data source', async () => {

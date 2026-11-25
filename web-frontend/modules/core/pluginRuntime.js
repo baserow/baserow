@@ -114,6 +114,7 @@ export default async function register(nuxtApp) {
   registry.registerNamespace('captchaProvider')
   registry.registerNamespace('invitationRoute')
   registry.registerNamespace('invitationTarget')
+  registry.registerNamespace('invitationData')
   const context = { app: nuxtApp }
   registry.register('permissionManager', new CorePermissionManagerType(context))
   registry.register(

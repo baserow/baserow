@@ -14,6 +14,11 @@ export default defineNuxtPlugin({
     })
 
     await registerRuntime(nuxtApp)
+    registerApplicationBundle(nuxtApp, 'agent', async (app) => {
+      const bundle = await import('@baserow_enterprise/agentBundle')
+      await bundle.default(app)
+      return bundle
+    })
     registerApplicationBundle(nuxtApp, 'database', async (app) => {
       const bundle = await import('@baserow_enterprise/databaseBundle')
       await bundle.default(app)

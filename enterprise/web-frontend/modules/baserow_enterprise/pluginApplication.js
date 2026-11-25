@@ -1,4 +1,39 @@
 import {
+  ScopesInvitationDataType,
+  TeamsInvitationDataType,
+} from '@baserow_enterprise/invitationDataTypes'
+import {
+  AutomaticSnapshotFailedNotificationType,
+  ApplicationUserLimitNotificationType,
+  DataScanNewResultsNotificationType,
+  PeriodicDataSyncDeactivatedNotificationType,
+  TwoWayDataSyncUpdateFiledNotificationType,
+  TwoWaySyncDeactivatedNotificationType,
+} from '@baserow_enterprise/notificationTypes'
+import {
+  RowCommentTriggerPaidFeature,
+  AutomaticSnapshotsPaidFeature,
+  AdvancedWebhooksPaidFeature,
+  AuditLogPaidFeature,
+  BuilderBrandingPaidFeature,
+  BuilderCustomCodePaidFeature,
+  BuilderFileInputElementPaidFeature,
+  BuilderGraphElementPaidFeature,
+  BuilderHTMLElementPaidFeature,
+  CodeRunnerPaidFeature,
+  CoBrandingPaidFeature,
+  DataScannerPaidFeature,
+  DataSyncPaidFeature,
+  DateDependencyPaidFeature,
+  FieldLevelPermissionsPaidFeature,
+  RBACPaidFeature,
+  SSOPaidFeature,
+  SupportPaidFeature,
+  SemanticSearchPaidFeature,
+  XLSFileReaderPaidFeature,
+} from '@baserow_enterprise/paidFeatures'
+import { LocalBaserowSemanticSearchToolPresentationType } from '@baserow_enterprise/agentToolPresentationTypes'
+import {
   CreateRowCommentsToolPresentationType,
   ListRowCommentsToolPresentationType,
   SearchRowCommentsToolPresentationType,
@@ -6,7 +41,7 @@ import {
 import { AssistantChatRunType } from '@baserow_enterprise/chatRunTypes'
 import {
   storeChatUuid,
-  storeOnboardingRunId,
+  setOnboardingRunId,
 } from '@baserow_enterprise/utils/assistantTabStorage'
 import { KumaAIProviderModelFeatureType } from '@baserow_enterprise/aiProviderModelFeatureTypes'
 import {
@@ -37,38 +72,24 @@ import {
 } from '@baserow_enterprise/invitationRouteTypes'
 import { EnterpriseMembersPagePluginType } from '@baserow_enterprise/membersPagePluginTypes'
 import { EnterprisePlugin } from '@baserow_enterprise/plugins'
-import {
-  ApplicationUserLimitNotificationType,
-  DataScanNewResultsNotificationType,
-  PeriodicDataSyncDeactivatedNotificationType,
-  TwoWayDataSyncUpdateFiledNotificationType,
-  TwoWaySyncDeactivatedNotificationType,
-} from '@baserow_enterprise/notificationTypes'
-import {
-  AdvancedWebhooksPaidFeature,
-  AuditLogPaidFeature,
-  BuilderBrandingPaidFeature,
-  BuilderCustomCodePaidFeature,
-  BuilderFileInputElementPaidFeature,
-  BuilderGraphElementPaidFeature,
-  BuilderHTMLElementPaidFeature,
-  CodeRunnerPaidFeature,
-  CoBrandingPaidFeature,
-  DataScannerPaidFeature,
-  DataSyncPaidFeature,
-  DateDependencyPaidFeature,
-  FieldLevelPermissionsPaidFeature,
-  RBACPaidFeature,
-  SSOPaidFeature,
-  SupportPaidFeature,
-  SemanticSearchPaidFeature,
-  XLSFileReaderPaidFeature,
-} from '@baserow_enterprise/paidFeatures'
 
 /** Register shared shell features; application-specific UI is initialized separately. */
 export default async function register(nuxtApp) {
   const { $registry, $store } = nuxtApp
   const context = { app: nuxtApp }
+  $registry.register('invitationData', new ScopesInvitationDataType(context))
+  $registry.register('invitationData', new TeamsInvitationDataType(context))
+  $registry.register(
+    'notification',
+    new AutomaticSnapshotFailedNotificationType(context)
+  )
+  $registry.register('paidFeature', new RowCommentTriggerPaidFeature(context))
+  $registry.register('paidFeature', new AutomaticSnapshotsPaidFeature(context))
+  $registry.register(
+    'toolPresentation',
+    new LocalBaserowSemanticSearchToolPresentationType(context)
+  )
+
   for (const ToolType of [
     CreateRowCommentsToolPresentationType,
     ListRowCommentsToolPresentationType,
@@ -90,7 +111,7 @@ export default async function register(nuxtApp) {
       (authenticated) => {
         if (!authenticated) {
           storeChatUuid(null)
-          storeOnboardingRunId(null)
+          setOnboardingRunId(null)
           $store.dispatch('assistant/reset')
           $store.commit('assistant/SET_UI_LOCATION', null)
         }

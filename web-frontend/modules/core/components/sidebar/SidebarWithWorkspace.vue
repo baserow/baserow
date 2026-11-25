@@ -150,6 +150,11 @@
 </template>
 
 <script>
+import SidebarApplication from '@baserow/modules/core/components/sidebar/SidebarApplication'
+import {
+  hasApplicationBundle,
+  isApplicationBundleLoaded,
+} from '@baserow/modules/core/utils/applicationBundles'
 import { useId } from 'vue'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import CreateApplicationContext from '@baserow/modules/core/components/application/CreateApplicationContext'
@@ -157,7 +162,7 @@ import whenMounted from '@baserow/modules/core/mixins/whenMounted'
 
 export default {
   name: 'SidebarWithWorkspace',
-  components: { CreateApplicationContext },
+  components: { CreateApplicationContext, SidebarApplication },
   mixins: [whenMounted],
   props: {
     applications: {
@@ -258,6 +263,11 @@ export default {
       this.collapsedGroups[key] = !this.collapsedGroups[key]
     },
     getApplicationComponent(application) {
+      if (
+        hasApplicationBundle(this.$nuxt, application.type) &&
+        !isApplicationBundleLoaded(this.$nuxt, application.type)
+      )
+        return SidebarApplication
       return this.$registry
         .get('application', application.type)
         .getSidebarComponent()
