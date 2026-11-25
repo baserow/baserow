@@ -37,6 +37,7 @@ const workflowActionType = {
   image: null,
   group: coreGroup,
   getType: () => 'notification',
+  isEnabled: () => true,
   isDeactivated: () => false,
   isDeactivatedReason: () => null,
   getDeactivatedClickModal: () => null,
@@ -56,6 +57,7 @@ const createRowWorkflowActionType = {
   image: null,
   group: localBaserowGroup,
   getType: () => 'create_row',
+  isEnabled: () => true,
   isDeactivated: () => false,
   isDeactivatedReason: () => null,
   getDeactivatedClickModal: () => null,
@@ -234,6 +236,55 @@ describe('Event', () => {
       'integration/fetch',
       expect.anything()
     )
+  })
+
+  test('leaves out the workflow action types that are not enabled', async () => {
+    const builder = { id: 1 }
+    const elementPage = { id: 2 }
+    const workspace = { id: 4 }
+    const store = {
+      dispatch: vi.fn().mockResolvedValue({}),
+      getters: {},
+    }
+
+    const wrapper = await mountSuspended(EventComponent, {
+      props: {
+        event: new BuilderEvent({ app: {}, name: 'click', label: 'Click' }),
+        element: { id: 3 },
+        workflowActions: [],
+        availableWorkflowActionTypes: [
+          workflowActionType,
+          { ...createRowWorkflowActionType, isEnabled: () => false },
+        ],
+      },
+      global: {
+        provide: {
+          applicationContext: { builder, page: elementPage, workspace },
+          builder,
+          elementPage,
+          workspace,
+        },
+        directives: {
+          autoOverflowScroll: {},
+          tooltip: {},
+        },
+        stubs: {
+          ButtonText: ButtonTextStub,
+          Context: ContextStub,
+        },
+        mocks: {
+          $store: store,
+          $t: (key) => key,
+        },
+      },
+    })
+    await flushPromises()
+
+    expect(
+      wrapper
+        .findAll('.grouped-menu__navigation .menu-list__item-label')
+        .map((item) => item.text())
+    ).toEqual(['Core'])
   })
 
   test('creates a workflow action selected from the shared menu', async () => {
