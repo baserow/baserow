@@ -1,4 +1,5 @@
 import {
+  LocalBaserowRowCommentPostedTriggerNodeType,
   CoreCodeActionNodeType,
   CoreXLSFileReaderActionNodeType,
   LocalBaserowSemanticSearchActionNodeType,
@@ -8,6 +9,11 @@ import {
 export default async function register(nuxtApp) {
   const { $config, $registry } = nuxtApp
   const context = { app: nuxtApp }
+  $registry.register(
+    'node',
+    new LocalBaserowRowCommentPostedTriggerNodeType(context)
+  )
+
   $registry.register(
     'node',
     new LocalBaserowSemanticSearchActionNodeType(context)
