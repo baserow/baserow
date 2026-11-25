@@ -1,3 +1,7 @@
+import {
+  SnapshotsWorkspaceSettingsType,
+  GenerativeAIWorkspaceSettingsType,
+} from '@baserow/modules/core/workspaceSettingsTypes'
 import { RuntimeGetEditor } from '@baserow/modules/core/formula/runtimeFormulaEditorTypes'
 import {
   CreateSnapshotJobType,
@@ -18,7 +22,6 @@ import {
   DeleteAccountSettingsType,
   TwoFactorAuthSettingsType,
 } from '@baserow/modules/core/settingsTypes'
-import { GenerativeAIWorkspaceSettingsType } from '@baserow/modules/core/workspaceSettingsTypes'
 import {
   OpenAIModelType,
   OllamaModelType,
@@ -72,6 +75,10 @@ import { WorkspaceInvitationTargetType } from '@baserow/modules/core/invitationT
 export default async function register(nuxtApp) {
   const registry = nuxtApp.$registry
   const context = { app: nuxtApp }
+  registry.register(
+    'workspaceSettings',
+    new SnapshotsWorkspaceSettingsType(context)
+  )
   registry.unregister('runtimeFormulaFunction', 'get')
   registry.register('runtimeFormulaFunction', new RuntimeGetEditor(context))
 
