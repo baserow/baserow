@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 
 import pytest
-from celery import signals
+from celery import concurrency, signals
 
 from baserow.config.celery import app, recover_from_open_db_transaction
 
@@ -196,3 +196,20 @@ def test_eager_task_keeps_callers_transaction(mock_capture_message):
 
     assert connection.in_atomic_block
     mock_capture_message.assert_not_called()
+
+
+def test_threads_pool_runs_worker_process_init_handlers():
+    received = []
+
+    def handler(**kwargs):
+        received.append(kwargs)
+
+    signals.worker_process_init.connect(handler)
+    try:
+        pool_cls = concurrency.get_implementation("baserow.config.celery:ThreadsPool")
+        pool = pool_cls(limit=1)
+    finally:
+        signals.worker_process_init.disconnect(handler)
+
+    assert len(received) == 1
+    pool.executor.shutdown()

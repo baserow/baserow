@@ -261,7 +261,7 @@ _dev-start:
 
     # Start docker services (redis, db, mailhog, otel-collector)
     echo "==> Starting Docker services (redis, db, mailhog, otel-collector)..."
-    just dc-dev up -d --scale backend=0 --scale web-frontend=0 --scale celery=0 --scale celery-beat-worker=0 --scale celery-export-worker=0 --scale storybook=0
+    just dc-dev up -d --scale backend=0 --scale web-frontend=0 --scale celery=0 --scale storybook=0
 
     # Wait for services to be ready
     echo "==> Waiting for PostgreSQL to be ready..."
@@ -686,7 +686,7 @@ _dc-dev-tmux:
 
     create_window "backend"  "just dc-dev exec backend bash"  "just dc-dev logs -f backend"
     create_window "frontend" "just dc-dev exec web-frontend bash" "just dc-dev logs -f web-frontend"
-    create_window "celery"   "just dc-dev exec celery bash" "just dc-dev logs -f celery celery-beat-worker celery-export-worker"
+    create_window "celery"   "just dc-dev exec celery bash" "just dc-dev logs -f celery"
     create_window "db"       "just dc-dev exec db psql -U baserow" "just dc-dev logs -f db"
     create_window "redis"    "just dc-dev exec redis redis-cli"   "just dc-dev logs -f redis"
     # Inbound email receiver (mox): `just dc-dev up` starts it when
@@ -789,8 +789,6 @@ _dc-dev-tabs *ARGS:
     launch_tab_and_attach "backend" "backend"
     launch_tab_and_attach "web frontend" "web-frontend"
     launch_tab_and_attach "celery" "celery"
-    launch_tab_and_attach "export worker" "celery-export-worker"
-    launch_tab_and_attach "beat worker" "celery-beat-worker"
     # Inbound email receiver (mox), started by `just dc-dev up` when
     # .env.docker-dev sets both variables.
     if grep -qE '^BASEROW_INBOUND_EMAIL_DOMAIN=.+' .env.docker-dev 2>/dev/null \

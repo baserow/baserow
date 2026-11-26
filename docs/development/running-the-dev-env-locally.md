@@ -105,14 +105,14 @@ The `just dev up` command orchestrates:
 1. **Docker services**: PostgreSQL, Redis, Mailhog, OpenTelemetry collector
 2. **Database migrations**: Applied automatically
 3. **Backend server**: Django development server on port 8000
-4. **Celery workers**: Background task processing (main, export, beat scheduler)
+4. **Celery worker**: One worker for every queue, with the beat scheduler inside it
 5. **Frontend server**: Nuxt development server on port 3000
 
 ```
 just dev up
 ├── Docker: db, redis, mailhog, otel-collector
 ├── Backend: Django dev server (port 8000)
-├── Celery: main worker + export worker + beat scheduler
+├── Celery: one worker for every queue, with beat
 └── Frontend: Nuxt dev server (port 3000)
 ```
 
@@ -234,7 +234,7 @@ cd backend
 just run-dev-server
 ```
 
-### 4. Run Celery Workers (separate terminal)
+### 4. Run the Celery Worker (separate terminal)
 
 ```bash
 cd backend
@@ -408,13 +408,12 @@ kill -9 $(lsof -i :8000 | awk 'NR==2 {print $2}')
 kill -9 $(lsof -i :3000 | awk 'NR==2 {print $2}')
 ```
 
-### Celery Crashes on macOS
+### Celery Pool
 
-The justfile defaults to `solo` pool on macOS to avoid fork() issues:
+The worker runs on Baserow's threads pool, which avoids the fork() crashes of `prefork` on macOS. Use `solo` to run one task at a time, for example with breakpoints:
 
 ```bash
-# Force a different pool if needed
-CELERY_POOL=threads just b run-dev-celery
+CELERY_POOL=solo just b run-dev-celery
 ```
 
 ### Frontend Build Errors

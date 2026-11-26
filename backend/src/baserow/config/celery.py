@@ -1,6 +1,7 @@
 import contextlib
 
 from celery import Celery, signals
+from celery.concurrency import thread
 
 from baserow.config.helpers import check_lazy_loaded_libraries
 from baserow.core.telemetry.tasks import BaserowTelemetryTask
@@ -10,6 +11,19 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 
 app.Task = BaserowTelemetryTask
+
+
+class ThreadsPool(thread.TaskPool):
+    """
+    Celery's threads pool, which also sends ``worker_process_init`` like the solo
+    pool does, so the per-process setup (telemetry, lazy import checks) runs in the
+    single worker process. Select it with ``-P custom`` and
+    ``CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool``.
+    """
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        signals.worker_process_init.send(sender=None)
 
 
 def clear_local(*args, **kwargs):

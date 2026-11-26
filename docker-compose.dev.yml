@@ -127,8 +127,9 @@ services:
   celery:
     image: baserow_backend:dev
     user: "${UID}:${GID}"
-    command: "watch-py celery-worker"
+    command: "watch-py celery-worker -Q celery,export,automation_workflow,chat_run -P custom -c 25 -B --scheduler redbeat.RedBeatScheduler"
     environment:
+      - CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
       - OTEL_TRACES_SAMPLER=always_on
       - BASEROW_DANGEROUS_SILKY_ANALYZE_QUERIES
@@ -146,43 +147,12 @@ services:
     depends_on:
       - otel-collector
 
+  # The celery service runs every queue and beat in dev.
   celery-export-worker:
-    image: baserow_backend:dev
-    user: "${UID}:${GID}"
-    command: "watch-py celery-exportworker"
-    environment:
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
-      - OTEL_TRACES_SAMPLER=always_on
-      - BASEROW_DANGEROUS_SILKY_ANALYZE_QUERIES
-      - BASEROW_ASSISTANT_PHOENIX_URL=${BASEROW_ASSISTANT_PHOENIX_URL:-}
-      - BASEROW_ASSISTANT_PHOENIX_API_KEY=${BASEROW_ASSISTANT_PHOENIX_API_KEY:-}
-    volumes:
-      - ./docs:/baserow/docs
-      - ./backend:/baserow/backend
-      - ./premium/backend/:/baserow/premium/backend
-      - ./enterprise/backend/:/baserow/enterprise/backend
-      - ./deploy/plugins:/baserow/plugins
-    # Open stdin and tty so when attaching key input works as expected.
-    stdin_open: true
-    tty: true
-    depends_on:
-      - otel-collector
+    profiles: ["disabled"]
 
   celery-beat-worker:
-    image: baserow_backend:dev
-    user: "${UID}:${GID}"
-    command: "watch-py celery-beat"
-    environment:
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
-      - OTEL_TRACES_SAMPLER=always_on
-    volumes:
-      - ./backend:/baserow/backend
-      - ./premium/backend/:/baserow/premium/backend
-      - ./enterprise/backend/:/baserow/enterprise/backend
-      - ./deploy/plugins:/baserow/plugins
-    # Open stdin and tty so when attaching key input works as expected.
-    stdin_open: true
-    tty: true
+    profiles: ["disabled"]
 
   celery-flower:
     image: baserow_backend:dev
