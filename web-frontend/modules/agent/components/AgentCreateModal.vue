@@ -34,7 +34,7 @@
           button-type="button"
           icon="iconoir-nav-arrow-left"
           :disabled="loading"
-          @click="step--"
+          @click="showStep(step - 1)"
         >
           {{ $t('action.back') }}
         </ButtonText>
@@ -96,6 +96,11 @@ const TITLES = {
   [STEP.REVIEW]: 'agent.setupReviewTitle',
   [STEP.MODEL]: 'agent.setupModelTitle',
 }
+const STEP_NAMES = {
+  [STEP.DESCRIBE]: 'describe',
+  [STEP.REVIEW]: 'review',
+  [STEP.MODEL]: 'model',
+}
 
 const props = defineProps({
   applicationType: { type: Object, required: true },
@@ -104,7 +109,7 @@ const props = defineProps({
 const emit = defineEmits(['created'])
 const store = useStore()
 const { t } = useI18n()
-const { $client, $registry, $featureFlagIsEnabled, $hasPermission } =
+const { $client, $registry, $featureFlagIsEnabled, $hasPermission, $posthog } =
   useNuxtApp()
 
 const modal = ref(null)
@@ -125,6 +130,7 @@ const availableTools = ref([])
 const suggestedRole = computed(() =>
   newIdentityRole(props.workspace, setup.value, availableTools.value)
 )
+const origin = computed(() => (setup.value.suggestion ? 'suggestion' : 'own'))
 const hasName = computed(() => setup.value.name.trim().length > 0)
 const canCreate = computed(
   () =>
@@ -154,8 +160,18 @@ async function loadAvailableTools() {
   }
 }
 
+function showStep(value) {
+  step.value = value
+  $posthog?.capture('agent_create_step_viewed', {
+    workspace_id: props.workspace.id,
+    step: STEP_NAMES[value],
+    // A suggestion is picked on describe, so its origin isn't known yet.
+    origin: value === STEP.DESCRIBE ? null : origin.value,
+  })
+}
+
 function reset() {
-  step.value = STEP.DESCRIBE
+  showStep(STEP.DESCRIBE)
   loading.value = false
   error.visible = false
   setup.value = emptyAgentSetup(
@@ -167,7 +183,7 @@ function reset() {
 }
 
 function next() {
-  if (step.value < STEP.MODEL && hasName.value) step.value++
+  if (step.value < STEP.MODEL && hasName.value) showStep(step.value + 1)
 }
 
 function showError(caught) {
@@ -209,6 +225,12 @@ async function create() {
   // The agent exists from here on, so nothing may offer to create it again.
   const { application, notApplied, webSearchWarning } = created
   emit('created', application)
+  $posthog?.capture('agent_create_finished', {
+    workspace_id: props.workspace.id,
+    agent_id: application.id,
+    origin: origin.value,
+    suggestion: setup.value.suggestion,
+  })
   hide()
   if (webSearchWarning) {
     store.dispatch('toast/warning', {

@@ -33,6 +33,7 @@ export const IDENTITY_NAME_MAX_LENGTH = 150
  * @typedef {object} AgentSetup
  * @property {string} name
  * @property {string} instructions
+ * @property {string|null} suggestion The label key of the applied suggestion.
  * @property {'chat'|'schedule'} start
  * @property {object|null} schedule What differs from the default schedule,
  *   used while it starts on a schedule.
@@ -144,6 +145,7 @@ export function emptyAgentSetup(name, workspace, canCreateIdentity) {
   return {
     name,
     instructions: '',
+    suggestion: null,
     start: SETUP_START.CHAT,
     schedule: null,
     actsAs: canCreateIdentity
@@ -165,12 +167,13 @@ export function emptyAgentSetup(name, workspace, canCreateIdentity) {
  * @param {string[]} offeredActionTypes The action types the wizard offers.
  * @param {string[]} takenNames The names already used in the workspace.
  * @returns {object} The choices the suggestion fills in: its name, its
- *   instructions and the setup they describe.
+ *   instructions, the setup they describe and which suggestion it was.
  */
 export function suggestionSetup(suggestion, t, offeredActionTypes, takenNames) {
   return {
     name: getNextAvailableNameInSequence(t(suggestion.nameKey), takenNames),
     instructions: t(suggestion.instructionsKey),
+    suggestion: suggestion.labelKey,
     ...suggestion.setup,
     actionTypes: suggestion.setup.actionTypes.filter((type) =>
       offeredActionTypes.includes(type)
