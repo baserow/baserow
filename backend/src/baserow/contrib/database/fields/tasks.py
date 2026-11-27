@@ -16,6 +16,7 @@ from opentelemetry import trace
 
 from baserow.celery_singleton_backend import SingletonAutoRescheduleFlag
 from baserow.config.celery import app
+from baserow.config.celery_queues import REALTIME_QUEUE
 from baserow.contrib.database.fields.periodic_field_update_handler import (
     PeriodicFieldUpdateHandler,
 )
@@ -439,7 +440,7 @@ def _update_workspace_periodic_fields(
         )
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def notify_table_views_updates(self, table_ids):
     """
     Notifies the views of the provided tables that their data has been updated. For

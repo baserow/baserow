@@ -218,9 +218,9 @@ REDIS_URL = os.getenv(
 )
 
 BASEROW_GROUP_STORAGE_USAGE_QUEUE = os.getenv(
-    "BASEROW_GROUP_STORAGE_USAGE_QUEUE", "export"
+    "BASEROW_GROUP_STORAGE_USAGE_QUEUE", "maintenance"
 )
-BASEROW_ROLE_USAGE_QUEUE = os.getenv("BASEROW_GROUP_STORAGE_USAGE_QUEUE", "export")
+BASEROW_ROLE_USAGE_QUEUE = os.getenv("BASEROW_ROLE_USAGE_QUEUE", "maintenance")
 
 CELERY_BROKER_URL = REDIS_URL
 # Without these, a broker connection that is dropped silently (e.g. by a NAT or
@@ -248,14 +248,16 @@ CELERY_BROKER_TRANSPORT_OPTIONS = {
 }
 CELERY_TASK_ROUTES = {
     "baserow.contrib.database.export.tasks.run_export_job": {"queue": "export"},
-    "baserow.contrib.database.export.tasks.clean_up_old_jobs": {"queue": "export"},
+    "baserow.contrib.database.export.tasks.clean_up_old_jobs": {"queue": "maintenance"},
     "baserow.core.trash.tasks.mark_old_trash_for_permanent_deletion": {
-        "queue": "export"
+        "queue": "maintenance"
     },
-    "baserow.core.trash.tasks.permanently_delete_marked_trash": {"queue": "export"},
+    "baserow.core.trash.tasks.permanently_delete_marked_trash": {
+        "queue": "maintenance"
+    },
     "baserow.core.usage.tasks": {"queue": BASEROW_GROUP_STORAGE_USAGE_QUEUE},
     "baserow.contrib.database.table.tasks.run_row_count_job": {"queue": "export"},
-    "baserow.core.jobs.tasks.clean_up_jobs": {"queue": "export"},
+    "baserow.core.jobs.tasks.clean_up_jobs": {"queue": "maintenance"},
 }
 CELERY_TASK_SOFT_TIME_LIMIT = int(
     os.getenv("CELERY_TASK_SOFT_TIME_LIMIT") or 60 * 5
@@ -1538,6 +1540,8 @@ if os.getenv("EMAIL_SMTP", ""):
 
     EMAIL_SSL_CERTFILE = os.getenv("EMAIL_SMTP_SSL_CERTFILE_PATH", None)
     EMAIL_SSL_KEYFILE = os.getenv("EMAIL_SMTP_SSL_KEYFILE_PATH", None)
+    # A silent SMTP server would block a threads-pool worker forever.
+    EMAIL_TIMEOUT = 60
 else:
     CELERY_EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
@@ -1688,7 +1692,7 @@ BASEROW_PERIODIC_FIELD_UPDATE_UNUSED_WORKSPACE_INTERVAL_MIN = int(
     os.getenv("BASEROW_PERIODIC_FIELD_UPDATE_UNUSED_WORKSPACE_INTERVAL_MIN", 60)
 )
 PERIODIC_FIELD_UPDATE_QUEUE_NAME = os.getenv(
-    "BASEROW_PERIODIC_FIELD_UPDATE_QUEUE_NAME", "export"
+    "BASEROW_PERIODIC_FIELD_UPDATE_QUEUE_NAME", "maintenance"
 )
 # Number of tasks the periodic field update is split into. Defaults to 1 (a single
 # task, like the original job); raise it to spread the work across more workers.

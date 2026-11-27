@@ -7,6 +7,7 @@ from celery_singleton import DuplicateTaskError, Singleton
 
 from baserow.celery_singleton_backend import SingletonAutoRescheduleFlag
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.core.jobs.handler import JobHandler
 from baserow_premium.fields.exceptions import AIFieldPromptInvalidError
 from baserow_premium.fields.job_types import GenerateAIValuesJobType
@@ -140,7 +141,7 @@ def schedule_ai_field_generation(field_id: int, row_ids: list[int] | None = None
 
 
 @app.task(
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     base=Singleton,
     raise_on_duplicate=False,
     soft_time_limit=PERIODIC_CHECK_TIME_LIMIT,

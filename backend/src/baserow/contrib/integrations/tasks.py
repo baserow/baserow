@@ -1,6 +1,7 @@
 from django.db import transaction
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.contrib.integrations.core.inbound_email_receiver import (
     InboundEmailReceiverError,
 )
@@ -27,7 +28,7 @@ INBOUND_EMAIL_RECEIVER_DELETE_MAX_RETRIES = 8
 
 @app.task(
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     autoretry_for=(InboundEmailReceiverError,),
     retry_backoff=60,
     retry_backoff_max=60 * 60,

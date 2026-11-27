@@ -191,6 +191,19 @@ Baserow can throttle the number of concurrent requests a single user (or, option
 | BASEROW\_RUN\_MINIMAL                      | When BASEROW\_AMOUNT\_OF\_WORKERS is 1 and this is set to a non empty value Baserow will not run the export-worker but instead run both the celery export and normal tasks on the normal celery worker. Set this to lower the memory usage of Baserow in expense of performance. AI assistant replies then also run on that worker, so other background tasks, including real-time updates, wait while a reply is generated.                        |                                                                                                                                       |
 | BASEROW\_MAX\_HEALTHY\_CELERY\_QUEUE\_SIZE | Used as maximum values in the `/api/_health/celery-queue/?queue=celery&queue=export` endpoint. If the number of tasks in the queue exceeds this value, then the health check fails.                                                                                                                                                                                                                                                                 | 10                                                                                                                                    |
 
+Tasks run on these queues, so workers can be split by how soon a task must start:
+
+| Queue                 | Tasks                                                        | Consumed by           |
+| --------------------- | ------------------------------------------------------------ | --------------------- |
+| `realtime`            | Real-time updates sent to browsers.                          | `celery-worker`       |
+| `celery`              | Short tasks started by a user action, like emails.           | `celery-worker`       |
+| `automation_workflow` | Automation workflow runs.                                    | `celery-worker`       |
+| `export`              | Long jobs like imports, exports, snapshots and webhooks.     | `celery-exportworker` |
+| `maintenance`         | Periodic cleanups, usage counts and search index updates.    | `celery-exportworker` |
+| `chat_run`            | AI assistant and agent replies.                              | `celery-exportworker` |
+
+A custom worker command with its own `-Q` list must include every queue, or the tasks on a missing queue wait forever.
+
 ### Webhook Configuration
 | Name                                                   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Defaults   |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |

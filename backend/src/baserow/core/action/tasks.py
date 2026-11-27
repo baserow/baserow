@@ -3,12 +3,13 @@ from datetime import timedelta
 from django.conf import settings
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 
 # noinspection PyUnusedLocal
 from baserow.core.action.handler import ActionHandler
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def cleanup_old_actions(self):
     ActionHandler.clean_up_old_undoable_actions()
 

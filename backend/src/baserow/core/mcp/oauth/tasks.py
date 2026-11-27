@@ -12,10 +12,11 @@ from oauth2_provider.models import (
 )
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.core.mcp.models import MCPEndpoint
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def delete_unused_mcp_oauth_clients(self):
     """
     Deletes DCR and CIMD clients that have no grant, so clients stored by anonymous
@@ -50,7 +51,7 @@ def delete_unused_mcp_oauth_clients(self):
         unused.delete()
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def clear_expired_mcp_oauth_tokens(self):
     """
     Deletes expired access tokens, registration tokens and authorization codes,
