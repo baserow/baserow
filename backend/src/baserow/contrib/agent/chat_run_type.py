@@ -18,6 +18,7 @@ from baserow.core.generative_ai.usage import get_ai_usage_plugin_data
 from baserow.core.models import Workspace
 from baserow.core.signals import application_pending_count_updated
 
+from .analytics import report_run_finished
 from .api.serializers import AgentMessageSerializer
 from .constants import (
     AGENT_CHANNEL_OFF,
@@ -144,8 +145,10 @@ class AgentChatRunType(ChatRunType):
     def ensure_interruption_warning(self, run: ChatRun) -> None:
         """Mark the reply interrupted unless it already ended: it may run twice."""
 
-        conversation = AgentHandler().mark_reply_interrupted(run.context["reply_id"])
+        reply_id = run.context["reply_id"]
+        conversation = AgentHandler().mark_reply_interrupted(reply_id)
         if conversation is not None:
+            report_run_finished(run, reply_id)
             agent_conversation_activity.send(self, conversation=conversation, user=None)
 
     def _finish_reply(
@@ -174,6 +177,7 @@ class AgentChatRunType(ChatRunType):
         )
         if reply is None:
             return None
+        report_run_finished(run, reply.id)
         conversation = reply.conversation
         agent_conversation_activity.send(self, conversation=conversation, user=None)
         if reply.unattended and conversation.trigger_id is not None:

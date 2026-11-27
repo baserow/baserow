@@ -5,9 +5,9 @@ for it. Nothing in here limits or charges anything by itself.
 Before a model is prompted, `ai_request_starting` is sent with an `AIUsageScope`
 describing who prompts which model with which credentials. A receiver can refuse
 the request by raising `AIUsageLimitExceeded`. Once the model has responded,
-`ai_request_completed` is sent with the same scope and the tokens that were used.
-Any other error of a receiver is logged and never fails the request, so that a
-broken plugin can't break the AI features.
+`ai_request_completed` is sent with the same scope, the tokens that were used and
+how many seconds the request took. Any other error of a receiver is logged and
+never fails the request, so that a broken plugin can't break the AI features.
 
 Both are sent per model request by `UsageReportingModel`, which wraps the model
 of `GenerativeAIModelType.prompt` and of an agent reply. Code that builds a model
@@ -29,6 +29,7 @@ Plugins can show the reported usage, for example what it cost, through
 
 import contextlib
 import logging
+import time
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import Any, AsyncIterator, Iterable, Iterator, Optional
@@ -267,14 +268,20 @@ def notify_ai_request_starting(scope: AIUsageScope) -> None:
     _send(ai_request_starting, scope=scope)
 
 
-def notify_ai_request_completed(scope: AIUsageScope, usage: AIUsage) -> None:
+def notify_ai_request_completed(
+    scope: AIUsageScope, usage: AIUsage, latency: float | None = None
+) -> None:
     """
     Must be called after a model responded, with the tokens it used. A failing
     receiver never fails the request, because the model already responded.
+
+    :param scope: Who prompted which model.
+    :param usage: The tokens the request used.
+    :param latency: How many seconds the request took, if measured.
     """
 
     try:
-        _send(ai_request_completed, scope=scope, usage=usage)
+        _send(ai_request_completed, scope=scope, usage=usage, latency=latency)
     except AIUsageLimitExceeded:
         # The model already responded, so it can't be refused anymore.
         pass
@@ -287,9 +294,11 @@ async def _anotify_ai_request_starting(scope: AIUsageScope) -> None:
         await sync_to_async(notify_ai_request_starting)(scope)
 
 
-async def _anotify_ai_request_completed(scope: AIUsageScope, usage: AIUsage) -> None:
+async def _anotify_ai_request_completed(
+    scope: AIUsageScope, usage: AIUsage, latency: float
+) -> None:
     if ai_request_completed.has_listeners():
-        await sync_to_async(notify_ai_request_completed)(scope, usage)
+        await sync_to_async(notify_ai_request_completed)(scope, usage, latency)
 
 
 class UsageReportingModel(WrapperModel):
@@ -310,9 +319,12 @@ class UsageReportingModel(WrapperModel):
     async def request(self, *args, **kwargs) -> ModelResponse:
         scope = self.usage_scope.with_usage_context()
         await _anotify_ai_request_starting(scope)
+        started = time.perf_counter()
         response = await super().request(*args, **kwargs)
         await _anotify_ai_request_completed(
-            scope, AIUsage.from_pydantic_ai(response.usage)
+            scope,
+            AIUsage.from_pydantic_ai(response.usage),
+            time.perf_counter() - started,
         )
         return response
 
@@ -320,6 +332,7 @@ class UsageReportingModel(WrapperModel):
     async def request_stream(self, *args, **kwargs) -> AsyncIterator[Any]:
         scope = self.usage_scope.with_usage_context()
         await _anotify_ai_request_starting(scope)
+        started = time.perf_counter()
         async with super().request_stream(*args, **kwargs) as streamed_response:
             try:
                 yield streamed_response
@@ -328,7 +341,9 @@ class UsageReportingModel(WrapperModel):
                 # providers, like OpenAI compatible ones, only send the usage with
                 # the last chunk, so a stream stopped early can report 0 tokens.
                 await _anotify_ai_request_completed(
-                    scope, AIUsage.from_pydantic_ai(streamed_response.usage)
+                    scope,
+                    AIUsage.from_pydantic_ai(streamed_response.usage),
+                    time.perf_counter() - started,
                 )
 
 

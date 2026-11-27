@@ -179,6 +179,8 @@ class AgentToolDecisionsResult:
     """The tools that stopped asking first, in registry order."""
     run_id: UUID | None
     """The run continuing the reply, or None while some calls are undecided."""
+    waited_seconds: float | None
+    """How long the oldest of the decided calls was held, or None for none."""
 
 
 @dataclass(frozen=True)

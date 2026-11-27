@@ -1,9 +1,11 @@
-from unittest.mock import ANY
+from datetime import timedelta
+from unittest.mock import ANY, patch
 from uuid import uuid4
 
 from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 import pytest
 from rest_framework.response import Response
@@ -124,11 +126,62 @@ def test_the_last_decision_resumes_the_reply_and_each_is_audited_by_tool(
         "conversation_id": conversation.id,
         "reply_id": held_reply.id,
         "always_allowed_tools": [],
+        "waited_seconds": ANY,
     }
     assert [entry.args[1] for entry in audited.call_args_list] == [
         {**params, "approved": ["create_rows"], "rejected": []},
         {**params, "approved": [], "rejected": ["update_rows"]},
     ]
+
+
+@pytest.mark.django_db
+def test_a_decision_is_audited_with_how_long_its_calls_waited(
+    api_client, api_user, held_reply, mocker
+):
+    held_reply.approvals.update(created_on=timezone.now() - timedelta(seconds=30))
+    created, _ = held_reply.approvals.all()
+    audited = mocker.spy(DecideAgentToolApprovalsActionType, "send_action_done_signal")
+
+    decide(api_client, held_reply, {"id": created.id, "approved": True})
+
+    waited = audited.call_args.args[1]["waited_seconds"]
+    assert waited == pytest.approx(30, abs=5)
+
+
+@pytest.mark.django_db
+@override_settings(POSTHOG_ENABLED=True)
+def test_a_decision_sends_its_labelled_tools_to_posthog(
+    api_client, api_user, data_fixture, held_reply
+):
+    agent = held_reply.conversation.agent
+    data_fixture.create_agent_action(agent=agent, name="Email the boss")
+    for tool_name in ("Email the boss", "mcp3_delete_issue"):
+        data_fixture.create_agent_tool_approval(reply=held_reply, tool_name=tool_name)
+    create, update, email, mcp = held_reply.approvals.order_by("id")
+
+    with patch("baserow.core.posthog.capture_user_event") as capture:
+        decide(
+            api_client,
+            held_reply,
+            {"id": create.id, "approved": True},
+            {"id": update.id, "approved": False},
+            {"id": email.id, "approved": True},
+            {"id": mcp.id, "approved": False},
+        )
+
+    capture.assert_called_once_with(
+        api_user,
+        "decide_agent_tool_approvals",
+        {
+            "agent_id": agent.id,
+            "approved": ["create_rows", "action:smtp_email"],
+            "rejected": ["update_rows", "mcp"],
+            "always_allowed_tools": [],
+            "waited_seconds": ANY,
+        },
+        workspace=agent.workspace,
+        session=ANY,
+    )
 
 
 @pytest.mark.django_db

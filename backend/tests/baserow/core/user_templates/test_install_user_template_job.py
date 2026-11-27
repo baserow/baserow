@@ -330,6 +330,7 @@ def _posthog_events(mock_capture_user_event):
 
 
 @install_marks
+@override_settings(POSTHOG_ENABLED=True)
 @patch("baserow.core.posthog.capture_user_event")
 def test_install_user_template_events_name_the_template(
     mock_capture_user_event, data_fixture
@@ -365,6 +366,7 @@ def test_install_user_template_events_name_the_template(
 
 @install_marks
 @pytest.mark.parametrize("state,slug_sent", [("public", True), ("shared", False)])
+@override_settings(POSTHOG_ENABLED=True)
 @patch("baserow.core.posthog.capture_user_event")
 def test_install_user_template_event_names_only_a_listed_template(
     mock_capture_user_event, state, slug_sent, data_fixture

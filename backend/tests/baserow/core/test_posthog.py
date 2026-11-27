@@ -8,6 +8,7 @@ from baserow.core.action.registries import ActionType
 from baserow.core.action.signals import ActionCommandType
 from baserow.core.posthog import (
     capture_event_action_done,
+    capture_event_without_person,
     capture_user_event,
     get_posthog_client,
 )
@@ -73,6 +74,7 @@ def test_capture_event_if_enabled(data_fixture):
 
 
 @pytest.mark.django_db
+@override_settings(POSTHOG_ENABLED=True)
 @patch("baserow.core.posthog.capture_user_event")
 def test_capture_event_action_done(mock_capture_event, data_fixture):
     user = data_fixture.create_user()
@@ -107,6 +109,7 @@ class NotCapturedActionType(TestActionType):
 
 
 @pytest.mark.django_db
+@override_settings(POSTHOG_ENABLED=True)
 @patch("baserow.core.posthog.capture_user_event")
 def test_capture_event_action_done_skips_opted_out_types(
     mock_capture_event, data_fixture
@@ -126,6 +129,7 @@ def test_capture_event_action_done_skips_opted_out_types(
 
 
 @pytest.mark.django_db
+@override_settings(POSTHOG_ENABLED=True)
 @patch("baserow.core.posthog.capture_user_event")
 def test_capture_event_action_done_ignores_non_interactive_subject(
     mock_capture_event, data_fixture
@@ -145,3 +149,35 @@ def test_capture_event_action_done_ignores_non_interactive_subject(
     )
 
     mock_capture_event.assert_not_called()
+
+
+@pytest.mark.django_db
+@override_settings(POSTHOG_ENABLED=False)
+@patch("baserow.core.posthog.capture_user_event")
+def test_capture_event_action_done_reads_nothing_when_posthog_is_off(
+    mock_capture_event, data_fixture
+):
+    action_type = MagicMock(capture_analytics_event=True)
+
+    capture_event_action_done(
+        sender=None,
+        user=data_fixture.create_user(),
+        action_type=action_type,
+        action_params={"must_be_kept": "yes"},
+        action_timestamp=None,
+        action_command_type=ActionCommandType.DO,
+        workspace=None,
+        session="session",
+    )
+
+    action_type.get_analytics_properties.assert_not_called()
+    mock_capture_event.assert_not_called()
+
+
+def test_capture_event_without_person_skips_the_person_profile():
+    with patch("baserow.core.posthog.capture_event") as capture_event:
+        capture_event_without_person("agent_1", "test", {"a": 1})
+
+    capture_event.assert_called_once_with(
+        "agent_1", "test", {"a": 1, "$process_person_profile": False}
+    )

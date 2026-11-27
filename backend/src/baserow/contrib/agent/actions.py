@@ -16,6 +16,7 @@ from baserow.core.action.registries import (
 from baserow.core.action.scopes import ApplicationActionScopeType
 from baserow.core.trash.handler import TrashHandler
 
+from .analytics import AgentToolLabels
 from .models import AgentConversation
 from .service import AgentService
 from .types import (
@@ -140,7 +141,13 @@ class DecideAgentToolApprovalsActionType(ActionType):
         _("Decide agent tool approvals"),
         _("Held steps of reply (%(reply_id)s) decided in agent (%(agent_id)s)."),
     )
-    analytics_params = ["agent_id", "approved", "rejected", "always_allowed_tools"]
+    analytics_params = [
+        "agent_id",
+        "approved",
+        "rejected",
+        "always_allowed_tools",
+        "waited_seconds",
+    ]
 
     @dataclass
     class Params:
@@ -150,6 +157,23 @@ class DecideAgentToolApprovalsActionType(ActionType):
         approved: list[str]
         rejected: list[str]
         always_allowed_tools: list[str]
+        waited_seconds: float | None = None
+
+    @classmethod
+    def get_analytics_properties(cls, action_params: dict[str, Any]) -> dict[str, Any]:
+        """
+        Label the decided tools like the Agent's runs: the params keep the names
+        people gave them, which the audit log shows.
+
+        :param action_params: The action's params, as a dict.
+        :return: The event's properties.
+        """
+
+        properties = super().get_analytics_properties(action_params)
+        labels = AgentToolLabels.for_agent(action_params["agent_id"])
+        for key in ("approved", "rejected", "always_allowed_tools"):
+            properties[key] = [labels.label(name) for name in properties[key] or []]
+        return properties
 
     @classmethod
     @transaction.atomic
@@ -190,6 +214,7 @@ class DecideAgentToolApprovalsActionType(ActionType):
                 approved=result.approved_tools,
                 rejected=result.rejected_tools,
                 always_allowed_tools=result.always_allowed_tools,
+                waited_seconds=result.waited_seconds,
             ),
             cls.scope(agent_id),
             reply.conversation.agent.workspace,
