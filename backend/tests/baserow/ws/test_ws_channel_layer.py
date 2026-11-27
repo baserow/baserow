@@ -1,4 +1,6 @@
 import asyncio
+import queue
+import threading
 import time
 from contextlib import asynccontextmanager
 from unittest.mock import patch
@@ -7,7 +9,11 @@ from django.test.utils import override_settings
 
 import msgpack
 import pytest
+from asgiref.sync import async_to_sync
 from channels_redis.core import RedisChannelLayer
+from fakeredis import FakeServer
+from fakeredis.aioredis import FakeAsyncConnection
+from redis.asyncio import ConnectionPool
 
 from baserow.ws.channel_layer import (
     COMPRESSED_MSGPACK_SERIALIZER_FORMAT,
@@ -15,6 +21,8 @@ from baserow.ws.channel_layer import (
     CompressedMsgPackSerializer,
     RetryingRedisChannelLayer,
 )
+from baserow.ws.tasks import send_messages_to_channel_group
+from baserow.ws.types import ChannelGroupMessage
 
 LARGE_MESSAGE = {
     "type": "broadcast_to_group",
@@ -246,3 +254,33 @@ async def test_a_group_discarded_during_a_renewal_is_not_added_again(
             await renewal
 
     assert channel_layer_redis.zscore(f"asgi:group:{last_group}", CHANNEL) is None
+
+
+def test_messages_sent_from_many_threads_at_once_all_arrive():
+    # Each thread gets its own event loop and its own pool, like in a threads
+    # Celery worker, where closing every loop's pools broke the other threads.
+    server = FakeServer()
+    layer = RetryingRedisChannelLayer(hosts=[{"address": "redis://fake"}])
+    message = ChannelGroupMessage("users", {"type": "test", "record": False})
+    outcomes = queue.Queue()
+
+    def send_many() -> None:
+        try:
+            for _ in range(25):
+                async_to_sync(send_messages_to_channel_group)(layer, message)
+            outcomes.put("ok")
+        except Exception as exc:
+            outcomes.put(repr(exc))
+
+    with patch.object(
+        RetryingRedisChannelLayer,
+        "create_pool",
+        lambda self, index: ConnectionPool(
+            connection_class=FakeAsyncConnection, server=server
+        ),
+    ):
+        for _ in range(8):
+            threading.Thread(target=send_many, daemon=True).start()
+        results = [outcomes.get(timeout=30) for _ in range(8)]
+
+    assert results == ["ok"] * 8
