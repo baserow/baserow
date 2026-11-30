@@ -1,6 +1,6 @@
 import pytest
 from rest_framework.reverse import reverse
-from rest_framework.status import HTTP_200_OK
+from rest_framework.status import HTTP_200_OK, HTTP_400_BAD_REQUEST
 
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.views.models import SORT_ORDER_ASC
@@ -273,7 +273,7 @@ def test_grouped_aggregate_rows_update_data_source_series_without_aggregation_ty
     )
     field = premium_data_fixture.create_number_field(table=table)
     data_source = premium_data_fixture.create_dashboard_local_baserow_grouped_aggregate_rows_data_source(
-        dashboard=dashboard
+        dashboard=dashboard, integration_args={"user": user}
     )
     url = reverse(
         "api:dashboard:data_sources:item", kwargs={"data_source_id": data_source.id}
@@ -295,6 +295,22 @@ def test_grouped_aggregate_rows_update_data_source_series_without_aggregation_ty
             "trashed": False,
         }
     ]
+
+    # The incomplete series makes the data source improperly configured.
+    response = api_client.post(
+        reverse(
+            "api:dashboard:data_sources:dispatch",
+            kwargs={"data_source_id": data_source.id},
+        ),
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST, response.json()
+    assert response.json() == {
+        "error": "ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED",
+        "detail": "The data_source configuration is incorrect: "
+        "The aggregation series aggregation type has to be set.",
+    }
 
 
 @pytest.mark.django_db

@@ -1166,6 +1166,10 @@ class LocalBaserowGroupedAggregateRowsUserServiceType(
                 raise ServiceImproperlyConfiguredDispatchException(
                     f"The aggregation series field has to be set."
                 )
+            if not agg_series.aggregation_type:
+                raise ServiceImproperlyConfiguredDispatchException(
+                    "The aggregation series aggregation type has to be set."
+                )
             if agg_series.field.trashed:
                 raise ServiceImproperlyConfiguredDispatchException(
                     f"The field with ID {agg_series.field.id} is trashed."
