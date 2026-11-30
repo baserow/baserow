@@ -348,11 +348,6 @@ class BuilderWorkflowActionService:
             provided that does not implement `BuilderWorkflowServiceAction`.
         """
 
-        if not issubclass(workflow_action.__class__, BuilderWorkflowServiceAction):
-            raise BuilderWorkflowActionCannotBeDispatched(
-                f"WorkflowAction {workflow_action.id} is not meant to be dispatched."
-            )
-
         CoreHandler().check_permissions(
             user,
             DispatchBuilderWorkflowActionOperationType.type,
@@ -370,6 +365,13 @@ class BuilderWorkflowActionService:
             user, workflow_action
         ):
             raise PermissionDenied(user)
+
+        # Runs after the permission checks so that a caller without access
+        # learns nothing about the action type.
+        if not issubclass(workflow_action.__class__, BuilderWorkflowServiceAction):
+            raise BuilderWorkflowActionCannotBeDispatched(
+                f"WorkflowAction {workflow_action.id} is not meant to be dispatched."
+            )
 
         # A published builder has no workspace of its own; the licence that
         # decides whether the action type may run is the one of the workspace
