@@ -1,5 +1,6 @@
 import GuidedTourVideoModal from '@baserow/modules/core/components/guidedTour/GuidedTourVideoModal'
 import { TestApp } from '@baserow/test/helpers/testApp'
+import { createYouTubePlayer } from '@baserow/modules/core/utils/youtube'
 
 const player = {
   loadVideoById: vi.fn(),
@@ -88,6 +89,23 @@ describe('GuidedTourVideoModal component', () => {
     // The last video must not restart the first one.
     endVideo()
     expect(player.loadVideoById).toHaveBeenCalledTimes(1)
+  })
+
+  test('closing before the player is ready destroys it once it is', async () => {
+    const ready = Promise.withResolvers()
+    createYouTubePlayer.mockReturnValueOnce(ready.promise)
+    const wrapper = await testApp.mount(GuidedTourVideoModal, {
+      props: { videos: ['abc'] },
+    })
+
+    const showing = wrapper.vm.show(0)
+    await wrapper.vm.$nextTick()
+    wrapper.vm.hide()
+    ready.resolve(player)
+    await showing
+
+    expect(player.destroy).toHaveBeenCalled()
+    expect(wrapper.vm.player).toBe(null)
   })
 
   test('closing destroys the player so the video stops playing', async () => {

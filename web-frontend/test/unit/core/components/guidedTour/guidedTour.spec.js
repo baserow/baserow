@@ -240,6 +240,45 @@ describe('GuidedTour component', () => {
     }
   )
 
+  const completeTours = async (types) => {
+    await store.dispatch('auth/forceUpdateUserData', {
+      user: { completed_guided_tours: types },
+    })
+    await flushPromises()
+  }
+
+  test('a tour that stops being active mid-tour continues with the remaining steps', async () => {
+    const afterShow = vi.spyOn(TestGuidedTourStep.prototype, 'afterShow')
+    authenticate([])
+    const wrapper = await testApp.mount(GuidedTour, {})
+    await clickNext(wrapper)
+    await clickNext(wrapper)
+    expect(visibleStepContent(wrapper)).toBe('main step 3')
+    afterShow.mockClear()
+
+    await completeTours(['test_main'])
+
+    expect(afterShow).toHaveBeenCalledTimes(1)
+    expect(afterShow.mock.contexts[0].content).toBe('main step 3')
+    expect(visibleStepContent(wrapper)).toBe('first time only tour step')
+  })
+
+  test('a tour whose steps all disappear mid-tour closes', async () => {
+    const afterShow = vi.spyOn(TestGuidedTourStep.prototype, 'afterShow')
+    authenticate([])
+    const wrapper = await testApp.mount(GuidedTour, {})
+    await clickNext(wrapper)
+    afterShow.mockClear()
+
+    await completeTours(['test_main', 'test_first_time_only'])
+
+    expect(afterShow).toHaveBeenCalledTimes(1)
+    expect(afterShow.mock.contexts[0].content).toBe(
+      'main step 2 first time only'
+    )
+    expect(wrapper.find('.guided-tour-step').exists()).toBe(false)
+  })
+
   test('a replayed tour can be stopped and replayed again', async () => {
     authenticate(['test_main', 'test_first_time_only'])
 
