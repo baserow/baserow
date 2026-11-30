@@ -188,12 +188,12 @@ describe('Management pages', () => {
   )
 
   test.each([
-    ['settings-members', true],
-    ['settings-teams', true],
-    ['settings-identities', true],
-    ['workspace-audit-log', true],
-    ['dashboard', false],
-  ])('Settings sidebar selection on %s is %s', (name, active) => {
+    ['settings-members', 'members'],
+    ['settings-teams', 'members'],
+    ['settings-identities', 'members'],
+    ['workspace-audit-log', 'settings'],
+    ['dashboard', null],
+  ])('highlights the active sidebar section on %s', (name, activeSection) => {
     const wrapper = mount(SidebarMenu, {
       props: { selectedWorkspace: workspace },
       global: {
@@ -207,8 +207,14 @@ describe('Management pages', () => {
         },
         stubs: {
           NuxtLink: {
-            template:
-              '<slot href="/members" :navigate="() => {}" :should-prefetch="() => false" />',
+            props: ['to'],
+            template: `
+              <slot
+                :href="'/' + to.name"
+                :navigate="() => {}"
+                :should-prefetch="() => false"
+              />
+            `,
           },
           SidebarSearch: true,
           NotificationPanel: true,
@@ -216,12 +222,17 @@ describe('Management pages', () => {
         },
       },
     })
+    const membersLink = wrapper.get('a[href="/settings-members"]')
+    const membersItem = membersLink.element.closest('li')
+    expect(membersItem.classList.contains('active')).toBe(
+      activeSection === 'members'
+    )
     expect(
       wrapper
         .get('[data-highlight="workspace-settings"]')
         .classes()
         .includes('active')
-    ).toBe(active)
+    ).toBe(activeSection === 'settings')
     wrapper.unmount()
   })
 })
