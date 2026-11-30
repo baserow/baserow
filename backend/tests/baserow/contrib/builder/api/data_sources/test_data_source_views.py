@@ -3696,7 +3696,10 @@ def _create_data_source_and_foreign_element(data_fixture):
         application=builder, authorized_user=user, name="test"
     )
     table, _, _ = data_fixture.build_table(
-        user=user, columns=[("Name", "text")], rows=[["Peter"]]
+        user=user,
+        database=data_fixture.create_database_application(workspace=builder.workspace),
+        columns=[("Name", "text")],
+        rows=[["Peter"]],
     )
     data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
         user=user, page=page, integration=integration, table=table

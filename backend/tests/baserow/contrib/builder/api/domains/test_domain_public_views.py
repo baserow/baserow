@@ -1406,7 +1406,12 @@ def test_public_dispatch_data_sources_cannot_use_hidden_element(
         application=builder, authorized_user=user, name="test"
     )
     table, _, _ = data_fixture.build_table(
-        user=user, columns=[("Name", "text")], rows=[["Peter"]]
+        user=user,
+        database=data_fixture.create_database_application(
+            workspace=builder_from.workspace
+        ),
+        columns=[("Name", "text")],
+        rows=[["Peter"]],
     )
     data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
         user=user,
