@@ -7,12 +7,12 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.db import OperationalError, connection, transaction
-from django.db.models import OuterRef, Q, QuerySet, Subquery
+from django.db.models import Case, Exists, OuterRef, Q, QuerySet, Subquery, Value, When
 
 from celery import chord, group
 from celery.exceptions import SoftTimeLimitExceeded
 from loguru import logger
-from opentelemetry import trace
+from opentelemetry import metrics, trace
 
 from baserow.celery_singleton_backend import SingletonAutoRescheduleFlag
 from baserow.config.celery import app
@@ -24,11 +24,37 @@ from baserow.contrib.database.search.handler import SearchHandler
 from baserow.contrib.database.table.models import RichTextFieldMention
 from baserow.contrib.database.views.handler import ViewSubscriptionHandler
 from baserow.contrib.database.views.models import View, ViewSubscription
-from baserow.core.models import Workspace
+from baserow.core.models import Template, Workspace
 from baserow.core.psycopg import is_query_canceled_error, tighten_statement_timeout
 from baserow.core.telemetry.utils import add_baserow_trace_attrs, baserow_trace
 
 tracer = trace.get_tracer(__name__)
+meter = metrics.get_meter(__name__)
+
+# The SDK's default buckets stop at 10s, a refresh can take minutes.
+REFRESH_DURATION_BUCKETS_MS = [
+    10,
+    50,
+    100,
+    250,
+    500,
+    1000,
+    2500,
+    5000,
+    10000,
+    30000,
+    60000,
+    180000,
+    540000,
+]
+
+workspace_refresh_duration = meter.create_histogram(
+    "baserow.periodic_field_update.workspace.duration",
+    unit="ms",
+    description="How long the periodic field update of one workspace took, by "
+    "workspace kind.",
+    explicit_bucket_boundaries_advisory=REFRESH_DURATION_BUCKETS_MS,
+)
 
 # Workspaces that take longer than this are logged by id so we can look into them.
 SLOW_WORKSPACE_LOG_THRESHOLD_SECONDS = 60
@@ -232,13 +258,14 @@ def _collect_workspace_ids_needing_update(
         threshold = now - timedelta(
             minutes=settings.BASEROW_PERIODIC_FIELD_UPDATE_UNUSED_WORKSPACE_INTERVAL_MIN
         )
+        not_refreshed_lately = Q(now__lte=threshold) | Q(now__isnull=True)
+        if workspace_id is None:
+            not_refreshed_lately &= ~Q(
+                id__in=Template.objects.old_revision_workspace_ids()
+            )
         workspaces = filter_distinct_workspace_ids_per_fields(
             field_qs, workspace_id
-        ).filter(
-            Q(id__in=recently_used_workspace_ids)
-            | Q(now__lte=threshold)
-            | Q(now__isnull=True)
-        )
+        ).filter(Q(id__in=recently_used_workspace_ids) | not_refreshed_lately)
         workspace_ids.update(workspaces.values_list("id", flat=True))
     return workspace_ids
 
@@ -413,24 +440,42 @@ def finish_periodic_fields_update(token: str):
     SingletonAutoRescheduleFlag(RUN_LOCK_KEY, timeout=RUN_LOCK_TTL).clear_if(token)
 
 
+def _workspace_kind() -> Case:
+    templates = Template.objects.filter(workspace_id=OuterRef("id"))
+    return Case(
+        When(Exists(templates.user()), then=Value("user_template")),
+        When(Exists(templates), then=Value("official_template")),
+        default=Value("workspace"),
+    )
+
+
 def _update_workspace_periodic_fields(
     workspace_id: int, update_now: bool = True
 ) -> None:
     # In a transaction so the batch deadline's statement_timeout covers it.
     with transaction.atomic():
-        workspace = Workspace.objects.filter(id=workspace_id, trashed=False).first()
+        workspace = (
+            Workspace.objects.filter(id=workspace_id, trashed=False)
+            .annotate(kind=_workspace_kind())
+            .first()
+        )
     if workspace is None:
         return
 
     started_at = time.monotonic()
-    for field_type_instance in field_type_registry.get_all():
-        # Each call filters the due fields once and early-returns (before refreshing
-        # `now`) when the workspace has none, so idle field types are a no-op.
-        _run_periodic_field_type_update_per_workspace(
-            field_type_instance, workspace, update_now
+    try:
+        for field_type_instance in field_type_registry.get_all():
+            # Each call filters the due fields once and early-returns (before
+            # refreshing `now`) when the workspace has none, so idle field types are a
+            # no-op.
+            _run_periodic_field_type_update_per_workspace(
+                field_type_instance, workspace, update_now
+            )
+    finally:
+        elapsed = time.monotonic() - started_at
+        workspace_refresh_duration.record(
+            elapsed * 1000, {"workspace_kind": workspace.kind}
         )
-
-    elapsed = time.monotonic() - started_at
     if elapsed >= SLOW_WORKSPACE_LOG_THRESHOLD_SECONDS:
         logger.warning(
             "Periodic field update for workspace {workspace_id} took {elapsed:.1f}s.",

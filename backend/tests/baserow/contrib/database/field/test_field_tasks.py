@@ -30,7 +30,7 @@ from baserow.contrib.database.fields.tasks import (
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.table.models import RichTextFieldMention
 from baserow.core.cache import local_cache
-from baserow.core.models import Workspace
+from baserow.core.models import Template, Workspace
 from baserow.core.psycopg import psycopg
 from baserow.core.trash.handler import TrashHandler
 
@@ -94,6 +94,62 @@ def test_run_periodic_fields_updates_dispatches_never_refreshed_workspace(
     header = chord_mock.call_args.args[0]
     dispatched = {wid for sig in header.tasks for wid in sig.args[0]}
     assert workspace.id in dispatched
+
+
+@pytest.mark.django_db
+def test_run_periodic_fields_updates_skips_old_revisions_nobody_opened(
+    data_fixture, settings
+):
+    settings.BASEROW_PERIODIC_FIELD_UPDATE_UNUSED_WORKSPACE_INTERVAL_MIN = 5
+    listed_then_in_review = data_fixture.create_user_template()
+    data_fixture.set_user_template_revision_states(
+        listed_then_in_review, ["private", "public", "in_review"]
+    )
+    previewed = data_fixture.create_user_template()
+    data_fixture.create_user_template_revision(previewed)
+    revisions = Template.objects.filter_by_root(
+        id__in=[listed_then_in_review.id, previewed.id]
+    )
+    with freeze_time("2020-01-01 00:00"):
+        for revision in revisions:
+            create_table_with_row_in_workspace(data_fixture, revision.workspace)
+    with freeze_time("2020-01-01 00:08"):
+        PeriodicFieldUpdateHandler.mark_workspace_as_recently_used(
+            previewed.workspace_id
+        )
+
+    with (
+        patch("baserow.contrib.database.fields.tasks.chord") as chord_mock,
+        freeze_time("2020-01-01 00:10"),
+    ):
+        run_periodic_fields_updates()
+
+    header = chord_mock.call_args.args[0]
+    dispatched = {wid for sig in header.tasks for wid in sig.args[0]}
+    assert dispatched == {revision.workspace_id for revision in revisions} - {
+        listed_then_in_review.workspace_id
+    }
+
+
+@pytest.mark.django_db
+def test_run_periodic_fields_updates_refreshes_old_revision_given_by_id(
+    data_fixture, settings
+):
+    settings.BASEROW_PERIODIC_FIELD_UPDATE_UNUSED_WORKSPACE_INTERVAL_MIN = 5
+    template = data_fixture.create_user_template()
+    data_fixture.create_user_template_revision(template)
+    with freeze_time("2020-01-01 00:00"):
+        create_table_with_row_in_workspace(data_fixture, template.workspace)
+
+    with (
+        patch(
+            "baserow.contrib.database.fields.tasks._update_workspace_periodic_fields"
+        ) as inline,
+        freeze_time("2020-01-01 00:10"),
+    ):
+        run_periodic_fields_updates(workspace_id=template.workspace_id, dispatch=False)
+
+    inline.assert_called_once_with(template.workspace_id, True)
 
 
 @pytest.mark.django_db
@@ -242,6 +298,58 @@ def test_update_workspace_periodic_fields_updates_now_fields(data_fixture, setti
     assert getattr(row, f"field_{field.id}") == datetime(
         2023, 2, 27, 10, 30, 0, tzinfo=timezone.utc
     )
+
+
+@pytest.mark.django_db
+def test_update_workspace_periodic_fields_records_duration_by_workspace_kind(
+    data_fixture,
+):
+    workspace = _workspace_with_now_formula(data_fixture)
+    official = data_fixture.create_template()
+    user_template = data_fixture.create_user_template()
+    for template in (official, user_template):
+        create_table_with_row_in_workspace(data_fixture, template.workspace)
+
+    with (
+        patch(
+            "baserow.contrib.database.fields.tasks.workspace_refresh_duration"
+        ) as duration,
+        local_cache.context(),
+    ):
+        for workspace_id in (
+            workspace.id,
+            official.workspace_id,
+            user_template.workspace_id,
+        ):
+            _update_workspace_periodic_fields(workspace_id)
+
+    assert [call.args[1] for call in duration.record.call_args_list] == [
+        {"workspace_kind": "workspace"},
+        {"workspace_kind": "official_template"},
+        {"workspace_kind": "user_template"},
+    ]
+
+
+@pytest.mark.django_db
+def test_update_workspace_periodic_fields_records_duration_of_failed_refresh(
+    data_fixture,
+):
+    workspace = _workspace_with_now_formula(data_fixture)
+
+    with (
+        patch(
+            "baserow.contrib.database.fields.tasks.workspace_refresh_duration"
+        ) as duration,
+        patch(
+            "baserow.contrib.database.fields.tasks."
+            "_run_periodic_field_type_update_per_workspace",
+            side_effect=RuntimeError,
+        ),
+        pytest.raises(RuntimeError),
+    ):
+        _update_workspace_periodic_fields(workspace.id)
+
+    assert duration.record.call_args.args[1] == {"workspace_kind": "workspace"}
 
 
 @pytest.mark.django_db
