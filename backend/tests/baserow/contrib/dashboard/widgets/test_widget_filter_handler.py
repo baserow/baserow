@@ -15,6 +15,7 @@ from baserow.contrib.dashboard.widgets.models import (
     WidgetFilterGroup,
     WidgetFilterTarget,
 )
+from baserow.core.cache import local_cache
 from baserow.core.formula import BaserowFormulaObject
 
 
@@ -121,7 +122,9 @@ def test_related_formula_edits_invalidate_cached_widget_properties(
 
     monkeypatch.setattr(widget_type, "extract_properties", extract)
     assert get_dashboard_used_property_names([owner]) == {"test": ["first"]}
-    assert get_dashboard_used_property_names([owner]) == {"test": ["first"]}
+    # A later read is another request, which starts with an empty local cache.
+    with local_cache.context():
+        assert get_dashboard_used_property_names([owner]) == {"test": ["first"]}
     condition = WidgetFilterCondition.objects.order_by("id").first()
     condition.value = BaserowFormulaObject.create("changed", mode="raw")
     condition.save()

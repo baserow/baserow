@@ -3,14 +3,19 @@ import pytest
 from baserow.contrib.automation.nodes.models import AutomationNode
 from baserow.contrib.automation.workflows.constants import WORKFLOW_DIRTY_CACHE_KEY
 from baserow.contrib.automation.workflows.handler import AutomationWorkflowHandler
-from baserow.core.cache import global_cache
+from baserow.core.cache import global_cache, local_cache
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.service import IntegrationService
 from baserow.core.trash.handler import TrashHandler
 
 
 def _is_marked_changed(workflow):
-    return global_cache.get(WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id), default=False)
+    # The flag is read by the next test run, which is another request or task and
+    # starts with an empty local cache.
+    with local_cache.context():
+        return global_cache.get(
+            WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id), default=False
+        )
 
 
 def _action_integration_id(workflow):

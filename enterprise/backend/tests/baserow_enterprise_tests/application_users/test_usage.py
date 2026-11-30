@@ -94,13 +94,19 @@ def publish(data_fixture, builder):
 
 def mark_over_limit_since(user_source, since):
     workspace = user_source.application.specific.get_workspace()
-    global_cache.update(
-        get_over_limit_cache_key(workspace.id), lambda _: since.isoformat()
-    )
+    # The periodic check stamps the moment in its own task, so the login that reads
+    # it starts with an empty local cache.
+    with local_cache.context():
+        global_cache.update(
+            get_over_limit_cache_key(workspace.id), lambda _: since.isoformat()
+        )
 
 
 def is_marked_over_limit(workspace):
-    return get_application_user_over_limit_since(workspace) is not None
+    # The stamp is read by a later login, which is another request and starts with
+    # an empty local cache.
+    with local_cache.context():
+        return get_application_user_over_limit_since(workspace) is not None
 
 
 def expire_instance_wide_count_cache():
