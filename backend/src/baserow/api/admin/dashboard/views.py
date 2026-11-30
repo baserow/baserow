@@ -49,7 +49,7 @@ class AdminDashboardView(APIView):
         total_users = User.objects.filter(is_active=True).count()
         total_workspaces = (
             Workspace.objects.filter(template__isnull=True)
-            .exclude(id__in=UserTemplateHandler().get_workspaces_being_built())
+            .exclude(id__in=UserTemplateHandler().get_workspaces_held_by_jobs())
             .count()
         )
         total_applications = Application.objects_without_shared.filter(

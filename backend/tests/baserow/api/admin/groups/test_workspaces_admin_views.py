@@ -12,8 +12,8 @@ from rest_framework.status import (
 )
 
 from baserow.core.jobs.constants import (
+    JOB_CANCELLED,
     JOB_FAILED,
-    JOB_FINISHED,
     JOB_PENDING,
     JOB_STARTED,
 )
@@ -195,17 +195,9 @@ def test_list_admin_workspaces(api_client, data_fixture, django_assert_num_queri
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("use_tmp_media_root")
-@pytest.mark.parametrize(
-    "state,listed",
-    [
-        (JOB_PENDING, False),
-        (JOB_STARTED, False),
-        (JOB_FINISHED, True),
-        (JOB_FAILED, True),
-    ],
-)
-def test_list_admin_workspaces_hides_workspaces_being_built(
-    api_client, data_fixture, state, listed
+@pytest.mark.parametrize("state", [JOB_PENDING, JOB_STARTED, JOB_FAILED, JOB_CANCELLED])
+def test_list_admin_workspaces_hides_workspaces_held_by_template_jobs(
+    api_client, data_fixture, state
 ):
     _, staff_token = data_fixture.create_user_and_token(is_staff=True)
     author = data_fixture.create_user()
@@ -220,10 +212,9 @@ def test_list_admin_workspaces_hides_workspaces_being_built(
     )
 
     assert response.status_code == HTTP_200_OK
-    expected = {job.source_workspace_id}
-    if listed:
-        expected.add(job.template_workspace_id)
-    assert {workspace["id"] for workspace in response.json()["results"]} == expected
+    assert {workspace["id"] for workspace in response.json()["results"]} == {
+        job.source_workspace_id
+    }
 
 
 @pytest.mark.django_db
@@ -309,11 +300,10 @@ def test_cant_delete_template_workspace(api_client, data_fixture):
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("use_tmp_media_root")
-def test_cant_delete_workspace_being_built(api_client, data_fixture):
+@pytest.mark.parametrize("state", [JOB_STARTED, JOB_FAILED])
+def test_cant_delete_workspace_held_by_template_job(api_client, data_fixture, state):
     _, staff_token = data_fixture.create_user_and_token(is_staff=True)
-    job = create_unfinished_job(
-        data_fixture, data_fixture.create_user(), state=JOB_STARTED
-    )
+    job = create_unfinished_job(data_fixture, data_fixture.create_user(), state=state)
 
     url = reverse(
         "api:admin:workspaces:edit", kwargs={"workspace_id": job.template_workspace_id}

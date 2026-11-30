@@ -7,7 +7,6 @@
     :confirm-disabled="!trimmedReason"
     danger
     :request="(template) => request(template, trimmedReason)"
-    @hidden="restoreFocus"
   >
     <p class="user-template-modal__description">
       {{ $t(description) }}
@@ -18,7 +17,6 @@
       required
     >
       <FormInput
-        ref="reasonInput"
         v-model="reason"
         :maxlength="MAX_REASON_LENGTH"
         :placeholder="
@@ -34,10 +32,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import UserTemplateConfirmModal from '@baserow/modules/core/components/template/UserTemplateConfirmModal'
-import { useReturnFocus } from '@baserow/modules/core/composables/useReturnFocus'
 
 const MAX_REASON_LENGTH = 1000
 
@@ -57,9 +54,7 @@ const props = defineProps({
   },
 })
 
-const { remember: rememberFocus, restore: restoreFocus } = useReturnFocus()
 const confirmModal = ref(null)
-const reasonInput = ref(null)
 const reason = ref('')
 
 const trimmedReason = computed(() => reason.value.trim())
@@ -105,12 +100,9 @@ const confirmKey = computed(() => {
     : 'rejectTemplateModal.reject'
 })
 
-async function show(...args) {
+function show(...args) {
   reason.value = (changesBlockReason.value && props.template.reason) || ''
-  rememberFocus()
   confirmModal.value.show(...args)
-  await nextTick()
-  reasonInput.value?.focus()
 }
 
 function hide(...args) {

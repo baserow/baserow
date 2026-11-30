@@ -112,6 +112,31 @@ def test_capture_event_action_done(
     )
 
 
+@pytest.mark.django_db
+@override_settings(POSTHOG_ENABLED=True)
+@patch("baserow.core.posthog.capture_user_event", side_effect=RuntimeError)
+def test_capture_event_action_done_failure_does_not_skip_other_callbacks(
+    mock_capture_event, data_fixture, django_capture_on_commit_callbacks
+):
+    next_callback = MagicMock()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        capture_event_action_done(
+            sender=None,
+            user=data_fixture.create_user(),
+            action_type=TestActionType(),
+            action_params={"must_be_kept": "yes", "must_be_removed": "yes"},
+            action_timestamp=None,
+            action_command_type=ActionCommandType.DO,
+            workspace=None,
+            session="session",
+        )
+        transaction.on_commit(next_callback)
+
+    mock_capture_event.assert_called_once()
+    next_callback.assert_called_once()
+
+
 class NotCapturedActionType(TestActionType):
     type = "not_captured"
     capture_analytics_event = False

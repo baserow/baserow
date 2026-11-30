@@ -148,5 +148,6 @@ def capture_event_action_done(
         transaction.on_commit(
             lambda: capture_user_event(
                 user, action_type.type, properties, workspace=workspace, session=session
-            )
+            ),
+            robust=True,
         )

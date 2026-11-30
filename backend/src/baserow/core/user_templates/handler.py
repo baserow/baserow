@@ -959,11 +959,12 @@ class UserTemplateHandler:
             for state in USER_TEMPLATE_ADMIN_STATES
         }
 
-    def get_workspaces_being_built(self) -> QuerySet:
+    def get_workspaces_held_by_jobs(self) -> QuerySet:
         """
-        Returns the ids of the workspaces a pending or running create or content
-        update job is copying a template into. Such a workspace is template content
-        before the job creates or updates the template pointing at it.
+        Returns the ids of the workspaces a create or content update job copied a
+        template into and that no template points at yet: while the job runs, and
+        after it failed or was cancelled until the cleanup deleted them with their
+        files, which it finds through the job.
 
         :return: A values queryset of workspace ids, without NULLs, usable in an
             `id__in` lookup.
@@ -971,21 +972,21 @@ class UserTemplateHandler:
 
         from baserow.core.user_templates.models import CreateUserTemplateJob
 
-        return (
-            CreateUserTemplateJob.objects.is_pending_or_running()
-            .filter(template_workspace__isnull=False)
-            .values("template_workspace_id")
-        )
+        # The commit sets the revision, after which the workspace is the template's.
+        return CreateUserTemplateJob.objects.filter(
+            template_workspace__isnull=False, revision__isnull=True
+        ).values("template_workspace_id")
 
-    def is_workspace_being_built(self, workspace: Workspace) -> bool:
+    def is_workspace_held_by_job(self, workspace: Workspace) -> bool:
         """
-        Whether a pending or running template job is copying into the workspace.
+        Whether a create or content update job holds the workspace, see
+        `get_workspaces_held_by_jobs`.
 
         :param workspace: The workspace to check.
         """
 
         return (
-            self.get_workspaces_being_built()
+            self.get_workspaces_held_by_jobs()
             .filter(template_workspace_id=workspace.id)
             .exists()
         )

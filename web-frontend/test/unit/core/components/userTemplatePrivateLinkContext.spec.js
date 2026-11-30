@@ -137,18 +137,33 @@ describe('UserTemplatePrivateLinkContext', () => {
       confirmModal().querySelectorAll('.user-template-modal__footer button')[
         index
       ]
-    const askToRegenerate = () =>
-      press(find('[aria-label="userTemplatePrivateLink.regenerate"]'))
+    const regenerateButton = () =>
+      find('[aria-label="userTemplatePrivateLink.regenerate"]')
+    const askToRegenerate = () => {
+      regenerateButton().focus()
+      return press(regenerateButton())
+    }
+    const tab = (shiftKey) =>
+      document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true })
+      )
 
     await askToRegenerate()
 
     expect(confirmModal().textContent).toContain(
       'userTemplatePrivateLink.confirmTitle'
     )
+    expect(document.activeElement).toBe(footerButton(0))
+    footerButton(1).focus()
+    tab(false)
+    expect(document.activeElement).toBe(find('.user-template-modal__close'))
+    tab(true)
+    expect(document.activeElement).toBe(footerButton(1))
 
     await press(footerButton(0))
 
     expect(confirmModal()).toBeNull()
+    expect(document.activeElement).toBe(regenerateButton())
     expect(sentRequests()).toStrictEqual([])
     expect(shownToken()).toBe(TOKEN)
     expect(wrapper.vm.isOpen()).toBe(true)

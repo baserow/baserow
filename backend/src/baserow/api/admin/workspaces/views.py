@@ -56,7 +56,7 @@ class WorkspacesAdminView(AdminListingView):
                 },
             )
             .exclude(template_count__gt=0)
-            .exclude(id__in=UserTemplateHandler().get_workspaces_being_built())
+            .exclude(id__in=UserTemplateHandler().get_workspaces_held_by_jobs())
         )
 
     @extend_schema(
@@ -137,7 +137,7 @@ class WorkspaceAdminView(APIView):
             workspace_id,
             base_queryset=Workspace.objects.select_for_update(of=("self",)),
         )
-        if UserTemplateHandler().is_workspace_being_built(workspace):
+        if UserTemplateHandler().is_workspace_held_by_job(workspace):
             raise CannotDeleteATemplateGroupError()
 
         handler = WorkspacesAdminHandler()
