@@ -4,14 +4,33 @@
     :model-value="localGroup.filters"
     :filter-groups="localGroup.filter_groups"
     :filter-type="localGroup.filter_type"
-    :fields="fields"
+    :fields="selectableFields"
+    :allowed-filter-types="isDateFilter ? dateFilterTypes : null"
     :default-filter-value="defaultFilterValue"
     :read-only="readOnly"
     :show-empty-state="false"
     @update:model-value="update('filters', $event)"
     @update:filter-groups="update('filter_groups', $event)"
     @update:filter-type="update('filter_type', $event)"
-  />
+  >
+    <template v-if="chooseFirstDateField" #actions="{ addFilter }">
+      <Dropdown
+        v-if="selectableFields.length"
+        :model-value="null"
+        :placeholder="$t('dateFilterWidget.chooseDateField')"
+        :aria-label="$t('dateFilterWidget.chooseDateField')"
+        @update:model-value="addFilter({ field: $event })"
+      >
+        <DropdownItem
+          v-for="field in selectableFields"
+          :key="field.id"
+          :name="field.name"
+          :value="field"
+        />
+      </Dropdown>
+      <p v-else>{{ $t('dateFilterWidget.noDateFields') }}</p>
+    </template>
+  </LocalBaserowTableServiceConditionalForm>
 </template>
 
 <script setup>
@@ -26,6 +45,25 @@ const props = defineProps({
   readOnly: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update'])
+const { $registry } = useNuxtApp()
+const dateFilterTypes = [
+  'date_is',
+  'date_is_not',
+  'date_is_before',
+  'date_is_on_or_before',
+  'date_is_after',
+  'date_is_on_or_after',
+]
+const isDateFilter = computed(
+  () => props.owner?.type === 'date_filter' && !props.readOnly
+)
+const selectableFields = computed(() =>
+  isDateFilter.value
+    ? props.fields.filter((field) =>
+        $registry.get('viewFilter', 'date_is').fieldIsCompatible(field)
+      )
+    : props.fields
+)
 const defaultFilterValue = computed(() =>
   props.owner
     ? { formula: `get('widget_data.${props.owner.id}')`, mode: 'simple' }
@@ -34,6 +72,12 @@ const defaultFilterValue = computed(() =>
 const form = ref(null)
 const storePrefix = inject('storePrefix', ref(''))
 const localGroup = ref(props.group)
+const chooseFirstDateField = computed(
+  () =>
+    isDateFilter.value &&
+    !localGroup.value.filters.length &&
+    !localGroup.value.filter_groups?.length
+)
 watch(
   () => props.group,
   (group) => {
@@ -72,7 +116,11 @@ const update = (key, value) => {
 }
 /** Add one condition on the first field it can filter, if there is one. */
 function addFirstFilter() {
-  if (props.readOnly || !form.value?.getFirstCompatibleField(props.fields))
+  if (
+    props.readOnly ||
+    chooseFirstDateField.value ||
+    !form.value?.getFirstCompatibleField(selectableFields.value)
+  )
     return
   form.value.addFilter()
 }

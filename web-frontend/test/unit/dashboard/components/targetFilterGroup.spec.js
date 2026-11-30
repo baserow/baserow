@@ -246,3 +246,54 @@ test('starts without a condition when no field can be filtered', async () => {
   expect(wrapper.emitted('update')).toBeUndefined()
   expect(dispatch).not.toHaveBeenCalledWith('toast/error', expect.anything())
 })
+
+test('seeds a date comparison on the date field chosen by the editor', async () => {
+  const wrapper = await testApp.mount(TargetFilterGroup, {
+    props: {
+      group: { filters: [], filter_groups: [], filter_type: 'AND' },
+      fields: [
+        { id: 90, type: 'text', name: 'Customer', primary: true },
+        { id: 91, type: 'date', name: 'Ordered on' },
+        { id: 92, type: 'created_on', name: 'Created on' },
+        {
+          id: 93,
+          type: 'formula',
+          formula_type: 'date',
+          name: 'Delivery date',
+        },
+        { id: 94, type: 'formula', formula_type: 'text', name: 'Order number' },
+      ],
+      dashboard: { id: 1 },
+      owner: { id: 2, type: 'date_filter' },
+    },
+  })
+  await wrapper.get('.dropdown__selected').trigger('click')
+  const items = wrapper.findAll('.select__item-link')
+  expect(items.map((item) => item.text())).toEqual([
+    'Ordered on',
+    'Created on',
+    'Delivery date',
+  ])
+  await items[1].trigger('click')
+  const updated = wrapper.emitted('update').at(-1)[0]
+  expect(updated.filters).toEqual([
+    expect.objectContaining({
+      field: 92,
+      type: 'date_is',
+      value: { formula: "get('widget_data.2')", mode: 'simple' },
+    }),
+  ])
+
+  const operator = wrapper.get('.filters__type')
+  await operator.get('.dropdown__selected').trigger('click')
+  expect(
+    operator.findAll('.select__item-link').map((item) => item.text())
+  ).toEqual([
+    'viewFilter.is',
+    'viewFilter.isNot',
+    'viewFilter.isBefore',
+    'viewFilter.isOnOrBefore',
+    'viewFilter.isAfter',
+    'viewFilter.isOnOrAfter',
+  ])
+})

@@ -71,7 +71,7 @@
           :group="link.alternative_group || emptyGroup()"
           :fields="fields"
           :dashboard="dashboard"
-          :owner="widget"
+          :owner="widget.type === 'date_filter' ? null : widget"
           @update="$emit('update', { ...link, alternative_group: $event })"
         />
       </section>

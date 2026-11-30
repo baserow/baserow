@@ -143,6 +143,7 @@ export default {
   },
   provide() {
     return {
+      availableViewFilterTypes: computed(() => this.filterTypes),
       dataProvidersAllowed:
         this.filterDataProvidersAllowed ?? this.dataProvidersAllowed,
       // Lets a footer component, like Kuma's prompt, work with the filters.
@@ -156,6 +157,8 @@ export default {
     }
   },
   props: {
+    // When supplied, the first type is the default for a new condition.
+    allowedFilterTypes: { type: Array, default: null },
     defaultFilterValue: {
       type: Object,
       default: () => ({ formula: '', mode: 'raw' }),
@@ -188,7 +191,11 @@ export default {
   },
   computed: {
     filterTypes() {
-      return this.$registry.getAll('viewFilter')
+      const types = this.$registry.getAll('viewFilter')
+      if (!this.allowedFilterTypes) return types
+      return Object.fromEntries(
+        this.allowedFilterTypes.map((type) => [type, types[type]])
+      )
     },
     footerComponents() {
       return Object.values(this.$registry.getAll('plugin'))
@@ -243,9 +250,11 @@ export default {
      * and the provided default value. If a `filterGroupId` is provided, it is added
      * to that group, otherwise it applies directly to the service.
      */
-    async addFilter({ filterGroupId = null } = {}) {
+    async addFilter({
+      filterGroupId = null,
+      field = this.getFirstCompatibleField(this.fields),
+    } = {}) {
       try {
-        const field = this.getFirstCompatibleField(this.fields)
         if (field === undefined) {
           await this.$store.dispatch('toast/error', {
             title: this.$t(
@@ -263,7 +272,7 @@ export default {
           newFilters.push({
             id: ulid(),
             field: field.id,
-            type: 'equal',
+            type: this.allowedFilterTypes?.[0] ?? 'equal',
             value: { ...this.defaultFilterValue },
             group: filterGroupId,
           })
