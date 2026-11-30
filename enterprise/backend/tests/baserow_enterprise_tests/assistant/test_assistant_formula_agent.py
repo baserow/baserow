@@ -543,6 +543,27 @@ def test_an_unrecognised_field_id_is_reported_instead_of_silently_dropped(monkey
     assert "999" in str(exc_info.value)
 
 
+def test_a_field_the_model_returned_no_formula_for_is_reported_on_retry(monkeypatch):
+    """Without it, every retry read "None (first attempt)" and failed alike."""
+
+    generate = _generation_env(monkeypatch, {}, [])
+    from baserow_enterprise.assistant.tools.shared import agents as shared_agents
+
+    run = shared_agents.run_agent_sync_with_model
+    prompts = []
+    monkeypatch.setattr(
+        shared_agents,
+        "run_agent_sync_with_model",
+        lambda agent, prompt, **kw: prompts.append(prompt) or run(agent, prompt),
+    )
+
+    with pytest.raises(ValueError) as exc_info:
+        generate({892: {"name": "Entry"}}, _StubContext())
+
+    assert "No formula was returned for 892" in prompts[1]
+    assert "No formula was returned for 892" in str(exc_info.value)
+
+
 def test_generated_formulas_apply_when_the_model_keys_them_by_field_name(monkeypatch):
     """The request describes each field id with its name; either key is the field."""
 
