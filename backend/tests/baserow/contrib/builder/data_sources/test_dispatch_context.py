@@ -6,7 +6,6 @@ from django.http import HttpRequest
 import pytest
 from rest_framework.request import Request
 
-from baserow.api.exceptions import RequestBodyValidationException
 from baserow.contrib.builder.data_sources.builder_dispatch_context import (
     BuilderDispatchContext,
 )
@@ -45,17 +44,6 @@ def test_dispatch_context_page_range():
     dispatch_context = BuilderDispatchContext(request, fake_page())
 
     assert dispatch_context.range(None) == (0, 0)
-
-
-@pytest.mark.parametrize("data", [None, [], "x", 1])
-def test_dispatch_context_refuses_request_data_that_is_not_an_object(data):
-    request = HttpRequest()
-    request.data = data
-
-    with pytest.raises(RequestBodyValidationException) as exc_info:
-        BuilderDispatchContext(request, fake_page())
-
-    assert exc_info.value.status_code == 400
 
 
 @pytest.mark.django_db

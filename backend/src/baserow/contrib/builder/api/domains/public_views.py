@@ -13,7 +13,7 @@ from baserow.api.applications.errors import ERROR_APPLICATION_DOES_NOT_EXIST
 from baserow.api.applications.serializers import (
     PublicPolymorphicApplicationResponseSerializer,
 )
-from baserow.api.decorators import map_exceptions
+from baserow.api.decorators import map_exceptions, require_request_data_type
 from baserow.api.errors import ERROR_PERMISSION_DENIED
 from baserow.api.schemas import CLIENT_SESSION_ID_SCHEMA_PARAMETER, get_error_schema
 from baserow.api.services.errors import (
@@ -567,6 +567,7 @@ class PublicDispatchDataSourceView(APIView):
             UnexpectedDispatchException: ERROR_SERVICE_UNEXPECTED_DISPATCH_ERROR,
         }
     )
+    @require_request_data_type(dict)
     def post(self, request, data_source_id: int, builder_id: int | None = None):
         """
         Call the given data_source related service dispatch method.
@@ -618,6 +619,7 @@ class PublicDispatchDataSourcesView(APIView):
             DoesNotExist: ERROR_DATA_DOES_NOT_EXIST,
         }
     )
+    @require_request_data_type(dict)
     def post(self, request, page_id: str, builder_id: int | None = None):
         """
         Call the given data_source related service dispatch method.

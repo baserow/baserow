@@ -430,6 +430,7 @@ class DispatchBuilderWorkflowActionView(APIView):
             UnexpectedDispatchException: ERROR_SERVICE_UNEXPECTED_DISPATCH_ERROR,
         }
     )
+    @require_request_data_type(dict)
     def post(
         self,
         request,
