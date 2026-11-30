@@ -1,8 +1,14 @@
+from django.contrib.auth.models import AbstractUser
+
 from rest_framework import serializers
 
 from baserow.contrib.integrations.oauth_account.integration_types import (
     OAuthAccountIntegrationDict,
     OAuthAccountIntegrationTypeMixin,
+)
+from baserow.core.feature_flags import (
+    FF_MICROSOFT_INTEGRATION,
+    feature_flag_is_enabled,
 )
 from baserow.core.integrations.registries import IntegrationType
 
@@ -35,3 +41,21 @@ class MicrosoftIntegrationType(OAuthAccountIntegrationTypeMixin, IntegrationType
             "sign-in.",
         ),
     }
+
+    def is_enabled(self, user: AbstractUser | None = None) -> bool:
+        return feature_flag_is_enabled(FF_MICROSOFT_INTEGRATION, user=user)
+
+    def prepare_values(self, values, user, application=None, instance=None):
+        """
+        Refuses to create or change a Microsoft integration while its feature
+        flag is off.
+
+        :raises FeatureDisabledException: When the feature flag is off.
+        """
+
+        feature_flag_is_enabled(
+            FF_MICROSOFT_INTEGRATION, user=user, raise_if_disabled=True
+        )
+        return super().prepare_values(
+            values, user, application=application, instance=instance
+        )

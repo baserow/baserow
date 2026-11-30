@@ -161,4 +161,14 @@ export class IntegrationType extends Registerable {
   getOrder() {
     return 0
   }
+
+  /**
+   * Whether integrations of this type can be created and used, e.g. false
+   * while a feature flag hides the type. A disabled type isn't offered.
+   *
+   * @returns {boolean}
+   */
+  isEnabled() {
+    return true
+  }
 }
