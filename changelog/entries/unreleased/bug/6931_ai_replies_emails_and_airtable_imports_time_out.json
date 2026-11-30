@@ -1,0 +1,13 @@
+{
+    "type": "bug",
+    "message": "AI replies, emails and Airtable imports time out",
+    "issue_origin": "github",
+    "issue_number": 6931,
+    "domain": "core",
+    "bullet_points": [
+        "AI replies stop 60s after their 15 min deadline",
+        "SMTP steps time out after 60 seconds",
+        "Airtable requests time out after 3 minutes"
+    ],
+    "created_at": "2026-11-30"
+}
