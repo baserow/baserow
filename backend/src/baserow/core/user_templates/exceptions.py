@@ -99,10 +99,3 @@ class UserTemplatesDisabled(Exception):
     Raised when user templates are created, changed, shared, installed or
     downloaded while the instance admin turned them off.
     """
-
-
-class TemplateHasUnfinishedJobs(Exception):
-    """
-    Raised when the content of a user template is rebuilt while a job that reads
-    or writes it is pending or running.
-    """

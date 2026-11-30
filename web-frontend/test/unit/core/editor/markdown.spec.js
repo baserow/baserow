@@ -461,6 +461,21 @@ describe('official TipTap Markdown integration', () => {
     }
   })
 
+  test('neutralized template text keeps link destinations', () => {
+    const content = '[x] [p](/u/@12 "@user")\n\n[x]: /u/@12 "x_@a.b@user"'
+    const grid = document.createElement('div')
+    grid.innerHTML = parseMarkdown(content, { openLinkOnClick: true })
+    editor = createEditor(content)
+    const row = document.createElement('div')
+    row.innerHTML = editor.getHTML()
+    for (const rendered of [grid, row]) {
+      const hrefs = [...rendered.querySelectorAll('a')].map((a) => a.href)
+      expect(hrefs).toEqual(
+        ['/u/@12', '/u/@12'].map((h) => new URL(h, location.href).href)
+      )
+    }
+  })
+
   // The expected outputs of test_neutralize_mentions in
   // backend/tests/baserow/contrib/database/field/test_rich_text_utils.py.
   test.each([
@@ -470,10 +485,26 @@ describe('official TipTap Markdown integration', () => {
     'Run `@user` and @user',
     '[@user](https://example.org/@12) @user',
     '`[`x](https://e.org/@user) <https://e.org/@user>',
-    '[x](https://g.co/@52.2,(1)) [x](@user "t") Close ](@user) now',
+    '[x](https://g.co/@52.2,(1)) [x](@12 "t") Close ](@user) now',
     '[x](javascript:@user) [x](/a?b&c=@user)',
     '[a\n\nb](@user) [c\n- d](@user)',
     '\\@12 _@user_ \\.@user a@12@user @１２',
+    '[x] [p](/u/@12 "@user")\n\n[x]: /u/@12 "x_@a.b@user"',
+    'x_@ann.bob@user hi',
+    '[x]\n\n[x]: /u/@user\t"t"',
+    '[ ]: /u/@user\n\n[p](/u/@user "a\\" )',
+    `[${'a'.repeat(1000)}]: /u/@user`,
+    "[\u00a0]: /u/@user\n\n[x]: /u/@user 'a\\' b'",
+    '[x]: /u/@12 (t)\n[y]:\n/v/@13',
+    'a\n[x]: /u/@user\n\n[z]: /w/@user(a b)',
+    '- [ ] a\n\n [x]: /u/@user',
+    '10. a\n\n   [x]:\n/u/@user',
+    '| a | b | c |\n|---|---|---|\n' +
+      '| [p](/u/@user "a | b") | [p](/u/@user \'a | b\') ' +
+      '| [p](/u/@user (a | b)) |',
+    'https://e.org/![i](/u/@user "t") www.e.org/x[p](/u/@user "t")',
+    'a@_.c@user +@b.c@user',
+    '[a|b]: /u/@user\n-|-\n\n[a\\|b]: /u/@user\n--',
   ])('neutralized template text shows no mention: %s', (content) => {
     const users = [3, 10, 12, 13, 52, 123].map((id) => ({
       user_id: id,

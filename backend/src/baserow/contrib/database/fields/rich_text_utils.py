@@ -41,11 +41,22 @@ _ESCAPE_OR_MENTION = r"(?P<escape>\\.)|@[0-9]+(?![A-Za-z0-9])"
 _MENTION_REGEX = re.compile(_ESCAPE_OR_MENTION)
 # Readers show a link with an unsafe scheme as text, entities decoded.
 _LINK_DESTINATION_CHAR = r"[^()<>\[\]\\|&\s\x00-\x20\x7f]"
+_SAFE_SCHEME = r"(?!(?i:javascript|vbscript|file|data):)"
+# Readers parse backslashes in titles differently and tables split cells at
+# ``|``, so such titles and labels aren't kept.
+_LINK_TITLE = r"""(?:"[^"\\|\n]*"|'[^'\\|\n]*'|\([^()\\|\n]*\))"""
+_BRACKET_TEXT_CHAR = r"(?:[^\[\]\\|\n]|\\[^|\n])"
 _MENTION_OR_LINK_REGEX = re.compile(
-    r"\[(?P<link_text>(?:[^\[\]\\|\n]|\\[^\n])*)\]"
-    r"(?P<link_target>\([ \t]*(?!(?i:javascript|vbscript|file|data):)"
+    r"(?P<definition_label>(?m:^)\[(?![\s\ufeff]*\])"
+    rf"(?P<label>{_BRACKET_TEXT_CHAR}+)\]:)"
+    rf"(?P<definition_target> *(?:\n[ \t]*)?{_SAFE_SCHEME}{_LINK_DESTINATION_CHAR}+)"
+    rf"(?P<definition_title>(?: +| *\n[ \t]*){_LINK_TITLE})?"
+    r"(?P<definition_end> *)(?=\n|\Z)"
+    rf"|\[(?P<link_text>{_BRACKET_TEXT_CHAR}*)\]"
+    rf"(?P<link_target>\([ \t]*{_SAFE_SCHEME}"
     rf"(?:{_LINK_DESTINATION_CHAR}"
-    rf"|\({_LINK_DESTINATION_CHAR}*\))*[ \t]*\))|{_ESCAPE_OR_MENTION}"
+    rf"|\({_LINK_DESTINATION_CHAR}*\))*)(?P<link_title>[ \t]+{_LINK_TITLE})?"
+    rf"(?P<link_end>[ \t]*\))|{_ESCAPE_OR_MENTION}"
 )
 NEUTRAL_MENTION = "@user"
 
@@ -387,16 +398,68 @@ def _is_literal_mention(text: str, start: int) -> bool:
     digits = before
     while digits >= 0 and text[digits] in string.digits:
         digits -= 1
-    return digits < 0 or text[digits] != "@"
+    return (digits < 0 or text[digits] != "@") and not _follows_email(text, start)
+
+
+_EMAIL_LOCAL_CHARS = frozenset(string.ascii_letters + string.digits + "._+-")
+_EMAIL_DOMAIN_CHARS = frozenset(string.ascii_letters + string.digits + "._-")
+_EMAIL_DOMAIN_REGEX = re.compile(r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*[A-Za-z0-9])+")
+
+
+def _follows_email(text: str, start: int) -> bool:
+    # The editor links an email address and reads a mention right after it.
+    domain = start
+    while domain > 0 and text[domain - 1] in _EMAIL_DOMAIN_CHARS:
+        domain -= 1
+    return (
+        domain > 1
+        and text[domain - 1] == "@"
+        and text[domain - 2] in _EMAIL_LOCAL_CHARS
+        and _EMAIL_DOMAIN_REGEX.fullmatch(text, domain, start) is not None
+    )
+
+
+def _starts_paragraph(text: str, line_start: int) -> bool:
+    if line_start == 0:
+        return True
+    previous_line = text[text.rfind("\n", 0, line_start - 1) + 1 : line_start - 1]
+    return not previous_line.strip(" \t")
 
 
 def _map_mentions(
     text: str, transform: Callable[[re.Match], str], regex: re.Pattern
 ) -> str:
+    definition_end = 0
+
+    def _text(value: Optional[str]) -> str:
+        return _map_mentions(value, transform, _MENTION_REGEX) if value else ""
+
     def _replace(match: re.Match) -> str:
-        if match.groupdict().get("link_target") is not None:
-            link_text = _map_mentions(match.group("link_text"), transform, regex)
-            return f"[{link_text}]{match.group('link_target')}"
+        nonlocal definition_end
+        groups = match.groupdict()
+        if groups.get("definition_label") is not None:
+            # A definition can't interrupt a paragraph.
+            if len(groups["label"]) > 999 or (
+                match.start() != definition_end
+                and not _starts_paragraph(text, match.start())
+            ):
+                return _text(match.group())
+            definition_end = match.end() + 1
+            return (
+                _text(groups["definition_label"])
+                + groups["definition_target"]
+                + _text(groups["definition_title"])
+                + groups["definition_end"]
+            )
+        if groups.get("link_target") is not None:
+            # A bare URL right before the link takes in its destination in the editor.
+            if groups["link_title"] and (
+                match.start() and text[match.start() - 1] not in string.whitespace
+            ):
+                return _text(match.group())
+            link_text = _map_mentions(groups["link_text"], transform, regex)
+            title = _text(groups["link_title"])
+            return f"[{link_text}]{groups['link_target']}{title}{groups['link_end']}"
         if match.group("escape") or _is_literal_mention(text, match.start()):
             return match.group()
         return transform(match)
@@ -417,10 +480,10 @@ def neutralize_mentions(content: str) -> str:
     Replaces every ``@<user id>`` in ``content`` that a reader could show as a
     mention with ``NEUTRAL_MENTION``, so that it points at no user. Code is
     rewritten too: no reader shows a mention there, but the backend can't tell
-    code apart from text exactly like both readers. An ``@<digits>`` that every
-    reader keeps as text stays as written: glued to a word or an email-like
-    address, followed by a letter, escaped, or in the destination of a link in
-    text without code or HTML.
+    code apart from text exactly like both readers. An ``@<digits>`` stays as
+    written only where every reader keeps it as text: glued to a word that is not
+    email-like, followed by a letter, escaped, or in a link destination in text
+    without code or HTML.
     """
 
     if "@" not in content:

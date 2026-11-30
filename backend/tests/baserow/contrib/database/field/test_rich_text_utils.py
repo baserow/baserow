@@ -500,7 +500,7 @@ class TestCodeIsLiteral:
         ),
         (
             '[x](https://g.co/@52.2,(1)) [x](@12 "t") Close ](@12) now',
-            '[x](https://g.co/@52.2,(1)) [x](@user "t") Close ](@user) now',
+            '[x](https://g.co/@52.2,(1)) [x](@12 "t") Close ](@user) now',
         ),
         (
             "[x](javascript:@12) [x](/a?b&c=@12)",
@@ -511,10 +511,56 @@ class TestCodeIsLiteral:
             "\\@12 _@12_ \\.@12 a@12@13 @１２",
             "\\@12 _@user_ \\.@user a@12@user @１２",
         ),
+        (
+            '[x] [p](/u/@12 "@13")\n\n[x]: /u/@12 "x_@a.b@12"',
+            '[x] [p](/u/@12 "@user")\n\n[x]: /u/@12 "x_@a.b@user"',
+        ),
+        ("x_@ann.bob@12 hi", "x_@ann.bob@user hi"),
+        ('[x]\n\n[x]: /u/@12\t"t"', '[x]\n\n[x]: /u/@user\t"t"'),
+        (
+            '[ ]: /u/@12\n\n[p](/u/@12 "a\\" )',
+            '[ ]: /u/@user\n\n[p](/u/@user "a\\" )',
+        ),
+        (f"[{'a' * 1000}]: /u/@12", f"[{'a' * 1000}]: /u/@user"),
+        (
+            "[\u00a0]: /u/@12\n\n[x]: /u/@12 'a\\' b'",
+            "[\u00a0]: /u/@user\n\n[x]: /u/@user 'a\\' b'",
+        ),
+        ("[x]: /u/@12 (t)\n[y]:\n/v/@13", "[x]: /u/@12 (t)\n[y]:\n/v/@13"),
+        (
+            "a\n[x]: /u/@12\n\n[z]: /w/@12(a b)",
+            "a\n[x]: /u/@user\n\n[z]: /w/@user(a b)",
+        ),
+        ("- [ ] a\n\n [x]: /u/@12", "- [ ] a\n\n [x]: /u/@user"),
+        ("10. a\n\n   [x]:\n/u/@12", "10. a\n\n   [x]:\n/u/@user"),
+        (
+            "| a | b | c |\n|---|---|---|\n"
+            "| [p](/u/@12 \"a | b\") | [p](/u/@12 'a | b') "
+            "| [p](/u/@12 (a | b)) |",
+            "| a | b | c |\n|---|---|---|\n"
+            "| [p](/u/@user \"a | b\") | [p](/u/@user 'a | b') "
+            "| [p](/u/@user (a | b)) |",
+        ),
+        (
+            'https://e.org/![i](/u/@12 "t") www.e.org/x[p](/u/@12 "t")',
+            'https://e.org/![i](/u/@user "t") www.e.org/x[p](/u/@user "t")',
+        ),
+        ("a@_.c@12 +@b.c@12", "a@_.c@user +@b.c@user"),
+        (
+            "[a|b]: /u/@12\n-|-\n\n[a\\|b]: /u/@12\n--",
+            "[a|b]: /u/@user\n-|-\n\n[a\\|b]: /u/@user\n--",
+        ),
     ],
 )
 def test_neutralize_mentions(content, expected):
     assert neutralize_mentions(content) == expected
+
+
+def test_neutralize_mentions_with_many_definition_lines_is_linear():
+    content = "a\n[x]: /u/@12\n" * 20_000
+    start = time.perf_counter()
+    neutralize_mentions(content)
+    assert time.perf_counter() - start < 1
 
 
 def test_extract_mentioned_user_ids_skips_what_readers_show_as_text():
