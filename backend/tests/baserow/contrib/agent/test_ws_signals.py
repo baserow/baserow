@@ -4,7 +4,9 @@ from uuid import UUID, uuid4
 
 from django.db import transaction
 
+import msgpack
 import pytest
+from kombu.utils import json as kombu_json
 from pytest_mock import MockerFixture
 from rest_framework.fields import DateTimeField
 
@@ -289,6 +291,31 @@ def test_renames_pins_deletions_and_restores_notify_only_the_owner(
         call([user.id], update_of(conversation), ignore_web_socket_id=None),
     ]
     pending_count_updated.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_an_update_during_a_reply_sends_the_run_id_as_a_string(
+    data_fixture, configured_agent, mocker, django_capture_on_commit_callbacks
+):
+    user = data_fixture.create_user()
+    agent = configured_agent(user=user)
+    mocker.patch.object(ChatRunHandler, "_enqueue")
+    with django_capture_on_commit_callbacks(execute=True):
+        started = conversation_write(data_fixture, user, agent, "conversation")()
+    broadcast = mocker.patch(
+        "baserow.contrib.agent.ws.signals.broadcast_to_users.delay"
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        action_type_registry.get_by_type(UpdateAgentConversationActionType).do(
+            user, agent.id, started.conversation.uuid, pinned=True
+        )
+
+    conversation = AgentConversation.objects.get(id=started.conversation.id)
+    payload = broadcast.call_args.args[1]
+    expected = update_of(conversation, started.run_id)["conversation"]
+    assert payload["conversation"] == expected
+    msgpack.packb(kombu_json.loads(kombu_json.dumps(payload)))
 
 
 @pytest.mark.django_db

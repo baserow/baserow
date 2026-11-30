@@ -138,7 +138,7 @@ def _notify_readers(
 
 def _serialize_listed(
     conversation: AgentConversation,
-    conversation_runs: dict[int, UUID | str] | None = None,
+    conversation_runs: dict[int, UUID] | None = None,
 ) -> dict:
     """
     :param conversation: The conversation to serialize.
@@ -168,7 +168,7 @@ def conversation_activity(
         user,
         "agent_conversation_activity",
         conversation=_serialize_listed(
-            conversation, {conversation.id: str(run_id)} if run_id else {}
+            conversation, {conversation.id: run_id} if run_id else {}
         ),
     )
 
