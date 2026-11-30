@@ -3049,17 +3049,17 @@ def test_aggregations_view_ownership_type(data_fixture):
         ),
     ]
 
-    handler.get_view_field_aggregations(user, view, hidden_field_ids=None)
+    handler.get_view_field_aggregations(user, view)
     handler.get_field_aggregations(user, view, aggr)
 
     view.ownership_type = "personal"
     view.save()
 
     with pytest.raises(PermissionDenied):
-        handler.get_view_field_aggregations(user, view, hidden_field_ids=None)
+        handler.get_view_field_aggregations(user, view)
 
     with pytest.raises(PermissionDenied):
-        handler.get_view_field_aggregations(user2, view, hidden_field_ids=None)
+        handler.get_view_field_aggregations(user2, view)
 
     with pytest.raises(PermissionDenied):
         handler.get_field_aggregations(user, view, aggr)

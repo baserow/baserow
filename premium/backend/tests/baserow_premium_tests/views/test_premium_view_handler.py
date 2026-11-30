@@ -755,15 +755,13 @@ def test_aggregations_personal_ownership_type(
         ),
     ]
 
-    aggregations = handler.get_view_field_aggregations(
-        user, view, hidden_field_ids=None
-    )
+    aggregations = handler.get_view_field_aggregations(user, view)
     assert field.db_column in aggregations
 
     handler.get_field_aggregations(user, view, aggr)
 
     with pytest.raises(PermissionDenied):
-        handler.get_view_field_aggregations(user2, view, hidden_field_ids=None)
+        handler.get_view_field_aggregations(user2, view)
 
     with pytest.raises(PermissionDenied):
         handler.get_field_aggregations(user2, view, aggr)

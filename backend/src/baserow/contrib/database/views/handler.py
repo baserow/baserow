@@ -113,7 +113,10 @@ from baserow.contrib.database.views.registries import (
     ViewType,
     view_ownership_type_registry,
 )
-from baserow.contrib.database.views.utils import get_user_visible_aggregations
+from baserow.contrib.database.views.utils import (
+    get_user_visible_aggregations,
+    get_visible_field_ids,
+)
 from baserow.contrib.database.views.view_filter_groups import ViewGroupedFiltersAdapter
 from baserow.core.cache import local_cache
 from baserow.core.db import specific_iterator, sql, transaction_atomic
@@ -3429,6 +3432,10 @@ class ViewHandler:
             )
         return queryset
 
+    def _get_hidden_field_ids(self, user: AbstractUser, view: View) -> Set[int]:
+        view_ownership_type = view_ownership_type_registry.get(view.ownership_type)
+        return view_ownership_type.get_hidden_field_ids_for_user(user, view)
+
     def _get_aggregation_lock_cache_key(self, view: View):
         """
         Returns the aggregation lock cache key for the specified view.
@@ -3544,8 +3551,6 @@ class ViewHandler:
         search: Optional[str] = None,
         search_mode: Optional[SearchMode] = None,
         skip_perm_check: bool = False,
-        *,
-        hidden_field_ids: Optional[Set[int]],
     ) -> Dict[str, Any]:
         """
         Returns a dict of aggregation for all aggregation configured for the view in
@@ -3563,16 +3568,16 @@ class ViewHandler:
         :param with_total: Whether the total row count should be returned in the
             result.
         :param adhoc_filters: The filters that can be optionally applied.
-        :param combine_filters: If set to True, the adhoc filters will be used
-            together with the view filters. Otherwise ad hoc filters will be
-            used if provided.
+        :param combine_filters: If set to True, or when the view ownership type
+            enforces the view filters for the user, the adhoc filters are used
+            together with the view filters. Otherwise ad hoc filters are used if
+            provided.
         :param search: the search string to considerate. If the search parameter is
             defined, we don't use the cache so we recompute aggregation on the fly.
         :param search_mode: the search mode that the search is using.
         :param skip_perm_check: If permission checks should be skipped,
-            e.g. for public aggregations.
-        :param hidden_field_ids: Fields hidden from the user, which are left out
-            even when the view shows them.
+            e.g. for public aggregations. Otherwise the fields the view ownership
+            type hides from the user are left out even when the view shows them.
         :raises FieldAggregationNotSupported: When the view type doesn't support
             field aggregation.
         :return: A dict of aggregation value
@@ -3586,6 +3591,10 @@ class ViewHandler:
                 context=view,
                 raise_permission_exceptions=True,
             )
+
+        hidden_field_ids = (
+            None if skip_perm_check else self._get_hidden_field_ids(user, view)
+        )
 
         view_type = view_type_registry.get_by_model(view.specific_class)
         # Check if view supports field aggregation
@@ -3716,6 +3725,8 @@ class ViewHandler:
         :param skip_perm_check: Skips the permission check if not necessary.
         :param restrict_to_field_ids: Restrict the aggregations only to certain
             fields, for example if the aggregation is requested for public views.
+            When None and the permission check runs, the fields the view
+            ownership type hides from the user are refused instead.
         :raises FieldAggregationNotSupported: When the view type doesn't support
             field aggregation.
         :raises FieldNotInTable: When one of the field doesn't belong to the specified
@@ -3735,6 +3746,11 @@ class ViewHandler:
 
         if model is None:
             model = view.table.get_model()
+
+        if not skip_perm_check and restrict_to_field_ids is None:
+            restrict_to_field_ids = get_visible_field_ids(
+                model, self._get_hidden_field_ids(user, view)
+            )
 
         if adhoc_filters is None:
             adhoc_filters = AdHocFilters()

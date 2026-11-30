@@ -63,7 +63,7 @@ class DistributionAggregation:
         )
 
 
-def get_visible_field_ids(model, hidden_field_ids) -> Optional[List[int]]:
+def get_visible_field_ids(model, hidden_field_ids) -> Optional[Set[int]]:
     """
     Returns the ids of the model's fields that are not hidden, or `None` when
     nothing is hidden, so that callers can pass it as an allowlist that only
@@ -72,11 +72,11 @@ def get_visible_field_ids(model, hidden_field_ids) -> Optional[List[int]]:
 
     if not hidden_field_ids:
         return None
-    return [
+    return {
         field_id
         for field_id in model._field_objects.keys()
         if field_id not in hidden_field_ids
-    ]
+    }
 
 
 def get_user_visible_aggregations(

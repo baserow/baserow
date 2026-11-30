@@ -631,7 +631,6 @@ class GridViewGroupByDataView(APIView):
                 search=query_params.get("search"),
                 search_mode=query_params.get("search_mode"),
                 adhoc_filters=adhoc_filters,
-                hidden_field_ids=hidden_field_ids,
             )
             totals = {
                 field: json_safe_aggregation_value(value)
@@ -750,7 +749,6 @@ class GridViewFieldAggregationsView(APIView):
             search=search,
             search_mode=search_mode,
             adhoc_filters=adhoc_filters,
-            hidden_field_ids=get_hidden_field_ids_for_view_user(request.user, view),
         )
 
         result = {
@@ -857,7 +855,6 @@ class PublicGridViewFieldAggregationsView(APIView):
             adhoc_filters=adhoc_filters,
             combine_filters=True,
             skip_perm_check=True,
-            hidden_field_ids=None,
         )
 
         result = {
@@ -963,15 +960,11 @@ class GridViewFieldAggregationView(APIView):
         # Compute aggregation
         # Note: we can't optimize model by giving a model with just
         # the aggregated field because we may need other fields for filtering
-        model = view.table.get_model()
-        hidden_field_ids = get_hidden_field_ids_for_view_user(request.user, view)
         aggregations = view_handler.get_field_aggregations(
             request.user,
             view,
             [(field_instance, aggregation_type)],
-            model,
             with_total=total,
-            restrict_to_field_ids=get_visible_field_ids(model, hidden_field_ids),
         )
 
         result = {
@@ -1105,7 +1098,6 @@ class PublicGridViewGroupByDataView(APIView):
                 adhoc_filters=AdHocFilters.from_request(request),
                 combine_filters=True,
                 skip_perm_check=True,
-                hidden_field_ids=None,
             )
             totals = {
                 field: json_safe_aggregation_value(value)

@@ -32,7 +32,7 @@ describe('sort and group by menus with an entry on a field not listed', () => {
     await testApp.afterEach()
   })
 
-  test.each([
+  const menus = [
     ['sort', ViewSortContext, { disableSort: false }, '.sortings__remove'],
     [
       'group by',
@@ -40,16 +40,33 @@ describe('sort and group by menus with an entry on a field not listed', () => {
       { disableGroupBy: false },
       '.group-bys__remove',
     ],
-  ])(
+  ]
+
+  const showMenu = async (component, disableProp) => {
+    const wrapper = await testApp.mount(component, {
+      props: { database, view, fields, readOnly: true, ...disableProp },
+    })
+    await wrapper.vm.show(document.body)
+    await wrapper.vm.$nextTick()
+  }
+
+  test.each(menus)(
     '%s menu keeps the entry removable',
     async (_, component, disableProp, removeSelector) => {
-      const wrapper = await testApp.mount(component, {
-        props: { database, view, fields, readOnly: true, ...disableProp },
-      })
-      await wrapper.vm.show(document.body)
-      await wrapper.vm.$nextTick()
+      await showMenu(component, disableProp)
 
       expect(document.body.querySelectorAll(removeSelector)).toHaveLength(1)
+    }
+  )
+
+  test.each(menus)(
+    '%s menu still offers the listed field that is free',
+    async (_, component, disableProp) => {
+      await showMenu(component, disableProp)
+
+      expect(
+        document.body.querySelectorAll('.button-text__icon.iconoir-plus')
+      ).toHaveLength(1)
     }
   )
 })

@@ -92,7 +92,7 @@
         </div>
       </div>
       <div
-        v-if="view.sortings.length < availableFieldsLength && !disableSort"
+        v-if="availableFields.length > 0 && !disableSort"
         class="context__footer"
       >
         <ButtonText
@@ -162,9 +162,6 @@ export default {
   },
   emits: ['changed'],
   computed: {
-    availableFieldsLength() {
-      return this.fields.filter(this.getCanSortInView).length
-    },
     availableFields() {
       return this.fields.filter((f) => this.isFieldAvailable(f))
     },

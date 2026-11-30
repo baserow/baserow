@@ -232,20 +232,11 @@ export default {
         { label: this.$t('viewGroupByContext.layoutColumn') },
       ]
     },
-    /**
-     * Calculates the total amount of available fields.
-     */
-    availableFieldsLength() {
-      return this.fields.filter(this.getCanGroupByInView).length
-    },
     availableFields() {
       return this.fields.filter((f) => this.isFieldAvailable(f))
     },
     canAddGroupBy() {
-      return (
-        this.view.group_bys.length < this.availableFieldsLength &&
-        !this.disableGroupBy
-      )
+      return this.availableFields.length > 0 && !this.disableGroupBy
     },
     contextWarning() {
       const ownershipType = this.$registry.get(

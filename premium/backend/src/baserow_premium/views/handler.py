@@ -368,7 +368,8 @@ def get_timeline_view_filtered_queryset(
     adhoc_filters: Optional[AdHocFilters] = None,
     order_by: Optional[str] = None,
     query_params: Optional[Dict[str, str]] = None,
-    hidden_field_ids: Optional[Set[int]] = None,
+    *,
+    hidden_field_ids: Optional[Set[int]],
 ) -> QuerySet:
     """
     Checks if the provided timeline view has a valid date field and raises an exception
