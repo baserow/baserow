@@ -550,6 +550,26 @@ class TestCodeIsLiteral:
             "[a|b]: /u/@12\n-|-\n\n[a\\|b]: /u/@12\n--",
             "[a|b]: /u/@user\n-|-\n\n[a\\|b]: /u/@user\n--",
         ),
+        (
+            "[Alice's page][@12] and [Bob's page][@13]\n\n"
+            "[@12]: https://example.com/alice\n[@13]: https://example.com/bob",
+            "[Alice's page][ref1] and [Bob's page][ref2]\n\n"
+            "[ref1]: https://example.com/alice\n[ref2]: https://example.com/bob",
+        ),
+        (
+            "[a][@12] [b][@13] [@12][] [@13] [c][ref1] [d][@012]\n\n"
+            "[@12]: /a\n[@13]: /b\n[ref1]: /c\n[@012]: /d",
+            "[a][ref2] [b][ref3] [ref2][] [ref3] [c][ref1] [d][ref4]"
+            "\n\n[ref2]: /a\n[ref3]: /b\n[ref1]: /c\n[ref4]: /d",
+        ),
+        (
+            "> [a [b] c][@12] [@13]\n>\n> [@12]: /a\n> [@13]: /b",
+            "> [a [b] c][ref1] [ref2]\n>\n> [ref1]: /a\n> [ref2]: /b",
+        ),
+        (
+            "| [a][@12] @12 | [b][@13](/z) |\n|-|-|\n\n[@12]: /a\n[@13]: /b",
+            "| [a][ref1] @user | [b][ref2](/z) |\n|-|-|\n\n[ref1]: /a\n[ref2]: /b",
+        ),
     ],
 )
 def test_neutralize_mentions(content, expected):

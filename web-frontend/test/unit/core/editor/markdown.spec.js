@@ -476,6 +476,30 @@ describe('official TipTap Markdown integration', () => {
     }
   })
 
+  test.each([
+    [
+      '[a][ref2] [b][ref3] [ref2][] [ref3] [c][ref1] [d][ref4]' +
+        '\n\n[ref2]: /a\n[ref3]: /b\n[ref1]: /c\n[ref4]: /d',
+      ['/a', '/b', '/a', '/b', '/c', '/d'],
+    ],
+    ['> [a [b] c][ref1] [ref2]\n>\n> [ref1]: /a\n> [ref2]: /b', ['/a', '/b']],
+  ])(
+    'neutralized template text keeps reference links apart: %s',
+    (content, expected) => {
+      const grid = document.createElement('div')
+      grid.innerHTML = parseMarkdown(content, { openLinkOnClick: true })
+      editor = createEditor(content)
+      const row = document.createElement('div')
+      row.innerHTML = editor.getHTML()
+      for (const rendered of [grid, row]) {
+        const hrefs = [...rendered.querySelectorAll('a')].map((a) => a.href)
+        expect(hrefs).toEqual(
+          expected.map((h) => new URL(h, location.href).href)
+        )
+      }
+    }
+  )
+
   // The expected outputs of test_neutralize_mentions in
   // backend/tests/baserow/contrib/database/field/test_rich_text_utils.py.
   test.each([
@@ -505,6 +529,12 @@ describe('official TipTap Markdown integration', () => {
     'https://e.org/![i](/u/@user "t") www.e.org/x[p](/u/@user "t")',
     'a@_.c@user +@b.c@user',
     '[a|b]: /u/@user\n-|-\n\n[a\\|b]: /u/@user\n--',
+    "[Alice's page][ref1] and [Bob's page][ref2]\n\n" +
+      '[ref1]: https://example.com/alice\n[ref2]: https://example.com/bob',
+    '[a][ref2] [b][ref3] [ref2][] [ref3] [c][ref1] [d][ref4]' +
+      '\n\n[ref2]: /a\n[ref3]: /b\n[ref1]: /c\n[ref4]: /d',
+    '> [a [b] c][ref1] [ref2]\n>\n> [ref1]: /a\n> [ref2]: /b',
+    '| [a][ref1] @user | [b][ref2](/z) |\n|-|-|\n\n[ref1]: /a\n[ref2]: /b',
   ])('neutralized template text shows no mention: %s', (content) => {
     const users = [3, 10, 12, 13, 52, 123].map((id) => ({
       user_id: id,

@@ -1,3 +1,4 @@
+import itertools
 import re
 import string
 from typing import Callable, Container, Iterator, Optional
@@ -59,6 +60,9 @@ _MENTION_OR_LINK_REGEX = re.compile(
     rf"(?P<link_end>[ \t]*\))|{_ESCAPE_OR_MENTION}"
 )
 NEUTRAL_MENTION = "@user"
+_LABEL_MENTION_REGEX = re.compile(r"@([0-9]+)(?![A-Za-z0-9])")
+_BRACKETS_REGEX = re.compile(r"\\[\s\S]|\[(?:[^\[\]\\]|\\[\s\S])*\](?P<definition>:)?")
+_REF_TOKEN_REGEX = re.compile(r"ref([0-9]+)")
 
 # CommonMark 4.5: a fence is 3+ backticks or tildes indented by up to 3 spaces.
 _FENCE_REGEX = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -489,7 +493,46 @@ def neutralize_mentions(content: str) -> str:
     if "@" not in content:
         return content
 
-    return _map_all_mentions(content, lambda _: NEUTRAL_MENTION)
+    return _map_all_mentions(
+        _replace_mentions_in_brackets(content), lambda _: NEUTRAL_MENTION
+    )
+
+
+def _replace_mentions_in_brackets(content: str) -> str:
+    """
+    Gives every user id written in a link reference label its own ``ref<n>``
+    token inside every pair of brackets, so that labels stay different once
+    mentions are replaced and every link keeps its own destination, whatever
+    the reader takes for a link or a definition.
+    """
+
+    label_ids = {
+        user_id
+        for match in _BRACKETS_REGEX.finditer(content)
+        if match.group("definition")
+        for user_id in _LABEL_MENTION_REGEX.findall(match.group())
+    }
+    if not label_ids:
+        return content
+
+    taken = {n.lstrip("0") for n in _REF_TOKEN_REGEX.findall(content.casefold())}
+    free_tokens = (f"ref{n}" for n in itertools.count(1) if str(n) not in taken)
+    tokens: dict[str, str] = {}
+
+    def _token(match: re.Match) -> str:
+        user_id = match.group(1)
+        if user_id not in label_ids:
+            return match.group()
+        if user_id not in tokens:
+            tokens[user_id] = next(free_tokens)
+        return tokens[user_id]
+
+    def _replace(match: re.Match) -> str:
+        if match.group().startswith("\\"):
+            return match.group()
+        return _LABEL_MENTION_REGEX.sub(_token, match.group())
+
+    return _BRACKETS_REGEX.sub(_replace, content)
 
 
 def extract_mentioned_user_ids(content: str) -> set[int]:
