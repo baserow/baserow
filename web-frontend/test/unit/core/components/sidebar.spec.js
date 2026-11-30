@@ -114,6 +114,34 @@ describe('Workspace sidebar', () => {
     ).toBe(false)
   })
 
+  test.each([true, false])(
+    'links to the members with their count only when they may be listed (%s)',
+    async (canListMembers) => {
+      await testApp.store.dispatch('workspace/forceCreate', {
+        id: 1,
+        name: 'Design',
+        users: [{ id: 1 }, { id: 2 }, { id: 3 }],
+      })
+      const wrapper = await testApp.mount(SidebarMenu, {
+        props: { selectedWorkspace: testApp.store.getters['workspace/get'](1) },
+        global: {
+          mocks: {
+            $hasPermission: (permission) =>
+              permission === 'workspace.list_workspace_users' && canListMembers,
+          },
+          stubs: { NotificationPanel: true, WorkspaceContext: true },
+        },
+      })
+
+      const members = wrapper.find('a[href="/workspace/1/settings/members"]')
+      expect(members.exists()).toBe(canListMembers)
+      if (canListMembers) {
+        expect(members.get('.tree__link-text').text()).toBe('sidebar.members')
+        expect(members.get('.sidebar__item-count').text()).toBe('3')
+      }
+    }
+  )
+
   test('opens workspace settings and help and restores focus', async () => {
     await testApp.store.dispatch('workspace/forceCreate', {
       id: 1,
