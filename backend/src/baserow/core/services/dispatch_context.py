@@ -119,6 +119,10 @@ class DispatchContext(RuntimeFormulaContext, ABC):
         self.resolved_values = resolved_values
         super().__init__()
 
+    # Calendar dates contributed by runtime filters use this zone when a target
+    # field displays timestamps in the viewer's local time.
+    runtime_filter_timezone = "UTC"
+
     def get_runtime_filters(self, service: Service) -> list[dict]:
         """Return additional groups applied with AND after the stored service filters."""
         return []

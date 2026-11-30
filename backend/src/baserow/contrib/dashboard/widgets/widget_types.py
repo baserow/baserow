@@ -1,4 +1,5 @@
-from typing import Any
+from datetime import date
+from typing import Any, cast
 
 from rest_framework import serializers
 
@@ -19,9 +20,10 @@ from baserow.contrib.integrations.local_baserow.service_types import (
 )
 from baserow.core.formula import BaserowFormulaException
 from baserow.core.services.registries import service_type_registry
+from baserow.core.services.types import RuntimeFilterDate
 
 from .mixins import DisplayWidgetTypeMixin, FilterWidgetTypeMixin
-from .models import SummaryWidget, TextFilterWidget
+from .models import DateFilterWidget, SummaryWidget, TextFilterWidget
 from .registries import WidgetType
 from .types import WidgetGridLayout
 
@@ -116,36 +118,14 @@ class SummaryWidgetType(DisplayWidgetTypeMixin, WidgetType):
         )
 
 
-class TextFilterWidgetType(FilterWidgetTypeMixin, WidgetType):
-    type = "text_filter"
-    model_class = TextFilterWidget
+class FilterWidgetType(FilterWidgetTypeMixin, WidgetType):
     allowed_fields = [
         *WidgetType.allowed_fields,
-        "mode",
-        "multiple",
-        "options",
-        "placeholder",
-        "default_value",
         "target_filters",
         "apply_to_new_widgets",
     ]
-    serializer_field_names = [
-        "mode",
-        "multiple",
-        "options",
-        "placeholder",
-        "default_value",
-        "target_filters",
-        "apply_to_new_widgets",
-    ]
-    public_serializer_field_names = [
-        "options",
-        "mode",
-        "multiple",
-        "placeholder",
-        "default_value",
-        *FilterWidgetTypeMixin.public_serializer_field_names,
-    ]
+    serializer_field_names = ["target_filters", "apply_to_new_widgets"]
+    public_serializer_field_overrides: dict[str, Any] = {}
     serializer_field_overrides = {
         "target_filters": serializers.JSONField(required=False),
         "apply_to_new_widgets": serializers.BooleanField(
@@ -155,12 +135,6 @@ class TextFilterWidgetType(FilterWidgetTypeMixin, WidgetType):
                 "applies to, using the first widget's conditions on that table."
             ),
         ),
-        "options": WidgetOptionsSerializerField(
-            data_provider_type_registry=dashboard_options_data_provider_registry,
-        ),
-    }
-    public_serializer_field_overrides = {
-        "options": serializer_field_overrides["options"]
     }
     grid_layout = WidgetGridLayout(
         default_width=2,
@@ -172,13 +146,127 @@ class TextFilterWidgetType(FilterWidgetTypeMixin, WidgetType):
     )
 
     class SerializedDict(WidgetDict):
+        target_filters: list
+        apply_to_new_widgets: bool
+
+    def prepare_edited_values(self, values, instance):
+        """
+        Widgets the editor links without conditions get the conditions of the
+        first widget of their table. Undo and redo restore links as they were,
+        including links deliberately left without conditions.
+        """
+
+        if "target_filters" in values:
+            from .filter_setup import copy_new_target_conditions
+
+            links = copy_new_target_conditions(instance, values["target_filters"])
+            if links != values["target_filters"]:
+                self.validate_target_filters(links, instance.dashboard_id)
+                values["target_filters"] = links
+        return super().prepare_edited_values(values, instance)
+
+
+class DashboardDateField(serializers.DateField):
+    """Accept the calendar date format shared by widget settings and viewer input."""
+
+    def to_internal_value(self, value: date | str) -> date:
+        parsed_date = super().to_internal_value(value)
+        if isinstance(value, str) and value != parsed_date.isoformat():
+            self.fail("invalid", format="YYYY-MM-DD")
+        return parsed_date
+
+
+class DateFilterWidgetType(FilterWidgetType):
+    type = "date_filter"
+    model_class = DateFilterWidget
+    value_condition_types = frozenset(
+        {
+            "date_is",
+            "date_is_not",
+            "date_is_before",
+            "date_is_on_or_before",
+            "date_is_after",
+            "date_is_on_or_after",
+        }
+    )
+    allowed_fields = [*FilterWidgetType.allowed_fields, "default_value"]
+    serializer_field_names = [*FilterWidgetType.serializer_field_names, "default_value"]
+    public_serializer_field_names = [
+        *FilterWidgetType.public_serializer_field_names,
+        "default_value",
+    ]
+
+    serializer_field_overrides = {
+        **FilterWidgetType.serializer_field_overrides,
+        "default_value": DashboardDateField(allow_null=True, required=False),
+    }
+
+    class SerializedDict(FilterWidgetType.SerializedDict):
+        default_value: str | None
+
+    def get_dispatch_data(self, widget: Widget, values: dict[str, Any]) -> date | str:
+        return values.get(
+            str(widget.id), cast(DateFilterWidget, widget).default_value or ""
+        )
+
+    def validate_dispatch_data(
+        self, widget: Widget, value: Any
+    ) -> RuntimeFilterDate | str:
+        if value == "":
+            return ""
+        day = DashboardDateField().run_validation(value)
+        return RuntimeFilterDate(day.year, day.month, day.day)
+
+    def serialize_property(
+        self, instance: Widget, prop_name: str, *args: Any, **kwargs: Any
+    ) -> Any:
+        value = super().serialize_property(instance, prop_name, *args, **kwargs)
+        return value.isoformat() if isinstance(value, date) else value
+
+
+class TextFilterWidgetType(FilterWidgetType):
+    type = "text_filter"
+    model_class = TextFilterWidget
+    allowed_fields = [
+        *FilterWidgetType.allowed_fields,
+        "mode",
+        "multiple",
+        "options",
+        "placeholder",
+        "default_value",
+    ]
+    serializer_field_names = [
+        *FilterWidgetType.serializer_field_names,
+        "mode",
+        "multiple",
+        "options",
+        "placeholder",
+        "default_value",
+    ]
+    public_serializer_field_names = [
+        "options",
+        "mode",
+        "multiple",
+        "placeholder",
+        "default_value",
+        *FilterWidgetType.public_serializer_field_names,
+    ]
+    serializer_field_overrides = {
+        **FilterWidgetType.serializer_field_overrides,
+        "options": WidgetOptionsSerializerField(
+            data_provider_type_registry=dashboard_options_data_provider_registry,
+        ),
+    }
+    public_serializer_field_overrides = {
+        "options": serializer_field_overrides["options"]
+    }
+
+    class SerializedDict(FilterWidgetType.SerializedDict):
         mode: str
         multiple: bool
         options: dict
         placeholder: str
         default_value: str | list[str]
-        target_filters: list
-        apply_to_new_widgets: bool
 
     def prepare_value_for_db(self, values, instance=None):
         """Validate option paths in their dashboard and normalize saved defaults."""
@@ -203,22 +291,6 @@ class TextFilterWidgetType(FilterWidgetTypeMixin, WidgetType):
                 values.get("multiple", getattr(instance, "multiple", False)),
             )
         return super().prepare_value_for_db(values, instance)
-
-    def prepare_edited_values(self, values, instance):
-        """
-        Widgets the editor links without conditions get the conditions of the
-        first widget of their table. Undo and redo restore links as they were,
-        including links deliberately left without conditions.
-        """
-
-        if "target_filters" in values:
-            from .filter_setup import copy_new_target_conditions
-
-            links = copy_new_target_conditions(instance, values["target_filters"])
-            if links != values["target_filters"]:
-                self.validate_target_filters(links, instance.dashboard_id)
-                values["target_filters"] = links
-        return super().prepare_edited_values(values, instance)
 
     def normalize_default_value(self, value, mode, multiple):
         """Store a list for multiple dropdowns and one string for other modes."""

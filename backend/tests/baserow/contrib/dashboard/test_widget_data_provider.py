@@ -2,6 +2,7 @@ from contextlib import nullcontext
 
 from django.http import HttpRequest
 from django.urls import reverse
+from django.utils import timezone
 
 import pytest
 
@@ -11,13 +12,18 @@ from baserow.contrib.dashboard.data_sources.dispatch_context import (
     DashboardDispatchContext,
 )
 from baserow.contrib.dashboard.data_sources.handler import DashboardDataSourceHandler
-from baserow.contrib.dashboard.widgets.models import SummaryWidget, TextFilterWidget
+from baserow.contrib.dashboard.widgets.models import (
+    DateFilterWidget,
+    SummaryWidget,
+    TextFilterWidget,
+)
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.core.cache import local_cache
 from baserow.core.deferred_callbacks import deferred_callback_context
-from baserow.core.formula import BaserowFormulaObject
+from baserow.core.formula import BaserowFormulaObject, resolve_formula
 from baserow.core.formula.exceptions import InvalidFormulaContext
 from baserow.core.formula.parser.exceptions import BaserowFormulaSyntaxError
+from baserow.core.formula.registries import formula_runtime_function_registry
 from baserow.core.registries import ImportExportConfig
 from baserow.core.services.exceptions import (
     ServiceImproperlyConfiguredDispatchException,
@@ -551,6 +557,74 @@ def test_empty_policy_and_constant_dependencies(filter_dashboard, behavior, expe
         "Alpha", mode="raw"
     )
     widget.save()
+
+
+@pytest.mark.django_db
+def test_date_filter_default_in_runtime_formulas(data_fixture):
+    dashboard = data_fixture.create_dashboard_application()
+    widget = DateFilterWidget.objects.create(
+        dashboard=dashboard, title="Day", default_value="2028-02-29"
+    )
+    selected = f"get('widget_data.{widget.id}')"
+    formula = BaserowFormulaObject.create(
+        f"concat({selected}, '/', day({selected}))", mode="advanced"
+    )
+    context = DashboardDispatchContext(HttpRequest(), dashboard=dashboard)
+
+    result = resolve_formula(formula, formula_runtime_function_registry, context)
+    assert result == "2028-02-29/29"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("formula", ["now()", "today()"])
+def test_public_empty_filter_with_date_formula_on_date_lookup(
+    api_client, data_fixture, filter_dashboard, formula
+):
+    user, _, dashboard, source, widget, _ = filter_dashboard
+    service = source.service.specific
+    table = service.table
+    calendar = data_fixture.create_database_table(database=table.database)
+    day = data_fixture.create_date_field(table=calendar, primary=True)
+    dates = data_fixture.create_link_row_field(table=table, link_row_table=calendar)
+    lookup = data_fixture.create_lookup_field(
+        table=table,
+        through_field=dates,
+        target_field=day,
+        through_field_name=dates.name,
+        target_field_name=day.name,
+    )
+    event = RowHandler().create_row(
+        user, calendar, {day.db_column: timezone.localdate()}
+    )
+    RowHandler().create_row(
+        user, table, {dates.db_column: [event.id], service.field.db_column: 5}
+    )
+    link = widget.target_filters[0]
+    link["empty_behavior"] = "apply_alternative"
+    link["alternative_group"] = {
+        "filter_type": "AND",
+        "filters": [
+            {
+                "field": lookup.id,
+                "type": "has_date_within",
+                "value": BaserowFormulaObject.create(formula, mode="advanced"),
+            }
+        ],
+    }
+    widget.save()
+
+    response = api_client.post(
+        reverse(
+            "api:dashboard:public:data_source_dispatch",
+            kwargs={"slug": dashboard.slug, "data_source_id": source.id},
+        ),
+        {"widget_data": {str(widget.id): ""}},
+        format="json",
+    )
+
+    assert response.status_code == 200, response.json()
+    # An ordinary formula must provide its own multi-step date operator.
+    assert response.json() == {"result": None, "_is_filtered": True}
 
 
 @pytest.mark.django_db
@@ -2105,3 +2179,55 @@ def test_raw_options_survive_dashboard_duplication_and_remap_on_import(
     assert copied_widget.get_type().extract_properties(copied_widget) == {
         f"table_{table.id}": [field.db_column]
     }
+
+
+@pytest.mark.django_db
+def test_date_widget_limits_normal_conditions_only(
+    api_client, filter_dashboard, data_fixture
+):
+    _, token, dashboard, source, text_filter, condition = filter_dashboard
+    headers = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+    created = api_client.post(
+        reverse("api:dashboard:widgets:list", kwargs={"dashboard_id": dashboard.id}),
+        {"type": "date_filter", "title": "Order date"},
+        format="json",
+        **headers,
+    )
+    assert created.status_code == 200, created.json()
+    url = reverse(
+        "api:dashboard:widgets:item", kwargs={"widget_id": created.json()["id"]}
+    )
+    target_id = text_filter.target_filters[0]["target_widget_id"]
+    date_field = data_fixture.create_date_field(table=source.service.specific.table)
+    for field, comparison in [
+        (condition["field"], "contains"),
+        (date_field.id, "date_is_within"),
+    ]:
+        group = {
+            "filter_type": "AND",
+            "filter_groups": [
+                {"id": "nested", "parent_group": None, "filter_type": "OR"}
+            ],
+            "filters": [
+                {
+                    "group": "nested",
+                    "field": field,
+                    "type": comparison,
+                    "value": BaserowFormulaObject.create("", mode="raw"),
+                }
+            ],
+        }
+        link = {"target_widget_id": target_id, "group": group}
+        response = api_client.patch(
+            url, {"target_filters": [link]}, format="json", **headers
+        )
+        assert response.status_code == 400, response.json()
+        link.update(
+            group={"filter_type": "AND", "filters": []},
+            empty_behavior="apply_alternative",
+            alternative_group=group,
+        )
+        response = api_client.patch(
+            url, {"target_filters": [link]}, format="json", **headers
+        )
+        assert response.status_code == 200, response.json()

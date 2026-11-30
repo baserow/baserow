@@ -14,6 +14,7 @@ from baserow.core.services.dispatch_context import DispatchContext
 from baserow.core.services.exceptions import (
     ServiceImproperlyConfiguredDispatchException,
 )
+from baserow.core.services.types import RuntimeFilterDate
 
 if TYPE_CHECKING:
     from baserow.contrib.database.table.models import GeneratedTableModel
@@ -60,7 +61,9 @@ class LocalBaserowServiceGroupedFiltersAdapter(GroupedFiltersAdapter):
                 formula_runtime_function_registry,
                 self.dispatch_context,
             )
-            values, operator = self.get_filter_values(resolved_value, view_filter_type)
+            values, operator = self.get_filter_values(
+                resolved_value, view_filter_type, field_object["field"]
+            )
         except Exception as exc:
             raise ServiceImproperlyConfiguredDispatchException(
                 f"The {field_name} service filter formula can't be resolved: {exc}"
@@ -80,7 +83,7 @@ class LocalBaserowServiceGroupedFiltersAdapter(GroupedFiltersAdapter):
         q, annotations = builder.get_filters_and_annotations()
         return AnnotatedQ(annotations, q)
 
-    def get_filter_values(self, value, view_filter_type):
+    def get_filter_values(self, value, view_filter_type, field):
         """Let each operator prepare its resolved formula value."""
         return [view_filter_type.prepare_value(value)], "AND"
 
@@ -257,12 +260,24 @@ class RuntimeFilterGroupAdapter(LocalBaserowServiceGroupedFiltersAdapter):
         ]
         self._groups = [SimpleNamespace(**g) for g in groups]
 
-    def get_filter_values(self, value, view_filter_type):
+    def get_filter_values(self, value, view_filter_type, field):
         """
         Apply each selected value separately unless the operator combines lists
         itself: a row matches when it matches any selection, and negated operators
         exclude the rows matching any of them.
         """
+
+        # A calendar date from a widget is interpreted in the target field's
+        # timezone. Literal filters already carry their own timezone and operator.
+        if (
+            isinstance(value, RuntimeFilterDate)
+            and view_filter_type.value_type == "date"
+        ):
+            timezone = (
+                field.date_force_timezone
+                or self.dispatch_context.runtime_filter_timezone
+            )
+            return [f"{timezone}?{value.isoformat()}?exact_date"], "AND"
 
         if (
             isinstance(value, list)
@@ -272,7 +287,7 @@ class RuntimeFilterGroupAdapter(LocalBaserowServiceGroupedFiltersAdapter):
             return [view_filter_type.prepare_value(item) for item in value], (
                 "AND" if view_filter_type.negated else "OR"
             )
-        return super().get_filter_values(value, view_filter_type)
+        return super().get_filter_values(value, view_filter_type, field)
 
     @property
     def filter_type(self):

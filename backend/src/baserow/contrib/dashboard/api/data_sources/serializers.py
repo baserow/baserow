@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from baserow.api.services.serializers import ServiceSerializer, UpdateServiceSerializer
 from baserow.contrib.dashboard.data_sources.models import DashboardDataSource
+from baserow.core.datetime import get_timezones
 
 
 class DashboardDataSourceSerializer(ServiceSerializer):
@@ -114,4 +115,9 @@ class UpdateDashboardDataSourceSerializer(UpdateServiceSerializer):
 
 
 class DashboardDispatchSerializer(serializers.Serializer):
+    timezone = serializers.ChoiceField(
+        choices=sorted(get_timezones()),
+        required=False,
+        help_text="The viewer's IANA timezone for comparing calendar dates.",
+    )
     widget_data = serializers.DictField(required=False, default=dict)

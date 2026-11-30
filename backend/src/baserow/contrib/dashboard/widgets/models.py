@@ -110,21 +110,12 @@ class SummaryWidget(Widget):
     )
 
 
-class TextFilterWidget(Widget):
-    """A text filter whose viewer value remains local to the browser."""
+class FilterWidget(Widget):
+    """A dashboard filter with per-target conditions stored in related tables."""
 
-    class Mode(models.TextChoices):
-        INPUT = "input", "Input"
-        DROPDOWN = "dropdown", "Dropdown"
+    class Meta:
+        abstract = True
 
-    mode = models.CharField(
-        max_length=16, choices=Mode.choices, default=Mode.INPUT, db_default=Mode.INPUT
-    )
-    options = FormulaField(db_default="")
-    multiple = models.BooleanField(default=False, db_default=False)
-
-    placeholder = models.TextField(blank=True, default="", db_default="")
-    default_value = models.JSONField(blank=True, default=str, db_default="")
     apply_to_new_widgets = models.BooleanField(
         default=True,
         db_default=True,
@@ -166,6 +157,27 @@ class TextFilterWidget(Widget):
         super().refresh_from_db(*args, **kwargs)
         self.__dict__.pop("_target_filters", None)
         self.__dict__.pop("_saved_target_filters", None)
+
+
+class TextFilterWidget(FilterWidget):
+    """A text filter whose viewer value remains local to the browser."""
+
+    class Mode(models.TextChoices):
+        INPUT = "input", "Input"
+        DROPDOWN = "dropdown", "Dropdown"
+
+    mode = models.CharField(
+        max_length=16, choices=Mode.choices, default=Mode.INPUT, db_default=Mode.INPUT
+    )
+    options = FormulaField(db_default="")
+    multiple = models.BooleanField(default=False, db_default=False)
+
+    placeholder = models.TextField(blank=True, default="", db_default="")
+    default_value = models.JSONField(blank=True, default=str, db_default="")
+
+
+class DateFilterWidget(FilterWidget):
+    default_value = models.DateField(null=True, blank=True)
 
 
 class WidgetFilterTarget(models.Model):

@@ -90,12 +90,14 @@ class DashboardConfig(AppConfig):
 
         from baserow.contrib.dashboard.widgets.registries import widget_type_registry
         from baserow.contrib.dashboard.widgets.widget_types import (
+            DateFilterWidgetType,
             SummaryWidgetType,
             TextFilterWidgetType,
         )
 
         widget_type_registry.register(SummaryWidgetType())
         widget_type_registry.register(TextFilterWidgetType())
+        widget_type_registry.register(DateFilterWidgetType())
 
         from baserow.contrib.dashboard.widgets.trash_types import (
             WidgetTrashableItemType,
