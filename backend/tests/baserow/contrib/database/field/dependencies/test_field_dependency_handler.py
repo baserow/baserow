@@ -28,9 +28,12 @@ def test_get_same_table_deps(data_fixture):
     FieldDependency.objects.create(dependant=field_a, dependency=field_b)
     FieldDependency.objects.create(dependant=field_b, dependency=field_c)
     FieldDependency.objects.create(dependant=field_c, dependency=field_in_other_table)
-    assert FieldDependencyHandler().get_same_table_dependencies(field_a) == [field_b]
-    assert FieldDependencyHandler().get_same_table_dependencies(field_b) == [field_c]
-    assert FieldDependencyHandler().get_same_table_dependencies(field_c) == []
+    table_id = field_a.table_id
+    get_dependencies = FieldDependencyHandler().get_same_table_dependencies
+    assert get_dependencies([field_a], table_id) == [field_b, field_c]
+    assert get_dependencies([field_b], table_id) == [field_c]
+    assert get_dependencies([field_c], table_id) == []
+    assert get_dependencies([field_a, field_b], table_id) == [field_c]
 
 
 def when_field_updated(field, via=None, relation_changed=True):

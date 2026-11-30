@@ -31,21 +31,47 @@ FieldDependants = List[Tuple[Field, FieldType, List[LinkRowField]]]
 
 class FieldDependencyHandler:
     @classmethod
-    def get_same_table_dependencies(cls, field: Field) -> List[Field]:
+    def get_same_table_dependencies(
+        cls, fields: List[Field], table_id: int
+    ) -> List[Field]:
         """
-        Returns the list of fields that the provided field directly depends on which
-        are in the same table.
+        Returns the fields of the table that the provided fields depend on, directly
+        or through each other, and whose names aren't among them yet. Each level of
+        dependencies takes a fixed number of queries, however many fields there are.
 
-        :param field: The field to get dependencies for.
-        :return: A list of specific field instances.
+        :param fields: The fields to get the dependencies of.
+        :param table_id: The table the dependencies must belong to.
+        :return: The specific dependency fields, nearest first.
         """
 
-        return [
-            dep.specific for dep in field.field_dependencies.filter(table=field.table)
-        ] + [
-            dep.via.specific
-            for dep in field.dependencies.filter(via__table=field.table)
-        ]
+        known_names = {field.name for field in fields}
+        dependencies = []
+        dependant_ids = [field.id for field in fields]
+        while dependant_ids:
+            links = FieldDependency.objects.filter(dependant_id__in=dependant_ids)
+            level = Field.objects_and_trash.filter(
+                Q(
+                    trashed=False,
+                    id__in=links.filter(dependency__table_id=table_id).values(
+                        "dependency_id"
+                    ),
+                )
+                | Q(id__in=links.filter(via__table_id=table_id).values("via_id"))
+            ).select_related("table__database__workspace", "content_type")
+            dependant_ids = []
+            for field in specific_iterator(
+                level,
+                per_content_type_queryset_hook=(
+                    lambda model, queryset: field_type_registry.get_by_model(
+                        model
+                    ).enhance_field_queryset(queryset, model)
+                ),
+            ):
+                if field.name not in known_names:
+                    known_names.add(field.name)
+                    dependencies.append(field)
+                    dependant_ids.append(field.id)
+        return dependencies
 
     @classmethod
     def rebuild_dependencies(

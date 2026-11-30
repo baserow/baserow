@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.cache import caches
 from django.db import connection, models
 from django.db.models import Field
+from django.test.utils import CaptureQueriesContext
 
 import pytest
 from pytest_unordered import unordered
@@ -1478,3 +1479,61 @@ def test_order_by_fields_string_with_group_by_string_uses_group_by_sort_order(
         f"Expected group-first then sort ordering [row1, row3, row2] "
         f"but got {result_ids}"
     )
+
+
+def _model_with_field_subset(data_fixture, formula_count: int) -> tuple[int, list[str]]:
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    other_table = data_fixture.create_database_table(user=user, database=table.database)
+    data_fixture.create_text_field(table=other_table, name="Name", primary=True)
+    handler = FieldHandler()
+    handler.create_field(
+        user, table, "link_row", name="Link", link_row_table=other_table
+    )
+    handler.create_field(
+        user,
+        table,
+        "lookup",
+        name="Lookup",
+        through_field_name="Link",
+        target_field_name="Name",
+    )
+    for index in range(formula_count):
+        handler.create_field(user, table, "text", name=f"Text {index}")
+        handler.create_field(
+            user,
+            table,
+            "formula",
+            name=f"Formula {index}",
+            formula=f"field('Text {index}')",
+        )
+    handler.create_field(
+        user, table, "formula", name="Top", formula="field('Formula 0')"
+    )
+    requested = ["Top", "Lookup"] + [f"Formula {i}" for i in range(1, formula_count)]
+
+    field_ids = list(
+        table.field_set.filter(name__in=requested).values_list("id", flat=True)
+    )
+
+    with local_cache.context(), CaptureQueriesContext(connection) as queries:
+        model = table.get_model(field_ids=field_ids)
+
+    names = [
+        field_object["field"].name for field_object in model._field_objects.values()
+    ]
+    return len(queries), names
+
+
+@pytest.mark.django_db
+def test_a_field_subset_model_adds_dependencies_in_a_fixed_number_of_queries(
+    data_fixture,
+):
+    few_queries, few_names = _model_with_field_subset(data_fixture, 2)
+    many_queries, many_names = _model_with_field_subset(data_fixture, 6)
+
+    assert sorted(few_names) == sorted(
+        ["Top", "Lookup", "Link", "Formula 0", "Text 0", "Formula 1", "Text 1"]
+    )
+    assert len(many_names) == 3 + 2 * 6
+    assert many_queries == few_queries
