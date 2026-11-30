@@ -1,13 +1,18 @@
 import contextlib
 import ctypes
 import threading
+import time
 from typing import Any, Callable
 
+from django.db import connections
+
+import sentry_sdk
 from celery import Celery, signals
 from celery.concurrency import thread
 from celery.concurrency.base import apply_target
 from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
+from opentelemetry import metrics
 
 from baserow.config.helpers import check_lazy_loaded_libraries
 from baserow.core.telemetry.tasks import BaserowTelemetryTask
@@ -18,6 +23,17 @@ app.autodiscover_tasks()
 
 app.Task = BaserowTelemetryTask
 
+# Like the prefork pool's timeout handler, a limit acts up to this late.
+_TIME_LIMIT_CHECK_INTERVAL = 1.0
+# A task still running this long after its hard limit holds its thread for good.
+_OVERDUE_AFTER_SECONDS = 60
+
+task_time_limit_counter = metrics.get_meter("baserow.celery").create_counter(
+    name="baserow.celery.task.time_limit",
+    description="Time limits reached by Baserow Celery tasks in a threads pool",
+    unit="1",
+)
+
 
 class _TaskRun:
     """
@@ -26,13 +42,15 @@ class _TaskRun:
     the task runs, so that a limit never reaches the next task of the thread.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, task_name: str) -> None:
+        self._task_name = task_name
         self._thread_id = threading.get_ident()
+        self._databases = connections.all(initialized_only=False)
         self._lock = threading.Lock()
         self._running = True
-        self._timers: list[threading.Timer] = []
+        self._limits: list[tuple[float, Callable[[], None]]] = []
 
-    def start_time_limits(
+    def set_time_limits(
         self,
         soft_timeout: float | None,
         timeout: float | None,
@@ -40,28 +58,50 @@ class _TaskRun:
     ) -> None:
         """
         :param soft_timeout: Seconds after which `SoftTimeLimitExceeded` is raised.
-        :param timeout: Seconds after which `TimeLimitExceeded` is raised, when
-            later than the soft limit. A thread can't be killed, so a task stuck
-            in a call that never returns keeps its thread.
+        :param timeout: Seconds after which the task's running query is cancelled
+            and `TimeLimitExceeded` is raised, when later than the soft limit. A
+            thread can't be killed, so a task still running a while later is
+            reported instead.
         :param timeout_callback: Celery's callback, which logs the soft limit.
         """
 
         def on_soft_timeout() -> None:
+            self._count("soft")
             if timeout_callback:
                 timeout_callback(True, soft_timeout)
             self.interrupt(SoftTimeLimitExceeded)
 
         def on_timeout() -> None:
-            logger.error(f"Hard time limit ({timeout}s) exceeded in a pool thread.")
-            self.interrupt(TimeLimitExceeded)
+            self._count("hard")
+            logger.error(
+                f"Hard time limit ({timeout}s) exceeded for {self._task_name}."
+            )
+            self.cancel_queries()
+            if not soft_timeout or timeout > soft_timeout:
+                self.interrupt(TimeLimitExceeded)
 
+        started = time.monotonic()
         if soft_timeout:
-            self._timers.append(threading.Timer(soft_timeout, on_soft_timeout))
-        if timeout and (not soft_timeout or timeout > soft_timeout):
-            self._timers.append(threading.Timer(timeout, on_timeout))
-        for timer in self._timers:
-            timer.daemon = True
-            timer.start()
+            self._limits.append((started + soft_timeout, on_soft_timeout))
+        if timeout:
+            self._limits.append((started + timeout, on_timeout))
+            self._limits.append(
+                (started + timeout + _OVERDUE_AFTER_SECONDS, self._report_overdue)
+            )
+        self._limits.sort(key=lambda limit: limit[0])
+
+    def check_time_limits(self, now: float) -> None:
+        """
+        Acts on the limits reached by now, in order. Only the pool's watchdog thread
+        calls it.
+        """
+
+        with self._lock:
+            if not self._running:
+                return
+        while self._limits and self._limits[0][0] <= now:
+            _, act = self._limits.pop(0)
+            act()
 
     def interrupt(self, exception_type: type[BaseException]) -> None:
         """
@@ -75,6 +115,40 @@ class _TaskRun:
                     ctypes.c_ulong(self._thread_id), ctypes.py_object(exception_type)
                 )
 
+    def cancel_queries(self) -> None:
+        """
+        Cancels the queries the task's thread is running, which the exception of a
+        time limit can't interrupt.
+        """
+
+        with self._lock:
+            if not self._running:
+                return
+            for database in self._databases:
+                if database.connection is None:
+                    continue
+                try:
+                    database.connection.cancel()
+                except Exception as exc:
+                    logger.warning(
+                        f"Could not cancel the query of {self._task_name}: {exc}"
+                    )
+
+    def _report_overdue(self) -> None:
+        self._count("overdue")
+        message = (
+            f"Celery task {self._task_name} is still running "
+            f"{_OVERDUE_AFTER_SECONDS}s after its hard time limit"
+        )
+        logger.warning(message)
+        with sentry_sdk.new_scope() as scope:
+            scope.fingerprint = ["celery-task-overdue", self._task_name]
+            scope.set_tag("task_name", self._task_name)
+            sentry_sdk.capture_message(message, level="error")
+
+    def _count(self, limit: str) -> None:
+        task_time_limit_counter.add(1, {"task_name": self._task_name, "limit": limit})
+
     def end(self) -> None:
         """
         Stops the time limits, and drops one that was raised but not received yet.
@@ -85,8 +159,43 @@ class _TaskRun:
             ctypes.pythonapi.PyThreadState_SetAsyncExc(
                 ctypes.c_ulong(self._thread_id), None
             )
-        for timer in self._timers:
-            timer.cancel()
+
+
+class _TimeLimitWatchdog:
+    """
+    One thread that checks the time limits of every running task of a pool, like
+    the prefork pool's timeout handler, so no task needs a timer thread of its own.
+    """
+
+    def __init__(self) -> None:
+        self._runs: set[_TaskRun] = set()
+        self._lock = threading.Lock()
+        self._stopped = threading.Event()
+        threading.Thread(
+            target=self._watch, name="time-limit-watchdog", daemon=True
+        ).start()
+
+    def add(self, run: _TaskRun) -> None:
+        with self._lock:
+            self._runs.add(run)
+
+    def remove(self, run: _TaskRun) -> None:
+        with self._lock:
+            self._runs.discard(run)
+
+    def stop(self) -> None:
+        self._stopped.set()
+
+    def _watch(self) -> None:
+        while not self._stopped.wait(_TIME_LIMIT_CHECK_INTERVAL):
+            with self._lock:
+                runs = list(self._runs)
+            now = time.monotonic()
+            for run in runs:
+                try:
+                    run.check_time_limits(now)
+                except Exception as exc:
+                    logger.opt(exception=exc).error("Could not check a time limit.")
 
 
 class ThreadsPool(thread.TaskPool):
@@ -100,7 +209,12 @@ class ThreadsPool(thread.TaskPool):
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
+        self._watchdog = _TimeLimitWatchdog()
         signals.worker_process_init.send(sender=None)
+
+    def on_stop(self) -> None:
+        self._watchdog.stop()
+        super().on_stop()
 
     def on_apply(
         self,
@@ -127,8 +241,8 @@ class ThreadsPool(thread.TaskPool):
         )
         return thread.ApplyResult(future)
 
-    @staticmethod
     def _run_with_time_limits(
+        self,
         target: Callable[..., Any],
         args: tuple[Any, ...] | None,
         kwargs: dict[str, Any] | None,
@@ -138,8 +252,10 @@ class ThreadsPool(thread.TaskPool):
         timeout: float | None,
         timeout_callback: Callable[[bool, float], None] | None,
     ) -> None:
-        run = _TaskRun()
-        run.start_time_limits(soft_timeout, timeout, timeout_callback)
+        # Celery passes the task name as the first argument of its trace function.
+        run = _TaskRun(args[0] if args else getattr(target, "__name__", "unknown"))
+        run.set_time_limits(soft_timeout, timeout, timeout_callback)
+        self._watchdog.add(run)
         try:
             apply_target(target, args, kwargs, callback, accept_callback)
         finally:
@@ -148,6 +264,7 @@ class ThreadsPool(thread.TaskPool):
             # A limit raised as the task returned arrives here instead of later.
             except (SoftTimeLimitExceeded, TimeLimitExceeded):
                 run.end()
+            self._watchdog.remove(run)
 
 
 def clear_local(*args, **kwargs):
