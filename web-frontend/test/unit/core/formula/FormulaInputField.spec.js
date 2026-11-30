@@ -414,6 +414,38 @@ describe('FormulaInputField mode changes', () => {
     expect(wrapper.emitted('input').at(-1)).toEqual([''])
   })
 
+  it.each([
+    ['mounted in raw mode', [{ value: 'Draft', mode: 'raw' }]],
+    [
+      'switched to raw mode by the parent',
+      [
+        { value: "'Done'", mode: 'simple' },
+        { value: 'Draft', mode: 'raw' },
+      ],
+    ],
+  ])(
+    'shows the formula when a parent reuses an input %s for a formula',
+    async (_, [initial, ...changes]) => {
+      const wrapper = await mountField(initial)
+      for (const change of changes) {
+        await wrapper.setProps(change)
+      }
+
+      await wrapper.setProps({ value: "'Archived'", mode: 'simple' })
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.vm.editor).not.toBeNull()
+      expect(wrapper.find('.formula-input-field__editor').text()).toContain(
+        'Archived'
+      )
+      await wrapper.find('.formula-input-field__editor').trigger('click')
+      await flushPromises()
+      expect(
+        wrapper.findComponent({ name: 'FormulaInputExplorerContext' }).exists()
+      ).toBe(true)
+    }
+  )
+
   it('switches an empty simple formula to raw mode without confirmation', async () => {
     const wrapper = await mountField()
 

@@ -372,6 +372,7 @@ export default {
       isHandlingModeChange: false,
       intersectionObserver: null,
       isEditorInitialized: false,
+      isMounted: false,
     }
   },
   computed: {
@@ -610,8 +611,8 @@ export default {
 
     activeMode(newMode, oldMode) {
       // In Vue 3, watchers can fire during the initial render cycle before
-      // mounted() completes. Skip if editor hasn't been initialized yet.
-      if (!this.isEditorInitialized) {
+      // mounted() completes, which creates the editor for the current mode.
+      if (!this.isMounted) {
         return
       }
       // Skip automatic recreation if we're handling it manually in handleModeChange
@@ -625,6 +626,8 @@ export default {
         this.isFormulaInvalid = false
         this.formulaErrorContext = { scope: null, title: '', message: '' }
       } else {
+        // Raw mode has no editor. A parent reusing this input for a value
+        // that is not raw, like another widget's settings, needs a new one.
         this.recreateEditor()
       }
     },
@@ -665,6 +668,7 @@ export default {
     if (!this.isRawMode) {
       this.createEditor()
     }
+    this.isMounted = true
     // Reflect the validity of the initially-displayed formula so an
     // already-invalid stored value shows its error state without an edit.
     this.validateFormula(this.value)
