@@ -1,4 +1,6 @@
+import json
 from datetime import datetime
+from types import SimpleNamespace
 from unittest.mock import ANY, call, patch
 
 from django.db import connection
@@ -9,6 +11,7 @@ import pytest
 from pytest_unordered import unordered
 from starlette.status import (
     HTTP_200_OK,
+    HTTP_204_NO_CONTENT,
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
     HTTP_404_NOT_FOUND,
@@ -435,6 +438,7 @@ def test_filters_are_forcefully_applied_to_all_views_types_for_editors_and_down(
         enterprise_data_fixture.create_view_filter(
             view=view, type="equal", value="a", field=text_field
         )
+        _set_field_option(view, text_field, hidden=False)
 
         RoleAssignmentHandler().assign_role(
             user2,
@@ -1526,6 +1530,35 @@ def test_hidden_field_aggregation_excluded_for_editor(
     assert f"field_{visible_field.id}" in response_json
     # Hidden field aggregation must not leak.
     assert f"field_{hidden_field.id}" not in response_json
+
+    ViewGroupBy.objects.create(view=view, field=hidden_field, order="ASC")
+    url = reverse(
+        "api:database:views:grid:field-aggregations", kwargs={"view_id": view.id}
+    )
+    response = api_client.get(url, HTTP_AUTHORIZATION=f"JWT {token2}")
+    assert response.status_code == HTTP_200_OK
+    assert f"field_{visible_field.id}" in response.json()
+    assert f"field_{hidden_field.id}" not in response.json()
+
+    response = api_client.get(
+        url,
+        {f"filter__field_{hidden_field.id}__equal": "99"},
+        HTTP_AUTHORIZATION=f"JWT {token2}",
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_FILTER_FIELD_NOT_FOUND"
+
+    response = api_client.get(
+        reverse("api:database:views:grid:group-by-data", kwargs={"view_id": view.id}),
+        {"group_by": f"field_{visible_field.id}", "include_totals": "true"},
+        HTTP_AUTHORIZATION=f"JWT {token2}",
+    )
+    assert response.status_code == HTTP_200_OK
+    body = response.json()
+    assert body["aggregations"] == {f"field_{visible_field.id}": 10}
+    assert [group["aggregations"] for group in body["pages"][0]["groups"]] == [
+        {f"field_{visible_field.id}": 10}
+    ]
 
 
 @pytest.mark.django_db
@@ -3857,3 +3890,313 @@ def test_get_hidden_row_ids_returns_empty_if_filters_disabled(
         ViewHandler().get_hidden_row_ids(editor, view, table.get_model(), [row.id])
         == []
     )
+
+
+@pytest.fixture
+def hidden_salary_views(enterprise_data_fixture, premium_data_fixture, api_client):
+    enterprise_data_fixture.enable_enterprise()
+    owner = enterprise_data_fixture.create_user()
+    user, token = enterprise_data_fixture.create_user_and_token()
+    workspace = enterprise_data_fixture.create_workspace(user=owner, members=[user])
+    database = enterprise_data_fixture.create_database_application(workspace=workspace)
+    table = enterprise_data_fixture.create_database_table(database=database)
+    name = enterprise_data_fixture.create_text_field(table=table, primary=True)
+    salary = enterprise_data_fixture.create_number_field(table=table)
+    team = enterprise_data_fixture.create_single_select_field(table=table)
+    start = enterprise_data_fixture.create_date_field(table=table)
+    end = enterprise_data_fixture.create_date_field(table=table)
+    rows = {
+        person: RowHandler().create_row(
+            owner,
+            table,
+            values={
+                name.db_column: person,
+                salary.db_column: pay,
+                start.db_column: day,
+                end.db_column: day,
+            },
+        )
+        for person, pay, day in [
+            ("Ada", 70000, "2026-01-05"),
+            ("Cy", 120000, "2026-01-06"),
+            ("Bo", 50000, "2026-01-07"),
+        ]
+    }
+    restricted = RestrictedViewOwnershipType.type
+    views = {
+        "grid": enterprise_data_fixture.create_grid_view(
+            table=table, ownership_type=restricted
+        ),
+        "gallery": enterprise_data_fixture.create_gallery_view(
+            table=table, ownership_type=restricted
+        ),
+        "kanban": premium_data_fixture.create_kanban_view(
+            table=table, ownership_type=restricted, single_select_field=team
+        ),
+        "calendar": premium_data_fixture.create_calendar_view(
+            table=table, ownership_type=restricted, date_field=start
+        ),
+        "timeline": premium_data_fixture.create_timeline_view(
+            table=table,
+            ownership_type=restricted,
+            start_date_field=start,
+            end_date_field=end,
+        ),
+    }
+    for view in views.values():
+        _set_field_hidden(view, salary, [name, team, start, end])
+    GridViewFieldOptions.objects.filter(grid_view=views["grid"], field=name).update(
+        aggregation_type="not_empty_count", aggregation_raw_type="not_empty_count"
+    )
+    urls = {
+        kind: reverse(f"api:database:views:{kind}:list", kwargs={"view_id": view.id})
+        for kind, view in views.items()
+    }
+    grid = {"view_id": views["grid"].id}
+    urls["group_by_data"] = reverse(
+        "api:database:views:grid:group-by-data", kwargs=grid
+    )
+    urls["totals"] = reverse("api:database:views:grid:field-aggregations", kwargs=grid)
+    urls["group_by_data_totals"] = urls["group_by_data"]
+    totals_query = {
+        "totals": {"include": "total"},
+        "group_by_data_totals": {"group_by": name.db_column, "include_totals": "true"},
+    }
+
+    def ask(role, path, query):
+        RoleAssignmentHandler().assign_role(
+            user, workspace, role=Role.objects.get(uid="NO_ACCESS"), scope=workspace
+        )
+        for view in views.values():
+            RoleAssignmentHandler().assign_role(
+                user,
+                workspace,
+                role=Role.objects.get(uid=role),
+                scope=View.objects.get(id=view.id),
+            )
+        response = api_client.get(path, query, HTTP_AUTHORIZATION=f"JWT {token}")
+        if response.status_code >= 400:
+            return response.status_code, response.json()["error"]
+        return response.status_code, response.json() if response.content else None
+
+    calendar_range = {
+        "from_timestamp": "2026-01-01T00:00:00Z",
+        "to_timestamp": "2026-02-01T00:00:00Z",
+    }
+
+    def count(role, kind, query):
+        status, body = ask(role, urls[kind], {**totals_query[kind], **query})
+        return status, body.get(
+            "total", body.get("aggregations", {}).get(name.db_column)
+        )
+
+    def names(role, kind, query=None):
+        if kind in totals_query:
+            return count(role, kind, query or {})
+        if kind == "calendar":
+            query = {**calendar_range, **(query or {})}
+        status, body = ask(role, urls[kind], query or {})
+        if status != HTTP_200_OK:
+            return status, body
+        groups = body["rows"].values() if "rows" in body else [body]
+        return status, [
+            row[name.db_column] for group in groups for row in group.get("results", [])
+        ]
+
+    def next_row(role, person, query=None):
+        path = reverse(
+            "api:database:rows:adjacent",
+            kwargs={"table_id": table.id, "row_id": rows[person].id},
+        )
+        status, body = ask(role, path, {"view_id": views["grid"].id, **(query or {})})
+        return status, body[name.db_column] if status == HTTP_200_OK else body
+
+    def total(role, aggregation):
+        path = reverse(
+            "api:database:views:grid:field-aggregation",
+            kwargs={"view_id": views["grid"].id, "field_id": salary.id},
+        )
+        status, body = ask(role, path, {"type": aggregation})
+        return status, body["value"] if status == HTTP_200_OK else body
+
+    return SimpleNamespace(
+        name=name,
+        salary=salary,
+        views=views,
+        names=names,
+        next_row=next_row,
+        total=total,
+    )
+
+
+def _filter_param(field):
+    return {f"filter__field_{field.id}__higher_than": "100000"}
+
+
+def _filters_json(field):
+    return {
+        "filters": json.dumps(
+            {
+                "filter_type": "AND",
+                "groups": [],
+                "filters": [
+                    {"field": field.id, "type": "higher_than", "value": "100000"}
+                ],
+            }
+        )
+    }
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize(
+    "role,aggregation,expected",
+    [
+        (role, aggregation, (HTTP_404_NOT_FOUND, "ERROR_FIELD_DOES_NOT_EXIST"))
+        for role in ("VIEWER", "EDITOR")
+        for aggregation in ("sum", "max", "distribution")
+    ]
+    + [("BUILDER", "sum", (HTTP_200_OK, 240000))],
+)
+def test_single_field_aggregation_of_hidden_field(
+    hidden_salary_views, role, aggregation, expected
+):
+    assert hidden_salary_views.total(role, aggregation) == expected
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("make_filter", [_filter_param, _filters_json])
+@pytest.mark.parametrize(
+    "role,kind,expected",
+    [
+        (role, kind, (HTTP_400_BAD_REQUEST, "ERROR_FILTER_FIELD_NOT_FOUND"))
+        for role in ("VIEWER", "EDITOR")
+        for kind in (
+            "grid",
+            "group_by_data",
+            "gallery",
+            "kanban",
+            "calendar",
+            "timeline",
+        )
+    ]
+    + [("BUILDER", "grid", (HTTP_200_OK, ["Cy"]))],
+)
+def test_adhoc_filter_on_hidden_field(
+    hidden_salary_views, make_filter, role, kind, expected
+):
+    s = hidden_salary_views
+    assert s.names(role, kind, make_filter(s.salary)) == expected
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("role", ["VIEWER", "EDITOR"])
+@pytest.mark.parametrize(
+    "kind,param",
+    [
+        ("grid", "order_by"),
+        ("grid", "group_by"),
+        ("gallery", "order_by"),
+        ("timeline", "order_by"),
+    ],
+)
+def test_adhoc_order_by_hidden_field(hidden_salary_views, role, kind, param):
+    s = hidden_salary_views
+    assert s.names(role, kind, {param: s.salary.db_column}) == (
+        HTTP_400_BAD_REQUEST,
+        "ERROR_ORDER_BY_FIELD_NOT_FOUND",
+    )
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("role", ["VIEWER", "EDITOR"])
+@pytest.mark.parametrize(
+    "kind,found",
+    [("next_row", HTTP_204_NO_CONTENT), ("calendar", (HTTP_200_OK, ["Cy"]))],
+)
+def test_search_ignores_hidden_field_values(hidden_salary_views, role, kind, found):
+    s = hidden_salary_views
+
+    def search(term):
+        query = {"search": term, "search_mode": "compat"}
+        if kind == "calendar":
+            return s.names(role, kind, query)
+        return s.next_row(role, "Cy", query)[0]
+
+    assert search("120000") == search("zqxw")
+    assert search("Cy") == found
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("role", ["VIEWER", "EDITOR"])
+@pytest.mark.parametrize(
+    "kind,ordering",
+    [
+        ("grid", ViewSort),
+        ("grid", ViewGroupBy),
+        ("gallery", ViewSort),
+        ("kanban", ViewSort),
+        ("timeline", ViewSort),
+    ],
+)
+def test_owner_ordering_on_hidden_field_not_applied(
+    hidden_salary_views, role, kind, ordering
+):
+    s = hidden_salary_views
+    ordering.objects.create(view=s.views[kind], field=s.salary, order="DESC")
+    assert s.names(role, kind) == (HTTP_200_OK, ["Ada", "Cy", "Bo"])
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("role", ["VIEWER", "EDITOR"])
+def test_next_row_ignores_owner_ordering_on_hidden_field(hidden_salary_views, role):
+    s = hidden_salary_views
+    ViewSort.objects.create(view=s.views["grid"], field=s.salary, order="DESC")
+    assert s.next_row(role, "Ada") == (HTTP_200_OK, "Cy")
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("role", ["VIEWER", "EDITOR"])
+@pytest.mark.parametrize(
+    "owner_ordering,adhoc_param", [(ViewGroupBy, "order_by"), (ViewSort, "group_by")]
+)
+def test_adhoc_ordering_by_visible_field_with_owner_ordering_on_hidden_field(
+    hidden_salary_views, role, owner_ordering, adhoc_param
+):
+    s = hidden_salary_views
+    owner_ordering.objects.create(view=s.views["grid"], field=s.salary, order="DESC")
+    assert s.names(role, "grid", {adhoc_param: s.name.db_column}) == (
+        HTTP_200_OK,
+        ["Ada", "Bo", "Cy"],
+    )
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("role", ["VIEWER", "EDITOR"])
+@pytest.mark.parametrize(
+    "kind,expected",
+    [
+        (kind, ["Ada", "Cy"])
+        for kind in ("grid", "gallery", "kanban", "calendar", "timeline")
+    ]
+    + [("totals", 2), ("group_by_data_totals", 2)],
+)
+def test_owner_filter_on_hidden_field_still_applies(
+    enterprise_data_fixture, hidden_salary_views, role, kind, expected
+):
+    s = hidden_salary_views
+    enterprise_data_fixture.create_view_filter(
+        view=s.views.get(kind, s.views["grid"]),
+        field=s.salary,
+        type="higher_than",
+        value="60000",
+    )
+    query = {f"filter__field_{s.name.id}__not_empty": ""}
+    assert s.names(role, kind, query) == (HTTP_200_OK, expected)

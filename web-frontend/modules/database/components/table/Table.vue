@@ -119,7 +119,7 @@
           <ViewFilter
             :view="view"
             :is-public-view="isPublic"
-            :fields="fields"
+            :fields="adhocFiltering ? adhocFields : fields"
             :database="database"
             :read-only="adhocFiltering"
             :disable-filter="disableFilter"
@@ -143,7 +143,7 @@
           <ViewSort
             :database="database"
             :view="view"
-            :fields="fields"
+            :fields="adhocSorting ? adhocFields : fields"
             :read-only="adhocSorting"
             :disable-sort="disableSort"
             :store-prefix="storePrefix"
@@ -167,7 +167,7 @@
           <ViewGroupBy
             :database="database"
             :view="view"
-            :fields="fields"
+            :fields="adhocGrouping ? adhocFields : fields"
             :read-only="adhocGrouping"
             :disable-group-by="disableGroupBy"
             :store-prefix="storePrefix"
@@ -501,6 +501,23 @@ export default {
         )
       )
     },
+    adhocFields() {
+      if (this.isPublic) {
+        return this.fields
+      }
+      return this.$registry
+        .get('viewOwnershipType', this.view.ownership_type)
+        .getAdhocFields(this.view, this.fields, this.database, this.storePrefix)
+    },
+    listedAdhocFieldIds() {
+      if (!this.hasSelectedView) {
+        return { viewId: null, fieldIds: new Set() }
+      }
+      return {
+        viewId: this.view.id,
+        fieldIds: new Set(this.adhocFields.map((field) => field.id)),
+      }
+    },
     adhocDecorations() {
       if (this.readOnly) {
         return true
@@ -524,6 +541,13 @@ export default {
     }),
   },
   watch: {
+    listedAdhocFieldIds(now, before) {
+      if (now.viewId === before.viewId) {
+        this.dropAdhocEntriesOnFields(
+          [...before.fieldIds].filter((id) => !now.fieldIds.has(id))
+        )
+      }
+    },
     tableLoading(value) {
       if (!value) {
         this.$nextTick(() => {
@@ -595,6 +619,34 @@ export default {
       this.headerOverflow =
         el.clientWidth < el.scrollWidth || el.clientHeight < el.scrollHeight
       document.body.removeChild(el)
+    },
+    /**
+     * Removes the ad hoc filters, sorts and group bys on fields the user can no
+     * longer pick, for example because the owner hid them while the view was open,
+     * because the backend refuses rows requests that still use them.
+     */
+    dropAdhocEntriesOnFields(fieldIds) {
+      if (fieldIds.length === 0) {
+        return
+      }
+      const view = this.view
+      const onFields = (entries, adhoc) =>
+        adhoc ? entries.filter((entry) => fieldIds.includes(entry.field)) : []
+      const filters = onFields(view.filters, this.adhocFiltering)
+      const sortings = onFields(view.sortings, this.adhocSorting)
+      const groupBys = onFields(view.group_bys || [], this.adhocGrouping)
+      filters.forEach((filter) =>
+        this.$store.dispatch('view/forceDeleteFilter', { view, filter })
+      )
+      sortings.forEach((sort) =>
+        this.$store.dispatch('view/forceDeleteSort', { view, sort })
+      )
+      groupBys.forEach((groupBy) =>
+        this.$store.dispatch('view/forceDeleteGroupBy', { view, groupBy })
+      )
+      if (filters.length + sortings.length + groupBys.length > 0) {
+        this.refresh()
+      }
     },
     /**
      * Refreshes the whole view. All data will be reloaded and it will visually look

@@ -10,11 +10,8 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Type, Union
 from django.contrib.auth.models import AbstractUser, AnonymousUser
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
-from django.core.exceptions import (
-    EmptyResultSet,
-    FieldDoesNotExist,
-    ValidationError,
-)
+from django.core.exceptions import EmptyResultSet, ValidationError
+from django.core.exceptions import FieldDoesNotExist as DjangoFieldDoesNotExist
 from django.db import OperationalError, connection, transaction
 from django.db import models as django_models
 from django.db.models import (
@@ -40,6 +37,7 @@ from redis.exceptions import LockNotOwnedError
 from baserow.contrib.database.api.utils import get_include_exclude_field_ids
 from baserow.contrib.database.db.schema import safe_django_schema_editor
 from baserow.contrib.database.fields.exceptions import (
+    FieldDoesNotExist,
     FieldNotInTable,
     InvalidDefaultValueFunction,
 )
@@ -114,6 +112,10 @@ from baserow.contrib.database.views.operations import (
 from baserow.contrib.database.views.registries import (
     ViewType,
     view_ownership_type_registry,
+)
+from baserow.contrib.database.views.utils import (
+    get_user_visible_aggregations,
+    get_visible_field_ids,
 )
 from baserow.contrib.database.views.view_filter_groups import ViewGroupedFiltersAdapter
 from baserow.core.cache import local_cache
@@ -1669,7 +1671,7 @@ class ViewHandler:
 
         try:
             model = view._meta.get_field("field_options").remote_field.through
-        except FieldDoesNotExist as exc:
+        except DjangoFieldDoesNotExist as exc:
             raise ViewDoesNotSupportFieldOptions(
                 "This view does not support field options."
             ) from exc
@@ -3430,6 +3432,10 @@ class ViewHandler:
             )
         return queryset
 
+    def _get_hidden_field_ids(self, user: AbstractUser, view: View) -> Set[int]:
+        view_ownership_type = view_ownership_type_registry.get(view.ownership_type)
+        return view_ownership_type.get_hidden_field_ids_for_user(user, view)
+
     def _get_aggregation_lock_cache_key(self, view: View):
         """
         Returns the aggregation lock cache key for the specified view.
@@ -3562,14 +3568,16 @@ class ViewHandler:
         :param with_total: Whether the total row count should be returned in the
             result.
         :param adhoc_filters: The filters that can be optionally applied.
-        :param combine_filters: If set to True, the adhoc filters will be used
-            together with the view filters. Otherwise ad hoc filters will be
-            used if provided.
+        :param combine_filters: If set to True, or when the view ownership type
+            enforces the view filters for the user, the adhoc filters are used
+            together with the view filters. Otherwise ad hoc filters are used if
+            provided.
         :param search: the search string to considerate. If the search parameter is
             defined, we don't use the cache so we recompute aggregation on the fly.
         :param search_mode: the search mode that the search is using.
         :param skip_perm_check: If permission checks should be skipped,
-            e.g. for public aggregations.
+            e.g. for public aggregations. Otherwise the fields the view ownership
+            type hides from the user are left out even when the view shows them.
         :raises FieldAggregationNotSupported: When the view type doesn't support
             field aggregation.
         :return: A dict of aggregation value
@@ -3584,6 +3592,10 @@ class ViewHandler:
                 raise_permission_exceptions=True,
             )
 
+        hidden_field_ids = (
+            None if skip_perm_check else self._get_hidden_field_ids(user, view)
+        )
+
         view_type = view_type_registry.get_by_model(view.specific_class)
         # Check if view supports field aggregation
         if not view_type.can_aggregate_field:
@@ -3591,19 +3603,14 @@ class ViewHandler:
                 f"Field aggregation is not supported for {view_type.type} views."
             )
 
-        # figure out which fields are visible
-        visible_field_options = view_type.get_visible_field_options_in_order(view)
-        visible_field_ids = {o.field_id for o in visible_field_options}
+        visible_field_ids, aggregations = get_user_visible_aggregations(
+            view, view_type, hidden_field_ids
+        )
 
         if not adhoc_filters:
             adhoc_filters = AdHocFilters()
 
         adhoc_filters.only_filter_by_field_ids = visible_field_ids
-
-        aggregations = view_type.get_aggregations(view)
-
-        # filter out aggregations for hidden fields
-        aggregations = [agg for agg in aggregations if agg[0].id in visible_field_ids]
 
         (
             values,
@@ -3709,18 +3716,23 @@ class ViewHandler:
         :param with_total: Whether the total row count should be returned in the
             result.
         :param adhoc_filters: The filters that can be optionally applied.
-        :param combine_filters: If set to True, the adhoc filters will be used
-            together with the view filters. Otherwise ad hoc filters will be
-            used if provided.
+        :param combine_filters: If set to True, or when the view ownership type
+            enforces the view filters for the user, the adhoc filters are used
+            together with the view filters. Otherwise ad hoc filters are used if
+            provided.
         :param search: the search string to consider.
         :param search: the mode that the search is in.
         :param skip_perm_check: Skips the permission check if not necessary.
         :param restrict_to_field_ids: Restrict the aggregations only to certain
             fields, for example if the aggregation is requested for public views.
+            When None and the permission check runs, the fields the view
+            ownership type hides from the user are refused instead.
         :raises FieldAggregationNotSupported: When the view type doesn't support
             field aggregation.
         :raises FieldNotInTable: When one of the field doesn't belong to the specified
             view.
+        :raises FieldDoesNotExist: When one of the fields is not in
+            `restrict_to_field_ids`.
         :return: A dict of aggregation values
         """
 
@@ -3735,6 +3747,11 @@ class ViewHandler:
         if model is None:
             model = view.table.get_model()
 
+        if not skip_perm_check and restrict_to_field_ids is None:
+            restrict_to_field_ids = get_visible_field_ids(
+                model, self._get_hidden_field_ids(user, view)
+            )
+
         if adhoc_filters is None:
             adhoc_filters = AdHocFilters()
 
@@ -3747,6 +3764,10 @@ class ViewHandler:
             raise FieldAggregationNotSupported(
                 f"Field aggregation is not supported for {view_type.type} views."
             )
+
+        if not combine_filters:
+            view_ownership_type = view_ownership_type_registry.get(view.ownership_type)
+            combine_filters = view_ownership_type.enforce_apply_filters(user, view)
 
         # Apply filters and search to have accurate aggregations
         if view_type.can_filter:
@@ -3776,6 +3797,13 @@ class ViewHandler:
                 raise FieldNotInTable(
                     f"The field {field_instance.pk} does not belong to table "
                     f"{view.table.id}."
+                )
+            if (
+                restrict_to_field_ids is not None
+                and field_instance.id not in restrict_to_field_ids
+            ):
+                raise FieldDoesNotExist(
+                    f"The field {field_instance.pk} does not exist."
                 )
 
             field = model._field_objects[field_instance.id]["field"]

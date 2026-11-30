@@ -23,6 +23,7 @@ from baserow.contrib.database.views.registries import (
     view_ownership_type_registry,
     view_type_registry,
 )
+from baserow.contrib.database.views.utils import get_visible_field_ids
 from baserow_premium.views.exceptions import CalendarViewHasNoDateField
 from baserow_premium.views.models import OWNERSHIP_TYPE_PERSONAL, TimelineView
 from baserow_premium.views.view_types import TimelineViewType
@@ -39,6 +40,8 @@ def get_rows_grouped_by_single_select_field(
     model: Optional[GeneratedTableModel] = None,
     base_queryset: Optional[QuerySet] = None,
     apply_view_sorts: bool = True,
+    *,
+    hidden_field_ids: Optional[Set[int]],
 ) -> Dict[str, Dict[str, Union[int, list]]]:
     """
     This method fetches the rows grouped by a single select field in a query
@@ -79,6 +82,8 @@ def get_rows_grouped_by_single_select_field(
         applied to the queryset. Set to `False` when the caller has already
         ordered the queryset (e.g. via an adhoc `order_by` query parameter) so
         that the explicit ordering is preserved.
+    :param hidden_field_ids: Fields hidden from the user. Filtering by them is
+        refused and the view's own sorts on them are not applied.
     :return: The fetched rows including the total count.
     """
 
@@ -93,11 +98,18 @@ def get_rows_grouped_by_single_select_field(
     if base_queryset is None:
         base_queryset = model.objects.all().enhance_by_fields()
 
+    allowed_field_ids = get_visible_field_ids(model, hidden_field_ids)
+
     if apply_view_sorts:
-        base_queryset = ViewHandler().apply_ordering(view, base_queryset)
+        base_queryset = ViewHandler().apply_ordering(
+            view, base_queryset, allowed_field_ids
+        )
 
     if adhoc_filters is None:
         adhoc_filters = AdHocFilters()
+
+    if allowed_field_ids is not None:
+        adhoc_filters.only_filter_by_field_ids = allowed_field_ids
 
     base_option_queryset = base_queryset
 
@@ -200,6 +212,8 @@ def get_rows_grouped_by_date_field(
     base_queryset: Optional[QuerySet] = None,
     adhoc_filters: Optional[AdHocFilters] = None,
     combine_filters: bool = False,
+    *,
+    hidden_field_ids: Optional[Set[int]],
 ) -> Dict[str, Dict[str, Union[int, list]]]:
     """
     This method fetches the rows grouped into per day buckets given the row's values
@@ -230,6 +244,8 @@ def get_rows_grouped_by_date_field(
         be applied. If set to `False` adhoc filters will be applied instead of view
         filters, if present. This flag should be set by a caller depending on a view's
         publicity status.
+    :param hidden_field_ids: Fields hidden from the user. Search skips them and
+        filtering by them is refused.
     :return: The fetched rows including the total count.
     """
 
@@ -248,8 +264,15 @@ def get_rows_grouped_by_date_field(
             .enhance_by_fields()
             .order_by(f"field_{date_field.id}", "order", "id")
         )
+    allowed_field_ids = get_visible_field_ids(model, hidden_field_ids)
+
     if search is not None:
-        base_queryset = base_queryset.search_all_fields(search, search_mode=search_mode)
+        base_queryset = base_queryset.search_all_fields(
+            search, allowed_field_ids, search_mode=search_mode
+        )
+
+    if adhoc_filters and allowed_field_ids is not None:
+        adhoc_filters.only_filter_by_field_ids = allowed_field_ids
 
     # Check if the view ownership type is enforcing the filters to be applied. If
     # so, then regardless of what argument is provided, the filters are applied to
@@ -345,7 +368,8 @@ def get_timeline_view_filtered_queryset(
     adhoc_filters: Optional[AdHocFilters] = None,
     order_by: Optional[str] = None,
     query_params: Optional[Dict[str, str]] = None,
-    hidden_field_ids: Optional[Set[int]] = None,
+    *,
+    hidden_field_ids: Optional[Set[int]],
 ) -> QuerySet:
     """
     Checks if the provided timeline view has a valid date field and raises an exception

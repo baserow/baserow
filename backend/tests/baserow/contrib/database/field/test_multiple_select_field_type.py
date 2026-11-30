@@ -2300,9 +2300,11 @@ def test_multiple_select_adjacent_row(data_fixture):
 
     table_model = table.get_model()
     previous_row = handler.get_adjacent_row(
-        table_model, row_b.id, previous=True, view=grid_view
+        table_model, row_b.id, previous=True, view=grid_view, hidden_field_ids=None
     )
-    next_row = handler.get_adjacent_row(table_model, row_b.id, view=grid_view)
+    next_row = handler.get_adjacent_row(
+        table_model, row_b.id, view=grid_view, hidden_field_ids=None
+    )
 
     assert previous_row.id == row_a.id
     assert next_row.id == row_c.id

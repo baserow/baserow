@@ -578,6 +578,14 @@ export class ViewType extends Registerable {
     return true
   }
 
+  /**
+   * The ids of the fields the view type always exposes to everyone who can see the
+   * view, whatever their field options say, because the view needs their values.
+   */
+  getAlwaysVisibleFieldIds(view) {
+    return []
+  }
+
   getVisibleFieldsInOrder({ $store: store }, fields, view, storePrefix = '') {
     const fieldOptions =
       store.getters[
@@ -1252,6 +1260,10 @@ export const BaseBufferedRowViewTypeMixin = (Base) =>
 export class GalleryViewType extends BaseBufferedRowViewTypeMixin(ViewType) {
   static getType() {
     return 'gallery'
+  }
+
+  getAlwaysVisibleFieldIds(view) {
+    return [view.card_cover_image_field]
   }
 
   getIconClass() {

@@ -1959,6 +1959,9 @@ class RowAdjacentView(APIView):
         )
 
         model = table.get_model()
+        hidden_field_ids = (
+            get_hidden_field_ids_for_view_user(request.user, view) if view else None
+        )
 
         adjacent_row = RowHandler().get_adjacent_row(
             model,
@@ -1967,15 +1970,13 @@ class RowAdjacentView(APIView):
             view=view,
             search=search,
             search_mode=search_mode,
+            hidden_field_ids=hidden_field_ids,
         )
 
         # Don't fail, just let the user know there isn't an adjacent row
         if adjacent_row is None:
             return Response(status=HTTP_204_NO_CONTENT)
 
-        hidden_field_ids = (
-            get_hidden_field_ids_for_view_user(request.user, view) if view else None
-        )
         serializer_class = get_row_serializer_class(
             model,
             RowSerializer,

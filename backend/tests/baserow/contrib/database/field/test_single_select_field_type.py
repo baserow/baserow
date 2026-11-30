@@ -1117,9 +1117,11 @@ def test_single_select_adjacent_row(data_fixture):
     ).created_rows
 
     previous_row = handler.get_adjacent_row(
-        table_model, row_b.id, previous=True, view=grid_view
+        table_model, row_b.id, previous=True, view=grid_view, hidden_field_ids=None
     )
-    next_row = handler.get_adjacent_row(table_model, row_b.id, view=grid_view)
+    next_row = handler.get_adjacent_row(
+        table_model, row_b.id, view=grid_view, hidden_field_ids=None
+    )
 
     assert previous_row.id == row_a.id
     assert next_row.id == row_c.id
@@ -1152,7 +1154,9 @@ def test_single_select_adjacent_row_working_with_sorts_and_null_values(data_fixt
         model=table_model,
     ).created_rows
 
-    next_row = handler.get_adjacent_row(table_model, row_a.id, view=grid_view)
+    next_row = handler.get_adjacent_row(
+        table_model, row_a.id, view=grid_view, hidden_field_ids=None
+    )
     assert next_row.id == row_b.id
 
 

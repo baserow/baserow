@@ -141,9 +141,11 @@ def test_boolean_field_adjacent_row(data_fixture):
     ).created_rows
 
     previous_row = handler.get_adjacent_row(
-        table_model, row_c.id, previous=True, view=grid_view
+        table_model, row_c.id, previous=True, view=grid_view, hidden_field_ids=None
     )
-    next_row = handler.get_adjacent_row(table_model, row_c.id, view=grid_view)
+    next_row = handler.get_adjacent_row(
+        table_model, row_c.id, view=grid_view, hidden_field_ids=None
+    )
 
     assert previous_row.id == row_b.id
     assert next_row.id == row_a.id

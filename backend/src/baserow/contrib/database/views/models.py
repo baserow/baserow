@@ -25,6 +25,7 @@ from baserow.contrib.database.views.registries import (
     view_filter_type_registry,
     view_type_registry,
 )
+from baserow.contrib.database.views.utils import filter_orderings_by_field_ids
 from baserow.core.db import specific_queryset
 from baserow.core.mixins import (
     CreatedAndUpdatedOnMixin,
@@ -250,20 +251,20 @@ class View(
         """
 
         can_group_by = view_type_registry.get_by_model(self.specific_class).can_group_by
-        viewsorts_qs = self.viewsort_set
-        if restrict_to_field_ids is not None:
-            viewsorts_qs = viewsorts_qs.filter(field_id__in=restrict_to_field_ids)
+        view_sorts = filter_orderings_by_field_ids(
+            self.viewsort_set.all(), restrict_to_field_ids
+        )
 
         if can_group_by:
-            viewgroupbys_qs = self.viewgroupby_set
-            if restrict_to_field_ids is not None:
-                viewgroupbys_qs = viewgroupbys_qs.filter(
-                    field_id__in=restrict_to_field_ids
-                )
-                # GroupBy's have higher priority and must be sorted by first.
-            return itertools.chain(viewgroupbys_qs.all(), viewsorts_qs.all())
+            # GroupBy's have higher priority and must be sorted by first.
+            return itertools.chain(
+                filter_orderings_by_field_ids(
+                    self.viewgroupby_set.all(), restrict_to_field_ids
+                ),
+                view_sorts,
+            )
         else:
-            return viewsorts_qs.all()
+            return view_sorts
 
     @classmethod
     def get_last_order(cls, table):

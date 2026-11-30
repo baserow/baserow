@@ -72,6 +72,7 @@
             </Dropdown>
           </div>
           <ViewSortOrder
+            v-if="field"
             :disabled="disableSort"
             :sort-types="getSortTypes(field)"
             :type="sort.type"
@@ -80,13 +81,18 @@
               updateSort(sort, { order: $event.order, type: $event.type })
             "
           ></ViewSortOrder>
+          <i
+            v-else
+            v-tooltip="$t('viewFilterContext.relatedFieldNotFound')"
+            class="iconoir-warning-triangle color-error"
+          ></i>
         </div>
         <div v-if="contextWarning" class="sortings__warning">
           {{ contextWarning }}
         </div>
       </div>
       <div
-        v-if="view.sortings.length < availableFieldsLength && !disableSort"
+        v-if="availableFields.length > 0 && !disableSort"
         class="context__footer"
       >
         <ButtonText
@@ -156,9 +162,6 @@ export default {
   },
   emits: ['changed'],
   computed: {
-    availableFieldsLength() {
-      return this.fields.filter(this.getCanSortInView).length
-    },
     availableFields() {
       return this.fields.filter((f) => this.isFieldAvailable(f))
     },

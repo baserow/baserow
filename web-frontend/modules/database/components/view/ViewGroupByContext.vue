@@ -90,6 +90,7 @@
             </Dropdown>
           </div>
           <ViewSortOrder
+            v-if="field"
             :disabled="disableGroupBy"
             :sort-types="getSortTypes(field)"
             :type="groupBy.type"
@@ -98,6 +99,11 @@
               updateGroupBy(groupBy, { order: $event.order, type: $event.type })
             "
           ></ViewSortOrder>
+          <i
+            v-else
+            v-tooltip="$t('viewFilterContext.relatedFieldNotFound')"
+            class="iconoir-warning-triangle color-error"
+          ></i>
         </div>
         <div v-if="contextWarning" class="group-bys__warning">
           {{ contextWarning }}
@@ -226,20 +232,11 @@ export default {
         { label: this.$t('viewGroupByContext.layoutColumn') },
       ]
     },
-    /**
-     * Calculates the total amount of available fields.
-     */
-    availableFieldsLength() {
-      return this.fields.filter(this.getCanGroupByInView).length
-    },
     availableFields() {
       return this.fields.filter((f) => this.isFieldAvailable(f))
     },
     canAddGroupBy() {
-      return (
-        this.view.group_bys.length < this.availableFieldsLength &&
-        !this.disableGroupBy
-      )
+      return this.availableFields.length > 0 && !this.disableGroupBy
     },
     contextWarning() {
       const ownershipType = this.$registry.get(

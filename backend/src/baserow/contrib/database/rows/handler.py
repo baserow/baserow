@@ -75,6 +75,7 @@ from baserow.contrib.database.views.operations import (
     UpdateViewRowOperationType,
 )
 from baserow.contrib.database.views.registries import view_ownership_type_registry
+from baserow.contrib.database.views.utils import get_visible_field_ids
 from baserow.core.db import (
     get_highest_order_of_queryset,
     get_unique_orders_before_item,
@@ -566,6 +567,8 @@ class RowHandler:
         view=None,
         search=None,
         search_mode=None,
+        *,
+        hidden_field_ids,
     ):
         """
         Fetches the adjacent row of the provided row in the provided table. By default,
@@ -584,18 +587,28 @@ class RowHandler:
             the adjacent row will be fetched based on the search results.
         :param search_mode: The search mode that was used to fetch the row. If
             provided, the adjacent row will be fetched based on the search results.
+        :param hidden_field_ids: Fields hidden from the user, which are neither
+            searched nor used to order the rows.
         :return: The adjacent row instance if any, None otherwise.
         """
 
         from baserow.contrib.database.views.handler import ViewHandler
 
+        allowed_field_ids = get_visible_field_ids(table_model, hidden_field_ids)
         if view is not None:
-            queryset = ViewHandler().get_queryset(None, view, model=table_model)
+            queryset = ViewHandler().get_queryset(
+                None,
+                view,
+                model=table_model,
+                only_sort_by_field_ids=allowed_field_ids,
+            )
         else:
             queryset = table_model.objects.all().enhance_by_fields()
 
         if search is not None:
-            queryset = queryset.search_all_fields(search, search_mode=search_mode)
+            queryset = queryset.search_all_fields(
+                search, allowed_field_ids, search_mode=search_mode
+            )
 
         return self.get_adjacent_row_in_queryset(queryset, row_id, previous=previous)
 
