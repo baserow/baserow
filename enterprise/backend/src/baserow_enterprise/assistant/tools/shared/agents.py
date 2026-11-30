@@ -148,6 +148,7 @@ def get_formula_generator(
 
             generated_formulas = result.output.generated_formulas
             keys_by_text = _answer_keys(remaining)
+            answered = set()
             for raw_id, formula in generated_formulas.items():
                 field_id = keys_by_text.get(str(raw_id))
                 if field_id is None:
@@ -156,6 +157,7 @@ def get_formula_generator(
                         f"{sorted(keys_by_text)}\n"
                     )
                     continue
+                answered.add(field_id)
                 try:
                     check_formula(formula, context)
                     valid_formulas[field_id] = formula
@@ -165,6 +167,10 @@ def get_formula_generator(
                         f"Error for {field_id}, formula {formula} not valid: "
                         f"{str(exc)}\n"
                     )
+
+            # Otherwise the next attempt reads the same feedback, or none at all.
+            for field_id in [key for key in remaining if key not in answered]:
+                feedback += f"No formula was returned for {field_id}\n"
 
             if not remaining:
                 return valid_formulas
