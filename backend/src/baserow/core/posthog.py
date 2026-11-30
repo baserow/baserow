@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.db import transaction
 from django.dispatch import receiver
 
 from loguru import logger
@@ -144,6 +145,8 @@ def capture_event_action_done(
         and action_type.capture_analytics_event
     ):
         properties = action_type.get_analytics_properties(deepcopy(action_params))
-        capture_user_event(
-            user, action_type.type, properties, workspace=workspace, session=session
+        transaction.on_commit(
+            lambda: capture_user_event(
+                user, action_type.type, properties, workspace=workspace, session=session
+            )
         )

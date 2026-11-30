@@ -11,7 +11,15 @@ from rest_framework.status import (
     HTTP_404_NOT_FOUND,
 )
 
+from baserow.core.jobs.constants import (
+    JOB_FAILED,
+    JOB_FINISHED,
+    JOB_PENDING,
+    JOB_STARTED,
+)
 from baserow.core.models import Workspace
+from baserow.core.user_templates.models import CreateUserTemplateJob
+from tests.baserow.core.user_templates.utils import ICON, create_unfinished_job
 
 
 @pytest.mark.django_db
@@ -186,6 +194,39 @@ def test_list_admin_workspaces(api_client, data_fixture, django_assert_num_queri
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("use_tmp_media_root")
+@pytest.mark.parametrize(
+    "state,listed",
+    [
+        (JOB_PENDING, False),
+        (JOB_STARTED, False),
+        (JOB_FINISHED, True),
+        (JOB_FAILED, True),
+    ],
+)
+def test_list_admin_workspaces_hides_workspaces_being_built(
+    api_client, data_fixture, state, listed
+):
+    _, staff_token = data_fixture.create_user_and_token(is_staff=True)
+    author = data_fixture.create_user()
+    job = create_unfinished_job(data_fixture, author, state=state)
+    CreateUserTemplateJob.objects.create(
+        user=author, source_workspace=job.source_workspace, name="Next", icon=ICON
+    )
+
+    response = api_client.get(
+        reverse("api:admin:workspaces:list"),
+        HTTP_AUTHORIZATION=f"JWT {staff_token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    expected = {job.source_workspace_id}
+    if listed:
+        expected.add(job.template_workspace_id)
+    assert {workspace["id"] for workspace in response.json()["results"]} == expected
+
+
+@pytest.mark.django_db
 def test_admin_workspace_users_and_free_seats_exclude_identities(
     api_client, data_fixture
 ):
@@ -264,6 +305,24 @@ def test_cant_delete_template_workspace(api_client, data_fixture):
     assert response.status_code == HTTP_400_BAD_REQUEST
     assert response.json()["error"] == "ERROR_CANNOT_DELETE_A_TEMPLATE_GROUP"
     assert Workspace.objects.all().count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("use_tmp_media_root")
+def test_cant_delete_workspace_being_built(api_client, data_fixture):
+    _, staff_token = data_fixture.create_user_and_token(is_staff=True)
+    job = create_unfinished_job(
+        data_fixture, data_fixture.create_user(), state=JOB_STARTED
+    )
+
+    url = reverse(
+        "api:admin:workspaces:edit", kwargs={"workspace_id": job.template_workspace_id}
+    )
+    response = api_client.delete(url, HTTP_AUTHORIZATION=f"JWT {staff_token}")
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_CANNOT_DELETE_A_TEMPLATE_GROUP"
+    assert Workspace.objects.filter(id=job.template_workspace_id).exists()
 
 
 @pytest.mark.django_db

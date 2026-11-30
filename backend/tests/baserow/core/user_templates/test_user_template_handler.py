@@ -896,3 +896,20 @@ def test_user_template_copy_stores_content_and_install_does_not(data_fixture):
             handler.install_template_content(owner, target, revision, content)
 
     assert [config.is_template_storage for config in configs] == [True, False]
+
+
+@pytest.mark.django_db
+def test_copy_applications_keeps_no_workspace_it_could_not_track(data_fixture):
+    owner = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=owner)
+    workspace_count = Workspace.objects.count()
+
+    def track_content(**content):
+        raise RuntimeError("Tracking failed")
+
+    with pytest.raises(RuntimeError):
+        UserTemplateHandler().copy_applications(
+            owner, [database], name="Copy", track_content=track_content
+        )
+
+    assert Workspace.objects.count() == workspace_count

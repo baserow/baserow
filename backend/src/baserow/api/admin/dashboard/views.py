@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from baserow.api.decorators import accept_timezone
 from baserow.core.admin.dashboard.handler import AdminDashboardHandler
 from baserow.core.models import Application, Workspace
+from baserow.core.user_templates.handler import UserTemplateHandler
 
 from .serializers import AdminDashboardSerializer
 
@@ -46,7 +47,11 @@ class AdminDashboardView(APIView):
 
         handler = AdminDashboardHandler()
         total_users = User.objects.filter(is_active=True).count()
-        total_workspaces = Workspace.objects.filter(template__isnull=True).count()
+        total_workspaces = (
+            Workspace.objects.filter(template__isnull=True)
+            .exclude(id__in=UserTemplateHandler().get_workspaces_being_built())
+            .count()
+        )
         total_applications = Application.objects_without_shared.filter(
             workspace__template__isnull=True
         ).count()

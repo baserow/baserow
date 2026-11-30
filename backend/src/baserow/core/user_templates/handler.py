@@ -532,8 +532,9 @@ class UserTemplateHandler:
         storage = get_default_storage()
         files = TemplateFilesTransfer(storage)
 
-        workspace = Workspace.objects.create(name=name)
-        track_content(template_workspace=workspace)
+        with transaction.atomic():
+            workspace = Workspace.objects.create(name=name)
+            track_content(template_workspace=workspace)
 
         # Exported on behalf of the owner, so that application types can refuse
         # what the owner may not read, like an Agent's configuration, the same
@@ -957,6 +958,37 @@ class UserTemplateHandler:
             state: self.list_templates_for_admin(state).count()
             for state in USER_TEMPLATE_ADMIN_STATES
         }
+
+    def get_workspaces_being_built(self) -> QuerySet:
+        """
+        Returns the ids of the workspaces a pending or running create or content
+        update job is copying a template into. Such a workspace is template content
+        before the job creates or updates the template pointing at it.
+
+        :return: A values queryset of workspace ids, without NULLs, usable in an
+            `id__in` lookup.
+        """
+
+        from baserow.core.user_templates.models import CreateUserTemplateJob
+
+        return (
+            CreateUserTemplateJob.objects.is_pending_or_running()
+            .filter(template_workspace__isnull=False)
+            .values("template_workspace_id")
+        )
+
+    def is_workspace_being_built(self, workspace: Workspace) -> bool:
+        """
+        Whether a pending or running template job is copying into the workspace.
+
+        :param workspace: The workspace to check.
+        """
+
+        return (
+            self.get_workspaces_being_built()
+            .filter(template_workspace_id=workspace.id)
+            .exists()
+        )
 
     def mark_template_for_deletion(self, root: Template) -> None:
         """

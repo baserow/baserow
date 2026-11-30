@@ -119,7 +119,6 @@
 </template>
 
 <script>
-import { toRaw } from 'vue'
 import modal from '@baserow/modules/core/mixins/modal'
 import error from '@baserow/modules/core/mixins/error'
 import job from '@baserow/modules/core/mixins/job'
@@ -134,12 +133,8 @@ import TemplateService from '@baserow/modules/core/services/template'
 import {
   canChangeVisibilityInDetails,
   getPublicAgainKey,
+  notifyOncePerJob,
 } from '@baserow/modules/core/utils/userTemplate'
-
-// The notifications of the jobs that ended, by job of the store. The same template
-// can be updated from more than one mounted modal, which all follow the same job,
-// but the author is notified once.
-const notifiedJobs = new WeakMap()
 
 /**
  * Updates the details or the content of a template of the user. Either commits a
@@ -480,20 +475,12 @@ export default {
         ERROR_INVALID_TEMPLATE_ICON: message,
       }
     },
-    // Notifies the author once per job, however many modals follow it.
-    notify(job, notification) {
-      const key = toRaw(job)
-      if (!notifiedJobs.has(key)) {
-        notifiedJobs.set(key, notification())
-      }
-      return notifiedJobs.get(key)
-    },
     async handleUpdated(toast, title, message) {
       const finishedJob = this.job
       const name = finishedJob.name || this.template.name
       this.hide()
       this.reset()
-      await this.notify(finishedJob, async () => {
+      await notifyOncePerJob(finishedJob, async () => {
         this.$store.dispatch(toast, {
           title: this.$t(title),
           message: this.$t(message, { name }),
@@ -522,7 +509,7 @@ export default {
       this.showError(title, message)
       // The error isn't seen while the modal is closed.
       if (!this.$refs.modal?.open) {
-        this.notify(this.job, () =>
+        notifyOncePerJob(this.job, () =>
           this.$store.dispatch('toast/error', { title, message })
         )
       }

@@ -102,6 +102,36 @@ def import_refinement_field_id(
     )
 
 
+MEMBER_FILTER_TYPES = frozenset(
+    {
+        "user_is",
+        "user_is_not",
+        "multiple_collaborators_has",
+        "multiple_collaborators_has_not",
+    }
+)
+
+
+def names_a_member(filter_type: str, value) -> bool:
+    """
+    Whether the value of a filter condition names a member of the workspace it was
+    made in. A raw value, a constant or a composed formula of a member filter does;
+    a direct reference to data doesn't.
+
+    :param filter_type: The type of the filter condition.
+    :param value: The value of the condition, a formula object or a string.
+    :return: True if the value must be left out of an export without sensitive
+        data.
+    """
+
+    if filter_type not in MEMBER_FILTER_TYPES:
+        return False
+    formula = BaserowFormulaObject.to_formula(value)
+    return formula["mode"] == BASEROW_FORMULA_MODE_RAW or (
+        not is_direct_variable_reference(formula["formula"])
+    )
+
+
 class LocalBaserowTableServiceFilterableMixin:
     """
     A mixin for LocalBaserow{Table,View}Service services so that when they dispatch,
@@ -159,22 +189,12 @@ class LocalBaserowTableServiceFilterableMixin:
         filters = []
         for condition in service.service_filters_with_untrashed_fields:
             serialized = serialize_filter(condition, group_id=condition.group_id)
-            if getattr(import_export_config, "exclude_sensitive_data", False) and (
-                condition.type
-                in {
-                    "user_is",
-                    "user_is_not",
-                    "multiple_collaborators_has",
-                    "multiple_collaborators_has_not",
-                }
-            ):
-                formula = BaserowFormulaObject.to_formula(condition.value)
-                if formula["mode"] == BASEROW_FORMULA_MODE_RAW or (
-                    not is_direct_variable_reference(formula["formula"])
-                ):
-                    serialized["value"] = BaserowFormulaObject.create(
-                        "", mode=BASEROW_FORMULA_MODE_RAW
-                    )
+            if getattr(
+                import_export_config, "exclude_sensitive_data", False
+            ) and names_a_member(condition.type, condition.value):
+                serialized["value"] = BaserowFormulaObject.create(
+                    "", mode=BASEROW_FORMULA_MODE_RAW
+                )
             filters.append(serialized)
         return filters
 

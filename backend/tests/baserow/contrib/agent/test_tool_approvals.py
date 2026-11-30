@@ -139,7 +139,7 @@ def test_the_last_decision_resumes_the_reply_and_each_is_audited_by_tool(
 @pytest.mark.django_db
 @override_settings(POSTHOG_ENABLED=True)
 def test_a_decision_sends_its_labelled_tools_and_wait_to_posthog(
-    api_client, api_user, data_fixture, held_reply
+    api_client, api_user, data_fixture, held_reply, django_capture_on_commit_callbacks
 ):
     agent = held_reply.conversation.agent
     data_fixture.create_agent_action(agent=agent, name="Email the boss")
@@ -148,7 +148,10 @@ def test_a_decision_sends_its_labelled_tools_and_wait_to_posthog(
     held_reply.approvals.update(created_on=timezone.now() - timedelta(seconds=30))
     create, update, email, mcp = held_reply.approvals.order_by("id")
 
-    with patch("baserow.core.posthog.capture_user_event") as capture:
+    with (
+        patch("baserow.core.posthog.capture_user_event") as capture,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
         decide(
             api_client,
             held_reply,

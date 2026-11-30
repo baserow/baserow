@@ -373,6 +373,31 @@ class FilterWidgetTypeMixin:
                 return link["alternative_group"]
         return None
 
+    def serialize_property(
+        self, instance, prop_name, import_export_config=None, **kwargs
+    ):
+        """Leave the members of the source workspace out of the link conditions."""
+        from baserow.contrib.integrations.local_baserow.mixins import names_a_member
+        from baserow.core.formula import BaserowFormulaObject
+        from baserow.core.formula.types import BASEROW_FORMULA_MODE_RAW
+
+        value = super().serialize_property(
+            instance, prop_name, import_export_config=import_export_config, **kwargs
+        )
+        if prop_name != "target_filters" or not getattr(
+            import_export_config, "exclude_sensitive_data", False
+        ):
+            return value
+        links = deepcopy(value)
+        for link in links:
+            for key in ("group", "alternative_group"):
+                for condition in (link.get(key) or {}).get("filters", []):
+                    if names_a_member(condition["type"], condition.get("value", "")):
+                        condition["value"] = BaserowFormulaObject.create(
+                            "", mode=BASEROW_FORMULA_MODE_RAW
+                        )
+        return links
+
     def create_instance_from_serialized(self, serialized_values, **kwargs):
         """Defer filter links until all imported widget IDs can be remapped."""
         links = serialized_values.pop("target_filters", [])
