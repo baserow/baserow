@@ -58,19 +58,6 @@ def import_formula(
 
     formula = BaserowFormulaObject.to_formula(formula)
 
-    from baserow.contrib.dashboard.option_paths import get_raw_options_path
-
-    # Only option fields opt into treating raw values as provider paths.
-    if kwargs.pop("raw_options_path", False) and (
-        path := get_raw_options_path(formula)
-    ):
-        try:
-            registry = kwargs["data_provider_type_registry"]
-            imported = registry.get(path[0]).import_path(path[1:], id_mapping, **kwargs)
-            return {**formula, "formula": ".".join([path[0], *imported])}
-        except (BaserowFormulaException, InstanceTypeDoesNotExist, ValueError):
-            return formula
-
     if formula["mode"] == BASEROW_FORMULA_MODE_RAW or not formula["formula"]:
         return formula
 

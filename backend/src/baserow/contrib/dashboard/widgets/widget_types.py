@@ -10,6 +10,7 @@ from baserow.contrib.dashboard.data_sources.models import DashboardDataSource
 from baserow.contrib.dashboard.option_paths import (
     WidgetOptionsSerializerField,
     get_raw_options_path,
+    import_widget_options,
 )
 from baserow.contrib.dashboard.types import WidgetDict
 from baserow.contrib.dashboard.widgets.models import Widget
@@ -253,18 +254,11 @@ class TextFilterWidgetType(FilterWidgetTypeMixin, WidgetType):
         )
 
     def after_import(self, widget, id_mapping, **kwargs):
-        from baserow.contrib.dashboard.formula_importer import import_formula
-
         updated_models = super().after_import(widget, id_mapping, **kwargs)
         widget.default_value = self.normalize_default_value(
             widget.default_value, widget.mode, widget.multiple
         )
-        widget.options = import_formula(
-            widget.options,
-            id_mapping,
-            raw_options_path=True,
-            data_provider_type_registry=dashboard_options_data_provider_registry,
-        )
+        widget.options = import_widget_options(widget.options, id_mapping)
         updated_models.add(widget)
         return updated_models
 
