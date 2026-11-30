@@ -44,7 +44,9 @@ export default {
   },
   data() {
     return {
-      page: null,
+      // The page asked for through `show(page)` or clicked in the sidebar. It's
+      // only shown when it's available; `null` shows the first available page.
+      selectedPage: null,
     }
   },
   computed: {
@@ -59,24 +61,34 @@ export default {
         )
       )
     },
-    settingPageComponent() {
-      return this.registeredSettings
-        .find((setting) => setting.type === this.page)
-        ?.getComponent()
+    /**
+     * The pages available can change after the modal is opened, for example when
+     * the permissions of the workspace are loaded, so the shown page is derived
+     * from them instead of being picked once.
+     */
+    activeSetting() {
+      return (
+        this.registeredSettings.find(
+          (setting) => setting.type === this.selectedPage
+        ) ?? this.registeredSettings[0]
+      )
     },
-  },
-  mounted() {
-    this.setPage(this.registeredSettings[0]?.type)
+    page() {
+      return this.activeSetting?.type
+    },
+    settingPageComponent() {
+      return this.activeSetting?.getComponent()
+    },
   },
   methods: {
     setPage(page) {
-      this.page = page
+      this.selectedPage = page
     },
     isPage(page) {
       return this.page === page
     },
     show(page = null, ...args) {
-      this.setPage(page ?? this.registeredSettings[0]?.type)
+      this.setPage(page)
       this.fetchRolesAndPermissions()
       return modal.methods.show.call(this, ...args)
     },
