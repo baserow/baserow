@@ -1,8 +1,49 @@
 import abc
+import math
 from typing import Any, Optional
 
 from baserow.core.registry import Instance, Registry
 from baserow.ws.tasks import broadcast_many_to_channel_group, broadcast_to_channel_group
+
+# The largest value of a bigint id column.
+MAX_ID = 2**63 - 1
+
+
+def parse_page_id(value: Any) -> int | None:
+    """
+    Reads an object id from page parameters sent by the client.
+
+    :param value: The value the client sent, which can be of any JSON type.
+    :return: The id as an integer, or None when the value is not a whole number
+        between 1 and the largest database id, given as a number or as a string
+        of digits.
+    """
+
+    if isinstance(value, str) and value.isascii() and value.isdigit():
+        if len(value) > len(str(MAX_ID)):
+            return None
+        value = int(value)
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    if 0 < value <= MAX_ID:
+        return value
+    return None
+
+
+def _is_plain_parameter(value: Any) -> bool:
+    """
+    :param value: A page parameter value the client sent.
+    :return: Whether it is null, a string, a whole number or a finite decimal
+        number. Booleans, NaN, infinity, lists and objects are not.
+    """
+
+    if value is None or isinstance(value, str):
+        return True
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    return isinstance(value, float) and math.isfinite(value)
 
 
 class PageType(Instance):
@@ -26,6 +67,26 @@ class PageType(Instance):
     to be passed in the can_add and get_group_name functions. This way you can create
     dynamic groups.
     """
+
+    def clean_parameters(self, **kwargs: Any) -> dict[str, Any] | None:
+        """
+        Converts the parameters the client sent into the values that the other
+        methods receive. It runs before `can_add`, `get_group_name` and the
+        presence methods, so they can rely on the values. Page types with id
+        parameters should override it to convert them with `parse_page_id`.
+
+        By default strings, whole numbers, finite decimal numbers and null are kept
+        as they are.
+
+        :param kwargs: The parameters as the client sent them, which can be of
+            any JSON type.
+        :return: The converted parameters, or None when a value is not valid, in
+            which case the message is ignored.
+        """
+
+        if all(_is_plain_parameter(value) for value in kwargs.values()):
+            return kwargs
+        return None
 
     def can_add(self, user: Any, web_socket_id: str, **kwargs: Any) -> bool:
         """

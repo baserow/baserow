@@ -3,12 +3,20 @@ from baserow.contrib.dashboard.handler import DashboardHandler
 from baserow.contrib.dashboard.widgets.operations import ListWidgetsOperationType
 from baserow.core.exceptions import PermissionException
 from baserow.core.handler import CoreHandler
-from baserow.ws.registries import PageType
+from baserow.ws.registries import PageType, parse_page_id
 
 
 class DashboardPageType(PageType):
     type = "dashboard"
     parameters = ["dashboard_id"]
+
+    def clean_parameters(self, dashboard_id=None, **kwargs):
+        """
+        :return: The dashboard id as an integer, or None when it is not valid.
+        """
+
+        dashboard_id = parse_page_id(dashboard_id)
+        return None if dashboard_id is None else {"dashboard_id": dashboard_id}
 
     def can_add(self, user, web_socket_id, dashboard_id, **kwargs):
         """

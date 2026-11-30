@@ -18,12 +18,20 @@ from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.registries import view_type_registry
 from baserow.core.exceptions import PermissionDenied, UserNotInWorkspace
 from baserow.core.handler import CoreHandler
-from baserow.ws.registries import PageType, PresenceFocusType
+from baserow.ws.registries import PageType, PresenceFocusType, parse_page_id
 
 
 class TablePageType(PageType):
     type = "table"
     parameters = ["table_id"]
+
+    def clean_parameters(self, table_id=None, **kwargs):
+        """
+        :return: The table id as an integer, or None when it is not valid.
+        """
+
+        table_id = parse_page_id(table_id)
+        return None if table_id is None else {"table_id": table_id}
 
     def can_add(self, user, web_socket_id, table_id, **kwargs):
         """
@@ -86,6 +94,16 @@ class PublicViewPageType(PageType):
     type = "view"
     parameters = ["slug", "token"]
 
+    def clean_parameters(self, slug=None, token=None, **kwargs):
+        """
+        :return: The slug and the optional token, or None when the slug is not a
+            string or the token is neither a string nor null.
+        """
+
+        if not isinstance(slug, str) or not isinstance(token, (str, type(None))):
+            return None
+        return {"slug": slug, "token": token}
+
     def get_presence_space_name(self, slug=None, token=None, **kwargs) -> str | None:
         if not slug:
             return None
@@ -135,6 +153,18 @@ class PublicViewPageType(PageType):
 class RowPageType(PageType):
     type = "row"
     parameters = ["table_id", "row_id"]
+
+    def clean_parameters(self, table_id=None, row_id=None, **kwargs):
+        """
+        :return: The table and row ids as integers, or None when either is not
+            valid.
+        """
+
+        table_id = parse_page_id(table_id)
+        row_id = parse_page_id(row_id)
+        if table_id is None or row_id is None:
+            return None
+        return {"table_id": table_id, "row_id": row_id}
 
     def can_add(self, user, web_socket_id, table_id, row_id, **kwargs):
         """

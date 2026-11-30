@@ -9,7 +9,6 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from loguru import logger
 from opentelemetry import metrics
 
-from baserow.config.settings.utils import try_int
 from baserow.ws.presence import (
     ANONYMOUS_ALLOWED_PRESENCE_EVENTS,
     ANONYMOUS_USER_ID,
@@ -26,6 +25,7 @@ from baserow.ws.realtime_events import (
     ReplayEventsResult,
 )
 from baserow.ws.registries import (
+    MAX_ID,
     PageType,
     page_registry,
 )
@@ -177,6 +177,9 @@ class SubscribedPages:
             for page in self.pages
         )
 
+    def __contains__(self, page_scope: PageScope) -> bool:
+        return page_scope in self.pages
+
     def copy(self):
         new = SubscribedPages()
         new.pages = self.pages.copy()
@@ -261,10 +264,31 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
                 1, attributes={"code": _bucket_close_code(code)}
             )
 
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        """
+        Decodes an incoming frame and passes it to `receive_json`. Unlike the
+        Channels default, a frame that is binary, empty or not valid JSON is
+        ignored instead of closing the connection with an error.
+        """
+
+        if not text_data:
+            return
+
+        try:
+            content = await self.decode_json(text_data)
+        except (ValueError, RecursionError):
+            return
+
+        await self.receive_json(content, **kwargs)
+
     async def receive_json(self, content, **parameters):
         """
-        Processes incoming messages.
+        Processes incoming messages. Anything other than a JSON object is ignored.
         """
+
+        if not isinstance(content, dict):
+            return
+
         msg_type = content.get("type", "")
 
         if msg_type == MSG_TYPE_REPLAY_EVENTS:
@@ -298,14 +322,13 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
         if not user:
             return None
 
-        try:
-            page_type = page_registry.get(content[page_name_attr])
-        except page_registry.does_not_exist_exception_class:
+        page_type = self._get_page_type(content.get(page_name_attr))
+        if page_type is None:
             return None
 
-        parameters = {
-            parameter: content.get(parameter) for parameter in page_type.parameters
-        }
+        parameters = self._get_page_parameters(page_type, content)
+        if parameters is None:
+            return None
 
         return PageContext(
             page_scope=PageScope(
@@ -315,6 +338,37 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
             resolved_page_type=page_type,
             user=user,
             web_socket_id=web_socket_id,
+        )
+
+    @staticmethod
+    def _get_page_type(page_type_name: Any) -> Optional[PageType]:
+        """
+        :param page_type_name: The page type name the client sent, which can be of
+            any JSON type.
+        :return: The registered page type, or None when there is none by that name.
+        """
+
+        if not isinstance(page_type_name, str) or not page_type_name:
+            return None
+
+        try:
+            return page_registry.get(page_type_name)
+        except page_registry.does_not_exist_exception_class:
+            return None
+
+    @staticmethod
+    def _get_page_parameters(
+        page_type: PageType, content: dict
+    ) -> Optional[dict[str, Any]]:
+        """
+        :param page_type: The page type the client refers to.
+        :param content: The JSON object the client sent.
+        :return: The page parameters converted by the page type, or None when they
+            are not valid.
+        """
+
+        return page_type.clean_parameters(
+            **{parameter: content.get(parameter) for parameter in page_type.parameters}
         )
 
     async def _add_page_scope(self, content: dict):
@@ -387,10 +441,35 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
             "resolved_page_type", "page_scope.page_parameters"
         )(context)
 
+        page_scope = PageScope(page_type=page_type.type, page_parameters=parameters)
+        # Only a subscribed page has groups to leave. The confirmation is still
+        # sent, so the client gets one even if it was already unsubscribed.
+        if page_scope in self.scope["pages"]:
+            await self._leave_page_scope(page_scope, page_type)
+
+        if send_confirmation:
+            await self.send_json(
+                {
+                    "type": "page_discard",
+                    "page": page_type.type,
+                    "parameters": parameters,
+                }
+            )
+
+    async def _leave_page_scope(self, page_scope: PageScope, page_type: PageType):
+        """
+        Removes the connection from the groups and the presence space of a page it
+        is subscribed to.
+
+        :param page_scope: The subscribed page.
+        :param page_type: The type of the page.
+        """
+
+        parameters = page_scope.page_parameters
+
         group_name = page_type.get_group_name(**parameters)
         await self.channel_layer.group_discard(group_name, self.channel_name)
 
-        page_scope = PageScope(page_type=page_type.type, page_parameters=parameters)
         self.scope["pages"].remove(page_scope)
 
         await self.presence.handle_page_unsubscribed(page_type.type, parameters)
@@ -403,15 +482,6 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
         ].has_pages_with_permission_group(permission_group_name):
             await self.channel_layer.group_discard(
                 permission_group_name, self.channel_name
-            )
-
-        if send_confirmation:
-            await self.send_json(
-                {
-                    "type": "page_discard",
-                    "page": page_type.type,
-                    "parameters": parameters,
-                }
             )
 
     async def _remove_all_page_scopes(self, send_confirmation=True):
@@ -532,8 +602,9 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
     def _parse_last_seen_id(content: dict) -> int:
         """
         Extract and validate the ``last_seen_id`` cursor from a
-        ``replay_events`` message. Values below ``NO_REPLAY_AVAILABLE``
-        are normalised to ``FIRST_CONNECT_CURSOR`` (safe default).
+        ``replay_events`` message. Values below ``NO_REPLAY_AVAILABLE`` or
+        above the largest event id are normalised to ``FIRST_CONNECT_CURSOR``
+        (safe default).
 
         :param content: The JSON payload sent by the websocket client.
         :return: ``FIRST_CONNECT_CURSOR`` for a fresh session or
@@ -542,8 +613,11 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
             client last processed.
         """
 
-        last_seen_id = try_int(content.get("last_seen_id"))
-        if last_seen_id is None or last_seen_id < NO_REPLAY_AVAILABLE:
+        try:
+            last_seen_id = int(content.get("last_seen_id"))
+        except (TypeError, ValueError, OverflowError):
+            return FIRST_CONNECT_CURSOR
+        if last_seen_id < NO_REPLAY_AVAILABLE or last_seen_id > MAX_ID:
             return FIRST_CONNECT_CURSOR
         return last_seen_id
 
@@ -737,15 +811,14 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
         """
 
         page_type_name = content.get("page")
-        if not page_type_name:
+        page_type = self._get_page_type(page_type_name)
+        if page_type is None:
             return
 
-        try:
-            page_type = page_registry.get(page_type_name)
-        except page_registry.does_not_exist_exception_class:
+        parameters = self._get_page_parameters(page_type, content)
+        if parameters is None:
             return
 
-        parameters = {param: content.get(param) for param in page_type.parameters}
         page_key = make_page_key(page_type_name, parameters)
         await self.presence.handle_focus(page_key, content.get("focus"))
 
