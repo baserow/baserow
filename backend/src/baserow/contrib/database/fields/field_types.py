@@ -149,6 +149,7 @@ from baserow.contrib.database.formula.types.formula_types import (
     BaserowFormulaURLType,
 )
 from baserow.contrib.database.models import Table
+from baserow.contrib.database.table.cache import prefetch_model_caches
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.contrib.database.types import SerializedRowHistoryFieldMetadata
 from baserow.contrib.database.validators import UnicodeRegexValidator
@@ -3945,6 +3946,31 @@ class LinkRowFieldType(
 
         return None
 
+    def _prefetch_related_model_caches(self, model: "GeneratedTableModel") -> None:
+        """
+        Reads the caches of every table the model links to at once, instead of one
+        table per link row field while their related models are built.
+
+        :param model: The model whose link row fields are being set up.
+        """
+
+        field_objects = [
+            *model._field_objects.values(),
+            *model._trashed_field_objects.values(),
+        ]
+        prefetch_model_caches(
+            [
+                field_object["field"].link_row_table_id
+                for field_object in field_objects
+                if isinstance(field_object["type"], LinkRowFieldType)
+                and field_object["field"].link_row_table_id is not None
+                and Table.get_table_model_name(
+                    field_object["field"].link_row_table_id
+                ).lower()
+                not in model.baserow_models
+            ]
+        )
+
     def after_model_generation(self, instance, model, field_name):
         # Store the current table's model into the manytomany_models object so that the
         # related ManyToMany field can use that one. Otherwise we end up in a recursive
@@ -3962,6 +3988,7 @@ class LinkRowFieldType(
             related_model = model.baserow_models.get(related_model_name)
             # If we do not have a related table model already we can generate a new one.
             if related_model is None:
+                self._prefetch_related_model_caches(model)
                 related_model = instance.link_row_table.get_model(
                     manytomany_models=model.baserow_models,
                     app_label=model._meta.app_label,

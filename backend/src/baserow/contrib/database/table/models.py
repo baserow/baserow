@@ -43,6 +43,7 @@ from baserow.contrib.database.search.handler import (
 )
 from baserow.contrib.database.table.cache import (
     get_cached_model_field_attrs,
+    refreshed_table_version_local_key,
     set_cached_model_field_attrs,
 )
 from baserow.contrib.database.table.constants import (
@@ -1159,7 +1160,7 @@ class Table(
                 return self.version
 
             version = local_cache.get(
-                f"database_table_model_{self.id}_refreshed", _refresh_version
+                refreshed_table_version_local_key(self.id), _refresh_version
             )
             field_attrs = get_cached_model_field_attrs(self, version)
         else:
