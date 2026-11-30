@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { nextTick, reactive } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 
 import { TestApp } from '@baserow/test/helpers/testApp'
@@ -113,6 +113,70 @@ describe('WorkspaceSettingsModal', () => {
       expect(navLinkNames(wrapper)).toEqual(['first', 'second'])
       expect(wrapper.vm.page).toBe('first')
       expect(wrapper.find('.page-first').exists()).toBe(true)
+      expect(wrapper.find('.placeholder').exists()).toBe(false)
+    })
+
+    test('shows a spinner while the permissions are loading', async () => {
+      registerSettingsTypes(
+        settingsType('first', 10, enabledOncePermissionsLoaded)
+      )
+      let resolvePermissions = null
+      testApp.getStore().dispatch.mockImplementation((action) => {
+        if (action === 'workspace/fetchPermissions') {
+          return new Promise((resolve) => {
+            resolvePermissions = () => {
+              workspace._.permissionsLoaded = true
+              resolve()
+            }
+          })
+        }
+        return Promise.resolve()
+      })
+      const wrapper = await mount()
+      wrapper.vm.show()
+      await nextTick()
+
+      expect(wrapper.find('.loading-absolute-center').exists()).toBe(true)
+      expect(wrapper.find('.placeholder').exists()).toBe(false)
+      expect(wrapper.find('.page-first').exists()).toBe(false)
+
+      resolvePermissions()
+      await flushPromises()
+
+      expect(wrapper.find('.loading-absolute-center').exists()).toBe(false)
+      expect(wrapper.find('.page-first').exists()).toBe(true)
+    })
+
+    test('shows a message when no page is available', async () => {
+      registerSettingsTypes(settingsType('hidden', 10, () => false))
+      const wrapper = await mount()
+      await wrapper.vm.show()
+      await flushPromises()
+
+      expect(wrapper.find('.placeholder').exists()).toBe(true)
+      expect(navLinkNames(wrapper)).toEqual([])
+      expect(wrapper.vm.page).toBeUndefined()
+    })
+
+    test('closes and notifies when the permissions fail to load', async () => {
+      registerSettingsTypes(
+        settingsType('first', 10, enabledOncePermissionsLoaded)
+      )
+      const error = { handler: { notifyIf: vi.fn() } }
+      testApp.getStore().dispatch.mockImplementation(async (action) => {
+        if (action === 'workspace/fetchPermissions') {
+          throw error
+        }
+      })
+      const wrapper = await mount()
+      await wrapper.vm.show()
+      await flushPromises()
+
+      expect(error.handler.notifyIf).toHaveBeenCalledWith('workspace')
+      expect(
+        wrapper.findComponent({ name: 'Modal' }).emitted('hidden')
+      ).toBeTruthy()
+      expect(wrapper.vm.loading).toBe(false)
     })
 
     test('selects and renders the requested page', async () => {

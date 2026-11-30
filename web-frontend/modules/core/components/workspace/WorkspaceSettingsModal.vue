@@ -23,7 +23,23 @@
       </ul>
     </template>
     <template #content>
-      <component :is="settingPageComponent" :workspace="workspace"></component>
+      <div v-if="loading" class="loading-absolute-center"></div>
+      <div v-else-if="!settingPageComponent" class="placeholder">
+        <div class="placeholder__icon">
+          <i class="iconoir-settings"></i>
+        </div>
+        <h2 class="placeholder__header">
+          {{ $t('workspaceSettingsModal.emptyTitle') }}
+        </h2>
+        <p class="placeholder__content">
+          {{ $t('workspaceSettingsModal.emptyMessage') }}
+        </p>
+      </div>
+      <component
+        :is="settingPageComponent"
+        v-else
+        :workspace="workspace"
+      ></component>
     </template>
   </Modal>
 </template>
@@ -47,6 +63,7 @@ export default {
       // The page asked for through `show(page)` or clicked in the sidebar. It's
       // only shown when it's available; `null` shows the first available page.
       selectedPage: null,
+      loading: false,
     }
   },
   computed: {
@@ -98,11 +115,17 @@ export default {
      * opened outside the workspace, like from the list of all workspaces.
      */
     async fetchRolesAndPermissions() {
+      this.loading = true
       try {
         await this.$store.dispatch('workspace/fetchPermissions', this.workspace)
         await this.$store.dispatch('workspace/fetchRoles', this.workspace)
       } catch (error) {
+        // Without the permissions it can't be known which pages are available,
+        // so the modal is closed instead of saying there are none.
+        this.hide()
         notifyIf(error, 'workspace')
+      } finally {
+        this.loading = false
       }
     },
   },
