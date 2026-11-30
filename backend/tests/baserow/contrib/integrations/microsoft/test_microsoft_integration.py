@@ -118,6 +118,49 @@ def test_signing_in_with_microsoft_creates_a_connected_integration(
 
 
 @pytest.mark.django_db
+@override_settings(**MICROSOFT_SETTINGS, FEATURE_FLAGS=[])
+def test_microsoft_integrations_are_off_without_their_feature_flag(
+    api_client, data_fixture, mocker
+):
+    user, token = data_fixture.create_user_and_token()
+    application = data_fixture.create_builder_application(user=user)
+    integration = data_fixture.create_microsoft_integration(
+        application=application,
+        user=user,
+        scopes=["User.Read", "ChannelMessage.Send", "ChatMessage.Send"],
+    )
+
+    response = api_client.get(oauth_url("config"), HTTP_AUTHORIZATION=f"JWT {token}")
+    assert response.status_code == 404
+    assert response.json()["error"] == "ERROR_OAUTH_ACCOUNT_TYPE_DOES_NOT_EXIST"
+    response = post(api_client, token, "start", {"application_id": application.id})
+    assert response.status_code == 404
+
+    response = api_client.post(
+        reverse("api:integrations:list", kwargs={"application_id": application.id}),
+        {"type": "microsoft", "name": "Microsoft"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == 403, response.json()
+    assert response.json()["error"] == "ERROR_FEATURE_DISABLED"
+    response = api_client.patch(
+        reverse("api:integrations:item", kwargs={"integration_id": integration.id}),
+        {"name": "Renamed"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == 403
+
+    service = data_fixture.create_local_baserow_get_row_service(integration=integration)
+    api = mocker.patch(API_REQUEST)
+    with registered_teams_service_type() as service_type:
+        with pytest.raises(ServiceImproperlyConfiguredDispatchException):
+            service_type.dispatch_data(service, {"chat_id": "c1"}, None)
+    api.assert_not_called()
+
+
+@pytest.mark.django_db
 def test_the_account_type_tells_personal_accounts_apart(data_fixture):
     work = data_fixture.create_microsoft_integration()
     personal = data_fixture.create_microsoft_integration(
