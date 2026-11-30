@@ -18,6 +18,7 @@ from baserow.core.auth_provider.exceptions import (
     UnverifiedEmailFromProvider,
 )
 from baserow.core.auth_provider.handler import AuthProviderHandler
+from baserow.core.auth_provider.models import AuthProviderModel
 from baserow.core.exceptions import (
     WorkspaceInvitationEmailMismatch,
     WorkspaceInvitationLinkDoesNotExist,
@@ -31,7 +32,26 @@ from baserow_enterprise.api.sso.utils import (
     redirect_user_on_success,
 )
 from baserow_enterprise.sso.exceptions import AuthFlowError
+from baserow_enterprise.sso.oauth2.auth_provider_types import (
+    BaseOAuth2AuthProviderMixin,
+)
 from baserow_enterprise.sso.utils import is_sso_feature_active
+
+
+def get_oauth2_auth_provider_by_id(provider_id: int) -> AuthProviderModel:
+    """
+    Returns the auth provider with the given id if it uses the OAuth2 flow.
+
+    :param provider_id: The id of the auth provider.
+    :raises AuthProviderModelNotFound: When the provider doesn't exist or isn't an
+        OAuth2 provider, like the password or a SAML provider.
+    :return: The specific auth provider.
+    """
+
+    provider = AuthProviderHandler.get_auth_provider_by_id(provider_id)
+    if not isinstance(provider.get_type(), BaseOAuth2AuthProviderMixin):
+        raise AuthProviderModelNotFound()
+    return provider
 
 
 class OAuth2LoginView(APIView):
@@ -95,10 +115,10 @@ class OAuth2LoginView(APIView):
         if not is_sso_feature_active():
             return redirect_to_sign_in_error_page(SsoErrorCode.FEATURE_NOT_ACTIVE)
 
-        provider = AuthProviderHandler.get_auth_provider_by_id(provider_id)
+        provider = get_oauth2_auth_provider_by_id(provider_id)
 
         redirect_url = provider.get_type().get_authorization_url(
-            provider.specific_class.objects.get(id=provider_id),
+            provider,
             session=request.session,
             query_params=query_params,
         )
@@ -165,7 +185,7 @@ class OAuth2CallbackView(APIView):
         if not is_sso_feature_active():
             return redirect_to_sign_in_error_page(SsoErrorCode.FEATURE_NOT_ACTIVE)
 
-        provider = AuthProviderHandler.get_auth_provider_by_id(provider_id)
+        provider = get_oauth2_auth_provider_by_id(provider_id)
 
         logger.debug(
             "OAuth2 callback request GET query params: {0}", dict(request.query_params)

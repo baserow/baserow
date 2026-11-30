@@ -122,6 +122,8 @@ class OAuth2LoginView(APIView):
             provider = provider_type.model_class.objects.filter(
                 user_source=user_source, base_url=issuer
             ).first()
+            if provider is None:
+                raise AuthProviderModelNotFound()
 
             # Save provider id for callback
             request.session["oauth_2_provider_id"] = provider.id
