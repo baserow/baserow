@@ -1,4 +1,4 @@
-.dashboard-text-filter-widget {
+.dashboard-filter-widget {
   min-width: 0;
 
   // As tall as the "Not applied" badge, so filters with and without it line
@@ -30,7 +30,7 @@
   }
 }
 
-.dashboard-text-filter-widget__input--active .form-input__icon-left {
+.dashboard-filter-widget__input--active .form-input__icon-left {
   color: $palette-blue-500;
 }
 
@@ -76,13 +76,11 @@
   padding: 8px 4px 12px;
 }
 
-.dashboard-widget--layout-editable
-  .dashboard-text-filter-widget
-  > .control__label {
+.dashboard-widget--layout-editable .dashboard-filter-widget > .control__label {
   cursor: move;
 }
 
-.dashboard-widget--selected .dashboard-text-filter-widget__input,
+.dashboard-widget--selected .dashboard-filter-widget .form-input,
 .dashboard-widget--selected
   .dashboard-text-filter-widget__dropdown
   .dropdown__selected {
@@ -97,7 +95,7 @@
   padding-right: 52px;
 }
 
-.dashboard-widget .dashboard-text-filter-widget .widget__header-context-menu {
+.dashboard-widget .dashboard-filter-widget .widget__header-context-menu {
   position: static;
   width: auto;
   margin-left: 0;
