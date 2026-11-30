@@ -76,6 +76,9 @@ from baserow.contrib.builder.workflow_actions.exceptions import (
 from baserow.contrib.builder.workflow_actions.handler import (
     BuilderWorkflowActionHandler,
 )
+from baserow.contrib.builder.workflow_actions.models import (
+    BuilderWorkflowServiceAction,
+)
 from baserow.contrib.builder.workflow_actions.registries import (
     builder_workflow_action_type_registry,
 )
@@ -454,8 +457,12 @@ class DispatchBuilderWorkflowActionView(APIView):
                 dispatch_context,  # type: ignore
             )
 
-        service = workflow_action.service.specific
-        if service.get_type().requires_autocommit(service):
+        requires_autocommit = False
+        if isinstance(workflow_action, BuilderWorkflowServiceAction):
+            service = workflow_action.service.specific
+            requires_autocommit = service.get_type().requires_autocommit(service)
+
+        if requires_autocommit:
             # Waiting dispatches must commit their history before starting Celery.
             # An outer transaction would hide it from the worker until we time out.
             response = dispatch_action()
