@@ -261,6 +261,43 @@ def test_grouped_aggregate_rows_update_data_source(api_client, premium_data_fixt
 
 
 @pytest.mark.django_db
+def test_grouped_aggregate_rows_update_data_source_series_without_aggregation_type(
+    api_client, premium_data_fixture
+):
+    user, token = premium_data_fixture.create_user_and_token()
+    dashboard = premium_data_fixture.create_dashboard_application(user=user)
+    table = premium_data_fixture.create_database_table(
+        database=premium_data_fixture.create_database_application(
+            workspace=dashboard.workspace
+        )
+    )
+    field = premium_data_fixture.create_number_field(table=table)
+    data_source = premium_data_fixture.create_dashboard_local_baserow_grouped_aggregate_rows_data_source(
+        dashboard=dashboard
+    )
+    url = reverse(
+        "api:dashboard:data_sources:item", kwargs={"data_source_id": data_source.id}
+    )
+
+    response = api_client.patch(
+        url,
+        {"table_id": table.id, "aggregation_series": [{"field_id": field.id}]},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK, response.json()
+    assert response.json()["aggregation_series"] == [
+        {
+            "aggregation_type": "",
+            "field_id": field.id,
+            "id": AnyInt(),
+            "trashed": False,
+        }
+    ]
+
+
+@pytest.mark.django_db
 def test_grouped_aggregate_rows_dispatch_dashboard_data_source(
     api_client, premium_data_fixture
 ):

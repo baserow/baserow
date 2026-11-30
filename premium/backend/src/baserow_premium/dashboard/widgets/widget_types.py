@@ -156,7 +156,9 @@ class ChartWidgetType(SeriesConfigMixin, DisplayWidgetTypeMixin, WidgetType):
                     to_update = existing_series_configs_by_series_id.pop(
                         series_conf["series_id"]
                     )
-                    to_update.series_chart_type = series_conf["series_chart_type"]
+                    to_update.series_chart_type = series_conf.get(
+                        "series_chart_type", to_update.series_chart_type
+                    )
                     to_update.series_color = series_conf.get(
                         "series_color", to_update.series_color
                     )
@@ -167,7 +169,10 @@ class ChartWidgetType(SeriesConfigMixin, DisplayWidgetTypeMixin, WidgetType):
                         ChartSeriesConfig(
                             widget=updated_widget.widget,
                             series_id=series_conf["series_id"],
-                            series_chart_type=series_conf["series_chart_type"],
+                            series_chart_type=series_conf.get(
+                                "series_chart_type",
+                                updated_widget.widget.default_series_chart_type,
+                            ),
                             series_color=series_conf.get("series_color"),
                         )
                     )
@@ -376,7 +381,9 @@ class PieChartWidgetType(SeriesConfigMixin, DisplayWidgetTypeMixin, WidgetType):
                     to_update = existing_series_configs_by_series_id.pop(
                         series_conf["series_id"]
                     )
-                    to_update.series_chart_type = series_conf["series_chart_type"]
+                    to_update.series_chart_type = series_conf.get(
+                        "series_chart_type", to_update.series_chart_type
+                    )
                     to_update.series_color = series_conf.get(
                         "series_color", to_update.series_color
                     )
@@ -387,7 +394,10 @@ class PieChartWidgetType(SeriesConfigMixin, DisplayWidgetTypeMixin, WidgetType):
                         PieChartSeriesConfig(
                             widget=updated_widget.widget,
                             series_id=series_conf["series_id"],
-                            series_chart_type=series_conf["series_chart_type"],
+                            series_chart_type=series_conf.get(
+                                "series_chart_type",
+                                updated_widget.widget.default_series_chart_type,
+                            ),
                             series_color=series_conf.get("series_color"),
                         )
                     )

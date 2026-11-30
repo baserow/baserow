@@ -337,3 +337,59 @@ def test_update_pie_widget_preserve_chart_config(api_client, premium_data_fixtur
         ],
         "default_series_chart_type": "PIE",
     }
+
+
+@pytest.mark.django_db
+def test_update_pie_chart_widget_series_config_without_series_chart_type(
+    api_client, premium_data_fixture
+):
+    user, token = premium_data_fixture.create_user_and_token(
+        has_active_premium_license=True
+    )
+    workspace = premium_data_fixture.create_workspace(user=user)
+    dashboard = premium_data_fixture.create_dashboard_application(user=user)
+    data_source = premium_data_fixture.create_dashboard_local_baserow_grouped_aggregate_rows_data_source(
+        dashboard=dashboard, name="Name 1"
+    )
+    service = data_source.service
+    database = premium_data_fixture.create_database_application(
+        user=user, workspace=workspace
+    )
+    table = premium_data_fixture.create_database_table(database=database)
+    field = premium_data_fixture.create_number_field(table=table)
+    series_1 = LocalBaserowTableServiceAggregationSeries.objects.create(
+        service=service, field=field, aggregation_type="min", order=1
+    )
+    series_2 = LocalBaserowTableServiceAggregationSeries.objects.create(
+        service=service, field=field, aggregation_type="max", order=2
+    )
+    widget = premium_data_fixture.create_pie_chart_widget(
+        dashboard=dashboard,
+        data_source=data_source,
+        default_series_chart_type="DOUGHNUT",
+    )
+    PieChartSeriesConfig.objects.create(
+        widget=widget, series=series_1, series_chart_type="PIE"
+    )
+
+    url = reverse("api:dashboard:widgets:item", kwargs={"widget_id": widget.id})
+    response = api_client.patch(
+        url,
+        {
+            "title": "Widget",
+            "series_config": [
+                {"series_id": series_1.id},
+                {"series_id": series_2.id},
+            ],
+        },
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    response_json = response.json()
+    assert response.status_code == HTTP_200_OK, response_json
+    # The configured series keeps its type, the new one takes the widget's.
+    assert response_json["series_config"] == [
+        {"series_chart_type": "PIE", "series_id": series_1.id},
+        {"series_chart_type": "DOUGHNUT", "series_id": series_2.id},
+    ]
