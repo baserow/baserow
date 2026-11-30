@@ -179,6 +179,56 @@ describe('WorkspaceSettingsModal', () => {
       expect(wrapper.vm.loading).toBe(false)
     })
 
+    test('stays open when the permissions of an earlier opening fail to load', async () => {
+      registerSettingsTypes(
+        settingsType('first', 10, enabledOncePermissionsLoaded)
+      )
+      const error = { handler: { notifyIf: vi.fn() } }
+      const requests = []
+      testApp.getStore().dispatch.mockImplementation((action) => {
+        if (action === 'workspace/fetchPermissions') {
+          return new Promise((resolve, reject) => {
+            requests.push({
+              resolve: () => {
+                workspace._.permissionsLoaded = true
+                resolve()
+              },
+              reject: () => reject(error),
+            })
+          })
+        }
+        return Promise.resolve()
+      })
+      // The root modal resets its `open` flag in a `setTimeout` when hidden.
+      const hideTimeout = () => new Promise((resolve) => setTimeout(resolve))
+      const wrapper = await mount()
+      const modal = wrapper.findComponent({ name: 'Modal' })
+
+      // Closed while the permissions are loading, and opened again.
+      wrapper.vm.show()
+      await nextTick()
+      wrapper.vm.hide()
+      await hideTimeout()
+      wrapper.vm.show()
+      await nextTick()
+      expect(requests.length).toBe(2)
+
+      requests[0].reject()
+      await flushPromises()
+      await hideTimeout()
+
+      expect(error.handler.notifyIf).not.toHaveBeenCalled()
+      expect(modal.vm.open).toBe(true)
+      expect(wrapper.find('.loading-absolute-center').exists()).toBe(true)
+
+      requests[1].resolve()
+      await flushPromises()
+
+      expect(modal.vm.open).toBe(true)
+      expect(wrapper.find('.loading-absolute-center').exists()).toBe(false)
+      expect(wrapper.find('.page-first').exists()).toBe(true)
+    })
+
     test('selects and renders the requested page', async () => {
       registerSettingsTypes(
         settingsType('first', 10, enabledOncePermissionsLoaded),

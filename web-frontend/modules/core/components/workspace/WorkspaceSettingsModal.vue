@@ -97,6 +97,10 @@ export default {
       return this.activeSetting?.getComponent()
     },
   },
+  created() {
+    // Only the last call of `fetchRolesAndPermissions` is acted on.
+    this.lastRequest = 0
+  },
   methods: {
     setPage(page) {
       this.selectedPage = page
@@ -113,19 +117,29 @@ export default {
      * Some pages are only there for people who can use them, which the
      * permissions of the workspace tell. They aren't loaded yet when the modal is
      * opened outside the workspace, like from the list of all workspaces.
+     *
+     * The modal can be closed and opened again while this is pending, which
+     * starts it again. Only the last one decides what the modal does, so one of
+     * an earlier opening that fails can't close the reopened modal.
      */
     async fetchRolesAndPermissions() {
+      const request = ++this.lastRequest
       this.loading = true
       try {
         await this.$store.dispatch('workspace/fetchPermissions', this.workspace)
         await this.$store.dispatch('workspace/fetchRoles', this.workspace)
       } catch (error) {
+        if (request !== this.lastRequest) {
+          return
+        }
         // Without the permissions it can't be known which pages are available,
         // so the modal is closed instead of saying there are none.
         this.hide()
         notifyIf(error, 'workspace')
       } finally {
-        this.loading = false
+        if (request === this.lastRequest) {
+          this.loading = false
+        }
       }
     },
   },
