@@ -30,7 +30,9 @@ from baserow.contrib.builder.workflow_actions.models import (
     BuilderWorkflowAction,
     CoreStartWorkflowWorkflowAction,
     EventTypes,
+    LogoutWorkflowAction,
     NotificationWorkflowAction,
+    OpenPageWorkflowAction,
     RefreshDataSourceWorkflowAction,
 )
 from baserow.contrib.builder.workflow_actions.workflow_action_types import (
@@ -3312,3 +3314,56 @@ def test_dispatch_workflow_action_refuses_integration_of_another_application(
         "application.",
     }
     assert table.get_model().objects.count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "model_class",
+    [
+        NotificationWorkflowAction,
+        OpenPageWorkflowAction,
+        LogoutWorkflowAction,
+        RefreshDataSourceWorkflowAction,
+    ],
+)
+@pytest.mark.parametrize(
+    "actor,expected_status,expected_error",
+    [
+        ("editor", 400, "ERROR_WORKFLOW_ACTION_CANNOT_BE_DISPATCHED"),
+        ("anonymous", 401, "PERMISSION_DENIED"),
+        ("public_visitor", 400, "ERROR_WORKFLOW_ACTION_CANNOT_BE_DISPATCHED"),
+    ],
+)
+def test_dispatch_workflow_action_without_service(
+    api_client, data_fixture, model_class, actor, expected_status, expected_error
+):
+    """Actions without a service are refused, not crashed on, after permissions."""
+
+    user, token = data_fixture.create_user_and_token()
+    builder = data_fixture.create_builder_application(user=user)
+    if actor == "public_visitor":
+        draft = builder
+        builder = data_fixture.create_builder_application(workspace=None)
+        data_fixture.create_builder_custom_domain(builder=draft, published_to=builder)
+    page = data_fixture.create_builder_page(builder=builder)
+    element = data_fixture.create_builder_button_element(page=page)
+    workflow_action = data_fixture.create_workflow_action(
+        model_class, page=page, element=element, event=EventTypes.CLICK
+    )
+
+    headers = {}
+    if actor == "editor":
+        headers["HTTP_AUTHORIZATION"] = f"JWT {token}"
+
+    response = api_client.post(
+        reverse(
+            "api:builder:workflow_action:dispatch",
+            kwargs={"workflow_action_id": workflow_action.id},
+        ),
+        {},
+        format="json",
+        **headers,
+    )
+
+    assert response.status_code == expected_status
+    assert response.json()["error"] == expected_error
