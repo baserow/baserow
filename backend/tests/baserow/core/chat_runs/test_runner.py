@@ -5,7 +5,7 @@ from django.db import OperationalError, connection
 import pytest
 from asgiref.sync import async_to_sync
 
-from baserow.core.chat_runs.constants import ChatRunStopReason
+from baserow.core.chat_runs.constants import ChatRunErrorCode, ChatRunStopReason
 from baserow.core.chat_runs.handler import ChatRunHandler
 from baserow.core.chat_runs.models import ChatRun, ChatRunStatus
 from baserow.core.chat_runs.runner import _finish, run_chat_run
@@ -202,3 +202,25 @@ def test_the_deadline_asks_the_run_to_stop(
     fake_run_type.execute = execute
     async_to_sync(run_chat_run)(run, fake_run_type)
     assert reasons == [ChatRunStopReason.TIMEOUT]
+
+
+def test_a_run_that_ignores_the_deadline_ends_as_timed_out(
+    create_run, fake_run_type, output_buffer, monkeypatch
+):
+    run = create_run(claim=True)
+    monkeypatch.setattr("baserow.core.chat_runs.runner.RUN_DEADLINE_SECONDS", 0.01)
+    monkeypatch.setattr("baserow.core.chat_runs.runner.RUN_DRAIN_SECONDS", 0.05)
+
+    async def execute(run, journal):
+        await asyncio.Event().wait()
+
+    async def run_with_guard():
+        await asyncio.wait_for(run_chat_run(run, fake_run_type), 5)
+
+    fake_run_type.execute = execute
+    async_to_sync(run_with_guard)()
+    run.refresh_from_db()
+    assert (run.status, run.error_code) == (
+        ChatRunStatus.FAILED,
+        ChatRunErrorCode.TIMEOUT,
+    )

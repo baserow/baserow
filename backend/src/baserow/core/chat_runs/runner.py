@@ -12,6 +12,7 @@ from baserow.core.tools.errors import describe_failure
 from .buffer import close_buffer_redis
 from .constants import (
     RUN_DEADLINE_SECONDS,
+    RUN_DRAIN_SECONDS,
     ChatRunErrorCode,
     ChatRunEventKind,
     ChatRunStopReason,
@@ -46,12 +47,18 @@ async def run_chat_run(run: ChatRun, run_type: ChatRunType) -> None:
     deadline = asyncio.get_running_loop().call_later(
         RUN_DEADLINE_SECONDS, journal.request_stop, ChatRunStopReason.TIMEOUT
     )
+    drain_deadline = asyncio.timeout(RUN_DEADLINE_SECONDS + RUN_DRAIN_SECONDS)
     try:
         try:
-            outcome = await run_type.execute(run, journal)
+            async with drain_deadline:
+                outcome = await run_type.execute(run, journal)
         except Exception as exc:
-            logger.error("Chat run {} failed ({})", run.id, describe_failure(exc))
-            outcome = ChatRunOutcome(ChatRunStatus.FAILED, ChatRunErrorCode.FAILED)
+            if drain_deadline.expired():
+                logger.error("Chat run {} didn't stop after its deadline", run.id)
+                outcome = ChatRunOutcome(ChatRunStatus.FAILED, ChatRunErrorCode.TIMEOUT)
+            else:
+                logger.error("Chat run {} failed ({})", run.id, describe_failure(exc))
+                outcome = ChatRunOutcome(ChatRunStatus.FAILED, ChatRunErrorCode.FAILED)
         if journal.stop_reason == ChatRunStopReason.LOST:
             return
         # The lease stays alive through final flush/persistence. Redis cannot
