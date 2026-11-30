@@ -8,6 +8,7 @@ from typing import Any
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
+from django.dispatch import receiver
 from django.utils import timezone
 
 from baserow.contrib.integrations.mcp.toolset import RESERVED_MODEL_TOOL_NAME
@@ -18,7 +19,7 @@ from baserow.core.posthog import capture_event_without_person, capture_user_even
 
 from .action_tools.handler import AgentActionHandler
 from .channels.registries import agent_channel_type_registry
-from .constants import AGENT_USAGE_FEATURE
+from .constants import AGENT_RUN_TYPE, AGENT_USAGE_FEATURE
 from .handler import AgentHandler
 from .models import (
     AgentAction,
@@ -28,6 +29,7 @@ from .models import (
     AgentReplyStatus,
     AgentTrigger,
 )
+from .signals import agent_reply_finished
 
 AGENT_RUN_FINISHED_EVENT = "agent_run_finished"
 AGENT_TRIGGER_SKIPPED_EVENT = "agent_trigger_skipped"
@@ -70,12 +72,19 @@ class AgentToolLabels:
         :return: The labels of its tools.
         """
 
+        # A trashed action's call can still be pending; live ones win a shared name.
         actions = list(
-            AgentAction.objects.filter(agent_id=agent_id).select_related("service")
+            AgentAction.objects_and_trash.filter(agent_id=agent_id)
+            .select_related("service")
+            .order_by("-trashed")
         )
         return cls(
             {action.name: action.get_type_name() for action in actions},
-            frozenset(action.name for action in actions if action.enabled),
+            frozenset(
+                action.name
+                for action in actions
+                if action.enabled and not action.trashed
+            ),
             frozenset(AgentActionHandler.reserved_names()),
         )
 
@@ -199,25 +208,43 @@ def seconds_between(start: datetime | None, end: datetime | None) -> float | Non
     return round((end - start).total_seconds(), 3)
 
 
-def report_run_finished(run: ChatRun, reply_id: int) -> None:
+@receiver(agent_reply_finished)
+def report_run_finished(sender: Any, reply: AgentMessage, **kwargs: Any) -> None:
     """
-    Send `agent_run_finished` once the end of the run commits.
+    Receives `agent_reply_finished` and sends `agent_run_finished` once the end of
+    the reply commits, also when it failed before a run started.
 
-    :param run: The run that ended.
-    :param reply_id: The id of the reply it wrote.
+    :param sender: Unused.
+    :param reply: The reply that ended or paused.
     """
 
     if settings.POSTHOG_ENABLED:
-        transaction.on_commit(partial(capture_run_finished, run, reply_id), robust=True)
+        transaction.on_commit(partial(capture_run_finished, reply.id), robust=True)
 
 
-def capture_run_finished(run: ChatRun, reply_id: int) -> None:
+def get_run_properties(run: ChatRun | None) -> dict:
     """
-    Send `agent_run_finished`. The reply's tools are only sent with its final run,
-    so that a reply paused for approvals counts them once.
+    :param run: The latest run of a reply, or None when it failed before one.
+    :return: The run's own error code and timings.
+    """
 
-    :param run: The run that ended.
-    :param reply_id: The id of the reply it wrote.
+    if run is None:
+        return {"error_code": None, "queue_seconds": None, "run_seconds": None}
+    return {
+        "error_code": run.error_code or None,
+        "queue_seconds": seconds_between(run.created_on, run.started_on),
+        "run_seconds": seconds_between(
+            run.started_on, run.finished_on or timezone.now()
+        ),
+    }
+
+
+def capture_run_finished(reply_id: int) -> None:
+    """
+    Send `agent_run_finished` for the reply's latest run. The reply's tools are only
+    sent with its final run, so that a reply paused for approvals counts them once.
+
+    :param reply_id: The id of the reply.
     """
 
     reply = (
@@ -237,7 +264,17 @@ def capture_run_finished(run: ChatRun, reply_id: int) -> None:
     labels = AgentToolLabels.for_agent(agent.id)
     source = get_run_source(conversation, reply)
     steps = [] if reply.status == AgentReplyStatus.WAITING else reply.steps or []
+    run = get_run_properties(
+        ChatRun.objects.filter(
+            run_type=AGENT_RUN_TYPE,
+            chat_id=conversation.id,
+            context__reply_id=reply.id,
+        )
+        .order_by("-created_on")
+        .first()
+    )
     properties = {
+        **run,
         "conversation_id": conversation.id,
         "reply_id": reply.id,
         "source": source,
@@ -248,11 +285,7 @@ def capture_run_finished(run: ChatRun, reply_id: int) -> None:
             get_channel_type(conversation) if source == RunSource.CHANNEL else None
         ),
         "status": reply.status,
-        "error_code": run.error_code or reply.error_code or None,
-        "queue_seconds": seconds_between(run.created_on, run.started_on),
-        "run_seconds": seconds_between(
-            run.started_on, run.finished_on or timezone.now()
-        ),
+        "error_code": run["error_code"] or reply.error_code or None,
         "provider": agent.provider_type,
         "model": agent.model_identifier,
         "reasoning_effort": agent.reasoning_effort or None,

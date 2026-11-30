@@ -110,6 +110,7 @@ from .models import (
     AgentTrigger,
 )
 from .registries import agent_tool_type_registry
+from .signals import agent_reply_finished
 from .triggers.data_providers import trigger_timezone_name
 from .triggers.handler import AgentTriggerHandler
 from .triggers.overlap import get_overlap_limits
@@ -2316,6 +2317,7 @@ class AgentHandler:
                 for call in result.waiting_calls
             )
         reply.conversation.save(update_fields=["updated_on"])
+        agent_reply_finished.send(self, reply=reply)
         return reply
 
     def _end_held_steps(

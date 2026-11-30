@@ -24,6 +24,8 @@ from baserow.contrib.agent.analytics import (
     report_trigger_skip,
 )
 from baserow.contrib.agent.chat_run_type import AgentChatRunType
+from baserow.contrib.agent.constants import AGENT_RUN_LIMIT_REACHED
+from baserow.contrib.agent.handler import AgentHandler
 from baserow.contrib.agent.models import (
     AgentAllowedTool,
     AgentChannel,
@@ -111,10 +113,14 @@ def chat_run(data_fixture, configured_agent) -> ChatRun:
 @pytest.mark.django_db
 def test_tool_labels_leave_out_what_people_wrote(data_fixture):
     action = data_fixture.create_agent_action(name="Email the boss")
+    trashed = data_fixture.create_agent_action(agent=action.agent, name="Old action")
+    trashed.trashed = True
+    trashed.save(update_fields=["trashed"])
     labels = AgentToolLabels.for_agent(action.agent_id)
 
     names = [
         "Email the boss",
+        "Old action",
         "mcp12_create_issue",
         "create_rows",
         "web_search",
@@ -122,6 +128,7 @@ def test_tool_labels_leave_out_what_people_wrote(data_fixture):
         "Renamed action",
     ]
     assert [labels.label(name) for name in names] == [
+        "action:smtp_email",
         "action:smtp_email",
         "mcp",
         "create_rows",
@@ -203,7 +210,7 @@ def test_a_waiting_run_leaves_the_reply_tools_to_its_final_run(
     )
 
     with capture_events() as events:
-        capture_run_finished(chat_run, chat_run.context["reply_id"])
+        capture_run_finished(chat_run.context["reply_id"])
 
     properties = events.member.call_args.args[2]
     assert (
@@ -223,7 +230,7 @@ def test_a_resumed_reply_is_sent_to_the_member_who_asked_not_the_approver(
     chat_run.refresh_from_db()
 
     with capture_events() as events:
-        report_run_finished(chat_run, chat_run.context["reply_id"])
+        capture_run_finished(chat_run.context["reply_id"])
 
     assert asker is not None and asker != approver
     assert events.member.call_args.args[0] == asker
@@ -262,7 +269,7 @@ def test_trigger_and_channel_runs_are_sent_without_a_person(
         ) as channel_type,
     ):
         channel_type.return_value.type = "public_chat"
-        capture_run_finished(run, reply.id)
+        capture_run_finished(reply.id)
 
     distinct_id, event, properties = events.without_person.call_args.args
     assert (distinct_id, event) == (f"agent_{agent.id}", "agent_run_finished")
@@ -298,6 +305,35 @@ def test_a_run_whose_outcome_cannot_be_saved_still_sends_its_failure(
         "failed",
         ChatRunErrorCode.PERSIST_FAILED,
     )
+
+
+@pytest.mark.django_db
+def test_a_reply_that_fails_before_a_run_still_sends_its_failure(
+    data_fixture, capture_events
+):
+    agent = data_fixture.create_agent_application()
+    conversation = data_fixture.create_shared_agent_conversation(agent=agent)
+    reply = data_fixture.create_agent_message(
+        conversation=conversation,
+        role=AgentMessage.Role.ASSISTANT,
+        status=AgentReplyStatus.RUNNING,
+        unattended=True,
+    )
+
+    with capture_events() as events:
+        AgentHandler().finish_reply(
+            reply.id, ChatRunStatus.FAILED, AGENT_RUN_LIMIT_REACHED, None
+        )
+
+    properties = events.without_person.call_args.args[2]
+    keys = ("source", "status", "error_code", "queue_seconds", "run_seconds")
+    assert {key: properties[key] for key in keys} == {
+        "source": "trigger",
+        "status": "failed",
+        "error_code": AGENT_RUN_LIMIT_REACHED,
+        "queue_seconds": None,
+        "run_seconds": None,
+    }
 
 
 @pytest.mark.django_db
@@ -355,8 +391,10 @@ def test_nothing_is_scheduled_without_posthog(
 ):
     trigger = data_fixture.create_agent_trigger()
 
+    reply = AgentMessage.objects.get(id=chat_run.context["reply_id"])
+
     with django_capture_on_commit_callbacks() as callbacks:
-        report_run_finished(chat_run, chat_run.context["reply_id"])
+        report_run_finished(None, reply=reply)
         report_trigger_skip(
             trigger, AgentTrigger.SkipReason.RATE_LIMITED, datetime.now(UTC)
         )
