@@ -90,6 +90,7 @@
             </Dropdown>
           </div>
           <ViewSortOrder
+            v-if="field"
             :disabled="disableGroupBy"
             :sort-types="getSortTypes(field)"
             :type="groupBy.type"
@@ -98,6 +99,11 @@
               updateGroupBy(groupBy, { order: $event.order, type: $event.type })
             "
           ></ViewSortOrder>
+          <i
+            v-else
+            v-tooltip="$t('viewFilterContext.relatedFieldNotFound')"
+            class="iconoir-warning-triangle color-error"
+          ></i>
         </div>
         <div v-if="contextWarning" class="group-bys__warning">
           {{ contextWarning }}

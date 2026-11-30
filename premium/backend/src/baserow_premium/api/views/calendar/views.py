@@ -248,6 +248,7 @@ class CalendarViewView(APIView):
             search=query_params.get("search"),
             search_mode=query_params.get("search_mode"),
             combine_filters=False,
+            hidden_field_ids=hidden_field_ids,
         )
 
         limit_linked_items = parse_limit_linked_items_params(request)
@@ -443,6 +444,7 @@ class PublicCalendarViewView(APIView):
             model=model,
             adhoc_filters=adhoc_filters,
             combine_filters=True,
+            hidden_field_ids=None,
         )
 
         limit_linked_items = parse_limit_linked_items_params(request)

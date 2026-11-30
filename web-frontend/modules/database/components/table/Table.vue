@@ -119,7 +119,7 @@
           <ViewFilter
             :view="view"
             :is-public-view="isPublic"
-            :fields="fields"
+            :fields="adhocFiltering ? adhocFields : fields"
             :database="database"
             :read-only="adhocFiltering"
             :disable-filter="disableFilter"
@@ -143,7 +143,7 @@
           <ViewSort
             :database="database"
             :view="view"
-            :fields="fields"
+            :fields="adhocSorting ? adhocFields : fields"
             :read-only="adhocSorting"
             :disable-sort="disableSort"
             :store-prefix="storePrefix"
@@ -167,7 +167,7 @@
           <ViewGroupBy
             :database="database"
             :view="view"
-            :fields="fields"
+            :fields="adhocGrouping ? adhocFields : fields"
             :read-only="adhocGrouping"
             :disable-group-by="disableGroupBy"
             :store-prefix="storePrefix"
@@ -500,6 +500,14 @@ export default {
           this.database.workspace.id
         )
       )
+    },
+    adhocFields() {
+      if (this.isPublic) {
+        return this.fields
+      }
+      return this.$registry
+        .get('viewOwnershipType', this.view.ownership_type)
+        .getAdhocFields(this.view, this.fields, this.database, this.storePrefix)
     },
     adhocDecorations() {
       if (this.readOnly) {

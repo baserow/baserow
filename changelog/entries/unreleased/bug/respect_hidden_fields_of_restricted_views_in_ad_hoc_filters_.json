@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Respect hidden fields of restricted views in ad hoc filters, sorts, search and field aggregations",
+    "issue_origin": "github",
+    "issue_number": 6912,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-11-27"
+}

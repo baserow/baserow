@@ -227,6 +227,7 @@ class KanbanViewView(APIView):
             default_limit=default_limit,
             default_offset=default_offset,
             model=model,
+            hidden_field_ids=hidden_field_ids,
         )
 
         rows_serialized = {}
@@ -422,6 +423,7 @@ class PublicKanbanViewView(APIView):
             model=model,
             base_queryset=queryset,
             apply_view_sorts=not order_by,
+            hidden_field_ids=None,
         )
 
         for key, value in rows.items():

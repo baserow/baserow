@@ -72,6 +72,7 @@
             </Dropdown>
           </div>
           <ViewSortOrder
+            v-if="field"
             :disabled="disableSort"
             :sort-types="getSortTypes(field)"
             :type="sort.type"
@@ -80,6 +81,11 @@
               updateSort(sort, { order: $event.order, type: $event.type })
             "
           ></ViewSortOrder>
+          <i
+            v-else
+            v-tooltip="$t('viewFilterContext.relatedFieldNotFound')"
+            class="iconoir-warning-triangle color-error"
+          ></i>
         </div>
         <div v-if="contextWarning" class="sortings__warning">
           {{ contextWarning }}

@@ -96,7 +96,10 @@ from baserow.contrib.database.views.registries import (
     view_type_registry,
 )
 from baserow.contrib.database.views.signals import view_loaded
-from baserow.contrib.database.views.utils import check_permissions_with_view_fallback
+from baserow.contrib.database.views.utils import (
+    check_permissions_with_view_fallback,
+    get_visible_field_ids,
+)
 from baserow.core.exceptions import UserNotInWorkspace
 from baserow.core.utils import split_comma_separated_string
 
@@ -371,11 +374,7 @@ class GridViewView(APIView):
         )
 
         if group_by_metadata and view_type.can_group_by:
-            visible_field_ids = (
-                {fid for fid in model._field_objects if fid not in hidden_field_ids}
-                if hidden_field_ids
-                else None
-            )
+            visible_field_ids = get_visible_field_ids(model, hidden_field_ids)
             if group_by is not None:
                 adhoc_group_bys = parse_adhoc_view_group_bys(
                     group_by, model, allowed_field_ids=visible_field_ids
@@ -601,15 +600,7 @@ class GridViewGroupByDataView(APIView):
         # Users who can list but not update the view's group-bys (e.g. viewers)
         # group ad hoc, so an explicit `group_by` parameter takes precedence over
         # the saved configuration.
-        visible_field_ids = (
-            {
-                fid
-                for fid in queryset.model._field_objects
-                if fid not in hidden_field_ids
-            }
-            if hidden_field_ids
-            else None
-        )
+        visible_field_ids = get_visible_field_ids(queryset.model, hidden_field_ids)
         view_group_bys = parse_adhoc_view_group_bys(
             request.GET.get("group_by"),
             queryset.model,
@@ -628,7 +619,9 @@ class GridViewGroupByDataView(APIView):
             )
 
         group_by_fields = view_handler.get_group_by_fields(queryset, view_group_bys)
-        aggregations = get_grid_view_group_by_aggregations(view, view_type)
+        aggregations = get_grid_view_group_by_aggregations(
+            view, view_type, hidden_field_ids=hidden_field_ids
+        )
 
         totals = None
         if aggregations and str_to_bool(str(request.GET.get("include_totals"))):
@@ -638,6 +631,7 @@ class GridViewGroupByDataView(APIView):
                 search=query_params.get("search"),
                 search_mode=query_params.get("search_mode"),
                 adhoc_filters=adhoc_filters,
+                hidden_field_ids=hidden_field_ids,
             )
             totals = {
                 field: json_safe_aggregation_value(value)
@@ -756,6 +750,7 @@ class GridViewFieldAggregationsView(APIView):
             search=search,
             search_mode=search_mode,
             adhoc_filters=adhoc_filters,
+            hidden_field_ids=get_hidden_field_ids_for_view_user(request.user, view),
         )
 
         result = {
@@ -862,6 +857,7 @@ class PublicGridViewFieldAggregationsView(APIView):
             adhoc_filters=adhoc_filters,
             combine_filters=True,
             skip_perm_check=True,
+            hidden_field_ids=None,
         )
 
         result = {
@@ -967,8 +963,15 @@ class GridViewFieldAggregationView(APIView):
         # Compute aggregation
         # Note: we can't optimize model by giving a model with just
         # the aggregated field because we may need other fields for filtering
+        model = view.table.get_model()
+        hidden_field_ids = get_hidden_field_ids_for_view_user(request.user, view)
         aggregations = view_handler.get_field_aggregations(
-            request.user, view, [(field_instance, aggregation_type)], with_total=total
+            request.user,
+            view,
+            [(field_instance, aggregation_type)],
+            model,
+            with_total=total,
+            restrict_to_field_ids=get_visible_field_ids(model, hidden_field_ids),
         )
 
         result = {
@@ -1086,7 +1089,9 @@ class PublicGridViewGroupByDataView(APIView):
             )
 
         group_by_fields = view_handler.get_group_by_fields(queryset, view_group_bys)
-        aggregations = get_grid_view_group_by_aggregations(view, view_type)
+        aggregations = get_grid_view_group_by_aggregations(
+            view, view_type, hidden_field_ids=None
+        )
 
         totals = None
         if aggregations and str_to_bool(str(request.GET.get("include_totals"))):
@@ -1100,6 +1105,7 @@ class PublicGridViewGroupByDataView(APIView):
                 adhoc_filters=AdHocFilters.from_request(request),
                 combine_filters=True,
                 skip_perm_check=True,
+                hidden_field_ids=None,
             )
             totals = {
                 field: json_safe_aggregation_value(value)

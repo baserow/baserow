@@ -68,7 +68,7 @@ def test_get_rows_grouped_by_single_select_field(
     # The amount of queries including
     with django_assert_num_queries(8):
         rows = get_rows_grouped_by_single_select_field(
-            user, view, single_select_field, model=model
+            user, view, single_select_field, model=model, hidden_field_ids=None
         )
 
     assert len(rows) == 3
@@ -88,7 +88,7 @@ def test_get_rows_grouped_by_single_select_field(
     assert rows[str(option_b.id)]["results"][1].id == row_b2.id
 
     rows = get_rows_grouped_by_single_select_field(
-        user, view, single_select_field, default_limit=1
+        user, view, single_select_field, default_limit=1, hidden_field_ids=None
     )
 
     assert len(rows) == 3
@@ -105,7 +105,12 @@ def test_get_rows_grouped_by_single_select_field(
     assert rows[str(option_b.id)]["results"][0].id == row_b1.id
 
     rows = get_rows_grouped_by_single_select_field(
-        user, view, single_select_field, default_limit=1, default_offset=1
+        user,
+        view,
+        single_select_field,
+        default_limit=1,
+        default_offset=1,
+        hidden_field_ids=None,
     )
 
     assert len(rows) == 3
@@ -126,6 +131,7 @@ def test_get_rows_grouped_by_single_select_field(
         view,
         single_select_field,
         option_settings={"null": {"limit": 1, "offset": 1}},
+        hidden_field_ids=None,
     )
 
     assert len(rows) == 1
@@ -141,6 +147,7 @@ def test_get_rows_grouped_by_single_select_field(
             str(option_a.id): {"limit": 1, "offset": 0},
             str(option_b.id): {"limit": 1, "offset": 1},
         },
+        hidden_field_ids=None,
     )
 
     assert len(rows) == 2
@@ -160,6 +167,7 @@ def test_get_rows_grouped_by_single_select_field(
         option_settings={
             str(option_a.id): {"limit": 10, "offset": 10},
         },
+        hidden_field_ids=None,
     )
 
     assert len(rows) == 1
@@ -205,7 +213,7 @@ def test_get_rows_grouped_by_single_select_field_not_existing_options_are_null(
 
     option_b.delete()
     rows = get_rows_grouped_by_single_select_field(
-        user, view, single_select_field, model=model
+        user, view, single_select_field, model=model, hidden_field_ids=None
     )
 
     assert len(rows) == 2
@@ -219,7 +227,7 @@ def test_get_rows_grouped_by_single_select_field_not_existing_options_are_null(
 
     option_a.delete()
     rows = get_rows_grouped_by_single_select_field(
-        user, view, single_select_field, model=model
+        user, view, single_select_field, model=model, hidden_field_ids=None
     )
 
     assert len(rows) == 1
@@ -238,7 +246,9 @@ def test_get_rows_grouped_by_single_select_field_with_empty_table(
     table = premium_data_fixture.create_database_table()
     view = premium_data_fixture.create_grid_view(table=table)
     single_select_field = premium_data_fixture.create_single_select_field(table=table)
-    rows = get_rows_grouped_by_single_select_field(user, view, single_select_field)
+    rows = get_rows_grouped_by_single_select_field(
+        user, view, single_select_field, hidden_field_ids=None
+    )
     assert len(rows) == 1
     assert rows["null"]["count"] == 0
     assert len(rows["null"]["results"]) == 0
@@ -281,6 +291,7 @@ def test_get_rows_grouped_by_single_select_field_with_only_unknown_options(
         single_select_field,
         option_settings={unknown_option: {"limit": 10, "offset": 0}},
         model=model,
+        hidden_field_ids=None,
     )
 
     assert all(len(stack["results"]) == 0 for stack in rows.values())
@@ -744,13 +755,15 @@ def test_aggregations_personal_ownership_type(
         ),
     ]
 
-    aggregations = handler.get_view_field_aggregations(user, view)
+    aggregations = handler.get_view_field_aggregations(
+        user, view, hidden_field_ids=None
+    )
     assert field.db_column in aggregations
 
     handler.get_field_aggregations(user, view, aggr)
 
     with pytest.raises(PermissionDenied):
-        handler.get_view_field_aggregations(user2, view)
+        handler.get_view_field_aggregations(user2, view, hidden_field_ids=None)
 
     with pytest.raises(PermissionDenied):
         handler.get_field_aggregations(user2, view, aggr)

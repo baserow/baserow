@@ -478,10 +478,10 @@ def test_aggregation_is_updated_when_view_is_trashed(data_fixture):
 
     # Verify both views have an aggregation
     aggregations_view_one = view_handler.get_view_field_aggregations(
-        user, grid_view_one
+        user, grid_view_one, hidden_field_ids=None
     )
     aggregations_view_two = view_handler.get_view_field_aggregations(
-        user, grid_view_two
+        user, grid_view_two, hidden_field_ids=None
     )
 
     assert field.db_column in aggregations_view_one
@@ -491,7 +491,9 @@ def test_aggregation_is_updated_when_view_is_trashed(data_fixture):
     TrashHandler().trash(
         user, application.workspace, application, trash_item=grid_view_one
     )
-    aggregations = view_handler.get_view_field_aggregations(user, grid_view_one)
+    aggregations = view_handler.get_view_field_aggregations(
+        user, grid_view_one, hidden_field_ids=None
+    )
 
     assert field.db_column not in aggregations
 
@@ -499,7 +501,7 @@ def test_aggregation_is_updated_when_view_is_trashed(data_fixture):
     # not trashed view
     FieldHandler().update_field(user, field, new_type_name="text")
     aggregations_not_trashed_view = view_handler.get_view_field_aggregations(
-        user, grid_view_two
+        user, grid_view_two, hidden_field_ids=None
     )
     assert field.db_column not in aggregations_not_trashed_view
 
@@ -507,7 +509,7 @@ def test_aggregation_is_updated_when_view_is_trashed(data_fixture):
     # is also removed from the restored view
     TrashHandler().restore_item(user, "view", grid_view_one.id)
     aggregations_restored_view = view_handler.get_view_field_aggregations(
-        user, grid_view_one
+        user, grid_view_one, hidden_field_ids=None
     )
     assert field.db_column not in aggregations_restored_view
 
