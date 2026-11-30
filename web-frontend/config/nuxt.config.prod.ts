@@ -17,6 +17,9 @@ import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import baseConfig from './nuxt.config.base.ts'
 
+import { createPublicRuntimeBundle } from './publicRuntimeBundle.js'
+import { createApplicationFeatureBundles } from './applicationFeatureBundles.js'
+
 // Server source maps are only used when Sentry uploads them: the server doesn't
 // run with source map support. Building them takes the heap the build needs
 // from under 4 GB to over 6 GB, so they're only built when Sentry's bundler
@@ -42,9 +45,6 @@ function sentryWillUploadSourceMaps() {
 }
 
 const uploadsSourceMaps = sentryWillUploadSourceMaps()
-
-import { createPublicRuntimeBundle } from './publicRuntimeBundle.js'
-import { createApplicationFeatureBundles } from './applicationFeatureBundles.js'
 export default {
   ...baseConfig,
   hooks: {

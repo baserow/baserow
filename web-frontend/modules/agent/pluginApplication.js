@@ -1,6 +1,7 @@
 import { AgentParticipationPermissionManagerType } from '@baserow/modules/agent/permissionManagerTypes'
 import {
   HTTPAgentTriggerType,
+  InboundEmailAgentTriggerType,
   RowsCreatedAgentTriggerType,
   RowsDeletedAgentTriggerType,
   RowsUpdatedAgentTriggerType,
@@ -34,8 +35,10 @@ export default async function register(nuxtApp) {
   nuxtApp.$registry.registerNamespace('agentConfigurationSection')
   $registry.registerNamespace('agentDataProvider')
   nuxtApp.$registry.registerNamespace('agentTriggerType')
+  $registry.registerNamespace('agentChannelType')
   for (const TriggerType of [
     HTTPAgentTriggerType,
+    InboundEmailAgentTriggerType,
     RowsCreatedAgentTriggerType,
     RowsUpdatedAgentTriggerType,
     RowsDeletedAgentTriggerType,

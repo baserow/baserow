@@ -1,7 +1,25 @@
+import { SharedApplicationType } from '@baserow/modules/core/applicationTypes'
 import {
+  IntegrationsWorkspaceSettingsType,
+  InvitationLinksWorkspaceSettingsType,
   SnapshotsWorkspaceSettingsType,
   GenerativeAIWorkspaceSettingsType,
 } from '@baserow/modules/core/workspaceSettingsTypes'
+import {
+  UserTemplateInReviewNotificationType,
+  BlockedUserTemplateChangedNotificationType,
+  UserTemplateApprovedNotificationType,
+  UserTemplateRejectedNotificationType,
+  UserTemplateChangeRejectedNotificationType,
+  UserTemplateUnlistedNotificationType,
+  UserTemplateBlockedNotificationType,
+  UserTemplateUnblockedNotificationType,
+  WorkspaceInvitationCreatedNotificationType,
+  WorkspaceInvitationAcceptedNotificationType,
+  WorkspaceInvitationRejectedNotificationType,
+  BaserowVersionUpgradeNotificationType,
+  AbuseReportCreatedNotificationType,
+} from '@baserow/modules/core/notificationTypes'
 import { RuntimeGetEditor } from '@baserow/modules/core/formula/runtimeFormulaEditorTypes'
 import {
   CreateSnapshotJobType,
@@ -47,13 +65,6 @@ import {
   MembersWorkspaceSettingsPageType,
   IdentitiesWorkspaceSettingsPageType,
 } from '@baserow/modules/core/workspaceSettingsPageTypes'
-import {
-  WorkspaceInvitationCreatedNotificationType,
-  WorkspaceInvitationAcceptedNotificationType,
-  WorkspaceInvitationRejectedNotificationType,
-  BaserowVersionUpgradeNotificationType,
-  AbuseReportCreatedNotificationType,
-} from '@baserow/modules/core/notificationTypes'
 
 import { SidebarGuidedTourType } from '@baserow/modules/core/guidedTourTypes'
 import { TOTPAuthType } from '@baserow/modules/core/twoFactorAuthTypes'
@@ -75,6 +86,26 @@ import { WorkspaceInvitationTargetType } from '@baserow/modules/core/invitationT
 export default async function register(nuxtApp) {
   const registry = nuxtApp.$registry
   const context = { app: nuxtApp }
+  registry.register('application', new SharedApplicationType(context))
+  registry.register(
+    'workspaceSettings',
+    new IntegrationsWorkspaceSettingsType(context)
+  )
+  registry.register(
+    'workspaceSettings',
+    new InvitationLinksWorkspaceSettingsType(context)
+  )
+  for (const Type of [
+    UserTemplateInReviewNotificationType,
+    BlockedUserTemplateChangedNotificationType,
+    UserTemplateApprovedNotificationType,
+    UserTemplateRejectedNotificationType,
+    UserTemplateChangeRejectedNotificationType,
+    UserTemplateUnlistedNotificationType,
+    UserTemplateBlockedNotificationType,
+    UserTemplateUnblockedNotificationType,
+  ])
+    registry.register('notification', new Type(context))
   registry.register(
     'workspaceSettings',
     new SnapshotsWorkspaceSettingsType(context)
