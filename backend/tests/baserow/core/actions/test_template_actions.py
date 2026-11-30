@@ -93,16 +93,17 @@ def test_can_undo_redo_install_user_template(data_fixture):
 @override_settings(APPLICATION_TEMPLATES_DIR=TEST_TEMPLATES_DIR, POSTHOG_ENABLED=True)
 @patch("baserow.core.posthog.capture_user_event")
 def test_install_template_event_names_the_official_template(
-    mock_capture_user_event, data_fixture
+    mock_capture_user_event, data_fixture, django_capture_on_commit_callbacks
 ):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
     CoreHandler().sync_templates()
     template = Template.objects.get(slug="example-template")
 
-    action_type_registry.get_by_type(InstallTemplateActionType).do(
-        user, workspace, template
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        action_type_registry.get_by_type(InstallTemplateActionType).do(
+            user, workspace, template
+        )
 
     properties = mock_capture_user_event.call_args.args[2]
     assert properties["template_id"] == template.id

@@ -78,11 +78,14 @@ describe('CreateUserTemplateModal', () => {
     await testApp.afterEach()
   })
 
-  const mountAndShow = async (props = { categories }) => {
-    const wrapper = await testApp.mount(CreateUserTemplateModal, {
+  const mountWizard = (props = { categories }) =>
+    testApp.mount(CreateUserTemplateModal, {
       props,
       global: { stubs: { Modal: ModalStub } },
     })
+
+  const mountAndShow = async (props) => {
+    const wrapper = await mountWizard(props)
     await wrapper.vm.show()
     await flushPromises()
     return wrapper
@@ -477,28 +480,38 @@ describe('CreateUserTemplateModal', () => {
     expect(wrapper.find('input').element.value).toBe('')
   })
 
-  test('shows why the job failed', async () => {
-    testApp.mock.onPost('/jobs/').reply(200, runningJob())
-    const wrapper = await mountAndShow()
-    await goToContent(wrapper)
+  test.each(['left the page', 'closed it'])(
+    'shows why the job failed (the wizard that started it: %s)',
+    async (startedIn) => {
+      testApp.mock.onPost('/jobs/').reply(200, runningJob())
+      const left = await mountAndShow()
+      await goToContent(left)
+      await create(left)
+      if (startedIn === 'left the page') {
+        left.unmount()
+      } else {
+        left.vm.hide()
+      }
 
-    await create(wrapper)
-    await updateJob(testApp.store, 7, {
-      state: 'failed',
-      human_readable_error: 'Permission denied',
-    })
+      const wrapper = await mountAndShow()
+      await updateJob(testApp.store, 7, {
+        state: 'failed',
+        human_readable_error: 'Permission denied',
+      })
 
-    expect(wrapper.text()).toContain('Permission denied')
-    expect(wrapper.emitted('created')).toBeUndefined()
-    expect(createButton(wrapper).attributes('disabled')).toBeUndefined()
-  })
+      expect(wrapper.text()).toContain('Permission denied')
+      expect(testApp.store.state.toast.items).toStrictEqual([])
+      expect(wrapper.emitted('created')).toBeUndefined()
+      expect(createButton(wrapper).attributes('disabled')).toBeUndefined()
+    }
+  )
 
   test.each([
-    [false, 'createUserTemplateModal.failedAfterCreated'],
-    [true, 'createUserTemplateModal.failedPublicAfterCreated'],
+    [false, false, 'createUserTemplateModal.failedAfterCreated'],
+    [true, true, 'createUserTemplateModal.failedPublicAfterCreated'],
   ])(
-    'is handled as created when it failed after the template was created (public %s)',
-    async (makePublic, toast) => {
+    'is handled as created when it failed after the template was created (public %s, left the page %s)',
+    async (makePublic, leftThePage, toast) => {
       testApp.mock
         .onPost('/jobs/')
         .reply(200, runningJob({ make_public: makePublic }))
@@ -506,6 +519,9 @@ describe('CreateUserTemplateModal', () => {
       await goToContent(wrapper)
 
       await create(wrapper)
+      if (leftThePage) {
+        wrapper.unmount()
+      }
       await updateJob(testApp.store, 7, {
         state: 'failed',
         human_readable_error: 'Failed',
@@ -513,13 +529,17 @@ describe('CreateUserTemplateModal', () => {
         revision: 3,
       })
 
-      expect(wrapper.emitted('created')).toHaveLength(1)
-      expect(wrapper.findComponent({ name: 'Modal' }).vm.open).toBe(false)
-      expect(testApp.store.state.toast.items[0]).toMatchObject({
-        type: 'warning',
-        title: `${toast}Title`,
-        message: `${toast}Message`,
-      })
+      if (!leftThePage) {
+        expect(wrapper.emitted('created')).toHaveLength(1)
+        expect(wrapper.findComponent({ name: 'Modal' }).vm.open).toBe(false)
+      }
+      expect(testApp.store.state.toast.items).toMatchObject([
+        { type: 'warning', title: `${toast}Title`, message: `${toast}Message` },
+      ])
+      const shownAgain = await mountAndShow()
+      expect(shownAgain.find('.user-template-modal__title').text()).toBe(
+        'createUserTemplateModal.detailsTitle'
+      )
     }
   )
 
@@ -542,67 +562,123 @@ describe('CreateUserTemplateModal', () => {
     expect(wrapper.findComponent({ name: 'ProgressBar' }).exists()).toBe(true)
   })
 
-  test('shows a job that failed while it was closed once', async () => {
-    testApp.mock.onPost('/jobs/').reply(200, runningJob())
-    const wrapper = await mountAndShow()
-    await goToContent(wrapper)
-    await create(wrapper)
-    wrapper.vm.hide()
+  test.each([
+    ['never', 'it again'],
+    ['never', 'another wizard'],
+    ['after the failure', 'a new wizard'],
+    ['while the template was sent', 'a new wizard'],
+  ])(
+    'shows a job that failed while its wizard was closed once (left the page %s, shown by %s)',
+    async (leftThePage, openedIn) => {
+      const jobRequest = heldBack()
+      testApp.mock.onPost('/jobs/').reply(jobRequest.reply)
+      const wrapper = await mountAndShow()
+      const other = await mountWizard()
+      await goToContent(wrapper)
+      await create(wrapper)
+      wrapper.vm.hide()
+      if (leftThePage === 'while the template was sent') {
+        wrapper.unmount()
+      }
+      jobRequest.send([200, runningJob()])
+      await flushPromises()
 
-    await updateJob(testApp.store, 7, {
-      state: 'failed',
-      human_readable_error: 'Permission denied',
-    })
-    await wrapper.vm.show()
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('Permission denied')
-    expect(wrapper.find('.user-template-modal__title').text()).toBe(
-      'createUserTemplateModal.contentTitle'
-    )
-    expect(selectedApplicationIds(wrapper)).toStrictEqual([11])
-    expect(createButton(wrapper).attributes('disabled')).toBeUndefined()
-
-    wrapper.vm.hide()
-    await wrapper.vm.show()
-    await flushPromises()
-
-    expect(wrapper.text()).not.toContain('Permission denied')
-    expect(wrapper.find('input').element.value).toBe('')
-  })
-
-  test('shows a job started from another wizard instead of a failed one', async () => {
-    testApp.mock.onPost('/jobs/').reply(200, runningJob())
-    const wrapper = await mountAndShow()
-    await goToContent(wrapper)
-    await create(wrapper)
-    await updateJob(testApp.store, 7, {
-      state: 'failed',
-      human_readable_error: 'Permission denied',
-    })
-    wrapper.vm.hide()
-
-    await testApp.store.dispatch(
-      'job/forceCreate',
-      runningJob({
-        id: 8,
-        name: 'Roadmap',
-        workspace_id: 2,
-        application_ids: [21],
+      await updateJob(testApp.store, 7, {
+        state: 'failed',
+        human_readable_error: 'Permission denied',
       })
-    )
-    await wrapper.vm.show()
-    await flushPromises()
+      if (leftThePage === 'after the failure') {
+        wrapper.unmount()
+      }
 
-    expect(wrapper.text()).not.toContain('Permission denied')
-    expect(wrapper.findComponent({ name: 'ProgressBar' }).exists()).toBe(true)
-    expect(wrapper.vm.job.id).toBe(8)
-    expect(wrapper.vm.values).toMatchObject({
-      name: 'Roadmap',
-      workspaceId: 2,
-      applicationIds: [21],
-    })
-  })
+      const failedToast = {
+        type: 'error',
+        title: 'clientHandler.notCompletedTitle',
+        message: 'Permission denied',
+      }
+      expect(testApp.store.state.toast.items).toMatchObject([failedToast])
+
+      const opened = {
+        'it again': wrapper,
+        'another wizard': other,
+        'a new wizard': await mountWizard(),
+      }[openedIn]
+      await opened.vm.show()
+      await flushPromises()
+
+      expect(opened.text()).toContain('Permission denied')
+      expect(opened.find('.user-template-modal__title').text()).toBe(
+        'createUserTemplateModal.contentTitle'
+      )
+      expect(selectedApplicationIds(opened)).toStrictEqual([11])
+      expect(createButton(opened).attributes('disabled')).toBeUndefined()
+
+      opened.vm.hide()
+      const mounted = leftThePage === 'never' ? [wrapper, other] : [other]
+      for (const shownAgain of new Set([opened, ...mounted])) {
+        await shownAgain.vm.show()
+        await flushPromises()
+        expect(shownAgain.text()).not.toContain('Permission denied')
+        expect(shownAgain.find('.user-template-modal__title').text()).toBe(
+          'createUserTemplateModal.detailsTitle'
+        )
+        expect(shownAgain.find('input').element.value).toBe('')
+        shownAgain.vm.hide()
+      }
+      expect(testApp.store.state.toast.items).toMatchObject([failedToast])
+    }
+  )
+
+  test.each([false, true])(
+    'shows a job started from another wizard instead of a failed one (it failed after leaving the page: %s)',
+    async (failedAfterLeaving) => {
+      testApp.mock.onPost('/jobs/').reply(200, runningJob())
+      const wrapper = await mountAndShow()
+      await goToContent(wrapper)
+      await create(wrapper)
+      await updateJob(testApp.store, 7, {
+        state: 'failed',
+        human_readable_error: 'Permission denied',
+      })
+      wrapper.vm.hide()
+
+      await testApp.store.dispatch(
+        'job/forceCreate',
+        runningJob({
+          id: 8,
+          name: 'Roadmap',
+          workspace_id: 2,
+          application_ids: [21],
+        })
+      )
+      if (failedAfterLeaving) {
+        const left = await mountAndShow()
+        left.unmount()
+        await updateJob(testApp.store, 8, {
+          state: 'failed',
+          human_readable_error: 'Workspace deleted',
+        })
+        expect(testApp.store.state.toast.items).toMatchObject([
+          { type: 'error', message: 'Workspace deleted' },
+        ])
+      }
+      await wrapper.vm.show()
+      await flushPromises()
+
+      expect(wrapper.text()).not.toContain('Permission denied')
+      expect(wrapper.text().includes('Workspace deleted')).toBe(
+        failedAfterLeaving
+      )
+      expect(wrapper.findComponent({ name: 'ProgressBar' }).exists()).toBe(
+        !failedAfterLeaving
+      )
+      expect(wrapper.vm.values).toMatchObject({
+        name: 'Roadmap',
+        workspaceId: 2,
+        applicationIds: [21],
+      })
+    }
+  )
 
   test('keeps a template that is still being sent when shown again', async () => {
     const jobRequest = heldBack()

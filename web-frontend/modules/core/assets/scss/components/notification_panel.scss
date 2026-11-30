@@ -76,6 +76,7 @@
 
   .notification-panel__notification-content-title {
     white-space: normal;
+    overflow-wrap: anywhere;
     margin-bottom: 8px;
   }
 
@@ -229,10 +230,6 @@
 
 .notification-panel__refresh-hint-text {
   font-weight: 600;
-}
-
-.user-template-notification__title {
-  overflow-wrap: anywhere;
 }
 
 .user-template-notification__reason {

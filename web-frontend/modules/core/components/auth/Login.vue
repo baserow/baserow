@@ -23,7 +23,13 @@
         <div class="auth__head">
           <span v-if="settings.allow_new_signups" class="auth__head-text">
             {{ $t('login.signUpText') }}
-            <NuxtLink :to="{ name: 'signup' }">
+            <NuxtLink
+              :to="
+                computedOriginal
+                  ? { name: 'signup', query: { original: computedOriginal } }
+                  : { name: 'signup' }
+              "
+            >
               {{ $t('login.signUp') }}
             </NuxtLink>
           </span>

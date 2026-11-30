@@ -8,6 +8,7 @@ import { heldBack } from '@baserow/test/helpers/heldBack'
 import { providePosthog } from '@baserow/test/helpers/posthog'
 import { TemplatesAdminType } from '@baserow/modules/core/adminTypes'
 import { FF_USER_TEMPLATES } from '@baserow/modules/core/plugins/featureFlags'
+import debounce from 'lodash/debounce'
 import TemplateNameField from '@baserow/modules/core/components/admin/templates/fields/TemplateNameField'
 import TemplateAuthorField from '@baserow/modules/core/components/admin/templates/fields/TemplateAuthorField'
 import TemplatesAdminTable from '@baserow/modules/core/components/admin/templates/TemplatesAdminTable'
@@ -263,6 +264,45 @@ describe('TemplatesAdminTable', () => {
         )
         expect(loads()).toEqual([before[0] + times, before[1] + times])
       }
+    }
+  )
+
+  test.each([
+    ['after the search ran', false],
+    ['while the search waits to run', true],
+  ])(
+    'a notification link empties the search %s and fetches the linked row',
+    async (_, pending) => {
+      const wrapper = await mountTable([row('in_review')])
+      const router = useRouter()
+      const input = wrapper.find('.data-table__header input')
+      let runPendingSearch = () => {}
+      if (pending) {
+        debounce.mockImplementationOnce((fn) =>
+          Object.assign(
+            () => {
+              runPendingSearch = fn
+            },
+            {
+              cancel: () => {
+                runPendingSearch = () => {}
+              },
+            }
+          )
+        )
+      }
+      await input.setValue('ada')
+      await flushPromises()
+      const before = requestsTo('/admin/templates/').length
+
+      await router.push({ query: { tab: 'in_review', template: 3 } })
+      await flushPromises()
+      runPendingSearch()
+      await flushPromises()
+
+      expect(input.element.value).toBe('')
+      const listed = requestsTo('/admin/templates/').slice(before)
+      expect(listed.map(({ params }) => params.search || '')).toEqual([''])
     }
   )
 

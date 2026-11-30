@@ -3,6 +3,7 @@
     ref="contextRef"
     class="user-template-private-link"
     max-height-if-outside-viewport
+    :horizontal-viewport-margin="10"
     @shown="emit('shown')"
     @hidden="emit('hidden')"
   >
@@ -54,7 +55,7 @@
                   operation === 'regenerate',
               }"
               :disabled="loading"
-              @click="change('regenerate')"
+              @click="confirmModalRef.show()"
             >
               <i class="iconoir-refresh"></i>
             </button>
@@ -74,6 +75,18 @@
           </ButtonText>
         </div>
       </template>
+      <UserTemplateConfirmModal
+        ref="confirmModalRef"
+        :template="template"
+        :title="$t('userTemplatePrivateLink.confirmTitle')"
+        :confirm-label="$t('userTemplatePrivateLink.confirmButton')"
+        danger
+        :request="regenerate"
+      >
+        <p class="user-template-modal__description margin-bottom-0">
+          {{ $t('userTemplatePrivateLink.confirmText') }}
+        </p>
+      </UserTemplateConfirmModal>
     </template>
   </Context>
 </template>
@@ -86,6 +99,7 @@ import TemplateService from '@baserow/modules/core/services/template'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { getPrivateLinkUrl } from '@baserow/modules/core/utils/userTemplate'
 import { useCopyLink } from '@baserow/modules/core/composables/useCopyLink'
+import UserTemplateConfirmModal from '@baserow/modules/core/components/template/UserTemplateConfirmModal'
 
 const props = defineProps({
   template: {
@@ -118,6 +132,7 @@ const config = useRuntimeConfig()
 
 const contextRef = ref(null)
 const copiedRef = ref(null)
+const confirmModalRef = ref(null)
 const operations = ref(new Map())
 const operation = computed(
   () => operations.value.get(props.template?.id) ?? null
@@ -143,11 +158,8 @@ function copy() {
   })
 }
 
-async function change(newOperation) {
-  if (loading.value) {
-    return
-  }
-  const { id, slug } = props.template
+async function send(newOperation, template) {
+  const { id, slug } = template
   operations.value.set(id, newOperation)
   try {
     const service = TemplateService($client)
@@ -163,20 +175,34 @@ async function change(newOperation) {
       })
     }
   } catch (error) {
-    if (error.handler?.code === 'ERROR_TEMPLATE_BLOCKED') {
-      error.handler.notifyIf('templates', {
-        title: $i18n.t('clientHandler.templateBlockedTitle'),
-        message: $i18n.t('userTemplatePrivateLink.blocked'),
-      })
-      if (props.template?.id === id) {
-        hide()
-      }
-    } else {
-      notifyIf(error, 'templates')
+    if (error.handler?.code !== 'ERROR_TEMPLATE_BLOCKED') {
+      throw error
+    }
+    error.handler.notifyIf('templates', {
+      title: $i18n.t('clientHandler.templateBlockedTitle'),
+      message: $i18n.t('userTemplatePrivateLink.blocked'),
+    })
+    if (props.template?.id === id) {
+      hide()
     }
   } finally {
     operations.value.delete(id)
   }
+}
+
+async function change(newOperation) {
+  if (loading.value) {
+    return
+  }
+  try {
+    await send(newOperation, props.template)
+  } catch (error) {
+    notifyIf(error, 'templates')
+  }
+}
+
+function regenerate(template) {
+  return send('regenerate', template)
 }
 
 function toggle(...args) {

@@ -532,8 +532,9 @@ class UserTemplateHandler:
         storage = get_default_storage()
         files = TemplateFilesTransfer(storage)
 
-        workspace = Workspace.objects.create(name=name)
-        track_content(template_workspace=workspace)
+        with transaction.atomic():
+            workspace = Workspace.objects.create(name=name)
+            track_content(template_workspace=workspace)
 
         # Exported on behalf of the owner, so that application types can refuse
         # what the owner may not read, like an Agent's configuration, the same
@@ -957,6 +958,38 @@ class UserTemplateHandler:
             state: self.list_templates_for_admin(state).count()
             for state in USER_TEMPLATE_ADMIN_STATES
         }
+
+    def get_workspaces_held_by_jobs(self) -> QuerySet:
+        """
+        Returns the ids of the workspaces a create or content update job copied a
+        template into and that no template points at yet: while the job runs, and
+        after it failed or was cancelled until the cleanup deleted them with their
+        files, which it finds through the job.
+
+        :return: A values queryset of workspace ids, without NULLs, usable in an
+            `id__in` lookup.
+        """
+
+        from baserow.core.user_templates.models import CreateUserTemplateJob
+
+        # The commit sets the revision, after which the workspace is the template's.
+        return CreateUserTemplateJob.objects.filter(
+            template_workspace__isnull=False, revision__isnull=True
+        ).values("template_workspace_id")
+
+    def is_workspace_held_by_job(self, workspace: Workspace) -> bool:
+        """
+        Whether a create or content update job holds the workspace, see
+        `get_workspaces_held_by_jobs`.
+
+        :param workspace: The workspace to check.
+        """
+
+        return (
+            self.get_workspaces_held_by_jobs()
+            .filter(template_workspace_id=workspace.id)
+            .exists()
+        )
 
     def mark_template_for_deletion(self, root: Template) -> None:
         """

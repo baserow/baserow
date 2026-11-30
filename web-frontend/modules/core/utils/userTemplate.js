@@ -1,3 +1,5 @@
+import { toRaw } from 'vue'
+
 /**
  * Whether the template is one of the user's own templates, as told by the server.
  */
@@ -112,4 +114,18 @@ export function getCopyLinkItem(kind, template, router, baseUrl) {
     }
   }
   return null
+}
+
+const notifiedJobs = new WeakMap()
+
+/**
+ * Runs `notification` once per job, however many modals follow it, and returns
+ * what its first run returned.
+ */
+export function notifyOncePerJob(job, notification) {
+  const key = toRaw(job)
+  if (!notifiedJobs.has(key)) {
+    notifiedJobs.set(key, notification())
+  }
+  return notifiedJobs.get(key)
 }

@@ -859,6 +859,33 @@ def test_import_remaps_contributed_fields_and_results(data_fixture, filter_dashb
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("exclude_sensitive_data", [True, False])
+def test_target_export_empties_member_conditions(
+    filter_dashboard, exclude_sensitive_data
+):
+    user, _, dashboard, _, widget, condition = filter_dashboard
+    member = BaserowFormulaObject.create(str(user.id), mode="raw")
+    condition.update(type="user_is", value=member)
+    widget.save()
+    config = ImportExportConfig(
+        include_permission_data=False, exclude_sensitive_data=exclude_sensitive_data
+    )
+
+    exported = DashboardApplicationType().export_serialized(dashboard, config)
+
+    [link] = next(w for w in exported["widgets"] if w["type"] == "text_filter")[
+        "target_filters"
+    ]
+    assert link["group"]["filters"][0]["value"] == (
+        BaserowFormulaObject.create("", mode="raw")
+        if exclude_sensitive_data
+        else member
+    )
+    widget.refresh_from_db()
+    assert widget.target_filters[0]["group"]["filters"][0]["value"] == member
+
+
+@pytest.mark.django_db
 @pytest.mark.undo_redo
 @pytest.mark.parametrize("disable", [False, True])
 def test_contribution_update_undo_redo(filter_dashboard, disable):

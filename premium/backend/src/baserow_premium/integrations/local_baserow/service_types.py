@@ -906,9 +906,6 @@ class LocalBaserowGroupedAggregateRowsUserServiceType(
         storage=None,
         cache=None,
     ):
-        if prop_name == "filters":
-            return self.serialize_filters(service)
-
         if prop_name == "service_aggregation_series":
             return [
                 {

@@ -72,6 +72,7 @@ from baserow.core.user_templates.job_types import (
     CreateUserTemplateJobType,
     DownloadUserTemplateJobType,
 )
+from baserow.core.user_templates.models import CreateUserTemplateJob
 from baserow.core.user_templates.tasks import delete_orphaned_user_template_workspaces
 
 ICON = "iconoir-view-grid"
@@ -422,6 +423,24 @@ def create_content(data_fixture, name="Content", archive="template.zip"):
     workspace = data_fixture.create_workspace(name=name)
     data_fixture.create_database_application(workspace=workspace)
     return workspace, store_archive(archive)
+
+
+def create_unfinished_job(data_fixture, user, **kwargs):
+    """A create job with the copy it made, as a job holds it before it ends."""
+
+    template_workspace, archive_name = create_content(
+        data_fixture, "Copy", "unfinished.zip"
+    )
+    if "source_workspace" not in kwargs:
+        kwargs["source_workspace"] = data_fixture.create_workspace(user=user)
+    return CreateUserTemplateJob.objects.create(
+        user=user,
+        name="Copy",
+        icon=ICON,
+        template_workspace=template_workspace,
+        archive_name=archive_name,
+        **kwargs,
+    )
 
 
 def long_ago():

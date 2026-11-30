@@ -198,11 +198,13 @@ watch(
   () => [route.query.tab, route.query.template],
   ([tab, template]) => {
     const index = tabIndexOf(tab)
+    if (template) {
+      crudTable.value?.setSearch('')
+    }
     if (index !== tabIndex.value) {
       tabIndex.value = index
     } else if (template) {
       fetchCounts()
-      crudTable.value?.refresh()
     }
     dropTemplateFromUrl()
   }
@@ -218,6 +220,7 @@ function showReviewModal(row) {
   if (rejecting.value) {
     return
   }
+  adminContext.value?.hide()
   reviewRow.value = row
   previewing.value = false
   reviewModal.value.show()

@@ -145,7 +145,9 @@ def test_a_click_through_the_api_captures_one_event(
 @pytest.mark.django_db
 @override_settings(POSTHOG_ENABLED=True)
 @patch("baserow.core.posthog.capture_user_event")
-def test_the_audit_log_click_is_not_sent_to_posthog(mock_capture, data_fixture):
+def test_the_audit_log_click_is_not_sent_to_posthog(
+    mock_capture, data_fixture, django_capture_on_commit_callbacks
+):
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(user=user)
     button_field = data_fixture.create_button_field(table=table, label="Go")
@@ -154,7 +156,10 @@ def test_the_audit_log_click_is_not_sent_to_posthog(mock_capture, data_fixture):
         OpenUrlWorkflowAction, field=button_field
     )
 
-    DatabaseWorkflowActionService().dispatch_workflow_actions(user, button_field, row)
+    with django_capture_on_commit_callbacks(execute=True):
+        DatabaseWorkflowActionService().dispatch_workflow_actions(
+            user, button_field, row
+        )
 
     assert "dispatch_button_field" not in [
         mock_call.args[1] for mock_call in mock_capture.call_args_list

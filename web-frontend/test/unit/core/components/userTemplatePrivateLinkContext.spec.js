@@ -105,14 +105,86 @@ describe('UserTemplatePrivateLinkContext', () => {
     expect(wrapper.vm.isOpen()).toBe(false)
   })
 
+  test('asks before generating a new link', async () => {
+    testApp.mock
+      .onPost(ROTATE_URL)
+      .reply(200, userTemplate({ private_link_token: NEW_TOKEN }))
+    const opener = document.body.appendChild(document.createElement('div'))
+    const outside = document.body.appendChild(document.createElement('div'))
+    const wrapper = await testApp.mount(UserTemplatePrivateLinkContext, {
+      props: {
+        template: userTemplate({ private_link_token: TOKEN }),
+        onChanged: (changed) => wrapper.setProps({ template: changed }),
+      },
+      global: { stubs: { Teleport: false } },
+    })
+    wrapper.vm.toggle(opener, 'bottom', 'right', 4, 0, true)
+    await flushPromises()
+    const find = (selector) => document.body.querySelector(selector)
+    const press = async (element) => {
+      element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      element.click()
+      await flushPromises()
+      await new Promise((resolve) => setTimeout(resolve))
+      await flushPromises()
+    }
+    const shownToken = () =>
+      new URL(find('.user-template-private-link__url-box').textContent).pathname
+        .split('/')
+        .pop()
+    const confirmModal = () => find('.user-template-modal')
+    const footerButton = (index) =>
+      confirmModal().querySelectorAll('.user-template-modal__footer button')[
+        index
+      ]
+    const regenerateButton = () =>
+      find('[aria-label="userTemplatePrivateLink.regenerate"]')
+    const askToRegenerate = () => {
+      regenerateButton().focus()
+      return press(regenerateButton())
+    }
+    const tab = (shiftKey) =>
+      document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true })
+      )
+
+    await askToRegenerate()
+
+    expect(confirmModal().textContent).toContain(
+      'userTemplatePrivateLink.confirmTitle'
+    )
+    expect(document.activeElement).toBe(footerButton(0))
+    footerButton(1).focus()
+    tab(false)
+    expect(document.activeElement).toBe(find('.user-template-modal__close'))
+    tab(true)
+    expect(document.activeElement).toBe(footerButton(1))
+
+    await press(footerButton(0))
+
+    expect(confirmModal()).toBeNull()
+    expect(document.activeElement).toBe(regenerateButton())
+    expect(sentRequests()).toStrictEqual([])
+    expect(shownToken()).toBe(TOKEN)
+    expect(wrapper.vm.isOpen()).toBe(true)
+
+    await askToRegenerate()
+    await press(footerButton(1))
+
+    expect(sentRequests()).toStrictEqual([['post', ROTATE_URL, undefined]])
+    expect(shownToken()).toBe(NEW_TOKEN)
+    expect(testApp.store.state.toast.items).toMatchObject([
+      { type: 'success', title: 'userTemplatePrivateLink.regeneratedTitle' },
+    ])
+    expect(confirmModal()).toBeNull()
+    expect(wrapper.vm.isOpen()).toBe(true)
+
+    await press(outside)
+
+    expect(wrapper.vm.isOpen()).toBe(false)
+  })
+
   test.each([
-    [
-      'regenerate',
-      '.user-template-private-link__action:last-child',
-      ['post', ROTATE_URL, undefined],
-      NEW_TOKEN,
-      'regeneratedTitle',
-    ],
     [
       'remove',
       '.context__footer .button-text',

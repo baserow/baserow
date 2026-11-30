@@ -23,6 +23,8 @@ from baserow.contrib.builder.formula_property_extractor import (
 from baserow.contrib.database.api.constants import PUBLIC_PLACEHOLDER_ENTITY_ID
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.core.formula import BaserowFormulaObject
+from baserow.core.registries import ImportExportConfig
 from baserow.core.services.exceptions import (
     ServiceImproperlyConfiguredDispatchException,
 )
@@ -5469,6 +5471,47 @@ def test_grouped_aggregate_rows_service_import_serialized(data_fixture, mode):
     assert not source_service.service_aggregation_series.exists()
     assert not source_service.service_aggregation_group_bys.exists()
     assert not source_service.service_aggregation_sorts.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("exclude_sensitive_data", [True, False])
+def test_grouped_aggregate_rows_export_empties_member_filters(
+    data_fixture, exclude_sensitive_data
+):
+    user = data_fixture.create_user()
+    dashboard = data_fixture.create_dashboard_application(user=user)
+    table = data_fixture.create_database_table(user=user)
+    field = data_fixture.create_created_by_field(table=table)
+    integration = data_fixture.create_local_baserow_integration(
+        application=dashboard, user=user
+    )
+    service = data_fixture.create_service(
+        LocalBaserowGroupedAggregateRows, integration=integration, table=table
+    )
+    original = BaserowFormulaObject.create(str(user.id), mode="raw")
+    data_fixture.create_local_baserow_table_service_filter(
+        service=service, field=field, type="user_is", value=original
+    )
+    config = ImportExportConfig(
+        include_permission_data=False, exclude_sensitive_data=exclude_sensitive_data
+    )
+    service_type = LocalBaserowGroupedAggregateRowsUserServiceType()
+
+    exported = service_type.export_serialized(service, import_export_config=config)
+
+    expected = (
+        BaserowFormulaObject.create("", mode="raw")
+        if exclude_sensitive_data
+        else original
+    )
+    assert [f["value"] for f in exported["filters"]] == [expected]
+    imported = service_type.import_serialized(
+        integration,
+        exported,
+        {"database_fields": {field.id: field.id}},
+        import_export_config=config,
+    )
+    assert list(imported.service_filters.values_list("value", flat=True)) == [expected]
 
 
 def test_grouped_aggregate_rows_rejects_unknown_grouping_mode():

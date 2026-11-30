@@ -63,7 +63,10 @@ from baserow.core.user_templates.actions import (
     UpdateUserTemplateVisibilityActionType,
 )
 from baserow.core.user_templates.exceptions import NoApplicationsSelected
-from baserow.core.user_templates.handler import UserTemplateHandler
+from baserow.core.user_templates.handler import (
+    UserTemplateHandler,
+    user_template_copy_config,
+)
 from baserow.core.user_templates.job_types import CreateUserTemplateJobType
 from baserow.core.user_templates.models import (
     CreateUserTemplateJob,
@@ -84,8 +87,8 @@ from tests.baserow.core.user_templates.utils import (
     assert_source_leftovers_left_out,
     cancel_in_another_connection,
     copied_applications,
-    create_content,
     create_source,
+    create_unfinished_job,
     deny_export,
     find_values,
     live_template_files,
@@ -1004,21 +1007,6 @@ def test_create_user_template_job_logs_a_failed_clean_up_after_a_cancel(data_fix
     logger.exception.assert_called_once()
 
 
-def create_unfinished_job(data_fixture, user, **kwargs):
-    template_workspace, archive_name = create_content(
-        data_fixture, "Copy", "unfinished.zip"
-    )
-    return CreateUserTemplateJob.objects.create(
-        user=user,
-        source_workspace=data_fixture.create_workspace(user=user),
-        name="Copy",
-        icon=ICON,
-        template_workspace=template_workspace,
-        archive_name=archive_name,
-        **kwargs,
-    )
-
-
 def test_sweep_cleans_up_after_a_killed_worker(data_fixture, settings):
     settings.BASEROW_JOB_SOFT_TIME_LIMIT = 60
     settings.BASEROW_JOB_EXPIRATION_TIME_LIMIT = 60
@@ -1293,17 +1281,16 @@ def delete_user(user):
 
 def test_deleting_the_user_as_the_copy_is_created_cleans_up(data_fixture):
     source = create_source(data_fixture)
-    track_content = CreateUserTemplateJobType._track_content
+    copy_config = user_template_copy_config
 
-    def delete_user_then_track(self, job, **content):
-        if "template_workspace" in content:
-            # The deletion of the job doesn't see the copy yet.
-            delete_user(source["user"])
-        track_content(self, job, **content)
+    def delete_user_then_copy_config():
+        delete_user(source["user"])
+        return copy_config()
 
     with (
-        patch.object(
-            CreateUserTemplateJobType, "_track_content", delete_user_then_track
+        patch(
+            "baserow.core.user_templates.handler.user_template_copy_config",
+            delete_user_then_copy_config,
         ),
         pytest.raises(Exception),
     ):
