@@ -329,16 +329,13 @@ def capture_trigger_skipped(trigger_id: int, reason: str) -> None:
     )
 
 
-def get_ai_generation_properties(
-    scope: AIUsageScope, usage: AIUsage, latency: float | None
-) -> dict:
+def get_ai_generation_properties(scope: AIUsageScope, usage: AIUsage) -> dict:
     """
     The properties of a model request as PostHog's LLM analytics prices it, without
     the prompt or the response.
 
     :param scope: Who prompted which model, for what.
     :param usage: The tokens the request used, cache tokens included in the input.
-    :param latency: How many seconds the request took, if measured.
     :return: The event's properties.
     """
 
@@ -356,19 +353,13 @@ def get_ai_generation_properties(
         "paid_by": "instance" if scope.uses_shared_key else "workspace",
         "workspace_id": scope.workspace.id,
     }
-    if latency is not None:
-        properties["$ai_latency"] = round(latency, 3)
     if scope.reference_type and scope.reference_id:
         properties["$ai_trace_id"] = f"{scope.reference_type}:{scope.reference_id}"
     return properties
 
 
 def capture_ai_generation(
-    sender: Any,
-    scope: AIUsageScope,
-    usage: AIUsage,
-    latency: float | None = None,
-    **kwargs: Any,
+    sender: Any, scope: AIUsageScope, usage: AIUsage, **kwargs: Any
 ) -> None:
     """
     Receives `ai_request_completed` and captures the Agent's requests only. Never
@@ -377,7 +368,6 @@ def capture_ai_generation(
     :param sender: Unused.
     :param scope: Who prompted which model, for what.
     :param usage: The tokens the request used.
-    :param latency: How many seconds the request took, if measured.
     """
 
     if scope.feature != AGENT_USAGE_FEATURE or scope.workspace is None:
@@ -385,7 +375,7 @@ def capture_ai_generation(
     capture_event_without_person(
         f"workspace_{scope.workspace.id}",
         AI_GENERATION_EVENT,
-        get_ai_generation_properties(scope, usage, latency),
+        get_ai_generation_properties(scope, usage),
     )
 
 

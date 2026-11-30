@@ -57,7 +57,6 @@ class Recorder:
     def __init__(self, refuse_with=None):
         self.started = []
         self.completed = []
-        self.latencies = []
         self.refuse_with = refuse_with
 
     def on_starting(self, sender, scope, **kwargs):
@@ -67,7 +66,6 @@ class Recorder:
 
     def on_completed(self, sender, scope, usage, **kwargs):
         self.completed.append((scope, usage))
-        self.latencies.append(kwargs.get("latency"))
 
     def __enter__(self):
         ai_request_starting.connect(self.on_starting)
@@ -422,28 +420,6 @@ def test_usage_reporting_model_reports_a_stream_that_is_stopped_early():
 
     ((_, usage),) = recorder.completed
     assert usage.input_tokens > 0
-
-
-@pytest.mark.django_db
-def test_usage_reporting_model_reports_how_long_each_request_took():
-    model = UsageReportingModel(
-        FunctionModel(respond, stream_function=respond_streamed),
-        AIUsageScope("openai", MODEL, True),
-    )
-
-    async def run():
-        async with model:
-            await Agent(model).run("Hi")
-            async with Agent(model).run_stream("Streamed") as streamed:
-                await streamed.get_output()
-
-    with Recorder() as recorder:
-        async_to_sync(run)()
-
-    assert len(recorder.latencies) == 2
-    assert all(
-        isinstance(latency, float) and latency >= 0 for latency in recorder.latencies
-    )
 
 
 @pytest.mark.django_db

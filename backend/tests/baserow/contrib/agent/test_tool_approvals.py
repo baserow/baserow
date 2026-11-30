@@ -135,28 +135,15 @@ def test_the_last_decision_resumes_the_reply_and_each_is_audited_by_tool(
 
 
 @pytest.mark.django_db
-def test_a_decision_is_audited_with_how_long_its_calls_waited(
-    api_client, api_user, held_reply, mocker
-):
-    held_reply.approvals.update(created_on=timezone.now() - timedelta(seconds=30))
-    created, _ = held_reply.approvals.all()
-    audited = mocker.spy(DecideAgentToolApprovalsActionType, "send_action_done_signal")
-
-    decide(api_client, held_reply, {"id": created.id, "approved": True})
-
-    waited = audited.call_args.args[1]["waited_seconds"]
-    assert waited == pytest.approx(30, abs=5)
-
-
-@pytest.mark.django_db
 @override_settings(POSTHOG_ENABLED=True)
-def test_a_decision_sends_its_labelled_tools_to_posthog(
+def test_a_decision_sends_its_labelled_tools_and_wait_to_posthog(
     api_client, api_user, data_fixture, held_reply
 ):
     agent = held_reply.conversation.agent
     data_fixture.create_agent_action(agent=agent, name="Email the boss")
     for tool_name in ("Email the boss", "mcp3_delete_issue"):
         data_fixture.create_agent_tool_approval(reply=held_reply, tool_name=tool_name)
+    held_reply.approvals.update(created_on=timezone.now() - timedelta(seconds=30))
     create, update, email, mcp = held_reply.approvals.order_by("id")
 
     with patch("baserow.core.posthog.capture_user_event") as capture:
@@ -177,7 +164,7 @@ def test_a_decision_sends_its_labelled_tools_to_posthog(
             "approved": ["create_rows", "action:smtp_email"],
             "rejected": ["update_rows", "mcp"],
             "always_allowed_tools": [],
-            "waited_seconds": ANY,
+            "waited_seconds": pytest.approx(30, abs=5),
         },
         workspace=agent.workspace,
         session=ANY,

@@ -1,4 +1,6 @@
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import ANY, call, patch
 from uuid import uuid4
 
@@ -10,17 +12,13 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.function import FunctionModel
 
-from baserow.contrib.agent.actions import (
-    CreateAgentConversationActionType,
-    DecideAgentToolApprovalsActionType,
-)
+from baserow.contrib.agent.actions import CreateAgentConversationActionType
 from baserow.contrib.agent.analytics import (
     AI_GENERATION_RECEIVER_UID,
     AgentToolLabels,
     capture_ai_generation,
     capture_run_finished,
     connect_ai_generation_capture,
-    get_ai_generation_properties,
     get_run_source,
     report_run_finished,
     report_trigger_skip,
@@ -50,6 +48,10 @@ from baserow.core.generative_ai.usage import (
 )
 from baserow.core.models import Workspace
 
+USAGE = AIUsage(
+    input_tokens=170, output_tokens=10, cache_read_tokens=50, cache_write_tokens=20
+)
+
 
 def step(tool: str, status: str) -> dict:
     return {
@@ -60,6 +62,37 @@ def step(tool: str, status: str) -> dict:
         "input": {},
         "facts": {},
     }
+
+
+def agent_scope(feature: str = "agent", **kwargs) -> AIUsageScope:
+    return AIUsageScope(
+        kwargs.pop("provider_type", "openai"),
+        "gpt-test",
+        kwargs.pop("uses_shared_key", True),
+        feature=feature,
+        workspace=Workspace(id=7),
+        **kwargs,
+    )
+
+
+@pytest.fixture
+def capture_events(settings, django_capture_on_commit_callbacks):
+    """Sends PostHog events to mocks once the work inside the block commits."""
+
+    settings.POSTHOG_ENABLED = True
+
+    @contextmanager
+    def capturing():
+        with (
+            patch("baserow.contrib.agent.analytics.capture_user_event") as member,
+            patch(
+                "baserow.contrib.agent.analytics.capture_event_without_person"
+            ) as without_person,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            yield SimpleNamespace(member=member, without_person=without_person)
+
+    return capturing
 
 
 @pytest.fixture
@@ -116,9 +149,8 @@ def test_a_run_source_is_why_the_reply_was_asked(conversation, reply, source):
 
 
 @pytest.mark.django_db
-@override_settings(POSTHOG_ENABLED=True)
 def test_a_finished_chat_run_is_sent_as_the_member_with_the_reply_tools(
-    chat_run, data_fixture, django_capture_on_commit_callbacks
+    chat_run, data_fixture, capture_events
 ):
     conversation = AgentConversation.objects.get(id=chat_run.chat_id)
     agent = conversation.agent
@@ -129,15 +161,12 @@ def test_a_finished_chat_run_is_sent_as_the_member_with_the_reply_tools(
         steps=[step("create_rows", "done"), step("Email the boss", "failed")],
     )
 
-    with (
-        patch("baserow.contrib.agent.analytics.capture_user_event") as capture,
-        django_capture_on_commit_callbacks(execute=True),
-    ):
+    with capture_events() as events:
         AgentChatRunType().persist_outcome(
             chat_run, ChatRunOutcome(ChatRunStatus.COMPLETED, result=result)
         )
 
-    capture.assert_called_once_with(
+    events.member.assert_called_once_with(
         chat_run.created_by,
         "agent_run_finished",
         {
@@ -166,15 +195,17 @@ def test_a_finished_chat_run_is_sent_as_the_member_with_the_reply_tools(
 
 
 @pytest.mark.django_db
-def test_a_waiting_run_leaves_the_reply_tools_to_its_final_run(chat_run):
+def test_a_waiting_run_leaves_the_reply_tools_to_its_final_run(
+    chat_run, capture_events
+):
     AgentMessage.objects.filter(id=chat_run.context["reply_id"]).update(
         status=AgentReplyStatus.WAITING, steps=[step("create_rows", "waiting")]
     )
 
-    with patch("baserow.contrib.agent.analytics.capture_user_event") as capture:
+    with capture_events() as events:
         capture_run_finished(chat_run, chat_run.context["reply_id"])
 
-    properties = capture.call_args.args[2]
+    properties = events.member.call_args.args[2]
     assert (
         properties["status"],
         properties["tools_called"],
@@ -183,8 +214,26 @@ def test_a_waiting_run_leaves_the_reply_tools_to_its_final_run(chat_run):
 
 
 @pytest.mark.django_db
+def test_a_resumed_reply_is_sent_to_the_member_who_asked_not_the_approver(
+    chat_run, data_fixture, capture_events
+):
+    asker = AgentMessage.objects.get(id=chat_run.context["reply_id"]).sender
+    approver = data_fixture.create_user()
+    ChatRun.objects.filter(id=chat_run.id).update(created_by=approver)
+    chat_run.refresh_from_db()
+
+    with capture_events() as events:
+        report_run_finished(chat_run, chat_run.context["reply_id"])
+
+    assert asker is not None and asker != approver
+    assert events.member.call_args.args[0] == asker
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("started_by", ["trigger", "channel"])
-def test_trigger_and_channel_runs_are_sent_without_a_person(data_fixture, started_by):
+def test_trigger_and_channel_runs_are_sent_without_a_person(
+    data_fixture, capture_events, started_by
+):
     agent = data_fixture.create_agent_application()
     if started_by == "trigger":
         conversation = data_fixture.create_shared_agent_conversation(agent=agent)
@@ -207,9 +256,7 @@ def test_trigger_and_channel_runs_are_sent_without_a_person(data_fixture, starte
     )
 
     with (
-        patch(
-            "baserow.contrib.agent.analytics.capture_event_without_person"
-        ) as capture,
+        capture_events() as events,
         patch(
             "baserow.contrib.agent.analytics.agent_channel_type_registry.get_by_model"
         ) as channel_type,
@@ -217,7 +264,7 @@ def test_trigger_and_channel_runs_are_sent_without_a_person(data_fixture, starte
         channel_type.return_value.type = "public_chat"
         capture_run_finished(run, reply.id)
 
-    distinct_id, event, properties = capture.call_args.args
+    distinct_id, event, properties = events.without_person.call_args.args
     assert (distinct_id, event) == (f"agent_{agent.id}", "agent_run_finished")
     keys = ("source", "trigger_type", "channel_type", "status", "error_code")
     assert {key: properties[key] for key in keys} == {
@@ -233,36 +280,45 @@ def test_trigger_and_channel_runs_are_sent_without_a_person(data_fixture, starte
 
 
 @pytest.mark.django_db
-@override_settings(POSTHOG_ENABLED=False)
-def test_nothing_is_scheduled_without_posthog(
-    chat_run, django_capture_on_commit_callbacks
+def test_a_run_whose_outcome_cannot_be_saved_still_sends_its_failure(
+    chat_run, capture_events
 ):
-    with django_capture_on_commit_callbacks() as callbacks:
-        report_run_finished(chat_run, chat_run.context["reply_id"])
+    claimed = ChatRunHandler().claim_run(chat_run.id)
+    outcome = ChatRunOutcome(ChatRunStatus.COMPLETED, result=AgentReplyResult(text=""))
 
-    assert callbacks == []
+    with (
+        patch.object(AgentChatRunType, "persist_outcome", side_effect=Exception),
+        capture_events() as events,
+    ):
+        _finish(AgentChatRunType(), claimed, outcome)
+
+    events.member.assert_called_once()
+    properties = events.member.call_args.args[2]
+    assert (properties["status"], properties["error_code"]) == (
+        "failed",
+        ChatRunErrorCode.PERSIST_FAILED,
+    )
 
 
 @pytest.mark.django_db
-@override_settings(POSTHOG_ENABLED=False)
-def test_no_skip_is_scheduled_without_posthog(
-    data_fixture, django_capture_on_commit_callbacks
-):
-    trigger = data_fixture.create_agent_trigger()
+@pytest.mark.parametrize("hook", ["on_run_lost", "on_run_not_started"])
+def test_a_lost_or_not_started_run_sends_its_end(chat_run, capture_events, hook):
+    chat_run.status = ChatRunStatus.FAILED
+    chat_run.error_code = ChatRunErrorCode.NOT_STARTED
+    args = [[]] if hook == "on_run_lost" else []
 
-    with django_capture_on_commit_callbacks() as callbacks:
-        report_trigger_skip(
-            trigger, AgentTrigger.SkipReason.RATE_LIMITED, datetime.now(UTC)
-        )
+    with capture_events() as events:
+        getattr(AgentChatRunType(), hook)(chat_run, *args)
 
-    assert callbacks == []
+    properties = events.member.call_args.args[2]
+    assert (properties["status"], properties["error_code"]) == (
+        "failed",
+        ChatRunErrorCode.NOT_STARTED,
+    )
 
 
 @pytest.mark.django_db
-@override_settings(POSTHOG_ENABLED=True)
-def test_a_burst_of_skips_sends_one_event_per_episode(
-    data_fixture, django_capture_on_commit_callbacks
-):
+def test_a_burst_of_skips_sends_one_event_per_episode(data_fixture, capture_events):
     trigger = data_fixture.create_agent_trigger()
     start = datetime(2026, 11, 27, 23, tzinfo=UTC)
     skips = [
@@ -273,19 +329,14 @@ def test_a_burst_of_skips_sends_one_event_per_episode(
         (AgentTrigger.SkipReason.QUEUE_FULL, start + timedelta(minutes=150)),
     ]
 
-    with (
-        patch(
-            "baserow.contrib.agent.analytics.capture_event_without_person"
-        ) as capture,
-        django_capture_on_commit_callbacks(execute=True),
-    ):
+    with capture_events() as events:
         for reason, at in skips:
             AgentTriggerDispatcher()._record_skip(trigger, reason, at)
 
-    assert {call.args[0] for call in capture.call_args_list} == {
+    assert [c.args[0] for c in events.without_person.call_args_list] == [
         f"agent_{trigger.agent_id}"
-    }
-    assert [call.args[2] for call in capture.call_args_list] == [
+    ] * 4
+    assert [c.args[2] for c in events.without_person.call_args_list] == [
         {
             "agent_id": trigger.agent_id,
             "workspace_id": trigger.agent.workspace_id,
@@ -298,145 +349,34 @@ def test_a_burst_of_skips_sends_one_event_per_episode(
 
 
 @pytest.mark.django_db
-def test_approval_decisions_label_their_tools_for_posthog(data_fixture):
-    action = data_fixture.create_agent_action(name="Email the boss")
-    params = {
-        "agent_id": action.agent_id,
-        "conversation_id": 1,
-        "reply_id": 2,
-        "approved": ["Email the boss", "create_rows", "create_rows"],
-        "rejected": ["mcp3_delete_issue"],
-        "always_allowed_tools": ["Email the boss"],
-        "waited_seconds": 12.5,
-    }
-
-    assert DecideAgentToolApprovalsActionType.get_analytics_properties(params) == {
-        "agent_id": action.agent_id,
-        "approved": ["action:smtp_email", "create_rows", "create_rows"],
-        "rejected": ["mcp"],
-        "always_allowed_tools": ["action:smtp_email"],
-        "waited_seconds": 12.5,
-    }
-
-
-@pytest.mark.django_db
-@override_settings(POSTHOG_ENABLED=True)
-def test_a_run_whose_outcome_cannot_be_saved_still_sends_its_failure(
-    chat_run, django_capture_on_commit_callbacks
-):
-    claimed = ChatRunHandler().claim_run(chat_run.id)
-    outcome = ChatRunOutcome(ChatRunStatus.COMPLETED, result=AgentReplyResult(text=""))
-
-    with (
-        patch.object(AgentChatRunType, "persist_outcome", side_effect=Exception),
-        patch("baserow.contrib.agent.analytics.capture_user_event") as capture,
-        django_capture_on_commit_callbacks(execute=True),
-    ):
-        _finish(AgentChatRunType(), claimed, outcome)
-
-    capture.assert_called_once()
-    properties = capture.call_args.args[2]
-    assert (properties["status"], properties["error_code"]) == (
-        "failed",
-        ChatRunErrorCode.PERSIST_FAILED,
-    )
-
-
-@pytest.mark.django_db
-@override_settings(POSTHOG_ENABLED=True)
-def test_a_resumed_reply_is_sent_to_the_member_who_asked_not_the_approver(
+@override_settings(POSTHOG_ENABLED=False)
+def test_nothing_is_scheduled_without_posthog(
     chat_run, data_fixture, django_capture_on_commit_callbacks
 ):
-    asker = AgentMessage.objects.get(id=chat_run.context["reply_id"]).sender
-    approver = data_fixture.create_user()
-    ChatRun.objects.filter(id=chat_run.id).update(created_by=approver)
-    chat_run.refresh_from_db()
+    trigger = data_fixture.create_agent_trigger()
 
-    with (
-        patch("baserow.contrib.agent.analytics.capture_user_event") as capture,
-        django_capture_on_commit_callbacks(execute=True),
-    ):
+    with django_capture_on_commit_callbacks() as callbacks:
         report_run_finished(chat_run, chat_run.context["reply_id"])
+        report_trigger_skip(
+            trigger, AgentTrigger.SkipReason.RATE_LIMITED, datetime.now(UTC)
+        )
 
-    assert asker is not None and asker != approver
-    assert capture.call_args.args[0] == asker
+    assert callbacks == []
 
 
 @pytest.mark.django_db
-@override_settings(POSTHOG_ENABLED=True)
-@pytest.mark.parametrize("hook", ["on_run_lost", "on_run_not_started"])
-def test_a_lost_or_not_started_run_sends_its_end(
-    chat_run, hook, django_capture_on_commit_callbacks
-):
-    chat_run.status = ChatRunStatus.FAILED
-    chat_run.error_code = ChatRunErrorCode.NOT_STARTED
-    args = [[]] if hook == "on_run_lost" else []
-
-    with (
-        patch("baserow.contrib.agent.analytics.capture_user_event") as capture,
-        django_capture_on_commit_callbacks(execute=True),
-    ):
-        getattr(AgentChatRunType(), hook)(chat_run, *args)
-
-    properties = capture.call_args.args[2]
-    assert (properties["status"], properties["error_code"]) == (
-        "failed",
-        ChatRunErrorCode.NOT_STARTED,
-    )
-
-
-USAGE = AIUsage(
-    input_tokens=170, output_tokens=10, cache_read_tokens=50, cache_write_tokens=20
+@pytest.mark.parametrize(
+    "provider_type, uses_shared_key, input_tokens, paid_by",
+    [("openai", True, 170, "instance"), ("anthropic", False, 100, "workspace")],
 )
-
-
-def test_a_generation_has_no_content_and_says_who_pays():
-    scope = AIUsageScope(
-        "openai",
-        "gpt-test",
-        True,
-        feature="agent",
-        workspace=Workspace(id=7),
+def test_a_generation_has_no_content_and_prices_cache_tokens_per_provider(
+    provider_type, uses_shared_key, input_tokens, paid_by, django_assert_num_queries
+):
+    scope = agent_scope(
+        provider_type=provider_type,
+        uses_shared_key=uses_shared_key,
         reference_type="agent_message",
         reference_id="42",
-    )
-
-    assert get_ai_generation_properties(scope, USAGE, 1.23456) == {
-        "$ai_provider": "openai",
-        "$ai_model": "gpt-test",
-        "$ai_input_tokens": 170,
-        "$ai_output_tokens": 10,
-        "$ai_cache_read_input_tokens": 50,
-        "$ai_cache_creation_input_tokens": 20,
-        "$ai_latency": 1.235,
-        "$ai_trace_id": "agent_message:42",
-        "feature": "agent",
-        "paid_by": "instance",
-        "workspace_id": 7,
-    }
-
-
-def test_anthropic_cache_tokens_are_counted_apart_from_the_input():
-    properties = get_ai_generation_properties(
-        AIUsageScope("anthropic", "claude-test", False, workspace=Workspace(id=7)),
-        USAGE,
-        None,
-    )
-
-    assert (properties["$ai_input_tokens"], properties["paid_by"]) == (
-        100,
-        "workspace",
-    )
-    assert "$ai_latency" not in properties
-    assert "$ai_trace_id" not in properties
-
-
-@pytest.mark.django_db
-def test_an_agent_request_is_captured_without_a_person_or_a_query(
-    django_assert_num_queries,
-):
-    scope = AIUsageScope(
-        "openai", "gpt-test", True, feature="agent", workspace=Workspace(id=7)
     )
 
     with (
@@ -445,31 +385,28 @@ def test_an_agent_request_is_captured_without_a_person_or_a_query(
         ) as capture,
         django_assert_num_queries(0),
     ):
-        capture_ai_generation(None, scope=scope, usage=USAGE, latency=0.5)
-
-    distinct_id, event, properties = capture.call_args.args
-    assert (distinct_id, event, properties["$ai_latency"]) == (
-        "workspace_7",
-        "$ai_generation",
-        0.5,
-    )
-
-
-def test_a_request_of_another_feature_is_not_captured():
-    scope = AIUsageScope(
-        "openai", "gpt-test", True, feature="ai_field", workspace=Workspace(id=7)
-    )
-
-    with patch(
-        "baserow.contrib.agent.analytics.capture_event_without_person"
-    ) as capture:
         capture_ai_generation(None, scope=scope, usage=USAGE)
 
-    capture.assert_not_called()
+    assert capture.call_args.args == (
+        "workspace_7",
+        "$ai_generation",
+        {
+            "$ai_provider": provider_type,
+            "$ai_model": "gpt-test",
+            "$ai_input_tokens": input_tokens,
+            "$ai_output_tokens": 10,
+            "$ai_cache_read_input_tokens": 50,
+            "$ai_cache_creation_input_tokens": 20,
+            "$ai_trace_id": "agent_message:42",
+            "feature": "agent",
+            "paid_by": paid_by,
+            "workspace_id": 7,
+        },
+    )
 
 
 @pytest.mark.parametrize("enabled", [True, False])
-def test_the_capture_is_only_connected_with_posthog(enabled):
+def test_the_generation_capture_is_only_connected_with_posthog(enabled):
     with override_settings(POSTHOG_ENABLED=enabled):
         connect_ai_generation_capture()
 
@@ -480,16 +417,12 @@ def test_the_capture_is_only_connected_with_posthog(enabled):
 
 
 @pytest.mark.django_db
-def test_a_request_through_the_model_is_captured_as_a_generation():
+@pytest.mark.parametrize("feature, captured", [("agent", 1), ("ai_field", 0)])
+def test_only_agent_requests_are_captured_as_generations(feature, captured):
     def respond(messages, info):
         return ModelResponse(parts=[TextPart(content="Hello")])
 
-    model = UsageReportingModel(
-        FunctionModel(respond),
-        AIUsageScope(
-            "openai", "gpt-test", True, feature="agent", workspace=Workspace(id=7)
-        ),
-    )
+    model = UsageReportingModel(FunctionModel(respond), agent_scope(feature))
 
     async def run():
         async with model:
@@ -498,14 +431,15 @@ def test_a_request_through_the_model_is_captured_as_a_generation():
     with override_settings(POSTHOG_ENABLED=True):
         connect_ai_generation_capture()
     try:
-        with patch(
-            "baserow.contrib.agent.analytics.capture_event_without_person"
-        ) as capture:
+        with (
+            patch(
+                "baserow.contrib.agent.analytics.capture_event_without_person"
+            ) as capture,
+        ):
             async_to_sync(run)()
     finally:
         ai_request_completed.disconnect(dispatch_uid=AI_GENERATION_RECEIVER_UID)
 
-    capture.assert_called_once()
-    distinct_id, event, properties = capture.call_args.args
-    assert (distinct_id, event) == ("workspace_7", "$ai_generation")
-    assert isinstance(properties["$ai_latency"], float)
+    assert [c.args[:2] for c in capture.call_args_list] == [
+        ("workspace_7", "$ai_generation")
+    ] * captured
