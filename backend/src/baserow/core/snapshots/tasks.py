@@ -3,12 +3,13 @@ from datetime import timedelta
 from django.db import transaction
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.core.models import Application
 
 
 @app.task(
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
 )
 def delete_application_snapshot(self, application_id: int):
     """
@@ -30,7 +31,7 @@ def delete_application_snapshot(self, application_id: int):
 
 @app.task(
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
 )
 def delete_expired_snapshots(self):
     """

@@ -9,6 +9,7 @@ from celery_singleton import DuplicateTaskError, Singleton
 from loguru import logger
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.contrib.database.views.exceptions import ViewDoesNotExist
 from baserow.contrib.database.views.handler import (
     ViewIndexingHandler,
@@ -24,7 +25,7 @@ def get_auto_index_cache_key(view_id):
 
 @app.task(
     base=Singleton,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     lock_expiry=settings.AUTO_INDEX_LOCK_EXPIRY,
     raise_on_duplicate=True,
 )
@@ -62,7 +63,7 @@ def _set_pending_view_index_update(view_id: int):
     )
 
 
-@app.task(queue="export")
+@app.task(queue=MAINTENANCE_QUEUE)
 def _check_for_pending_view_index_updates(view_id):
     """
     Checks if there are any pending view index updates and schedules them.
@@ -111,7 +112,7 @@ def schedule_view_index_update(view_id: int):
     transaction.on_commit(lambda: _schedule_view_index_update(view_id))
 
 
-@app.task(queue="export")
+@app.task(queue=MAINTENANCE_QUEUE)
 def periodic_check_for_views_with_time_sensitive_filters():
     """
     Periodically checks for views that have time-sensitive filters. If a view has a

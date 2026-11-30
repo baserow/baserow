@@ -127,7 +127,7 @@ class CeleryQueueSizeExceededView(APIView):
         if len(queues) == 0:
             return Response("no queue provided", status=HTTP_400_BAD_REQUEST)
 
-        allowed_queues = ["celery", "export", "chat_run"]
+        allowed_queues = ["celery", "realtime", "export", "maintenance", "chat_run"]
 
         for queue in queues:
             if queue not in allowed_queues:

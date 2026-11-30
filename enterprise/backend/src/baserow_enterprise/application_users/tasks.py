@@ -1,9 +1,10 @@
 from datetime import timedelta
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def check_application_user_limits(self):
     """
     Notifies the admins of every workspace that approaches or exceeds its application

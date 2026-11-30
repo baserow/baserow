@@ -5,6 +5,7 @@ from django.conf import settings
 from celery_singleton import Singleton
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.core.user_templates.handler import UserTemplateHandler
 
 DELETE_ORPHANED_USER_TEMPLATE_WORKSPACES_TIME_LIMIT = (
@@ -16,7 +17,7 @@ DELETE_ORPHANED_USER_TEMPLATE_WORKSPACES_TIME_LIMIT = (
     base=Singleton,
     raise_on_duplicate=False,
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     soft_time_limit=DELETE_ORPHANED_USER_TEMPLATE_WORKSPACES_TIME_LIMIT,
     time_limit=DELETE_ORPHANED_USER_TEMPLATE_WORKSPACES_TIME_LIMIT + 30,
     lock_expiry=DELETE_ORPHANED_USER_TEMPLATE_WORKSPACES_TIME_LIMIT + 30,
@@ -37,7 +38,7 @@ def delete_orphaned_user_template_workspaces(self):
 @app.task(
     base=Singleton,
     raise_on_duplicate=False,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     soft_time_limit=DELETE_ORPHANED_USER_TEMPLATE_WORKSPACES_TIME_LIMIT,
     time_limit=DELETE_ORPHANED_USER_TEMPLATE_WORKSPACES_TIME_LIMIT + 30,
     lock_expiry=DELETE_ORPHANED_USER_TEMPLATE_WORKSPACES_TIME_LIMIT + 30,

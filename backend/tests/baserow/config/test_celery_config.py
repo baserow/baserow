@@ -1,6 +1,8 @@
 import queue
+import re
 import threading
 import time
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -223,6 +225,67 @@ def test_threads_pool_runs_worker_process_init_handlers():
 
     assert len(received) == 1
     pool.executor.shutdown()
+
+
+ENTRYPOINT = Path(__file__).parents[3] / "docker" / "docker-entrypoint.sh"
+
+
+def _task_queue(task_name: str) -> str:
+    task = app.tasks[task_name]
+    queue = getattr(task, "queue", None)
+    options = {"queue": queue} if queue else {}
+    return app.amqp.router.route(options, task_name)["queue"].name
+
+
+def test_default_workers_consume_every_task_queue():
+    # The minimal combined worker listens to the same queues as these two.
+    worker_lines = [
+        line
+        for line in ENTRYPOINT.read_text().splitlines()
+        if "start_celery_worker -Q" in line and "celery,export" not in line
+    ]
+    consumed = {
+        queue
+        for line in worker_lines
+        for queue in re.search(r"-Q (\S+)", line).group(1).split(",")
+    }
+    app.loader.import_default_modules()
+    task_queues = {
+        name: _task_queue(name) for name in app.tasks if not name.startswith("celery.")
+    }
+
+    unconsumed = {name: q for name, q in task_queues.items() if q not in consumed}
+    assert unconsumed == {}
+
+
+def test_combined_worker_consumes_the_same_queues_as_the_default_workers():
+    lists = re.findall(r"start_celery_worker -Q (\S+)", ENTRYPOINT.read_text())
+    combined = [set(q.split(",")) for q in lists if "celery,realtime,export" in q]
+    split = set().union(
+        *(set(q.split(",")) for q in lists if "celery,realtime,export" not in q)
+    )
+
+    assert combined == [split]
+
+
+@pytest.mark.parametrize(
+    "task_name,queue",
+    [
+        ("baserow.ws.tasks.broadcast_to_users", "realtime"),
+        (
+            "baserow.core.notifications.tasks.send_queued_notifications_to_users",
+            "realtime",
+        ),
+        ("baserow.core.user.tasks.flush_expired_tokens", "maintenance"),
+        ("baserow.core.jobs.tasks.clean_up_jobs", "maintenance"),
+        ("baserow.core.trash.tasks.permanently_delete_marked_trash", "maintenance"),
+        ("baserow.core.jobs.tasks.run_async_job", "export"),
+        ("baserow.contrib.database.webhooks.tasks.call_webhook", "export"),
+        ("baserow.contrib.database.table.tasks.update_table_usage", "celery"),
+    ],
+)
+def test_task_queues(task_name, queue):
+    assert _task_queue(task_name) == queue
 
 
 @pytest.fixture

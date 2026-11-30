@@ -6,6 +6,7 @@ from django.db import transaction
 from celery_singleton import Singleton
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 
 PERIODIC_DATA_SYNC_DISPATCH_TIME_LIMIT = 60 * 5
 
@@ -13,7 +14,7 @@ PERIODIC_DATA_SYNC_DISPATCH_TIME_LIMIT = 60 * 5
 @app.task(
     base=Singleton,
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     raise_on_duplicate=False,
     soft_time_limit=PERIODIC_DATA_SYNC_DISPATCH_TIME_LIMIT,
     time_limit=PERIODIC_DATA_SYNC_DISPATCH_TIME_LIMIT,

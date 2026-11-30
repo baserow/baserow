@@ -378,10 +378,10 @@ case "$1" in
       if [[ -n "${BASEROW_RUN_MINIMAL}" && $BASEROW_AMOUNT_OF_WORKERS == "1" ]]; then
         export OTEL_SERVICE_NAME="celery-worker-combined"
         echo "Starting combined celery and export worker..."
-        start_celery_worker -Q celery,export,automation_workflow,chat_run -n default-worker@%h "${@:2}"
+        start_celery_worker -Q celery,realtime,export,maintenance,automation_workflow,chat_run -n default-worker@%h "${@:2}"
       else
         export OTEL_SERVICE_NAME="celery-worker"
-        start_celery_worker -Q celery,automation_workflow -n default-worker@%h "${@:2}"
+        start_celery_worker -Q celery,realtime,automation_workflow -n default-worker@%h "${@:2}"
       fi
     ;;
     celery-worker-healthcheck)
@@ -395,7 +395,7 @@ case "$1" in
         while true; do sleep 2073600; done
       else
         export OTEL_SERVICE_NAME="celery-exportworker"
-        start_celery_worker -Q export,chat_run --disable-prefetch -n export-worker@%h "${@:2}"
+        start_celery_worker -Q export,maintenance,chat_run --disable-prefetch -n export-worker@%h "${@:2}"
       fi
     ;;
     celery-exportworker-healthcheck)

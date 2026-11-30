@@ -3,6 +3,7 @@ from datetime import timedelta
 from celery_singleton import Singleton
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow_enterprise.data_scanner.constants import STALE_SCAN_THRESHOLD_HOURS
 
 SCAN_TIME_LIMIT = STALE_SCAN_THRESHOLD_HOURS * 3600  # 2 hours in seconds
@@ -33,7 +34,7 @@ def run_data_scan(self, scan_id: int) -> None:
 
 @app.task(
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     base=Singleton,
     raise_on_duplicate=False,
     lock_expiry=CHECK_TIME_LIMIT,

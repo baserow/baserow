@@ -6,6 +6,7 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import REALTIME_QUEUE
 from baserow.config.db_routers import set_db_alias
 from baserow.contrib.database.api.rows.serializers import (
     RowSerializer,
@@ -26,7 +27,7 @@ def _get_table(table_id: int) -> Optional[Table]:
         return None
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_dependant_rows_updated(
     self,
     table_id: int,

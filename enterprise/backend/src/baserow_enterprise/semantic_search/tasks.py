@@ -3,9 +3,10 @@ from django.conf import settings
 from celery_singleton import Singleton
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 
 # The lock is taken when the task is queued, so it must also last while the task
-# waits in the export queue, which can be busy for a long time. Otherwise a second
+# waits in its queue, which can be busy for a long time. Otherwise a second
 # task can index the same table at the same time.
 LOCK_EXPIRY_SECONDS = 60 * 60
 
@@ -16,7 +17,7 @@ def _get_time_limit() -> int:
 
 
 @app.task(
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     base=Singleton,
     unique_on="table_id",
     raise_on_duplicate=True,

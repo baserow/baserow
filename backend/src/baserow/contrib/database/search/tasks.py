@@ -9,6 +9,7 @@ from celery_singleton import Singleton
 from loguru import logger
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.contrib.database.table.exceptions import TableDoesNotExist
 
 PERIODIC_CHECK_MINUTES = 15
@@ -20,7 +21,7 @@ PERIODIC_CHECK_TIME_LIMIT = 60 * PERIODIC_CHECK_MINUTES  # 15 minutes.
 # those. Retry a few times since this task is idempotent.
 @app.task(
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     autoretry_for=(OperationalError, InterfaceError),
     retry_backoff=True,
     retry_backoff_max=30,
@@ -98,7 +99,7 @@ def schedule_update_search_data(
             )
 
 
-@app.task(queue="export")
+@app.task(queue=MAINTENANCE_QUEUE)
 def schedule_search_data_updater_task(search_data_updater_type: str, table_id: int):
     """
     Schedules the update task of one search data updater, without starting the update
@@ -114,7 +115,7 @@ def schedule_search_data_updater_task(search_data_updater_type: str, table_id: i
 
 
 @app.task(
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     base=Singleton,
     unique_on="table_id",
     raise_on_duplicate=True,
@@ -144,7 +145,7 @@ def update_search_data(table_id: int):
 
 
 @app.task(
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     base=Singleton,
     raise_on_duplicate=False,
     soft_time_limit=PERIODIC_CHECK_TIME_LIMIT,

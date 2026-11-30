@@ -127,7 +127,7 @@ services:
   celery:
     image: baserow_backend:dev
     user: "${UID}:${GID}"
-    command: "watch-py celery-worker -Q celery,export,automation_workflow,chat_run -P custom -c 25 -B --scheduler redbeat.RedBeatScheduler"
+    command: "watch-py celery-worker -Q celery,realtime,export,maintenance,automation_workflow,chat_run -P custom -c 25 -B --scheduler redbeat.RedBeatScheduler"
     environment:
       - CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
