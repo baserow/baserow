@@ -212,11 +212,9 @@
         class="margin-bottom-2"
         required
       >
-        <DashboardFormulaInput
-          allow-node-selection="value"
+        <WidgetOptionsInput
           :placeholder="$t('textFilterWidget.filterValuesPlaceholder')"
           :model-value="widget.options || {}"
-          :data-providers-allowed="['table_context']"
           @input="updateSetting('options', $event)"
         />
       </FormGroup>
@@ -345,7 +343,7 @@
 import isEqual from 'lodash/isEqual'
 import { useWidgetOptions } from '@baserow/modules/dashboard/composables/useWidgetOptions'
 import ItemCard from '@baserow/modules/core/components/ItemCard'
-import DashboardFormulaInput from '@baserow/modules/dashboard/components/DashboardFormulaInput'
+import WidgetOptionsInput from '@baserow/modules/dashboard/components/widget/WidgetOptionsInput'
 import ConfigureFilterTargetModal from '@baserow/modules/dashboard/components/widget/ConfigureFilterTargetModal'
 import CreateWidgetModal from '@baserow/modules/dashboard/components/CreateWidgetModal'
 import WidgetFilterConfigurationModal from '@baserow/modules/dashboard/components/widget/WidgetFilterConfigurationModal'

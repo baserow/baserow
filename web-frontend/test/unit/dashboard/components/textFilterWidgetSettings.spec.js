@@ -54,33 +54,65 @@ describe('TextFilterWidgetSettings', () => {
     dispatch.mockRestore()
   })
   test.each([false, true])(
-    'resets defaults together with changed options (multiple: %s)',
+    'resets defaults together with changed option paths (multiple: %s)',
     async (multiple) => {
       const widget = {
         id: 2,
         type: 'text_filter',
         mode: 'dropdown',
         multiple,
-        options: { formula: 'France, Belgium', mode: 'raw' },
+        options: { formula: 'table_context.1.field_10', mode: 'raw' },
         default_value: multiple ? ['France', 'Belgium'] : 'France',
       }
+      testApp.store.commit('dashboardApplication/SET_DATA_SOURCES', [
+        {
+          id: 1,
+          table_id: 1,
+          context_data_schema: {
+            type: 'object',
+            title: 'Countries',
+            properties: {
+              field_10: {
+                type: 'array',
+                title: 'Country',
+                items: {
+                  type: 'object',
+                  properties: { value: { type: 'string' } },
+                },
+              },
+              field_11: {
+                type: 'array',
+                title: 'Destination',
+                items: {
+                  type: 'object',
+                  properties: { value: { type: 'string' } },
+                },
+              },
+            },
+          },
+          context_data: {
+            field_10: [{ value: 'France' }, { value: 'Belgium' }],
+          },
+        },
+      ])
       const dispatch = vi.spyOn(testApp.store, 'dispatch').mockResolvedValue()
       const wrapper = await testApp.mount(TextFilterWidgetSettings, {
         props: { dashboard: { id: 1 }, widget },
       })
-      const input = wrapper.get('.formula-input-field__raw-input input')
+      const selector = wrapper.get('.formula-input-field__raw-input')
+      expect(selector.text()).toContain('Countries / Country')
       dispatch.mockClear()
-      await input.setValue('France, Belgium')
+      await selector.get('.dropdown__selected').trigger('click')
+      const destination = selector
+        .findAll('.select__item-link')
+        .find((item) => item.text().includes('Destination'))
+      await destination.trigger('click')
       await flushPromises()
-      expect(dispatch).not.toHaveBeenCalled()
-      await input.setValue('Germany, Spain')
-      await flushPromises()
-      expect(dispatch).toHaveBeenCalledOnce()
       expect(dispatch).toHaveBeenCalledWith(
         'dashboardApplication/updateWidget',
         expect.objectContaining({
           values: expect.objectContaining({
-            options: { formula: 'Germany, Spain', mode: 'raw' },
+            options: { formula: 'table_context.1.field_11', mode: 'raw' },
             default_value: multiple ? [] : '',
           }),
           originalValues: expect.objectContaining({
@@ -89,9 +121,38 @@ describe('TextFilterWidgetSettings', () => {
           }),
         })
       )
-      dispatch.mockRestore()
     }
   )
+  test('switches a raw field reference to a get formula without making it a literal', async () => {
+    const widget = {
+      id: 2,
+      type: 'text_filter',
+      mode: 'dropdown',
+      options: { formula: 'table_context.1.field_10', mode: 'raw' },
+      default_value: '',
+    }
+    const dispatch = vi.spyOn(testApp.store, 'dispatch').mockResolvedValue()
+    const wrapper = await testApp.mount(TextFilterWidgetSettings, {
+      props: { dashboard: { id: 1 }, widget },
+    })
+    dispatch.mockClear()
+    await wrapper.get('.formula-input-field__mode-toggle').trigger('click')
+    await flushPromises()
+    expect(dispatch).toHaveBeenCalledWith(
+      'dashboardApplication/updateWidget',
+      expect.objectContaining({
+        values: expect.objectContaining({
+          options: {
+            formula: "get('table_context.1.field_10')",
+            mode: 'simple',
+          },
+        }),
+      })
+    )
+    expect(
+      wrapper.findComponent({ name: 'FormulaInputExplorerContext' }).exists()
+    ).toBe(true)
+  })
   test('selects and clears a default from source context', async () => {
     const widget = {
       id: 2,

@@ -1182,11 +1182,18 @@ def context_options(data_fixture, filter_dashboard):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("raw", [False, True])
 def test_public_options_formula_and_referenced_context(
-    api_client, filter_dashboard, context_options, data_fixture
+    api_client, filter_dashboard, context_options, data_fixture, raw
 ):
     """Public dropdowns receive their saved formula and the permitted option context."""
     _, _, dashboard, source, widget, _ = filter_dashboard
+    if raw:
+        widget.options = BaserowFormulaObject.create(
+            f"table_context.{source.service.specific.table_id}.field_{context_options.id}",
+            mode="raw",
+        )
+        widget.save()
     extra = data_fixture.create_single_select_field(table=source.service.specific.table)
     data_fixture.create_select_option(field=extra, value="Not referenced", color="blue")
     response = api_client.get(
@@ -2013,3 +2020,88 @@ def test_table_options_survive_original_widget_deletion(
         widget.options["formula"]
         == f"get('table_context.{table.id}.{context_options.db_column}.*.value')"
     )
+
+
+@pytest.mark.django_db
+def test_raw_option_paths_validate_and_remap(
+    api_client, filter_dashboard, context_options
+):
+    """Raw paths respect dashboard scope and use provider remapping on import."""
+    from baserow.contrib.dashboard.widgets.widget_types import TextFilterWidgetType
+
+    _, token, _, source, widget, _ = filter_dashboard
+    table_id = source.service.specific.table_id
+    options = BaserowFormulaObject.create(
+        f"table_context.{table_id}.field_{context_options.id}", mode="raw"
+    )
+    url = reverse("api:dashboard:widgets:item", kwargs={"widget_id": widget.id})
+    headers = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+    response = api_client.patch(url, {"options": options}, format="json", **headers)
+    assert response.status_code == 200
+    widget.refresh_from_db()
+    assert widget.options == options
+    assert widget.get_type().extract_properties(widget) == {
+        f"table_{table_id}": [f"field_{context_options.id}"]
+    }
+    for invalid in [
+        "table_context.invalid.field_1",
+        f"table_context.{table_id}.field_1.*.value",
+        "table_context.999999.field_1",
+    ]:
+        assert (
+            api_client.patch(
+                url,
+                {"options": BaserowFormulaObject.create(invalid, mode="raw")},
+                format="json",
+                **headers,
+            ).status_code
+            == 400
+        )
+    TextFilterWidgetType().after_import(
+        widget,
+        {
+            "database_tables": {table_id: 12345},
+            "database_fields": {context_options.id: 67890},
+        },
+    )
+    assert widget.options == BaserowFormulaObject.create(
+        "table_context.12345.field_67890", mode="raw"
+    )
+
+
+@pytest.mark.django_db
+def test_raw_options_survive_dashboard_duplication_and_remap_on_import(
+    data_fixture, filter_dashboard, context_options
+):
+    """Duplication retains external references; import remaps copied table fields."""
+    from baserow.core.handler import CoreHandler
+
+    user, _, dashboard, source, widget, _ = filter_dashboard
+    original_table = source.service.specific.table
+    widget.options = BaserowFormulaObject.create(
+        f"table_context.{original_table.id}.{context_options.db_column}", mode="raw"
+    )
+    widget.save()
+    duplicate = CoreHandler().duplicate_application(user, dashboard)
+    assert TextFilterWidget.objects.get(dashboard=duplicate).options == widget.options
+
+    table = data_fixture.create_database_table(database=original_table.database)
+    field = data_fixture.create_single_select_field(table=table)
+    config = ImportExportConfig(include_permission_data=True)
+    app_type = DashboardApplicationType()
+    copied = app_type.import_serialized(
+        dashboard.workspace,
+        app_type.export_serialized(dashboard, config),
+        config,
+        {
+            "database_tables": {original_table.id: table.id},
+            "database_fields": {context_options.id: field.id},
+        },
+    )
+    copied_widget = TextFilterWidget.objects.get(dashboard=copied)
+    assert copied_widget.options == BaserowFormulaObject.create(
+        f"table_context.{table.id}.{field.db_column}", mode="raw"
+    )
+    assert copied_widget.get_type().extract_properties(copied_widget) == {
+        f"table_{table.id}": [field.db_column]
+    }

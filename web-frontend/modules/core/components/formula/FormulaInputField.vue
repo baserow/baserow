@@ -314,6 +314,11 @@ export default {
       required: false,
       default: () => BASEROW_FORMULA_MODES,
     },
+    /** Convert a custom raw input value when switching to formula mode. */
+    rawValueToFormula: {
+      type: Function,
+      default: toFormulaStringLiteral,
+    },
     allowRawValues: {
       type: Boolean,
       required: false,
@@ -367,6 +372,7 @@ export default {
       isHandlingModeChange: false,
       intersectionObserver: null,
       isEditorInitialized: false,
+      isMounted: false,
     }
   },
   computed: {
@@ -605,8 +611,8 @@ export default {
 
     activeMode(newMode, oldMode) {
       // In Vue 3, watchers can fire during the initial render cycle before
-      // mounted() completes. Skip if editor hasn't been initialized yet.
-      if (!this.isEditorInitialized) {
+      // mounted() completes, which creates the editor for the current mode.
+      if (!this.isMounted) {
         return
       }
       // Skip automatic recreation if we're handling it manually in handleModeChange
@@ -620,6 +626,8 @@ export default {
         this.isFormulaInvalid = false
         this.formulaErrorContext = { scope: null, title: '', message: '' }
       } else {
+        // Raw mode has no editor. A parent reusing this input for a value
+        // that is not raw, like another widget's settings, needs a new one.
         this.recreateEditor()
       }
     },
@@ -660,6 +668,7 @@ export default {
     if (!this.isRawMode) {
       this.createEditor()
     }
+    this.isMounted = true
     // Reflect the validity of the initially-displayed formula so an
     // already-invalid stored value shows its error state without an edit.
     this.validateFormula(this.value)
@@ -813,11 +822,11 @@ export default {
     changeRawMode() {
       const newMode = this.isRawMode ? 'simple' : 'raw'
       // Raw text is not formula syntax, so it carries over as a string
-      // literal (`Price` -> `'Price'`); passed through verbatim it would be
-      // parsed as a function name and rejected. The other direction clears
+      // literal (`Price` -> `'Price'`). Custom raw inputs can instead convert
+      // a reference to a get() formula. The other direction clears
       // the formula, after confirmation when it isn't empty.
       const rawText = this.isRawMode ? ensureString(this.value) : ''
-      const newFormula = rawText ? toFormulaStringLiteral(rawText) : ''
+      const newFormula = rawText ? this.rawValueToFormula(rawText) : ''
 
       this.isHandlingModeChange = true
       this.$emit('update:mode', newMode)
@@ -832,8 +841,10 @@ export default {
       this.isFormulaInvalid = false
       this.formulaErrorContext = { scope: null, title: '', message: '' }
       this.$nextTick(() => {
-        if (newMode !== 'raw' && !this.editor) {
-          this.createEditor(newFormula)
+        if (newMode !== 'raw') {
+          if (!this.editor) this.createEditor(newFormula)
+          this.editor.commands.focus()
+          this.editor.commands.showContext()
         }
         this.isHandlingModeChange = false
       })

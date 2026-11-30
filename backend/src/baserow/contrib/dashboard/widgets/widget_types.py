@@ -7,12 +7,17 @@ from baserow.contrib.dashboard.data_providers import (
 )
 from baserow.contrib.dashboard.data_sources.handler import DashboardDataSourceHandler
 from baserow.contrib.dashboard.data_sources.models import DashboardDataSource
+from baserow.contrib.dashboard.option_paths import (
+    WidgetOptionsSerializerField,
+    get_raw_options_path,
+    import_widget_options,
+)
 from baserow.contrib.dashboard.types import WidgetDict
 from baserow.contrib.dashboard.widgets.models import Widget
 from baserow.contrib.integrations.local_baserow.service_types import (
     LocalBaserowAggregateRowsUserServiceType,
 )
-from baserow.core.formula.serializers import FormulaSerializerField
+from baserow.core.formula import BaserowFormulaException
 from baserow.core.services.registries import service_type_registry
 
 from .mixins import DisplayWidgetTypeMixin, FilterWidgetTypeMixin
@@ -150,7 +155,7 @@ class TextFilterWidgetType(FilterWidgetTypeMixin, WidgetType):
                 "applies to, using the first widget's conditions on that table."
             ),
         ),
-        "options": FormulaSerializerField(
+        "options": WidgetOptionsSerializerField(
             data_provider_type_registry=dashboard_options_data_provider_registry,
         ),
     }
@@ -179,7 +184,7 @@ class TextFilterWidgetType(FilterWidgetTypeMixin, WidgetType):
         """Validate option paths in their dashboard and normalize saved defaults."""
         if "options" in values:
             dashboard_id = instance.dashboard_id if instance else values["dashboard"].id
-            field = FormulaSerializerField(
+            field = WidgetOptionsSerializerField(
                 data_provider_type_registry=dashboard_options_data_provider_registry,
                 validation_context={"dashboard_id": dashboard_id},
             )
@@ -249,19 +254,30 @@ class TextFilterWidgetType(FilterWidgetTypeMixin, WidgetType):
         )
 
     def after_import(self, widget, id_mapping, **kwargs):
-        from baserow.contrib.dashboard.formula_importer import import_formula
-
         updated_models = super().after_import(widget, id_mapping, **kwargs)
         widget.default_value = self.normalize_default_value(
             widget.default_value, widget.mode, widget.multiple
         )
-        widget.options = import_formula(
-            widget.options,
-            id_mapping,
-            data_provider_type_registry=dashboard_options_data_provider_registry,
-        )
+        widget.options = import_widget_options(widget.options, id_mapping)
         updated_models.add(widget)
         return updated_models
+
+    def extract_properties(self, instance, **kwargs):
+        """Include raw provider references when publishing table option metadata."""
+        from baserow.core.utils import merge_dicts_no_duplicates
+
+        properties = super().extract_properties(instance, **kwargs)
+        if instance.mode == TextFilterWidget.Mode.DROPDOWN:
+            if path := get_raw_options_path(instance.options):
+                provider = dashboard_options_data_provider_registry.get(path[0])
+                try:
+                    properties = merge_dicts_no_duplicates(
+                        properties, provider.extract_properties(path[1:], **kwargs)
+                    )
+                except (BaserowFormulaException, ValueError):
+                    # Invalid saved references must not prevent public rendering.
+                    pass
+        return properties
 
     def formula_generator(self, instance):
         """Include option formulas only while the widget uses dropdown choices."""
