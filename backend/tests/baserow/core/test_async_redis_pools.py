@@ -8,6 +8,7 @@ from redis.asyncio import ConnectionPool, Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from baserow.core.redis import (
+    ASYNC_REDIS_MAX_CONNECTIONS,
     ASYNC_REDIS_PROTOCOL,
     AsyncRetryingConnectionPool,
     async_redis_pool_options,
@@ -145,6 +146,13 @@ def test_channel_layer_builds_retrying_pools_and_keeps_host_options():
     host_pool = layer.create_pool(1)
     assert isinstance(host_pool, AsyncRetryingConnectionPool)
     assert host_pool.connection_kwargs["protocol"] == 3
+
+
+def test_async_pools_are_not_capped_at_redis_py_default():
+    layer = RetryingRedisChannelLayer(hosts=[{"address": "redis://redis:6379/0"}])
+
+    assert layer.create_pool(0).max_connections == ASYNC_REDIS_MAX_CONNECTIONS
+    assert ASYNC_REDIS_MAX_CONNECTIONS > ConnectionPool().max_connections
 
 
 def test_channel_layer_leaves_sentinel_hosts_to_channels_redis():
