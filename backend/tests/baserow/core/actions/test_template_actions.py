@@ -90,7 +90,7 @@ def test_can_undo_redo_install_user_template(data_fixture):
 
 
 @pytest.mark.django_db
-@override_settings(APPLICATION_TEMPLATES_DIR=TEST_TEMPLATES_DIR)
+@override_settings(APPLICATION_TEMPLATES_DIR=TEST_TEMPLATES_DIR, POSTHOG_ENABLED=True)
 @patch("baserow.core.posthog.capture_user_event")
 def test_install_template_event_names_the_official_template(
     mock_capture_user_event, data_fixture

@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import DEFAULT_DB_ALIAS, transaction
 from django.db.models import F, Prefetch, QuerySet
+from django.utils import timezone
 
 from rest_framework.exceptions import ValidationError
 
@@ -1123,8 +1124,17 @@ class AgentService:
         agent_conversation_activity.send(
             self, conversation=conversation, user=user, run_id=run_id
         )
+        waited_seconds = None
+        if decided:
+            oldest = min(approval.created_on for approval in decided)
+            waited_seconds = round((timezone.now() - oldest).total_seconds(), 3)
         return AgentToolDecisionsResult(
-            reply, approved_tools, rejected_tools, always_allowed_tools, run_id
+            reply,
+            approved_tools,
+            rejected_tools,
+            always_allowed_tools,
+            run_id,
+            waited_seconds,
         )
 
     def _stop_mcp_tools_asking_first(

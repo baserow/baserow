@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.shortcuts import reverse
+from django.test import override_settings
 
 import pytest
 from oauth2_provider.exceptions import OAuthToolkitError
@@ -127,6 +128,7 @@ def test_disconnect_records_action(client, api_client, data_fixture, done_action
 
 
 @pytest.mark.django_db
+@override_settings(POSTHOG_ENABLED=True)
 def test_disconnect_sends_posthog_event_with_the_app(client, api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     workspace = data_fixture.create_workspace(user=user)

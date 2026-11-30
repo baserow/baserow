@@ -144,7 +144,8 @@ class AgentChatRunType(ChatRunType):
     def ensure_interruption_warning(self, run: ChatRun) -> None:
         """Mark the reply interrupted unless it already ended: it may run twice."""
 
-        conversation = AgentHandler().mark_reply_interrupted(run.context["reply_id"])
+        reply_id = run.context["reply_id"]
+        conversation = AgentHandler().mark_reply_interrupted(reply_id)
         if conversation is not None:
             agent_conversation_activity.send(self, conversation=conversation, user=None)
 

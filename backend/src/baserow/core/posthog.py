@@ -62,6 +62,21 @@ def capture_event(distinct_id: str, event: str, properties: dict):
         exception_capturer(e)
 
 
+def capture_event_without_person(
+    distinct_id: str, event: str, properties: dict
+) -> None:
+    """
+    Capture an event no person did, like a trigger's run, without creating a person
+    profile for its distinct ID.
+
+    :param distinct_id: What the event is about, like `agent_1`.
+    :param event: The event type name.
+    :param properties: The properties of the event.
+    """
+
+    capture_event(distinct_id, event, {**properties, "$process_person_profile": False})
+
+
 def capture_user_event(
     user: AbstractUser,
     event: str,
@@ -113,6 +128,9 @@ def capture_event_action_done(
     session,
     **kwargs,
 ):
+    if not settings.POSTHOG_ENABLED:
+        return
+
     subject_type = (
         subject_type_registry.get_specific_type(user) if user is not None else None
     )

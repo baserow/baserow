@@ -209,6 +209,10 @@ class AgentConfig(AppConfig):
             AllowIfTemplatePermissionManagerType(prev_manager)
         )
 
+        from .analytics import connect_ai_generation_capture
+
+        connect_ai_generation_capture()
+
         import baserow.contrib.agent.action_tools.receivers  # noqa: F401
         import baserow.contrib.agent.receivers  # noqa: F401
         import baserow.contrib.agent.triggers.receivers  # noqa: F401

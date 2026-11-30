@@ -1,5 +1,6 @@
 from unittest.mock import call, patch
 
+from django.test import override_settings
 from django.urls import reverse
 
 import pytest
@@ -142,6 +143,7 @@ def test_a_click_through_the_api_captures_one_event(
 
 
 @pytest.mark.django_db
+@override_settings(POSTHOG_ENABLED=True)
 @patch("baserow.core.posthog.capture_user_event")
 def test_the_audit_log_click_is_not_sent_to_posthog(mock_capture, data_fixture):
     user = data_fixture.create_user()

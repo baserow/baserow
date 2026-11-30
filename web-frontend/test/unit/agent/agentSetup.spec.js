@@ -74,6 +74,7 @@ describe('suggestionSetup', () => {
       ).toEqual({
         name: `agent.setupSuggestion${key}Name`,
         instructions: `agent.setupSuggestion${key}Instructions`,
+        suggestion: `agent.setupSuggestion${key}`,
         start,
         schedule,
         permissions,
