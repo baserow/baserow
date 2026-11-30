@@ -4,7 +4,7 @@ import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
@@ -288,7 +288,8 @@ def test_task_queues(task_name, queue):
 
 
 @pytest.fixture
-def threads_pool():
+def threads_pool(monkeypatch):
+    monkeypatch.setattr("baserow.config.celery._TIME_LIMIT_CHECK_INTERVAL", 0.01)
     pool = ThreadsPool(limit=1)
     yield pool
     pool.on_stop()
@@ -326,6 +327,16 @@ def _ignore_soft_limit_until_hard_limit():
             return "hard"
 
 
+def _ignore_every_limit_for_a_second():
+    started = time.monotonic()
+    while time.monotonic() - started < 1:
+        try:
+            time.sleep(0.01)
+        except (SoftTimeLimitExceeded, TimeLimitExceeded):
+            continue
+    return "done"
+
+
 def _sleep_half_a_second():
     for _ in range(50):
         time.sleep(0.01)
@@ -356,6 +367,79 @@ def test_threads_pool_raises_the_hard_time_limit_when_the_soft_one_is_caught(
     assert results.get(timeout=5) == "hard"
 
 
+@pytest.fixture
+def limits_reached(monkeypatch):
+    monkeypatch.setattr("baserow.config.celery._OVERDUE_AFTER_SECONDS", 0.1)
+    counter, capture_message = Mock(), Mock()
+    monkeypatch.setattr("baserow.config.celery.task_time_limit_counter", counter)
+    monkeypatch.setattr("sentry_sdk.capture_message", capture_message)
+
+    def reached() -> tuple[list[str], int]:
+        limits = [call.args[1]["limit"] for call in counter.add.call_args_list]
+        return limits, capture_message.call_count
+
+    return reached
+
+
+def test_threads_pool_reports_a_task_still_running_after_its_hard_limit(
+    threads_pool, limits_reached
+):
+    results = _apply(
+        threads_pool,
+        _ignore_every_limit_for_a_second,
+        soft_timeout=0.1,
+        timeout=0.2,
+    )
+
+    assert results.get(timeout=5) == "done"
+    assert limits_reached() == (["soft", "hard", "overdue"], 1)
+
+
+def test_threads_pool_reports_no_task_that_stops_at_its_hard_limit(
+    threads_pool, limits_reached
+):
+    results = _apply(
+        threads_pool,
+        _ignore_soft_limit_until_hard_limit,
+        soft_timeout=0.1,
+        timeout=0.2,
+    )
+
+    assert results.get(timeout=5) == "hard"
+    time.sleep(0.3)
+    assert limits_reached() == (["soft", "hard"], 0)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_threads_pool_cancels_the_query_running_at_the_hard_limit(
+    threads_pool, monkeypatch
+):
+    monkeypatch.setattr(_TaskRun, "interrupt", lambda run, exception_type: None)
+
+    def run_long_query():
+        started = time.monotonic()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_sleep(30)")
+        except Exception:
+            return time.monotonic() - started
+        finally:
+            connection.close()
+
+    results = _apply(threads_pool, run_long_query, soft_timeout=0.1, timeout=0.2)
+
+    assert results.get(timeout=10) < 5
+
+
+def test_threads_pool_time_limits_start_no_thread_per_task(threads_pool):
+    without_limits = _apply(threads_pool, threading.active_count)
+    with_limits = _apply(
+        threads_pool, threading.active_count, soft_timeout=10, timeout=20
+    )
+
+    assert without_limits.get(timeout=5) == with_limits.get(timeout=5)
+
+
 def test_threads_pool_time_limits_of_a_finished_task_spare_the_next_one(
     threads_pool,
 ):
@@ -376,7 +460,7 @@ def _wait_in_a_thread_for_the_run_to_end(act_on_run) -> str:
     runs, ended, outcome = queue.Queue(), threading.Event(), queue.Queue()
 
     def task_thread():
-        runs.put(_TaskRun())
+        runs.put(_TaskRun("test_task"))
         try:
             ended.wait()
             time.sleep(0.05)
