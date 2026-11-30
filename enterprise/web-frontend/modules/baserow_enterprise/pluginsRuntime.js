@@ -20,6 +20,14 @@ export class EnterpriseRuntimePlugin extends BaserowPlugin {
     return 100
   }
 
+  hasBuilderAuthorCode({ builder }) {
+    return Boolean(
+      builder.custom_code?.js ||
+      builder.has_head_html ||
+      builder.scripts?.some((s) => s.type === 'javascript' && s.url)
+    )
+  }
+
   /**
    * Adds the custom CSS/JS defined for this builder.
    */
@@ -34,6 +42,8 @@ export class EnterpriseRuntimePlugin extends BaserowPlugin {
         : `${this.app.$config.public.publicBackendUrl}/api/custom_code/${builder.id}`
     const css = `${customCodeBase}/css/${mode === 'preview' ? '' : 'public/'}`
     const js = `${customCodeBase}/js/${mode === 'preview' ? '' : 'public/'}`
+
+    const runJS = !this.app.$isAuthorCodeRestricted()
 
     const script = []
     const link = []
@@ -50,7 +60,7 @@ export class EnterpriseRuntimePlugin extends BaserowPlugin {
             ? 'anonymous'
             : null
 
-      if (s.type === 'javascript') {
+      if (s.type === 'javascript' && runJS) {
         script.push({
           src: s.url,
           crossorigin,
@@ -78,7 +88,7 @@ export class EnterpriseRuntimePlugin extends BaserowPlugin {
         tagPosition: 'bodyClose',
       })
     }
-    if (builder.custom_code.js) {
+    if (builder.custom_code.js && runJS) {
       script.push({
         src: js,
         crossorigin: mode === 'preview' ? 'use-credentials' : null,
