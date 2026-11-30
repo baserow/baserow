@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Type
 from django.contrib.auth import get_user_model
 from django.http import HttpRequest
 
+from baserow.api.exceptions import RequestBodyValidationException
 from baserow.contrib.builder.data_providers.registries import (
     builder_data_provider_type_registry,
 )
@@ -117,8 +118,25 @@ class BuilderDispatchContext(DispatchContext):
             DynamicMetadataSerializer,
         )
 
+        data = getattr(self.request, "data", {})
+
+        # A JSON body can be any JSON value (`null`, a list, a string, a number),
+        # not only an object.
+        if not isinstance(data, dict):
+            raise RequestBodyValidationException(
+                detail={
+                    "non_field_errors": [
+                        {
+                            "code": "invalid",
+                            "error": "Invalid data. Expected types are: dict, but "
+                            f"got {type(data).__name__}.",
+                        }
+                    ]
+                }
+            )
+
         serializer = DynamicMetadataSerializer(
-            data=getattr(self.request, "data", {}).get("metadata", {}),
+            data=data.get("metadata", {}),
             context={
                 "page": self.page,
                 "user": getattr(self.request, "user", None),

@@ -1064,6 +1064,44 @@ def test_public_dispatch_data_sources_view_returns_error(
     )
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("route", ["public_dispatch", "public_dispatch_all"])
+def test_public_dispatch_data_source_views_with_non_object_body(
+    api_client, data_fixture, route
+):
+    user = data_fixture.create_user()
+    page = data_fixture.create_builder_page(user=user)
+    data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
+        user=user, page=page
+    )
+
+    if route == "public_dispatch":
+        url = reverse(
+            "api:builder:domains:public_dispatch",
+            kwargs={"data_source_id": data_source.id},
+        )
+    else:
+        url = reverse(
+            "api:builder:domains:public_dispatch_all", kwargs={"page_id": page.id}
+        )
+
+    response = api_client.post(url, "null", content_type="application/json")
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json() == {
+        "error": "ERROR_REQUEST_BODY_VALIDATION",
+        "detail": {
+            "non_field_errors": [
+                {
+                    "code": "invalid",
+                    "error": "Invalid data. Expected types are: dict, but got "
+                    "NoneType.",
+                }
+            ]
+        },
+    }
+
+
 @pytest.fixture
 def user_source_user_fixture(data_fixture):
     """A fixture to provide a user source user."""

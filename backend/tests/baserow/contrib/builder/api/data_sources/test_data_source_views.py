@@ -1918,6 +1918,42 @@ def test_dispatch_data_source_with_non_collection_element(api_client, data_fixtu
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "route", ["dispatch", "simulate-dispatch", "dispatch-all", "record-names"]
+)
+def test_dispatch_data_source_views_with_non_object_body(
+    api_client, data_fixture, route
+):
+    user, token = data_fixture.create_user_and_token()
+    page = data_fixture.create_builder_page(user=user)
+    data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
+        user=user, page=page
+    )
+
+    if route == "dispatch-all":
+        url = reverse(
+            "api:builder:data_source:dispatch-all", kwargs={"page_id": page.id}
+        )
+    else:
+        url = reverse(
+            f"api:builder:data_source:{route}",
+            kwargs={"data_source_id": data_source.id},
+        )
+    method = "GET" if route == "record-names" else "POST"
+
+    response = api_client.generic(
+        method,
+        url,
+        "null",
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_REQUEST_BODY_VALIDATION"
+
+
+@pytest.mark.django_db
 def test_dispatch_data_source_permission_denied(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     table, fields, rows = data_fixture.build_table(
