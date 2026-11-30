@@ -837,8 +837,10 @@ export default {
       this.isFormulaInvalid = false
       this.formulaErrorContext = { scope: null, title: '', message: '' }
       this.$nextTick(() => {
-        if (newMode !== 'raw' && !this.editor) {
-          this.createEditor(newFormula)
+        if (newMode !== 'raw') {
+          if (!this.editor) this.createEditor(newFormula)
+          this.editor.commands.focus()
+          this.editor.commands.showContext()
         }
         this.isHandlingModeChange = false
       })

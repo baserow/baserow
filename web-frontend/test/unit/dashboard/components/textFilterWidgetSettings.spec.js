@@ -149,6 +149,9 @@ describe('TextFilterWidgetSettings', () => {
         }),
       })
     )
+    expect(
+      wrapper.findComponent({ name: 'FormulaInputExplorerContext' }).exists()
+    ).toBe(true)
   })
   test('selects and clears a default from source context', async () => {
     const widget = {
