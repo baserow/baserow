@@ -495,3 +495,187 @@ def test_global_get_skips_the_local_layer_when_local_cache_is_disabled():
     cache.set(value_key, "b")
 
     assert global_cache.get(key, default=lambda: "c") == "b"
+
+
+def _invalidate_from_another_process(version_key):
+    # Bumps the version in Redis only, as another process would, without touching
+    # the `local_cache` of this one.
+    try:
+        cache.incr(version_key)
+    except ValueError:
+        cache.set(version_key, 1)
+
+
+def test_local_cache_request_scope_marks_the_request_and_clears_the_cache():
+    before_key = f"request-scope-before-{uuid4().hex}"
+    inside_key = f"request-scope-inside-{uuid4().hex}"
+
+    assert local_cache.in_request() is False
+    local_cache.set(before_key, "a")
+
+    with local_cache.request_scope():
+        assert local_cache.in_request() is True
+        assert local_cache.get_if_cached(before_key, "missing") == "missing"
+
+        with local_cache.context():
+            assert local_cache.in_request() is True
+
+        with local_cache.isolated():
+            assert local_cache.in_request() is True
+
+        with local_cache.request_scope():
+            pass
+
+        assert local_cache.in_request() is True
+
+        local_cache.set(inside_key, "b")
+        assert local_cache.get_if_cached(inside_key) == "b"
+
+    assert local_cache.in_request() is False
+    assert local_cache.get_if_cached(inside_key, "missing") == "missing"
+
+
+def test_local_cache_middleware_opens_a_request_scope():
+    middleware = LocalCacheMiddleware(
+        get_response=lambda request: local_cache.in_request()
+    )
+
+    assert middleware(HttpRequest()) is True
+    assert local_cache.in_request() is False
+
+
+def test_global_get_reads_redis_once_per_request():
+    key = f"request-repeat-read-{uuid4().hex}"
+
+    with local_cache.request_scope():
+        first = global_cache.get(key, default=lambda: {"a": [1, 2, 3]})
+
+        with patch.object(cache, "get", wraps=cache.get) as mocked_get:
+            second = global_cache.get(
+                key, default=lambda: pytest.fail("must not compute again")
+            )
+
+    mocked_get.assert_not_called()
+    assert second is first
+
+
+@pytest.mark.parametrize("value", [None, False, 0, ""])
+def test_global_get_memoizes_falsy_values_in_a_request(value):
+    key = f"request-falsy-{uuid4().hex}"
+
+    with local_cache.request_scope():
+        assert global_cache.get(key, default=lambda: value) == value
+
+        with patch.object(cache, "get", wraps=cache.get) as mocked_get:
+            result = global_cache.get(
+                key, default=lambda: pytest.fail("must not compute again")
+            )
+
+    mocked_get.assert_not_called()
+    assert result is value
+
+
+def test_global_invalidate_is_seen_in_the_same_request():
+    key = f"request-invalidate-{uuid4().hex}"
+
+    with local_cache.request_scope():
+        assert global_cache.get(key, default=lambda: "a") == "a"
+
+        global_cache.invalidate(key)
+
+        assert global_cache.get(key, default=lambda: "b") == "b"
+
+
+def test_global_invalidate_with_a_shared_invalidate_key_is_seen_in_the_same_request():
+    key_1 = f"request-shared-1-{uuid4().hex}"
+    key_2 = f"request-shared-2-{uuid4().hex}"
+    invalidate_key = f"request-shared-invalidate-{uuid4().hex}"
+
+    with local_cache.request_scope():
+        assert (
+            global_cache.get(key_1, lambda: "a1", invalidate_key=invalidate_key) == "a1"
+        )
+        assert (
+            global_cache.get(key_2, lambda: "a2", invalidate_key=invalidate_key) == "a2"
+        )
+
+        global_cache.invalidate(invalidate_key=invalidate_key)
+
+        assert (
+            global_cache.get(key_1, lambda: "b1", invalidate_key=invalidate_key) == "b1"
+        )
+        assert (
+            global_cache.get(key_2, lambda: "b2", invalidate_key=invalidate_key) == "b2"
+        )
+
+
+def test_global_get_ignores_another_process_invalidation_until_the_next_request():
+    key = f"request-other-invalidation-{uuid4().hex}"
+    version_key = global_cache._get_version_cache_key(key)
+
+    with local_cache.request_scope():
+        assert global_cache.get(key, default=lambda: "a") == "a"
+
+        _invalidate_from_another_process(version_key)
+
+        assert global_cache.get(key, default=lambda: "b") == "a"
+
+    with local_cache.request_scope():
+        assert global_cache.get(key, default=lambda: "b") == "b"
+
+
+def test_global_get_sees_another_process_invalidation_outside_a_request():
+    key = f"other-invalidation-{uuid4().hex}"
+    version_key = global_cache._get_version_cache_key(key)
+
+    assert global_cache.get(key, default=lambda: "a") == "a"
+
+    _invalidate_from_another_process(version_key)
+
+    assert global_cache.get(key, default=lambda: "b") == "b"
+
+
+def test_global_update_is_seen_in_the_same_request():
+    key = f"request-update-{uuid4().hex}"
+
+    with local_cache.request_scope():
+        assert global_cache.get(key, default=lambda: "a") == "a"
+
+        global_cache.update(key, lambda _: "b")
+
+        with patch.object(cache, "get", wraps=cache.get) as mocked_get:
+            result = global_cache.get(
+                key, default=lambda: pytest.fail("must not compute again")
+            )
+
+    mocked_get.assert_not_called()
+    assert result == "b"
+
+
+def test_global_update_writes_under_the_current_version_inside_a_request():
+    key = f"request-update-version-{uuid4().hex}"
+    version_key = global_cache._get_version_cache_key(key)
+    new_value_key = f"{VERSION}_{GLOBAL_CACHE_VERSION}_{key}__version_1"
+
+    with local_cache.request_scope():
+        assert global_cache.get(key, default=lambda: "a") == "a"
+
+        _invalidate_from_another_process(version_key)
+
+        global_cache.update(key, lambda _: "b")
+
+        assert cache.get(new_value_key) == "b"
+        assert global_cache.get(key, default=lambda: "c") == "b"
+
+
+@override_settings(BASEROW_USE_LOCAL_CACHE=False)
+def test_global_get_reads_redis_in_a_request_when_local_cache_is_disabled():
+    key = f"request-disabled-{uuid4().hex}"
+    value_key = global_cache._get_versioned_cache_key(key)
+
+    with local_cache.request_scope():
+        assert global_cache.get(key, default=lambda: "a") == "a"
+
+        cache.set(value_key, "b")
+
+        assert global_cache.get(key, default=lambda: "c") == "b"

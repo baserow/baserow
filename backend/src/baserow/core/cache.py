@@ -159,6 +159,29 @@ class LocalCache:
             self.clear()
 
     @contextmanager
+    def request_scope(self):
+        """
+        Runs the block as an HTTP request: like `context`, the cache is cleared before
+        and after the block, and `in_request` returns true inside it. The flag isn't
+        an entry of the cache, so `clear`, a nested `context` and `isolated` keep it.
+        """
+
+        previous = getattr(self._local, "in_request", False)
+        self._local.in_request = True
+        try:
+            with self.context():
+                yield self
+        finally:
+            self._local.in_request = previous
+
+    def in_request(self) -> bool:
+        """
+        :return: Whether the code runs inside a `request_scope`, so an HTTP request.
+        """
+
+        return getattr(self._local, "in_request", False)
+
+    @contextmanager
     def isolated(self):
         """
         Runs a block that can't read the entries cached before it, then merges the
@@ -192,7 +215,8 @@ class LocalCacheMiddleware:
 
     This middleware ensures that the cache is cleared before and after
     each request, preventing data leakage between requests and maintaining
-    proper cleanup.
+    proper cleanup. It also marks the request scope, which lets `GlobalCache` keep
+    version counters for the request.
 
     Usage:
         Add to MIDDLEWARE in Django settings:
@@ -203,7 +227,7 @@ class LocalCacheMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        with local_cache.context():
+        with local_cache.request_scope():
             return self.get_response(request)
 
 
@@ -224,7 +248,11 @@ class GlobalCache:
     returned values are shared within that scope and must be treated as read-only.
     Within one scope, a timeout expiry or an `update` from another process is not
     seen until the scope ends, while an `invalidate` from any process is seen on the
-    next read. Setting `BASEROW_USE_LOCAL_CACHE=false` disables this layer.
+    next read. Inside an HTTP request the version counter is kept too, so the request
+    works on the values as it first read them, apart from its own `invalidate` and
+    `update` calls; an `invalidate` from another process is seen from the next
+    request. Elsewhere the version is read from Redis on every call. Setting
+    `BASEROW_USE_LOCAL_CACHE=false` disables this layer.
 
     Example Usage:
 
@@ -241,6 +269,7 @@ class GlobalCache:
 
     VERSION_KEY_TTL = 60 * 60 * 24 * 10  # 10 days
     LOCAL_VALUE_KEY_PREFIX = "global_cache_value_"
+    LOCAL_VERSION_KEY_PREFIX = "global_cache_version_"
 
     def _get_version_cache_key(
         self, key: str, invalidate_key: None | str = None
@@ -269,12 +298,38 @@ class GlobalCache:
         version = cache.get(self._get_version_cache_key(key), 0)
         return f"{BASEROW_VERSION}_{GLOBAL_CACHE_VERSION}_{key}__version_{version}"
 
+    def _get_version(self, version_key: str, from_redis: bool = False) -> int:
+        """
+        Returns the current version stored under the version key. Inside an HTTP
+        request, the version is read from Redis once and then kept in `local_cache`
+        for the rest of the request. Elsewhere it's read from Redis on every call.
+
+        :param version_key: The key of the version counter.
+        :param from_redis: Read the version from Redis even inside a request, and
+            refresh the one kept for the request.
+        :return: The current version.
+        """
+
+        local_key = f"{self.LOCAL_VERSION_KEY_PREFIX}{version_key}"
+
+        if not from_redis and local_cache.in_request():
+            local_version = local_cache.get_if_cached(local_key, SENTINEL)
+            if local_version is not SENTINEL:
+                return local_version
+
+        version = cache.get(version_key, 0)
+
+        if local_cache.in_request():
+            local_cache.set(local_key, version)
+
+        return version
+
     def _get_versioned_cache_key(
-        self, key: str, invalidate_key: None | str = None
+        self, key: str, invalidate_key: None | str = None, from_redis: bool = False
     ) -> str:
         version_key = self._get_version_cache_key(key, invalidate_key)
 
-        version = cache.get(version_key, 0)
+        version = self._get_version(version_key, from_redis)
 
         cache_key_to_use = (
             f"{BASEROW_VERSION}_{GLOBAL_CACHE_VERSION}_{key}__version_{version}"
@@ -375,7 +430,11 @@ class GlobalCache:
         timeout: int = 60,
         lock_timeout: int = 10,
     ) -> T:
-        cache_key_to_use = self._get_versioned_cache_key(key, invalidate_key)
+        # The version is read from Redis, so the value is written where readers look
+        # even after another process's invalidation.
+        cache_key_to_use = self._get_versioned_cache_key(
+            key, invalidate_key, from_redis=True
+        )
 
         use_lock = hasattr(cache, "lock")
         if use_lock:
@@ -428,6 +487,9 @@ class GlobalCache:
                 1,
                 timeout=self.VERSION_KEY_TTL,
             )
+
+        # The next read in this process fetches the new version.
+        local_cache.delete(f"{self.LOCAL_VERSION_KEY_PREFIX}{version_key}")
 
 
 global_cache = GlobalCache()
