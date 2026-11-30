@@ -4,6 +4,9 @@ import {
   refreshWidgetSources,
   getTextFilterDefaultValue,
 } from '@baserow/modules/dashboard/utils/widgetFilters'
+import DateFilterWidgetSvg from '@baserow/modules/dashboard/assets/images/widgets/date_filter_widget.svg?url'
+import DateFilterWidget from '@baserow/modules/dashboard/components/widget/DateFilterWidget'
+import DateFilterWidgetSettings from '@baserow/modules/dashboard/components/widget/DateFilterWidgetSettings'
 import TextFilterWidgetSvg from '@baserow/modules/dashboard/assets/images/widgets/text_filter_widget.svg?url'
 import TextFilterWidget from '@baserow/modules/dashboard/components/widget/TextFilterWidget'
 import TextFilterWidgetSettings from '@baserow/modules/dashboard/components/widget/TextFilterWidgetSettings'
@@ -231,6 +234,10 @@ export class SummaryWidgetType extends DataSourceWidgetType {
 }
 
 export class FilterWidgetType extends WidgetType {
+  get initialGridSize() {
+    return { width: 2, height: 2 }
+  }
+
   get variations() {
     return this.app.$featureFlagIsEnabled(FF_DASHBOARD_FILTERS)
       ? super.variations
@@ -279,7 +286,8 @@ export class FilterWidgetType extends WidgetType {
       this.getValueAfterUpdate(
         widget,
         previousWidget,
-        context.state.widgetValues[widget.id]
+        context.state.widgetValues[widget.id],
+        context.state.widgetSelections?.[widget.id]
       )
     )
     if (
@@ -400,10 +408,6 @@ export class TextFilterWidgetType extends FilterWidgetType {
     return 'text_filter'
   }
 
-  get initialGridSize() {
-    return { width: 2, height: 2 }
-  }
-
   get name() {
     return this.app.$i18n.t('textFilterWidget.name')
   }
@@ -422,5 +426,46 @@ export class TextFilterWidgetType extends FilterWidgetType {
 
   get settingsComponent() {
     return TextFilterWidgetSettings
+  }
+}
+
+export class DateFilterWidgetType extends FilterWidgetType {
+  static getType() {
+    return 'date_filter'
+  }
+
+  get name() {
+    return this.app.$i18n.t('dateFilterWidget.name')
+  }
+
+  get description() {
+    return this.app.$i18n.t('dateFilterWidget.description')
+  }
+
+  get createWidgetImage() {
+    return DateFilterWidgetSvg
+  }
+
+  get component() {
+    return DateFilterWidget
+  }
+
+  get settingsComponent() {
+    return DateFilterWidgetSettings
+  }
+
+  getDefaultValue(widget) {
+    return widget.default_value || ''
+  }
+
+  getValueSchema(widget) {
+    return { type: 'string', format: 'date', title: widget.title }
+  }
+
+  getValueAfterUpdate(widget, previousWidget, value, selection) {
+    // Clearing the date is an explicit selection until the dashboard is reopened.
+    return selection
+      ? value
+      : super.getValueAfterUpdate(widget, previousWidget, value)
   }
 }

@@ -109,6 +109,12 @@
   "lastViewedItemType": {
     "dashboard": "Dashboard"
   },
+  "dateFilterWidget": {
+    "name": "Date filter",
+    "description": "Filter widgets by a selected date",
+    "chooseDateField": "Choose a date field",
+    "noDateFields": "This table has no date fields you can filter."
+  },
   "textFilterWidget": {
     "name": "Filter",
     "description": "Lets viewers narrow down other widgets",
