@@ -1390,6 +1390,56 @@ def test_public_dispatch_data_source_cannot_use_hidden_element_refinements(
 
 
 @pytest.mark.django_db
+def test_public_dispatch_data_sources_cannot_use_hidden_element(
+    api_client, data_fixture
+):
+    user = data_fixture.create_user()
+    builder_from = data_fixture.create_builder_application(user=user)
+    builder = data_fixture.create_builder_application(workspace=None)
+    data_fixture.create_builder_custom_domain(
+        builder=builder_from, published_to=builder
+    )
+    hidden_page = data_fixture.create_builder_page(
+        builder=builder, visibility=Page.VISIBILITY_TYPES.LOGGED_IN
+    )
+    integration = data_fixture.create_local_baserow_integration(
+        application=builder, authorized_user=user, name="test"
+    )
+    table, _, _ = data_fixture.build_table(
+        user=user, columns=[("Name", "text")], rows=[["Peter"]]
+    )
+    data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
+        user=user,
+        page=builder.shared_page,
+        integration=integration,
+        table=table,
+    )
+    hidden_element = data_fixture.create_builder_table_element(
+        page=hidden_page,
+        data_source=data_source,
+        visibility=Element.VISIBILITY_TYPES.LOGGED_IN,
+    )
+
+    url = reverse(
+        "api:builder:domains:public_dispatch_all",
+        kwargs={"page_id": builder.shared_page.id},
+    )
+
+    response = api_client.post(
+        url,
+        {"metadata": {"data_source": {"element": hidden_element.id}}},
+        format="json",
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json() == {
+        "error": "ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN",
+        "detail": "Data source filter, search and/or sort fields error: "
+        "The data source is not available for the dispatched element.",
+    }
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("nested_in_group", [False, True])
 def test_public_dispatch_data_source_filters_must_use_filterable_fields(
     api_client, data_fixture, nested_in_group
