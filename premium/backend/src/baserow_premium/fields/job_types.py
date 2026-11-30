@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from queue import Empty, Queue
 from typing import Any, NamedTuple, Type
 
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import DEFAULT_DB_ALIAS
 from django.db.models import Exists, OuterRef, QuerySet
@@ -57,6 +58,12 @@ from .exceptions import AIFieldEmptyPromptError, AIFieldPromptInvalidError
 from .handler import AIFieldHandler
 from .models import AIField, AIFieldScheduledUpdate, GenerateAIValuesJob
 from .visitors import get_ai_prompt_error
+
+# One pool per process, so jobs running side by side on threads share the cap.
+_generation_executor = ThreadPoolExecutor(
+    settings.BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS,
+    thread_name_prefix="ai-field-generation",
+)
 
 
 class AIValueUpdate(NamedTuple):
@@ -387,9 +394,8 @@ class AIValueGenerator:
     field context to work, but also utilizes Job object as a sender for generation
     error signal, and Progress object to mark the progress of processing.
 
-    Internally, this schedules processing of each row to a separate thread using a
-    thread pool controlled by a `concurrent.futures.ThreadPoolExecutor`. Because we
-    use threads, a general rule is to run all code that needs a database connection in
+    Internally, this schedules processing of each row on a thread pool shared by
+    every generation in the process. Because we use threads, a general rule is to run all code that needs a database connection in
     the same, one (main) thread. The code that issues http requests to the model,
     should be run in a separate thread.
 
@@ -540,9 +546,8 @@ class AIValueGenerator:
         """
         Generate AI model value for selected rows in parallel.
 
-        This will call the AI model generator for several rows at once. Each row is
-        processed in a separate thread, and the number of worker threads is fixed,
-        controlled by AIField.ai_max_concurrent_generations value.
+        This will call the AI model generator for several rows at once, on the
+        process-wide pool of BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS threads.
 
         When there an error occurs during the processing in a worker thread, it won't
         be propagated immediately. Instead, it's pushed to the queue and handled as a
@@ -560,32 +565,31 @@ class AIValueGenerator:
 
         rows_iter = iter(rows.iterator(chunk_size=200))
 
-        with ThreadPoolExecutor(self.max_concurrency) as executor:
-            while True:
-                try:
-                    # Allow to schedule only a limited number of futures, so we don't
-                    # populate executor's backlog with an excessive amount of rows
-                    # to process. We add new rows to process only if there's a
-                    # 'free slot' in the executor.
-                    while self.can_schedule_next():
-                        self.schedule_next_row(rows_iter, executor)
+        while True:
+            try:
+                # Allow to schedule only a limited number of futures, so we don't
+                # populate executor's backlog with an excessive amount of rows
+                # to process. We add new rows to process only if there's a
+                # 'free slot' in the executor.
+                while self.can_schedule_next():
+                    self.schedule_next_row(rows_iter, _generation_executor)
 
-                except StopIteration:
-                    self.stop_scheduling_rows()
+            except StopIteration:
+                self.stop_scheduling_rows()
 
-                try:
-                    processed = self.results_queue.get(block=True, timeout=0.01)
-                    self.handle_result(processed)
+            try:
+                processed = self.results_queue.get(block=True, timeout=0.01)
+                self.handle_result(processed)
 
-                # Queue is empty, no processed results available yet; continue polling.
-                except Empty:
-                    pass
-                except Exception as e:
-                    logger.opt(exception=e).error(f"Error when handing result: {e}")
-                    self.stop_scheduling_rows()
+            # Queue is empty, no processed results available yet; continue polling.
+            except Empty:
+                pass
+            except Exception as e:
+                logger.opt(exception=e).error(f"Error when handing result: {e}")
+                self.stop_scheduling_rows()
 
-                if self.is_finished():
-                    break
+            if self.is_finished():
+                break
 
         self.raise_if_error()
 
