@@ -1262,7 +1262,8 @@ def test_async_start_workflow_creates_rate_limited_history_once_until_cache_rese
     )
     mock_celery_task.delay.assert_not_called()
 
-    with freeze_time("2026-01-26 13:00:06"):
+    # A later run is another request or task, which starts with an empty local cache.
+    with freeze_time("2026-01-26 13:00:06"), local_cache.context():
         handler.async_start_workflow(published_workflow)
 
     histories = AutomationWorkflowHistory.objects.filter(
@@ -1877,7 +1878,8 @@ def test_async_start_workflow_rate_limited_runs_eventually_disable_workflow(
 
     assert original_workflow.workflow_histories.count() == 3
 
-    with freeze_time("2026-03-10 12:00:03"):
+    # A later run is another request or task, which starts with an empty local cache.
+    with freeze_time("2026-03-10 12:00:03"), local_cache.context():
         # Should create another error
         AutomationWorkflowHandler().async_start_workflow(published_workflow)
         AutomationWorkflowHandler().async_start_workflow(published_workflow)
@@ -1885,7 +1887,8 @@ def test_async_start_workflow_rate_limited_runs_eventually_disable_workflow(
 
     assert original_workflow.workflow_histories.count() == 4
 
-    with freeze_time("2026-03-10 12:00:06"):
+    # A later run is another request or task, which starts with an empty local cache.
+    with freeze_time("2026-03-10 12:00:06"), local_cache.context():
         with django_capture_on_commit_callbacks(execute=True):
             AutomationWorkflowHandler().async_start_workflow(published_workflow)
 
