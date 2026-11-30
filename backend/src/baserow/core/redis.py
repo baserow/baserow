@@ -17,7 +17,7 @@ from redis.exceptions import ReadOnlyError as RedisReadOnlyError
 # restores the check. Fixed upstream in redis-py 8.2.0, after which this can go.
 ASYNC_REDIS_PROTOCOL = 2
 # redis-py 8 caps an unset asyncio pool at 100 and fails every command beyond it.
-ASYNC_REDIS_MAX_CONNECTIONS = 2**31
+ASYNC_REDIS_MAX_CONNECTIONS = 1000
 
 
 def async_redis_retry(*errors: type[Exception]) -> AsyncRetry:
