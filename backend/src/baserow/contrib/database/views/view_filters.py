@@ -12,6 +12,7 @@ from typing import Any, Dict, NamedTuple, Optional, Tuple, Union
 
 from django.core.exceptions import ValidationError
 from django.db.models import DateField, DateTimeField, IntegerField, Q, Value
+from django.db.models import Field as DjangoField
 from django.db.models.expressions import F, Func
 from django.db.models.fields.json import JSONField
 from django.db.models.functions import Extract, Length, Mod, TruncDate
@@ -2046,7 +2047,7 @@ class BaseDateMultiStepViewFilterType(ViewFilterType):
     def get_filter_expression(
         self,
         field_name: str,
-        model_field,
+        model_field: DjangoField[Any, Any],
         lower_bound: date | datetime,
         upper_bound: date | datetime,
         timezone: zoneinfo.ZoneInfo,
@@ -2103,17 +2104,30 @@ class BaseDateMultiStepViewFilterType(ViewFilterType):
         if isinstance(model_field, DateField) and isinstance(filter_date, datetime):
             filter_date = filter_date.date()
 
-        date_filter_operator = DATE_FILTER_OPERATOR_FROM_VALUE[operator]
-        lower_bound, upper_bound = DATE_FILTER_OPERATOR_BOUNDS[date_filter_operator](
-            filter_date
+        return self.get_filter_for_date(
+            field_name,
+            model_field,
+            filter_date,
+            DATE_FILTER_OPERATOR_FROM_VALUE[operator],
+            timezone,
         )
 
+    def get_filter_for_date(
+        self,
+        field_name: str,
+        model_field: DjangoField[Any, Any],
+        filter_date: date,
+        operator: DateFilterOperators,
+        timezone: zoneinfo.ZoneInfo,
+    ) -> OptionallyAnnotatedQ:
+        lower_bound, upper_bound = DATE_FILTER_OPERATOR_BOUNDS[operator](filter_date)
         return self.get_filter_expression(
             field_name, model_field, lower_bound, upper_bound, timezone
         )
 
 
 class DateMultiStepViewFilterType(BaseDateMultiStepViewFilterType):
+    exact_date_lookup: str | None = None
     compatible_field_types = [
         DateFieldType.type,
         LastModifiedFieldType.type,
@@ -2121,31 +2135,46 @@ class DateMultiStepViewFilterType(BaseDateMultiStepViewFilterType):
         FormulaFieldType.compatible_with_formula_types(BaserowFormulaDateType.type),
     ]
 
+    def get_filter_for_date(
+        self,
+        field_name: str,
+        model_field: DjangoField[Any, Any],
+        filter_date: date,
+        operator: DateFilterOperators,
+        timezone: zoneinfo.ZoneInfo,
+    ) -> OptionallyAnnotatedQ:
+        if (
+            operator == DateFilterOperators.EXACT_DATE
+            and self.exact_date_lookup
+            and not isinstance(filter_date, datetime)
+        ):
+            # Compare the calendar day directly. At date.max there is no next
+            # day to use as the exclusive upper bound of a period.
+            return self.get_filter_expression(
+                field_name, model_field, filter_date, None, timezone
+            )
+
+        return super().get_filter_for_date(
+            field_name, model_field, filter_date, operator, timezone
+        )
+
     def get_filter_query_dict(
         self,
-        operator: str,
         field_name: str,
-        aware_filter_date: Union[datetime, date],
-        **kwargs,
-    ) -> Dict[str, Union[date, datetime]]:
-        """
-        Returns a dictionary that can be used to create a Q object.
-
-        :param operator: The operator that should be used to filter the field.
-        :param field_name: The name of the field that should be used in the
-            query.
-        :param aware_filter_date: The date that should be used to compare with
-            the field value.
-        """
+        lower_bound: date | datetime,
+        upper_bound: date | datetime,
+        timezone: datetime_module.tzinfo,
+    ) -> dict[str, date | datetime]:
+        """Build the lookup for a period with an exclusive upper bound."""
 
         raise NotImplementedError()
 
     def get_filter_expression(
         self,
         field_name: str,
-        model_field,
+        model_field: DjangoField[Any, Any],
         lower_bound: date | datetime,
-        upper_bound: date | datetime,
+        upper_bound: date | datetime | None,
         timezone: zoneinfo.ZoneInfo,
     ) -> OptionallyAnnotatedQ:
         annotation = {}
@@ -2156,17 +2185,23 @@ class DateMultiStepViewFilterType(BaseDateMultiStepViewFilterType):
             query_field_name = f"{field_name}_tz_{tzname}"
             annotation[query_field_name] = TruncDate(field_name, tzinfo=timezone)
 
-        query_dict = {
-            f"{field_name}__isnull": False,  # makes `NotViewFilterTypeMixin` work with timezones
-            **self.get_filter_query_dict(
+        if upper_bound is None:
+            query_dict = {f"{query_field_name}__{self.exact_date_lookup}": lower_bound}
+        else:
+            query_dict = self.get_filter_query_dict(
                 query_field_name, lower_bound, upper_bound, timezone
-            ),
-        }
-        return AnnotatedQ(annotation=annotation, q=query_dict)
+            )
+
+        return AnnotatedQ(
+            annotation=annotation,
+            # Keep NULL rows in the negated filter, also when a timezone is applied.
+            q={f"{field_name}__isnull": False, **query_dict},
+        )
 
 
 class DateIsEqualMultiStepFilterType(DateMultiStepViewFilterType):
     type = "date_is"
+    exact_date_lookup = "exact"
 
     def get_filter_query_dict(
         self,
@@ -2186,6 +2221,7 @@ class DateIsNotEqualMultiStepFilterType(
 
 class DateIsBeforeMultiStepFilterType(DateMultiStepViewFilterType):
     type = "date_is_before"
+    exact_date_lookup = "lt"
 
     def get_filter_query_dict(
         self,
@@ -2199,6 +2235,7 @@ class DateIsBeforeMultiStepFilterType(DateMultiStepViewFilterType):
 
 class DateIsOnOrBeforeMultiStepFilterType(DateMultiStepViewFilterType):
     type = "date_is_on_or_before"
+    exact_date_lookup = "lte"
 
     def get_filter_query_dict(
         self,
@@ -2212,6 +2249,7 @@ class DateIsOnOrBeforeMultiStepFilterType(DateMultiStepViewFilterType):
 
 class DateIsAfterMultiStepFilterType(DateMultiStepViewFilterType):
     type = "date_is_after"
+    exact_date_lookup = "gt"
 
     def get_filter_query_dict(
         self,
@@ -2225,6 +2263,7 @@ class DateIsAfterMultiStepFilterType(DateMultiStepViewFilterType):
 
 class DateIsOnOrAfterMultiStepFilterType(DateMultiStepViewFilterType):
     type = "date_is_on_or_after"
+    exact_date_lookup = "gte"
 
     def get_filter_query_dict(
         self,
