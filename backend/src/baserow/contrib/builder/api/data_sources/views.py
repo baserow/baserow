@@ -589,6 +589,7 @@ class SimulateDispatchDataSourceView(APIView):
                     "ERROR_SERVICE_UNEXPECTED_DISPATCH_ERROR",
                     "ERROR_SERVICE_SORT_PROPERTY_DOES_NOT_EXIST",
                     "ERROR_SERVICE_FILTER_PROPERTY_DOES_NOT_EXIST",
+                    "ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN",
                 ]
             ),
             404: get_error_schema(
@@ -600,7 +601,12 @@ class SimulateDispatchDataSourceView(APIView):
         },
     )
     @transaction.atomic
-    @map_exceptions(DATA_SOURCE_DISPATCH_EXCEPTIONS)
+    @map_exceptions(
+        {
+            **DATA_SOURCE_DISPATCH_EXCEPTIONS,
+            DataSourceRefinementForbidden: ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN,
+        }
+    )
     @require_request_data_type(dict)
     def post(self, request, data_source_id: int):
         """
@@ -646,6 +652,7 @@ class DispatchDataSourcesView(APIView):
         description="Dispatches the service of the related page data_sources",
         request=DispatchDataSourceRequestSerializer,
         responses={
+            400: get_error_schema(["ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN"]),
             404: get_error_schema(
                 [
                     "ERROR_DATA_DOES_NOT_EXIST",
@@ -658,6 +665,7 @@ class DispatchDataSourcesView(APIView):
         {
             PageDoesNotExist: ERROR_PAGE_DOES_NOT_EXIST,
             DoesNotExist: ERROR_DATA_DOES_NOT_EXIST,
+            DataSourceRefinementForbidden: ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN,
         }
     )
     @require_request_data_type(dict)
@@ -741,6 +749,7 @@ class GetRecordNamesView(APIView):
             400: get_error_schema(
                 [
                     "ERROR_SERVICE_IMPROPERLY_CONFIGURED",
+                    "ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN",
                 ]
             ),
             404: get_error_schema(
@@ -754,6 +763,7 @@ class GetRecordNamesView(APIView):
         {
             DataSourceDoesNotExist: ERROR_DATA_SOURCE_DOES_NOT_EXIST,
             ServiceImproperlyConfiguredDispatchException: ERROR_SERVICE_IMPROPERLY_CONFIGURED,
+            DataSourceRefinementForbidden: ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN,
         }
     )
     @require_request_data_type(dict)
