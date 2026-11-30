@@ -6,7 +6,6 @@ from typing import Any, Callable
 
 from django.db import connections
 
-import sentry_sdk
 from celery import Celery, signals
 from celery.concurrency import thread
 from celery.concurrency.base import apply_target
@@ -141,6 +140,9 @@ class _TaskRun:
             f"{_OVERDUE_AFTER_SECONDS}s after its hard time limit"
         )
         logger.warning(message)
+        # Imported here so that sentry_sdk stays unloaded while Sentry is off.
+        import sentry_sdk
+
         with sentry_sdk.new_scope() as scope:
             scope.fingerprint = ["celery-task-overdue", self._task_name]
             scope.set_tag("task_name", self._task_name)
