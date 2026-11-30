@@ -1,5 +1,6 @@
 import _ from 'lodash'
 import { DataProviderType } from '@baserow/modules/core/dataProviderTypes'
+import { getBrowserTimezone } from '@baserow/modules/core/utils/date'
 import { getValueAtPath } from '@baserow/modules/core/utils/object'
 
 import { defaultValueForParameterType } from '@baserow/modules/builder/utils/params'
@@ -1009,10 +1010,7 @@ export class UserDataProviderType extends DataProviderType {
     const { is_authenticated: isAuthenticated, id } =
       this.getDataContent(applicationContext)
 
-    let timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    if (!timezone || timezone.toLowerCase().includes('unknown')) {
-      timezone = 'UTC'
-    }
+    const timezone = getBrowserTimezone()
 
     if (isAuthenticated) {
       return {

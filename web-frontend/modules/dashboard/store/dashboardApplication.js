@@ -5,6 +5,7 @@ import DataSourceService from '@baserow/modules/dashboard/services/dataSource'
 import PublicDashboardService from '@baserow/modules/dashboard/services/publicDashboard'
 import IntegrationService from '@baserow/modules/core/services/integration'
 import { getToken, setToken } from '@baserow/modules/core/utils/auth'
+import { getBrowserTimezone } from '@baserow/modules/core/utils/date'
 import { ConcurrentPriorityTaskQueue } from '@baserow/modules/core/utils/queue'
 import debounce from 'lodash/debounce'
 import isEqual from 'lodash/isEqual'
@@ -1110,13 +1111,16 @@ export const actions = {
           if (!isDataSourceDispatchCurrent(state, request)) {
             return undefined
           }
-          const context = DataProviderType.getAllDataSourceDispatchContext(
-            $registry.getAll('dashboardDataProvider'),
-            {
-              dashboard: { id: state.dashboardId },
-              widgetValues: state.widgetValues,
-            }
-          )
+          const context = {
+            ...DataProviderType.getAllDataSourceDispatchContext(
+              $registry.getAll('dashboardDataProvider'),
+              {
+                dashboard: { id: state.dashboardId },
+                widgetValues: state.widgetValues,
+              }
+            ),
+            timezone: getBrowserTimezone(),
+          }
           if (state.publicSlug !== null) {
             return PublicDashboardService($client).dispatch(
               state.publicSlug,
