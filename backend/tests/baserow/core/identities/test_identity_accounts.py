@@ -142,7 +142,6 @@ def test_identity_cannot_use_human_database_token(
 def test_identity_cannot_use_current_human_mcp_credentials(
     identity_account, data_fixture, settings, credential
 ):
-    settings.BASEROW_MCP_OAUTH_ENABLED = True
     workspace = IdentityHandler.get_workspace(identity_account)
     if credential == "key":
         endpoint = data_fixture.create_mcp_endpoint(

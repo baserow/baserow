@@ -13,25 +13,22 @@ INSUFFICIENT_SCOPE = "insufficient_scope"
 
 def www_authenticate(error: str | None = None) -> str:
     """
-    The `WWW-Authenticate` header value for a rejected `/mcp` request. With OAuth on,
-    it points MCP clients at the protected resource metadata so they can start the
-    OAuth flow. With it off, that metadata isn't served, so it isn't mentioned.
+    The `WWW-Authenticate` header value for a rejected `/mcp` request. It points
+    MCP clients at the protected resource metadata so they can start the OAuth flow.
     """
 
     from baserow.core.mcp.oauth.validators import MCP_SCOPE
 
-    params = []
-    if settings.BASEROW_MCP_OAUTH_ENABLED:
-        metadata = (
-            f"{settings.MCP_AUTHORIZATION_SERVER_URL}"
-            "/.well-known/oauth-protected-resource/mcp"
-        )
-        params.append(f'resource_metadata="{metadata}"')
+    metadata = (
+        f"{settings.MCP_AUTHORIZATION_SERVER_URL}"
+        "/.well-known/oauth-protected-resource/mcp"
+    )
+    params = [f'resource_metadata="{metadata}"']
     if error == INSUFFICIENT_SCOPE:
         params += [f'error="{INSUFFICIENT_SCOPE}"', f'scope="{MCP_SCOPE}"']
     elif error:
         params.append(f'error="{error}"')
-    return "Bearer " + ", ".join(params) if params else "Bearer"
+    return "Bearer " + ", ".join(params)
 
 
 def _load_member_endpoint(**lookup) -> MCPEndpoint | None:
@@ -96,10 +93,9 @@ def _resolve_oauth_token(value: str):
 
 
 def _resolve_bearer_sync(value: str):
-    if settings.BASEROW_MCP_OAUTH_ENABLED:
-        result = _resolve_oauth_token(value)
-        if result is not None:
-            return result
+    result = _resolve_oauth_token(value)
+    if result is not None:
+        return result
 
     endpoint = _load_member_endpoint(key=value)
     if endpoint is None:
@@ -110,10 +106,9 @@ def _resolve_bearer_sync(value: str):
 async def resolve_bearer(value: str) -> tuple[MCPEndpoint | None, str | None]:
     """
     Resolves a bearer value to an MCP endpoint. The value is either an OAuth access
-    token (when `BASEROW_MCP_OAUTH_ENABLED`) or an endpoint key. Returns the endpoint
-    and `None`, or `None` and an error code (`invalid_token` or
-    `insufficient_scope`). The endpoint is returned only while its user is a member
-    of its workspace.
+    token or an endpoint key. Returns the endpoint and `None`, or `None` and an
+    error code (`invalid_token` or `insufficient_scope`). The endpoint is returned
+    only while its user is a member of its workspace.
     """
 
     return await sync_to_async(_resolve_bearer_sync)(value)

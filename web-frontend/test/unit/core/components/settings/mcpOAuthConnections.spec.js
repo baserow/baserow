@@ -81,7 +81,7 @@ describe('McpOAuthConnections', () => {
       read_only_preset: false,
     },
   ]
-  const enabled = { oauth_enabled: true, mcp_url: mcpUrl, tools, groups }
+  const enabled = { mcp_url: mcpUrl, tools, groups }
 
   beforeEach(() => {
     testApp = new TestApp()
@@ -98,19 +98,8 @@ describe('McpOAuthConnections', () => {
     return wrapper
   }
 
-  test('renders nothing and reports disabled when OAuth is off', async () => {
-    const wrapper = await mount({
-      oauth_enabled: false,
-      mcp_url: null,
-      connections: [],
-    })
-    expect(wrapper.find('.mcp-oauth-connections').exists()).toBe(false)
-    expect(wrapper.emitted('loaded')).toEqual([[false]])
-  })
-
   test('shows the URL, the setup docs link and the client tabs', async () => {
     const wrapper = await mount({
-      oauth_enabled: true,
       mcp_url: mcpUrl,
       connections: [],
     })
@@ -141,7 +130,6 @@ describe('McpOAuthConnections', () => {
 
   test('opens on the ChatGPT setup steps', async () => {
     const wrapper = await mount({
-      oauth_enabled: true,
       mcp_url: mcpUrl,
       connections: [],
     })
@@ -150,7 +138,6 @@ describe('McpOAuthConnections', () => {
 
   test('builds the Cursor and VS Code install links from the instance URL', async () => {
     const wrapper = await mount({
-      oauth_enabled: true,
       mcp_url: mcpUrl,
       connections: [],
     })
@@ -184,7 +171,6 @@ describe('McpOAuthConnections', () => {
   test('install links and config fallbacks work with a non-Latin URL', async () => {
     const unicodeUrl = 'https://例子.test/mcp'
     const wrapper = await mount({
-      oauth_enabled: true,
       mcp_url: unicodeUrl,
       connections: [],
     })
@@ -211,7 +197,6 @@ describe('McpOAuthConnections', () => {
 
   test('lists connections with badge, workspace and tool count', async () => {
     const wrapper = await mount({
-      oauth_enabled: true,
       mcp_url: mcpUrl,
       connections,
     })
@@ -235,7 +220,6 @@ describe('McpOAuthConnections', () => {
 
   test('marks a connection whose sign-in expired', async () => {
     const wrapper = await mount({
-      oauth_enabled: true,
       mcp_url: mcpUrl,
       connections: [{ ...connections[0], expired: true }, connections[1]],
     })
@@ -250,7 +234,6 @@ describe('McpOAuthConnections', () => {
 
   test('disconnect asks once, then deletes and removes the row', async () => {
     const wrapper = await mount({
-      oauth_enabled: true,
       mcp_url: mcpUrl,
       connections,
     })
@@ -276,7 +259,6 @@ describe('McpOAuthConnections', () => {
 
   test('uses only its own block elements', async () => {
     const wrapper = await mount({
-      oauth_enabled: true,
       mcp_url: mcpUrl,
       connections: [],
     })

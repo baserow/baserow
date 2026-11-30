@@ -56,8 +56,6 @@ just run-asgi
 
 MCP clients can sign in with OAuth instead of a pasted key. See [ADR 009](../decisions/009-mcp-oauth-authorization.md) for the design.
 
-Set `BASEROW_MCP_OAUTH_ENABLED=true` to turn it on. It is off by default.
-
 All clients share one URL, `<PUBLIC_BACKEND_URL>/mcp`. The user picks a workspace and the allowed tools on the consent screen.
 
 Each grant is stored as an `MCPEndpoint` row with `oauth_client_id` set. Its tokens carry the scope `mcp endpoint:<id>`, which ties them to that row. Deleting the row revokes the tokens. Grants are also revoked when the user leaves the workspace. A password change or reset deletes the user's tokens but keeps the grants, so the apps have to sign in again.
@@ -84,7 +82,7 @@ Access tokens last one hour. Clients always get a refresh token, whether or not 
 ### Running it locally
 
 ```bash
-BASEROW_MCP_OAUTH_ENABLED=true just run-dev-server
+just run-dev-server
 claude mcp add --transport http baserow http://localhost:8000/mcp
 ```
 
@@ -94,7 +92,7 @@ See the [test plan](../testing/mcp-test-plan.md#1-connect-an-mcp-client) for oth
 
 ### ChatGPT app domain verification
 
-OpenAI verifies the domain of a submitted ChatGPT app by fetching `/.well-known/openai-apps-challenge`. Set `BASEROW_MCP_OPENAI_APPS_CHALLENGE` to the token shown in OpenAI's portal and the backend returns it as plain text. When it's empty the route returns a 404. Like the other OAuth routes, it only exists with `BASEROW_MCP_OAUTH_ENABLED=true`.
+OpenAI verifies the domain of a submitted ChatGPT app by fetching `/.well-known/openai-apps-challenge`. Set `BASEROW_MCP_OPENAI_APPS_CHALLENGE` to the token shown in OpenAI's portal and the backend returns it as plain text. When it's empty the route returns a 404.
 
 ## Tools
 

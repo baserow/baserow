@@ -1,5 +1,5 @@
 <template>
-  <div v-if="oauthEnabled" class="mcp-oauth-connections">
+  <div v-if="loaded" class="mcp-oauth-connections">
     <h3 class="mcp-oauth-connections__title">
       {{ $t('mcpOAuthConnections.title') }}
     </h3>
@@ -268,7 +268,7 @@ const emit = defineEmits(['loaded'])
 const { $client } = useNuxtApp()
 const { t } = useI18n()
 
-const oauthEnabled = ref(false)
+const loaded = ref(false)
 const mcpUrl = ref('')
 const connections = ref([])
 // Every tool a connection can be given, and their groups.
@@ -315,15 +315,15 @@ const vsCodeInstallUrl = computed(() => {
 onMounted(async () => {
   try {
     const { data } = await MCPOAuthService($client).fetchConnections()
-    oauthEnabled.value = data.oauth_enabled
     mcpUrl.value = data.mcp_url
     connections.value = data.connections
     tools.value = data.tools || []
     groups.value = data.groups || []
+    loaded.value = true
   } catch (error) {
     notifyIf(error)
   }
-  emit('loaded', oauthEnabled.value)
+  emit('loaded', loaded.value)
 })
 
 function initial(name) {

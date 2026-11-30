@@ -1,8 +1,8 @@
 # MCP OAuth sign-in for self-hosted Baserow
 
-With `BASEROW_MCP_OAUTH_ENABLED=true`, MCP clients such as Claude, ChatGPT, Cursor and
-VS Code connect to `<PUBLIC_BACKEND_URL>/mcp` and sign the user in with OAuth instead
-of a pasted endpoint key. Users find the URL, and copy-ready setup for Claude Code,
+MCP clients such as Claude, ChatGPT, Cursor and VS Code connect to
+`<PUBLIC_BACKEND_URL>/mcp` and sign the user in with OAuth instead of a pasted
+endpoint key. Users find the URL, and copy-ready setup for Claude Code,
 Cursor, VS Code, Codex and Gemini CLI, under *My settings → MCP server*. Steps for
 each app are in the [MCP server user docs](https://baserow.io/user-docs/mcp-server),
 and the plugins and skills are in the
@@ -34,6 +34,3 @@ self-hosted install:
   the first `X-Forwarded-For` entry. The proxy in front of Baserow must replace that
   header rather than append to what the client sent, or a client can pick its own IP.
   Behind a proxy that doesn't set it at all, every client shares one limit.
-* **Turning it off.** Setting `BASEROW_MCP_OAUTH_ENABLED=false` pauses the connected
-  apps, it doesn't revoke them. Their grants and tokens are kept and work again when
-  the flag is turned back on. Users can disconnect apps in *My settings → MCP server*.

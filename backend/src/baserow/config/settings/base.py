@@ -1024,10 +1024,6 @@ else:
         "PUBLIC_WEB_FRONTEND_URL", "http://localhost:3000"
     )
 
-BASEROW_MCP_OAUTH_ENABLED = str_to_bool(
-    os.getenv("BASEROW_MCP_OAUTH_ENABLED") or "false"
-)
-
 
 def _canonical_url(url: str) -> str:
     """
