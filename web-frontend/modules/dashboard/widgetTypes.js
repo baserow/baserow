@@ -318,6 +318,26 @@ export class FilterWidgetType extends WidgetType {
 }
 
 export class TextFilterWidgetType extends FilterWidgetType {
+  get variations() {
+    const variations = super.variations
+    if (!variations.length) return variations
+    return [
+      ...variations,
+      {
+        ...variations[0],
+        name: this.app.$i18n.t('textFilterWidget.choiceSelector'),
+        description: this.app.$i18n.t(
+          'textFilterWidget.choiceSelectorDescription'
+        ),
+        params: {
+          mode: 'dropdown',
+          multiple: false,
+          options: { mode: 'raw', formula: '' },
+        },
+      },
+    ]
+  }
+
   isMultiple(widget) {
     return widget.mode === 'dropdown' && widget.multiple === true
   }

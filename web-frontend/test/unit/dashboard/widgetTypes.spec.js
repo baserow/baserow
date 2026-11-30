@@ -68,7 +68,7 @@ test.each([false, true])(
     const filter = new TextFilterWidgetType({ app: featureApp })
     const summary = new SummaryWidgetType({ app: featureApp })
     expect(filter.variations.map(({ type }) => type.getType())).toEqual(
-      enabled ? ['text_filter'] : []
+      enabled ? ['text_filter', 'text_filter'] : []
     )
     expect(summary.variations.map(({ type }) => type.getType())).toEqual([
       'summary',
@@ -86,5 +86,21 @@ test('widgets describe themselves in the add widget modal', () => {
   expect(variations.map(({ description }) => description)).toEqual([
     'summaryWidget.description',
     'textFilterWidget.description',
+    'textFilterWidget.choiceSelectorDescription',
   ])
+})
+
+test('choice selector creates a dropdown filter with raw field selection', () => {
+  const type = new TextFilterWidgetType({
+    app: { ...app, $featureFlagIsEnabled: () => true },
+  })
+  expect(
+    type.variations.find(
+      ({ name }) => name === 'textFilterWidget.choiceSelector'
+    ).params
+  ).toEqual({
+    mode: 'dropdown',
+    multiple: false,
+    options: { mode: 'raw', formula: '' },
+  })
 })

@@ -26,19 +26,37 @@ export function useWidgetOptions(props) {
         ),
         { get: (target, property) => target.get(property) }
       )
-      const result = resolveFormula(
-        props.widget.options || {},
-        {
-          get: (name) => app.$registry.get('runtimeFormulaFunction', name),
-        },
-        context
-      )
+      const savedOptions = props.widget.options || {}
+      const result =
+        savedOptions.mode === 'raw' &&
+        savedOptions.formula?.startsWith('table_context.')
+          ? context[savedOptions.formula]
+          : resolveFormula(
+              props.widget.options || {},
+              {
+                get: (name) =>
+                  app.$registry.get('runtimeFormulaFunction', name),
+              },
+              context
+            )
       if (result === null && props.widget.options?.formula)
         throw new Error('Unresolvable filter options')
+      if (
+        result != null &&
+        typeof result !== 'string' &&
+        !Array.isArray(result)
+      )
+        throw new Error('Invalid filter options')
       const candidates =
         typeof result === 'string'
           ? result.split(',').map((value) => value.trim())
-          : (result ?? [])
+          : (result ?? []).map((option) =>
+              option !== null &&
+              typeof option === 'object' &&
+              !Array.isArray(option)
+                ? option.value
+                : option
+            )
       if (
         !Array.isArray(candidates) ||
         candidates.some(

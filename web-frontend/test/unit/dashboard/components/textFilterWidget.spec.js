@@ -20,6 +20,66 @@ afterEach(() => {
 })
 
 describe('TextFilterWidget', () => {
+  test.each([
+    { mode: 'raw', formula: 'table_context.1.field_10' },
+    { mode: 'simple', formula: "get('table_context.1.field_10')" },
+    { mode: 'advanced', formula: "get('table_context.1.field_10')" },
+  ])(
+    'resolves option objects from $mode references and follows metadata changes',
+    async (options) => {
+      const dropdown = {
+        ...widget,
+        mode: 'dropdown',
+        options,
+        default_value: '',
+      }
+      const store = testApp.store
+      const source = {
+        id: 1,
+        table_id: 1,
+        context_data: {
+          field_10: [
+            { id: 10, value: 'France', color: 'blue' },
+            { id: 11, value: 'Belgium', color: 'red' },
+          ],
+        },
+      }
+      store.commit('dashboardApplication/SET_DATA_SOURCES', [source])
+      store.commit('dashboardApplication/SET_WIDGETS', [dropdown])
+      wrapper = await testApp.mount(TextFilterWidget, {
+        props: { widget: dropdown },
+      })
+      await flushPromises()
+      expect(
+        wrapper.findAll('.select__item-name-text').map((item) => item.text())
+      ).toEqual(['France', 'Belgium'])
+      store.commit('dashboardApplication/SET_DATA_SOURCES', [
+        {
+          ...source,
+          context_data: { field_10: [{ id: 12, value: 'Germany' }] },
+        },
+      ])
+      await flushPromises()
+      expect(
+        wrapper.findAll('.select__item-name-text').map((item) => item.text())
+      ).toEqual(['Germany'])
+    }
+  )
+  test('rejects option objects without a label', async () => {
+    const dropdown = {
+      ...widget,
+      mode: 'dropdown',
+      options: { mode: 'raw', formula: 'table_context.1.field_10' },
+    }
+    testApp.store.commit('dashboardApplication/SET_DATA_SOURCES', [
+      { id: 1, table_id: 1, context_data: { field_10: [{ id: 10 }] } },
+    ])
+    wrapper = await testApp.mount(TextFilterWidget, {
+      props: { widget: dropdown },
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('textFilterWidget.optionsError')
+  })
   test('initializes multiple defaults after loading and keeps an explicit clear empty', async () => {
     const dropdown = {
       ...widget,

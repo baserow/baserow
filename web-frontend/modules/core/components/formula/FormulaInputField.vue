@@ -314,6 +314,11 @@ export default {
       required: false,
       default: () => BASEROW_FORMULA_MODES,
     },
+    /** Convert a custom raw input value when switching to formula mode. */
+    rawValueToFormula: {
+      type: Function,
+      default: toFormulaStringLiteral,
+    },
     allowRawValues: {
       type: Boolean,
       required: false,
@@ -813,11 +818,11 @@ export default {
     changeRawMode() {
       const newMode = this.isRawMode ? 'simple' : 'raw'
       // Raw text is not formula syntax, so it carries over as a string
-      // literal (`Price` -> `'Price'`); passed through verbatim it would be
-      // parsed as a function name and rejected. The other direction clears
+      // literal (`Price` -> `'Price'`). Custom raw inputs can instead convert
+      // a reference to a get() formula. The other direction clears
       // the formula, after confirmation when it isn't empty.
       const rawText = this.isRawMode ? ensureString(this.value) : ''
-      const newFormula = rawText ? toFormulaStringLiteral(rawText) : ''
+      const newFormula = rawText ? this.rawValueToFormula(rawText) : ''
 
       this.isHandlingModeChange = true
       this.$emit('update:mode', newMode)
