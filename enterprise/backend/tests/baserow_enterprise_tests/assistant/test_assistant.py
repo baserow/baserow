@@ -48,6 +48,7 @@ from baserow.core.ai_provider.constants import (
 )
 from baserow.core.ai_provider.handler import AIProviderHandler
 from baserow.core.ai_provider.models import AIProviderConfig, AIProviderModel
+from baserow.core.cache import local_cache
 from baserow.core.chat_runs.handler import ChatRunHandler
 from baserow.core.chat_runs.models import ChatRunStatus
 from baserow.test_utils.sentry import (
@@ -1895,9 +1896,14 @@ class TestResolveAssistantModel:
             side_effect=RuntimeError("provider rejected the request"),
         ) as run:
             for _ in range(2):
-                with pytest.raises(
-                    AssistantConfiguredModelNotAvailableError,
-                    match="openai:instance-model",
+                # Each check is another request, which starts with an empty local
+                # cache.
+                with (
+                    local_cache.context(),
+                    pytest.raises(
+                        AssistantConfiguredModelNotAvailableError,
+                        match="openai:instance-model",
+                    ),
                 ):
                     check_lm_ready_or_raise(workspace)
 
@@ -1931,7 +1937,10 @@ class TestResolveAssistantModel:
             ) as test_model,
         ):
             check_lm_ready_or_raise(workspace)
-            check_lm_ready_or_raise(workspace)
+            # A later check is another request, which starts with an empty local
+            # cache.
+            with local_cache.context():
+                check_lm_ready_or_raise(workspace)
 
             model = AIProviderHandler.update_model(
                 model, model_identifier=f"{identifier}-updated"

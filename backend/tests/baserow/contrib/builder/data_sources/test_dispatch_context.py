@@ -498,8 +498,9 @@ def test_builder_dispatch_context_public_allowed_properties_is_cached(
         result = dispatch_context.public_allowed_properties
         assert result == expected_results
 
-    # Subsequent calls to the property should *not* cause any DB queries.
-    with django_assert_num_queries(0):
+    # Subsequent calls to the property should *not* cause any DB queries. A later
+    # call is another request, which starts with an empty local cache.
+    with local_cache.context(), django_assert_num_queries(0):
         result = dispatch_context.public_allowed_properties
         assert result == expected_results
 

@@ -20,7 +20,7 @@ from baserow.contrib.automation.nodes.registries import automation_node_type_reg
 from baserow.contrib.automation.nodes.service import AutomationNodeService
 from baserow.contrib.automation.nodes.trash_types import AutomationNodeTrashableItemType
 from baserow.contrib.automation.workflows.constants import WORKFLOW_DIRTY_CACHE_KEY
-from baserow.core.cache import global_cache
+from baserow.core.cache import global_cache, local_cache
 from baserow.core.exceptions import UserNotInWorkspace
 from baserow.core.graph.exceptions import GraphPointReferencePointInvalid
 from baserow.core.trash.handler import TrashHandler
@@ -999,7 +999,10 @@ def test_update_node_updates_workflow_dirty_cache(data_fixture):
 
     AutomationNodeService().update_node(user, node.id, label="foo label")
 
-    assert global_cache.get(cache_key, default=False) is True
+    # The flag is read by the next test run, which is another request or task and
+    # starts with an empty local cache.
+    with local_cache.context():
+        assert global_cache.get(cache_key, default=False) is True
 
 
 @pytest.mark.django_db
@@ -1032,7 +1035,10 @@ def test_move_node_updates_workflow_dirty_cache(data_fixture):
         output="",
     )
 
-    assert global_cache.get(cache_key, default=False) is True
+    # The flag is read by the next test run, which is another request or task and
+    # starts with an empty local cache.
+    with local_cache.context():
+        assert global_cache.get(cache_key, default=False) is True
 
 
 @pytest.mark.django_db
@@ -1124,7 +1130,10 @@ def test_create_node_updates_workflow_dirty_cache(data_fixture):
         output="",
     )
 
-    assert global_cache.get(cache_key, default=False) is True
+    # The flag is read by the next test run, which is another request or task and
+    # starts with an empty local cache.
+    with local_cache.context():
+        assert global_cache.get(cache_key, default=False) is True
 
 
 @pytest.mark.django_db
@@ -1144,7 +1153,10 @@ def test_duplicate_node_updates_workflow_dirty_cache(data_fixture):
 
     AutomationNodeService().duplicate_node(user, node.id)
 
-    assert global_cache.get(cache_key, default=False) is True
+    # The flag is read by the next test run, which is another request or task and
+    # starts with an empty local cache.
+    with local_cache.context():
+        assert global_cache.get(cache_key, default=False) is True
 
 
 @pytest.mark.django_db
@@ -1164,7 +1176,10 @@ def test_delete_node_updates_workflow_dirty_cache(data_fixture):
 
     AutomationNodeService().delete_node(user, node.id)
 
-    assert global_cache.get(cache_key, default=False) is True
+    # The flag is read by the next test run, which is another request or task and
+    # starts with an empty local cache.
+    with local_cache.context():
+        assert global_cache.get(cache_key, default=False) is True
 
 
 @pytest.mark.django_db

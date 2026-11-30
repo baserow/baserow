@@ -1227,9 +1227,10 @@ def test_async_start_workflow_creates_rate_limited_history_once_until_cache_rese
     handler = AutomationWorkflowHandler()
 
     with freeze_time("2026-01-26 13:00:00"):
-        handler.async_start_workflow(published_workflow)
-        handler.async_start_workflow(published_workflow)
-        handler.async_start_workflow(published_workflow)
+        # Each run is another request or task, which starts with an empty local cache.
+        for _ in range(3):
+            with local_cache.context():
+                handler.async_start_workflow(published_workflow)
 
     histories = AutomationWorkflowHistory.objects.filter(
         original_workflow=original_workflow
@@ -1860,12 +1861,12 @@ def test_async_start_workflow_rate_limited_runs_eventually_disable_workflow(
 
     assert original_workflow.workflow_histories.count() == 3
 
-    # A later run is another request or task, which starts with an empty local cache.
-    with freeze_time("2026-03-10 12:00:03"), local_cache.context():
-        # Should create another error
-        AutomationWorkflowHandler().async_start_workflow(published_workflow)
-        AutomationWorkflowHandler().async_start_workflow(published_workflow)
-        AutomationWorkflowHandler().async_start_workflow(published_workflow)
+    with freeze_time("2026-03-10 12:00:03"):
+        # Should create another error. Each run is another request or task, which
+        # starts with an empty local cache.
+        for _ in range(3):
+            with local_cache.context():
+                AutomationWorkflowHandler().async_start_workflow(published_workflow)
 
     assert original_workflow.workflow_histories.count() == 4
 
@@ -2358,7 +2359,10 @@ def test_ensure_published_for_run_reuse_automation(data_fixture):
 
     cloned_workflow = handler._ensure_published_for_run(workflow)
 
-    second_cloned_workflow = handler._ensure_published_for_run(workflow)
+    # A later test run is another request or task, which starts with an empty local
+    # cache.
+    with local_cache.context():
+        second_cloned_workflow = handler._ensure_published_for_run(workflow)
 
     assert cloned_workflow.automation_id == second_cloned_workflow.automation_id
 
@@ -2393,7 +2397,10 @@ def test_ensure_published_for_run_ignores_published_workflow_states(data_fixture
 
     published_workflow = handler.publish(workflow)
     clone = handler._ensure_published_for_run(workflow)
-    second_clone = handler._ensure_published_for_run(workflow)
+    # Each later test run is another request or task, which starts with an empty
+    # local cache.
+    with local_cache.context():
+        second_clone = handler._ensure_published_for_run(workflow)
 
     assert published_workflow.state == WorkflowState.LIVE
     assert clone.id != published_workflow.id
@@ -2404,8 +2411,10 @@ def test_ensure_published_for_run_ignores_published_workflow_states(data_fixture
     handler.update_workflow(workflow, state=WorkflowState.PAUSED)
     published_workflow.refresh_from_db()
 
-    clone_after = handler._ensure_published_for_run(workflow)
-    second_clone_after = handler._ensure_published_for_run(workflow)
+    with local_cache.context():
+        clone_after = handler._ensure_published_for_run(workflow)
+    with local_cache.context():
+        second_clone_after = handler._ensure_published_for_run(workflow)
 
     assert published_workflow.state == WorkflowState.PAUSED
     assert clone_after.id == clone.id
@@ -2840,13 +2849,17 @@ def test_publishing_leaves_the_draft_dirty_flag_alone(data_fixture):
             AutomationWorkflowHandler().publish(workflow)
             raise RuntimeError("refused")
 
-    assert global_cache.get(dirty_key, default=False) is True
+    # The flag is read by a later test run, which is another request or task and
+    # starts with an empty local cache.
+    with local_cache.context():
+        assert global_cache.get(dirty_key, default=False) is True
 
     with transaction.atomic():
         AutomationWorkflowHandler().publish(workflow)
 
     # Publishing doesn't make a test clone, so the draft stays dirty for it.
-    assert global_cache.get(dirty_key, default=False) is True
+    with local_cache.context():
+        assert global_cache.get(dirty_key, default=False) is True
 
 
 @pytest.mark.django_db(transaction=True)
