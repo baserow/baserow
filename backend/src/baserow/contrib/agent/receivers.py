@@ -111,23 +111,3 @@ def stop_replies_of_deleted_workspace(sender, workspace_id: int, **kwargs) -> No
     ChatRunHandler().request_cancel_on_commit(
         AGENT_RUN_TYPE, Q(workspace_id=workspace_id)
     )
-
-
-@receiver(workspace_user_deleted)
-def stop_replies_of_left_member(
-    sender, workspace_user: WorkspaceUser, **kwargs
-) -> None:
-    """
-    Stop the replies written as a member who left the workspace or was removed.
-
-    :param sender: The sender of the signal.
-    :param workspace_user: The deleted membership.
-    """
-
-    ChatRunHandler().request_cancel_on_commit(
-        AGENT_RUN_TYPE,
-        Q(
-            workspace_id=workspace_user.workspace_id,
-            created_by_id=workspace_user.user_id,
-        ),
-    )

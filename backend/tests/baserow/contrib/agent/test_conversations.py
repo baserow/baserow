@@ -37,7 +37,7 @@ from baserow.core.action.scopes import ApplicationActionScopeType
 from baserow.core.chat_runs.handler import ChatRunHandler
 from baserow.core.chat_runs.models import ChatRun
 from baserow.core.exceptions import PermissionException
-from baserow.core.models import TrashEntry, WorkspaceUser
+from baserow.core.models import TrashEntry
 from baserow.core.registries import Plugin, plugin_registry
 from baserow.core.signals import application_pending_count_updated
 from baserow.core.trash.exceptions import CannotRestoreItemNotOwnedByUser
@@ -711,8 +711,8 @@ def test_a_deleted_conversation_stops_its_reply_and_only_its_owner_restores_it(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("removed", ["agent", "workspace", "member"])
-def test_a_running_reply_stops_once_its_agent_workspace_or_member_is_removed(
+@pytest.mark.parametrize("removed", ["agent", "workspace"])
+def test_a_running_reply_stops_once_its_agent_or_workspace_is_removed(
     data_fixture,
     configured_agent,
     api_client,
@@ -741,14 +741,6 @@ def test_a_running_reply_stops_once_its_agent_workspace_or_member_is_removed(
         "agent": reverse("api:applications:item", kwargs={"application_id": agent.id}),
         "workspace": reverse(
             "api:workspaces:item", kwargs={"workspace_id": workspace.id}
-        ),
-        "member": reverse(
-            "api:workspaces:users:item",
-            kwargs={
-                "workspace_user_id": WorkspaceUser.objects.get(
-                    workspace=workspace, user=member
-                ).id
-            },
         ),
     }[removed]
 

@@ -24,8 +24,10 @@ from baserow.contrib.integrations.mcp.toolset import approval_key
 from baserow.core.action.registries import action_type_registry
 from baserow.core.chat_runs.handler import ChatRunHandler
 from baserow.core.chat_runs.models import ChatRun, ChatRunStatus
+from baserow.core.handler import CoreHandler
 from baserow.core.identities.handler import IdentityHandler
 from baserow.core.integrations.signals import integration_updated
+from baserow.core.models import WorkspaceUser
 from baserow.core.signals import application_updated
 
 from .utils import agent_url, new_conversation
@@ -461,3 +463,40 @@ def test_always_allow_stops_an_mcp_tool_asking_first_while_it_is_the_approved_on
     broadcast.assert_called_once()
     assert broadcast.call_args.kwargs["integration"].id == integration.id
     assert broadcast.call_args.kwargs["user"] is None
+
+
+@pytest.mark.django_db
+def test_a_removed_member_can_no_longer_send_or_decide(
+    api_client, data_fixture, configured_agent
+):
+    admin = data_fixture.create_user()
+    member, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    agent = configured_agent(workspace=workspace)
+    conversation = data_fixture.create_agent_conversation(user=member, agent=agent)
+    reply = data_fixture.create_agent_message(
+        conversation=conversation,
+        role=AgentMessage.Role.ASSISTANT,
+        status=AgentReplyStatus.WAITING,
+        content="",
+    )
+    approval = data_fixture.create_agent_tool_approval(reply=reply)
+    CoreHandler().delete_workspace_user(
+        admin, WorkspaceUser.objects.get(workspace=workspace, user=member)
+    )
+    # A tab the member still has open.
+    api_client.credentials(HTTP_AUTHORIZATION=f"JWT {token}")
+    url = agent_url(agent, "messages", conversation_uuid=conversation.uuid)
+
+    sent = api_client.post(
+        url, {"uuid": str(uuid4()), "content": "And more"}, format="json"
+    )
+    decided = api_client.post(
+        agent_url(agent, "approvals", conversation_uuid=conversation.uuid),
+        {"decisions": [{"id": approval.id, "approved": True}]},
+        format="json",
+    )
+
+    assert (sent.status_code, decided.status_code) == (401, 401)
+    assert statuses(reply) == ("waiting", ["pending"])
+    assert conversation.messages.count() == 1
