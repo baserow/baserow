@@ -36,7 +36,7 @@ from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.table.exceptions import TableDoesNotExist
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.core.app_auth_providers.models import AppAuthProvider
-from baserow.core.cache import global_cache
+from baserow.core.cache import global_cache, local_cache
 from baserow.core.handler import CoreHandler
 from baserow.core.registries import plugin_registry
 from baserow.core.user.exceptions import UserNotFound
@@ -2696,9 +2696,12 @@ def self_hosted_license_plugin():
 
 def mark_over_limit_since(user_source, since):
     workspace = user_source.application.specific.get_workspace()
-    global_cache.update(
-        get_over_limit_cache_key(workspace.id), lambda _: since.isoformat()
-    )
+    # The periodic check stamps the moment in its own task, so the login that reads
+    # it starts with an empty local cache.
+    with local_cache.context():
+        global_cache.update(
+            get_over_limit_cache_key(workspace.id), lambda _: since.isoformat()
+        )
 
 
 @pytest.mark.django_db
