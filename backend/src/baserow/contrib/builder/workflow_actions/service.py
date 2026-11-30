@@ -333,7 +333,7 @@ class BuilderWorkflowActionService:
     def dispatch_action(
         self,
         user,
-        workflow_action: BuilderWorkflowServiceAction,
+        workflow_action: BuilderWorkflowAction,
         dispatch_context: BuilderDispatchContext,
     ) -> Any:
         """
