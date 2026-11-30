@@ -1,3 +1,6 @@
+import queue
+import threading
+import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -6,8 +9,14 @@ from django.db import connection, transaction
 
 import pytest
 from celery import concurrency, signals
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 
-from baserow.config.celery import app, recover_from_open_db_transaction
+from baserow.config.celery import (
+    ThreadsPool,
+    _TaskRun,
+    app,
+    recover_from_open_db_transaction,
+)
 
 
 @pytest.mark.django_db
@@ -213,3 +222,129 @@ def test_threads_pool_runs_worker_process_init_handlers():
 
     assert len(received) == 1
     pool.executor.shutdown()
+
+
+@pytest.fixture
+def threads_pool():
+    pool = ThreadsPool(limit=1)
+    yield pool
+    pool.on_stop()
+
+
+def _apply(
+    pool: ThreadsPool, fn, timeouts: list | None = None, **limits
+) -> queue.Queue:
+    results = queue.Queue()
+    timeouts = [] if timeouts is None else timeouts
+    pool.apply_async(
+        fn,
+        callback=results.put,
+        timeout_callback=lambda soft, timeout: timeouts.append((soft, timeout)),
+        **limits,
+    )
+    return results
+
+
+def _wait_for_limit():
+    try:
+        while True:
+            time.sleep(0.01)
+    except SoftTimeLimitExceeded:
+        return "soft"
+
+
+def _ignore_soft_limit_until_hard_limit():
+    while True:
+        try:
+            time.sleep(0.01)
+        except SoftTimeLimitExceeded:
+            continue
+        except TimeLimitExceeded:
+            return "hard"
+
+
+def _sleep_half_a_second():
+    for _ in range(50):
+        time.sleep(0.01)
+    return "done"
+
+
+def test_threads_pool_raises_the_soft_time_limit_in_the_task(threads_pool):
+    timeouts = []
+
+    results = _apply(
+        threads_pool, _wait_for_limit, timeouts, soft_timeout=0.1, timeout=5
+    )
+
+    assert results.get(timeout=5) == "soft"
+    assert timeouts == [(True, 0.1)]
+
+
+def test_threads_pool_raises_the_hard_time_limit_when_the_soft_one_is_caught(
+    threads_pool,
+):
+    results = _apply(
+        threads_pool,
+        _ignore_soft_limit_until_hard_limit,
+        soft_timeout=0.1,
+        timeout=0.3,
+    )
+
+    assert results.get(timeout=5) == "hard"
+
+
+def test_threads_pool_time_limits_of_a_finished_task_spare_the_next_one(
+    threads_pool,
+):
+    first = _apply(threads_pool, lambda: "first", soft_timeout=0.1, timeout=0.2)
+    assert first.get(timeout=5) == "first"
+
+    second = _apply(threads_pool, _sleep_half_a_second)
+
+    assert second.get(timeout=5) == "done"
+
+
+def _wait_in_a_thread_for_the_run_to_end(act_on_run) -> str:
+    """
+    Raises time limits at a task's thread while it waits in a blocking call, which
+    holds them back until the call returns, like at the moment a task ends.
+    """
+
+    runs, ended, outcome = queue.Queue(), threading.Event(), queue.Queue()
+
+    def task_thread():
+        runs.put(_TaskRun())
+        try:
+            ended.wait()
+            time.sleep(0.05)
+            outcome.put("clean")
+        except SoftTimeLimitExceeded:
+            outcome.put("interrupted")
+
+    threading.Thread(target=task_thread, daemon=True).start()
+    act_on_run(runs.get(timeout=5))
+    ended.set()
+    return outcome.get(timeout=5)
+
+
+def test_task_run_end_drops_a_time_limit_not_received_yet():
+    def interrupt_then_end(run):
+        run.interrupt(SoftTimeLimitExceeded)
+        run.end()
+
+    assert _wait_in_a_thread_for_the_run_to_end(interrupt_then_end) == "clean"
+
+
+def test_task_run_time_limit_after_the_end_is_ignored():
+    def end_then_interrupt(run):
+        run.end()
+        run.interrupt(SoftTimeLimitExceeded)
+
+    assert _wait_in_a_thread_for_the_run_to_end(end_then_interrupt) == "clean"
+
+
+def test_task_run_time_limit_reaches_a_running_task():
+    def interrupt(run):
+        run.interrupt(SoftTimeLimitExceeded)
+
+    assert _wait_in_a_thread_for_the_run_to_end(interrupt) == "interrupted"

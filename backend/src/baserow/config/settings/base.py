@@ -1534,6 +1534,8 @@ if os.getenv("EMAIL_SMTP", ""):
 
     EMAIL_SSL_CERTFILE = os.getenv("EMAIL_SMTP_SSL_CERTFILE_PATH", None)
     EMAIL_SSL_KEYFILE = os.getenv("EMAIL_SMTP_SSL_KEYFILE_PATH", None)
+    # A silent SMTP server would block a threads-pool worker forever.
+    EMAIL_TIMEOUT = 60
 else:
     CELERY_EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
