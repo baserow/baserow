@@ -37,6 +37,7 @@ BASEROW_AMOUNT_OF_GUNICORN_WORKERS=${BASEROW_AMOUNT_OF_GUNICORN_WORKERS:-3}
 
 # Celery related variables
 BASEROW_RUN_MINIMAL=${BASEROW_RUN_MINIMAL:-}
+BASEROW_CELERY_POOL=${BASEROW_CELERY_POOL:-prefork}
 BASEROW_CELERY_BEAT_STARTUP_DELAY=${BASEROW_CELERY_BEAT_STARTUP_DELAY:-15}
 BASEROW_CELERY_BEAT_DEBUG_LEVEL=${BASEROW_CELERY_BEAT_DEBUG_LEVEL:-INFO}
 
@@ -211,6 +212,11 @@ run_setup_commands_if_configured(){
   fi
 }
 
+# On threads BASEROW_AMOUNT_OF_WORKERS counts threads, so it needn't be 1 here.
+runs_single_celery_worker(){
+  [[ -n "$BASEROW_RUN_MINIMAL" && ( "$BASEROW_AMOUNT_OF_WORKERS" == "1" || "$BASEROW_CELERY_POOL" == "threads" ) ]]
+}
+
 start_celery_worker(){
   startup_plugin_setup
   if [[ -n "$BASEROW_RUN_MINIMAL" ]]; then
@@ -221,6 +227,17 @@ start_celery_worker(){
   if [[ -n "$BASEROW_AMOUNT_OF_WORKERS" ]]; then
     EXTRA_CELERY_ARGS+=(--concurrency "$BASEROW_AMOUNT_OF_WORKERS")
   fi
+  case "$BASEROW_CELERY_POOL" in
+    prefork) ;;
+    threads)
+      export CELERY_CUSTOM_WORKER_POOL="baserow.config.celery:ThreadsPool"
+      EXTRA_CELERY_ARGS+=(-P custom)
+    ;;
+    *)
+      echo "BASEROW_CELERY_POOL must be prefork or threads, not '$BASEROW_CELERY_POOL'." >&2
+      exit 1
+    ;;
+  esac
   exec celery -A baserow worker "${EXTRA_CELERY_ARGS[@]}" -l INFO "$@"
 }
 
@@ -375,7 +392,7 @@ case "$1" in
         exec just check-migrations
     ;;
     celery-worker)
-      if [[ -n "${BASEROW_RUN_MINIMAL}" && $BASEROW_AMOUNT_OF_WORKERS == "1" ]]; then
+      if runs_single_celery_worker; then
         export OTEL_SERVICE_NAME="celery-worker-combined"
         echo "Starting combined celery and export worker..."
         start_celery_worker -Q celery,realtime,export,maintenance,automation_workflow,chat_run -n default-worker@%h "${@:2}"
@@ -389,7 +406,7 @@ case "$1" in
       exec celery -A baserow inspect ping -d "default-worker@$HOSTNAME" -t 10 "${@:2}"
     ;;
     celery-exportworker)
-      if [[ -n "${BASEROW_RUN_MINIMAL}" && $BASEROW_AMOUNT_OF_WORKERS == "1" ]]; then
+      if runs_single_celery_worker; then
         echo "Not starting export worker as the other worker will handle both queues " \
              "to reduce memory usage"
         while true; do sleep 2073600; done
