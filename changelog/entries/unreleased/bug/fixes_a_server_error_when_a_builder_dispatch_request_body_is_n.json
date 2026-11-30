@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fixes a server error when a builder dispatch request body is not a JSON object",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-11-30"
+}

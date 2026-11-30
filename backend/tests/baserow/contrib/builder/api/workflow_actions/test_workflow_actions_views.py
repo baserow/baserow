@@ -2010,6 +2010,48 @@ def test_dispatch_local_baserow_update_row_workflow_action_using_formula_with_da
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "raw_body,type_name",
+    [("null", "NoneType"), ("[]", "list"), ('"x"', "str"), ("1", "int")],
+)
+def test_dispatch_workflow_action_with_non_object_body(
+    api_client, data_fixture, raw_body, type_name
+):
+    user, token = data_fixture.create_user_and_token()
+    builder = data_fixture.create_builder_application(user=user)
+    page = data_fixture.create_builder_page(user=user, builder=builder)
+    element = data_fixture.create_builder_button_element(page=page)
+    workflow_action = data_fixture.create_local_baserow_create_row_workflow_action(
+        page=page, element=element, event=EventTypes.CLICK, user=user
+    )
+
+    url = reverse(
+        "api:builder:workflow_action:dispatch",
+        kwargs={"workflow_action_id": workflow_action.id},
+    )
+    response = api_client.post(
+        url,
+        raw_body,
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json() == {
+        "error": "ERROR_REQUEST_BODY_VALIDATION",
+        "detail": {
+            "non_field_errors": [
+                {
+                    "code": "invalid",
+                    "error": "Invalid data. Expected types are: dict, but got "
+                    f"{type_name}.",
+                }
+            ]
+        },
+    }
+
+
+@pytest.mark.django_db
 def test_dispatch_workflow_action_with_invalid_form_data(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     builder = data_fixture.create_builder_application(user=user)

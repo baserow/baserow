@@ -534,6 +534,7 @@ class DispatchDataSourceView(APIView):
             DataSourceRefinementForbidden: ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN,
         }
     )
+    @require_request_data_type(dict)
     def post(self, request, data_source_id: int):
         """
         Call the given data_source related service dispatch method.
@@ -600,6 +601,7 @@ class SimulateDispatchDataSourceView(APIView):
     )
     @transaction.atomic
     @map_exceptions(DATA_SOURCE_DISPATCH_EXCEPTIONS)
+    @require_request_data_type(dict)
     def post(self, request, data_source_id: int):
         """
         Test the given data_source and store the result as its sample data.
@@ -658,6 +660,7 @@ class DispatchDataSourcesView(APIView):
             DoesNotExist: ERROR_DATA_DOES_NOT_EXIST,
         }
     )
+    @require_request_data_type(dict)
     def post(self, request, page_id: int):
         """
         Call the given data_source related service dispatch method.
@@ -753,6 +756,7 @@ class GetRecordNamesView(APIView):
             ServiceImproperlyConfiguredDispatchException: ERROR_SERVICE_IMPROPERLY_CONFIGURED,
         }
     )
+    @require_request_data_type(dict)
     def get(self, request, data_source_id: int, builder_id: int | None = None):
         # Find the data source corresponding to the given id
         data_source = DataSourceHandler().get_data_source(data_source_id)
