@@ -349,3 +349,149 @@ def test_global_get_recomputes_when_the_lock_expires_before_the_computation_ends
     worker.join(timeout=5)
 
     assert value == "computed by waiter"
+
+
+def test_local_cache_set_stores_and_replaces_a_value():
+    key = f"local-set-{uuid4().hex}"
+
+    local_cache.set(key, "a")
+    assert local_cache.get_if_cached(key) == "a"
+
+    local_cache.set(key, "b")
+    assert local_cache.get_if_cached(key) == "b"
+
+
+@override_settings(BASEROW_USE_LOCAL_CACHE=False)
+def test_local_cache_set_does_nothing_when_disabled():
+    key = f"local-set-disabled-{uuid4().hex}"
+
+    local_cache.set(key, "a")
+
+    with override_settings(BASEROW_USE_LOCAL_CACHE=True):
+        assert local_cache.get_if_cached(key, "missing") == "missing"
+
+
+def test_global_get_reads_only_the_version_on_a_repeat_read():
+    key = f"repeat-read-{uuid4().hex}"
+    version_key = global_cache._get_version_cache_key(key)
+
+    first = global_cache.get(key, default=lambda: {"a": [1, 2, 3]})
+
+    with patch.object(cache, "get", wraps=cache.get) as mocked_get:
+        second = global_cache.get(
+            key, default=lambda: pytest.fail("must not compute again")
+        )
+
+    mocked_get.assert_called_once_with(version_key, 0)
+    assert second is first
+
+
+@pytest.mark.parametrize("value", [None, False, 0, ""])
+def test_global_get_memoizes_falsy_values(value):
+    key = f"falsy-{uuid4().hex}"
+    version_key = global_cache._get_version_cache_key(key)
+
+    assert global_cache.get(key, default=lambda: value) == value
+
+    with patch.object(cache, "get", wraps=cache.get) as mocked_get:
+        result = global_cache.get(
+            key, default=lambda: pytest.fail("must not compute again")
+        )
+
+    mocked_get.assert_called_once_with(version_key, 0)
+    assert result is value
+
+
+def test_global_get_does_not_memoize_a_failing_default():
+    key = f"failing-default-{uuid4().hex}"
+
+    def default():
+        raise ValueError("unexpected error")
+
+    with pytest.raises(ValueError):
+        global_cache.get(key, default=default)
+
+    assert global_cache.get(key, default=lambda: "b") == "b"
+
+
+def test_global_invalidate_is_seen_in_the_same_local_cache_scope():
+    key = f"invalidate-{uuid4().hex}"
+
+    assert global_cache.get(key, default=lambda: "a") == "a"
+
+    global_cache.invalidate(key)
+
+    assert global_cache.get(key, default=lambda: "b") == "b"
+
+
+def test_global_invalidate_with_a_shared_invalidate_key_is_seen_in_the_same_scope():
+    key_1 = f"shared-1-{uuid4().hex}"
+    key_2 = f"shared-2-{uuid4().hex}"
+    invalidate_key = f"shared-invalidate-{uuid4().hex}"
+
+    assert global_cache.get(key_1, lambda: "a1", invalidate_key=invalidate_key) == "a1"
+    assert global_cache.get(key_2, lambda: "a2", invalidate_key=invalidate_key) == "a2"
+
+    global_cache.invalidate(invalidate_key=invalidate_key)
+
+    assert global_cache.get(key_1, lambda: "b1", invalidate_key=invalidate_key) == "b1"
+    assert global_cache.get(key_2, lambda: "b2", invalidate_key=invalidate_key) == "b2"
+
+
+def test_global_update_is_seen_in_the_same_local_cache_scope():
+    key = f"update-{uuid4().hex}"
+    version_key = global_cache._get_version_cache_key(key)
+
+    assert global_cache.get(key, default=lambda: "a") == "a"
+
+    global_cache.update(key, lambda _: "b")
+
+    with patch.object(cache, "get", wraps=cache.get) as mocked_get:
+        result = global_cache.get(
+            key, default=lambda: pytest.fail("must not compute again")
+        )
+
+    mocked_get.assert_called_once_with(version_key, 0)
+    assert result == "b"
+
+
+def test_global_get_sees_a_write_from_another_process_only_in_a_new_scope():
+    key = f"other-process-{uuid4().hex}"
+    value_key = global_cache._get_versioned_cache_key(key)
+
+    assert global_cache.get(key, default=lambda: "a") == "a"
+
+    # Stands in for another process writing the value.
+    cache.set(value_key, "b")
+
+    assert global_cache.get(key, default=lambda: "c") == "a"
+
+    with local_cache.context():
+        assert global_cache.get(key, default=lambda: "c") == "b"
+
+
+def test_global_get_reads_redis_again_inside_an_isolated_scope():
+    key = f"isolated-{uuid4().hex}"
+    value_key = global_cache._get_versioned_cache_key(key)
+
+    assert global_cache.get(key, default=lambda: "a") == "a"
+
+    # Stands in for another process writing the value.
+    cache.set(value_key, "b")
+
+    with local_cache.isolated():
+        assert global_cache.get(key, default=lambda: "c") == "b"
+
+    assert global_cache.get(key, default=lambda: "c") == "b"
+
+
+@override_settings(BASEROW_USE_LOCAL_CACHE=False)
+def test_global_get_skips_the_local_layer_when_local_cache_is_disabled():
+    key = f"disabled-{uuid4().hex}"
+    value_key = global_cache._get_versioned_cache_key(key)
+
+    assert global_cache.get(key, default=lambda: "a") == "a"
+
+    cache.set(value_key, "b")
+
+    assert global_cache.get(key, default=lambda: "c") == "b"

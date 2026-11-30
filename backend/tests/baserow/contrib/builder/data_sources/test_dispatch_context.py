@@ -1,6 +1,7 @@
 import json
 from unittest.mock import MagicMock, Mock, patch
 
+from django.core.cache import cache
 from django.http import HttpRequest
 
 import pytest
@@ -13,6 +14,7 @@ from baserow.contrib.builder.data_sources.exceptions import (
     DataSourceRefinementForbidden,
 )
 from baserow.contrib.builder.elements.element_types import collection_element_types
+from baserow.core.cache import local_cache
 from baserow.core.services.utils import ServiceAdhocRefinements
 from baserow.core.user_sources.user_source_user import UserSourceUser
 
@@ -500,6 +502,82 @@ def test_builder_dispatch_context_public_allowed_properties_is_cached(
     with django_assert_num_queries(0):
         result = dispatch_context.public_allowed_properties
         assert result == expected_results
+
+
+@pytest.mark.django_db
+def test_builder_dispatch_context_public_allowed_properties_reads_the_value_from_redis_once(
+    data_fixture,
+):
+    user, token = data_fixture.create_user_and_token()
+    table, fields, rows = data_fixture.build_table(
+        user=user,
+        columns=[
+            ("Name", "text"),
+            ("Color", "text"),
+        ],
+        rows=[
+            ["Apple", "Red"],
+            ["Banana", "Yellow"],
+            ["Cherry", "Purple"],
+        ],
+    )
+    builder = data_fixture.create_builder_application(user=user)
+
+    user_source, integration = data_fixture.create_user_table_and_role(
+        user,
+        builder,
+        "foo_user_role",
+    )
+    user_source_user = UserSourceUser(
+        user_source, None, 1, "foo_username", "foo@bar.com", role="foo_user_role"
+    )
+
+    integration = data_fixture.create_local_baserow_integration(
+        user=user, application=builder
+    )
+    page = data_fixture.create_builder_page(user=user, builder=builder)
+
+    data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
+        user=user,
+        page=page,
+        integration=integration,
+        table=table,
+    )
+    data_fixture.create_builder_heading_element(
+        page=page,
+        value=f"get('data_source.{data_source.id}.0.field_{fields[0].id}')",
+    )
+
+    request = Request(HttpRequest())
+    request.user_source_user = user_source_user
+
+    dispatch_context = BuilderDispatchContext(
+        request,
+        page,
+        only_expose_public_allowed_properties=True,
+    )
+
+    expected_results = {
+        "all": {data_source.service.id: [f"field_{fields[0].id}"]},
+        "external": {data_source.service.id: [f"field_{fields[0].id}"]},
+        "internal": {},
+    }
+
+    # Fill Redis with the value.
+    assert dispatch_context.public_allowed_properties == expected_results
+
+    with local_cache.context():
+        with patch.object(cache, "get", wraps=cache.get) as mocked_get:
+            for _ in range(3):
+                assert dispatch_context.public_allowed_properties == expected_results
+
+    keys = [
+        call.args[0]
+        for call in mocked_get.call_args_list
+        if "used_properties_for_page" in call.args[0]
+    ]
+    assert len([key for key in keys if key.endswith("__current_version")]) == 3
+    assert len([key for key in keys if "__version_" in key]) == 1
 
 
 @pytest.mark.django_db

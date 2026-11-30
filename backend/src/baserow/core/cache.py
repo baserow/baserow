@@ -89,6 +89,23 @@ class LocalCache:
 
         return self._local.cache.get(key, default)
 
+    def set(self, key: str, value):
+        """
+        Stores the value for the key, replacing the one cached before if any. Nothing
+        is stored when the cache is disabled.
+
+        :param key: The key to store the value under.
+        :param value: The value to store.
+        """
+
+        if not settings.BASEROW_USE_LOCAL_CACHE:
+            return
+
+        if not hasattr(self._local, "cache"):
+            self._local.cache = {}
+
+        self._local.cache[key] = value
+
     def delete(self, key: str):
         """
         Delete a value from the cache. If the key does not exist, no action is taken.
@@ -202,6 +219,13 @@ class GlobalCache:
     Be careful to make sure all values used in the callback should be part of the key
     otherwise you may experience inconsistency.
 
+    Each value is also kept in `local_cache` after its first read, so later reads in
+    the same request or task skip the value's Redis read and the unpickling. The
+    returned values are shared within that scope and must be treated as read-only.
+    Within one scope, a timeout expiry or an `update` from another process is not
+    seen until the scope ends, while an `invalidate` from any process is seen on the
+    next read. Setting `BASEROW_USE_LOCAL_CACHE=false` disables this layer.
+
     Example Usage:
 
         # Storing and retrieving a value
@@ -216,6 +240,7 @@ class GlobalCache:
     """
 
     VERSION_KEY_TTL = 60 * 60 * 24 * 10  # 10 days
+    LOCAL_VALUE_KEY_PREFIX = "global_cache_value_"
 
     def _get_version_cache_key(
         self, key: str, invalidate_key: None | str = None
@@ -292,6 +317,13 @@ class GlobalCache:
         """
 
         cache_key_to_use = self._get_versioned_cache_key(key, invalidate_key)
+
+        local_key = f"{self.LOCAL_VALUE_KEY_PREFIX}{cache_key_to_use}"
+        local_value = local_cache.get_if_cached(local_key, SENTINEL)
+        if local_value is not SENTINEL:
+            logger.debug(f"Global cache local hit for: {key}")
+            return local_value
+
         cached = cache.get(cache_key_to_use, SENTINEL)
 
         if cached is SENTINEL:
@@ -331,6 +363,7 @@ class GlobalCache:
         else:
             logger.debug(f"Global cache hit for: {key}")
 
+        local_cache.set(local_key, cached)
         return cached
 
     def update(
@@ -367,6 +400,7 @@ class GlobalCache:
                     # and it's been stolen so we don't really care
                     pass
 
+        local_cache.set(f"{self.LOCAL_VALUE_KEY_PREFIX}{cache_key_to_use}", new_value)
         return new_value
 
     def invalidate(self, key: None | str = None, invalidate_key: None | str = None):
@@ -383,6 +417,8 @@ class GlobalCache:
 
         logger.debug(f"Global cache invalidation for: {key or invalidate_key}")
 
+        # Bumping the version changes the versioned cache key, so the `local_cache`
+        # entry of the old version is never read again.
         try:
             cache.incr(version_key, 1)
         except ValueError:
