@@ -3,6 +3,7 @@ import { useRuntimeConfig } from '#imports'
 const FF_ENABLE_ALL = '*'
 export const FF_AGENT_BUILDER = 'agent-builder'
 export const FF_USER_TEMPLATES = 'user_templates'
+export const FF_MICROSOFT_INTEGRATION = 'microsoft-integration'
 
 function getFeatureFlags(env) {
   return (env.FEATURE_FLAGS || '')

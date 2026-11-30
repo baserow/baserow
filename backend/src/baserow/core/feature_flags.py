@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 FF_ENABLE_ALL = "*"
 FF_AGENT_BUILDER = "agent-builder"
 FF_USER_TEMPLATES = "user_templates"
+FF_MICROSOFT_INTEGRATION = "microsoft-integration"
 
 
 def get_user_feature_flags(user: "AbstractUser | AnonymousUser | None") -> set[str]:

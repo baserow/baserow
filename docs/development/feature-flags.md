@@ -9,6 +9,8 @@ Add/remove features flags to the list below:
 
 - `user_templates` — template marketplace: the new template browser and user templates.
 - `agent-builder` — Agent application creation.
+- `microsoft-integration` — the Microsoft integration: connecting a Microsoft account
+  and acting as it.
 
 ## Enabling feature flags
 

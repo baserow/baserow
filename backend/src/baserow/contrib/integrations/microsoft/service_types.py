@@ -6,6 +6,10 @@ from baserow.contrib.integrations.oauth_account.service_types import (
     OAuthAccountServiceTypeMixin,
     quote_path_segments,
 )
+from baserow.core.feature_flags import (
+    FF_MICROSOFT_INTEGRATION,
+    feature_flag_is_enabled,
+)
 from baserow.core.services.exceptions import (
     ServiceImproperlyConfiguredDispatchException,
 )
@@ -37,6 +41,21 @@ class MicrosoftServiceTypeMixin(OAuthAccountServiceTypeMixin):
     """
 
     integration_type = "microsoft"
+
+    def get_oauth_integration(self, service) -> MicrosoftIntegration:
+        """
+        :raises ServiceImproperlyConfiguredDispatchException: Also while the
+            feature flag is off for whoever signed in.
+        """
+
+        integration = super().get_oauth_integration(service)
+        if not feature_flag_is_enabled(
+            FF_MICROSOFT_INTEGRATION, user=integration.connected_by
+        ):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "Microsoft integrations aren't available."
+            )
+        return integration
 
     def get_microsoft_integration(self, service) -> MicrosoftIntegration:
         return self.get_oauth_integration(service)

@@ -1,6 +1,7 @@
 import flushPromises from 'flush-promises'
 
 import MicrosoftIntegrationForm from '@baserow/modules/integrations/microsoft/components/MicrosoftIntegrationForm'
+import WorkspaceIntegrationCreateContext from '@baserow/modules/core/components/settings/integrations/WorkspaceIntegrationCreateContext'
 import { TestApp } from '@baserow/test/helpers/testApp'
 
 const connected = (extra = {}) => ({
@@ -48,6 +49,37 @@ describe('Microsoft integration', () => {
     expect(type.getErrorMessage({ connected: false })).toBe(
       'oauthAccountIntegrationType.errorNotConnected'
     )
+  })
+
+  // The type reads the flags from its app, so only Microsoft's is switched off.
+  // The registry outlives a test, so the app is put back after each one.
+  let originalApp = null
+  afterEach(() => {
+    if (originalApp) integrationType().app = originalApp
+    originalApp = null
+  })
+  const withoutMicrosoftFlag = () => {
+    const type = integrationType()
+    originalApp = type.app
+    type.app = Object.create(type.app, {
+      $featureFlagIsEnabled: {
+        value: (flag) => flag !== 'microsoft-integration',
+      },
+    })
+  }
+
+  test('is offered only while its feature flag is on', async () => {
+    const offered = async () => {
+      const wrapper = await testApp.mount(WorkspaceIntegrationCreateContext)
+      return wrapper.vm.integrationTypes.map((type) => type.getType())
+    }
+    expect(integrationType().isEnabled()).toBe(true)
+    expect(await offered()).toContain('microsoft')
+
+    withoutMicrosoftFlag()
+    expect(integrationType().isEnabled()).toBe(false)
+    expect(await offered()).not.toContain('microsoft')
+    expect(await offered()).not.toEqual([])
   })
 
   async function mountForm(defaultValues) {
@@ -100,5 +132,17 @@ describe('Microsoft integration', () => {
       integration_id: null,
     })
     expect(popup.location.href).toContain('login.microsoftonline.com')
+  })
+
+  test("can't sign in while its feature flag is off", async () => {
+    withoutMicrosoftFlag()
+    const wrapper = await mountForm({})
+
+    expect(integrationType().canSignIn({ configured: true }, {})).toBe(false)
+    expect(
+      wrapper
+        .findAll('button')
+        .some((b) => b.text().includes('oauthAccountForm.signIn'))
+    ).toBe(false)
   })
 })
