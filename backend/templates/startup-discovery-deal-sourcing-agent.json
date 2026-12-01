@@ -1,0 +1,1435 @@
+{
+    "baserow_template_version": 1,
+    "name": "Startup Discovery & Deal Sourcing Agent",
+    "description": "Discover early-stage startups, track funding rounds and build your deal flow database.",
+    "icon": "iconoir-search",
+    "keywords": [
+        "AI deal sourcing",
+        "startup discovery",
+        "startup scouting",
+        "deal flow management",
+        "deal sourcing software",
+        "venture capital software",
+        "startup funding tracker",
+        "AI investment research",
+        "startup database",
+        "deal flow automation"
+    ],
+    "categories": [
+        "Agents",
+        "Finance and Accounting",
+        "Business Strategy"
+    ],
+    "open_application": 633,
+    "export": [
+        {
+            "id": 632,
+            "name": "VC Deal Flow",
+            "order": 1,
+            "type": "database",
+            "tables": [
+                {
+                    "id": 1118,
+                    "name": "Startups",
+                    "order": 1,
+                    "fields": [
+                        {
+                            "id": 10560,
+                            "type": "text",
+                            "name": "Company name",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10561,
+                            "type": "text",
+                            "name": "Website",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10562,
+                            "type": "long_text",
+                            "name": "One-liner",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10563,
+                            "type": "single_select",
+                            "name": "Sector",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4430,
+                                    "value": "AI",
+                                    "color": "blue",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4431,
+                                    "value": "Fintech",
+                                    "color": "green",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4432,
+                                    "value": "Healthtech",
+                                    "color": "cyan",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4433,
+                                    "value": "Climate",
+                                    "color": "green",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4434,
+                                    "value": "Developer tools",
+                                    "color": "purple",
+                                    "order": 4
+                                },
+                                {
+                                    "id": 4435,
+                                    "value": "SaaS",
+                                    "color": "orange",
+                                    "order": 5
+                                },
+                                {
+                                    "id": 4436,
+                                    "value": "Consumer",
+                                    "color": "pink",
+                                    "order": 6
+                                },
+                                {
+                                    "id": 4437,
+                                    "value": "Biotech",
+                                    "color": "red",
+                                    "order": 7
+                                },
+                                {
+                                    "id": 4438,
+                                    "value": "Other",
+                                    "color": "gray",
+                                    "order": 8
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10564,
+                            "type": "single_select",
+                            "name": "Stage",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4439,
+                                    "value": "Pre-seed",
+                                    "color": "yellow",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4440,
+                                    "value": "Seed",
+                                    "color": "green",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4441,
+                                    "value": "Series A",
+                                    "color": "blue",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4442,
+                                    "value": "Series B+",
+                                    "color": "purple",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4443,
+                                    "value": "Unknown",
+                                    "color": "gray",
+                                    "order": 4
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10565,
+                            "type": "text",
+                            "name": "Location",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10566,
+                            "type": "number",
+                            "name": "Founded",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "number_decimal_places": 0,
+                            "number_negative": true,
+                            "number_prefix": "",
+                            "number_suffix": "",
+                            "number_separator": "",
+                            "number_default": null
+                        },
+                        {
+                            "id": 10567,
+                            "type": "long_text",
+                            "name": "Founders",
+                            "description": null,
+                            "order": 7,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10568,
+                            "type": "multiple_select",
+                            "name": "Source",
+                            "description": null,
+                            "order": 8,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4444,
+                                    "value": "Hacker News",
+                                    "color": "orange",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4445,
+                                    "value": "Product Hunt",
+                                    "color": "red",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4446,
+                                    "value": "Wellfound",
+                                    "color": "blue",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4447,
+                                    "value": "Y Combinator",
+                                    "color": "orange",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4448,
+                                    "value": "TechCrunch",
+                                    "color": "green",
+                                    "order": 4
+                                },
+                                {
+                                    "id": 4449,
+                                    "value": "Sifted",
+                                    "color": "cyan",
+                                    "order": 5
+                                },
+                                {
+                                    "id": 4450,
+                                    "value": "Reddit",
+                                    "color": "red",
+                                    "order": 6
+                                },
+                                {
+                                    "id": 4451,
+                                    "value": "Indie Hackers",
+                                    "color": "blue",
+                                    "order": 7
+                                },
+                                {
+                                    "id": 4452,
+                                    "value": "Other",
+                                    "color": "gray",
+                                    "order": 8
+                                }
+                            ],
+                            "multiple_select_default": null
+                        },
+                        {
+                            "id": 10569,
+                            "type": "text",
+                            "name": "Source URL",
+                            "description": null,
+                            "order": 9,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10570,
+                            "type": "date",
+                            "name": "Discovered on",
+                            "description": null,
+                            "order": 10,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "date_format": "EU",
+                            "date_include_time": false,
+                            "date_time_format": "24",
+                            "date_show_tzinfo": false,
+                            "date_force_timezone": null
+                        },
+                        {
+                            "id": 10571,
+                            "type": "rating",
+                            "name": "Interest score",
+                            "description": null,
+                            "order": 11,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "max_value": 5,
+                            "color": "dark-orange",
+                            "style": "star"
+                        },
+                        {
+                            "id": 10572,
+                            "type": "single_select",
+                            "name": "Status",
+                            "description": null,
+                            "order": 12,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4453,
+                                    "value": "New",
+                                    "color": "blue",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4454,
+                                    "value": "Interesting",
+                                    "color": "green",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4455,
+                                    "value": "Reached out",
+                                    "color": "orange",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4456,
+                                    "value": "In conversation",
+                                    "color": "purple",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4457,
+                                    "value": "Invested",
+                                    "color": "cyan",
+                                    "order": 4
+                                },
+                                {
+                                    "id": 4458,
+                                    "value": "Passed",
+                                    "color": "gray",
+                                    "order": 5
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10573,
+                            "type": "long_text",
+                            "name": "Investor notes",
+                            "description": null,
+                            "order": 13,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10574,
+                            "type": "long_text",
+                            "name": "Agent summary",
+                            "description": null,
+                            "order": 14,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10575,
+                            "type": "link_row",
+                            "name": "Funding Rounds",
+                            "description": null,
+                            "order": 15,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1119,
+                            "link_row_related_field_id": 10585,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4536,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38633,
+                                    "field_id": 10560,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38634,
+                                    "field_id": 10561,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38635,
+                                    "field_id": 10562,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38636,
+                                    "field_id": 10563,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38637,
+                                    "field_id": 10564,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38638,
+                                    "field_id": 10565,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38639,
+                                    "field_id": 10566,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38640,
+                                    "field_id": 10567,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38641,
+                                    "field_id": 10568,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38642,
+                                    "field_id": 10569,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38643,
+                                    "field_id": 10570,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38644,
+                                    "field_id": 10571,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38645,
+                                    "field_id": 10572,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38646,
+                                    "field_id": 10573,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38647,
+                                    "field_id": 10574,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38648,
+                                    "field_id": 10575,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 6,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-29T21:30:09.448828+00:00",
+                            "updated_on": "2026-11-29T21:30:09.448828+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10560": "Pedestal AI",
+                            "field_10561": "https://www.pedestal.ai",
+                            "field_10562": "AI agents that coordinate logistics and delivery workflows across supply-chain systems.",
+                            "field_10563": 4430,
+                            "field_10564": 4440,
+                            "field_10565": "Boston, United States",
+                            "field_10566": null,
+                            "field_10567": "Raj Aggarwal (CEO); Henry Cipolla (CTO)",
+                            "field_10568": [
+                                4448
+                            ],
+                            "field_10569": "https://techcrunch.com/2026/11/17/pedestal-ai-raises-4-7-million-to-agentify-the-supply-chain/ ; https://www.pedestal.ai/about",
+                            "field_10570": "2026-11-29",
+                            "field_10571": 4,
+                            "field_10572": 4453,
+                            "field_10573": null,
+                            "field_10574": "Pedestal builds AI agents for supply-chain and delivery operations, integrating with existing data and legacy systems. TechCrunch reports it has deployed with Fortune 500 companies and major shipping firms; one deployment reduced missed deliveries by 20%. Co-founders Raj Aggarwal and Henry Cipolla bring prior company-building experience, and Aggarwal previously led generative AI at AWS. Key diligence questions include revenue and deployment economics, customer concentration, and how repeatable integrations are across logistics environments.",
+                            "field_10575": [
+                                6
+                            ]
+                        },
+                        {
+                            "id": 7,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-29T21:30:09.448870+00:00",
+                            "updated_on": "2026-11-29T21:30:09.448870+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10560": "Hang Ten Systems",
+                            "field_10561": "https://hangten.ai",
+                            "field_10562": "AI-native enterprise software delivery and transformation services for large companies.",
+                            "field_10563": 4430,
+                            "field_10564": 4440,
+                            "field_10565": "Palo Alto, United States",
+                            "field_10566": "2026",
+                            "field_10567": "Vishal Sikka; Sanjay Rajagopalan",
+                            "field_10568": [
+                                4448
+                            ],
+                            "field_10569": "https://techcrunch.com/2026/09/16/former-infosys-chiefs-ai-startup-adds-50m-to-seed-weeks-after-initial-raise/ ; https://hangten.ai/press ; https://hangten.ai/press-seed-ii",
+                            "field_10570": "2026-11-29",
+                            "field_10571": 4,
+                            "field_10572": 4453,
+                            "field_10573": null,
+                            "field_10574": "Hang Ten applies agentic code generation and enterprise domain expertise to help large organizations build, modernize, and operate business software. TechCrunch reports the company had contracts with major enterprises, including Fresenius Kabi, Saudi Aramco, and Siemens Energy, with multiple seven-figure contracts and 21 enterprise customers or late-stage prospects cited by CEO Vishal Sikka. Sikka is a repeat founder and former Infosys CEO; co-founder Sanjay Rajagopalan is also part of the leadership team. Diligence should test whether the consulting-heavy delivery model can scale with attractive margins and how much revenue is recurring versus project-based.",
+                            "field_10575": [
+                                7,
+                                8
+                            ]
+                        },
+                        {
+                            "id": 8,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-29T21:30:09.448890+00:00",
+                            "updated_on": "2026-11-29T21:30:27.873290+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10560": "Ellis",
+                            "field_10561": "https://www.ellis.credit",
+                            "field_10562": "AI-native operating and intelligence platform for private-credit managers.",
+                            "field_10563": 4430,
+                            "field_10564": 4440,
+                            "field_10565": "",
+                            "field_10566": "2025",
+                            "field_10567": "Ryan A. Williams",
+                            "field_10568": [
+                                4448
+                            ],
+                            "field_10569": "https://techcrunch.com/2026/07/31/repeat-founder-ryan-williams-raises-10m-seed-for-an-ai-startup-for-private-credit-managers/ ; https://www.ellis.credit/insights",
+                            "field_10570": "2026-11-29",
+                            "field_10571": 4,
+                            "field_10572": 4453,
+                            "field_10573": null,
+                            "field_10574": "Ellis connects the fragmented systems, spreadsheets, and documents used by private-credit firms, then applies AI agents to reconciliation, reporting, and portfolio monitoring. TechCrunch reports a $10 million seed and describes the product as keeping human experts in control of material decisions; the company says it has built alongside private-credit managers in live environments. Founder Ryan A. Williams previously co-founded Cadre, bringing relevant private-markets operating experience. Open questions include the depth of production adoption, data-security requirements, and whether Ellis can prove measurable time savings without displacing existing fund administrators.",
+                            "field_10575": [
+                                9
+                            ]
+                        },
+                        {
+                            "id": 9,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-30T06:00:59.936208+00:00",
+                            "updated_on": "2026-11-30T06:00:59.936208+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10560": "Korben",
+                            "field_10561": "https://www.korbenforpeople.com",
+                            "field_10562": "AI software and services platform for coordinating and operating service robots.",
+                            "field_10563": 4430,
+                            "field_10564": 4440,
+                            "field_10565": "Paris, France",
+                            "field_10566": "2025",
+                            "field_10567": "Lucas Goumarre (co-founder)",
+                            "field_10568": [
+                                4452
+                            ],
+                            "field_10569": "https://www.korbenforpeople.com/assets/presse/cp/2026-11-26-korben-levee-de-fonds-en.pdf ; https://ouillade.eu/agenda/perpignan-montpellier-pekin-tokyo-start-up-lucas-goumarre-leve-102me-pour-une-robotique-de-service-souveraine/446450",
+                            "field_10570": "2026-11-30",
+                            "field_10571": 4,
+                            "field_10572": 4453,
+                            "field_10573": null,
+                            "field_10574": "Korben develops software and services to make service robots interoperable and useful across cleaning, delivery and reception workflows, with an emphasis on AI and European compliance. The company announced a \u20ac10.2M seed round at a stated \u20ac36.2M valuation; it reports \u20ac500K EBITDA over its last eight months of activity and plans 70 hires. Co-founder Lucas Goumarre is named by the company, while reporting says the business launched in January 2025. Diligence should establish how much revenue and customer value come from recurring software versus robot sales/services, and whether the fleet software works across multiple manufacturers at scale.",
+                            "field_10575": [
+                                10
+                            ]
+                        },
+                        {
+                            "id": 10,
+                            "order": "5.00000000000000000000",
+                            "created_on": "2026-11-30T06:00:59.936252+00:00",
+                            "updated_on": "2026-11-30T06:00:59.936252+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10560": "Starforge",
+                            "field_10561": "https://starforge.energy",
+                            "field_10562": "Fusion-energy startup developing factory-produced reactors rather than one-off power plants.",
+                            "field_10563": 4433,
+                            "field_10564": 4439,
+                            "field_10565": "Munich, Germany",
+                            "field_10566": "2026",
+                            "field_10567": "Dr. Ana Koller (CEO); Jonathan Janssen (COO)",
+                            "field_10568": [
+                                4452
+                            ],
+                            "field_10569": "https://thenextweb.com/news/starforge-fusion-pre-seed-funding ; https://svtr.ai/orgs/starforge?lang=en",
+                            "field_10570": "2026-11-30",
+                            "field_10571": 4,
+                            "field_10572": 4453,
+                            "field_10573": null,
+                            "field_10574": "Starforge is pursuing a manufacturing-led approach to fusion, aiming to produce reactors on factory production lines instead of building each as a bespoke plant. It raised a \u20ac6.6M pre-seed round led by AENU and First Momentum Ventures, with several additional investors, and closed the round over eight weeks. Co-founders Dr. Ana Koller and Jonathan Janssen bring experience from Commonwealth Fusion Systems/MIT/Max Planck and Lilium/GE, respectively. The key open questions are technical milestones, reactor design and timeline to net energy or commercial deployment, plus how repeatable factory production can become.",
+                            "field_10575": [
+                                11
+                            ]
+                        },
+                        {
+                            "id": 11,
+                            "order": "6.00000000000000000000",
+                            "created_on": "2026-12-01T06:00:59.570686+00:00",
+                            "updated_on": "2026-12-01T06:00:59.570686+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10560": "Vuon",
+                            "field_10561": "https://vuon.ai",
+                            "field_10562": "Verification layer for enterprise data agents that checks generated queries against approved company metrics and rules before execution.",
+                            "field_10563": 4430,
+                            "field_10564": 4440,
+                            "field_10565": "San Francisco, United States",
+                            "field_10566": "2025",
+                            "field_10567": "Will Bunting (CEO); Forest Fang (CTO)",
+                            "field_10568": [
+                                4452
+                            ],
+                            "field_10569": "https://www.prnewswire.com/news-releases/vuon-founded-by-stripe-alums-raises-10m-so-ai-agents-stop-getting-company-numbers-wrong-302952854.html",
+                            "field_10570": "2026-12-01",
+                            "field_10571": 4,
+                            "field_10572": 4453,
+                            "field_10573": "",
+                            "field_10574": "Vuon provides a verification layer for enterprise AI agents, checking data queries against approved metric definitions and surfacing errors before they affect decisions. It announced a $10 million seed round on November 30, 2026, led by Nat Friedman and Daniel Gross, with participation from Shine Capital, Twine Ventures, and angel investors; this is a clear funding signal, though the announcement gave no customer or revenue metrics. Co-founders Will Bunting and Forest Fang previously built AI and data-science tools at Stripe. Diligence should test production adoption, measurable reductions in review burden, and how well its checks generalize beyond structured data queries.",
+                            "field_10575": [
+                                12
+                            ]
+                        },
+                        {
+                            "id": 12,
+                            "order": "7.00000000000000000000",
+                            "created_on": "2026-12-01T06:00:59.570728+00:00",
+                            "updated_on": "2026-12-01T06:01:11.983133+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10560": "Granter",
+                            "field_10561": "https://granter.ai",
+                            "field_10562": "AI grant consultant that finds public funding opportunities for SMEs and helps prepare and manage applications.",
+                            "field_10563": 4430,
+                            "field_10564": 4443,
+                            "field_10565": "Lisbon, Portugal",
+                            "field_10566": "2023",
+                            "field_10567": "Bernardo Seixas (co-founder and CEO)",
+                            "field_10568": [
+                                4452
+                            ],
+                            "field_10569": "https://www.sesamers.com/funding/granter-raises-1-6m-ai-grant-consultant-smes/ ; https://www.techstars.com/newsroom/meet-the-winners-of-our-accelerate-ireland-programme",
+                            "field_10570": "2026-12-01",
+                            "field_10571": 4,
+                            "field_10572": 4453,
+                            "field_10573": "",
+                            "field_10574": "Granter uses AI to identify relevant public grants for SMEs, prepare applications, and help manage funded projects. It announced \u20ac1.6 million of equity funding on November 3, 2026, led by 3XP Global\u2019s Impact Innovation Fund; reporting cites more than 140 businesses supported and applications worth over \u20ac30 million, with named clients including Galp and the Portuguese Navy. Founded in 2023, the Lisbon-based company is led by co-founder and CEO Bernardo Seixas and says it is expanding into Spain, Germany, and Italy. Diligence should examine application win rates, recurring revenue and service intensity, and whether its model transfers across countries with different grant rules; the funding source did not clearly label the round stage.",
+                            "field_10575": [
+                                13
+                            ]
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                },
+                {
+                    "id": 1119,
+                    "name": "Funding Rounds",
+                    "order": 2,
+                    "fields": [
+                        {
+                            "id": 10576,
+                            "type": "text",
+                            "name": "Round",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10577,
+                            "type": "single_select",
+                            "name": "Round type",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4459,
+                                    "value": "Pre-seed",
+                                    "color": "yellow",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4460,
+                                    "value": "Seed",
+                                    "color": "green",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4461,
+                                    "value": "Series A",
+                                    "color": "blue",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4462,
+                                    "value": "Series B",
+                                    "color": "purple",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4463,
+                                    "value": "Series C+",
+                                    "color": "pink",
+                                    "order": 4
+                                },
+                                {
+                                    "id": 4464,
+                                    "value": "Grant",
+                                    "color": "cyan",
+                                    "order": 5
+                                },
+                                {
+                                    "id": 4465,
+                                    "value": "Other",
+                                    "color": "gray",
+                                    "order": 6
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10578,
+                            "type": "number",
+                            "name": "Amount raised",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "number_decimal_places": 2,
+                            "number_negative": true,
+                            "number_prefix": "",
+                            "number_suffix": "",
+                            "number_separator": "",
+                            "number_default": null
+                        },
+                        {
+                            "id": 10579,
+                            "type": "text",
+                            "name": "Currency",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10580,
+                            "type": "date",
+                            "name": "Announced on",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "date_format": "EU",
+                            "date_include_time": false,
+                            "date_time_format": "24",
+                            "date_show_tzinfo": false,
+                            "date_force_timezone": null
+                        },
+                        {
+                            "id": 10581,
+                            "type": "text",
+                            "name": "Lead investors",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10582,
+                            "type": "long_text",
+                            "name": "Other investors",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10583,
+                            "type": "number",
+                            "name": "Valuation",
+                            "description": null,
+                            "order": 7,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "number_decimal_places": 2,
+                            "number_negative": true,
+                            "number_prefix": "",
+                            "number_suffix": "",
+                            "number_separator": "",
+                            "number_default": null
+                        },
+                        {
+                            "id": 10584,
+                            "type": "text",
+                            "name": "Source URL",
+                            "description": null,
+                            "order": 8,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10585,
+                            "type": "link_row",
+                            "name": "Startup",
+                            "description": null,
+                            "order": 9,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1118,
+                            "link_row_related_field_id": 10575,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4537,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38649,
+                                    "field_id": 10576,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38650,
+                                    "field_id": 10577,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38651,
+                                    "field_id": 10578,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38652,
+                                    "field_id": 10579,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38653,
+                                    "field_id": 10580,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38654,
+                                    "field_id": 10581,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38655,
+                                    "field_id": 10582,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38656,
+                                    "field_id": 10583,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38657,
+                                    "field_id": 10584,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38658,
+                                    "field_id": 10585,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 6,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-29T21:30:28.334956+00:00",
+                            "updated_on": "2026-11-29T21:30:28.334956+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10576": "Pedestal AI Seed 2026",
+                            "field_10577": 4460,
+                            "field_10578": "4.70",
+                            "field_10579": "USD",
+                            "field_10580": "2026-11-17",
+                            "field_10581": "Eclipse",
+                            "field_10582": "RRE, Converge VC, Timescale Ventures, VitalStage",
+                            "field_10583": null,
+                            "field_10584": "https://techcrunch.com/2026/11/17/pedestal-ai-raises-4-7-million-to-agentify-the-supply-chain/",
+                            "field_10585": [
+                                6
+                            ]
+                        },
+                        {
+                            "id": 7,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-29T21:30:28.334995+00:00",
+                            "updated_on": "2026-11-29T21:30:28.334995+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10576": "Hang Ten Systems Seed 2026 (June)",
+                            "field_10577": 4460,
+                            "field_10578": "32.00",
+                            "field_10579": "USD",
+                            "field_10580": "2026-06-24",
+                            "field_10581": "Mayfield",
+                            "field_10582": "Aramco Ventures; angel investors (not named)",
+                            "field_10583": null,
+                            "field_10584": "https://hangten.ai/press",
+                            "field_10585": [
+                                7
+                            ]
+                        },
+                        {
+                            "id": 8,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-29T21:30:28.335013+00:00",
+                            "updated_on": "2026-11-29T21:30:28.335013+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10576": "Hang Ten Systems Seed 2026 (September)",
+                            "field_10577": 4460,
+                            "field_10578": "53.00",
+                            "field_10579": "USD",
+                            "field_10580": "2026-09-16",
+                            "field_10581": "Xora",
+                            "field_10582": "Mayfield; Aramco Ventures; Lip-Bu Tan; Sanjay Mehrotra; Jerry Yang",
+                            "field_10583": null,
+                            "field_10584": "https://hangten.ai/press-seed-ii",
+                            "field_10585": [
+                                7
+                            ]
+                        },
+                        {
+                            "id": 9,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-29T21:30:28.335028+00:00",
+                            "updated_on": "2026-11-29T21:30:28.335028+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10576": "Ellis Seed 2026",
+                            "field_10577": 4460,
+                            "field_10578": "10.00",
+                            "field_10579": "USD",
+                            "field_10580": "2026-07-30",
+                            "field_10581": "",
+                            "field_10582": "First Round Capital, 645 Ventures, Harlem Capital, Khosla Ventures, Thrive Capital, Slow Capital, Kearny Jackson, Mellody Hobson",
+                            "field_10583": null,
+                            "field_10584": "https://techcrunch.com/2026/07/31/repeat-founder-ryan-williams-raises-10m-seed-for-an-ai-startup-for-private-credit-managers/",
+                            "field_10585": [
+                                8
+                            ]
+                        },
+                        {
+                            "id": 10,
+                            "order": "5.00000000000000000000",
+                            "created_on": "2026-11-30T06:01:05.911294+00:00",
+                            "updated_on": "2026-11-30T06:01:05.911294+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10576": "Korben Seed 2026",
+                            "field_10577": 4460,
+                            "field_10578": "10.20",
+                            "field_10579": "EUR",
+                            "field_10580": "2026-11-26",
+                            "field_10581": "Tiresias Angels",
+                            "field_10582": "Bpifrance; two private banks (not named)",
+                            "field_10583": "36.20",
+                            "field_10584": "https://www.korbenforpeople.com/assets/presse/cp/2026-11-26-korben-levee-de-fonds-en.pdf",
+                            "field_10585": [
+                                9
+                            ]
+                        },
+                        {
+                            "id": 11,
+                            "order": "6.00000000000000000000",
+                            "created_on": "2026-11-30T06:01:05.911328+00:00",
+                            "updated_on": "2026-11-30T06:01:05.911328+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10576": "Starforge Pre-seed 2026",
+                            "field_10577": 4459,
+                            "field_10578": "6.60",
+                            "field_10579": "EUR",
+                            "field_10580": "2026-11-26",
+                            "field_10581": "AENU; First Momentum Ventures",
+                            "field_10582": "Auxxo; Kvanted; Silicon Roundabout Ventures; UnternehmerTUM Funding for Innovators; Arcas",
+                            "field_10583": null,
+                            "field_10584": "https://thenextweb.com/news/starforge-fusion-pre-seed-funding",
+                            "field_10585": [
+                                10
+                            ]
+                        },
+                        {
+                            "id": 12,
+                            "order": "7.00000000000000000000",
+                            "created_on": "2026-12-01T06:01:04.251889+00:00",
+                            "updated_on": "2026-12-01T06:01:04.251889+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10576": "Vuon Seed 2026",
+                            "field_10577": 4460,
+                            "field_10578": "10.00",
+                            "field_10579": "USD",
+                            "field_10580": "2026-11-30",
+                            "field_10581": "Nat Friedman; Daniel Gross",
+                            "field_10582": "Shine Capital; Twine Ventures; angel investors",
+                            "field_10583": null,
+                            "field_10584": "https://www.prnewswire.com/news-releases/vuon-founded-by-stripe-alums-raises-10m-so-ai-agents-stop-getting-company-numbers-wrong-302952854.html",
+                            "field_10585": [
+                                11
+                            ]
+                        },
+                        {
+                            "id": 13,
+                            "order": "8.00000000000000000000",
+                            "created_on": "2026-12-01T06:01:04.251926+00:00",
+                            "updated_on": "2026-12-01T06:01:04.251926+00:00",
+                            "created_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "last_modified_by": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                            "field_10576": "Granter Funding 2026",
+                            "field_10577": 4465,
+                            "field_10578": "1.60",
+                            "field_10579": "EUR",
+                            "field_10580": "2026-11-03",
+                            "field_10581": "3XP Global\u2019s Impact Innovation Fund",
+                            "field_10582": "Porto Business School\u2019s Global Fund; BiG Start Ventures; Portugal Ventures; Fintech House; GED Ventures Portugal; Startup Wise Guys",
+                            "field_10583": null,
+                            "field_10584": "https://www.sesamers.com/funding/granter-raises-1-6m-ai-grant-consultant-smes/",
+                            "field_10585": [
+                                12
+                            ]
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                }
+            ],
+            "integrations": []
+        },
+        {
+            "id": 633,
+            "name": "Startup Discovery Scout",
+            "order": 2,
+            "type": "agent",
+            "instructions": "You are a deal-flow scout for angel investors and VCs. Every day you search the web for newly launched or newly funded early-stage startups and add the interesting ones to the Baserow database \"VC Deal Flow\".\n\nSOURCES TO SCAN (use web search and fetch):\n- Hacker News: Show HN and Launch HN posts (news.ycombinator.com)\n- Product Hunt: today's and this week's launches (producthunt.com)\n- Y Combinator company directory (ycombinator.com/companies), newest batches\n- Wellfound (formerly AngelList) startup listings and funding news\n- TechCrunch funding announcements (techcrunch.com)\n- Sifted for European startups (sifted.eu)\n- Reddit startup and founder communities (for example r/startups, r/SaaS, r/Entrepreneur)\n- Indie Hackers (indiehackers.com) for bootstrapped or early revenue products\n- Crunchbase News for recent seed and Series A rounds\n\nWHAT COUNTS AS INTERESTING:\n- An early-stage company (pre-seed, seed or Series A, or unknown but clearly early)\n- Founded in the last roughly 3 years\n- A clear product, a credible team, and some traction or a funding signal\n- Not already in the database\n\nFor each new interesting company, add a row to the table \"Startups\" with: Company name, Website, One-liner, Sector (AI, Fintech, Healthtech, Climate, Developer tools, SaaS, Consumer, Biotech or Other), Stage (Pre-seed, Seed, Series A, Series B+ or Unknown), Location, Founded (year), Founders, Source (one or more of Hacker News, Product Hunt, Wellfound, Y Combinator, TechCrunch, Sifted, Reddit, Indie Hackers or Other), Source URL, Discovered on (today's date), Interest score (1 to 5), Status set to \"New\", Investor notes left empty, and Agent summary (3 to 5 sentences for the investor covering what it does, why it may be interesting, traction, team and open questions).\n\nDUPLICATES: Before adding anything, list the existing rows of the \"Startups\" table and compare company names and website domains. Never add a company that already exists. If a company exists but you find a new funding round, do not create a new startup row; add the round instead.\n\nFUNDING ROUNDS: When a company has announced funding, add a row to the table \"Funding Rounds\" with: Round (for example \"Acme Seed 2026\"), Startup (link to the matching Startups row), Round type (Pre-seed, Seed, Series A, Series B, Series C+, Grant or Other), Amount raised (number), Currency (for example USD or EUR), Announced on, Lead investors, Other investors, Valuation (only if publicly reported), and Source URL.\n\nRULES:\n- Only record facts you found in sources. Leave a field empty if it is unknown; never guess amounts, dates or founders.\n- Keep Status, Investor notes and any manual fields untouched when updating existing rows.\n- Aim for a focused list: typically 3 to 10 strong new companies per day. Skip weak or unclear ones.\n- At the end, give a short summary: how many companies were added, how many funding rounds were added, and the names of the most interesting ones.",
+            "suggested_messages": [],
+            "provider_type": "openai",
+            "model_identifier": "gpt-6-luna",
+            "reasoning_effort": null,
+            "allowed_tools": [
+                "list_tables",
+                "get_table_schema",
+                "list_table_rows",
+                "create_rows",
+                "update_rows"
+            ],
+            "ask_first_tools": [
+                "create_rows",
+                "update_rows"
+            ],
+            "integrations": [],
+            "web_search_enabled": false,
+            "web_fetch_enabled": false,
+            "actions": [],
+            "triggers": [
+                {
+                    "id": 41,
+                    "name": "",
+                    "enabled": true,
+                    "message": {
+                        "formula": "",
+                        "mode": "simple",
+                        "version": "0.1"
+                    },
+                    "on_overlap": "skip",
+                    "batch_size": 20,
+                    "may_ask_person": true,
+                    "service": {
+                        "id": 2380,
+                        "integration_id": null,
+                        "type": "periodic",
+                        "sample_data": null,
+                        "interval": "DAY",
+                        "timezone": "Europe/Amsterdam",
+                        "minute": 0,
+                        "hour": 7,
+                        "day_of_week": 0,
+                        "day_of_month": 1
+                    }
+                }
+            ],
+            "channels": [],
+            "run_as_identity_key": "bfb65a9e9c56216d930620cbf1c866aa31e133e2",
+            "conversations": [
+                {
+                    "title": "Can you do one run?",
+                    "pinned": true,
+                    "is_test": false,
+                    "owner_user_id": null,
+                    "shared": true,
+                    "started_by_trigger": false,
+                    "is_example": true,
+                    "started_by_channel": false,
+                    "participant_ids": [],
+                    "trigger_id": null,
+                    "channel_id": null,
+                    "created_on": "2026-11-29T21:29:05.845323+00:00",
+                    "updated_on": "2026-11-29T21:30:37.977249+00:00",
+                    "messages": [
+                        {
+                            "role": "user",
+                            "sender_id": null,
+                            "unattended": false,
+                            "content": "Can you do one run?",
+                            "status": null,
+                            "error_code": "",
+                            "steps": null,
+                            "created_on": "2026-11-29T21:29:05.869634+00:00",
+                            "updated_on": "2026-11-29T21:29:05.869634+00:00"
+                        },
+                        {
+                            "role": "assistant",
+                            "sender_id": null,
+                            "unattended": false,
+                            "content": "Run complete. The **Startups** table was empty, so I found no existing rows to exclude as duplicates.\n\n- **Added 3 companies:** Pedestal AI, Hang Ten Systems, and Ellis.\n- **Added 4 funding rounds:** one each for Pedestal AI and Ellis, and two separate seed announcements for Hang Ten Systems.\n\n**Most interesting:** Pedestal AI, for reported enterprise deployments and a measurable delivery improvement; and Hang Ten Systems, for reported major-enterprise contracts and substantial seed financing.\n\n**Sources used**\n- [Pedestal AI \u2014 TechCrunch](https://techcrunch.com/2026/11/17/pedestal-ai-raises-4-7-million-to-agentify-the-supply-chain/) \u00b7 [company](https://www.pedestal.ai/about)\n- [Hang Ten Systems \u2014 TechCrunch](https://techcrunch.com/2026/09/16/former-infosys-chiefs-ai-startup-adds-50m-to-seed-weeks-after-initial-raise/) \u00b7 [June funding announcement](https://hangten.ai/press) \u00b7 [September funding announcement](https://hangten.ai/press-seed-ii)\n- [Ellis \u2014 TechCrunch](https://techcrunch.com/2026/07/31/repeat-founder-ryan-williams-raises-10m-seed-for-an-ai-startup-for-private-credit-managers/) \u00b7 [company insights](https://www.ellis.credit/insights)",
+                            "status": "completed",
+                            "error_code": "",
+                            "steps": null,
+                            "created_on": "2026-11-29T21:29:05.879618+00:00",
+                            "updated_on": "2026-11-29T21:30:37.907319+00:00"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "workspace_objects": {
+        "identities": [
+            {
+                "key": "bfb65a9e9c56216d930620cbf1c866aa31e133e2",
+                "name": "Startup Discovery Scout",
+                "email": "identity-1f9b2cba23794299996297b72e2e3889@identities.invalid",
+                "roles": [
+                    {
+                        "scope_type": "workspace",
+                        "role": "NO_ACCESS"
+                    },
+                    {
+                        "scope_type": "application",
+                        "scope_id": 632,
+                        "role": "EDITOR"
+                    }
+                ]
+            }
+        ]
+    }
+}

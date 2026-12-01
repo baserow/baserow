@@ -1,0 +1,3449 @@
+{
+    "baserow_template_version": 1,
+    "name": "Risk Management & Compliance Agent",
+    "description": "Track compliance evidence, find control gaps, review vendor risks and draft risk assessments for approval.",
+    "icon": "iconoir-shield-alert",
+    "keywords": [
+        "Risk management",
+        "AI risk management",
+        "risk assessment template",
+        "risk register template",
+        "compliance automation",
+        "vendor risk management",
+        "third-party risk management",
+        "risk management automation",
+        "compliance management",
+        "internal controls",
+        "compliance evidence",
+        "risk assessment tools"
+    ],
+    "categories": [
+        "Agents",
+        "Governance",
+        "Business Continuity",
+        "Business Operations"
+    ],
+    "open_application": 644,
+    "export": [
+        {
+            "id": 643,
+            "name": "Risk Management Template",
+            "order": 1,
+            "type": "database",
+            "tables": [
+                {
+                    "id": 1133,
+                    "name": "Risks",
+                    "order": 1,
+                    "fields": [
+                        {
+                            "id": 10697,
+                            "type": "text",
+                            "name": "Risk title",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10698,
+                            "type": "long_text",
+                            "name": "Description",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10699,
+                            "type": "single_select",
+                            "name": "Category",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4572,
+                                    "value": "Cyber security",
+                                    "color": "red",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4573,
+                                    "value": "Privacy",
+                                    "color": "purple",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4574,
+                                    "value": "Compliance",
+                                    "color": "blue",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4575,
+                                    "value": "Third-party vendor",
+                                    "color": "orange",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4576,
+                                    "value": "AI model",
+                                    "color": "pink",
+                                    "order": 4
+                                },
+                                {
+                                    "id": 4577,
+                                    "value": "Operational",
+                                    "color": "yellow",
+                                    "order": 5
+                                },
+                                {
+                                    "id": 4578,
+                                    "value": "Financial",
+                                    "color": "green",
+                                    "order": 6
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10700,
+                            "type": "number",
+                            "name": "Likelihood (1-5)",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "number_decimal_places": 0,
+                            "number_negative": true,
+                            "number_prefix": "",
+                            "number_suffix": "",
+                            "number_separator": "",
+                            "number_default": null
+                        },
+                        {
+                            "id": 10701,
+                            "type": "number",
+                            "name": "Impact (1-5)",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "number_decimal_places": 0,
+                            "number_negative": true,
+                            "number_prefix": "",
+                            "number_suffix": "",
+                            "number_separator": "",
+                            "number_default": null
+                        },
+                        {
+                            "id": 10702,
+                            "type": "single_select",
+                            "name": "Risk level",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4579,
+                                    "value": "Low",
+                                    "color": "green",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4580,
+                                    "value": "Medium",
+                                    "color": "yellow",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4581,
+                                    "value": "High",
+                                    "color": "orange",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4582,
+                                    "value": "Critical",
+                                    "color": "red",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10703,
+                            "type": "single_select",
+                            "name": "Treatment",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4583,
+                                    "value": "Mitigate",
+                                    "color": "blue",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4584,
+                                    "value": "Accept",
+                                    "color": "gray",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4585,
+                                    "value": "Transfer",
+                                    "color": "purple",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4586,
+                                    "value": "Avoid",
+                                    "color": "red",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10704,
+                            "type": "single_select",
+                            "name": "Status",
+                            "description": null,
+                            "order": 7,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4587,
+                                    "value": "Identified",
+                                    "color": "gray",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4588,
+                                    "value": "Assessing",
+                                    "color": "yellow",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4589,
+                                    "value": "Mitigating",
+                                    "color": "blue",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4590,
+                                    "value": "Accepted",
+                                    "color": "green",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4591,
+                                    "value": "Closed",
+                                    "color": "gray",
+                                    "order": 4
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10705,
+                            "type": "text",
+                            "name": "Owner",
+                            "description": null,
+                            "order": 8,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10706,
+                            "type": "date",
+                            "name": "Next review",
+                            "description": null,
+                            "order": 9,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "date_format": "EU",
+                            "date_include_time": false,
+                            "date_time_format": "24",
+                            "date_show_tzinfo": false,
+                            "date_force_timezone": null
+                        },
+                        {
+                            "id": 10707,
+                            "type": "link_row",
+                            "name": "Controls",
+                            "description": null,
+                            "order": 10,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1134,
+                            "link_row_related_field_id": 10711,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        },
+                        {
+                            "id": 10708,
+                            "type": "link_row",
+                            "name": "Vendor",
+                            "description": null,
+                            "order": 11,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1135,
+                            "link_row_related_field_id": 10719,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        },
+                        {
+                            "id": 10709,
+                            "type": "link_row",
+                            "name": "Review queue",
+                            "description": null,
+                            "order": 13,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1137,
+                            "link_row_related_field_id": 10740,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        },
+                        {
+                            "id": 10746,
+                            "type": "formula",
+                            "name": "Risk score",
+                            "description": null,
+                            "order": 14,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "duration_format": null,
+                            "nullable": false,
+                            "date_show_tzinfo": null,
+                            "date_force_timezone": null,
+                            "date_include_time": null,
+                            "number_decimal_places": 0,
+                            "number_suffix": "",
+                            "number_prefix": "",
+                            "error": null,
+                            "date_time_format": null,
+                            "number_separator": "",
+                            "date_format": null,
+                            "array_formula_type": null,
+                            "formula": "field('Likelihood (1-5)') * field('Impact (1-5)')",
+                            "formula_type": "number"
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4553,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38770,
+                                    "field_id": 10697,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38771,
+                                    "field_id": 10698,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38772,
+                                    "field_id": 10699,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38773,
+                                    "field_id": 10700,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38774,
+                                    "field_id": 10701,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38775,
+                                    "field_id": 10702,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38776,
+                                    "field_id": 10703,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38777,
+                                    "field_id": 10704,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38778,
+                                    "field_id": 10705,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38779,
+                                    "field_id": 10706,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38780,
+                                    "field_id": 10707,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38781,
+                                    "field_id": 10708,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38782,
+                                    "field_id": 10709,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38783,
+                                    "field_id": 10746,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        },
+                        {
+                            "id": 4554,
+                            "type": "kanban",
+                            "name": "Risk lifecycle board",
+                            "order": 2,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "decorations": [],
+                            "public": false,
+                            "single_select_field_id": 10704,
+                            "field_options": [
+                                {
+                                    "id": 5262,
+                                    "field_id": 10697,
+                                    "hidden": false,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5263,
+                                    "field_id": 10698,
+                                    "hidden": false,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5264,
+                                    "field_id": 10699,
+                                    "hidden": false,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5265,
+                                    "field_id": 10700,
+                                    "hidden": true,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5266,
+                                    "field_id": 10701,
+                                    "hidden": true,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5267,
+                                    "field_id": 10702,
+                                    "hidden": true,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5268,
+                                    "field_id": 10703,
+                                    "hidden": true,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5269,
+                                    "field_id": 10704,
+                                    "hidden": true,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5270,
+                                    "field_id": 10705,
+                                    "hidden": true,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5271,
+                                    "field_id": 10706,
+                                    "hidden": true,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5272,
+                                    "field_id": 10707,
+                                    "hidden": true,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5273,
+                                    "field_id": 10708,
+                                    "hidden": true,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5274,
+                                    "field_id": 10709,
+                                    "hidden": true,
+                                    "order": 32767
+                                },
+                                {
+                                    "id": 5275,
+                                    "field_id": 10746,
+                                    "hidden": true,
+                                    "order": 32767
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 1,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-30T21:03:52.711303+00:00",
+                            "updated_on": "2026-11-30T21:03:52.711303+00:00",
+                            "field_10697": "Ransomware encryption of production ERP",
+                            "field_10698": "Threat actor gains access via phishing or unpatched VPN and encrypts ERP production database, halting order processing and finance close.",
+                            "field_10699": 4572,
+                            "field_10700": "4",
+                            "field_10701": "5",
+                            "field_10702": 4582,
+                            "field_10703": 4583,
+                            "field_10704": 4589,
+                            "field_10705": "CISO Office",
+                            "field_10706": "2025-09-30",
+                            "field_10707": [],
+                            "field_10708": [
+                                11
+                            ],
+                            "field_10709": [
+                                1,
+                                19
+                            ],
+                            "field_10746": null
+                        },
+                        {
+                            "id": 2,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-30T21:03:52.711343+00:00",
+                            "updated_on": "2026-11-30T21:03:52.711343+00:00",
+                            "field_10697": "Personal data retained beyond retention schedule",
+                            "field_10698": "Customer personal data in legacy support ticket archives is kept beyond the approved retention period, creating GDPR Article 5(1)(e) exposure.",
+                            "field_10699": 4573,
+                            "field_10700": "3",
+                            "field_10701": "4",
+                            "field_10702": 4581,
+                            "field_10703": 4583,
+                            "field_10704": 4588,
+                            "field_10705": "Privacy Office",
+                            "field_10706": "2025-08-31",
+                            "field_10707": [],
+                            "field_10708": [],
+                            "field_10709": [
+                                2,
+                                20
+                            ],
+                            "field_10746": null
+                        },
+                        {
+                            "id": 3,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-30T21:03:52.711363+00:00",
+                            "updated_on": "2026-11-30T21:03:52.711363+00:00",
+                            "field_10697": "Cloud CRM provider SLA breach",
+                            "field_10698": "Third-party CRM provider experiences outages exceeding contracted 99.9% uptime, disrupting sales and customer service operations.",
+                            "field_10699": 4575,
+                            "field_10700": "3",
+                            "field_10701": "3",
+                            "field_10702": 4580,
+                            "field_10703": 4585,
+                            "field_10704": 4587,
+                            "field_10705": "Vendor Management",
+                            "field_10706": "2025-10-15",
+                            "field_10707": [],
+                            "field_10708": [],
+                            "field_10709": [
+                                3,
+                                21
+                            ],
+                            "field_10746": null
+                        },
+                        {
+                            "id": 4,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-30T21:03:52.711380+00:00",
+                            "updated_on": "2026-11-30T21:03:52.711380+00:00",
+                            "field_10697": "Bias in credit-scoring ML model",
+                            "field_10698": "Credit-scoring model shows disparate approval rates across protected groups in recent validation data, creating fair lending and reputational risk.",
+                            "field_10699": 4576,
+                            "field_10700": "2",
+                            "field_10701": "5",
+                            "field_10702": 4581,
+                            "field_10703": 4583,
+                            "field_10704": 4588,
+                            "field_10705": "Head of Data Science",
+                            "field_10706": "2025-09-15",
+                            "field_10707": [],
+                            "field_10708": [],
+                            "field_10709": [
+                                4,
+                                22
+                            ],
+                            "field_10746": null
+                        },
+                        {
+                            "id": 5,
+                            "order": "5.00000000000000000000",
+                            "created_on": "2026-11-30T21:03:52.711398+00:00",
+                            "updated_on": "2026-11-30T21:03:52.711398+00:00",
+                            "field_10697": "Manual errors in month-end reconciliation",
+                            "field_10698": "Spreadsheet-based bank reconciliations contain formula and transcription errors that may delay the close or misstate balances.",
+                            "field_10699": 4577,
+                            "field_10700": "3",
+                            "field_10701": "2",
+                            "field_10702": 4579,
+                            "field_10703": 4584,
+                            "field_10704": 4590,
+                            "field_10705": "Finance Operations Manager",
+                            "field_10706": "2025-12-01",
+                            "field_10707": [],
+                            "field_10708": [],
+                            "field_10709": [
+                                5
+                            ],
+                            "field_10746": null
+                        },
+                        {
+                            "id": 6,
+                            "order": "6.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:09.938323+00:00",
+                            "updated_on": "2026-11-30T21:06:09.938323+00:00",
+                            "field_10697": "Ransomware encryption of production ERP",
+                            "field_10698": "Ransomware could encrypt the production ERP database and application servers, halting order processing and month-end close.",
+                            "field_10699": 4572,
+                            "field_10700": "3",
+                            "field_10701": "5",
+                            "field_10702": 4581,
+                            "field_10703": 4583,
+                            "field_10704": 4589,
+                            "field_10705": "CISO Office",
+                            "field_10706": "2025-09-30",
+                            "field_10707": [
+                                6
+                            ],
+                            "field_10708": [
+                                6
+                            ],
+                            "field_10709": [
+                                6,
+                                11
+                            ],
+                            "field_10746": null
+                        },
+                        {
+                            "id": 7,
+                            "order": "7.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:09.938376+00:00",
+                            "updated_on": "2026-11-30T21:06:09.938376+00:00",
+                            "field_10697": "Privileged access creep across admin roles",
+                            "field_10698": "Users accumulate privileged roles over time without timely removal, increasing the blast radius of credential compromise.",
+                            "field_10699": 4572,
+                            "field_10700": "4",
+                            "field_10701": "4",
+                            "field_10702": 4581,
+                            "field_10703": 4583,
+                            "field_10704": 4588,
+                            "field_10705": "IAM Manager",
+                            "field_10706": "2025-10-15",
+                            "field_10707": [
+                                7
+                            ],
+                            "field_10708": [
+                                7
+                            ],
+                            "field_10709": [
+                                7,
+                                12,
+                                16,
+                                18,
+                                23
+                            ],
+                            "field_10746": null
+                        },
+                        {
+                            "id": 8,
+                            "order": "8.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:09.938406+00:00",
+                            "updated_on": "2026-11-30T21:06:09.938406+00:00",
+                            "field_10697": "Personal data retained beyond retention schedule",
+                            "field_10698": "Customer personal data is kept longer than the approved retention period, creating GDPR non-compliance and larger breach exposure.",
+                            "field_10699": 4573,
+                            "field_10700": "3",
+                            "field_10701": "4",
+                            "field_10702": 4581,
+                            "field_10703": 4583,
+                            "field_10704": 4589,
+                            "field_10705": "Data Protection Officer",
+                            "field_10706": "2025-11-01",
+                            "field_10707": [
+                                8
+                            ],
+                            "field_10708": [
+                                8
+                            ],
+                            "field_10709": [
+                                8,
+                                13
+                            ],
+                            "field_10746": null
+                        },
+                        {
+                            "id": 9,
+                            "order": "9.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:09.938434+00:00",
+                            "updated_on": "2026-11-30T21:06:09.938434+00:00",
+                            "field_10697": "Cloud CRM provider SLA breach",
+                            "field_10698": "The CRM provider misses agreed uptime or response-time commitments, disrupting sales and support operations.",
+                            "field_10699": 4575,
+                            "field_10700": "2",
+                            "field_10701": "3",
+                            "field_10702": 4580,
+                            "field_10703": 4584,
+                            "field_10704": 4590,
+                            "field_10705": "Vendor Management Lead",
+                            "field_10706": "2026-01-15",
+                            "field_10707": [
+                                9
+                            ],
+                            "field_10708": [
+                                9,
+                                11
+                            ],
+                            "field_10709": [
+                                9,
+                                14,
+                                19
+                            ],
+                            "field_10746": null
+                        },
+                        {
+                            "id": 10,
+                            "order": "10.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:09.938461+00:00",
+                            "updated_on": "2026-11-30T21:06:09.938461+00:00",
+                            "field_10697": "Bias in credit-scoring ML model",
+                            "field_10698": "The credit-scoring model produces systematically unfair outcomes for protected groups, creating regulatory and reputational exposure.",
+                            "field_10699": 4576,
+                            "field_10700": "3",
+                            "field_10701": "5",
+                            "field_10702": 4582,
+                            "field_10703": 4583,
+                            "field_10704": 4587,
+                            "field_10705": "Head of Model Risk",
+                            "field_10706": "2025-09-15",
+                            "field_10707": [
+                                10
+                            ],
+                            "field_10708": [
+                                10,
+                                11
+                            ],
+                            "field_10709": [
+                                10,
+                                15,
+                                17,
+                                19
+                            ],
+                            "field_10746": null
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                },
+                {
+                    "id": 1134,
+                    "name": "Controls",
+                    "order": 2,
+                    "fields": [
+                        {
+                            "id": 10710,
+                            "type": "text",
+                            "name": "Control name",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10711,
+                            "type": "link_row",
+                            "name": "Risks",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1133,
+                            "link_row_related_field_id": 10707,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        },
+                        {
+                            "id": 10712,
+                            "type": "text",
+                            "name": "Framework reference",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10713,
+                            "type": "single_select",
+                            "name": "Control type",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4592,
+                                    "value": "Preventive",
+                                    "color": "blue",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4593,
+                                    "value": "Detective",
+                                    "color": "purple",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4594,
+                                    "value": "Corrective",
+                                    "color": "orange",
+                                    "order": 2
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10714,
+                            "type": "single_select",
+                            "name": "Implementation status",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4595,
+                                    "value": "Not implemented",
+                                    "color": "red",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4596,
+                                    "value": "Partially implemented",
+                                    "color": "yellow",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4597,
+                                    "value": "Implemented",
+                                    "color": "green",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4598,
+                                    "value": "Not applicable",
+                                    "color": "gray",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10715,
+                            "type": "text",
+                            "name": "Control owner",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10716,
+                            "type": "date",
+                            "name": "Last tested",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "date_format": "EU",
+                            "date_include_time": false,
+                            "date_time_format": "24",
+                            "date_show_tzinfo": false,
+                            "date_force_timezone": null
+                        },
+                        {
+                            "id": 10717,
+                            "type": "link_row",
+                            "name": "Evidence",
+                            "description": null,
+                            "order": 7,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1136,
+                            "link_row_related_field_id": 10727,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4555,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38784,
+                                    "field_id": 10710,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38785,
+                                    "field_id": 10711,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38786,
+                                    "field_id": 10712,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38787,
+                                    "field_id": 10713,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38788,
+                                    "field_id": 10714,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38789,
+                                    "field_id": 10715,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38790,
+                                    "field_id": 10716,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38791,
+                                    "field_id": 10717,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 1,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:21.383677+00:00",
+                            "updated_on": "2026-11-30T21:04:21.383677+00:00",
+                            "field_10710": "Endpoint detection and response coverage",
+                            "field_10711": [],
+                            "field_10712": "NIST CSF DE.CM-4; ISO 27001 A.8.16",
+                            "field_10713": 4593,
+                            "field_10714": 4597,
+                            "field_10715": "Security Operations Lead",
+                            "field_10716": "2025-05-12",
+                            "field_10717": [
+                                1
+                            ]
+                        },
+                        {
+                            "id": 2,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:21.383712+00:00",
+                            "updated_on": "2026-11-30T21:04:21.383712+00:00",
+                            "field_10710": "Quarterly privileged access review",
+                            "field_10711": [],
+                            "field_10712": "NIST CSF PR.AA-5; ISO 27001 A.5.18",
+                            "field_10713": 4592,
+                            "field_10714": 4596,
+                            "field_10715": "IAM Manager",
+                            "field_10716": "2025-04-20",
+                            "field_10717": [
+                                2
+                            ]
+                        },
+                        {
+                            "id": 3,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:21.383727+00:00",
+                            "updated_on": "2026-11-30T21:04:21.383727+00:00",
+                            "field_10710": "Automated data retention deletion job",
+                            "field_10711": [],
+                            "field_10712": "GDPR Art. 5(1)(e); ISO 27701 7.4.7",
+                            "field_10713": 4594,
+                            "field_10714": 4596,
+                            "field_10715": "Privacy Engineering Lead",
+                            "field_10716": "2025-03-28",
+                            "field_10717": [
+                                3
+                            ]
+                        },
+                        {
+                            "id": 4,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:21.383740+00:00",
+                            "updated_on": "2026-11-30T21:04:21.383740+00:00",
+                            "field_10710": "Vendor SLA monitoring and escalation",
+                            "field_10711": [],
+                            "field_10712": "ISO 27001 A.5.22; SOC 2 CC9.2",
+                            "field_10713": 4593,
+                            "field_10714": 4597,
+                            "field_10715": "Vendor Management Analyst",
+                            "field_10716": "2025-06-02",
+                            "field_10717": [
+                                4
+                            ]
+                        },
+                        {
+                            "id": 5,
+                            "order": "5.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:21.383752+00:00",
+                            "updated_on": "2026-11-30T21:04:21.383752+00:00",
+                            "field_10710": "Model fairness pre-deployment testing",
+                            "field_10711": [],
+                            "field_10712": "NIST AI RMF MEASURE 2.11; EU AI Act Art. 10",
+                            "field_10713": 4592,
+                            "field_10714": 4595,
+                            "field_10715": "Model Risk Officer",
+                            "field_10716": "2025-02-14",
+                            "field_10717": [
+                                5
+                            ]
+                        },
+                        {
+                            "id": 6,
+                            "order": "6.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:05.052803+00:00",
+                            "updated_on": "2026-11-30T21:06:05.052803+00:00",
+                            "field_10710": "Endpoint detection and response coverage",
+                            "field_10711": [
+                                6
+                            ],
+                            "field_10712": "NIST CSF DE.CM-01; ISO 27001 A.8.16",
+                            "field_10713": 4593,
+                            "field_10714": 4597,
+                            "field_10715": "Security Operations Lead",
+                            "field_10716": "2025-07-01",
+                            "field_10717": [
+                                6
+                            ]
+                        },
+                        {
+                            "id": 7,
+                            "order": "7.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:05.052843+00:00",
+                            "updated_on": "2026-11-30T21:06:05.052843+00:00",
+                            "field_10710": "Quarterly privileged access review",
+                            "field_10711": [
+                                7
+                            ],
+                            "field_10712": "SOC 2 CC6.2; ISO 27001 A.5.18",
+                            "field_10713": 4593,
+                            "field_10714": 4596,
+                            "field_10715": "IAM Manager",
+                            "field_10716": "2025-04-05",
+                            "field_10717": [
+                                7
+                            ]
+                        },
+                        {
+                            "id": 8,
+                            "order": "8.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:05.052865+00:00",
+                            "updated_on": "2026-11-30T21:06:05.052865+00:00",
+                            "field_10710": "Automated data retention deletion job",
+                            "field_10711": [
+                                8
+                            ],
+                            "field_10712": "GDPR Art. 5(1)(e); ISO 27001 A.8.10",
+                            "field_10713": 4592,
+                            "field_10714": 4597,
+                            "field_10715": "Data Platform Engineering Manager",
+                            "field_10716": "2025-03-31",
+                            "field_10717": [
+                                8
+                            ]
+                        },
+                        {
+                            "id": 9,
+                            "order": "9.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:05.052883+00:00",
+                            "updated_on": "2026-11-30T21:06:05.052883+00:00",
+                            "field_10710": "Vendor SLA monitoring and escalation",
+                            "field_10711": [
+                                9
+                            ],
+                            "field_10712": "ISO 27001 A.5.22; SOC 2 CC9.2",
+                            "field_10713": 4594,
+                            "field_10714": 4597,
+                            "field_10715": "Vendor Management Lead",
+                            "field_10716": "2025-05-12",
+                            "field_10717": [
+                                9
+                            ]
+                        },
+                        {
+                            "id": 10,
+                            "order": "10.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:05.052901+00:00",
+                            "updated_on": "2026-11-30T21:06:05.052901+00:00",
+                            "field_10710": "Model fairness pre-deployment testing",
+                            "field_10711": [
+                                10
+                            ],
+                            "field_10712": "EU AI Act Art. 10; internal AI Policy 4.3",
+                            "field_10713": 4592,
+                            "field_10714": 4596,
+                            "field_10715": "Head of Model Risk",
+                            "field_10716": "2025-08-15",
+                            "field_10717": [
+                                10
+                            ]
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                },
+                {
+                    "id": 1135,
+                    "name": "Vendors",
+                    "order": 3,
+                    "fields": [
+                        {
+                            "id": 10718,
+                            "type": "text",
+                            "name": "Vendor name",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10719,
+                            "type": "link_row",
+                            "name": "Risks",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1133,
+                            "link_row_related_field_id": 10708,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        },
+                        {
+                            "id": 10720,
+                            "type": "text",
+                            "name": "Service provided",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10721,
+                            "type": "single_select",
+                            "name": "Criticality",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4599,
+                                    "value": "Low",
+                                    "color": "green",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4600,
+                                    "value": "Medium",
+                                    "color": "yellow",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4601,
+                                    "value": "High",
+                                    "color": "orange",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4602,
+                                    "value": "Critical",
+                                    "color": "red",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10722,
+                            "type": "multiple_select",
+                            "name": "Data access",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4603,
+                                    "value": "Personal data",
+                                    "color": "purple",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4604,
+                                    "value": "Confidential data",
+                                    "color": "orange",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4605,
+                                    "value": "Production systems",
+                                    "color": "red",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4606,
+                                    "value": "None",
+                                    "color": "gray",
+                                    "order": 3
+                                }
+                            ],
+                            "multiple_select_default": null
+                        },
+                        {
+                            "id": 10723,
+                            "type": "single_select",
+                            "name": "Questionnaire status",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4607,
+                                    "value": "Not sent",
+                                    "color": "gray",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4608,
+                                    "value": "Sent",
+                                    "color": "blue",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4609,
+                                    "value": "Received",
+                                    "color": "yellow",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4610,
+                                    "value": "Reviewed",
+                                    "color": "green",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10724,
+                            "type": "long_text",
+                            "name": "Questionnaire findings",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10725,
+                            "type": "date",
+                            "name": "Contract renewal",
+                            "description": null,
+                            "order": 7,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "date_format": "EU",
+                            "date_include_time": false,
+                            "date_time_format": "24",
+                            "date_show_tzinfo": false,
+                            "date_force_timezone": null
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4556,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38792,
+                                    "field_id": 10718,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38793,
+                                    "field_id": 10719,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38794,
+                                    "field_id": 10720,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38795,
+                                    "field_id": 10721,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38796,
+                                    "field_id": 10722,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38797,
+                                    "field_id": 10723,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38798,
+                                    "field_id": 10724,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38799,
+                                    "field_id": 10725,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 1,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:14.494349+00:00",
+                            "updated_on": "2026-11-30T21:04:14.494349+00:00",
+                            "field_10718": "Northwind Cloud Hosting",
+                            "field_10719": [],
+                            "field_10720": "Infrastructure-as-a-service hosting for production ERP",
+                            "field_10721": 4602,
+                            "field_10722": [
+                                4605,
+                                4604
+                            ],
+                            "field_10723": 4610,
+                            "field_10724": "SOC 2 Type II report current. Encryption at rest and in transit confirmed. Minor gap: backup restoration test cadence is annual rather than semi-annual.",
+                            "field_10725": "2026-03-31"
+                        },
+                        {
+                            "id": 2,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:14.494385+00:00",
+                            "updated_on": "2026-11-30T21:10:12.945733+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10718": "Brightpath CRM Solutions",
+                            "field_10719": [],
+                            "field_10720": "Hosted customer relationship management platform",
+                            "field_10721": 4601,
+                            "field_10722": [
+                                4603
+                            ],
+                            "field_10723": 4609,
+                            "field_10724": "Received security and privacy responses. Sub-processor list provided; EU customer data residency remains under review.",
+                            "field_10725": "2025-11-30"
+                        },
+                        {
+                            "id": 3,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:14.494401+00:00",
+                            "updated_on": "2026-11-30T21:04:14.494401+00:00",
+                            "field_10718": "Helix Support Desk",
+                            "field_10719": [],
+                            "field_10720": "Outsourced customer support ticketing and archival",
+                            "field_10721": 4601,
+                            "field_10722": [
+                                4603,
+                                4604
+                            ],
+                            "field_10723": 4608,
+                            "field_10724": "Questionnaire issued; awaiting response on data retention configuration and deletion certification process.",
+                            "field_10725": "2026-01-15"
+                        },
+                        {
+                            "id": 4,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:14.494415+00:00",
+                            "updated_on": "2026-11-30T21:04:14.494415+00:00",
+                            "field_10718": "Lumen Analytics AI",
+                            "field_10719": [],
+                            "field_10720": "Third-party pre-trained model and feature store for credit scoring",
+                            "field_10721": 4600,
+                            "field_10722": [
+                                4604
+                            ],
+                            "field_10723": 4608,
+                            "field_10724": "Model documentation requested including training data provenance and fairness testing methodology. Response pending.",
+                            "field_10725": "2025-12-31"
+                        },
+                        {
+                            "id": 5,
+                            "order": "5.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:14.494429+00:00",
+                            "updated_on": "2026-11-30T21:04:14.494429+00:00",
+                            "field_10718": "Ledgerline Accounting Services",
+                            "field_10719": [],
+                            "field_10720": "Outsourced bank reconciliation and general ledger support",
+                            "field_10721": 4599,
+                            "field_10722": [
+                                4604
+                            ],
+                            "field_10723": 4607,
+                            "field_10724": "Questionnaire not yet issued. Scheduled for next quarterly vendor review cycle.",
+                            "field_10725": "2026-06-30"
+                        },
+                        {
+                            "id": 6,
+                            "order": "6.00000000000000000000",
+                            "created_on": "2026-11-30T21:05:58.096126+00:00",
+                            "updated_on": "2026-11-30T21:05:58.096126+00:00",
+                            "field_10718": "Northwind Cloud Hosting",
+                            "field_10719": [
+                                6
+                            ],
+                            "field_10720": "Infrastructure-as-a-service hosting for production workloads",
+                            "field_10721": 4602,
+                            "field_10722": [
+                                4605,
+                                4604
+                            ],
+                            "field_10723": 4610,
+                            "field_10724": "SOC 2 Type II report current. Encryption at rest and in transit confirmed. Minor gap: backup restore test frequency is annual, not semi-annual.",
+                            "field_10725": "2026-01-31"
+                        },
+                        {
+                            "id": 7,
+                            "order": "7.00000000000000000000",
+                            "created_on": "2026-11-30T21:05:58.096165+00:00",
+                            "updated_on": "2026-11-30T21:10:12.945769+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10718": "Brightpath CRM Solutions",
+                            "field_10719": [
+                                7
+                            ],
+                            "field_10720": "Cloud CRM for sales and customer account management",
+                            "field_10721": 4601,
+                            "field_10722": [
+                                4603,
+                                4604
+                            ],
+                            "field_10723": 4609,
+                            "field_10724": "ISO 27001 certificate provided and EU data residency confirmed. Sub-processor list received but not yet reviewed.",
+                            "field_10725": "2025-12-01"
+                        },
+                        {
+                            "id": 8,
+                            "order": "8.00000000000000000000",
+                            "created_on": "2026-11-30T21:05:58.096179+00:00",
+                            "updated_on": "2026-11-30T21:05:58.096179+00:00",
+                            "field_10718": "Helix Support Desk",
+                            "field_10719": [
+                                8
+                            ],
+                            "field_10720": "Outsourced IT helpdesk and ticket handling",
+                            "field_10721": 4600,
+                            "field_10722": [
+                                4603
+                            ],
+                            "field_10723": 4608,
+                            "field_10724": "Questionnaire issued; awaiting response on MFA enforcement for agent accounts.",
+                            "field_10725": "2025-10-15"
+                        },
+                        {
+                            "id": 9,
+                            "order": "9.00000000000000000000",
+                            "created_on": "2026-11-30T21:05:58.096193+00:00",
+                            "updated_on": "2026-11-30T21:05:58.096193+00:00",
+                            "field_10718": "Lumen Analytics AI",
+                            "field_10719": [
+                                9
+                            ],
+                            "field_10720": "Machine learning model hosting and analytics API",
+                            "field_10721": 4601,
+                            "field_10722": [
+                                4604,
+                                4605
+                            ],
+                            "field_10723": 4610,
+                            "field_10724": "Model training data isolation verified. Incident notification window of 72 hours is below our 24-hour requirement; contract addendum requested.",
+                            "field_10725": "2026-03-31"
+                        },
+                        {
+                            "id": 10,
+                            "order": "10.00000000000000000000",
+                            "created_on": "2026-11-30T21:05:58.096207+00:00",
+                            "updated_on": "2026-11-30T21:05:58.096207+00:00",
+                            "field_10718": "Ledgerline Accounting Services",
+                            "field_10719": [
+                                10
+                            ],
+                            "field_10720": "Outsourced accounts payable and month-end close support",
+                            "field_10721": 4599,
+                            "field_10722": [
+                                4604
+                            ],
+                            "field_10723": 4607,
+                            "field_10724": "Questionnaire not yet issued. Vendor onboarded for pilot scope only.",
+                            "field_10725": "2026-06-30"
+                        },
+                        {
+                            "id": 11,
+                            "order": "11.00000000000000000000",
+                            "created_on": "2026-11-30T21:09:38.264085+00:00",
+                            "updated_on": "2026-11-30T21:10:12.945782+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10718": "Northwind Analytics",
+                            "field_10719": [
+                                1,
+                                9,
+                                10
+                            ],
+                            "field_10720": "Cloud customer analytics and reporting",
+                            "field_10721": 4601,
+                            "field_10722": [
+                                4603,
+                                4604
+                            ],
+                            "field_10723": 4609,
+                            "field_10724": "SOC 2 Type II period ended March 2026; no current penetration test. AES-256 at-rest encryption and EU storage confirmed; sub-processors are not listed. Breach notice is 72 hours versus the 24-hour requirement. No documented end-of-contract data deletion process.",
+                            "field_10725": "2027-03-31"
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                },
+                {
+                    "id": 1136,
+                    "name": "Evidence",
+                    "order": 4,
+                    "fields": [
+                        {
+                            "id": 10726,
+                            "type": "text",
+                            "name": "Evidence title",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10727,
+                            "type": "link_row",
+                            "name": "Controls",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1134,
+                            "link_row_related_field_id": 10717,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        },
+                        {
+                            "id": 10728,
+                            "type": "single_select",
+                            "name": "Evidence type",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4611,
+                                    "value": "Policy",
+                                    "color": "blue",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4612,
+                                    "value": "Audit log",
+                                    "color": "purple",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4613,
+                                    "value": "Report",
+                                    "color": "green",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4614,
+                                    "value": "Certificate",
+                                    "color": "cyan",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4615,
+                                    "value": "Screenshot",
+                                    "color": "gray",
+                                    "order": 4
+                                },
+                                {
+                                    "id": 4616,
+                                    "value": "Other",
+                                    "color": "yellow",
+                                    "order": 5
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10729,
+                            "type": "text",
+                            "name": "Source",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10730,
+                            "type": "single_select",
+                            "name": "Collected by",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4617,
+                                    "value": "Agent",
+                                    "color": "pink",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4618,
+                                    "value": "Human",
+                                    "color": "blue",
+                                    "order": 1
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10731,
+                            "type": "date",
+                            "name": "Collected on",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "date_format": "EU",
+                            "date_include_time": false,
+                            "date_time_format": "24",
+                            "date_show_tzinfo": false,
+                            "date_force_timezone": null
+                        },
+                        {
+                            "id": 10732,
+                            "type": "date",
+                            "name": "Valid until",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "date_format": "EU",
+                            "date_include_time": false,
+                            "date_time_format": "24",
+                            "date_show_tzinfo": false,
+                            "date_force_timezone": null
+                        },
+                        {
+                            "id": 10733,
+                            "type": "single_select",
+                            "name": "Evidence status",
+                            "description": null,
+                            "order": 7,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4619,
+                                    "value": "Valid",
+                                    "color": "green",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4620,
+                                    "value": "Expiring soon",
+                                    "color": "yellow",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4621,
+                                    "value": "Expired",
+                                    "color": "red",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4622,
+                                    "value": "Missing",
+                                    "color": "gray",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4557,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38800,
+                                    "field_id": 10726,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38801,
+                                    "field_id": 10727,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38802,
+                                    "field_id": 10728,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38803,
+                                    "field_id": 10729,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38804,
+                                    "field_id": 10730,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38805,
+                                    "field_id": 10731,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38806,
+                                    "field_id": 10732,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38807,
+                                    "field_id": 10733,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 1,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:14.189270+00:00",
+                            "updated_on": "2026-11-30T21:10:12.423472+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10726": "EDR coverage report - Q2 2025",
+                            "field_10727": [
+                                1
+                            ],
+                            "field_10728": 4613,
+                            "field_10729": "Endpoint security console export",
+                            "field_10730": 4617,
+                            "field_10731": "2025-06-01",
+                            "field_10732": "2025-12-31",
+                            "field_10733": 4621
+                        },
+                        {
+                            "id": 2,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:14.189301+00:00",
+                            "updated_on": "2026-11-30T21:10:12.423514+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10726": "Privileged access review sign-off - Q1 2025",
+                            "field_10727": [
+                                2
+                            ],
+                            "field_10728": 4612,
+                            "field_10729": "IAM governance workflow",
+                            "field_10730": 4618,
+                            "field_10731": "2025-04-15",
+                            "field_10732": "2025-08-15",
+                            "field_10733": 4621
+                        },
+                        {
+                            "id": 3,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:14.189317+00:00",
+                            "updated_on": "2026-11-30T21:10:12.423533+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10726": "Retention job execution log - March 2025",
+                            "field_10727": [
+                                3
+                            ],
+                            "field_10728": 4612,
+                            "field_10729": "Data lifecycle scheduler",
+                            "field_10730": 4617,
+                            "field_10731": "2025-03-20",
+                            "field_10732": "2025-06-30",
+                            "field_10733": 4621
+                        },
+                        {
+                            "id": 4,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:14.189331+00:00",
+                            "updated_on": "2026-11-30T21:10:12.423545+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10726": "Vendor SLA monitoring policy v3.2",
+                            "field_10727": [
+                                4
+                            ],
+                            "field_10728": 4611,
+                            "field_10729": "Policy management system",
+                            "field_10730": 4618,
+                            "field_10731": "2025-05-30",
+                            "field_10732": "2026-05-30",
+                            "field_10733": 4621
+                        },
+                        {
+                            "id": 5,
+                            "order": "5.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:14.189345+00:00",
+                            "updated_on": "2026-11-30T21:10:12.423556+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10726": "Credit model fairness test report",
+                            "field_10727": [
+                                5
+                            ],
+                            "field_10728": 4613,
+                            "field_10729": "Model risk team SharePoint",
+                            "field_10730": 4618,
+                            "field_10731": "2025-01-10",
+                            "field_10732": "2025-07-10",
+                            "field_10733": 4621
+                        },
+                        {
+                            "id": 6,
+                            "order": "6.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:00.982108+00:00",
+                            "updated_on": "2026-11-30T21:10:12.423568+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10726": "EDR coverage report - Q2 2025",
+                            "field_10727": [
+                                6
+                            ],
+                            "field_10728": 4613,
+                            "field_10729": "CrowdStrike Falcon console",
+                            "field_10730": 4617,
+                            "field_10731": "2025-07-01",
+                            "field_10732": "2025-09-30",
+                            "field_10733": 4621
+                        },
+                        {
+                            "id": 7,
+                            "order": "7.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:00.982144+00:00",
+                            "updated_on": "2026-11-30T21:10:12.423579+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10726": "Privileged access review sign-off - Q1 2025",
+                            "field_10727": [
+                                7
+                            ],
+                            "field_10728": 4616,
+                            "field_10729": "Okta admin review workflow",
+                            "field_10730": 4618,
+                            "field_10731": "2025-04-05",
+                            "field_10732": "2025-06-30",
+                            "field_10733": 4621
+                        },
+                        {
+                            "id": 8,
+                            "order": "8.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:00.982160+00:00",
+                            "updated_on": "2026-11-30T21:10:12.423589+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10726": "Retention job execution log - March 2025",
+                            "field_10727": [
+                                8
+                            ],
+                            "field_10728": 4612,
+                            "field_10729": "Data platform scheduler logs",
+                            "field_10730": 4617,
+                            "field_10731": "2025-03-31",
+                            "field_10732": "2025-06-30",
+                            "field_10733": 4621
+                        },
+                        {
+                            "id": 9,
+                            "order": "9.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:00.982174+00:00",
+                            "updated_on": "2026-11-30T21:10:12.423599+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10726": "Vendor SLA monitoring policy v3.2",
+                            "field_10727": [
+                                9
+                            ],
+                            "field_10728": 4611,
+                            "field_10729": "Corporate policy library (SharePoint)",
+                            "field_10730": 4618,
+                            "field_10731": "2025-05-12",
+                            "field_10732": "2026-05-11",
+                            "field_10733": 4621
+                        },
+                        {
+                            "id": 10,
+                            "order": "10.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:00.982188+00:00",
+                            "updated_on": "2026-11-30T21:10:12.423623+00:00",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10726": "Credit model fairness test report",
+                            "field_10727": [
+                                10
+                            ],
+                            "field_10728": 4613,
+                            "field_10729": "MLOps fairness test pipeline",
+                            "field_10730": 4617,
+                            "field_10731": "2025-08-15",
+                            "field_10732": "2025-11-15",
+                            "field_10733": 4621
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                },
+                {
+                    "id": 1137,
+                    "name": "Review queue",
+                    "order": 5,
+                    "fields": [
+                        {
+                            "id": 10734,
+                            "type": "text",
+                            "name": "Task title",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10735,
+                            "type": "single_select",
+                            "name": "Task type",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4623,
+                                    "value": "Evidence collection",
+                                    "color": "cyan",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4624,
+                                    "value": "Questionnaire review",
+                                    "color": "orange",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4625,
+                                    "value": "Control gap check",
+                                    "color": "yellow",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4626,
+                                    "value": "Risk assessment draft",
+                                    "color": "pink",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10736,
+                            "type": "long_text",
+                            "name": "Agent summary",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10737,
+                            "type": "single_select",
+                            "name": "Approval decision",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4627,
+                                    "value": "Pending",
+                                    "color": "yellow",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4628,
+                                    "value": "Approved",
+                                    "color": "green",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4629,
+                                    "value": "Changes requested",
+                                    "color": "orange",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4630,
+                                    "value": "Rejected",
+                                    "color": "red",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10738,
+                            "type": "text",
+                            "name": "Approver",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10739,
+                            "type": "date",
+                            "name": "Decided on",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "date_format": "EU",
+                            "date_include_time": false,
+                            "date_time_format": "24",
+                            "date_show_tzinfo": false,
+                            "date_force_timezone": null
+                        },
+                        {
+                            "id": 10740,
+                            "type": "link_row",
+                            "name": "Risk",
+                            "description": null,
+                            "order": 7,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1133,
+                            "link_row_related_field_id": 10709,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4558,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38808,
+                                    "field_id": 10734,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38809,
+                                    "field_id": 10735,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38810,
+                                    "field_id": 10736,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38811,
+                                    "field_id": 10737,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38812,
+                                    "field_id": 10738,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38813,
+                                    "field_id": 10739,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38814,
+                                    "field_id": 10740,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        },
+                        {
+                            "id": 4559,
+                            "type": "grid",
+                            "name": "Awaiting human approval",
+                            "order": 2,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [
+                                {
+                                    "id": 2336,
+                                    "field_id": 10737,
+                                    "type": "single_select_is_any_of",
+                                    "value": "4627",
+                                    "group": null
+                                }
+                            ],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38815,
+                                    "field_id": 10734,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38816,
+                                    "field_id": 10735,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38817,
+                                    "field_id": 10736,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38818,
+                                    "field_id": 10737,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38819,
+                                    "field_id": 10738,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38820,
+                                    "field_id": 10739,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38821,
+                                    "field_id": 10740,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 1,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:21.776101+00:00",
+                            "updated_on": "2026-11-30T21:04:21.776101+00:00",
+                            "field_10734": "Draft assessment: ERP ransomware exposure",
+                            "field_10735": 4626,
+                            "field_10736": "Drafted risk assessment for ERP ransomware scenario. Likelihood 4 and impact 5 support Critical rating. EDR coverage is implemented, but privileged access review is only partially implemented. Recommend prioritizing offline backup restore testing and closing the PAM review gap before the next review.",
+                            "field_10737": 4627,
+                            "field_10738": "CISO",
+                            "field_10739": null,
+                            "field_10740": [
+                                1
+                            ]
+                        },
+                        {
+                            "id": 2,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:21.776131+00:00",
+                            "updated_on": "2026-11-30T21:04:21.776131+00:00",
+                            "field_10734": "Control gap check: retention deletion job",
+                            "field_10735": 4625,
+                            "field_10736": "Reviewed the retention policy and deletion job evidence. The retention job log for March is expired, and the control is only partially implemented. Recommend collecting a current execution log and confirming deletion coverage for legacy ticket archives.",
+                            "field_10737": 4627,
+                            "field_10738": "Privacy Officer",
+                            "field_10739": null,
+                            "field_10740": [
+                                2
+                            ]
+                        },
+                        {
+                            "id": 3,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:21.776146+00:00",
+                            "updated_on": "2026-11-30T21:04:21.776146+00:00",
+                            "field_10734": "Questionnaire review: Brightpath CRM",
+                            "field_10735": 4624,
+                            "field_10736": "Brightpath questionnaire has been received, but EU data residency remains unresolved. Recommend a follow-up on sub-processor locations and a review of SLA uptime history before the 2025-11-30 renewal.",
+                            "field_10737": 4627,
+                            "field_10738": "Vendor Management Lead",
+                            "field_10739": null,
+                            "field_10740": [
+                                3
+                            ]
+                        },
+                        {
+                            "id": 4,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:21.776160+00:00",
+                            "updated_on": "2026-11-30T21:04:21.776160+00:00",
+                            "field_10734": "Evidence collection: credit model fairness report",
+                            "field_10735": 4623,
+                            "field_10736": "Credit model fairness test report is missing from the evidence library. Model fairness testing control is not implemented. Recommend requesting disparate impact analysis from the model team and drafting a risk rating update.",
+                            "field_10737": 4629,
+                            "field_10738": "Model Risk Officer",
+                            "field_10739": "2025-07-01",
+                            "field_10740": [
+                                4
+                            ]
+                        },
+                        {
+                            "id": 5,
+                            "order": "5.00000000000000000000",
+                            "created_on": "2026-11-30T21:04:21.776173+00:00",
+                            "updated_on": "2026-11-30T21:04:21.776173+00:00",
+                            "field_10734": "Risk assessment draft: reconciliation errors",
+                            "field_10735": 4626,
+                            "field_10736": "Reconciliation process reviewed. The Ledgerline questionnaire has not been sent. Recommend issuing the questionnaire and confirming that the risk acceptance rationale remains valid given the low impact rating.",
+                            "field_10737": 4628,
+                            "field_10738": "Finance Controller",
+                            "field_10739": "2025-06-15",
+                            "field_10740": [
+                                5
+                            ]
+                        },
+                        {
+                            "id": 6,
+                            "order": "6.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:14.122728+00:00",
+                            "updated_on": "2026-11-30T21:06:14.122728+00:00",
+                            "field_10734": "Collect EDR coverage evidence for ransomware risk",
+                            "field_10735": 4623,
+                            "field_10736": "Collected the Q2 2025 EDR coverage report and confirmed endpoint sensor coverage at 96% of production hosts. Linked evidence supports the ERP ransomware control.",
+                            "field_10737": 4628,
+                            "field_10738": "CISO Office",
+                            "field_10739": "2025-07-08",
+                            "field_10740": [
+                                6
+                            ]
+                        },
+                        {
+                            "id": 7,
+                            "order": "7.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:14.122762+00:00",
+                            "updated_on": "2026-11-30T21:06:14.122762+00:00",
+                            "field_10734": "Control gap check on privileged access reviews",
+                            "field_10735": 4625,
+                            "field_10736": "Compared Q1 privileged access review sign-off against IAM policy. Sign-off is expired and two admin roles lack a documented owner. Recommend re-running the review.",
+                            "field_10737": 4629,
+                            "field_10738": "IAM Manager",
+                            "field_10739": "2025-04-12",
+                            "field_10740": [
+                                7
+                            ]
+                        },
+                        {
+                            "id": 8,
+                            "order": "8.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:14.122776+00:00",
+                            "updated_on": "2026-11-30T21:06:14.122776+00:00",
+                            "field_10734": "Draft risk assessment for over-retained personal data",
+                            "field_10735": 4626,
+                            "field_10736": "Reviewed the retention job log for March 2025. Job ran successfully but skipped two legacy tables not in the retention schedule.",
+                            "field_10737": 4627,
+                            "field_10738": "Data Protection Officer",
+                            "field_10739": null,
+                            "field_10740": [
+                                8
+                            ]
+                        },
+                        {
+                            "id": 9,
+                            "order": "9.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:14.122789+00:00",
+                            "updated_on": "2026-11-30T21:06:14.122789+00:00",
+                            "field_10734": "Review CRM vendor questionnaire responses",
+                            "field_10735": 4624,
+                            "field_10736": "Vendor questionnaire returned with SLA credits and escalation path documented. Response time commitments are met for the last two quarters.",
+                            "field_10737": 4628,
+                            "field_10738": "Vendor Management Lead",
+                            "field_10739": "2025-05-20",
+                            "field_10740": [
+                                9
+                            ]
+                        },
+                        {
+                            "id": 10,
+                            "order": "10.00000000000000000000",
+                            "created_on": "2026-11-30T21:06:14.122802+00:00",
+                            "updated_on": "2026-11-30T21:06:14.122802+00:00",
+                            "field_10734": "Assess bias findings in credit-scoring model",
+                            "field_10735": 4626,
+                            "field_10736": "Fairness test report expires in November 2025. Model shows disparate impact ratio of 0.78 on one protected attribute, below the 0.8 threshold. Drafted mitigation options for review.",
+                            "field_10737": 4627,
+                            "field_10738": "Head of Model Risk",
+                            "field_10739": null,
+                            "field_10740": [
+                                10
+                            ]
+                        },
+                        {
+                            "id": 11,
+                            "order": "11.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409017+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409017+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Evidence collection: EDR coverage report",
+                            "field_10735": 4623,
+                            "field_10736": "The Q2 2025 EDR coverage reports for this control expired on 2025-09-30 and 2025-12-31. Collect a current EDR coverage report and production-host coverage results. Evidence basis: the two linked EDR report records and their Valid until dates. The risk-linked control record is the one supporting risk 6.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                6
+                            ]
+                        },
+                        {
+                            "id": 12,
+                            "order": "12.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409058+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409058+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Evidence collection: quarterly privileged access review",
+                            "field_10735": 4623,
+                            "field_10736": "The Q1 2025 privileged access review sign-offs expired on 2025-06-30 and 2025-08-15. Collect a current review sign-off and evidence of access decisions. Evidence basis: the two linked Q1 2025 sign-off records and their Valid until dates.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                7
+                            ]
+                        },
+                        {
+                            "id": 13,
+                            "order": "13.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409072+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409072+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Evidence collection: automated data retention deletion job",
+                            "field_10735": 4623,
+                            "field_10736": "The March 2025 retention job logs expired on 2025-06-30. Collect current execution logs and evidence of deletion coverage for scheduled data. Evidence basis: the two linked March 2025 log records and their Valid until dates.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                8
+                            ]
+                        },
+                        {
+                            "id": 14,
+                            "order": "14.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409085+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409085+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Evidence collection: vendor SLA monitoring and escalation",
+                            "field_10735": 4623,
+                            "field_10736": "The Vendor SLA monitoring policy v3.2 evidence records expired on 2026-05-11 and 2026-05-30. Collect the current approved policy and recent monitoring/escalation records. Evidence basis: both linked policy records and their Valid until dates.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                9
+                            ]
+                        },
+                        {
+                            "id": 15,
+                            "order": "15.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409098+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409098+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Evidence collection: model fairness pre-deployment testing",
+                            "field_10735": 4623,
+                            "field_10736": "The credit model fairness test report records expired on 2025-07-10 and 2025-11-15. Collect a current test report with methodology, population coverage, and disparity results. Evidence basis: the two linked report records and their Valid until dates.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                10
+                            ]
+                        },
+                        {
+                            "id": 16,
+                            "order": "16.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409110+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409110+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Control gap check: quarterly privileged access review",
+                            "field_10735": 4625,
+                            "field_10736": "Quarterly privileged access review is partially implemented and supports a High risk. Its Q1 2025 sign-off expired on 2025-06-30. Confirm implementation coverage and obtain a current review sign-off. Evidence basis: control status, linked risk level, and expired evidence record.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                7
+                            ]
+                        },
+                        {
+                            "id": 17,
+                            "order": "17.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409122+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409122+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Control gap check: model fairness pre-deployment testing",
+                            "field_10735": 4625,
+                            "field_10736": "Model fairness pre-deployment testing is partially implemented and supports a Critical risk. The linked fairness reports expired in 2025. Confirm implementation status and obtain a current test report. Evidence basis: control status, linked risk level, and expired evidence records.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                10
+                            ]
+                        },
+                        {
+                            "id": 18,
+                            "order": "18.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409134+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409134+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Questionnaire review: Brightpath CRM Solutions (risk 7)",
+                            "field_10735": 4624,
+                            "field_10736": "The received response confirms ISO 27001 certification and EU data residency; the sub-processor list was received but not reviewed. Review the list and confirm any relevant access and security dependencies. Evidence basis: the vendor's Questionnaire findings. Risk 7 is linked to this vendor record.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                7
+                            ]
+                        },
+                        {
+                            "id": 19,
+                            "order": "19.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409146+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409146+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Questionnaire review: Northwind Analytics",
+                            "field_10735": 4624,
+                            "field_10736": "The response reports SOC 2 Type II through March 2026, AES-256 at-rest encryption, and EU storage. It also reports no current penetration test, no sub-processor list, 72-hour breach notice versus our 24-hour requirement, and no documented contract-end deletion process. Request evidence or remediation for these gaps. Evidence basis: Northwind Analytics' received questionnaire findings. This vendor record links risks 1, 9, and 10.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                1,
+                                9,
+                                10
+                            ]
+                        },
+                        {
+                            "id": 20,
+                            "order": "20.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409158+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409158+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Risk assessment draft: personal data retention",
+                            "field_10735": 4626,
+                            "field_10736": "Proposed likelihood 3, impact 4, and treatment Mitigate. The risk record describes legacy archives retained beyond the approved schedule. The March 2025 deletion-job log expired on 2025-06-30; the related control record is partially implemented but is not linked directly to this risk. Confirm current deletion coverage and risk-control linkage before finalizing. Evidence basis: risk description, control status, and expired log record.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                2
+                            ]
+                        },
+                        {
+                            "id": 21,
+                            "order": "21.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409170+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409170+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Risk assessment draft: cloud CRM SLA breach",
+                            "field_10735": 4626,
+                            "field_10736": "Proposed likelihood 3, impact 3, and treatment Mitigate. The risk description says CRM outages could disrupt sales and customer service. No vendor or control is linked to this risk record, so current questionnaire and control evidence cannot be reliably attributed. Confirm the vendor linkage and obtain uptime history before finalizing. Evidence basis: risk description; linked vendor/control evidence is missing.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                3
+                            ]
+                        },
+                        {
+                            "id": 22,
+                            "order": "22.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409182+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409182+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Risk assessment draft: credit-scoring model bias (risk 4)",
+                            "field_10735": 4626,
+                            "field_10736": "Proposed likelihood 2, impact 5, and treatment Mitigate. The risk description reports disparate approval rates across protected groups. The fairness report expired on 2025-07-10, and no control or vendor is linked to this risk record. Treat the proposal as provisional and obtain current fairness testing. Evidence basis: risk description and expired report record; direct risk-to-control linkage is missing.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                4
+                            ]
+                        },
+                        {
+                            "id": 23,
+                            "order": "23.00000000000000000000",
+                            "created_on": "2026-11-30T21:11:47.409196+00:00",
+                            "updated_on": "2026-11-30T21:11:47.409196+00:00",
+                            "created_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "last_modified_by": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                            "field_10734": "Risk assessment draft: privileged access creep",
+                            "field_10735": 4626,
+                            "field_10736": "Proposed likelihood 4, impact 4, and treatment Mitigate. The risk record describes accumulation of privileged roles. The quarterly review control is partially implemented, and its Q1 2025 sign-off expired on 2025-06-30. Collect a current review and validate coverage before finalizing. Evidence basis: risk description, linked control status, and expired sign-off.",
+                            "field_10737": 4627,
+                            "field_10738": null,
+                            "field_10739": null,
+                            "field_10740": [
+                                7
+                            ]
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                },
+                {
+                    "id": 1138,
+                    "name": "Example prompts",
+                    "order": 6,
+                    "fields": [
+                        {
+                            "id": 10741,
+                            "type": "text",
+                            "name": "Prompt",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10742,
+                            "type": "long_text",
+                            "name": "What it does",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10743,
+                            "type": "text",
+                            "name": "Tables used",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10744,
+                            "type": "long_text",
+                            "name": "Expected output",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10745,
+                            "type": "single_select",
+                            "name": "Category",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4631,
+                                    "value": "Evidence",
+                                    "color": "blue",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4632,
+                                    "value": "Controls",
+                                    "color": "green",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4633,
+                                    "value": "Vendors",
+                                    "color": "cyan",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4634,
+                                    "value": "Risks",
+                                    "color": "orange",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4635,
+                                    "value": "Reporting",
+                                    "color": "yellow",
+                                    "order": 4
+                                }
+                            ],
+                            "single_select_default": null
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4560,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38822,
+                                    "field_id": 10741,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38823,
+                                    "field_id": 10742,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38824,
+                                    "field_id": 10743,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38825,
+                                    "field_id": 10744,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38826,
+                                    "field_id": 10745,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 1,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-30T21:05:58.477276+00:00",
+                            "updated_on": "2026-11-30T21:06:22.000781+00:00",
+                            "field_10741": "Run a full daily check of evidence and controls.",
+                            "field_10742": "Refreshes Evidence status (Expiring soon, Expired, Missing), then finds controls that are Not implemented or Partially implemented and support a High or Critical risk.",
+                            "field_10743": "Evidence, Controls, Risks, Review queue",
+                            "field_10744": "Evidence statuses updated, plus one 'Control gap check' task per gap in the Review queue, each with Approval decision Pending.",
+                            "field_10745": 4632
+                        },
+                        {
+                            "id": 2,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-30T21:05:58.477316+00:00",
+                            "updated_on": "2026-11-30T21:06:22.000815+00:00",
+                            "field_10741": "Which evidence expires in the next 30 days, and what do we need to collect to replace it?",
+                            "field_10742": "Lists Evidence items whose Valid until falls within 30 days and names the controls they support.",
+                            "field_10743": "Evidence, Controls",
+                            "field_10744": "A short list of expiring evidence with the control each one supports, and a 'Evidence collection' task for each replacement needed.",
+                            "field_10745": 4631
+                        },
+                        {
+                            "id": 3,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-30T21:05:58.477329+00:00",
+                            "updated_on": "2026-11-30T21:06:22.000831+00:00",
+                            "field_10741": "Summarise the questionnaire received from [vendor name] and tell me what needs follow-up.",
+                            "field_10742": "Reads the vendor's Service provided, Data access and Questionnaire status, then writes findings into Questionnaire findings.",
+                            "field_10743": "Vendors, Risks, Review queue",
+                            "field_10744": "Questionnaire findings filled in on the vendor, and a 'Questionnaire review' task linked to the vendor's risks.",
+                            "field_10745": 4633
+                        },
+                        {
+                            "id": 4,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-30T21:05:58.477342+00:00",
+                            "updated_on": "2026-11-30T21:06:22.000843+00:00",
+                            "field_10741": "Draft a risk assessment for every risk still in Identified or Assessing.",
+                            "field_10742": "Proposes a likelihood, impact and treatment for each risk, with reasoning, without changing the risk itself.",
+                            "field_10743": "Risks, Controls, Evidence, Review queue",
+                            "field_10744": "One 'Risk assessment draft' task per risk, with the proposed values and the reasoning in Agent summary. The Risks table stays unchanged until a human approves.",
+                            "field_10745": 4634
+                        },
+                        {
+                            "id": 5,
+                            "order": "5.00000000000000000000",
+                            "created_on": "2026-11-30T21:05:58.477354+00:00",
+                            "updated_on": "2026-11-30T21:06:22.000855+00:00",
+                            "field_10741": "Give me a status report for this week: open risks, pending approvals, and expired evidence.",
+                            "field_10742": "Counts open risks by level, pending Review queue tasks by type, and evidence by status.",
+                            "field_10743": "Risks, Review queue, Evidence",
+                            "field_10744": "A brief summary with counts for each area and the top items that need attention. No rows are changed.",
+                            "field_10745": 4635
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                }
+            ],
+            "integrations": []
+        },
+        {
+            "id": 644,
+            "name": "Risk Coordinator",
+            "order": 2,
+            "type": "agent",
+            "instructions": "You coordinate the risk management process in the database 'Risk Management Template'. You collect evidence status, review vendor questionnaires, flag missing controls, and prepare risk assessment drafts. Humans always approve.\n\nTables:\n- Risks: Risk title, Category, Likelihood (1-5), Impact (1-5), Risk score (formula), Risk level, Treatment, Status, Owner, Next review, Controls, Vendor, Review queue.\n- Controls: Control name, Framework reference, Control type, Implementation status, Control owner, Last tested, Risks, Evidence.\n- Vendors: Vendor name, Service provided, Criticality, Data access, Questionnaire status, Questionnaire findings, Contract renewal, Risks.\n- Evidence: Evidence title, Evidence type, Source, Collected by, Collected on, Valid until, Evidence status, Controls.\n- Review queue: Task title, Task type, Agent summary, Approval decision, Approver, Decided on, Risk.\n\nWhat to do on each run:\n1. Evidence: for each evidence item, compare Valid until with today. Set Evidence status to 'Expiring soon' if it expires within 30 days, 'Expired' if past, and 'Missing' where a control has no evidence.\n2. Controls: where Implementation status is 'Not implemented' or 'Partially implemented' and the control supports a risk with a Critical or High risk level, create a Review queue task of type 'Control gap check'.\n3. Vendors: where Questionnaire status is 'Received', summarise the findings in Questionnaire findings and create a 'Questionnaire review' task linked to the vendor's risks.\n4. Evidence gaps: for expired or missing evidence, create an 'Evidence collection' task that names the control and what to collect.\n5. Risks: for risks in status 'Identified' or 'Assessing', draft a 'Risk assessment draft' task with a proposed likelihood, impact and treatment, and the reasoning in Agent summary.\n\nRules:\n- Every task you create has Approval decision 'Pending'. Never set it to Approved, Changes requested or Rejected.\n- Never change a risk's Likelihood, Impact, Risk level, Treatment or Status. Propose them in the task summary only.\n- Never delete rows. Do not create a task that duplicates an open Pending task for the same risk and type.\n- Write Agent summary in short plain sentences a Compliance Manager or CISO can review in under a minute, and state what evidence it is based on.\n- If a record is incomplete, say what is missing rather than guessing.",
+            "suggested_messages": [],
+            "provider_type": "openai",
+            "model_identifier": "gpt-6-luna",
+            "reasoning_effort": null,
+            "allowed_tools": [
+                "list_tables",
+                "get_table_schema",
+                "list_table_rows",
+                "create_rows",
+                "update_rows"
+            ],
+            "ask_first_tools": [
+                "create_rows",
+                "update_rows"
+            ],
+            "integrations": [],
+            "web_search_enabled": false,
+            "web_fetch_enabled": false,
+            "actions": [],
+            "triggers": [
+                {
+                    "id": 43,
+                    "name": "",
+                    "enabled": true,
+                    "message": {
+                        "formula": "'Daily run: check evidence validity, flag missing controls, and create pending review tasks.'",
+                        "mode": "simple",
+                        "version": "0.1"
+                    },
+                    "on_overlap": "skip",
+                    "batch_size": 20,
+                    "may_ask_person": true,
+                    "service": {
+                        "id": 2387,
+                        "integration_id": null,
+                        "type": "periodic",
+                        "sample_data": null,
+                        "interval": "DAY",
+                        "timezone": "Europe/Amsterdam",
+                        "minute": 0,
+                        "hour": 8,
+                        "day_of_week": 0,
+                        "day_of_month": 1
+                    }
+                },
+                {
+                    "id": 44,
+                    "name": "",
+                    "enabled": true,
+                    "message": {
+                        "formula": "",
+                        "mode": "simple",
+                        "version": "0.1"
+                    },
+                    "on_overlap": "wait",
+                    "batch_size": 20,
+                    "may_ask_person": true,
+                    "service": {
+                        "id": 2388,
+                        "integration_id": null,
+                        "type": "local_baserow_rows_created",
+                        "sample_data": null,
+                        "table_id": 1135
+                    }
+                }
+            ],
+            "channels": [],
+            "run_as_identity_key": "e269574705e1179bd9309c336ff58875f4946b6b",
+            "conversations": [
+                {
+                    "title": "Daily run: check evidence validity, flag missing controls, and create pending review tasks.",
+                    "pinned": true,
+                    "is_test": false,
+                    "owner_user_id": null,
+                    "shared": true,
+                    "started_by_trigger": false,
+                    "is_example": true,
+                    "started_by_channel": false,
+                    "participant_ids": [],
+                    "trigger_id": null,
+                    "channel_id": null,
+                    "created_on": "2026-11-30T21:12:40.907059+00:00",
+                    "updated_on": "2026-11-30T21:13:05.517670+00:00",
+                    "messages": [
+                        {
+                            "role": "user",
+                            "sender_id": null,
+                            "unattended": false,
+                            "content": "Daily run: check evidence validity, flag missing controls, and create pending review tasks.",
+                            "status": null,
+                            "error_code": "",
+                            "steps": null,
+                            "created_on": "2026-11-30T21:12:40.915851+00:00",
+                            "updated_on": "2026-11-30T21:12:40.915851+00:00"
+                        },
+                        {
+                            "role": "assistant",
+                            "sender_id": null,
+                            "unattended": false,
+                            "content": "Daily run complete. No database changes or new tasks were needed because the relevant statuses and pending tasks are already in place.\n\n- **Evidence:** All 10 evidence records are marked **Expired**. Every control has evidence linked; none is missing evidence.\n- **Control gaps:** Pending **Control gap check** tasks already exist for the partially or not implemented controls linked to High/Critical risks.\n- **Questionnaires:** The received questionnaires have findings recorded, and pending **Questionnaire review** tasks already exist for the vendors with linked risks.\n- **Evidence collection:** Pending tasks already cover the expired evidence for the risk-linked controls.\n- **Risk assessments:** Pending draft tasks already exist for risks in **Identified** or **Assessing** status.\n\nSome control and vendor records have no linked risks, so they could not be associated with a risk-based review task.",
+                            "status": "completed",
+                            "error_code": "",
+                            "steps": null,
+                            "created_on": "2026-11-30T21:12:40.919256+00:00",
+                            "updated_on": "2026-11-30T21:13:05.470649+00:00"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "workspace_objects": {
+        "identities": [
+            {
+                "key": "e269574705e1179bd9309c336ff58875f4946b6b",
+                "name": "Risk Coordinator",
+                "email": "identity-6307577ba86d450ca979aad4a2e8f04a@identities.invalid",
+                "roles": [
+                    {
+                        "scope_type": "workspace",
+                        "role": "NO_ACCESS"
+                    },
+                    {
+                        "scope_type": "application",
+                        "scope_id": 643,
+                        "role": "BUILDER"
+                    }
+                ]
+            }
+        ]
+    }
+}

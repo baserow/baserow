@@ -742,6 +742,7 @@
     "noResults": "No templates found"
   },
   "templateCategoryNames": {
+    "Agents": "Agents",
     "Application Themes": "Application Themes",
     "Baserow": "Baserow",
     "Business Continuity": "Business Continuity",

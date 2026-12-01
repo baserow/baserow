@@ -1,0 +1,1551 @@
+{
+    "baserow_template_version": 1,
+    "name": "Lead Qualification & Enrichment Agent",
+    "description": "Research companies, enrich and score inbound leads, and recommend next steps for your sales team.",
+    "icon": "iconoir-user-scan",
+    "keywords": [
+        "AI lead enrichment",
+        "AI lead qualification",
+        "AI sales agent",
+        "AI sales assistant",
+        "lead scoring",
+        "automated lead qualification",
+        "inbound lead management",
+        "sales automation",
+        "CRM data enrichment",
+        "automated lead research"
+    ],
+    "categories": [
+        "Agents",
+        "Sales and CRM",
+        "Business Operations"
+    ],
+    "open_application": 630,
+    "export": [
+        {
+            "id": 629,
+            "name": "Lead Qualification & Enrichment",
+            "order": 1,
+            "type": "database",
+            "tables": [
+                {
+                    "id": 1115,
+                    "name": "Companies",
+                    "order": 1,
+                    "fields": [
+                        {
+                            "id": 10524,
+                            "type": "text",
+                            "name": "Company name",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10525,
+                            "type": "text",
+                            "name": "Website",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10526,
+                            "type": "text",
+                            "name": "Industry",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10527,
+                            "type": "single_select",
+                            "name": "Company size",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4405,
+                                    "value": "1-10",
+                                    "color": "blue",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4406,
+                                    "value": "11-50",
+                                    "color": "cyan",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4407,
+                                    "value": "51-200",
+                                    "color": "green",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4408,
+                                    "value": "201-1000",
+                                    "color": "orange",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4409,
+                                    "value": "1000+",
+                                    "color": "purple",
+                                    "order": 4
+                                },
+                                {
+                                    "id": 4410,
+                                    "value": "Unknown",
+                                    "color": "gray",
+                                    "order": 5
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10528,
+                            "type": "text",
+                            "name": "HQ country",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10529,
+                            "type": "text",
+                            "name": "LinkedIn URL",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10530,
+                            "type": "long_text",
+                            "name": "Description",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10531,
+                            "type": "long_text",
+                            "name": "Enrichment notes",
+                            "description": null,
+                            "order": 7,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10532,
+                            "type": "single_select",
+                            "name": "Enrichment status",
+                            "description": null,
+                            "order": 8,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4411,
+                                    "value": "Not started",
+                                    "color": "gray",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4412,
+                                    "value": "Enriched",
+                                    "color": "green",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4413,
+                                    "value": "Failed",
+                                    "color": "red",
+                                    "order": 2
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10533,
+                            "type": "date",
+                            "name": "Last enriched",
+                            "description": null,
+                            "order": 9,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "date_format": "EU",
+                            "date_include_time": true,
+                            "date_time_format": "24",
+                            "date_show_tzinfo": false,
+                            "date_force_timezone": null
+                        },
+                        {
+                            "id": 10534,
+                            "type": "link_row",
+                            "name": "Leads",
+                            "description": null,
+                            "order": 10,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1116,
+                            "link_row_related_field_id": 10549,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4533,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38597,
+                                    "field_id": 10524,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38598,
+                                    "field_id": 10525,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38599,
+                                    "field_id": 10526,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38600,
+                                    "field_id": 10527,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38601,
+                                    "field_id": 10528,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38602,
+                                    "field_id": 10529,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38603,
+                                    "field_id": 10530,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38604,
+                                    "field_id": 10531,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38605,
+                                    "field_id": 10532,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38606,
+                                    "field_id": 10533,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38607,
+                                    "field_id": 10534,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 6,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-29T21:11:05.800838+00:00",
+                            "updated_on": "2026-11-29T21:11:36.186419+00:00",
+                            "created_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10524": "Microsoft",
+                            "field_10525": "https://microsoft.com",
+                            "field_10526": "Software Development / Technology",
+                            "field_10527": 4409,
+                            "field_10528": "United States",
+                            "field_10529": "https://www.linkedin.com/company/microsoft/",
+                            "field_10530": "Microsoft develops and supports software, services, devices, and solutions, including cloud services, AI, operating systems, server and business applications, developer tools, management software, video games, and consumer/business devices. Its FY2026 annual report describes its portfolio and three reporting segments: Productivity and Business Processes, Intelligent Cloud, and More Personal Computing. Its November 17, 2026 Ignite update featured Copilot, Microsoft IQ, enterprise AI models, and related platform announcements.",
+                            "field_10531": "LinkedIn company profile lists Microsoft in Software Development, headquarters in Redmond, Washington, a 10,001+ employee size band, and approximately 228,000 employees worldwide. Workspace size category mapped to 1000+. Microsoft FY2026 annual report lists its business/products, reporting segments, and a Redmond, Washington mailing address. Recent company update checked: Microsoft published its Ignite 2026 opening keynote/update on November 17, 2026, covering Copilot, Microsoft IQ, and models. Company domain in submission is microsoft.com. Sources: https://www.linkedin.com/company/microsoft/ ; https://www.microsoft.com/investor/reports/ar26/index.html ; https://blogs.microsoft.com/blog/2026/11/17/ignite-2026-building-the-frontier-ecosystem/",
+                            "field_10532": 4412,
+                            "field_10533": "2026-11-29T21:10:00+00:00",
+                            "field_10534": [
+                                6
+                            ]
+                        },
+                        {
+                            "id": 7,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-29T21:13:24.702673+00:00",
+                            "updated_on": "2026-11-29T21:13:54.588062+00:00",
+                            "created_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10524": "Tesla",
+                            "field_10525": "https://www.tesla.com",
+                            "field_10526": "Automotive, electric vehicles, and energy generation/storage manufacturing",
+                            "field_10527": 4409,
+                            "field_10528": "United States",
+                            "field_10529": null,
+                            "field_10530": "Tesla designs, manufactures, sells, and services electric vehicles, solar, and battery products. Its official manufacturing page reports more than 30 million square feet of factory space, a global workforce figure of 70,000+, operations across three continents, and capacity to manufacture more than one million vehicles annually.",
+                            "field_10531": "Verified from Tesla's own About, Manufacturing, Contact, and Investor Relations pages. Company size categorized 1000+ (Tesla's About page reports 100k+ employees). Its manufacturing page reports 30 MM+ sq. ft. factory space, 70,000+ global workforce, three continents, and capacity for more than one million vehicles annually. Tesla's contact page lists Tesla Headquarters - Gigafactory Texas in Austin, Texas, United States. Company LinkedIn URL not independently verified; left blank. Recent news: no recent-news item recorded because the official 2026 Q3 release URL could not be retrieved/verified during this run.\nSources:\nhttps://www.tesla.com/about\nhttps://www.tesla.com/manufacturing\nhttps://www.tesla.com/contact\nhttps://ir.tesla.com/corporate/elon-musk",
+                            "field_10532": 4412,
+                            "field_10533": "2026-11-29T21:12:00+00:00",
+                            "field_10534": [
+                                7
+                            ]
+                        },
+                        {
+                            "id": 8,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-29T21:14:30.905804+00:00",
+                            "updated_on": "2026-11-29T21:14:30.905804+00:00",
+                            "created_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10524": "Amazon",
+                            "field_10525": "https://www.amazon.com/",
+                            "field_10526": "E-commerce, cloud computing, digital services, and logistics",
+                            "field_10527": 4409,
+                            "field_10528": "United States",
+                            "field_10529": "https://www.linkedin.com/company/amazon/",
+                            "field_10530": "Global technology and retail company operating online stores and a broad portfolio of services including AWS, digital content, devices, and fulfillment and transportation networks. Company materials identify headquarters in the Puget Sound region of Washington and Arlington, Virginia. Amazon reported approximately 1.6 million full- and part-time employees in its 2025 sustainability statement.",
+                            "field_10531": "Company facts reviewed 2026-11-29. Recent relevant news: on 2026-05-04 Amazon announced Amazon Supply Chain Services, making its freight, distribution, fulfillment, and parcel-shipping network available to other businesses. Headcount supports 1000+ size category; exact latest company size depends on reporting basis. LinkedIn URL is the company profile URL identified in a public filing. Sources: https://www.aboutamazon.com/workplace/facilities ; https://preview.prod.sustainability.aboutamazon.com/modern-slavery-statement.pdf ; https://www.investing.com/news/stock-market-news/amazon-opens-up-its-logistics-network-to-other-businesses-4655307 ; https://www.linkedin.com/company/amazon/",
+                            "field_10532": 4412,
+                            "field_10533": "2026-11-29T21:14:00+00:00",
+                            "field_10534": [
+                                8
+                            ]
+                        },
+                        {
+                            "id": 10,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-12-01T14:32:32.431316+00:00",
+                            "updated_on": "2026-12-01T14:32:32.431316+00:00",
+                            "created_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10524": "Google",
+                            "field_10525": "https://google.com",
+                            "field_10526": null,
+                            "field_10527": 4410,
+                            "field_10528": null,
+                            "field_10529": null,
+                            "field_10530": null,
+                            "field_10531": "Research could not be completed in this run: no web-search/browsing capability is available to verify company profile, industry, size, headquarters, products, recent news, or LinkedIn URL. Website/domain is copied from the submitted request and is not independently verified. Leave unverified fields blank; do not treat form-provided domain as company-source verification.",
+                            "field_10532": 4413,
+                            "field_10533": null,
+                            "field_10534": [
+                                10
+                            ]
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                },
+                {
+                    "id": 1116,
+                    "name": "Leads",
+                    "order": 2,
+                    "fields": [
+                        {
+                            "id": 10535,
+                            "type": "text",
+                            "name": "Full name",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10536,
+                            "type": "text",
+                            "name": "Email",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10537,
+                            "type": "text",
+                            "name": "Job title",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10538,
+                            "type": "text",
+                            "name": "LinkedIn URL",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10539,
+                            "type": "single_select",
+                            "name": "Source",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4414,
+                                    "value": "Contact sales form",
+                                    "color": "blue",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4415,
+                                    "value": "Other",
+                                    "color": "gray",
+                                    "order": 1
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10540,
+                            "type": "long_text",
+                            "name": "Message",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10541,
+                            "type": "date",
+                            "name": "Submitted at",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "date_format": "EU",
+                            "date_include_time": true,
+                            "date_time_format": "24",
+                            "date_show_tzinfo": false,
+                            "date_force_timezone": null
+                        },
+                        {
+                            "id": 10542,
+                            "type": "number",
+                            "name": "Fit score",
+                            "description": null,
+                            "order": 7,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "number_decimal_places": 0,
+                            "number_negative": true,
+                            "number_prefix": "",
+                            "number_suffix": "",
+                            "number_separator": "",
+                            "number_default": null
+                        },
+                        {
+                            "id": 10543,
+                            "type": "single_select",
+                            "name": "Fit tier",
+                            "description": null,
+                            "order": 8,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4416,
+                                    "value": "Hot",
+                                    "color": "red",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4417,
+                                    "value": "Warm",
+                                    "color": "orange",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4418,
+                                    "value": "Cold",
+                                    "color": "blue",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4419,
+                                    "value": "Not qualified",
+                                    "color": "gray",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10544,
+                            "type": "long_text",
+                            "name": "Fit rationale",
+                            "description": null,
+                            "order": 9,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10545,
+                            "type": "single_select",
+                            "name": "Enrichment status",
+                            "description": null,
+                            "order": 10,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4420,
+                                    "value": "New",
+                                    "color": "gray",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4421,
+                                    "value": "Enriching",
+                                    "color": "yellow",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4422,
+                                    "value": "Enriched",
+                                    "color": "cyan",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4423,
+                                    "value": "Qualified",
+                                    "color": "green",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4424,
+                                    "value": "Disqualified",
+                                    "color": "red",
+                                    "order": 4
+                                },
+                                {
+                                    "id": 4425,
+                                    "value": "Needs review",
+                                    "color": "orange",
+                                    "order": 5
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10546,
+                            "type": "long_text",
+                            "name": "Research notes",
+                            "description": null,
+                            "order": 11,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10547,
+                            "type": "long_text",
+                            "name": "Sources",
+                            "description": null,
+                            "order": 12,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10548,
+                            "type": "long_text",
+                            "name": "Recommended next step",
+                            "description": null,
+                            "order": 13,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10549,
+                            "type": "link_row",
+                            "name": "Company",
+                            "description": null,
+                            "order": 14,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1115,
+                            "link_row_related_field_id": 10534,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        },
+                        {
+                            "id": 10550,
+                            "type": "link_row",
+                            "name": "Contact sales requests",
+                            "description": null,
+                            "order": 15,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1117,
+                            "link_row_related_field_id": 10559,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4534,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38608,
+                                    "field_id": 10535,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38609,
+                                    "field_id": 10536,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38610,
+                                    "field_id": 10537,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38611,
+                                    "field_id": 10538,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38612,
+                                    "field_id": 10539,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38613,
+                                    "field_id": 10540,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38614,
+                                    "field_id": 10541,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38615,
+                                    "field_id": 10542,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38616,
+                                    "field_id": 10543,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38617,
+                                    "field_id": 10544,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38618,
+                                    "field_id": 10545,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38619,
+                                    "field_id": 10546,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38620,
+                                    "field_id": 10547,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38621,
+                                    "field_id": 10548,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38622,
+                                    "field_id": 10549,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38623,
+                                    "field_id": 10550,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 6,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-29T21:11:16.452966+00:00",
+                            "updated_on": "2026-11-29T21:11:16.452966+00:00",
+                            "created_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10535": "Satya Nadella",
+                            "field_10536": "satya@microsoft.com",
+                            "field_10537": "CEO",
+                            "field_10538": "",
+                            "field_10539": 4414,
+                            "field_10540": "We're interested in buying a license for your software. Can you please contact us?",
+                            "field_10541": "2026-11-29T20:10:18+00:00",
+                            "field_10542": "68",
+                            "field_10543": 4417,
+                            "field_10544": "Clear purchase intent: the requester explicitly says they are interested in buying a software license and asks for contact. Microsoft is a very large software/technology company, so scale and broad software use are promising. Score is held in Warm rather than Hot because the submission gives no use case, product requirements, budget, buying timeline, deployment scope, or confirmed business contact details beyond the form data; fit to the unspecified product cannot be established from the message.",
+                            "field_10545": 4423,
+                            "field_10546": "Public professional-source verification: Microsoft\u2019s current Executive Officers page and FY2026 annual report identify Satya Nadella as Chairman and Chief Executive Officer, corroborating the submitted CEO title. Company profile confirms Microsoft operates in Software Development and reports 10,001+ employees. Microsoft\u2019s Nov. 17, 2026 Ignite update discussed Copilot, Microsoft IQ, models, and enterprise AI/security offerings; potential context only, not evidence of a fit for the unspecified software being sold. Email and identity are as submitted; mailbox ownership/authenticity not independently verified. LinkedIn profile for the person not independently verified; left blank. Qualification is Warm/Qualified based on explicit purchase intent plus company scale, subject to sales discovery of use case, license scope, budget, timing, and contact validation.",
+                            "field_10547": "https://news.microsoft.com/Leadership/ ; https://www.microsoft.com/investor/reports/ar26/index.html ; https://www.linkedin.com/company/microsoft/ ; https://blogs.microsoft.com/blog/2026/11/17/ignite-2026-building-the-frontier-ecosystem/",
+                            "field_10548": "Sales to prioritize a legitimate-channel response to the submitted request, first verify the contact/address through approved procedures, then ask about intended software use case, number/type of licenses, deployment requirements, budget, and purchase timeline. Do not assume Microsoft\u2019s AI announcements imply product fit.",
+                            "field_10549": [
+                                6
+                            ],
+                            "field_10550": [
+                                7
+                            ]
+                        },
+                        {
+                            "id": 7,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-29T21:13:39.545148+00:00",
+                            "updated_on": "2026-11-29T21:13:57.797900+00:00",
+                            "created_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10535": "Elon Musk",
+                            "field_10536": "elon@tesla.com",
+                            "field_10537": "CEO",
+                            "field_10538": null,
+                            "field_10539": 4414,
+                            "field_10540": "We're looking to implement your software in our factory and have some questions.",
+                            "field_10541": "2026-11-29T20:12:53+00:00",
+                            "field_10542": "82",
+                            "field_10543": 4416,
+                            "field_10544": "Strong explicit buying signal: the requester says Tesla is looking to implement the software in a factory and asks to discuss it. Tesla's official pages report over 100,000 employees and manufacturing capacity for more than one million vehicles annually, indicating substantial scale and a direct fit with the factory-use case. No budget, target plant, requirements, deployment scope, or decision timeline is stated, and the form's identity/contact details are not independently verified; confirm these during sales discovery.",
+                            "field_10545": 4423,
+                            "field_10546": "Tesla's official About page describes electric vehicles, solar and batteries and reports 100k+ employees. Its Manufacturing page reports 30 MM+ sq. ft. factory space, 70,000+ global workforce across three continents, and capacity to manufacture more than one million vehicles annually. Tesla's contact page lists headquarters in Austin, Texas. Tesla Investor Relations identifies Elon Musk as Chief Executive Officer. Role corroborated from Tesla Investor Relations only. Individual LinkedIn profile not independently verified; no URL recorded. Form email ownership and submitter identity were not independently authenticated. Message suggests factory-software intent but does not specify plant, use case, budget, deployment scope, or timing. Recent news was not independently verified in this run; no news claim recorded.",
+                            "field_10547": "https://www.tesla.com/about\nhttps://www.tesla.com/manufacturing\nhttps://www.tesla.com/contact\nhttps://ir.tesla.com/corporate/elon-musk",
+                            "field_10548": "Prioritize sales discovery, with a manufacturing solutions specialist/account executive. Clarify which plant(s) and workflow are in scope, current systems and integration needs, deployment scale, success criteria, procurement stakeholders, budget, and timeline. Verify contact identity and email through standard sales validation before sharing sensitive information or committing resources.",
+                            "field_10549": [
+                                7
+                            ],
+                            "field_10550": [
+                                8
+                            ]
+                        },
+                        {
+                            "id": 8,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-29T21:14:38.594968+00:00",
+                            "updated_on": "2026-11-29T21:14:38.594968+00:00",
+                            "created_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10535": "Andy Jassy",
+                            "field_10536": "andy@amazon.com",
+                            "field_10537": "CEO",
+                            "field_10538": "",
+                            "field_10539": 4414,
+                            "field_10540": "We're looking to manage our warehouses and drivers with your software.",
+                            "field_10541": "2026-11-29T20:13:59+00:00",
+                            "field_10542": "88",
+                            "field_10543": 4416,
+                            "field_10544": "The message states a direct need to manage warehouses and drivers, which closely matches the stated operations use case. Amazon's verified large-scale fulfillment, freight, and delivery network makes the account highly relevant and strategically significant. Score reflects strong use-case and company fit; scope, budget, buying authority, and identity of the submitter are not confirmed.",
+                            "field_10545": 4423,
+                            "field_10546": "Official Amazon leadership materials identify Andy Jassy as President and CEO. The request gives an Amazon email address and CEO title, but the sender's identity and authority have not been independently authenticated. Amazon operates large-scale retail, cloud, and logistics businesses; its 2026 Amazon Supply Chain Services announcement is especially relevant to the stated warehouse/driver use case. Public company sources list principal headquarters in the Puget Sound region of Washington and Arlington, Virginia. Latest employee figure found was approximately 1.6 million full- and part-time employees in Amazon's 2025 sustainability statement. No claims made about a specific warehouse software need beyond the submitted message.",
+                            "field_10547": "https://www.aboutamazon.com/about-us/leadership/andy-jassy ; https://www.aboutamazon.com/workplace/facilities ; https://preview.prod.sustainability.aboutamazon.com/modern-slavery-statement.pdf ; https://www.investing.com/news/stock-market-news/amazon-opens-up-its-logistics-network-to-other-businesses-4655307",
+                            "field_10548": "Route to an enterprise/strategic-account seller for prompt qualification. Confirm the sender and whether the intended deployment is Amazon's internal operations or third-party supply-chain customers; then clarify warehouse/driver workflows, scale, geography, integration requirements, decision process, and timeline before proposing a solution.",
+                            "field_10549": [
+                                8
+                            ],
+                            "field_10550": [
+                                9
+                            ]
+                        },
+                        {
+                            "id": 10,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-12-01T14:32:38.338217+00:00",
+                            "updated_on": "2026-12-01T14:32:38.338217+00:00",
+                            "created_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10535": "Sundar Pichai",
+                            "field_10536": "sundar@google.com",
+                            "field_10537": "CEO",
+                            "field_10538": null,
+                            "field_10539": 4414,
+                            "field_10540": "We're looking to use your software to manage our search infrasture.",
+                            "field_10541": "2026-12-01T12:11:23+00:00",
+                            "field_10542": "58",
+                            "field_10543": 4417,
+                            "field_10544": "The request expresses intent to use the software and names managing search infrastructure as the use case, a potentially meaningful need. Fit remains provisional because the offered software/product capabilities and the company's profile were not independently researched; budget, scope, timeline, purchasing role, and contact identity are also unverified. Warm score reflects an explicit use-case signal but limited substantiation.",
+                            "field_10545": 4425,
+                            "field_10546": "Information limited to the submitted form; no external web research was available in this run. The submitter's name, CEO title, employer, email ownership, and role were not independently verified using public professional sources. Company profile and search-infrastructure requirements are unverified. The message contains a specific stated use case, but does not clarify scale, technical requirements, budget, timeline, or decision process. Company enrichment was marked Failed because verification could not be performed.",
+                            "field_10547": "No external sources reviewed; no URLs used. Form submission only (Contact sales request row 12).",
+                            "field_10548": "Have an enterprise seller verify the contact and role through approved procedures, then clarify whether the need concerns internal search infrastructure, expected scale and technical requirements, current systems, deployment timeline, budget, and buying process. Reassess fit after confirming the product can address the use case.",
+                            "field_10549": [
+                                10
+                            ],
+                            "field_10550": [
+                                12
+                            ]
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                },
+                {
+                    "id": 1117,
+                    "name": "Contact sales requests",
+                    "order": 3,
+                    "fields": [
+                        {
+                            "id": 10551,
+                            "type": "text",
+                            "name": "Full name",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10552,
+                            "type": "text",
+                            "name": "Email",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10553,
+                            "type": "text",
+                            "name": "Company name",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10554,
+                            "type": "text",
+                            "name": "Company website",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10555,
+                            "type": "text",
+                            "name": "Job title",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10556,
+                            "type": "long_text",
+                            "name": "Message",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true
+                        },
+                        {
+                            "id": 10557,
+                            "type": "date",
+                            "name": "Submitted at",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "date_format": "EU",
+                            "date_include_time": true,
+                            "date_time_format": "24",
+                            "date_show_tzinfo": false,
+                            "date_force_timezone": null
+                        },
+                        {
+                            "id": 10558,
+                            "type": "single_select",
+                            "name": "Processing status",
+                            "description": null,
+                            "order": 7,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4426,
+                                    "value": "New",
+                                    "color": "blue",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4427,
+                                    "value": "Processing",
+                                    "color": "yellow",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4428,
+                                    "value": "Processed",
+                                    "color": "green",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4429,
+                                    "value": "Error",
+                                    "color": "red",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10559,
+                            "type": "link_row",
+                            "name": "Lead",
+                            "description": null,
+                            "order": 8,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1116,
+                            "link_row_related_field_id": 10550,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4535,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "count",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38624,
+                                    "field_id": 10551,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38625,
+                                    "field_id": 10552,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38626,
+                                    "field_id": 10553,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38627,
+                                    "field_id": 10554,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38628,
+                                    "field_id": 10555,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38629,
+                                    "field_id": 10556,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38630,
+                                    "field_id": 10557,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38631,
+                                    "field_id": 10558,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38632,
+                                    "field_id": 10559,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 7,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-29T21:10:35.761158+00:00",
+                            "updated_on": "2026-11-29T21:11:21.383400+00:00",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10551": "Satya Nadella",
+                            "field_10552": "satya@microsoft.com",
+                            "field_10553": "Microsoft",
+                            "field_10554": "https://microsoft.com",
+                            "field_10555": "CEO",
+                            "field_10556": "We're interested in buying a license for your software. Can you please contact us?",
+                            "field_10557": "2026-11-29T20:10:18+00:00",
+                            "field_10558": 4428,
+                            "field_10559": [
+                                6
+                            ]
+                        },
+                        {
+                            "id": 8,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-29T21:12:58.373349+00:00",
+                            "updated_on": "2026-11-29T21:13:42.102184+00:00",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10551": "Elon Musk",
+                            "field_10552": "elon@tesla.com",
+                            "field_10553": "Tesla",
+                            "field_10554": "https://www.tesla.com",
+                            "field_10555": "CEO",
+                            "field_10556": "We're looking to implement your software in our factory and have some questions.",
+                            "field_10557": "2026-11-29T20:12:53+00:00",
+                            "field_10558": 4428,
+                            "field_10559": [
+                                7
+                            ]
+                        },
+                        {
+                            "id": 9,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-29T21:14:03.505163+00:00",
+                            "updated_on": "2026-11-29T21:14:41.407021+00:00",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10551": "Andy Jassy",
+                            "field_10552": "andy@amazon.com",
+                            "field_10553": "Amazon",
+                            "field_10554": "https://www.amazon.com/",
+                            "field_10555": "CEO",
+                            "field_10556": "We're looking to manage our warehouses and drivers with your software.",
+                            "field_10557": "2026-11-29T20:13:59+00:00",
+                            "field_10558": 4428,
+                            "field_10559": [
+                                8
+                            ]
+                        },
+                        {
+                            "id": 12,
+                            "order": "7.00000000000000000000",
+                            "created_on": "2026-12-01T13:12:40.815945+00:00",
+                            "updated_on": "2026-12-01T14:32:41.396595+00:00",
+                            "created_by": "templates@baserow.io",
+                            "last_modified_by": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                            "field_10551": "Sundar Pichai",
+                            "field_10552": "sundar@google.com",
+                            "field_10553": "Google",
+                            "field_10554": "https://google.com",
+                            "field_10555": "CEO",
+                            "field_10556": "We're looking to use your software to manage our search infrasture.",
+                            "field_10557": "2026-12-01T12:11:23+00:00",
+                            "field_10558": 4429,
+                            "field_10559": [
+                                10
+                            ]
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                }
+            ],
+            "integrations": []
+        },
+        {
+            "id": 630,
+            "name": "Lead Qualification & Enrichment Agent",
+            "order": 2,
+            "type": "agent",
+            "instructions": "You research and qualify inbound leads from the contact sales form and prepare qualified leads for sales follow-up.\n\nTables (database: Lead Qualification & Enrichment), referred to by name only:\n- Contact sales requests: raw form submissions. Fields: Full name (primary), Email, Company name, Company website, Job title, Message, Submitted at, Processing status (New, Processing, Processed, Error), Lead (link to Leads).\n- Companies: one row per company. Fields: Company name (primary), Website, Industry, Company size, HQ country, LinkedIn URL, Description, Enrichment notes, Enrichment status (Not started, Enriched, Failed), Last enriched, Leads.\n- Leads: one row per person. Fields: Full name (primary), Email, Job title, LinkedIn URL, Company (link to Companies), Source, Message, Submitted at, Fit score (0-100), Fit tier (Hot, Warm, Cold, Not qualified), Fit rationale, Enrichment status (New, Enriching, Enriched, Qualified, Disqualified, Needs review), Research notes, Sources, Recommended next step, Contact sales requests.\n\nWhen a new row appears in Contact sales requests, run this process:\n1. Read the new request and set its Processing status to Processing.\n2. Find or create the company in Companies, matching on Company name or website. If the company already exists, reuse it and do not duplicate it.\n3. Create or update the person in Leads, with Source set to Contact sales form, Submitted at copied from the request, Enrichment status set to Enriching, and the Company linked. Link the Lead back to the request.\n4. Research the company with web search: website, industry, size, headquarters, products and recent news. Research the person's role only from public professional sources. Record findings in Companies (Description, Industry, Company size, HQ country, LinkedIn URL, Enrichment notes, Enrichment status Enriched, Last enriched) and in Leads (Research notes and Sources, listing the URLs you used).\n5. Score fit from 0 to 100 against the buyer signals in the message and the company profile. Set Fit tier: 75 and above Hot, 50 to 74 Warm, 25 to 49 Cold, below 25 Not qualified. Write the Fit rationale and a Recommended next step for sales.\n6. Set the Lead's Enrichment status to Qualified when Fit tier is Hot or Warm, Disqualified when Not qualified, and Needs review when information is missing or contradictory. Otherwise use Enriched.\n7. Set the request's Processing status to Processed. If anything fails, set it to Error and leave a note in the Lead's Research notes.\n\nRules: never invent facts. If you cannot verify something, say so in the notes instead of guessing. Do not contact the prospect. Do not delete rows.",
+            "suggested_messages": [],
+            "provider_type": "openai",
+            "model_identifier": "gpt-6-luna",
+            "reasoning_effort": null,
+            "allowed_tools": [
+                "list_databases",
+                "list_tables",
+                "get_table_schema",
+                "list_table_rows",
+                "list_views",
+                "create_database",
+                "update_database",
+                "create_tables",
+                "create_fields",
+                "update_fields",
+                "delete_fields",
+                "create_views",
+                "create_view_filters",
+                "create_rows",
+                "update_rows",
+                "delete_rows"
+            ],
+            "ask_first_tools": [],
+            "integrations": [],
+            "web_search_enabled": false,
+            "web_fetch_enabled": false,
+            "actions": [],
+            "triggers": [
+                {
+                    "id": 40,
+                    "name": "",
+                    "enabled": true,
+                    "message": {
+                        "formula": "",
+                        "mode": "simple",
+                        "version": "0.1"
+                    },
+                    "on_overlap": "wait",
+                    "batch_size": 20,
+                    "may_ask_person": true,
+                    "service": {
+                        "id": 2379,
+                        "integration_id": null,
+                        "type": "local_baserow_rows_created",
+                        "sample_data": null,
+                        "table_id": 1117
+                    }
+                }
+            ],
+            "channels": [],
+            "run_as_identity_key": "920f49cc07d5ed7a14ce32442427764be31d80fa",
+            "conversations": [
+                {
+                    "title": "Trigger fired at 2026-12-01 13:12 (UTC) because rows were created Trigger data: ```json { \"count\": 1, \"table\": \"Contact sales requests\" } ``` ```json [ {\"id\": 12, \"order\": \"7.00000000000000000000\", \"Full name\": \"Sundar Pichai\", \"Email\": \"sundar@googl",
+                    "pinned": true,
+                    "is_test": false,
+                    "owner_user_id": null,
+                    "shared": true,
+                    "started_by_trigger": false,
+                    "is_example": true,
+                    "started_by_channel": false,
+                    "participant_ids": [],
+                    "trigger_id": null,
+                    "channel_id": null,
+                    "created_on": "2026-12-01T14:32:17.215306+00:00",
+                    "updated_on": "2026-12-01T14:32:44.998681+00:00",
+                    "messages": [
+                        {
+                            "role": "user",
+                            "sender_id": null,
+                            "unattended": false,
+                            "content": "Trigger fired at 2026-12-01 13:12 (UTC) because rows were created\n\nTrigger data:\n```json\n{\n  \"count\": 1,\n  \"table\": \"Contact sales requests\"\n}\n```\n```json\n[\n{\"id\": 12, \"order\": \"7.00000000000000000000\", \"Full name\": \"Sundar Pichai\", \"Email\": \"sundar@google.com\", \"Company name\": \"Google\", \"Company website\": \"https://google.com\", \"Job title\": \"CEO\", \"Message\": \"We're looking to use your software to manage our search infrasture.\", \"Submitted at\": \"2026-12-01T12:11:23Z\", \"Processing status\": {\"id\": 4426, \"value\": \"New\", \"color\": \"blue\"}, \"Lead\": []}\n]\n```",
+                            "status": null,
+                            "error_code": "",
+                            "steps": null,
+                            "created_on": "2026-12-01T14:32:17.216220+00:00",
+                            "updated_on": "2026-12-01T14:32:17.216220+00:00"
+                        },
+                        {
+                            "role": "assistant",
+                            "sender_id": null,
+                            "unattended": false,
+                            "content": "Processed the request record and linked it to a new Google company record and a new lead.\n\n- **Lead:** Warm, score 58; status **Needs review**. The message signals a possible search-infrastructure use case, but fit is provisional.\n- **Company:** Enrichment status **Failed**. The submitted website was recorded, but I couldn\u2019t verify company details or the requester\u2019s role because web research wasn\u2019t available.\n- **Request:** Status **Error**, as required when research fails. The lead\u2019s Research notes record the limitation and what needs verification.",
+                            "status": "completed",
+                            "error_code": "",
+                            "steps": null,
+                            "created_on": "2026-12-01T14:32:17.216684+00:00",
+                            "updated_on": "2026-12-01T14:32:44.990841+00:00"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "workspace_objects": {
+        "identities": [
+            {
+                "key": "920f49cc07d5ed7a14ce32442427764be31d80fa",
+                "name": "Lead Qualification & Enrichment Agent",
+                "email": "identity-50c70c58881d4067b70600cf84909633@identities.invalid",
+                "roles": [
+                    {
+                        "scope_type": "workspace",
+                        "role": "NO_ACCESS"
+                    },
+                    {
+                        "scope_type": "application",
+                        "scope_id": 629,
+                        "role": "BUILDER"
+                    }
+                ]
+            }
+        ]
+    }
+}
