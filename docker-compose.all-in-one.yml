@@ -3,7 +3,7 @@
 services:
   baserow:
     container_name: baserow
-    image: baserow/baserow:${BASEROW_VERSION:-2.4.3}
+    image: baserow/baserow:${BASEROW_VERSION:-3.0.0}
     environment:
       BASEROW_PUBLIC_URL: 'http://localhost'
       BASEROW_FRONTEND_COOKIE_PREFIX:

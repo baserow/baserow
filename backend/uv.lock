@@ -519,12 +519,12 @@ dev = [
 
 [[package]]
 name = "baserow-enterprise"
-version = "2.4.3"
+version = "3.0.0"
 source = { editable = "../enterprise/backend" }
 
 [[package]]
 name = "baserow-premium"
-version = "2.4.3"
+version = "3.0.0"
 source = { editable = "../premium/backend" }
 
 [[package]]
