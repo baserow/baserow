@@ -8,10 +8,15 @@ guide for more details.
 
 ## About Baserow
 
-* A spreadsheet database hybrid combining ease of use and powerful data organization.
+* An open-source no-code platform to build databases, applications, dashboards,
+  automations, and AI agents.
+* A spreadsheet-like database at the core, combining ease of use with powerful data
+  organization.
 * Easily self-hosted with no storage restrictions or sign-up on https://baserow.io to
   get started immediately.
-* Alternative to Airtable.
+* Powerful MCP server that connects easily via OAuth. Everything Kuma can do, and most
+  other actions, are available as MCP tools, with plugins for Claude, ChatGPT, and more.
+* An open-source alternative to Airtable.
 * Open-core with all non-premium and non-enterprise features under
   the [MIT License](https://choosealicense.com/licenses/mit/) allowing commercial and
   private use.

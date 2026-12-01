@@ -1,6 +1,6 @@
 # Baserow Helm Chart
 
-Baserow is an open-source no-code database tool and Airtable alternative. It is a modern database tool that allows you to create a database, web-based application, and API without code. It is built on top of Django and Vue.js and is designed to be easily deployed to a platform like Kubernetes.
+Baserow is an open-source no-code platform and Airtable alternative. It allows you to build databases, applications, dashboards, automations, and AI agents without code. It is built on top of Django and Vue.js and is designed to be easily deployed to a platform like Kubernetes.
 
 This chart can have dependencies on other charts, such as PostgreSQL, Redis, Minio, and Caddy. The chart can be configured to use an existing instance of these services or deploy them as part of the Baserow deployment.
 

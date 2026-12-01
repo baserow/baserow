@@ -5,10 +5,10 @@ build-backend = "hatchling.build"
 [project]
 name = "baserow-premium"
 authors = [{ name = "Bram Wiepjes (Baserow)", email = "bram@baserow.io" }]
-description = """Baserow is an open source no-code database tool and Airtable \
-                    alternative. Easily create a relational database without any \
-                    technical expertise. Build a table and define custom fields \
-                    like text, number, file and many more."""
+description = """Baserow is an open-source no-code platform and Airtable \
+                    alternative. Organize your data in a shared database, then \
+                    build applications, dashboards, automations, and AI agents on \
+                    top of it, all without any technical expertise."""
 # mixed license
 license = { file = "../LICENSE" }
 requires-python = "==3.14.*"
