@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -6,6 +6,7 @@ from django.core.signing import TimestampSigner
 from django.shortcuts import reverse
 from django.test.utils import override_settings
 
+import jwt
 import pytest
 from freezegun import freeze_time
 from rest_framework.status import (
@@ -14,7 +15,9 @@ from rest_framework.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
 )
+from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
+from rest_framework_simplejwt.utils import datetime_from_epoch
 
 from baserow.core.handler import CoreHandler
 from baserow.core.models import BlacklistedToken, Settings, UserLogEntry
@@ -1053,6 +1056,71 @@ def test_reusing_a_rotated_refresh_token_revokes_the_session_access_tokens(
 
         _assert_access_token_rejected(api_client, login["access_token"])
         _assert_access_token_rejected(api_client, rotated["access_token"])
+
+
+@pytest.mark.django_db
+def test_access_token_rejected_after_logout_with_an_expired_refresh_token(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+
+    with freeze_time("2026-10-27 09:00:00"):
+        login = _login(api_client)
+        expires_at = datetime_from_epoch(RefreshToken(login["refresh_token"])["exp"])
+
+    # The access token of a refresh made just before the refresh token expires
+    # outlives it.
+    with freeze_time(expires_at - timedelta(minutes=1)):
+        refreshed = _refresh(api_client, login["refresh_token"]).json()
+
+    with freeze_time(expires_at + timedelta(minutes=1)):
+        response = _list_workspaces(api_client, refreshed["access_token"])
+        assert response.status_code == HTTP_200_OK
+
+        response = api_client.post(
+            reverse("api:user:token_blacklist"),
+            {"refresh_token": refreshed["refresh_token"]},
+            format="json",
+        )
+        assert response.status_code == HTTP_401_UNAUTHORIZED
+        assert response.json()["error"] == "ERROR_INVALID_REFRESH_TOKEN"
+
+        _assert_access_token_rejected(api_client, refreshed["access_token"])
+
+
+@pytest.mark.django_db
+def test_logout_with_an_expired_token_that_is_not_a_refresh_token_keeps_the_session(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+
+    with freeze_time("2026-10-27 09:00:00"):
+        login = _login(api_client)
+        refresh_token = RefreshToken(login["refresh_token"])
+        expires_at = datetime_from_epoch(refresh_token["exp"])
+        forged_refresh_token = jwt.encode(
+            refresh_token.payload, "another_signing_key", jwt_settings.ALGORITHM
+        )
+
+    with freeze_time(expires_at - timedelta(minutes=1)):
+        refreshed = _refresh(api_client, login["refresh_token"]).json()
+
+    with freeze_time(expires_at + timedelta(minutes=1)):
+        # The expired access token of the login is authentic and carries the
+        # session, but it's not a refresh token.
+        for token in [forged_refresh_token, login["access_token"]]:
+            response = api_client.post(
+                reverse("api:user:token_blacklist"),
+                {"refresh_token": token},
+                format="json",
+            )
+            assert response.status_code == HTTP_401_UNAUTHORIZED
+            assert response.json()["error"] == "ERROR_INVALID_REFRESH_TOKEN"
+
+        response = _list_workspaces(api_client, refreshed["access_token"])
+        assert response.status_code == HTTP_200_OK
 
 
 @pytest.mark.django_db

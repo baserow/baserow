@@ -11,7 +11,7 @@ from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.exceptions import ExpiredTokenError, InvalidToken
 from rest_framework_simplejwt.tokens import RefreshToken, TokenError
 from rest_framework_simplejwt.utils import datetime_from_epoch
 from rest_framework_simplejwt.views import (
@@ -283,7 +283,16 @@ class BlacklistJSONWebToken(TokenBlacklistView):
     @validate_body(TokenBlacklistSerializer)
     def post(self, request, data):
         refresh_token = data["refresh_token"]
-        token = self.token_class(refresh_token)
+        try:
+            token = self.token_class(refresh_token)
+        except ExpiredTokenError:
+            # The access tokens issued shortly before the refresh token expired
+            # are still valid, so the session is revoked before refusing it. The
+            # signature has been verified, only the expiry made the token fail.
+            expired_token = self.token_class(refresh_token, verify=False)
+            expired_token.verify_token_type()
+            UserHandler().revoke_session_access_tokens(expired_token)
+            raise
         if self.revoke_session:
             UserHandler().revoke_refresh_token_session(token)
         else:
