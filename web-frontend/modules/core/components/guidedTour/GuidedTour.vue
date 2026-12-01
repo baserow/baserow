@@ -93,8 +93,11 @@ export default {
         }
       }
     },
-    allSteps(steps, previousSteps) {
-      if (!this.shownStep || steps.length === previousSteps.length) {
+    allSteps(steps) {
+      if (
+        !this.shownStep ||
+        steps[this.stepIndex]?.constructor === this.shownStep.constructor
+      ) {
         return
       }
       if (steps.length === 0) {

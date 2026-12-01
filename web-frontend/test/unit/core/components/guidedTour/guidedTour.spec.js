@@ -277,6 +277,43 @@ describe('GuidedTour component', () => {
       'main step 2 first time only'
     )
     expect(wrapper.find('.guided-tour-step').exists()).toBe(false)
+
+    await completeTours([])
+
+    expect(visibleStepContent(wrapper)).toBe('main step 1')
+  })
+
+  test('a tour swapped for one with as many steps prepares the new step', async () => {
+    class SwappedTestGuidedTourStep extends TestGuidedTourStep {}
+    class SwappedTestGuidedTourType extends MainTestGuidedTourType {
+      static getType() {
+        return 'test_swapped'
+      }
+
+      get steps() {
+        return [1, 2, 3].map(
+          (n) => new SwappedTestGuidedTourStep(this.app, `swapped step ${n}`)
+        )
+      }
+    }
+    testApp
+      .getRegistry()
+      .register(
+        'guidedTour',
+        new SwappedTestGuidedTourType({ app: testApp.getApp() })
+      )
+    const beforeShow = vi.spyOn(
+      SwappedTestGuidedTourStep.prototype,
+      'beforeShow'
+    )
+    authenticate(['test_swapped', 'test_first_time_only'])
+    const wrapper = await testApp.mount(GuidedTour, {})
+    await clickNext(wrapper)
+
+    await completeTours(['test_main', 'test_first_time_only'])
+
+    expect(visibleStepContent(wrapper)).toBe('swapped step 2')
+    expect(beforeShow).toHaveBeenCalledTimes(1)
   })
 
   test('a replayed tour can be stopped and replayed again', async () => {
