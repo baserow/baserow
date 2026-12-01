@@ -83,6 +83,22 @@ def prefetch_model_caches(table_ids: list[int]) -> None:
         )
 
 
+def _take_prefetched_cache_entry(table_id: int) -> Any:
+    """
+    Returns the prefetched cache entry once, because `_get_model` mutates the field
+    attrs it gets and every model needs its own copy, like a fresh cache read gives.
+
+    :param table_id: The table whose prefetched entry is taken.
+    :return: The prefetched entry, or `_NOT_PREFETCHED` if there is none.
+    """
+
+    key = _prefetched_cache_entry_local_key(table_id)
+    cache_entry = local_cache.get_if_cached(key, _NOT_PREFETCHED)
+    if cache_entry is not _NOT_PREFETCHED:
+        local_cache.delete(key)
+    return cache_entry
+
+
 def get_cached_model_field_attrs(
     table: "Table", version: Optional[str] = None
 ) -> Optional[Dict[str, Any]]:
@@ -96,9 +112,7 @@ def get_cached_model_field_attrs(
     if version is None:
         version = table.version
 
-    cache_entry = local_cache.get_if_cached(
-        _prefetched_cache_entry_local_key(table.id), _NOT_PREFETCHED
-    )
+    cache_entry = _take_prefetched_cache_entry(table.id)
     if cache_entry is _NOT_PREFETCHED:
         cache_entry = generated_models_cache.get(table_model_cache_entry_key(table.id))
 
@@ -127,7 +141,6 @@ def set_cached_model_field_attrs(
         {"field_attrs": field_attrs, "version": version},
         timeout=None,
     )
-    local_cache.delete(_prefetched_cache_entry_local_key(table.id))
 
 
 def clear_generated_model_cache():

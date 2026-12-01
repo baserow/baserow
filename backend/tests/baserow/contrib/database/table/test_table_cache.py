@@ -279,3 +279,30 @@ def test_a_model_reads_the_caches_of_all_its_linked_tables_at_once(
     assert read_many.call_count == 1
     cache_set.assert_not_called()
     assert len(model._field_objects) == 3
+
+
+@pytest.mark.django_db
+def test_models_of_the_same_linked_table_do_not_share_fields(data_fixture):
+    user = data_fixture.create_user()
+    table_a = data_fixture.create_database_table(user=user)
+    table_b = data_fixture.create_database_table(user=user, database=table_a.database)
+    table_c = data_fixture.create_database_table(user=user, database=table_a.database)
+    text_field = data_fixture.create_text_field(table=table_b)
+    link_a = FieldHandler().create_field(
+        user, table_a, "link_row", link_row_table=table_b, name="To B"
+    )
+    link_c = FieldHandler().create_field(
+        user, table_c, "link_row", link_row_table=table_b, name="To B"
+    )
+    with local_cache.context():
+        table_a.get_model()
+        table_c.get_model()
+
+    with local_cache.context():
+        b_from_a = table_a.get_model()._meta.get_field(link_a.db_column).related_model
+        b_from_c = table_c.get_model()._meta.get_field(link_c.db_column).related_model
+
+    text_from_a = b_from_a._meta.get_field(text_field.db_column)
+    text_from_c = b_from_c._meta.get_field(text_field.db_column)
+    assert text_from_a is not text_from_c
+    assert text_from_a.model is b_from_a
