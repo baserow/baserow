@@ -256,8 +256,9 @@ class ThreadsPool(thread.TaskPool):
         signals.worker_process_init.send(sender=None)
 
     def on_stop(self) -> None:
-        self._watchdog.stop()
+        # Stopped last, so the limits still reach the tasks it waits for.
         super().on_stop()
+        self._watchdog.stop()
 
     def on_apply(
         self,

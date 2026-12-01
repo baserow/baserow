@@ -410,6 +410,20 @@ def test_threads_pool_time_limits_end_before_celerys_callback(
     assert limits_reached() == ([], 0)
 
 
+@pytest.mark.django_db(transaction=True)
+def test_threads_pool_keeps_the_time_limits_while_it_stops(threads_pool):
+    results = _apply(
+        threads_pool,
+        _query_ignoring_the_soft_limit_until_the_hard_limit,
+        soft_timeout=0.1,
+        timeout=0.2,
+    )
+
+    threads_pool.on_stop()
+
+    assert results.get(timeout=5) == "hard"
+
+
 @pytest.fixture
 def limits_reached(monkeypatch):
     monkeypatch.setattr("baserow.config.celery._OVERDUE_AFTER_SECONDS", 0.1)
