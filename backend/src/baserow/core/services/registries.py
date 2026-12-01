@@ -27,10 +27,13 @@ from baserow.core.formula.exceptions import (
     InvalidFormulaContext,
     InvalidFormulaContextContent,
 )
-from baserow.core.formula.literals import is_direct_variable_reference
+from baserow.core.formula.literals import get_direct_reference_path
 from baserow.core.formula.parser.exceptions import BaserowFormulaException
-from baserow.core.formula.registries import formula_runtime_function_registry
-from baserow.core.formula.types import BASEROW_FORMULA_MODE_RAW, BaserowFormulaObject
+from baserow.core.formula.registries import (
+    DataProviderTypeRegistry,
+    formula_runtime_function_registry,
+)
+from baserow.core.formula.types import BASEROW_FORMULA_MODE_RAW
 from baserow.core.formula.validator import ensure_integer
 from baserow.core.integrations.mixins import IntegrationConsumerMixin
 from baserow.core.models import Workspace
@@ -74,6 +77,19 @@ class DispatchTypes(str, Enum):
     DATA = "data"
     # A `ServiceType` which responds to events.
     EVENT = "event"
+
+
+def _only_references_data(value: Any) -> bool:
+    """
+    Whether a formula value is one get call on a known data provider, like
+    ``get('tool_input.<id>')``. Anything with literal text, or a get on a path
+    that isn't data, could hold something private.
+    """
+
+    if not isinstance(value, dict) or value.get("mode") == BASEROW_FORMULA_MODE_RAW:
+        return False
+    path = get_direct_reference_path(value.get("formula") or "")
+    return bool(path) and path[0] in DataProviderTypeRegistry.all_types
 
 
 class ServiceType(
@@ -126,19 +142,22 @@ class ServiceType(
             for prop_name in self.sensitive_fields:
                 if prop_name not in serialized:
                     continue
+                # A value that only points at data, like an action input or an
+                # earlier step, holds nothing of its own and is kept, so the copy
+                # still works.
                 value = serialized[prop_name]
-                if self._only_references_data(prop_name, value):
-                    # Points at an input or another node and holds nothing of
-                    # its own, so the copy keeps working without leaking data.
-                    continue
-                serialized[prop_name] = (
-                    [
-                        {**row, "value": None} if isinstance(row, dict) else row
+                if isinstance(value, list):
+                    serialized[prop_name] = [
+                        (
+                            {**row, "value": None}
+                            if isinstance(row, dict)
+                            and not _only_references_data(row.get("value"))
+                            else row
+                        )
                         for row in value
                     ]
-                    if isinstance(value, list)
-                    else None
-                )
+                elif not _only_references_data(value):
+                    serialized[prop_name] = None
         if getattr(import_export_config, "is_user_template", False) or getattr(
             import_export_config, "exclude_sensitive_data", False
         ):
@@ -149,14 +168,6 @@ class ServiceType(
                 else sanitize_sample_data(sample_data)
             )
         return serialized
-
-    def _only_references_data(self, prop_name: str, value: Any) -> bool:
-        if prop_name not in self.simple_formula_fields or not isinstance(value, dict):
-            return False
-        formula = BaserowFormulaObject.to_formula(value)
-        return formula["mode"] != BASEROW_FORMULA_MODE_RAW and (
-            is_direct_variable_reference(formula["formula"])
-        )
 
     # Whether this type's services return a list of records. A type whose services
     # can return either says so per service in `returns_list`.

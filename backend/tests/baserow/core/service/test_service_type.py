@@ -54,9 +54,16 @@ def test_service_export_redacts_sensitive_scalars(data_fixture, exclude_sensitiv
     [
         ("get('tool_input.recipient')", "simple", True),
         ("get('previous_node.1.email')", "advanced", True),
+        ('GET("tool_input.recipient")', "simple", True),
+        (" ( get('tool_input.recipient') ) ", "simple", True),
         ("concat('Dear ', get('tool_input.name'))", "simple", False),
+        ("get(concat('tool_input.', 'name'))", "advanced", False),
         ("get('tool_input.recipient')", "raw", False),
         ("'recipient@example.com'", "simple", False),
+        ("get('jane@example.com')", "advanced", False),
+        ("get('sk-live-abc123')", "advanced", False),
+        ("get('", "advanced", False),
+        ("", "simple", False),
     ],
 )
 def test_service_export_keeps_sensitive_formulas_that_only_reference_data(
@@ -68,24 +75,24 @@ def test_service_export_keeps_sensitive_formulas_that_only_reference_data(
     """
 
     formula_object = BaserowFormulaObject.create(formula, mode=mode)
-    services = [
-        (
-            data_fixture.create_core_smtp_email_service(to_emails=formula_object),
-            "to_emails",
-        ),
-        (
-            data_fixture.create_core_http_request_service(body_content=formula_object),
-            "body_content",
-        ),
-    ]
-    for service, prop_name in services:
-        exported = ServiceHandler().export_service(
-            service,
-            import_export_config=ImportExportConfig(
-                include_permission_data=False, exclude_sensitive_data=True
-            ),
-        )
-        assert exported[prop_name] == (formula_object if kept else None)
+    smtp = data_fixture.create_core_smtp_email_service(to_emails=formula_object)
+    http = data_fixture.create_core_http_request_service(body_content=formula_object)
+    for related in (http.headers, http.query_params, http.form_data):
+        related.create(key="key", value=formula_object)
+    config = ImportExportConfig(
+        include_permission_data=False, exclude_sensitive_data=True
+    )
+    expected = formula_object if kept else None
+
+    exported_smtp = ServiceHandler().export_service(smtp, import_export_config=config)
+    exported_http = ServiceHandler().export_service(http, import_export_config=config)
+
+    assert exported_smtp["to_emails"] == expected
+    assert exported_http["body_content"] == expected
+    for prop_name in ("headers", "query_params", "form_data"):
+        [row] = exported_http[prop_name]
+        assert row["key"] == "key"
+        assert row["value"] == expected
 
 
 def test_service_type_is_active_by_default(mocker):

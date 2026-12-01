@@ -105,7 +105,9 @@ def test_external_copy_disabled_and_redacted_without_reseeding(
     assert clone.enabled is False and clone.ask_first is True
     assert clone.inputs == action.inputs
     clone_service = clone.service.specific
-    for field, item in zip(("to_emails", "subject", "body"), action.inputs):
+    for field, item in zip(
+        ("to_emails", "subject", "body"), action.inputs, strict=True
+    ):
         assert getattr(clone_service, field)["formula"] == (
             f"get('tool_input.{item['id']}')"
         )

@@ -23,7 +23,7 @@ so every export-side rule below also holds for the downloaded archive.
 
 | Setting | Value | Effect |
 | --- | --- | --- |
-| `ImportExportConfig.exclude_sensitive_data` | `True` | Every `sensitive_fields` entry is exported as `None` |
+| `ImportExportConfig.exclude_sensitive_data` | `True` | Every `sensitive_fields` entry is exported as `None`, except a service formula that is only one `get` on a data provider, such as an action input |
 | `ImportExportConfig.include_permission_data` | `False` | Role assignments are not exported |
 | `ImportExportConfig.is_user_template` | `True` | The flag every module keys template-specific rules on |
 | `id_mapping["import_workspace_id"]` | the template workspace | People and workspace checks resolve against a memberless workspace |
@@ -56,7 +56,7 @@ workspace export; see #6116.
 | Builder | `PageHandler.export_page` passes the config to data sources, workflow actions and their services; see #6115 | done | WAB |
 | Automation | `AutomationNodeType.serialize_property` passes the config to the node service; see #6115 | done | WAB |
 | Dashboard | `DashboardDataSourceHandler.export_data_source` passes the config to the data source service | done | WAB |
-| Integrations | `sensitive_fields` declared on `CoreHTTPRequestServiceType` (headers, query parameters, form data, body) and `CoreSMTPEmailServiceType`; applied by the shared service export across Builder, Automation, Dashboard and database button fields | done | WAB |
+| Integrations | `sensitive_fields` declared on `CoreHTTPRequestServiceType` (headers, query parameters, form data, body) and `CoreSMTPEmailServiceType`; applied by the shared service export across Builder, Automation, Dashboard and database button fields; a value that is only one `get` on a data provider is kept | done | WAB |
 | Database (button field) | `DatabaseWorkflowServiceActionType.serialize_property` delegates to the shared service export, which blanks sensitive values | done | core/database |
 
 ## Login provider secrets
