@@ -350,6 +350,18 @@ def test_threads_pool_raises_the_hard_time_limit_whatever_the_soft_one(
 
 
 @pytest.mark.django_db(transaction=True)
+def test_threads_pool_applies_the_worker_default_time_limits(monkeypatch):
+    monkeypatch.setattr("baserow.config.celery._TIME_LIMIT_CHECK_INTERVAL", 0.01)
+    pool = ThreadsPool(limit=1, soft_timeout=0.1, timeout=5)
+    try:
+        results = _apply(pool, _query_until_the_soft_limit_then_clean_up)
+
+        assert results.get(timeout=5) == "soft"
+    finally:
+        pool.on_stop()
+
+
+@pytest.mark.django_db(transaction=True)
 def test_threads_pool_cancels_the_query_running_at_the_hard_limit(threads_pool):
     def run_long_query():
         started = time.monotonic()

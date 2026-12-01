@@ -278,8 +278,8 @@ class ThreadsPool(thread.TaskPool):
             kwargs,
             callback,
             accept_callback,
-            soft_timeout,
-            timeout,
+            soft_timeout or self.options.get("soft_timeout"),
+            timeout or self.options.get("timeout"),
             timeout_callback,
         )
         return thread.ApplyResult(future)
