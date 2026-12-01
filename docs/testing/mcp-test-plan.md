@@ -3,7 +3,6 @@
 ## Prerequisites
 
 - A running Baserow instance (local dev or deployed)
-- For OAuth: `BASEROW_MCP_OAUTH_ENABLED=true` on the backend
 - An MCP-compatible client (see step 1)
 
 ## 1. Connect an MCP client

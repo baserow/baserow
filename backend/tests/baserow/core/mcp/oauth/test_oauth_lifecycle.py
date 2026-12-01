@@ -1,6 +1,5 @@
 from datetime import timedelta
 
-from django.test import override_settings
 from django.utils import timezone
 
 import pytest
@@ -80,16 +79,3 @@ def test_revoke_endpoint_tokens_matches_scope_exactly(data_fixture):
     assert not RefreshToken.objects.filter(token="r-a1").exists()
     assert AccessToken.objects.filter(id=twelve.id).exists()
     assert RefreshToken.objects.filter(token="r-a12").exists()
-
-
-@pytest.mark.django_db
-def test_flag_off_refuses_oauth_token_but_accepts_key(client, api_client, data_fixture):
-    user, token = data_fixture.create_user_and_token()
-    workspace = data_fixture.create_workspace(user=user)
-    tokens = obtain_tokens(client, api_client, token, workspace)
-    endpoint = data_fixture.create_mcp_endpoint(user=user, workspace=workspace)
-    with override_settings(BASEROW_MCP_OAUTH_ENABLED=False):
-        _, error = async_to_sync(resolve_bearer)(tokens["access_token"])
-        assert error == "invalid_token"
-        found, error = async_to_sync(resolve_bearer)(endpoint.key)
-        assert error is None and found.id == endpoint.id

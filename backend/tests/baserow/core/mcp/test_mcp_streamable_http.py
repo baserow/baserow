@@ -479,30 +479,6 @@ def test_token_without_an_application_gets_401(data_fixture):
     assert 'error="invalid_token"' in response.headers["www-authenticate"]
 
 
-@pytest.mark.django_db(transaction=True)
-def test_oauth_token_rejected_when_oauth_disabled(data_fixture, settings):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    endpoint = data_fixture.create_mcp_endpoint(user=user, workspace=workspace)
-    grant = _create_grant(data_fixture, user, workspace)
-    _create_raw_token(
-        user,
-        "flag-off-token",
-        f"mcp endpoint:{grant.id}",
-        [settings.MCP_RESOURCE_URL],
-        client_id=grant.oauth_client_id,
-    )
-    assert _post(LIST, "flag-off-token").status_code == 200
-
-    settings.BASEROW_MCP_OAUTH_ENABLED = False
-    response = _post(LIST, "flag-off-token")
-    assert response.status_code == 401
-    # The metadata routes aren't mounted, so the challenge doesn't point at them.
-    assert response.headers["www-authenticate"] == 'Bearer error="invalid_token"'
-    assert _post(INIT).headers["www-authenticate"] == "Bearer"
-    assert _post(LIST, endpoint.key).status_code == 200
-
-
 def _get(path):
     async def inner():
         app = BaserowMCPServer().sse_app()

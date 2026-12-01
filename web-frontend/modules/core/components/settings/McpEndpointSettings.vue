@@ -3,7 +3,6 @@
     <template v-if="page === 'list'">
       <h2 class="box__title">{{ $t('mcpEndpointSettings.title') }}</h2>
       <Tabs
-        v-if="oauthEnabled"
         class="mcp-endpoint-settings__tabs"
         header-no-padding
         :tab-items="[
@@ -14,11 +13,10 @@
         @update:selected-index="selectedTabIndex = $event"
       ></Tabs>
       <!-- v-show keeps the connections loaded while the other tab is open. -->
-      <McpOAuthConnections v-show="showOAuth" @loaded="oauthLoaded" />
-      <div v-if="!oauthStatusLoaded" class="loading"></div>
+      <McpOAuthConnections v-show="showOAuth" @loaded="connectionsLoaded" />
+      <div v-if="showOAuth && !oauthLoaded" class="loading"></div>
       <div v-show="showEndpoints" data-test="mcp-endpoint-list">
         <Alert
-          v-if="oauthEnabled"
           type="warning"
           class="margin-bottom-2"
           data-test="mcp-endpoint-config-only"
@@ -90,8 +88,7 @@ export default {
   data() {
     return {
       page: 'list',
-      oauthEnabled: false,
-      oauthStatusLoaded: false,
+      oauthLoaded: false,
       selectedTabIndex: 0,
       endpoints: [],
       listLoading: true,
@@ -100,13 +97,10 @@ export default {
   },
   computed: {
     showOAuth() {
-      return this.oauthEnabled && this.selectedTabIndex === 0
+      return this.selectedTabIndex === 0
     },
     showEndpoints() {
-      return (
-        this.oauthStatusLoaded &&
-        (!this.oauthEnabled || this.selectedTabIndex === 1)
-      )
+      return this.selectedTabIndex === 1
     },
   },
   /**
@@ -124,9 +118,15 @@ export default {
     }
   },
   methods: {
-    oauthLoaded(enabled) {
-      this.oauthEnabled = enabled
-      this.oauthStatusLoaded = true
+    /**
+     * Opens the endpoints tab when the OAuth connections failed to load, so the
+     * page still shows something useful.
+     */
+    connectionsLoaded(success) {
+      this.oauthLoaded = true
+      if (!success) {
+        this.selectedTabIndex = 1
+      }
     },
     /**
      * When the create endpoint form is submitted the create method is called. It will

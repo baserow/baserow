@@ -13,10 +13,9 @@ describe('McpEndpointSettings', () => {
     await testApp.afterEach()
   })
 
-  async function mount(oauthEnabled) {
+  async function mount() {
     testApp.mock.onGet('/mcp/oauth/connections/').reply(200, {
-      oauth_enabled: oauthEnabled,
-      mcp_url: oauthEnabled ? 'https://api.example.com/mcp' : null,
+      mcp_url: 'https://api.example.com/mcp',
       connections: [],
     })
     testApp.mock.onGet('/mcp/endpoints/').reply(200, [])
@@ -34,17 +33,8 @@ describe('McpEndpointSettings', () => {
       '.mcp-endpoint-settings__tabs > .tabs__header > .tabs__item'
     )
 
-  test('shows only the endpoints without tabs when OAuth is off', async () => {
-    const wrapper = await mount(false)
-
-    expect(wrapper.find('.mcp-endpoint-settings__tabs').exists()).toBe(false)
-    expect(oauth(wrapper).exists()).toBe(false)
-    expect(endpoints(wrapper).isVisible()).toBe(true)
-    expect(configOnly(wrapper).exists()).toBe(false)
-  })
-
-  test('warns that endpoints only work in config files when OAuth is on', async () => {
-    const wrapper = await mount(true)
+  test('warns that endpoints only work in config files', async () => {
+    const wrapper = await mount()
 
     await tabs(wrapper)[1].trigger('click')
 
@@ -55,7 +45,7 @@ describe('McpEndpointSettings', () => {
   })
 
   test('switches between the OAuth and endpoint tabs', async () => {
-    const wrapper = await mount(true)
+    const wrapper = await mount()
 
     expect(tabs(wrapper).map((tab) => tab.text())).toEqual([
       'mcpEndpointSettings.oauthTab',
@@ -68,5 +58,15 @@ describe('McpEndpointSettings', () => {
 
     expect(oauth(wrapper).isVisible()).toBe(false)
     expect(endpoints(wrapper).isVisible()).toBe(true)
+  })
+
+  test('opens the endpoints tab when the OAuth connections fail to load', async () => {
+    testApp.mock.onGet('/mcp/oauth/connections/').reply(500)
+    testApp.mock.onGet('/mcp/endpoints/').reply(200, [])
+    const wrapper = await testApp.mount(McpEndpointSettings)
+    await flushPromises()
+
+    expect(endpoints(wrapper).isVisible()).toBe(true)
+    expect(wrapper.find('.loading').exists()).toBe(false)
   })
 })
