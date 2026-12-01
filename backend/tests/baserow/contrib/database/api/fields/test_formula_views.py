@@ -1465,6 +1465,10 @@ def test_list_fields_returns_formula_select_options_with_fixed_query_count(
     handler.create_field(user, table, "formula", name="fb", formula="field('b')")
     # Depends on `a` only through `fa`.
     handler.create_field(user, table, "formula", name="ffa", formula="field('fa')")
+    # Depends on `a` but can't represent select options.
+    handler.create_field(
+        user, table, "formula", name="ta", formula="totext(field('a'))"
+    )
 
     url = reverse("api:database:fields:list", kwargs={"table_id": table.id})
 
@@ -1481,7 +1485,12 @@ def test_list_fields_returns_formula_select_options_with_fixed_query_count(
 
     list_fields()  # Warms up caches that aren't related to the fields.
     options, num_queries = list_fields()
-    assert options == {"fa": ["a1", "a2"], "fb": ["b1"], "ffa": ["a1", "a2"]}
+    assert options == {
+        "fa": ["a1", "a2"],
+        "fb": ["b1"],
+        "ffa": ["a1", "a2"],
+        "ta": [],
+    }
 
     for i in range(3):
         handler.create_field(user, table, "formula", name=f"x{i}", formula="field('b')")
@@ -1489,3 +1498,29 @@ def test_list_fields_returns_formula_select_options_with_fixed_query_count(
     options, more_fields_num_queries = list_fields()
     assert options["x2"] == ["b1"]
     assert more_fields_num_queries == num_queries
+
+
+@pytest.mark.django_db
+def test_get_single_formula_field_returns_its_select_options(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    handler = FieldHandler()
+    handler.create_field(
+        user,
+        table,
+        "single_select",
+        name="a",
+        select_options=[{"value": "a1", "color": "blue"}],
+    )
+    handler.create_field(user, table, "formula", name="fa", formula="field('a')")
+    formula = handler.create_field(
+        user, table, "formula", name="ffa", formula="field('fa')"
+    )
+
+    response = api_client.get(
+        reverse("api:database:fields:item", kwargs={"field_id": formula.id}),
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    assert [o["value"] for o in response.json()["select_options"]] == ["a1"]
