@@ -1,6 +1,6 @@
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
@@ -129,27 +129,6 @@ def test_run_periodic_fields_updates_skips_old_revisions_nobody_opened(
     assert dispatched == {revision.workspace_id for revision in revisions} - {
         listed_then_in_review.workspace_id
     }
-
-
-@pytest.mark.django_db
-def test_run_periodic_fields_updates_refreshes_old_revision_given_by_id(
-    data_fixture, settings
-):
-    settings.BASEROW_PERIODIC_FIELD_UPDATE_UNUSED_WORKSPACE_INTERVAL_MIN = 5
-    template = data_fixture.create_user_template()
-    data_fixture.create_user_template_revision(template)
-    with freeze_time("2020-01-01 00:00"):
-        create_table_with_row_in_workspace(data_fixture, template.workspace)
-
-    with (
-        patch(
-            "baserow.contrib.database.fields.tasks._update_workspace_periodic_fields"
-        ) as inline,
-        freeze_time("2020-01-01 00:10"),
-    ):
-        run_periodic_fields_updates(workspace_id=template.workspace_id, dispatch=False)
-
-    inline.assert_called_once_with(template.workspace_id, True)
 
 
 @pytest.mark.django_db
@@ -311,11 +290,13 @@ def test_update_workspace_periodic_fields_records_duration_by_workspace_kind(
         create_table_with_row_in_workspace(data_fixture, template.workspace)
 
     with (
+        patch("baserow.contrib.database.fields.tasks.time") as clock,
         patch(
             "baserow.contrib.database.fields.tasks.workspace_refresh_duration"
         ) as duration,
         local_cache.context(),
     ):
+        clock.monotonic.side_effect = [10.0, 12.5, 20.0, 20.25, 30.0, 31.0]
         for workspace_id in (
             workspace.id,
             official.workspace_id,
@@ -323,33 +304,61 @@ def test_update_workspace_periodic_fields_records_duration_by_workspace_kind(
         ):
             _update_workspace_periodic_fields(workspace_id)
 
-    assert [call.args[1] for call in duration.record.call_args_list] == [
-        {"workspace_kind": "workspace"},
-        {"workspace_kind": "official_template"},
-        {"workspace_kind": "user_template"},
+    assert [call.args for call in duration.record.call_args_list] == [
+        (2500.0, {"workspace_kind": "workspace", "outcome": "ok"}),
+        (250.0, {"workspace_kind": "official_template", "outcome": "ok"}),
+        (1000.0, {"workspace_kind": "user_template", "outcome": "ok"}),
     ]
 
 
 @pytest.mark.django_db
-def test_update_workspace_periodic_fields_records_duration_of_failed_refresh(
-    data_fixture,
+@pytest.mark.parametrize(
+    "failing_call,error,outcome,raised",
+    [
+        (None, None, "ok", None),
+        (
+            "SearchHandler.all_fields_values_changed_or_created",
+            RuntimeError,
+            "error",
+            None,
+        ),
+        (
+            "SearchHandler.all_fields_values_changed_or_created",
+            SoftTimeLimitExceeded,
+            "timeout",
+            SoftTimeLimitExceeded,
+        ),
+        ("Workspace.refresh_now", RuntimeError, "error", RuntimeError),
+    ],
+)
+def test_update_workspace_periodic_fields_records_duration_by_outcome(
+    data_fixture, failing_call, error, outcome, raised
 ):
     workspace = _workspace_with_now_formula(data_fixture)
+    failure = (
+        patch(
+            f"baserow.contrib.database.fields.tasks.{failing_call}", side_effect=error
+        )
+        if failing_call
+        else nullcontext()
+    )
 
     with (
+        patch("baserow.contrib.database.fields.tasks.time") as clock,
         patch(
             "baserow.contrib.database.fields.tasks.workspace_refresh_duration"
         ) as duration,
-        patch(
-            "baserow.contrib.database.fields.tasks."
-            "_run_periodic_field_type_update_per_workspace",
-            side_effect=RuntimeError,
-        ),
-        pytest.raises(RuntimeError),
+        failure,
+        pytest.raises(raised) if raised else nullcontext(),
+        local_cache.context(),
     ):
+        clock.monotonic.side_effect = [10.0, 12.5]
         _update_workspace_periodic_fields(workspace.id)
 
-    assert duration.record.call_args.args[1] == {"workspace_kind": "workspace"}
+    assert duration.record.call_args.args == (
+        2500.0,
+        {"workspace_kind": "workspace", "outcome": outcome},
+    )
 
 
 @pytest.mark.django_db
@@ -932,15 +941,20 @@ def test_run_periodic_fields_updates_command_runs_inline(data_fixture, settings)
     from django.core.management import call_command
 
     settings.BASEROW_PERIODIC_FIELD_UPDATE_UNUSED_WORKSPACE_INTERVAL_MIN = 5
-    workspace = _workspace_with_now_formula(data_fixture)
+    old_revision = data_fixture.create_user_template()
+    data_fixture.create_user_template_revision(old_revision)
+    with freeze_time("2023-02-27 10:00"):
+        create_table_with_row_in_workspace(data_fixture, old_revision.workspace)
 
     with patch(
         "baserow.contrib.database.fields.tasks._update_workspace_periodic_fields"
     ) as inline:
         with freeze_time("2023-02-27 10:30"):
-            call_command("run_periodic_fields_updates", workspace_id=workspace.id)
+            call_command(
+                "run_periodic_fields_updates", workspace_id=old_revision.workspace_id
+            )
 
-    inline.assert_called_once_with(workspace.id, True)
+    inline.assert_called_once_with(old_revision.workspace_id, True)
 
 
 @pytest.mark.django_db

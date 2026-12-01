@@ -11,13 +11,21 @@ class Command(BaseCommand):
             "--workspace_id",
             nargs="?",
             type=int,
-            help="The workspace in which formulas will be updated. If the value is 0, then all workspaces will be updated",
+            help=(
+                "Only update this workspace, when it is due for an update, even if "
+                "it only holds old user template revisions. Without it, every "
+                "workspace due for an update is updated, except those holding only "
+                "old user template revisions nobody opened lately."
+            ),
             default=None,
         )
         parser.add_argument(
             "--dont-update-now",
             action="store_true",
-            help="If set to true all the workspaces will be updated with the current time otherwise the previous `now` value will be used.",
+            help=(
+                "If set, formulas keep the workspace's previous `now` value instead "
+                "of the current time."
+            ),
         )
 
     def handle(self, *args, **options):

@@ -31,29 +31,11 @@ from baserow.core.telemetry.utils import add_baserow_trace_attrs, baserow_trace
 tracer = trace.get_tracer(__name__)
 meter = metrics.get_meter(__name__)
 
-# The SDK's default buckets stop at 10s, a refresh can take minutes.
-REFRESH_DURATION_BUCKETS_MS = [
-    10,
-    50,
-    100,
-    250,
-    500,
-    1000,
-    2500,
-    5000,
-    10000,
-    30000,
-    60000,
-    180000,
-    540000,
-]
-
 workspace_refresh_duration = meter.create_histogram(
     "baserow.periodic_field_update.workspace.duration",
     unit="ms",
     description="How long the periodic field update of one workspace took, by "
-    "workspace kind.",
-    explicit_bucket_boundaries_advisory=REFRESH_DURATION_BUCKETS_MS,
+    "workspace kind and outcome.",
 )
 
 # Workspaces that take longer than this are logged by id so we can look into them.
@@ -287,10 +269,14 @@ def _collect_ordered_workspace_ids(workspace_id: Optional[int] = None) -> list[i
 @baserow_trace(tracer)
 def _run_periodic_field_type_update_per_workspace(
     field_type_instance: Type[FieldType], workspace: Workspace, update_now: bool = True
-):
+) -> bool:
+    """
+    :return: Whether the update of one of the databases failed.
+    """
+
     qs = field_type_instance.get_fields_needing_periodic_update()
     if qs is None:
-        return
+        return False
 
     # In a transaction so the batch deadline's statement_timeout covers these too.
     with transaction.atomic():
@@ -306,7 +292,7 @@ def _run_periodic_field_type_update_per_workspace(
         # Nothing due for this field type: skip before refreshing `now` so an idle
         # workspace isn't touched (and this is the only place we filter the fields).
         if not fields:
-            return
+            return False
 
         if update_now:
             workspace.refresh_now()
@@ -314,6 +300,7 @@ def _run_periodic_field_type_update_per_workspace(
 
     # Grouping by database will allow us to pass the `database_id` to the update
     # function so recreating the dependency tree will be faster.
+    failed = False
     for database_id, field_group in itertools.groupby(
         fields, key=lambda f: f.table.database_id
     ):
@@ -337,6 +324,7 @@ def _run_periodic_field_type_update_per_workspace(
             # and running until the hard limit SIGKILLs the task.
             raise
         except Exception:
+            failed = True
             tb = traceback.format_exc()
             field_ids = ", ".join(str(field.id) for field in fields_in_db)
             logger.error(
@@ -350,6 +338,7 @@ def _run_periodic_field_type_update_per_workspace(
                 {field.table_id for field in database_updated_fields}
             )
             notify_table_views_updates.delay(updated_table_ids)
+    return failed
 
 
 @app.task(
@@ -463,18 +452,24 @@ def _update_workspace_periodic_fields(
         return
 
     started_at = time.monotonic()
+    outcome = "error"
     try:
+        failed = False
         for field_type_instance in field_type_registry.get_all():
             # Each call filters the due fields once and early-returns (before
             # refreshing `now`) when the workspace has none, so idle field types are a
             # no-op.
-            _run_periodic_field_type_update_per_workspace(
+            failed |= _run_periodic_field_type_update_per_workspace(
                 field_type_instance, workspace, update_now
             )
+        outcome = "error" if failed else "ok"
+    except SoftTimeLimitExceeded:
+        outcome = "timeout"
+        raise
     finally:
         elapsed = time.monotonic() - started_at
         workspace_refresh_duration.record(
-            elapsed * 1000, {"workspace_kind": workspace.kind}
+            elapsed * 1000, {"workspace_kind": workspace.kind, "outcome": outcome}
         )
     if elapsed >= SLOW_WORKSPACE_LOG_THRESHOLD_SECONDS:
         logger.warning(
