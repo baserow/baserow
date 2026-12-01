@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
-from django.db import IntegrityError
+from django.db import IntegrityError, connection
+from django.test.utils import CaptureQueriesContext
 
 import pytest
 
@@ -415,3 +416,27 @@ def test_migration_remove_stale_fieldoptions(
 
     # Only the stale field option should be deleted.
     assert GridViewFieldOptions.objects.filter(grid_view=grid_view).count() == 1
+
+
+@pytest.mark.django_db
+def test_creating_missing_field_options_does_not_query_per_field(data_fixture):
+    def create_missing(num_fields):
+        table = data_fixture.create_database_table()
+        hidden_field = data_fixture.create_text_field(table=table)
+        grid_view = data_fixture.create_grid_view(table=table)
+        data_fixture.create_grid_view_field_option(grid_view, hidden_field, hidden=True)
+        for _ in range(num_fields):
+            data_fixture.create_text_field(table=table)
+
+        with CaptureQueriesContext(connection) as captured:
+            field_options = grid_view.get_field_options(create_if_missing=True)
+        return grid_view, field_options, len(captured)
+
+    _, _, few_fields_num_queries = create_missing(2)
+    grid_view, field_options, many_fields_num_queries = create_missing(6)
+
+    assert many_fields_num_queries == few_fields_num_queries
+    # New options are hidden because another field is hidden in the view.
+    assert [o.hidden for o in field_options] == [True] * 7
+    # The options fetched while creating them aren't kept on the view.
+    assert len(grid_view.gridviewfieldoptions_set.all()) == 7
