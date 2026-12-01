@@ -213,6 +213,9 @@ test.describe("Builder default workspace integration", () => {
       );
       const preview = await context.newPage();
       await preview.goto(grant.url);
+      await preview.waitForFunction(
+        () => (window as any).useNuxtApp?.().isHydrating === false
+      );
       const dispatched = preview.waitForResponse(
         (response) =>
           response.request().method() === "POST" &&
