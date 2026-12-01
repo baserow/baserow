@@ -537,7 +537,8 @@
         "warningMessage": "Obsah IFrame je v editoru izolován v sandboxu, kde může vložené HTML spouštět skripty odděleně. V náhledech a publikovaných aplikacích může vložené HTML spouštět skripty bez omezení, zatímco externí adresy URL mohou spouštět skripty, odesílat formuláře a otevírat vyskakovací okna.",
         "allowSameOriginLabel": "Povolit prvku iframe přístup k datům vlastního webu",
         "allowSameOriginHelp": "Tuto možnost povolte pouze pro důvěryhodnou externí adresu URL. Umožňuje prvku iframe používat v náhledech a publikovaných aplikacích soubory cookie, úložiště a další funkce stejného původu.",
-        "editorPreviewPlaceholder": "Tento iframe se v editoru nezobrazuje.\nPomocí Náhledu zkontrolujte, jak vypadá v aplikaci."
+        "editorPreviewPlaceholder": "Tento iframe se v editoru nezobrazuje.\nPomocí Náhledu zkontrolujte, jak vypadá v aplikaci.",
+        "untrustedContent": "Vložený obsah je zablokován. Chcete-li jej zkontrolovat a povolit, použijte v záhlaví aplikace nebo v obecném nastavení možnost Zkontrolovat a označit za důvěryhodný."
     },
     "linkNavigationSelection": {
         "navigateTo": "Přejít na",
@@ -1140,5 +1141,8 @@
     },
     "lastViewedItemType": {
         "builderPage": "Stránka"
+    },
+    "builderUntrustedContent": {
+        "warning": "Vlastní kód a vložený obsah jsou zablokovány. Než obsah označíte za důvěryhodný, zkontrolujte zprávu o importu."
     }
 }

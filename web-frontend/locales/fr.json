@@ -98,7 +98,16 @@
         "automation": "Automatisation",
         "automationDesc": "Automatiser les tâches répétitives et les processus.",
         "cantSelectAutomationWorkflowTitle": "Impossible de sélectionner l'automatisation.",
-        "cantSelectAutomationWorkflowDescription": "L'automatisation n'a pas pu être sélectionnée car elle n'a pas de scénario. Utilisez la barre latérale pour en créer un."
+        "cantSelectAutomationWorkflowDescription": "L'automatisation n'a pas pu être sélectionnée car elle n'a pas de scénario. Utilisez la barre latérale pour en créer un.",
+        "viewDatabase": "Voir la base de données",
+        "viewBuilder": "Voir l'application",
+        "viewDashboard": "Voir le tableau de bord",
+        "viewAutomation": "Voir l'automatisation",
+        "agent": "Agent",
+        "agents": "Agents",
+        "agentDesc": "Créez des agents IA personnalisés qui utilisent vos données et vos outils pour accomplir des tâches.",
+        "viewAgent": "Voir l'agent",
+        "shared": "Application partagée"
     },
     "settingType": {
         "account": "Informations personnelles",
@@ -484,7 +493,32 @@
         "fieldDataConstraintTitle": "Violation des contraintes liées aux données de terrain",
         "fieldDataConstraintDescription": "Impossible de terminer l'opération en raison d'une violation des contraintes existantes.",
         "userFileDoesNotExistTitle": "L'image n'existe pas",
-        "userFileDoesNotExistDescription": "Cette valeur fait référence à une image qui n'existe plus. Supprimez-la et réessayez."
+        "userFileDoesNotExistDescription": "Cette valeur fait référence à une image qui n'existe plus. Supprimez-la et réessayez.",
+        "invitationEmailNotVerifiedTitle": "Invitation non acceptée.",
+        "invitationEmailNotVerifiedDescription": "Ouvrez le lien dans le courriel d'invitation pour l'accepter, ou vérifiez d'abord votre adresse courriel.",
+        "maxSnapshotsIsZeroTitle": "Aucune sauvegarde conservée",
+        "maxSnapshotsIsZeroDescription": "Le nombre maximal de sauvegardes de cette application est de 0. Augmentez-le pour en créer une.",
+        "maxSnapshotsFullOfProtectedTitle": "Pas de place pour une autre sauvegarde",
+        "maxSnapshotsFullOfProtectedDescription": "Cette application a atteint son nombre maximal de sauvegardes et elles sont toutes protégées. Augmentez ce nombre, ou retirez la protection d'une sauvegarde ou supprimez-la.",
+        "maxSnapshotsExceedsAllowanceTitle": "Quota restant insuffisant",
+        "maxSnapshotsExceedsAllowanceDescription": "Le quota de sauvegardes restant de ce projet est insuffisant pour autant de sauvegardes.",
+        "maxSnapshotsAboveLimitTitle": "Nombre maximal de sauvegardes trop élevé",
+        "maxSnapshotsAboveLimitDescription": "Ce nombre dépasse la limite de sauvegardes par application.",
+        "maxSnapshotsBelowProtectedTitle": "Nombre maximal de sauvegardes trop bas",
+        "maxSnapshotsBelowProtectedDescription": "Le nombre maximal de sauvegardes ne peut pas être inférieur au nombre de sauvegardes protégées de l'application.",
+        "maxSnapshotsChangeDeletesSnapshotsTitle": "Des sauvegardes seraient supprimées",
+        "maxSnapshotsChangeDeletesSnapshotsDescription": "Réduire le nombre maximal de sauvegardes supprime les plus anciennes sauvegardes non protégées. Confirmez pour continuer.",
+        "cannotReadLinkedTableTitle": "Impossible de lier ces lignes",
+        "cannotReadLinkedTableDescription": "Pour lier des lignes, vous devez disposer d'un accès en lecture à leur table, ce qui n'est pas le cas. Demandez à une personne administratrice du projet l'accès à la table liée.",
+        "linkedRowsNotVisibleInViewDescription": "Certaines lignes liées n'existent pas ou ne sont pas visibles dans cette vue.",
+        "templateBlockedTitle": "Le modèle est bloqué",
+        "templateBlockedDescription": "Une personne administratrice de l'instance a bloqué ce modèle. Seule une personne administratrice de l'instance peut le débloquer.",
+        "templateHasNoContentTitle": "Le modèle n'a pas de contenu",
+        "templateHasNoContentDescription": "Le modèle n'a pas de contenu.",
+        "templateUpdatedTitle": "Ce modèle a été mis à jour",
+        "templateUpdatedDescription": "Le modèle a changé depuis son ouverture. Réessayez avec sa dernière version.",
+        "userTemplatesDisabledTitle": "Les modèles utilisateur sont désactivés",
+        "userTemplatesDisabledDescription": "Les modèles utilisateur ont été désactivés par l'administrateur de l'instance."
     },
     "importerType": {
         "csv": "Importer un fichier CSV",
@@ -751,7 +785,8 @@
         "toDatetimeDescription": "Convertit une chaîne de caractères en un objet « datetime ». Un deuxième argument facultatif permet de spécifier le format (par exemple « DD/MM/AAAA »). S'il est omis, le format ISO 8601 est utilisé par défaut.",
         "toDurationDescription": "Renvoie la durée correspondant à l'argument fourni.",
         "durationFormatDescription": "Formate une durée sous forme de texte à l'aide d'une chaîne de format contenant les indicateurs « d » (jours), « h » (heures), « m » (minutes) et « s » (secondes), par exemple « h:mm » ou « d h:mm:ss ».",
-        "categoryUtility": "Utilitaire"
+        "categoryUtility": "Utilitaire",
+        "markdownToHtmlDescription": "Convertit le Markdown, par exemple la valeur d'un champ de texte enrichi, en HTML. Utile pour le corps des courriels HTML et les données des requêtes HTTP."
     },
     "formulaInputContext": {
         "useRegularInput": "Utiliser une formule simple",

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2021-10-28 20:39+0000\n"
+"POT-Creation-Date: 2026-11-19 06:27+0000\n"
 "PO-Revision-Date: 2026-02-03 22:01+0000\n"
 "Last-Translator: Olga Trykush <olga@baserow.io>\n"
 "Language-Team: Ukrainian <https://hosted.weblate.org/projects/baserow/"
@@ -15,94 +15,1277 @@ msgstr ""
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "X-Generator: Weblate 5.16-dev\n"
 
-#: src/baserow/core/emails.py:88
-#, python-format
-msgid "%(by)s invited you to %(group_name)s - Baserow"
-msgstr "%(by)s запросив Вас до %(group_name)s"
+#: src/baserow/core/abuse_reports/actions.py:22
+msgid "Submit abuse report"
+msgstr "Надіслати повідомлення про порушення правил"
 
-#: src/baserow/core/templates/baserow/core/group_invitation.html:7
-msgid "Invitation"
-msgstr "Запрошення"
-
-#: src/baserow/core/templates/baserow/core/group_invitation.html:9
+#: src/baserow/core/abuse_reports/actions.py:24
 #, python-format
 msgid ""
-"\n"
-"          <strong>%(first_name)s</strong> has invited you to collaborate on\n"
-"          <strong>%(group_name)s</strong>.\n"
-"        "
+"Publicly shared %(resource_type)s \"%(resource_name)s\" (%(resource_id)s) "
+"was reported for abuse by %(reporter_email)s"
 msgstr ""
-"\n"
-"          %(first_name)s запросив(ла) вас співпрацювати над %(group_name)s\n"
-"        "
+"Про порушення правил публічно доступним ресурсом (%(resource_type)s) "
+"\"%(resource_name)s\" (%(resource_id)s) повідомив користувач "
+"%(reporter_email)s"
 
-#: src/baserow/core/templates/baserow/core/group_invitation.html:20
-msgid "Accept invitation"
-msgstr "Прийняти запрошення"
+#: src/baserow/core/abuse_reports/notification_types.py:79
+#, python-format
+msgid "%(resource_name)s has been reported for abuse"
+msgstr "Надійшло повідомлення про порушення правил ресурсом %(resource_name)s"
 
-#: src/baserow/core/templates/baserow/core/group_invitation.html:26
-#: src/baserow/core/templates/baserow/core/user/reset_password.html:29
+#: src/baserow/core/abuse_reports/notification_types.py:90
+#, python-format
 msgid ""
-"\n"
-"          Baserow is an open source no-code database tool which allows you "
-"to collaborate\n"
-"          on projects, customers and more. It gives you the powers of a "
-"developer without\n"
-"          leaving your browser.\n"
-"        "
+"%(public_url)s — %(reporter_name)s (%(reporter_email)s) wrote: "
+"%(description)s"
 msgstr ""
-"\n"
-"          Baserow — це інструмент для роботи з базами даних без коду з "
-"відкритим вихідним кодом, який дозволяє співпрацювати над проєктами, "
-"клієнтами та іншими даними. Він надає вам можливості розробника, не "
-"залишаючи браузера.\n"
-"        "
+"%(public_url)s — %(reporter_name)s (%(reporter_email)s) пише: %(description)s"
 
-#: src/baserow/core/templates/baserow/core/user/reset_password.html:7
-#: src/baserow/core/templates/baserow/core/user/reset_password.html:23
+#: src/baserow/core/action/scopes.py:11
+#, python-format
+msgid "in group \"%(group_name)s\" (%(group_id)s)."
+msgstr "у групі \"%(group_name)s\" (%(group_id)s)."
+
+#: src/baserow/core/actions.py:49
+msgid "Delete group"
+msgstr "Видалити групу"
+
+#: src/baserow/core/actions.py:50
+#, python-format
+msgid "Group \"%(group_name)s\" (%(group_id)s) deleted."
+msgstr "Групу \"%(group_name)s\" (%(group_id)s) видалено."
+
+#: src/baserow/core/actions.py:113
+msgid "Create group"
+msgstr "Створити групу"
+
+#: src/baserow/core/actions.py:114
+#, python-format
+msgid "Group \"%(group_name)s\" (%(group_id)s) created."
+msgstr "Групу \"%(group_name)s\" (%(group_id)s) створено."
+
+#: src/baserow/core/actions.py:175
+msgid "Update group"
+msgstr "Оновити групу"
+
+#: src/baserow/core/actions.py:177
+#, python-format
+msgid ""
+"Group (%(group_id)s) name changed from \"%(original_group_name)s\" to "
+"\"%(group_name)s.\""
+msgstr ""
+"Назву групи (%(group_id)s) змінено з \"%(original_group_name)s\" на "
+"\"%(group_name)s.\""
+
+#: src/baserow/core/actions.py:259
+msgid "Order groups"
+msgstr "Упорядкувати групи"
+
+#: src/baserow/core/actions.py:260
+msgid "Groups order changed."
+msgstr "Порядок груп змінено."
+
+#: src/baserow/core/actions.py:319
+msgid "Order applications"
+msgstr "Упорядкувати застосунки"
+
+#: src/baserow/core/actions.py:319
+msgid "Applications reordered"
+msgstr "Порядок застосунків змінено"
+
+#: src/baserow/core/actions.py:401
+msgid "Create application"
+msgstr "Створити застосунок"
+
+#: src/baserow/core/actions.py:402
+#, python-format
+msgid ""
+"\"%(application_name)s\" (%(application_id)s) %(application_type)s created"
+msgstr ""
+"Створено \"%(application_name)s\" (%(application_id)s) типу "
+"%(application_type)s"
+
+#: src/baserow/core/actions.py:481
+msgid "Delete application"
+msgstr "Видалити застосунок"
+
+#: src/baserow/core/actions.py:483
+#, python-format
+msgid ""
+"Application \"%(application_name)s\" (%(application_id)s) of type "
+"%(application_type)s deleted"
+msgstr ""
+"Застосунок \"%(application_name)s\" (%(application_id)s) типу "
+"%(application_type)s видалено"
+
+#: src/baserow/core/actions.py:548
+msgid "Update application"
+msgstr "Оновити застосунок"
+
+#: src/baserow/core/actions.py:550
+#, python-format
+msgid ""
+"Application (%(application_id)s) of type %(application_type)s renamed from "
+"\"%(original_application_name)s\" to \"%(application_name)s\""
+msgstr ""
+"Застосунок (%(application_id)s) типу %(application_type)s перейменовано з "
+"\"%(original_application_name)s\" на \"%(application_name)s\""
+
+#: src/baserow/core/actions.py:654
+#, python-format
+msgid ""
+"Application (%(application_id)s) of type %(application_type)s "
+"\"%(application_name)s\" updated"
+msgstr ""
+"Застосунок (%(application_id)s) типу %(application_type)s "
+"\"%(application_name)s\" оновлено"
+
+#: src/baserow/core/actions.py:666
+msgid "Duplicate application"
+msgstr "Дублювати застосунок"
+
+#: src/baserow/core/actions.py:668
+#, python-format
+msgid ""
+"Application \"%(application_name)s\" (%(application_id)s) of type "
+"%(application_type)s duplicated from \"%(original_application_name)s\" "
+"(%(original_application_id)s)"
+msgstr ""
+"Застосунок \"%(application_name)s\" (%(application_id)s) типу "
+"%(application_type)s дубльовано з \"%(original_application_name)s\" "
+"(%(original_application_id)s)"
+
+#: src/baserow/core/actions.py:749
+msgid "Install template"
+msgstr "Встановити шаблон"
+
+#: src/baserow/core/actions.py:751
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) installed into application "
+"IDs %(installed_application_ids)s"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) встановлено в застосунки з ID "
+"%(installed_application_ids)s"
+
+#: src/baserow/core/actions.py:847
+msgid "Create group invitation"
+msgstr "Створити запрошення до групи"
+
+#: src/baserow/core/actions.py:849
+#, python-format
+msgid ""
+"Group invitation created for \"%(email)s\" to join \"%(group_name)s\" "
+"(%(group_id)s) as %(permissions)s."
+msgstr ""
+"Створено запрошення до групи для \"%(email)s\" приєднатися до "
+"\"%(group_name)s\" (%(group_id)s) з роллю %(permissions)s."
+
+#: src/baserow/core/actions.py:902
+msgid "Delete group invitation"
+msgstr "Видалити запрошення до групи"
+
+#: src/baserow/core/actions.py:904
+#, python-format
+msgid ""
+"Group invitation (%(invitation_id)s) deleted for \"%(email)s\" to join "
+"\"%(group_name)s\" (%(group_id)s) as %(permissions)s."
+msgstr ""
+"Видалено запрошення до групи (%(invitation_id)s) для \"%(email)s\" "
+"приєднатися до \"%(group_name)s\" (%(group_id)s) з роллю %(permissions)s."
+
+#: src/baserow/core/actions.py:962
+msgid "Accept group invitation"
+msgstr "Прийняти запрошення до групи"
+
+#: src/baserow/core/actions.py:964
+#, python-format
+msgid ""
+"Invitation (%(invitation_id)s) sent by \"%(sender)s\" to join "
+"\"%(group_name)s\" (%(group_id)s) as %(permissions)s was accepted."
+msgstr ""
+"Запрошення (%(invitation_id)s), надіслане \"%(sender)s\", приєднатися до "
+"\"%(group_name)s\" (%(group_id)s) з роллю %(permissions)s прийнято."
+
+#: src/baserow/core/actions.py:1023
+msgid "Reject group invitation"
+msgstr "Відхилити запрошення до групи"
+
+#: src/baserow/core/actions.py:1025
+#, python-format
+msgid ""
+"Invitation (%(invitation_id)s) sent by \"%(sender)s\" to join "
+"\"%(group_name)s\" (%(group_id)s) as %(permissions)s was rejected."
+msgstr ""
+"Запрошення (%(invitation_id)s), надіслане \"%(sender)s\", приєднатися до "
+"\"%(group_name)s\" (%(group_id)s) з роллю %(permissions)s відхилено."
+
+#: src/baserow/core/actions.py:1083
+msgid "Update group invitation permissions"
+msgstr "Оновити дозволи запрошення до групи"
+
+#: src/baserow/core/actions.py:1085
+#, python-format
+msgid ""
+"Invitation (%(invitation_id)s) permissions changed from "
+"%(original_permissions)s to %(permissions)s for %(email)s  on group "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr ""
+"Дозволи запрошення (%(invitation_id)s) змінено з %(original_permissions)s на "
+"%(permissions)s для %(email)s  у групі \"%(group_name)s\" (%(group_id)s)."
+
+#: src/baserow/core/actions.py:1148
+msgid "Create workspace invitation link"
+msgstr "Створити посилання-запрошення до робочого простору"
+
+#: src/baserow/core/actions.py:1150
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) created to join \"%(group_name)s\" "
+"(%(group_id)s) as %(permissions)s."
+msgstr ""
+"Створено посилання-запрошення (%(invitation_link_id)s) для приєднання до "
+"\"%(group_name)s\" (%(group_id)s) з роллю %(permissions)s."
+
+#: src/baserow/core/actions.py:1241
+msgid "Password protection added."
+msgstr "Додано захист паролем."
+
+#: src/baserow/core/actions.py:1242
+msgid "Password changed."
+msgstr "Пароль змінено."
+
+#: src/baserow/core/actions.py:1243
+msgid "Password protection removed."
+msgstr "Захист паролем видалено."
+
+#: src/baserow/core/actions.py:1251
+msgid "Update workspace invitation link"
+msgstr "Оновити посилання-запрошення до робочого простору"
+
+#: src/baserow/core/actions.py:1253
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) to join \"%(group_name)s\" "
+"(%(group_id)s) changed from \"%(original_name)s\" as "
+"%(original_permissions)s to \"%(name)s\" as %(permissions)s."
+msgstr ""
+"Посилання-запрошення (%(invitation_link_id)s) для приєднання до "
+"\"%(group_name)s\" (%(group_id)s) змінено з \"%(original_name)s\" з роллю "
+"%(original_permissions)s на \"%(name)s\" з роллю %(permissions)s."
+
+#: src/baserow/core/actions.py:1338
+msgid "Delete workspace invitation link"
+msgstr "Видалити посилання-запрошення до робочого простору"
+
+#: src/baserow/core/actions.py:1340
+#, python-format
+msgid ""
+"Invitation link \"%(name)s\" (%(invitation_link_id)s) to join "
+"\"%(group_name)s\" (%(group_id)s) as %(permissions)s deleted."
+msgstr ""
+"Посилання-запрошення \"%(name)s\" (%(invitation_link_id)s) для приєднання до "
+"\"%(group_name)s\" (%(group_id)s) з роллю %(permissions)s видалено."
+
+#: src/baserow/core/actions.py:1391 src/baserow/core/actions.py:1398
+msgid "Join workspace via invitation link"
+msgstr "Приєднатися до робочого простору за посиланням-запрошенням"
+
+#: src/baserow/core/actions.py:1393
+#, python-format
+msgid ""
+"Joined \"%(group_name)s\" (%(group_id)s) through invitation link "
+"(%(invitation_link_id)s) as %(permissions)s."
+msgstr ""
+"Приєднання до \"%(group_name)s\" (%(group_id)s) за посиланням-запрошенням "
+"(%(invitation_link_id)s) з роллю %(permissions)s."
+
+#: src/baserow/core/actions.py:1400
+#, python-format
+msgid ""
+"Joined \"%(group_name)s\" (%(group_id)s) through invitation link "
+"(%(invitation_link_id)s) as %(permissions)s on \"%(scope_type_name)s\" "
+"(%(scope_id)s)."
+msgstr ""
+"Приєднання до \"%(group_name)s\" (%(group_id)s) за посиланням-запрошенням "
+"(%(invitation_link_id)s) з роллю %(permissions)s для \"%(scope_type_name)s\" "
+"(%(scope_id)s)."
+
+#: src/baserow/core/actions.py:1484
+msgid "Leave group"
+msgstr "Покинути групу"
+
+#: src/baserow/core/actions.py:1485
+#, python-format
+msgid "Group \"%(group_name)s\" (%(group_id)s) left."
+msgstr "Групу \"%(group_name)s\" (%(group_id)s) покинуто."
+
+#: src/baserow/core/actions.py:1520
+msgid "Update settings"
+msgstr "Оновити налаштування"
+
+#: src/baserow/core/actions.py:1521
+#, python-format
+msgid "Settings updated: %(settings)s"
+msgstr "Налаштування оновлено: %(settings)s"
+
+#: src/baserow/core/actions.py:1575
+msgctxt "setting value"
+msgid "on"
+msgstr "увімкнено"
+
+#: src/baserow/core/actions.py:1577
+msgctxt "setting value"
+msgid "off"
+msgstr "вимкнено"
+
+#: src/baserow/core/actions.py:1579
+msgctxt "setting value"
+msgid "none"
+msgstr "немає"
+
+#: src/baserow/core/actions.py:1590
+msgid "Create initial workspace"
+msgstr "Створити початковий робочий простір"
+
+#: src/baserow/core/actions.py:1591
+msgid "Initial workspace created"
+msgstr "Початковий робочий простір створено"
+
+#: src/baserow/core/actions.py:1619
+msgid "Export applications"
+msgstr "Експортувати застосунки"
+
+#: src/baserow/core/actions.py:1620
+#, python-format
+msgid "Applications \"%(application_names)s\" (%(application_ids)s) exported"
+msgstr ""
+"Застосунки \"%(application_names)s\" (%(application_ids)s) експортовано"
+
+#: src/baserow/core/actions.py:1694
+msgid "Import applications"
+msgstr "Імпортувати застосунки"
+
+#: src/baserow/core/actions.py:1695
+#, python-format
+msgid "Applications \"%(application_names)s\" (%(application_ids)s) imported"
+msgstr "Застосунки \"%(application_names)s\" (%(application_ids)s) імпортовано"
+
+#: src/baserow/core/admin/users/actions.py:18
+msgid "Admin disable two-factor authentication"
+msgstr "Адміністратор вимикає двофакторну автентифікацію"
+
+#: src/baserow/core/admin/users/actions.py:20
+#, python-format
+msgid ""
+"Admin \"%(user_email)s\" (%(user_id)s) disabled two-factor authentication of "
+"user \"%(disabled_user_email)s\" (%(disabled_user_id)s)."
+msgstr ""
+"Адміністратор \"%(user_email)s\" (%(user_id)s) вимкнув двофакторну "
+"автентифікацію користувача \"%(disabled_user_email)s\" "
+"(%(disabled_user_id)s)."
+
+#: src/baserow/core/emails.py:127
+#: src/baserow/core/templates/baserow/core/user/email_pending_verification.html:173
+msgid "Please confirm email"
+msgstr "Підтвердьте адресу електронної пошти"
+
+#: src/baserow/core/emails.py:147
+msgid "You've been invited to collaborate on Baserow"
+msgstr "Вас запросили до співпраці в Baserow"
+
+#: src/baserow/core/emails.py:187
+msgid "You have 1 new notification - Baserow"
+msgstr "У вас 1 нове сповіщення - Baserow"
+
+#: src/baserow/core/emails.py:189
+#, python-format
+msgid "You have %(count)d new notifications - Baserow"
+msgstr "Нових сповіщень: %(count)d - Baserow"
+
+#: src/baserow/core/fields.py:116
+#, python-format
+msgid "“%(value)s” value must be a decimal number."
+msgstr "Значення «%(value)s» має бути десятковим числом."
+
+#: src/baserow/core/fields.py:118
+msgid "Decimal number"
+msgstr "Десяткове число"
+
+#: src/baserow/core/graph/models.py:183
+msgid "Unlabeled"
+msgstr "Без мітки"
+
+#: src/baserow/core/handler.py:3267 src/baserow/core/user/handler.py:346
+#, python-format
+msgid "%(name)s's workspace"
+msgstr "Робочий простір %(name)s"
+
+#: src/baserow/core/identities/trash_types.py:17
+msgid "identity"
+msgstr "ідентичність"
+
+#: src/baserow/core/integrations/actions.py:19
+#: src/baserow/core/user_sources/actions.py:19
+#, python-format
+msgid "in application \"%(application_name)s\" (%(application_id)s)."
+msgstr "у застосунку \"%(application_name)s\" (%(application_id)s)."
+
+#: src/baserow/core/integrations/actions.py:26
+msgid "Create integration"
+msgstr "Створити інтеграцію"
+
+#: src/baserow/core/integrations/actions.py:27
+#, python-format
+msgid "Integration (%(integration_id)s) created"
+msgstr "Інтеграцію (%(integration_id)s) створено"
+
+#: src/baserow/core/integrations/actions.py:95
+msgid "Update integration"
+msgstr "Оновити інтеграцію"
+
+#: src/baserow/core/integrations/actions.py:96
+#, python-format
+msgid "Integration (%(integration_id)s) updated"
+msgstr "Інтеграцію (%(integration_id)s) оновлено"
+
+#: src/baserow/core/integrations/actions.py:158
+msgid "Delete integration"
+msgstr "Видалити інтеграцію"
+
+#: src/baserow/core/integrations/actions.py:159
+#, python-format
+msgid "Integration (%(integration_id)s) deleted"
+msgstr "Інтеграцію (%(integration_id)s) видалено"
+
+#: src/baserow/core/integrations/actions.py:211
+msgid "Move integration"
+msgstr "Перемістити інтеграцію"
+
+#: src/baserow/core/integrations/actions.py:212
+#, python-format
+msgid "Integration (%(integration_id)s) moved"
+msgstr "Інтеграцію (%(integration_id)s) переміщено"
+
+#: src/baserow/core/mcp/actions.py:25
+msgid "Create MCP endpoint"
+msgstr "Створити кінцеву точку MCP"
+
+#: src/baserow/core/mcp/actions.py:27
+#, python-format
+msgid ""
+"An MCP Endpoint with name \"%(endpoint_name)s\" (%(endpoint_id)s) has been "
+"created"
+msgstr ""
+"Кінцеву точку MCP з назвою \"%(endpoint_name)s\" (%(endpoint_id)s) створено"
+
+#: src/baserow/core/mcp/actions.py:65
+msgid "Update MCP endpoint name"
+msgstr "Оновити назву кінцевої точки MCP"
+
+#: src/baserow/core/mcp/actions.py:67
+#, python-format
+msgid ""
+"The MCP Endpoint (%(endpoint_id)s) name changed from "
+"\"%(original_endpoint_name)s\" to \"%(endpoint_name)s\""
+msgstr ""
+"Назву кінцевої точки MCP (%(endpoint_id)s) змінено з "
+"\"%(original_endpoint_name)s\" на \"%(endpoint_name)s\""
+
+#: src/baserow/core/mcp/actions.py:113
+msgid "Change MCP tools"
+msgstr "Змінити інструменти MCP"
+
+#: src/baserow/core/mcp/actions.py:114
+#, python-format
+msgid "The tools of \"%(endpoint_name)s\" (%(endpoint_id)s) changed"
+msgstr "Інструменти \"%(endpoint_name)s\" (%(endpoint_id)s) змінено"
+
+#: src/baserow/core/mcp/actions.py:164
+msgid "Delete MCP endpoint"
+msgstr "Видалити кінцеву точку MCP"
+
+#: src/baserow/core/mcp/actions.py:165
+#, python-format
+msgid ""
+"The MCP Endpoint \"%(endpoint_name)s\" (%(endpoint_id)s) has been deleted"
+msgstr "Кінцеву точку MCP \"%(endpoint_name)s\" (%(endpoint_id)s) видалено"
+
+#: src/baserow/core/mcp/actions.py:224
+msgid "Connect app to MCP"
+msgstr "Підключити застосунок до MCP"
+
+#: src/baserow/core/mcp/actions.py:226
+#, python-format
+msgid ""
+"\"%(client_name)s\" was connected to the MCP server with %(tool_count)s tools"
+msgstr ""
+"\"%(client_name)s\" підключено до MCP сервера, кількість інструментів: "
+"%(tool_count)s"
+
+#: src/baserow/core/mcp/actions.py:290
+msgid "Disconnect app from MCP"
+msgstr "Від'єднати застосунок від MCP"
+
+#: src/baserow/core/mcp/actions.py:291
+#, python-format
+msgid "\"%(client_name)s\" was disconnected from the MCP server"
+msgstr "\"%(client_name)s\" від'єднано від MCP сервера"
+
+#: src/baserow/core/notification_types.py:92
+#, python-format
+msgid "%(user)s accepted your invitation to collaborate on %(workspace_name)s."
+msgstr ""
+"%(user)s прийняв(ла) ваше запрошення до співпраці в %(workspace_name)s."
+
+#: src/baserow/core/notification_types.py:133
+#, python-format
+msgid "%(user)s rejected your invitation to collaborate on %(workspace_name)s."
+msgstr ""
+"%(user)s відхилив(ла) ваше запрошення до співпраці в %(workspace_name)s."
+
+#: src/baserow/core/snapshots/actions.py:23
+msgid "Create Snapshot"
+msgstr "Створити знімок"
+
+#: src/baserow/core/snapshots/actions.py:25
+#, python-format
+msgid ""
+"Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) created for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Знімок \"%(snapshot_name)s\" (%(snapshot_id)s) створено для застосунку "
+"\"%(application_name)s\" (%(application_id)s)."
+
+#: src/baserow/core/snapshots/actions.py:85
+msgid "Restore Snapshot"
+msgstr "Відновити знімок"
+
+#: src/baserow/core/snapshots/actions.py:87
+#, python-format
+msgid ""
+"Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) restored from application "
+"\"%(original_application_name)s\" (%(original_application_id)s) to "
+"application \"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Знімок \"%(snapshot_name)s\" (%(snapshot_id)s) відновлено із застосунку "
+"\"%(original_application_name)s\" (%(original_application_id)s) у застосунок "
+"\"%(application_name)s\" (%(application_id)s)."
+
+#: src/baserow/core/snapshots/actions.py:148
+msgid "Delete Snapshot"
+msgstr "Видалити знімок"
+
+#: src/baserow/core/snapshots/actions.py:150
+#, python-format
+msgid ""
+"Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) deleted for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Знімок \"%(snapshot_name)s\" (%(snapshot_id)s) видалено для застосунку "
+"\"%(application_name)s\" (%(application_id)s)."
+
+#: src/baserow/core/snapshots/actions.py:215
+msgid "Update application max snapshots"
+msgstr "Оновити максимум знімків застосунку"
+
+#: src/baserow/core/snapshots/actions.py:217
+#, python-format
+msgid ""
+"Max snapshots of application \"%(application_name)s\" (%(application_id)s) "
+"changed from %(original_max_snapshots)s to %(max_snapshots)s, deleting "
+"%(deleted_count)s snapshot(s)."
+msgstr ""
+"Максимум знімків застосунку \"%(application_name)s\" (%(application_id)s) "
+"змінено з %(original_max_snapshots)s на %(max_snapshots)s, видалено знімків: "
+"%(deleted_count)s."
+
+#: src/baserow/core/snapshots/actions.py:283
+msgid "Update workspace default max snapshots"
+msgstr "Оновити максимум знімків робочого простору за замовчуванням"
+
+#: src/baserow/core/snapshots/actions.py:285
+#, python-format
+msgid ""
+"Default max snapshots of workspace \"%(group_name)s\" (%(group_id)s) changed "
+"from %(original_max_snapshots)s to %(max_snapshots)s, deleting "
+"%(deleted_count)s snapshot(s)."
+msgstr ""
+"Максимум знімків за замовчуванням для робочого простору \"%(group_name)s\" "
+"(%(group_id)s) змінено з %(original_max_snapshots)s на %(max_snapshots)s, "
+"видалено знімків: %(deleted_count)s."
+
+#: src/baserow/core/snapshots/actions.py:344
+msgid "Update snapshot protection"
+msgstr "Оновити захист знімка"
+
+#: src/baserow/core/snapshots/actions.py:346
+#, python-format
+msgid ""
+"Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) of application "
+"\"%(application_name)s\" (%(application_id)s) protected: %(protected)s."
+msgstr ""
+"Знімок \"%(snapshot_name)s\" (%(snapshot_id)s) застосунку "
+"\"%(application_name)s\" (%(application_id)s), захищений: %(protected)s."
+
+#: src/baserow/core/templates/baserow/core/notifications_summary.html:173
+#, python-format
+msgid "You have %(counter)s new notification"
+msgid_plural "You have %(counter)s new notifications"
+msgstr[0] "У вас %(counter)s нове сповіщення"
+msgstr[1] "У вас %(counter)s нові сповіщення"
+msgstr[2] "У вас %(counter)s нових сповіщень"
+
+#: src/baserow/core/templates/baserow/core/notifications_summary.html:214
+#, python-format
+msgid "Plus %(counter)s more notification."
+msgid_plural "Plus %(counter)s more notifications."
+msgstr[0] "І ще %(counter)s сповіщення."
+msgstr[1] "І ще %(counter)s сповіщення."
+msgstr[2] "І ще %(counter)s сповіщень."
+
+#: src/baserow/core/templates/baserow/core/notifications_summary.html:220
+#: src/baserow/core/templates/baserow/core/user/account_deleted.html:184
+#: src/baserow/core/templates/baserow/core/user/account_deletion_cancelled.html:184
+#: src/baserow/core/templates/baserow/core/user/account_deletion_scheduled.html:189
+#: src/baserow/core/templates/baserow/core/user/change_email_confirmation.html:207
+#: src/baserow/core/templates/baserow/core/user/password_changed.html:189
+#: src/baserow/core/templates/baserow/core/user/reset_password.html:207
+#: src/baserow/core/templates/baserow/core/workspace_invitation.html:207
+msgid ""
+"Baserow is an open source no-code database tool which allows you to "
+"collaborate on projects, customers and more. It gives you the powers of a "
+"developer without leaving your browser."
+msgstr ""
+"Baserow — це інструмент для баз даних з відкритим кодом і без програмування, "
+"який дає змогу спільно працювати над проєктами, клієнтами та багато чим "
+"іншим. Він надає вам можливості розробника просто у вашому браузері."
+
+#: src/baserow/core/templates/baserow/core/user/account_deleted.html:173
+msgid "Account permanently deleted"
+msgstr "Обліковий запис остаточно видалено"
+
+#: src/baserow/core/templates/baserow/core/user/account_deleted.html:178
+#, python-format
+msgid ""
+"Your account (%(username)s) on Baserow (%(baserow_embedded_share_hostname)s) "
+"has been permanently deleted."
+msgstr ""
+"Ваш обліковий запис (%(username)s) у Baserow "
+"(%(baserow_embedded_share_hostname)s) остаточно видалено."
+
+#: src/baserow/core/templates/baserow/core/user/account_deletion_cancelled.html:173
+msgid "Account deletion cancelled"
+msgstr "Видалення облікового запису скасовано"
+
+#: src/baserow/core/templates/baserow/core/user/account_deletion_cancelled.html:178
+#, python-format
+msgid ""
+"Your account (%(username)s) on Baserow (%(baserow_embedded_share_hostname)s) "
+"was pending deletion, but you've logged in so this operation has been "
+"cancelled."
+msgstr ""
+"Ваш обліковий запис (%(username)s) у Baserow "
+"(%(baserow_embedded_share_hostname)s) очікував на видалення, але ви увійшли "
+"в систему, тому цю операцію скасовано."
+
+#: src/baserow/core/templates/baserow/core/user/account_deletion_scheduled.html:173
+msgid "Account pending deletion"
+msgstr "Обліковий запис очікує на видалення"
+
+#: src/baserow/core/templates/baserow/core/user/account_deletion_scheduled.html:178
+#, python-format
+msgid ""
+"Your account (%(username)s) on Baserow (%(baserow_embedded_share_hostname)s) "
+"will be permanently deleted in %(days_left)s days."
+msgstr ""
+"Ваш обліковий запис (%(username)s) у Baserow "
+"(%(baserow_embedded_share_hostname)s) буде остаточно видалено через "
+"%(days_left)s дн."
+
+#: src/baserow/core/templates/baserow/core/user/account_deletion_scheduled.html:183
+msgid ""
+"If you've changed your mind and want to cancel your account deletion, you "
+"just have to login again."
+msgstr ""
+"Якщо ви передумали й хочете скасувати видалення облікового запису, просто "
+"увійдіть у систему знову."
+
+#: src/baserow/core/templates/baserow/core/user/change_email_confirmation.html:173
+msgid "Confirm email address change"
+msgstr "Підтвердьте зміну адреси електронної пошти"
+
+#: src/baserow/core/templates/baserow/core/user/change_email_confirmation.html:178
+#, python-format
+msgid ""
+"A request was made to change the email address for your Baserow account from "
+"%(old_email)s to %(new_email)s on Baserow "
+"(%(baserow_embedded_share_hostname)s). If you did not authorize this, you "
+"may simply ignore this email."
+msgstr ""
+"Надійшов запит на зміну адреси електронної пошти вашого облікового запису "
+"Baserow з %(old_email)s на %(new_email)s у Baserow "
+"(%(baserow_embedded_share_hostname)s). Якщо ви цього не робили, просто "
+"проігноруйте цей лист."
+
+#: src/baserow/core/templates/baserow/core/user/change_email_confirmation.html:183
+#, python-format
+msgid ""
+"To confirm your email address change, simply click the button below. This "
+"link will expire in %(hours)s hours."
+msgstr ""
+"Щоб підтвердити зміну адреси електронної пошти, просто натисніть кнопку "
+"нижче. Термін дії цього посилання спливе через %(hours)s год."
+
+#: src/baserow/core/templates/baserow/core/user/change_email_confirmation.html:192
+msgid "Confirm email change"
+msgstr "Підтвердити зміну адреси"
+
+#: src/baserow/core/templates/baserow/core/user/email_pending_verification.html:178
+msgid "Thank you for using Baserow"
+msgstr "Дякуємо, що користуєтеся Baserow"
+
+#: src/baserow/core/templates/baserow/core/user/email_pending_verification.html:183
+msgid ""
+"To keep your account secure, please take a moment to verify your email by "
+"clicking the button below. Your email address will be used to assist you in "
+"changing your Baserow password should you ever need to in the future."
+msgstr ""
+"Щоб захистити свій обліковий запис, підтвердьте адресу електронної пошти, "
+"натиснувши кнопку нижче. Ваша адреса електронної пошти допоможе вам змінити "
+"пароль Baserow, якщо це знадобиться в майбутньому."
+
+#: src/baserow/core/templates/baserow/core/user/email_pending_verification.html:192
+msgid "Confirm"
+msgstr "Підтвердити"
+
+#: src/baserow/core/templates/baserow/core/user/password_changed.html:173
+msgid "Password changed"
+msgstr "Пароль змінено"
+
+#: src/baserow/core/templates/baserow/core/user/password_changed.html:178
+#, python-format
+msgid ""
+"The password for your account (%(username)s) on Baserow "
+"(%(baserow_embedded_share_hostname)s) has been successfully changed."
+msgstr ""
+"Пароль вашого облікового запису (%(username)s) у Baserow "
+"(%(baserow_embedded_share_hostname)s) успішно змінено."
+
+#: src/baserow/core/templates/baserow/core/user/password_changed.html:183
+msgid ""
+"If you did not make this change, please contact your administrator "
+"immediately to secure your account."
+msgstr ""
+"Якщо ви не вносили цю зміну, негайно зверніться до свого адміністратора, щоб "
+"захистити обліковий запис."
+
+#: src/baserow/core/templates/baserow/core/user/reset_password.html:173
+#: src/baserow/core/templates/baserow/core/user/reset_password.html:192
 msgid "Reset password"
 msgstr "Скинути пароль"
 
-#: src/baserow/core/templates/baserow/core/user/reset_password.html:9
+#: src/baserow/core/templates/baserow/core/user/reset_password.html:178
 #, python-format
 msgid ""
-"\n"
-"          A password reset was requested for your account (%(username)s) on\n"
-"          Baserow (%(public_web_frontend_hostname)s). If you did not "
-"authorize this,\n"
-"          you may simply ignore this email.\n"
-"        "
+"A password reset was requested for your account (%(username)s) on Baserow "
+"(%(baserow_embedded_share_hostname)s). If you did not authorize this, you "
+"may simply ignore this email."
 msgstr ""
-"\n"
-"          Було надіслано запит на скидання пароля для вашого облікового "
-"запису (%(username)s) на\n"
-"Baserow (%(public_web_frontend_hostname)s). Якщо ви не ініціювали цей "
-"запит,\n"
-"ви можете просто проігнорувати цей лист.\n"
-"        "
+"Надійшов запит на скидання пароля вашого облікового запису (%(username)s) у "
+"Baserow (%(baserow_embedded_share_hostname)s). Якщо ви цього не робили, "
+"просто проігноруйте цей лист."
 
-#: src/baserow/core/templates/baserow/core/user/reset_password.html:16
+#: src/baserow/core/templates/baserow/core/user/reset_password.html:183
 #, python-format
 msgid ""
-"\n"
-"          To continue with your password reset, simply click the button "
-"below, and you\n"
-"          will be able to change your password. This link will expire in\n"
-"          %(hours)s hours.\n"
-"        "
+"To continue with your password reset, simply click the button below, and you "
+"will be able to change your password. This link will expire in %(hours)s "
+"hours."
 msgstr ""
-"\n"
-"          Щоб продовжити скидання пароля, просто натисніть кнопку нижче, і "
-"ви\n"
-"зможете змінити свій пароль. Це посилання стане недійсним через\n"
-"%(hours)s годин.\n"
-"        "
+"Щоб продовжити скидання пароля, просто натисніть кнопку нижче, і ви зможете "
+"змінити свій пароль. Термін дії цього посилання спливе через %(hours)s год."
+
+#: src/baserow/core/templates/baserow/core/workspace_invitation.html:173
+msgid "Invitation"
+msgstr "Запрошення"
+
+#: src/baserow/core/templates/baserow/core/workspace_invitation.html:178
+#, python-format
+msgid ""
+"<strong>%(first_name)s</strong> (%(invited_by_email)s) has invited you to "
+"collaborate on <strong>%(workspace_name)s</strong>."
+msgstr ""
+"<strong>%(first_name)s</strong> (%(invited_by_email)s) запрошує вас до "
+"співпраці в <strong>%(workspace_name)s</strong>."
+
+#: src/baserow/core/templates/baserow/core/workspace_invitation.html:183
+msgid "If you don't recognize this sender, you can safely ignore this email."
+msgstr ""
+"Якщо ви не знаєте цього відправника, можете спокійно проігнорувати цей лист."
+
+#: src/baserow/core/templates/baserow/core/workspace_invitation.html:192
+msgid "Accept invitation"
+msgstr "Прийняти запрошення"
+
+#: src/baserow/core/tools/applications.py:186
+#, python-format
+msgid "Updating %(app_name)s..."
+msgstr "Оновлення %(app_name)s..."
+
+#: src/baserow/core/trash/actions.py:26
+msgid "Empty trash"
+msgstr "Очистити кошик"
+
+#: src/baserow/core/trash/actions.py:28
+#, python-format
+msgid ""
+"Trash for application \"%(application_name)s\" (%(application_id)s) has been "
+"emptied"
+msgstr "Кошик застосунку \"%(application_name)s\" (%(application_id)s) очищено"
+
+#: src/baserow/core/trash/actions.py:89
+#, python-format
+msgid ""
+"Trash for workspace \"%(workspace_name)s\" (%(workspace_id)s) has been "
+"emptied."
+msgstr ""
+"Кошик робочого простору \"%(workspace_name)s\" (%(workspace_id)s) очищено."
+
+#: src/baserow/core/trash/actions.py:100
+msgid "Restore from trash"
+msgstr "Відновити з кошика"
+
+#: src/baserow/core/trash/actions.py:101
+#, python-format
+msgid ""
+"Item of type \"%(item_type)s\" (%(item_id)s) has been restored from trash"
+msgstr "Елемент типу \"%(item_type)s\" (%(item_id)s) відновлено з кошика"
+
+#: src/baserow/core/two_factor_auth/actions.py:19
+msgid "Configure two-factor authentication"
+msgstr "Налаштувати двофакторну автентифікацію"
+
+#: src/baserow/core/two_factor_auth/actions.py:21
+#, python-format
+msgid ""
+"User \"%(user_email)s\" (%(user_id)s) configured %(provider_type)s (enabled "
+"%(is_enabled)s) two-factor authentication."
+msgstr ""
+"Користувач \"%(user_email)s\" (%(user_id)s) налаштував двофакторну "
+"автентифікацію %(provider_type)s (увімкнено: %(is_enabled)s)."
+
+#: src/baserow/core/two_factor_auth/actions.py:71
+msgid "Disable two-factor authentication"
+msgstr "Вимкнути двофакторну автентифікацію"
+
+#: src/baserow/core/two_factor_auth/actions.py:72
+#, python-format
+msgid ""
+"User \"%(user_email)s\" (%(user_id)s) disabled two-factor authentication."
+msgstr ""
+"Користувач \"%(user_email)s\" (%(user_id)s) вимкнув двофакторну "
+"автентифікацію."
+
+#: src/baserow/core/user/actions.py:25
+msgid "Create User"
+msgstr "Створити користувача"
+
+#: src/baserow/core/user/actions.py:27
+#, python-format
+msgid ""
+"User \"%(user_email)s\" (%(user_id)s) created via \"%(auth_provider_type)s\" "
+"(%(auth_provider_id)s) auth provider (invitation: %(with_invitation_token)s, "
+"invitation link: %(with_invitation_link)s)"
+msgstr ""
+"Користувача \"%(user_email)s\" (%(user_id)s) створено через провайдера "
+"автентифікації \"%(auth_provider_type)s\" (%(auth_provider_id)s) "
+"(запрошення: %(with_invitation_token)s, посилання-запрошення: "
+"%(with_invitation_link)s)"
+
+#: src/baserow/core/user/actions.py:144
+msgid "Update User"
+msgstr "Оновити користувача"
+
+#: src/baserow/core/user/actions.py:145
+#, python-format
+msgid "User \"%(user_email)s\" (%(user_id)s) updated"
+msgstr "Користувача \"%(user_email)s\" (%(user_id)s) оновлено"
+
+#: src/baserow/core/user/actions.py:209
+msgid "Schedule user deletion"
+msgstr "Запланувати видалення користувача"
+
+#: src/baserow/core/user/actions.py:211
+#, python-format
+msgid ""
+"User \"%(user_email)s\" (%(user_id)s) scheduled to be deleted after grace "
+"time"
+msgstr ""
+"Користувача \"%(user_email)s\" (%(user_id)s) заплановано до видалення після "
+"завершення пільгового періоду"
+
+#: src/baserow/core/user/actions.py:245
+msgid "Cancel user deletion"
+msgstr "Скасувати видалення користувача"
+
+#: src/baserow/core/user/actions.py:247
+#, python-format
+msgid ""
+"User \"%(user_email)s\" (%(user_id)s) logged in cancelling the deletion "
+"process"
+msgstr ""
+"Користувач \"%(user_email)s\" (%(user_id)s) увійшов у систему, скасувавши "
+"процес видалення"
+
+#: src/baserow/core/user/actions.py:281
+msgid "Sign In User"
+msgstr "Вхід користувача"
+
+#: src/baserow/core/user/actions.py:283
+#, python-format
+msgid ""
+"User \"%(user_email)s\" (%(user_id)s) signed in via "
+"\"%(auth_provider_type)s\" (%(auth_provider_id)s) auth provider"
+msgstr ""
+"Користувач \"%(user_email)s\" (%(user_id)s) увійшов через провайдера "
+"автентифікації \"%(auth_provider_type)s\" (%(auth_provider_id)s)"
+
+#: src/baserow/core/user/actions.py:352
+msgid "Send reset user password"
+msgstr "Надіслати скидання пароля користувача"
+
+#: src/baserow/core/user/actions.py:353
+#, python-format
+msgid "User \"%(user_email)s\" (%(user_id)s) requested to reset password"
+msgstr ""
+"Користувач \"%(user_email)s\" (%(user_id)s) надіслав запит на скидання пароля"
+
+#: src/baserow/core/user/actions.py:389
+msgid "Change user password"
+msgstr "Змінити пароль користувача"
+
+#: src/baserow/core/user/actions.py:390
+#, python-format
+msgid "User \"%(user_email)s\" (%(user_id)s) changed password"
+msgstr "Користувач \"%(user_email)s\" (%(user_id)s) змінив пароль"
+
+#: src/baserow/core/user/actions.py:429
+msgid "Reset user password"
+msgstr "Скинути пароль користувача"
+
+#: src/baserow/core/user/actions.py:430
+#, python-format
+msgid "User \"%(user_email)s\" (%(user_id)s) reset password"
+msgstr "Користувач \"%(user_email)s\" (%(user_id)s) скинув пароль"
+
+#: src/baserow/core/user/actions.py:466
+msgid "Send verify email"
+msgstr "Надіслати лист для підтвердження"
+
+#: src/baserow/core/user/actions.py:467
+#, python-format
+msgid "User \"%(user_email)s\" (%(user_id)s) requested to verify email"
+msgstr ""
+"Користувач \"%(user_email)s\" (%(user_id)s) надіслав запит на підтвердження "
+"адреси електронної пошти"
+
+#: src/baserow/core/user/actions.py:501
+msgid "Verify email"
+msgstr "Підтвердити адресу електронної пошти"
+
+#: src/baserow/core/user/actions.py:502
+#, python-format
+msgid "User \"%(user_email)s\" (%(user_id)s) verify email"
+msgstr ""
+"Користувач \"%(user_email)s\" (%(user_id)s) підтвердив адресу електронної "
+"пошти"
+
+#: src/baserow/core/user/actions.py:539
+msgid "Send change email confirmation"
+msgstr "Надіслати підтвердження зміни адреси електронної пошти"
+
+#: src/baserow/core/user/actions.py:541
+#, python-format
+msgid ""
+"User \"%(user_email)s\" (%(user_id)s) requested to change email to "
+"\"%(new_email)s\""
+msgstr ""
+"Користувач \"%(user_email)s\" (%(user_id)s) надіслав запит на зміну адреси "
+"електронної пошти на \"%(new_email)s\""
+
+#: src/baserow/core/user/actions.py:582
+msgid "Change email"
+msgstr "Змінити електронну адресу"
+
+#: src/baserow/core/user/actions.py:584
+#, python-format
+msgid ""
+"User \"%(old_email)s\" (%(user_id)s) changed email to \"%(new_email)s\" by "
+"using the token."
+msgstr ""
+"Користувач \"%(old_email)s\" (%(user_id)s) змінив адресу електронної пошти "
+"на \"%(new_email)s\" за допомогою токена."
 
 #: src/baserow/core/user/emails.py:16
 msgid "Reset password - Baserow"
 msgstr "Скинути пароль - Baserow"
 
-#: src/baserow/core/user/handler.py:155
+#: src/baserow/core/user/emails.py:36
+msgid "Password changed - Baserow"
+msgstr "Пароль змінено - Baserow"
+
+#: src/baserow/core/user/emails.py:53
+msgid "Account deletion scheduled - Baserow"
+msgstr "Видалення облікового запису заплановано - Baserow"
+
+#: src/baserow/core/user/emails.py:72
+msgid "Account permanently deleted - Baserow"
+msgstr "Обліковий запис остаточно видалено - Baserow"
+
+#: src/baserow/core/user/emails.py:90
+msgid "Account deletion cancelled - Baserow"
+msgstr "Видалення облікового запису скасовано - Baserow"
+
+#: src/baserow/core/user/emails.py:110
+msgid "Confirm email address change - Baserow"
+msgstr "Підтвердьте зміну адреси електронної пошти - Baserow"
+
+#: src/baserow/core/user_sources/actions.py:26
+msgid "Create user source"
+msgstr "Створити джерело користувачів"
+
+#: src/baserow/core/user_sources/actions.py:27
 #, python-format
-msgid "%(name)s's group"
-msgstr "%(name)s група"
+msgid "User source (%(user_source_id)s) created"
+msgstr "Джерело користувачів (%(user_source_id)s) створено"
+
+#: src/baserow/core/user_sources/actions.py:87
+msgid "Update user source"
+msgstr "Оновити джерело користувачів"
+
+#: src/baserow/core/user_sources/actions.py:88
+#, python-format
+msgid "User source (%(user_source_id)s) updated"
+msgstr "Джерело користувачів (%(user_source_id)s) оновлено"
+
+#: src/baserow/core/user_sources/actions.py:150
+msgid "Delete user source"
+msgstr "Видалити джерело користувачів"
+
+#: src/baserow/core/user_sources/actions.py:151
+#, python-format
+msgid "User source (%(user_source_id)s) deleted"
+msgstr "Джерело користувачів (%(user_source_id)s) видалено"
+
+#: src/baserow/core/user_sources/actions.py:203
+msgid "Move user source"
+msgstr "Перемістити джерело користувачів"
+
+#: src/baserow/core/user_sources/actions.py:204
+#, python-format
+msgid "User source (%(user_source_id)s) moved"
+msgstr "Джерело користувачів (%(user_source_id)s) переміщено"
+
+#: src/baserow/core/user_templates/actions.py:30
+msgid "Create template"
+msgstr "Створити шаблон"
+
+#: src/baserow/core/user_templates/actions.py:32
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) created from applications "
+"%(application_ids)s"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) створено із застосунків "
+"%(application_ids)s"
+
+#: src/baserow/core/user_templates/actions.py:138
+msgid "Update template"
+msgstr "Оновити шаблон"
+
+#: src/baserow/core/user_templates/actions.py:139
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) updated"
+msgstr "Шаблон \"%(template_name)s\" (%(template_id)s) оновлено"
+
+#: src/baserow/core/user_templates/actions.py:286
+msgid "Delete template"
+msgstr "Видалити шаблон"
+
+#: src/baserow/core/user_templates/actions.py:287
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) deleted"
+msgstr "Шаблон \"%(template_name)s\" (%(template_id)s) видалено"
+
+#: src/baserow/core/user_templates/actions.py:332
+msgid "Change template visibility"
+msgstr "Змінити видимість шаблону"
+
+#: src/baserow/core/user_templates/actions.py:334
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) made public with revision "
+"%(revision_id)s, with the consent of the author to list it and their name"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) зроблено публічним із "
+"ревізією %(revision_id)s, за згодою автора на розміщення шаблону та свого "
+"імені в каталозі"
+
+#: src/baserow/core/user_templates/actions.py:403
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) made private"
+msgstr "Шаблон \"%(template_name)s\" (%(template_id)s) зроблено приватним"
+
+#: src/baserow/core/user_templates/actions.py:410
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) sent to review with "
+"revision %(revision_id)s, with the consent of the author to list it and "
+"their name"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) надіслано на розгляд із "
+"ревізією %(revision_id)s, за згодою автора на розміщення шаблону та свого "
+"імені в каталозі"
+
+#: src/baserow/core/user_templates/actions.py:426
+msgid "Admin approved template"
+msgstr "Адміністратор схвалив шаблон"
+
+#: src/baserow/core/user_templates/actions.py:428
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) approved and listed with "
+"revision %(revision_id)s"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) схвалено й додано до каталогу "
+"з ревізією %(revision_id)s"
+
+#: src/baserow/core/user_templates/actions.py:503
+msgid "Admin rejected template"
+msgstr "Адміністратор відхилив шаблон"
+
+#: src/baserow/core/user_templates/actions.py:505
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) rejected with revision "
+"%(revision_id)s: \"%(reason)s\""
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) відхилено з ревізією "
+"%(revision_id)s: \"%(reason)s\""
+
+#: src/baserow/core/user_templates/actions.py:511
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) rejected with revision "
+"%(revision_id)s and taken out of the listing: \"%(reason)s\""
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) відхилено з ревізією "
+"%(revision_id)s і прибрано з каталогу: \"%(reason)s\""
+
+#: src/baserow/core/user_templates/actions.py:587
+msgid "Admin blocked template"
+msgstr "Адміністратор заблокував шаблон"
+
+#: src/baserow/core/user_templates/actions.py:588
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) blocked: \"%(reason)s\""
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) заблоковано: \"%(reason)s\""
+
+#: src/baserow/core/user_templates/actions.py:635
+msgid "Admin unblocked template"
+msgstr "Адміністратор розблокував шаблон"
+
+#: src/baserow/core/user_templates/actions.py:636
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) unblocked"
+msgstr "Шаблон \"%(template_name)s\" (%(template_id)s) розблоковано"
+
+#: src/baserow/core/user_templates/actions.py:641
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) unblocked, now private"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) розблоковано, тепер він "
+"приватний"
+
+#: src/baserow/core/user_templates/actions.py:646
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, now rejected"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) розблоковано, тепер він "
+"відхилений"
+
+#: src/baserow/core/user_templates/actions.py:651
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, now in review"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) розблоковано, тепер він на "
+"розгляді"
+
+#: src/baserow/core/user_templates/actions.py:657
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) unblocked, now listed"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) розблоковано, тепер він у "
+"каталозі"
+
+#: src/baserow/core/user_templates/actions.py:664
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, listed, its edit "
+"now rejected"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) розблоковано, він у каталозі, "
+"його зміну тепер відхилено"
+
+#: src/baserow/core/user_templates/actions.py:670
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, listed, its edit "
+"now in review"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) розблоковано, він у каталозі, "
+"його зміна тепер на розгляді"
+
+#: src/baserow/core/user_templates/actions.py:677
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked and listed with "
+"revision %(listed_revision_id)s"
+msgstr ""
+"Шаблон \"%(template_name)s\" (%(template_id)s) розблоковано й додано до "
+"каталогу з ревізією %(listed_revision_id)s"
+
+#: src/baserow/core/user_templates/actions.py:743
+msgid "Change template private link"
+msgstr "Змінити приватне посилання шаблону"
+
+#: src/baserow/core/user_templates/actions.py:744
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) private link created"
+msgstr ""
+"Приватне посилання шаблону \"%(template_name)s\" (%(template_id)s) створено"
+
+#: src/baserow/core/user_templates/actions.py:787
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) private link turned off"
+msgstr ""
+"Приватне посилання шаблону \"%(template_name)s\" (%(template_id)s) вимкнено"
+
+#: src/baserow/core/user_templates/actions.py:799
+msgid "Regenerate template private link"
+msgstr "Згенерувати приватне посилання шаблону повторно"
+
+#: src/baserow/core/user_templates/actions.py:800
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) private link regenerated"
+msgstr ""
+"Приватне посилання шаблону \"%(template_name)s\" (%(template_id)s) "
+"згенеровано повторно"

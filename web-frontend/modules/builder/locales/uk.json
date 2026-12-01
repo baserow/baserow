@@ -1,4 +1,16 @@
 {
+    "previewSecurityNotice": {
+        "untrustedSummary": "Імпортований код і вбудований вміст заблоковано в цьому попередньому перегляді.",
+        "untrustedDetails": "Скористайтеся кнопкою «Перевірити й довірити» в заголовку застосунку або в загальних налаштуваннях, щоб переглянути звіт про імпорт і ввімкнути цей вміст.",
+        "summary": "JavaScript обмежено в цьому попередньому перегляді.",
+        "expand": "Показати деталі",
+        "collapse": "Приховати деталі",
+        "details": "Цей попередній перегляд використовує той самий домен, що й редактор Baserow, тому користувацький JavaScript, HTML у head і скрипти в HTML-елементах вимкнено, а вбудовані IFrame не можуть використовувати файли cookie чи сховище. Щоб побачити їх у роботі, опублікуйте застосунок і відкрийте його там. Адміністратор також може надати попереднім переглядам окремий домен за допомогою BASEROW_BUILDER_PREVIEW_URL або встановити для BASEROW_BUILDER_DANGEROUS_RELAX_PREVIEW_SECURITY значення true.",
+        "learnMore": "Читати документацію"
+    },
+    "builderUntrustedContent": {
+        "warning": "Користувацький код і вбудований вміст заблоковано. Перегляньте звіт про імпорт, перш ніж довіряти вмісту."
+    },
     "common": {
         "dateFormatTitle": "Формат дати",
         "dateFormatEU": "Європейський",
@@ -158,6 +170,7 @@
         "errorDataSourceMissing": "Джерело даних не вибрано",
         "errorSchemaPropertyMissing": "Властивість схеми не вибрано",
         "errorWorkflowActionInError": "Принаймні одна дія налаштована неправильно",
+        "errorInvalidVisibilityCondition": "Умова видимості недійсна",
         "errorCollectionFieldInError": "Принаймні одне поле налаштовано неправильно",
         "errorNavigateToPageMissing": "Відсутня властивість \"Перейти до\"",
         "errorPageParameterInError": "Принаймні один параметр сторінки налаштовано неправильно",
@@ -206,7 +219,8 @@
         "visibility": "Видимість",
         "events": "Події",
         "eventsTabDeactivatedNoEvents": "Цей елемент не підтримує жодних подій",
-        "eventsTabInError": "Одна або кілька дій налаштовані неправильно."
+        "eventsTabInError": "Одна або кілька дій налаштовані неправильно.",
+        "visibilityTabInError": "Умова видимості містить недійсну формулу."
     },
     "emptySidePanelState": {
         "message": "Клацніть на один з елементів, щоб побачити більше деталей"
@@ -339,6 +353,7 @@
         "uploadFileButton": "Завантажити файл"
     },
     "iframeElementForm": {
+        "untrustedContent": "Вбудований вміст заблоковано. Скористайтеся кнопкою «Перевірити й довірити» в заголовку застосунку або в загальних налаштуваннях, щоб перевірити й увімкнути його.",
         "missingValue": "Відсутнє джерело IFrame...",
         "emptyValue": "Порожнє джерело IFrame...",
         "sourceTypeLabel": "Тип джерела",
@@ -350,6 +365,8 @@
         "heightLabel": "Висота (px)",
         "heightPlaceholder": "Висота в пікселях",
         "editorPreviewPlaceholder": "Цей iframe не відображається в редакторі.\nСкористайтеся попереднім переглядом, щоб перевірити, як він виглядає у вашому застосунку.",
+        "editorEmbedHint": "Деякі вбудовані елементи повністю відображаються лише в попередньому перегляді.",
+        "editorEmbedHintPublished": "Деякі вбудовані елементи повністю відображаються лише у вашому опублікованому застосунку.",
         "allowSameOriginLabel": "Дозволити iframe доступ до даних власного сайту",
         "allowSameOriginHelp": "Вмикайте цю опцію лише для надійної зовнішньої URL-адреси. Вона дозволяє iframe використовувати файли cookie, сховище та інші функції того самого джерела в попередньому перегляді та опублікованих застосунках.",
         "warningTitle": "Використовуйте лише надійний вміст",
@@ -409,7 +426,8 @@
         "domainNameLabel": "Ім'я домену"
     },
     "subDomainForm": {
-        "domainNameLabel": "Ім'я домену"
+        "domainNameLabel": "Ім'я домену",
+        "noDotError": "Піддомен не може містити крапку"
     },
     "subDomainDetails": {
         "text": "Налаштування DNS домену вже налаштовані та перевірені. Все працює без додаткових змін."
@@ -530,6 +548,8 @@
         "loginToastMessage": "Ви успішно увійшли в систему.",
         "authorizedToastTitle": "Потрібна автентифікація",
         "authorizedToastMessage": "Ви повинні увійти в систему, щоб отримати доступ до цієї сторінки. Будь ласка, увійдіть, щоб продовжити.",
+        "siteUpdatedToastTitle": "Сайт оновлено",
+        "siteUpdatedToastMessage": "Цей сайт було оновлено, поки ви ним користувалися, тому сторінку перезавантажено. Спробуйте ще раз.",
         "previewSessionExpiredTitle": "Термін дії сеансу попереднього перегляду завершився",
         "previewSessionExpiredDescription": "Закрийте цю вкладку та знову відкрийте попередній перегляд у Application Builder.",
         "loginErrorToastTitle": "Помилка автентифікації"
@@ -549,6 +569,18 @@
         "errorUniqueName": "Назва джерела даних має бути унікальною.",
         "searchActionPlaceholder": "Пошук дій",
         "noActionsFound": "Не знайдено жодної дії"
+    },
+    "dataSourceTestForm": {
+        "buttonLabelTest": "Тестувати джерело даних",
+        "buttonLabelTestAgain": "Протестувати джерело даних ще раз",
+        "testDescription": "Протестуйте це джерело даних, щоб побачити дані, які воно повертає. Після цього його поля можна використовувати у ваших елементах.",
+        "sampleDataModalTitle": "Дані для {dataSourceName}",
+        "sampleDataModalSubTitle": "JSON-дані",
+        "unexpectedError": "Не вдалося протестувати джерело даних.",
+        "lastResponse": "Остання відповідь",
+        "succeeded": "Успішно",
+        "failed": "Неуспішно",
+        "openInFull": "Відкрити повністю"
     },
     "dataSourceContext": {
         "addDataSource": "Додати нове джерело даних",
@@ -745,6 +777,7 @@
     },
     "eventTypes": {
         "clickLabel": "При натисканні",
+        "changeLabel": "При зміні",
         "submitLabel": "При відправленні",
         "afterLoginLabel": "Після входу"
     },
@@ -755,8 +788,10 @@
         "label": "Колір шрифту"
     },
     "choiceElementForm": {
+        "extraSettings": "Додаткові налаштування",
         "multiple": "Дозволити кілька значень",
         "display": "Відображення",
+        "enableSearch": "Увімкнути пошук",
         "dropdown": "Випадаючий список",
         "checkbox": "Прапорець",
         "radio": "Перемикач"
@@ -765,6 +800,7 @@
         "empty": "Немає доступних опцій"
     },
     "tableElementForm": {
+        "styleColumn": "Стилізація",
         "dataSource": "Джерело даних",
         "fields": "Поля",
         "fieldValueLabel": "Значення",
@@ -840,6 +876,7 @@
     },
     "currentRecordDataProviderType": {
         "index": "Індекс",
+        "chipSourceName": "Поточний запис",
         "firstPartName": "Джерело даних: {name}",
         "schemaProperty": "{prefixName}: {schemaProperty}"
     },
@@ -1140,7 +1177,8 @@
         "tabletMustBeGreaterThanMobile": "Точка зупинки для планшета має бути більшою за мобільну точку зупинки."
     },
     "getExpressionComponent": {
-        "errorTooltip": "Недійсне посилання"
+        "errorTooltip": "Недійсне посилання",
+        "remove": "Видалити ці дані"
     },
     "trashType": {
         "builder_page": "cторінка",

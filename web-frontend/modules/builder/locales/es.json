@@ -154,7 +154,7 @@
         "checkbox": "Casilla de verificación",
         "checkboxDescription": "Elemento casilla de verificación",
         "iframe": "iFrame",
-        "iframeDescription": "Marco en línea",
+        "iframeDescription": "Marco interno (IFrame)",
         "authForm": "Formulario de inicio de sesión",
         "authFormDescription": "Un formulario de acceso de usuario",
         "repeat": "Repetir",
@@ -233,7 +233,7 @@
         "name": "Duplicar página"
     },
     "defaultStyleForm": {
-        "widthLabel": "Anchura",
+        "widthLabel": "Ancho",
         "boxTop": "Arriba",
         "backgroundLabel": "Fondo",
         "backgroundColor": "Color de fondo",
@@ -311,9 +311,9 @@
         "passwordTypeWarning": "Las contraseñas son datos sensibles. Tenga cuidado con la forma en que maneja y almacena las contraseñas en su aplicación."
     },
     "widthSelector": {
-        "widthFull": "Anchura completa",
+        "widthFull": "Ancho total",
         "widthAuto": "Auto",
-        "width": "Anchura"
+        "width": "Ancho"
     },
     "domainCard": {
         "detailLabel": "Mostrar detalles",
@@ -350,7 +350,7 @@
         "medium": "Medio",
         "normal": "Normal",
         "fullBleed": "Sangrado total",
-        "fullWidth": "Anchura total"
+        "fullWidth": "Ancho total"
     },
     "userSourceSettings": {
         "titleOverview": "Fuentes del usuario",
@@ -652,15 +652,16 @@
         "urlHelp": "Nota: asegúrate de que controlas o confías en la URL introducida.",
         "embedLabel": "Incrustar",
         "embedPlaceholder": "Contenido HTML en bruto para incrustar",
-        "heightLabel": "Altura (en px)",
+        "heightLabel": "Altura (px)",
         "heightPlaceholder": "Altura en píxeles",
         "missingValue": "Falta la fuente iFrame...",
         "emptyValue": "Fuente iFrame vacía...",
         "warningMessage": "El contenido del iFrame está en un entorno restringido en el editor, donde el HTML incrustado puede ejecutar scripts de forma aislada. En las previsualizaciones y aplicaciones publicadas, el HTML incrustado puede ejecutarse sin restricciones, mientras que las URLs externas pueden ejecutar scripts, enviar formularios y abrir ventanas emergentes.",
         "allowSameOriginHelp": "Solo habilita esto para una URL externa de confianza. Permite que el iFrame use cookies, almacenamiento y otras características del mismo origen en previsualizaciones y aplicaciones publicadas.",
-        "editorPreviewPlaceholder": "Este iframe no se muestra en el editor. \nUsa Vista previa para comprobar cómo aparece en tu aplicación.",
-        "allowSameOriginLabel": "Permite que el iframe acceda a los datos de su propio sitio",
-        "warningTitle": "Usa solo contenido de confianza"
+        "editorPreviewPlaceholder": "Este iFrame no se muestra en el editor. \nUsa Vista previa para comprobar cómo aparece en tu aplicación.",
+        "allowSameOriginLabel": "Permite que el iFrame acceda a los datos de su propio sitio",
+        "warningTitle": "Usa solo contenido de confianza",
+        "untrustedContent": "El contenido incrustado está bloqueado. Usa «Revisar y confiar» en el encabezado de la aplicación o en la «Configuración General» para revisarlo y habilitarlo."
     },
     "linkNavigationSelection": {
         "navigateTo": "Navegar a",
@@ -839,7 +840,7 @@
         "hoverState": "Estado de la imagen flotante",
         "textAlignment": "Alineación del texto",
         "alignment": "Alineación",
-        "width": "Anchura",
+        "width": "Ancho",
         "padding": "Margen interno",
         "textColor": "Color del texto",
         "size": "Tamaño de letra",
@@ -864,16 +865,16 @@
     },
     "imageThemeConfigBlock": {
         "alignment": "Alineación",
-        "maxWidthLabel": "Anchura máxima",
+        "maxWidthLabel": "Ancho máximo",
         "maxHeightLabel": "Altura máxima",
         "maxHeightPlaceholder": "Introduce una altura máxima",
-        "maxWidthPlaceholder": "Introduce una anchura máxima",
+        "maxWidthPlaceholder": "Introduce un ancho máximo",
         "imageConstraintsLabel": "Restricciones",
-        "imageConstraintFullWidth": "Extender a la anchura máxima",
+        "imageConstraintFullWidth": "Extender al ancho máximo",
         "imageConstraintCover": "Portada",
         "imageConstraintContain": "Contener",
-        "imageConstraintContainDisabled": "No disponible con altura máxima.",
-        "imageConstraintCoverDisabled": "No disponible con altura máxima vacía.",
+        "imageConstraintContainDisabled": "No disponible con una altura máxima.",
+        "imageConstraintCoverDisabled": "No disponible con la altura máxima vacía.",
         "imageBorderRadiusLabel": "Radio de borde",
         "imageBorderRadiusPlaceholder": "Introduce el radio de borde de la imagen."
     },
@@ -1258,5 +1259,8 @@
     },
     "lastViewedItemType": {
         "builderPage": "Página"
+    },
+    "builderUntrustedContent": {
+        "warning": "El código personalizado y el contenido incrustado están bloqueados. Revisa el informe de importación antes de marcar el contenido como confiable."
     }
 }

@@ -68,7 +68,10 @@
         "selectWorkflowDisabledRecipients": "Selezionare i destinatari",
         "noWorkflowDisabledRecipients": "Nessun destinatario selezionato.",
         "cantUpdateWorkflowTitle": "Impossibile aggiornare il flusso di lavoro",
-        "cantUpdateWorkflowDescription": "Spiacenti, non è stato possibile aggiornare il flusso di lavoro."
+        "cantUpdateWorkflowDescription": "Spiacenti, non è stato possibile aggiornare il flusso di lavoro.",
+        "descriptionLabel": "Descrizione",
+        "descriptionPlaceholder": "A cosa serve questo flusso di lavoro?",
+        "descriptionHelp": "Visibile a chiunque possa aprire questo flusso di lavoro. Puoi usare Markdown."
     },
     "workflowDisabledNotification": {
         "body": "Il flusso di lavoro {name} è stato disabilitato."
@@ -89,15 +92,20 @@
         "switchLabelDisabled": "Disattivo",
         "switchLabelPaused": "In pausa",
         "switchLabelLive": "Attiva",
-        "lastPublished": "Ultimo aggiornamento"
+        "lastPublished": "Ultimo aggiornamento",
+        "untrustedContentWarning": "I nodi con codice personalizzato sono bloccati. Controlla il rapporto di importazione prima di autorizzare il contenuto di questo flusso di lavoro.",
+        "descriptionBtn": "Descrizione"
     },
     "dataProviderType": {
         "currentIteration": "Iterazione attuale",
         "item": "Elemento",
-        "previousNode": "Nodo precedente"
+        "previousNode": "Nodo precedente",
+        "currentNode": "Questo nodo",
+        "requiresTesting": "Test richiesto"
     },
     "nodeSidePanel": {
-        "labelTitle": "Etichetta"
+        "labelTitle": "Etichetta",
+        "notePlaceholder": "A cosa serve questo passaggio?"
     },
     "historySidePanel": {
         "title": "Cronologia",
@@ -126,7 +134,13 @@
         "runNumber": "Eseguire {n}",
         "runCount": "{n} esecuzioni",
         "testRun": "Test",
-        "showResult": "Mostra risultati"
+        "showResult": "Mostra risultati",
+        "statusRetriedBadge": "Riprovato",
+        "statusWaitingBadge": "In attesa",
+        "statusRunningBadge": "In esecuzione",
+        "statusCancelledBadge": "Annullato",
+        "waitingUntil": "In attesa fino alle {time}",
+        "retryNumber": "Nuovo tentativo {n}"
     },
     "nodeType": {
         "triggerDeletionError": "I trigger non possono essere eliminati, ma solo sostituiti.",
@@ -160,7 +174,11 @@
         "periodicTriggerLabel": "Trigger periodico",
         "aiAgent": "prompt dell'IA",
         "slackWriteMessageName": "Invia un messaggio su Slack",
-        "slackWriteMessageLabel": "Invia un messaggio a #{channel}"
+        "slackWriteMessageLabel": "Invia un messaggio a #{channel}",
+        "iteratorAliases": "ciclo, ciclo for, per ogni, ripeti, itera, loop, for each",
+        "gotoAliases": "ciclo while, ripeti fino a, ciclo, riprova, salta, torna indietro",
+        "waitNodeLabel": "Attendi",
+        "waitAliases": "attesa, ritardo, pausa, timer, sleep"
     },
     "workflowNode": {
         "actionDelete": "Cancella",
@@ -222,5 +240,29 @@
     },
     "lastViewedItemType": {
         "automationWorkflow": "Flusso di lavoro"
+    },
+    "nodeErrorHandlingForm": {
+        "title": "Gestione degli errori",
+        "onFailureLabel": "In caso di errore",
+        "stop": "Interrompi",
+        "retry": "Riprova",
+        "conditionLabel": "Condizione",
+        "conditionHelp": "La condizione viene verificata sul risultato del nodo dopo ogni tentativo. Se è vera, il tentativo viene considerato fallito e il nodo viene eseguito di nuovo, ad esempio quando una richiesta HTTP restituisce un determinato codice di stato.",
+        "conditionPlaceholder": "get('current_node.status_code') = 429",
+        "retriesLabel": "Numero di tentativi successivi"
+    },
+    "nodeRecipe": {
+        "groupLabel": "Sequenze predefinite",
+        "forLoopName": "Ciclo for",
+        "forLoopDescription": "Aggiunge un iteratore che esegue i nodi figli 5 volte. Modifica l'intervallo per cambiare il numero di ripetizioni.",
+        "forLoopAliases": "ciclo, per ogni, ripeti, itera, loop, for each",
+        "forLoopIteratorLabel": "Ripeti 5 volte",
+        "whileLoopName": "Ciclo while",
+        "whileLoopDescription": "Aggiunge un nodo «Elenca più righe» e un nodo «Vai a» che torna al primo finché trova righe. Inserisci tra i due nodi dei passaggi che modifichino quelle righe, altrimenti il ciclo continuerà all'infinito.",
+        "whileLoopAliases": "ciclo, ripeti finché, fino a, riprova, loop",
+        "whileLoopListRowsLabel": "Trova le righe da elaborare",
+        "whileLoopGotoLabel": "Ripeti finché ci sono righe da elaborare",
+        "nodesLeftTitle": "Sequenza aggiunta solo in parte",
+        "nodesLeftMessage": "Impossibile completare la sequenza «{recipe}» e rimuovere i nodi già aggiunti. Usa Annulla per rimuoverli oppure eliminali dal flusso di lavoro."
     }
 }

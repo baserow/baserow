@@ -12,7 +12,7 @@
             "json": "Esporta in JSON",
             "xml": "Esporta in XML",
             "file": "Esporta file",
-            "excel": "Esporta to Excel"
+            "excel": "Esporta in Excel"
         },
         "deactivated": "Disponibile nella versione premium"
     },
@@ -194,7 +194,7 @@
     "premiumTopSidebar": {
         "premiumDescription": "Il tuo account ha pieno accesso alle funzionalità premium",
         "impersonateDescription": "Questo account è impersonato. Aggiorna la pagina per ritornare ad usare il tuo account.",
-        "impersonateStop": "Stop",
+        "impersonateStop": "Interrompi",
         "premium": "Premium"
     },
     "premiumFeatures": {

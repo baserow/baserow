@@ -1,4 +1,63 @@
 {
+    "rowCommentTrigger": {
+        "name": "Zeilenkommentar wird gepostet",
+        "description": "Wenn eine Person einen Kommentar zu einer Zeile in der ausgewählten Tabelle postet. Von Agenten gepostete Kommentare werden ignoriert.",
+        "inTable": "Zeilenkommentar wird in {tableName} gepostet",
+        "onlyWhenMentioned": "Nur auslösen, wenn {name} erwähnt wird",
+        "commentAccessRequired": "Die Integration benötigt die Berechtigung, Zeilenkommentare in dieser Tabelle zu lesen.",
+        "upgradeDescription": "Starten Sie eine Automatisierung oder einen Agenten, wenn jemand einen Zeilenkommentar postet. Wählen Sie eine Tabelle und verlangen Sie optional eine Erwähnung des verbundenen Benutzers oder der Agenten-Identität.",
+        "noMentionTarget": "Nur bei Erwähnung auslösen",
+        "message": "{author} hat Zeile {row} in Tabelle {table} kommentiert: {text}"
+    },
+    "rowCommentTools": {
+        "listRowComments": "Zeilenkommentare lesen",
+        "listRowCommentsDescription": "Die Kommentare einer Zeile lesen",
+        "listRowCommentsRequestedTable": "Kommentare in {table} lesen",
+        "listRowCommentsRunning": "Kommentare werden gelesen",
+        "listRowCommentsDone": "Kommentare gelesen",
+        "listRowCommentsDoneTable": "Kommentare in {table} gelesen",
+        "listRowCommentsDoneCount": "{count} Kommentar gelesen | {count} Kommentare gelesen",
+        "listRowCommentsDoneCountTable": "{count} Kommentar in {table} gelesen | {count} Kommentare in {table} gelesen",
+        "searchRowComments": "Zeilenkommentare durchsuchen",
+        "searchRowCommentsDescription": "Kommentare in einer Datenbank nach Erwähnung, Autor und Datum finden",
+        "searchRowCommentsRunning": "Kommentare werden durchsucht",
+        "searchRowCommentsDone": "Kommentare durchsucht",
+        "searchRowCommentsDoneCount": "{count} Kommentar gefunden | {count} Kommentare gefunden",
+        "createRowComments": "Zeilenkommentare posten",
+        "createRowCommentsDescription": "Kommentare zu Zeilen hinzufügen",
+        "createRowCommentsRequestedCount": "{count} Kommentar posten | {count} Kommentare posten",
+        "createRowCommentsRequestedCountTable": "{count} Kommentar in {table} posten | {count} Kommentare in {table} posten",
+        "createRowCommentsRunning": "Kommentare werden gepostet",
+        "createRowCommentsRunningCount": "{count} Kommentar wird gepostet | {count} Kommentare werden gepostet",
+        "createRowCommentsDoneCount": "{count} Kommentar gepostet | {count} Kommentare gepostet",
+        "createRowCommentsDoneCountTable": "{count} Kommentar in {table} gepostet | {count} Kommentare in {table} gepostet"
+    },
+    "agentPermissions": {
+        "section": "Berechtigungen",
+        "sectionDescription": "Legen Sie fest, wer chatten, Tool-Aufrufe genehmigen und Unterhaltungen fortsetzen darf.",
+        "chat": "Wer chatten darf",
+        "approve": "Wer Tool-Aufrufe genehmigen darf",
+        "continue": "Wer ausgelöste Unterhaltungen fortsetzen darf",
+        "managePeople": "Personen und Teams verwalten ({count})",
+        "loadError": "Die Agenten-Berechtigungen konnten nicht geladen werden.",
+        "EDITOR": "Bearbeiter und höher",
+        "CUSTOM": "Bestimmte Benutzer oder Teams",
+        "NOBODY": "Niemand",
+        "EVERYONE": "Alle im Arbeitsbereich",
+        "default": "Standard",
+        "loading": "Wird geladen…",
+        "chooseSubjects": "Wählen Sie mindestens eine Person oder ein Team für „{setting}“.",
+        "noApproverTitle": "Niemand könnte genehmigen",
+        "noApproverDescription": "Keine dieser Personen und keines dieser Teammitglieder hat Bearbeiter-Zugriff oder höher auf diesen Agenten. Behalten Sie mindestens eine Person mit diesem Zugriff bei.",
+        "unlicensedNote": "Ohne Advanced oder Enterprise kann jedes Mitglied chatten und Tool-Aufrufe genehmigen, und niemand kann von Auslösern gestartete Unterhaltungen fortsetzen."
+    },
+    "agentPermissionSubjects": {
+        "accessNote": "Änderungen gelten sofort. Personen und Teammitglieder benötigen Bearbeiter-Zugriff oder höher auf diesen Agenten.",
+        "canEdit": "Ausgewählte Personen und Teams",
+        "noSelectedSubjects": "Wählen Sie mindestens eine Person oder ein Team.",
+        "addPeopleOrTeams": "Personen oder Teams hinzufügen",
+        "searchPlaceholder": "Personen oder Teams suchen"
+    },
     "clientHandler": {
         "cannotDisableAllAuthProvidersTitle": "Zuletzt aktivierter Anbieter",
         "cannotDisableAllAuthProvidersDescription": "Es ist nicht möglich, den zuletzt aktivierten Anbieter zu deaktivieren oder zu löschen."
@@ -46,20 +105,40 @@
         "roleHelpText": "Benutzerspezifische Rollen haben immer Vorrang vor Teamrollen."
     },
     "editTeamContext": {
+        "manageMembers": "Mitglieder verwalten",
         "edit": "Team bearbeiten",
         "remove": "Team löschen"
     },
     "teamsTable": {
         "title": "{teamCount} Teams in {workspaceName}",
         "createNew": "Team erstellen",
+        "emptyTitle": "Noch keine Teams",
+        "emptyDescription": "Fassen Sie Personen und Identitäten in Teams zusammen, um ihren Zugriff gemeinsam zu verwalten. Erstellen Sie ein Team für eine Abteilung oder ein Projekt und weisen Sie ihm dann eine Rolle zu.",
         "nameColumn": "Name",
         "createdColumn": "Erstellt am",
         "subjectsColumn": "Mitglieder",
         "roleColumn": "Standard-Rolle",
-        "roleHelpText": "Kann durch Rollen für Datenbanken und Tabellen überschrieben werden."
+        "roleHelpText": "Kann durch Rollen für Datenbanken und Tabellen überschrieben werden.",
+        "search": "Teams suchen"
+    },
+    "teamMembersSummary": {
+        "title": "Mitglieder",
+        "empty": "In diesem Team ist noch niemand",
+        "twoNames": "{first} und {second}",
+        "moreNames": "{first}, {second} und {count} weitere",
+        "manage": "Mitglieder verwalten",
+        "add": "Mitglieder hinzufügen"
     },
     "subjectSampleField": {
-        "titleAttr": "{subjectCount} Mitglieder in diesem Team."
+        "titleAttr": "{subjectCount} Mitglieder in diesem Team.",
+        "manageMembers": "Mitglieder verwalten"
+    },
+    "enterpriseIdentities": {
+        "teams": "Teams",
+        "noTeams": "Keine Teams",
+        "teamsLoadError": "Die Teams konnten nicht geladen werden.",
+        "teamsLoadErrorDescription": "Überprüfen Sie die Verbindung und versuchen Sie es erneut.",
+        "retry": "Erneut versuchen"
     },
     "enterpriseAgents": {
         "teams": "Teams",
@@ -165,20 +244,24 @@
     },
     "applicationUserLimitNotification": {
         "titleWarning": "{workspaceName} hat {usage} der {limit} verfügbaren Anwendungsbenutzer verwendet.",
-        "titleReached": "{workspaceName} hat das Limit von {limit} Anwendungsbenutzern erreicht. Bitte führen Sie ein Upgrade durch.",
+        "titleReached": "{workspaceName} hat das Limit von {limit} Anwendungsbenutzern erreicht. Sobald es überschritten wird, kann sich niemand mehr bei den veröffentlichten Anwendungen anmelden, bis Sie ein Upgrade durchführen.",
+        "titleWarningInstance": "Diese Instanz hat {usage} der {limit} verfügbaren Anwendungsbenutzer verwendet. Das Limit gilt für alle Arbeitsbereiche gemeinsam, einschließlich {workspaceName}.",
+        "titleReachedInstance": "Diese Instanz hat das Limit von {limit} Anwendungsbenutzern erreicht. Sobald es überschritten wird, kann sich niemand mehr bei den veröffentlichten Anwendungen irgendeines Arbeitsbereichs anmelden, einschließlich {workspaceName}, bis ein Upgrade der Lizenz durchgeführt wird.",
         "titleReachedEnforced": "{workspaceName} hat das Limit von {limit} Anwendungsbenutzern erreicht. Sobald es überschritten wird, kann sich niemand mehr bei den veröffentlichten Anwendungen anmelden, bis Sie ein Upgrade durchführen."
     },
     "auditLog": {
         "adminTitle": "Audit-Protokoll",
         "workspaceTitle": "Audit-Protokoll - {workspaceName}",
         "filterUserTitle": "Benutzer",
+        "filterActorTitle": "Akteur",
         "filterWorkspaceTitle": "Arbeitsbereich",
         "filterActionTypeTitle": "Ereignistyp",
         "filterFromTimestampTitle": "Ab Datum",
         "filterFromTimestamp": "Von Datum",
         "filterToTimestampTitle": "Bis Datum",
         "filterToTimestamp": "Bis Datum",
-        "user": "Benutzer",
+        "user": "Akteur",
+        "actorType": "Akteurtyp",
         "workspace": "Arbeitsbereich",
         "actionType": "Ereignistyp",
         "description": "Beschreibung",
@@ -188,8 +271,12 @@
         "exportModalTitle": "Als CSV exportieren",
         "clearFilters": "Leeren",
         "allUsers": "Alle Benutzer",
+        "allActors": "Alle Akteure",
+        "usersSection": "Benutzer",
+        "identitiesSection": "Identitäten",
         "allWorkspaces": "Alle Arbeitsbereiche",
-        "allActionTypes": "Alle Ereignistypen"
+        "allActionTypes": "Alle Ereignistypen",
+        "actorDisplay": "{name} ({id})"
     },
     "auditLogExportModal": {
         "title": "Als CSV exportieren",
@@ -268,6 +355,7 @@
         "errorUnverifiedEmail": "der Identitätsanbieter hat Ihre E-Mail-Adresse nicht verifiziert. Bitte verifizieren Sie Ihre E-Mail-Adresse beim Anbieter und versuchen Sie es erneut.",
         "errorWorkspaceInvitationEmailMismatch": "Ihre E-Mail-Adresse stimmt nicht mit der Einladung überein.",
         "errorSignupDisabled": "Die Registrierung wurde vom Administrator deaktiviert.",
+        "errorInvitationLinkInvalid": "Der Einladungslink ist nicht mehr gültig.",
         "errorApplicationUserLimitReached": "Die Anmeldung ist vorübergehend nicht verfügbar. Bitte kontaktieren Sie den Betreiber der Website oder versuchen Sie es später erneut."
     },
     "roles": {
@@ -298,6 +386,105 @@
         "noRoleLowPriority": {
             "name": "Keine Rolle",
             "description": "Erhält die Standard-Arbeitsbereichsrolle aus den Teams."
+        }
+    },
+    "inviteModal": {
+        "memberRoute": "Mitglieder einladen"
+    },
+    "teamInvitationTarget": {
+        "title": "Mitglieder von {name} verwalten",
+        "subtitle": "Team in {workspace}",
+        "subtitleWithRole": "Team in {workspace} • {role}",
+        "navigationLabel": "Team",
+        "linkRoleHelpText": "Personen, die neu im Arbeitsbereich sind, erhalten die Rolle des Teams, die Sie in den Einstellungen des Teams ändern können. Bestehende Mitglieder behalten ihre eigene Rolle im Arbeitsbereich.",
+        "linkAdminWarning": "Jeder mit diesem Link tritt {name} bei und erhält damit Administratorzugriff auf den gesamten Arbeitsbereich, einschließlich seiner Mitglieder und Einladungslinks. Teilen Sie ihn nur mit Personen, denen Sie vertrauen.",
+        "linkDeleteWarning": "Sind Sie sicher, dass Sie diesen Einladungslink zu {name} löschen möchten? Nach dem Löschen ist es nicht mehr möglich, dem Team über diesen Link beizutreten. Alle, mit denen Sie den Link geteilt haben, können ihn nicht mehr verwenden. Personen, die bereits darüber beigetreten sind, bleiben im Team.",
+        "targetName": "Team: {name}"
+    },
+    "teamMembersRoute": {
+        "name": "Teammitglieder",
+        "placeholder": "Mitglieder zum Hinzufügen suchen",
+        "placeholderWithEmail": "Mitglieder zum Hinzufügen suchen oder eine E-Mail-Adresse eingeben",
+        "noResults": "Keine Mitglieder entsprechen Ihrer Suche.",
+        "noResultsWithEmail": "Keine passenden Mitglieder. Geben Sie eine vollständige E-Mail-Adresse ein, um jemand Neues einzuladen.",
+        "emailRequiresInvitePermission": "Zum Einladen neuer Personen ist die Berechtigung für Einladungen in den Arbeitsbereich erforderlich. Sie können weiterhin bestehende Mitglieder des Arbeitsbereichs hinzufügen.",
+        "inviteEmailDescription": "Tritt dem Arbeitsbereich über dieses Team als {role} bei",
+        "inviteEmailDescriptionNoRole": "Tritt dem Arbeitsbereich über dieses Team bei, ohne Rolle",
+        "alreadyInvited": "Eine Einladung in dieses Team steht bereits aus.\nSie können sie in der Liste unten widerrufen.",
+        "invitePending": "Einladung ausstehend",
+        "invitedSubtitle": "Keine Rolle im Arbeitsbereich - nur dieses Team",
+        "invitationRevokedTitle": "Team-Einladung widerrufen",
+        "invitationRevokedMessage": "{email} wird diesem Team nicht mehr hinzugefügt, ist aber weiterhin in den Arbeitsbereich eingeladen. Widerrufen Sie auch die Einladung in den Arbeitsbereich, um den Beitritt zu verhindern.",
+        "add": "Hinzufügen",
+        "addCount": "{count} hinzufügen",
+        "alreadyInTeam": "Bereits Mitglied dieses Teams",
+        "inTeamHint": "Im Team",
+        "membersTitle": "Mitglieder",
+        "emptyTitle": "Dieses Team hat noch keine Mitglieder.",
+        "emptyDescription": "Mitglieder erhalten die Rolle des Teams für alles, worauf es Zugriff hat."
+    },
+    "scopeInvitationTarget": {
+        "title": "{name} teilen",
+        "application": "Anwendung",
+        "table": "Tabelle",
+        "view": "Ansicht",
+        "linkAdminWarning": "Jeder mit diesem Link wird Administrator von {name}, und Administratoren können darin alles verwalten, einschließlich der Zugriffsrechte und der Einladungslinks. Teilen Sie ihn nur mit Personen, denen Sie vertrauen.",
+        "linkDeleteWarning": "Sind Sie sicher, dass Sie diesen Einladungslink zu {name} löschen möchten? Nach dem Löschen ist es nicht mehr möglich, über diesen Link Zugriff zu erhalten. Alle, mit denen Sie den Link geteilt haben, können ihn nicht mehr verwenden. Personen, die bereits darüber beigetreten sind, behalten ihren Zugriff.",
+        "targetName": "{type}: {name}"
+    },
+    "invitationDataType": {
+        "scopeTarget": "{name} ({type}, {role})",
+        "teamTarget": "{name} (Team)",
+        "scopeTypeApplication": "Anwendung",
+        "scopeTypeTable": "Tabelle",
+        "scopeTypeView": "Ansicht",
+        "scopeTypeOther": "Objekt"
+    },
+    "shareScope": {
+        "pendingNoWorkspaceRole": "Keine Rolle im Arbeitsbereich",
+        "searchPlaceholder": "{subjects} suchen oder eine E-Mail-Adresse eingeben",
+        "searchSubjectsPlaceholder": "{subjects} suchen",
+        "workspaceInvitationRequired": "Zum Einladen neuer Personen ist die Berechtigung für Einladungen in den Arbeitsbereich erforderlich. Sie können weiterhin bestehenden Mitgliedern des Arbeitsbereichs Zugriff gewähren.",
+        "add": "Hinzufügen",
+        "addAs": "{count} als {role} hinzufügen",
+        "inviteEmailDescription": "Erhält die Rolle {role} nur hier ({type}) - keine Rolle im Arbeitsbereich",
+        "alreadyInvited": "Hier ({type}) steht bereits eine Einladung aus.\nSie können deren Rolle in der Liste unten ändern, statt erneut einzuladen.",
+        "alreadyAssigned": "Hat hier ({type}) bereits eine Rolle.\nSie können sie in der Liste unten ändern.",
+        "alreadyAdmin": "Administrator auf Ebene „{level}“: hat hier ({type}) bereits vollen Zugriff.\nUm den Zugriff einzuschränken, senken Sie zuerst die Rolle auf Ebene „{level}“.",
+        "roleHere": "{role} hier",
+        "adminHint": "Administrator",
+        "noResults": "Keine passenden Treffer für {subjects}. Geben Sie eine vollständige E-Mail-Adresse ein, um jemand Neues einzuladen.",
+        "noSubjectResults": "Keine passenden Treffer für {subjects}.",
+        "directAccess": "Direkter Zugriff hier ({type})",
+        "roleHeading": "Rolle",
+        "emptyTitle": "Hier ({type}) wurde noch niemandem eine Rolle zugewiesen.",
+        "emptyDescription": "Alle unten Aufgeführten übernehmen den Zugriff von höheren Ebenen.",
+        "invitePending": "Einladung ausstehend",
+        "invitationRevokedTitle": "Einladung widerrufen",
+        "invitationRevokedMessage": "{email} erhält hier ({type}) keine Rolle mehr, ist aber weiterhin in den Arbeitsbereich eingeladen. Widerrufen Sie auch die Einladung in den Arbeitsbereich, um den Beitritt zu verhindern.",
+        "noWorkspaceRole": "Keine Rolle im Arbeitsbereich - nur hier ({type})",
+        "inheritedAdminHelpText": "Administrator auf Ebene „{level}“: hat hier ({type}) immer vollen Zugriff. Die hier festgelegte Rolle hat keine Wirkung. Um den Zugriff einzuschränken, senken Sie zuerst die Rolle auf Ebene „{level}“.",
+        "scopeAdminHelpText": "Hat hier ({type}) und auf alles darin vollen Zugriff. Rollen, die für darin enthaltene Elemente festgelegt sind, haben keine Wirkung. Um den Zugriff einzuschränken, senken Sie zuerst diese Rolle.",
+        "inheritedAccess": "Haben ebenfalls Zugriff",
+        "inherited": "(übernommen)",
+        "everyoneAt": "Alle in {name}",
+        "roleCount": "{count} {role}",
+        "fromWorkspace": "Aus dem Arbeitsbereich",
+        "fromWorkspaceExplanation": "Alle behalten ihre Rolle im Arbeitsbereich für alles, was sich im Arbeitsbereich befindet, auch hier ({type}).",
+        "manageWorkspaceRoles": "Rollen im Arbeitsbereich verwalten",
+        "identityRoleCount": "{count} Identität mit Rolle {role} | {count} Identitäten mit Rolle {role}",
+        "noInheritedAccess": "Niemand sonst hat hier ({type}) Zugriff.",
+        "everyoneWithRoleOn": "Alle mit einer Rolle für {name}",
+        "fromLevel": "Von Ebene „{level}“",
+        "fromLevelExplanation": "Alle behalten ihre Rolle der Ebene „{level}“ für alles, was sich darin befindet, auch hier ({type}), sofern ihnen dort keine andere Rolle zugewiesen wird.",
+        "manageLevelRoles": "Rollen der Ebene „{level}“ verwalten",
+        "noAccessTitle": "Keinen Zugriff gewähren?",
+        "noAccessDescription": "{name} hat dann hier ({type}) keinen Zugriff mehr, auch nicht auf darin enthaltene Elemente, sofern dort keine Rolle zugewiesen wird.",
+        "noAccessSelectionDescription": "Das ausgewählte Mitglied, Team oder die ausgewählte Identität hat dann hier ({type}) keinen Zugriff mehr, auch nicht auf darin enthaltene Elemente, sofern dort keine Rolle zugewiesen wird. | Die {count} ausgewählten Mitglieder, Teams und Identitäten haben dann hier ({type}) keinen Zugriff mehr, auch nicht auf darin enthaltene Elemente, sofern dort keine Rolle zugewiesen wird.",
+        "noAccessConfirm": "Keinen Zugriff gewähren",
+        "error": {
+            "title": "Daten konnten nicht abgerufen werden",
+            "description": "Beim Abrufen der Mitgliederdaten ist ein Fehler aufgetreten."
         }
     },
     "memberRolesModal": {
@@ -357,6 +544,14 @@
         "label": "Mitglieder verwalten",
         "additionalRoles": "Zusätzliche Rollen"
     },
+    "subjectRoleAssignments": {
+        "location": "{type} in {path}",
+        "application": "Anwendung",
+        "table": "Tabelle",
+        "view": "Ansicht",
+        "remove": "Rolle für {name} entfernen",
+        "showMore": "{count} weitere Rolle anzeigen | {count} weitere Rollen anzeigen"
+    },
     "memberRolesMembersList": {
         "remove": "Entfernen",
         "teamMembersCount": "{count} Teammitglieder",
@@ -384,7 +579,8 @@
     },
     "subjectType": {
         "team": "Team",
-        "teams": "Teams"
+        "teams": "Teams",
+        "teamMembers": "{count} Mitglieder"
     },
     "selectSubjectsListFooter": {
         "invite": "{count} {type} einladen",
@@ -397,6 +593,9 @@
     },
     "membersRoleField": {
         "noAccessHelpText": "Dieser Benutzer benötigt expliziten Zugriff auf Ressourcen.",
+        "adminFullAccessHelpText": "Administratoren haben vollen Zugriff auf alles in diesem Arbeitsbereich. Ihre Rolle für eine Datenbank, Tabelle oder Ansicht kann nicht gesenkt werden. Um einen Administrator einzuschränken, senken Sie zuerst seine Rolle im Arbeitsbereich.",
+        "teamRole": "{role}, über das Team {teams} | {role}, über die Teams {teams}",
+        "teamRoleHiddenTeams": "{role}, über eigene Teams",
         "adminHelpText": "Administratoren können die Rollen anderer Administratoren einschränken."
     },
     "membersPagePlugin": {
@@ -458,6 +657,10 @@
         "dateDependencyContent": "Sie können eine Abhängigkeit zwischen zwei Daten und einer Dauer als Start-/Enddatum und Dauer definieren. Mit der Datumsabhängigkeit werden bei einer Änderung eines Wertes andere Werte entsprechend angepasst.",
         "dataScanner": "Daten-Scanner",
         "dataScannerContent": "Scannen Sie alle Daten in Ihrer Baserow-Instanz auf sensible Muster wie IBAN-Nummern oder medizinische IDs oder gleichen Sie sie mit bekannten Wertelisten ab. Konfigurieren Sie automatische Scan-Zeitpläne und sehen Sie sich detaillierte Ergebnisse an.",
+        "semanticSearch": "Semantische Suche",
+        "semanticSearchContent": "Finden Sie Zeilen anhand der Bedeutung ihres Textes statt anhand exakter Wörter, und verwenden Sie die Ergebnisse in Automatisierungen, Anwendungen und Agenten.",
+        "automaticSnapshots": "Automatische Snapshots",
+        "automaticSnapshotsContent": "Erstellen Sie nach Zeitplan Snapshots Ihrer Anwendungen, für den gesamten Arbeitsbereich oder für einzelne Anwendungen, damit es immer eine aktuelle Kopie gibt, zu der Sie zurückkehren können. Die ältesten ungeschützten Snapshots werden ersetzt, sobald neue erstellt werden.",
         "codeRunner": "Code-Runner",
         "codeRunnerContent": "Führen Sie JavaScript-Code in Automatisierungsknoten und Workflow-Aktionen des Application Builders aus.",
         "xlsFileReader": "XLS-Dateileser",
@@ -502,6 +705,19 @@
     "assistant": {
         "statusThinking": "Denkt nach...",
         "statusAnswering": "Antwortet...",
+        "runLimitReached": "Kuma beantwortet bereits so viele Ihrer Nachrichten wie möglich. Senden Sie diese, sobald eine davon abgeschlossen ist.",
+        "runFailedToStart": "Kuma konnte nicht mit der Beantwortung dieser Nachricht beginnen. Bitte versuchen Sie es erneut.",
+        "statusWaitingForWorker": "Warten auf einen freien Worker...",
+        "statusWaitingForOutput": "Warten auf die gespeicherte Antwort...",
+        "statusStopping": "Wird gestoppt...",
+        "runStopped": "Sie haben Kuma gestoppt. Bereits gespeicherte Änderungen bleiben erhalten.",
+        "runErrorInterrupted": "Kuma wurde unterbrochen. Möglicherweise wurden bereits einige Änderungen vorgenommen. Prüfen Sie diese und teilen Sie Kuma dann mit, wie es weitergehen soll.",
+        "runErrorNotStarted": "Kuma konnte nicht mit dieser Nachricht beginnen, weil kein Worker sie übernommen hat. Es wurde nichts geändert.",
+        "runErrorTimeout": "Kuma ist die Zeit ausgegangen, bevor die Aufgabe abgeschlossen war. Möglicherweise wurden bereits einige Änderungen vorgenommen.",
+        "runErrorFailed": "Während Kuma gearbeitet hat, ist etwas schiefgegangen. Möglicherweise wurden bereits einige Änderungen vorgenommen.",
+        "runErrorPersistFailed": "Kuma ist fertig, aber die Antwort konnte nicht gespeichert werden. Die vorgenommenen Änderungen bleiben erhalten.",
+        "runErrorModelUnavailable": "Das KI-Modell von Kuma ist derzeit nicht verfügbar, daher wurde nichts geändert.",
+        "runErrorAccessLost": "Sie haben den Zugriff auf Kuma verloren, bevor mit dieser Nachricht begonnen wurde, daher wurde nichts geändert.",
         "statusCancelling": "Wird abgebrochen...",
         "messageCancelled": "Nachricht abgebrochen"
     },
@@ -513,17 +729,22 @@
         "sources": "{count} Quelle | {count} Quellen"
     },
     "assistantMessageList": {
+        "expandReasoning": "Gedankengang ausklappen",
+        "collapseReasoning": "Gedankengang einklappen",
         "disclaimer": "Kuma kann Fehler machen, bitte überprüfen Sie die Antworten"
     },
     "assistantMessageActions": {
         "feedbackContextTitle": "Helfen Sie uns, uns zu verbessern",
         "feedbackContextPlaceholder": "Was könnten wir verbessern? (optional)",
+        "helpful": "Antwort als hilfreich markieren",
+        "notHelpful": "Antwort als nicht hilfreich markieren",
         "copiedToClipboard": "In Zwischenablage kopiert",
         "copiedContentToast": "Der Antwortinhalt des Assistenten wurde in Ihre Zwischenablage kopiert",
         "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen"
     },
     "chatwootSupportSidebarWorkspace": {
-        "directSupport": "Direkte Unterstützung"
+        "directSupport": "Direkte Unterstützung",
+        "loadError": "Die direkte Unterstützung konnte nicht geöffnet werden. Bitte versuchen Sie es erneut."
     },
     "userTeamsField": {
         "no_records": "Keine Teams"
@@ -675,12 +896,16 @@
     "chartWidget": {
         "name": "Diagramm",
         "bar": "Balkendiagramm",
-        "line": "Liniendiagramm"
+        "barDescription": "Vergleicht Werte als Balken",
+        "line": "Liniendiagramm",
+        "lineDescription": "Zeigt als Linie, wie sich Werte verändern"
     },
     "pieChartWidget": {
         "name": "Kreisdiagramm",
         "pie": "Kreisdiagramm",
+        "pieDescription": "Zeigt den Anteil jedes Wertes am Ganzen",
         "doughnut": "Ringdiagramm",
+        "doughnutDescription": "Ein Kreisdiagramm mit einem Loch in der Mitte",
         "polarArea": "Polarbereichsdiagramm"
     },
     "groupedAggregateRowsDataSourceForm": {
@@ -761,36 +986,41 @@
         "builderDescription": "Benutzer mit den Rollen Ersteller und Administrator",
         "adminTitle": "Nur Administratoren",
         "adminDescription": "Benutzer mit Administratorrollen",
-        "customTitle": "Bestimmte Benutzer, Agenten oder Teams",
-        "customDescription": "Nur ausgewählte Benutzer, Agenten und Teammitglieder, die bereits eine Editor-, Builder- oder Admin-Rolle haben",
+        "customTitle": "Bestimmte Benutzer, Identitäten oder Teams",
+        "customDescription": "Nur ausgewählte Benutzer, Identitäten und Teammitglieder, die bereits eine Editor-, Builder- oder Admin-Rolle haben",
         "nobodyTitle": "Niemand",
         "nobodyDescription": "Keine Benutzer",
         "allowInForms": "Erlauben, dass dieses Feld in Zeilen gesetzt wird, die über Formulare erstellt werden",
         "linkRowWarning": "Dies ist ein 'Verknüpfung mit Tabelle'-Feld. Um sicherzustellen, dass die Werte nicht über die verknüpfte Tabelle geändert werden können, stellen Sie bitte sicher, dass auch die richtigen Berechtigungen für die verknüpfte Tabelle festgelegt sind."
     },
     "fieldPermissionSubjectsSelector": {
-        "accessNote": "Die Auswahl gewährt keinen Zugriff auf die Tabelle. Ein ausgewählter Benutzer, Agent oder ein Mitglied eines ausgewählten Teams muss außerdem dort, wo sich diese Tabelle befindet, eine Editor-, Builder- oder Admin-Rolle haben.",
-        "canEdit": "Ausgewählte Benutzer, Agenten und Teams",
-        "noSelectedSubjects": "Noch niemand ausgewählt. Verwenden Sie die Suche oben, um einen Benutzer, Agenten oder ein Team hinzuzufügen.",
-        "addPeopleOrTeams": "Benutzer, Agenten oder Teams hinzufügen",
-        "searchPlaceholder": "Benutzer, Agenten oder Teams suchen",
+        "accessNote": "Die Auswahl gewährt keinen Zugriff auf die Tabelle. Ein ausgewählter Benutzer, eine ausgewählte Identität oder ein Mitglied eines ausgewählten Teams muss außerdem dort, wo sich diese Tabelle befindet, eine Editor-, Builder- oder Admin-Rolle haben.",
+        "canEdit": "Ausgewählte Benutzer, Identitäten und Teams",
+        "noSelectedSubjects": "Noch niemand ausgewählt. Verwenden Sie die Suche oben, um einen Benutzer, eine Identität oder ein Team hinzuzufügen.",
+        "addPeopleOrTeams": "Benutzer, Identitäten oder Teams hinzufügen",
+        "searchPlaceholder": "Benutzer, Identitäten oder Teams suchen",
         "searchHint": "Nach Name suchen",
         "teamDescription": "Team",
         "teamSearchDescription": "Team · {count} Mitglied | Team · {count} Mitglieder",
         "remove": "{subject} entfernen"
     },
     "builderSettingTypes": {
-        "customCode": "Benutzerdefiniertes CSS/JS"
+        "customCode": "Benutzerdefinierter Code"
     },
     "customCodeSettingForm": {
         "customCSS": "Benutzerdefiniertes CSS",
         "customJS": "Benutzerdefiniertes JavaScript",
+        "customHtml": "Benutzerdefiniertes HTML im Head",
+        "customHtmlSaveError": "Das HTML konnte nicht gespeichert werden. Bearbeiten Sie das Feld, um es erneut zu versuchen.",
+        "customHtmlNotInPreview": "Head-HTML wird auf dieser Instanz in der Vorschau nicht angezeigt. Es wird veröffentlichten Seiten hinzugefügt.",
         "customCSSPlaceholder": "Geben Sie benutzerdefinierten CSS-Code ein...",
         "customJSPlaceholder": "Geben Sie benutzerdefinierten JS-Code ein...",
+        "customHtmlPlaceholder": "Geben Sie benutzerdefinierten HTML-Code ein...",
         "externalScripts": "Externe Skripte / Stylesheets",
         "noScript": "Erweitern Sie Ihre Anwendung mit externen Skripten oder Stylesheets",
         "customCodeTitle": "Benutzerdefinierter Code",
         "customCodeHelp": "Benutzerdefinierter Code ist nur in der Vorschau oder in veröffentlichten Anwendungen sichtbar. Die Ergebnisse sind im Editor nicht sichtbar.",
+        "customCodeHelpRestricted": "Benutzerdefiniertes CSS ist in der Vorschau und in veröffentlichten Anwendungen sichtbar. Benutzerdefiniertes JavaScript, Head-HTML und externe Skripte werden nur in veröffentlichten Anwendungen ausgeführt, da sich Vorschauen auf dieser Instanz die Domain mit dem Editor teilen. Die Ergebnisse sind im Editor nicht sichtbar.",
         "addExternalScript": "Externes Skript hinzufügen"
     },
     "customCodeSettingScriptForm": {
@@ -809,7 +1039,16 @@
         "crossoriginTypeAnonymous": "Anonym",
         "crossoriginTypeCredentials": "Anmeldeinformationen verwenden"
     },
+    "htmlElement": {
+        "source": "HTML-Quelle",
+        "sourceHelp": "Fügen Sie HTML für eigene Inhalte, Layouts oder Widgets hinzu. Skripte im HTML werden in der veröffentlichten Anwendung jedes Mal ausgeführt, wenn das Element angezeigt wird, und auch in der Vorschau, sofern JavaScript dort nicht eingeschränkt ist. Für JavaScript, das alle Seiten gemeinsam nutzen, verwenden Sie Anwendungseinstellungen → Benutzerdefiniertes CSS/JS.",
+        "placeholder": "Leere HTML-Quelle...",
+        "previewTitle": "HTML-Vorschau"
+    },
     "elementType": {
+        "html": "HTML",
+        "htmlDescription": "Platzieren Sie HTML direkt auf der Seite, für eigene Layouts und Widget-Integrationen.",
+        "errorHtmlContentMissing": "Fehlender HTML-Inhalt",
         "graph": "Diagramm",
         "graphDescription": "Zeigen Sie formelbasierte Daten als Diagramm an.",
         "errorUserSourceHasNoLoginOption": "Die ausgewählte Benutzerquelle hat keine Anmeldeoption",
@@ -943,13 +1182,190 @@
         "placeholder": "Tracker für Firmeninventar erstellen",
         "build": "Erstellen"
     },
+    "madeWithBaserow": {
+        "reportAbuse": "Missbrauch melden"
+    },
+    "automaticSnapshots": {
+        "title": "Automatische Snapshots",
+        "modalTitle": "Automatische Snapshots von {name}",
+        "enterpriseBadge": "Advanced",
+        "upsell": "Erstellen Sie nach Zeitplan Snapshots von {name} und bewahren Sie die neuesten auf.",
+        "learnMore": "Mehr erfahren",
+        "badgeOwn": "Eigener Zeitplan",
+        "badgeOff": "Aus",
+        "badgeWorkspace": "Zeitplan des Arbeitsbereichs",
+        "off": "Von {name} werden keine automatischen Snapshots erstellt. Der Zeitplan des Arbeitsbereichs gilt hierfür nicht.",
+        "none": "Erstellen Sie nach Zeitplan Snapshots von {name} und bewahren Sie die neuesten Kopien auf, damit sich ein Fehler rückgängig machen lässt.",
+        "nextRun": "Nächste Ausführung: {date}",
+        "edit": "Zeitplan bearbeiten",
+        "customise": "Für {name} anpassen",
+        "setByWorkspace": "Von einem Administrator des Arbeitsbereichs festgelegt",
+        "resetToWorkspace": "Zeitplan des Arbeitsbereichs verwenden",
+        "remove": "Zeitplan entfernen",
+        "setUp": "Einen Zeitplan einrichten",
+        "loadFailed": "Die Zeitpläne für automatische Snapshots konnten nicht geladen werden.",
+        "save": "Zeitplan speichern",
+        "repeatLabel": "Wiederholen",
+        "repeatMinutes": "Minuten",
+        "repeatHourly": "Stündlich",
+        "repeatDaily": "Täglich",
+        "repeatWeekly": "Wöchentlich",
+        "repeatMonthly": "Monatlich",
+        "weekdayLabel": "Am",
+        "dayOfMonthLabel": "Tag des Monats",
+        "dayOfMonthHelper": "In kürzeren Monaten wird der letzte Tag verwendet.",
+        "timeLabel": "Uhrzeit",
+        "timeFormatError": "Geben Sie eine Uhrzeit wie 02:00 ein.",
+        "everyMinutesLabel": "Alle wie viele Minuten",
+        "minutePastLabel": "Minuten nach der vollen Stunde (UTC)",
+        "timezoneLabel": "Zeitzone",
+        "maxSnapshotsNote": "Jede Anwendung bewahrt Snapshots bis zu ihrem Snapshot-Maximum auf, das im Snapshot-Dialog oder als Standard des Arbeitsbereichs festgelegt wird. Sobald es erreicht ist, ersetzt ein neuer Snapshot den ältesten ungeschützten. Anwendungen mit einem Maximum von 0 werden übersprungen.",
+        "everyMinutes": "Jede Minute | Alle {minutes} Minuten",
+        "everyHour": "Jede Stunde zur Minute {minute} (UTC)",
+        "everyDay": "Jeden Tag um {time}",
+        "everyWeek": "Jeden {day} um {time}",
+        "everyMonth": "Jeden Monat am {day}. Tag um {time}",
+        "blockedDisabled": "Ausführungen schlagen fehl: Snapshots sind deaktiviert.",
+        "blockedMaxSnapshotsZero": "Wird bei Ausführungen übersprungen: Das Snapshot-Maximum ist 0.",
+        "blockedFullOfProtected": "Wird bei Ausführungen übersprungen: Das Maximum von {count} ist erreicht und alle Snapshots sind geschützt.",
+        "lastRun": "Letzte Ausführung: {status}",
+        "executionFailed": "Fehlgeschlagen",
+        "executionSucceeded": "Erfolgreich",
+        "scheduleBlocked": "Geplante Snapshots werden erst erstellt, wenn wieder Platz ist."
+    },
+    "automaticSnapshotsSettings": {
+        "title": "Automatische Snapshots",
+        "intro": "Erstellen Sie nach Zeitplan Snapshots der Anwendungen dieses Arbeitsbereichs. Jede Anwendung folgt dem Zeitplan des Arbeitsbereichs, hat einen eigenen oder ist ausgeschaltet.",
+        "upsell": "Erstellen Sie nach Zeitplan Snapshots aller Anwendungen in diesem Arbeitsbereich und bewahren Sie die neuesten Kopien auf.",
+        "workspaceSchedule": "Zeitplan des Arbeitsbereichs",
+        "workspaceScheduleOff": "Der Zeitplan des Arbeitsbereichs ist ausgeschaltet, daher werden von Anwendungen ohne eigenen Zeitplan keine Snapshots erstellt.",
+        "workspaceScheduleNone": "Richten Sie einen Zeitplan für alle Anwendungen in diesem Arbeitsbereich ein, auch für später erstellte. Anwendungen können weiterhin einen eigenen haben.",
+        "setUpWorkspace": "Einen Zeitplan für den Arbeitsbereich einrichten",
+        "removeWorkspace": "Zeitplan des Arbeitsbereichs entfernen",
+        "covers": "Anwendungen, die ihm folgen: {count}",
+        "nextRun": "Nächste Ausführung: {date}",
+        "applications": "Zeitplan pro Anwendung",
+        "searchPlaceholder": "Anwendungen suchen",
+        "selected": "Ausgewählt: {count}",
+        "applySchedule": "Einen Zeitplan anwenden",
+        "clearSelection": "Auswahl aufheben",
+        "selectAll": "Alle Anwendungen auswählen",
+        "columnApplication": "Anwendung",
+        "columnFollows": "Folgt",
+        "columnSchedule": "Zeitplan",
+        "columnActions": "Aktionen",
+        "badgeNotScheduled": "Nicht geplant",
+        "rowActions": "Aktionen für {name}",
+        "noApplications": "Dieser Arbeitsbereich hat noch keine Anwendungen.",
+        "noSearchResults": "Keine Anwendungen entsprechen Ihrer Suche.",
+        "customise": "Eigenen Zeitplan festlegen",
+        "turnOff": "Ausschalten",
+        "turnOn": "Einschalten",
+        "bulkTitle": "Zeitplan für die ausgewählten Anwendungen"
+    },
+    "automaticSnapshotFailedNotification": {
+        "title": "Automatischer Snapshot von {name} fehlgeschlagen.",
+        "description": "{error} Öffnen Sie den Snapshot-Dialog der Anwendung für Details."
+    },
+    "kumaInlinePrompt": {
+        "createWithKuma": "Mit Kuma AI erstellen",
+        "working": "In Arbeit…",
+        "workingHint": "Dauert in der Regel einige Sekunden",
+        "keyboardHint": "Enter zum Senden · Umschalt + Enter für eine neue Zeile",
+        "tryAgain": "Erneut versuchen",
+        "tryAgainHint": "Bearbeiten Sie Ihre Anfrage und versuchen Sie es erneut",
+        "undo": "Rückgängig",
+        "close": "Schließen",
+        "dismiss": "Schließen"
+    },
+    "serviceFilterKumaPrompt": {
+        "title": "Einen Filter mit Kuma AI erstellen",
+        "placeholder": "Beschreiben Sie die anzuzeigenden Zeilen, z. B. nur erledigte Aufgaben",
+        "submit": "Filter erstellen",
+        "working": "Tabelle wird gelesen und Ihr Filter wird geschrieben…",
+        "unsavedChanges": "Kuma arbeitet mit den gespeicherten Filtern. Speichern Sie Ihre Filteränderungen, oder schließen Sie dieses Fenster und machen Sie sie rückgängig, bevor Sie Kuma fragen.",
+        "unsavedTable": "Kuma arbeitet mit der gespeicherten Tabelle. Speichern Sie die neue Tabelle, oder schließen Sie dieses Fenster und wählen Sie wieder die gespeicherte aus, bevor Sie Kuma fragen.",
+        "suggestion_pageParameter": "Einen Seitenparameter verwenden",
+        "suggestion_pageParameter_prompt": "Nur Zeilen anzeigen, in denen [Feld] dem Seitenparameter [Name] entspricht",
+        "suggestion_user": "Nur die Zeilen des angemeldeten Benutzers",
+        "suggestion_user_prompt": "Nur die Zeilen anzeigen, die dem angemeldeten Benutzer gehören",
+        "suggestion_previousNode": "Den Wert eines vorherigen Schritts verwenden",
+        "suggestion_previousNode_prompt": "Nur Zeilen, in denen [Feld] dem Wert von [Feld] des Auslösers entspricht",
+        "suggestion_change": "Einen Filter ändern oder entfernen",
+        "suggestion_change_prompt": "Den Filter für [Feld] ändern in "
+    },
+    "publicAgentChat": {
+        "passwordTitle": "Dieser Chat ist passwortgeschützt",
+        "passwordDescription": "Geben Sie das Passwort ein, um eine Unterhaltung zu beginnen.",
+        "enter": "Weiter",
+        "wrongPassword": "Das Passwort ist falsch.",
+        "messagePlaceholder": "Nachricht schreiben",
+        "newConversation": "Neue Unterhaltung",
+        "waiting": "Es wird darauf gewartet, dass das Team einen Schritt genehmigt.",
+        "failed": "Etwas ist schiefgegangen. Senden Sie Ihre Nachricht erneut.",
+        "unavailable": "Dieser Chat ist nicht mehr verfügbar.",
+        "restoreFailed": "Ihre Unterhaltung konnte nicht geladen werden. Es wird erneut versucht…",
+        "stopped": "Gestoppt.",
+        "poweredBy": "Bereitgestellt von"
+    },
+    "agentChannels": {
+        "section": "Kanäle",
+        "sectionDescription": "Ermöglichen Sie Personen außerhalb Ihres Arbeitsbereichs, mit dem Agenten zu sprechen.",
+        "addChannel": "Kanal hinzufügen",
+        "loadError": "Die Kanäle konnten nicht geladen werden.",
+        "empty": "Bisher kann niemand außerhalb Ihres Arbeitsbereichs mit diesem Agenten sprechen.",
+        "publicChat": "Öffentlicher Chat",
+        "publicChatDescription": "Eine Seite mit eigenem Link.",
+        "websiteWidget": "Website-Widget",
+        "websiteWidgetDescription": "Ein Chat-Button auf Ihrer Website.",
+        "settings": "Einstellungen für {name}",
+        "channelEnabled": "Kanal aktiviert",
+        "publicLink": "Öffentlicher Link",
+        "publicLinkNote": "Jeder mit dem Link kann den Agenten nach allem fragen, was dieser lesen kann, und der Agent kann jedes Tool verwenden, das nicht vorher um Genehmigung bittet.",
+        "copyURL": "URL kopieren",
+        "embedCode": "Einbettungscode",
+        "embedCodeNote": "Fügen Sie ihn auf jeder Seite Ihrer Website ein, auf der der Button erscheinen soll. Jeder Besucher dieser Seiten kann den Agenten nach allem fragen, was dieser lesen kann, und der Agent kann jedes Tool verwenden, das nicht vorher um Genehmigung bittet.",
+        "copyCode": "Code kopieren",
+        "buttonText": "Button-Text",
+        "accentColorButtonNote": "Auch die Farbe des Buttons.",
+        "buttonPosition": "Button-Position",
+        "left": "Links",
+        "right": "Rechts",
+        "restrictWithPassword": "Zugriff mit einem Passwort beschränken",
+        "passwordProtected": "Zugriff ist passwortgeschützt",
+        "changePassword": "Passwort ändern",
+        "password": "Passwort",
+        "passwordTitle": "Passwort eingeben",
+        "passwordDescription": "Der öffentliche Link ist erst nach Eingabe des Passworts zugänglich. Das Passwort muss mindestens 8 Zeichen lang sein und wird sicher gespeichert.",
+        "changePasswordDescription": "Wenn Sie das Passwort ändern, funktioniert das bisherige nicht mehr. Das Passwort muss mindestens 8 Zeichen lang sein und wird sicher gespeichert.",
+        "setPassword": "Passwort festlegen",
+        "disablePasswordTitle": "Passwortschutz für diesen öffentlichen Link deaktivieren?",
+        "disablePasswordDescription": "Beim Deaktivieren wird das Passwort gelöscht und kann nicht wiederhergestellt werden.",
+        "disablePassword": "Deaktivieren",
+        "title": "Titel",
+        "welcomeText": "Begrüßungstext",
+        "welcomeTextTooLong": "Der Begrüßungstext darf höchstens {max} Zeichen lang sein.",
+        "deleteChannel": "Kanal löschen",
+        "appearance": "Erscheinungsbild",
+        "accentColor": "Akzentfarbe",
+        "background": "Hintergrund",
+        "backgroundPlain": "Einfarbig",
+        "backgroundGradient": "Farbverlauf",
+        "backgroundColor": "Hintergrundfarbe",
+        "resetColor": "Zurücksetzen",
+        "automatic": "Automatisch"
+    },
     "serviceType": {
         "coreCode": "Code ausführen",
         "coreCodeDescription": "Führt beliebigen JavaScript-Code aus.",
         "coreXLSFileReader": "Eine XLS-Datei lesen",
         "coreXLSFileReaderDescription": "Liest Zeilen aus einer XLS- oder XLSX-Datei.",
         "errorCodeMissing": "Fehlende Code-Eigenschaft",
-        "errorXLSFileMissing": "Fehlende XLS-Datei-Eigenschaft"
+        "errorXLSFileMissing": "Fehlende XLS-Datei-Eigenschaft",
+        "errorSearchQueryMissing": "Fehlende Eigenschaft \"Suchanfrage\"",
+        "localBaserowSemanticSearch": "Semantische Suche",
+        "localBaserowSemanticSearchDescription": "Findet die Zeilen, die der Bedeutung einer Suchanfrage am besten entsprechen.",
+        "semanticSearchUnavailable": "Die semantische Suche ist auf dieser Instanz nicht konfiguriert"
     },
     "coreCodeServiceForm": {
         "codeLabel": "Code",
@@ -975,7 +1391,47 @@
     },
     "nodeType": {
         "codeLabel": "Code ausführen",
-        "xlsFileReaderLabel": "Eine XLS-Datei lesen"
+        "xlsFileReaderLabel": "Eine XLS-Datei lesen",
+        "localBaserowSemanticSearchLabel": "Semantische Suche in {tableName}"
+    },
+    "semanticSearchFieldSetting": {
+        "label": "Semantische Suche",
+        "description": "Ermöglicht es, Zeilen anhand der Bedeutung der Werte dieses Feldes zu finden, auch wenn sie nicht genau die gesuchten Wörter enthalten. Kann in der Aktion „Semantische Suche“ verwendet werden.",
+        "unavailable": "Für die semantische Suche müssen pgvector und ein Embeddings-Dienst auf dieser Instanz konfiguriert sein.",
+        "incompatible": "Die semantische Suche wird für diesen Feldtyp nicht unterstützt.",
+        "indexing": "Werte werden für die semantische Suche indiziert...",
+        "statusError": "Die Werte konnten nicht indiziert werden, weil der Embeddings-Dienst einen Fehler gemeldet hat. Es wird automatisch erneut versucht.",
+        "statusPaused": "Die Indizierung ist pausiert, weil der Arbeitsbereich nicht mehr über den Advanced-Plan verfügt.",
+        "statusUnavailable": "Die Indizierung ist pausiert, weil die semantische Suche auf dieser Instanz nicht mehr konfiguriert ist.",
+        "statusIncompatible": "Die Indizierung ist pausiert, weil der Wert dieses Feldes kein Text mehr ist, zum Beispiel weil ein verwendetes Feld gelöscht wurde. Sie wird automatisch fortgesetzt, sobald der Wert wieder Text ist."
+    },
+    "localBaserowSemanticSearchForm": {
+        "fields": "Zu durchsuchende Felder",
+        "fieldsPlaceholder": "Alle Felder mit semantischer Suche",
+        "fieldsHelper": "Leer lassen, um alle Felder mit semantischer Suche zu durchsuchen.",
+        "searchFieldsGone": "Keines der gewählten Felder kann noch durchsucht werden. Wählen Sie die zu durchsuchenden Felder aus.",
+        "noFieldsTitle": "In dieser Tabelle kann noch kein Feld nach Bedeutung durchsucht werden",
+        "noFields": "Öffnen Sie in der Tabelle die Einstellungen eines Textfeldes, gehen Sie zu „Erweitert“ und aktivieren Sie „Semantische Suche“. Die Zeilen können durchsucht werden, sobald die Indizierung abgeschlossen ist.",
+        "searchQuery": "Suchanfrage",
+        "searchQueryHelper": "Die Zeilen werden danach sortiert, wie nah ihre Bedeutung diesem Text kommt.",
+        "searchQueryTooltip": "Die Bewertung eines Ergebnisses hängt hauptsächlich davon ab, wie ähnlich seine Bedeutung der Suchanfrage ist, und teilweise davon, ob es die Wörter der Suchanfrage enthält. Jede Zeile wird einmal zurückgegeben, mit dem Feld, das am besten passt.",
+        "searchQueryPlaceholder": "Zum Beispiel: Wie erstelle ich ein Feld?",
+        "includedFields": "Zurückgegebene Felder",
+        "includedFieldsHelper": "Leer lassen, um alle Felder zurückzugeben.",
+        "includedFieldsPlaceholder": "Alle Felder",
+        "includedFieldsGone": "Keines der gewählten Felder existiert noch, daher werden keine Werte zurückgegeben. Wählen Sie die zurückzugebenden Felder aus.",
+        "maxResults": "Maximale Anzahl an Ergebnissen",
+        "maxResultsHelper": "Bis zu {max}.",
+        "minSimilarity": "Mindestähnlichkeit",
+        "minSimilarityHelper": "Von 0 bis 1. Schwächere Treffer werden ausgelassen.",
+        "minSimilarityTooltip": "Zeilen, deren Bedeutung der Suchanfrage weniger ähnlich ist, werden ausgelassen, selbst wenn sie deren Wörter enthalten. Verglichen wird mit dem Ähnlichkeitswert jedes Ergebnisses.",
+        "minSimilarityPlaceholder": "Kein Minimum"
+    },
+    "agentSemanticSearch": {
+        "tool": "Zeilen nach Bedeutung durchsuchen",
+        "toolRunning": "Zeilen werden nach Bedeutung durchsucht…",
+        "toolDone": "Zeilen nach Bedeutung durchsucht",
+        "filters": "Filter"
     },
     "restrictedViewFilterContext": {
         "matchTitle": "Standardwerte der Ansicht stimmen mit den Filtern überein",

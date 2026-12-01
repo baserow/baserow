@@ -43,7 +43,8 @@
     },
     "editTeamContext": {
         "remove": "Elimina team",
-        "edit": "Modifica team"
+        "edit": "Modifica team",
+        "manageMembers": "Gestisci membri"
     },
     "teamsTable": {
         "title": "{teamCount} team in {workspaceName}",
@@ -52,10 +53,14 @@
         "createdColumn": "Creato il",
         "subjectsColumn": "Membri",
         "roleColumn": "Ruolo di default",
-        "roleHelpText": "Può essere sovrascritto dai ruoli del singolo database o della tabella."
+        "roleHelpText": "Può essere sovrascritto dai ruoli del singolo database o della tabella.",
+        "emptyTitle": "Nessun team",
+        "emptyDescription": "Riunisci persone e identità in team per gestire insieme i loro permessi di accesso. Crea un team per un reparto o un progetto e assegnagli un ruolo.",
+        "search": "Cerca team"
     },
     "subjectSampleField": {
-        "titleAttr": "{subjectCount} membri in questo team."
+        "titleAttr": "{subjectCount} membri in questo team.",
+        "manageMembers": "Gestisci membri"
     },
     "enterpriseAgents": {
         "teams": "Team",
@@ -66,7 +71,7 @@
     },
     "adminType": {
         "Authentication": "Autenticazione",
-        "AuditLog": "Audit log",
+        "AuditLog": "Registro attività",
         "DataScanner": "Scanner di dati"
     },
     "auditLog": {
@@ -90,15 +95,21 @@
         "workspace": "Progetto",
         "allWorkspaces": "Tutti i progetti",
         "allActionTypes": "Tutti gli eventi",
-        "workspaceTitle": "Audit log - {workspaceName}",
-        "adminTitle": "Audit log"
+        "workspaceTitle": "Registro attività - {workspaceName}",
+        "adminTitle": "Registro attività",
+        "filterActorTitle": "Autore dell'azione",
+        "actorType": "Tipo di autore",
+        "allActors": "Tutti gli autori",
+        "usersSection": "Utenti",
+        "identitiesSection": "Identità",
+        "actorDisplay": "{name} ({id})"
     },
     "auditLogExportModal": {
-        "exportFilename": "Admin Audit Log Export - {date}",
+        "exportFilename": "Esportazione registro attività di amministrazione - {date}",
         "cancelledTitle": "Esportazione fallita",
         "cancelledDescription": "Qualcosa è andato storto durante l'esportazione. Riprova più tardi.",
         "title": "Esporta in CSV",
-        "exportWorkspaceFilename": " Progetto ({workspaceId}) Audit Log Export - {date}"
+        "exportWorkspaceFilename": "Esportazione registro attività del progetto ({workspaceId}) - {date}"
     },
     "authProviders": {
         "title": "Provider di autenticazione",
@@ -111,13 +122,13 @@
         "metadata": "Metadati",
         "metadataPlaceholder": "Incolla qui i metadati forniti dal tuo Identity Provider...",
         "invalidMetadata": "XML non valido",
-        "relayStateUrl": "Default Relay State URL",
+        "relayStateUrl": "URL RelayState predefinito",
         "providerIsVerified": "Il provider è stato verificato",
         "domain": "Dominio SAML",
         "domainAlreadyExists": "Un provider SAML per questo dominio esiste giá",
-        "acsUrl": "Single Sign On URL",
+        "acsUrl": "URL di Single Sign-On",
         "samlResponseSettings": "Attributi risposta SAML",
-        "defaultAttrs": "Default",
+        "defaultAttrs": "Predefiniti",
         "customAttrs": "Personalizzato",
         "emailAttrKey": "Email",
         "emailAttrKeyHelper": "L'indirizzo email che verrà usato come nome utente.",
@@ -173,7 +184,8 @@
         "errorDifferentProvider": "Per favore, usa lo stesso meccanismo di login utilizzato in fase di registrazione dell'account.",
         "errorUnverifiedEmail": "l'identity provider non ha verificato il tuo indirizzo email. Verifica la tua email presso il provider e riprova.",
         "errorSignupDisabled": "La registrazione è stata disabilitata dall'amministratore.",
-        "errorApplicationUserLimitReached": "L'accesso è temporaneamente non disponibile. Contatta il proprietario del sito o riprova più tardi."
+        "errorApplicationUserLimitReached": "L'accesso è temporaneamente non disponibile. Contatta il proprietario del sito o riprova più tardi.",
+        "errorInvitationLinkInvalid": "il link di invito non è più valido."
     },
     "roles": {
         "admin": {
@@ -262,7 +274,8 @@
     },
     "subjectType": {
         "team": "Team",
-        "teams": "Team"
+        "teams": "Team",
+        "teamMembers": "Membri: {count}"
     },
     "membersPagePlugin": {
         "roleHelpText": "Possono essere sovrascritti con ruoli a livello di database e tabella."
@@ -270,7 +283,7 @@
     "oauthSettingsForm": {
         "providerName": "Nome",
         "providerNamePlaceholder": "Nome provider",
-        "clientId": "Client ID",
+        "clientId": "ID client",
         "callbackUrl": "URL di callback",
         "emailVerificationNotice": "Assicurati che il tuo identity provider richieda indirizzi email verificati prima di autenticare gli utenti. Baserow si fida dell'indirizzo email comunicato dal provider.",
         "clientIdPlaceholder": "Client ID del provider",
@@ -282,7 +295,7 @@
         "invalidBaseUrl": "L'URL inserito non è un URL valido",
         "useIdToken": "Usa l'id token per ottenere le informazioni dell'utente",
         "responseSettings": "Attributi risposta OIDC",
-        "defaultAttrs": "Default",
+        "defaultAttrs": "Predefiniti",
         "customAttrs": "Personalizzato",
         "emailAttrKey": "Email",
         "emailAttrKeyHelper": "L'indirizzo email che verrà usato come nome utente.",
@@ -317,7 +330,10 @@
     },
     "membersRoleField": {
         "adminHelpText": "Gli amministratore possono modificare i permessi di altri amministratori.",
-        "noAccessHelpText": "Questo utente necessita di esplicito accesso alle risorse."
+        "noAccessHelpText": "Questo utente necessita di esplicito accesso alle risorse.",
+        "adminFullAccessHelpText": "Gli amministratori hanno pieno accesso a tutto il progetto. Non puoi ridurre i loro permessi su singoli database, tabelle o viste. Per limitare i permessi di un amministratore, assegnagli prima un ruolo inferiore nel progetto.",
+        "teamRole": "{role}, tramite il team {teams} | {role}, tramite i team {teams}",
+        "teamRoleHiddenTeams": "{role}, tramite i team di appartenenza"
     },
     "memberRolesDatabaseContexItem": {
         "label": "Gestisci membri",
@@ -328,7 +344,7 @@
     },
     "enterpriseFeatures": {
         "sso": "Single Sign On",
-        "rbac": "Role-based access control",
+        "rbac": "Controllo degli accessi basato sui ruoli",
         "rbacContent": "Gestisci i permessi con precisione. Assegna ruoli come admin, builder, editor, commenter o viewer a livello di progetto, database, tabella e vista. Puoi anche gestire l'accesso per team.",
         "coBranding": "Sostituzione logo co-branding",
         "coBrandingContent": "Personalizza l'interfaccia di Baserow con il tuo logo. Nota che viene aggiunto \"powered by Baserow\".",
@@ -358,7 +374,11 @@
         "dataScannerContent": "Scansiona tutti i dati della tua istanza Baserow alla ricerca di pattern sensibili come codici IBAN o identificativi medici, oppure confrontali con elenchi di valori noti. Configura pianificazioni di scansione automatiche e visualizza risultati dettagliati.",
         "dataSync": "Sync dei dati",
         "dataSyncContent": "Mantieni automaticamente le tabelle aggiornate sincronizzandole con altre tabelle Baserow o fonti esterne come Jira, GitHub, GitLab o HubSpot. Consente anche di sincronizzare periodicamente e abilita la sincronizzazione dei dati bidirezionale per i tipi di sincronizzazione dati supportati.",
-        "ssoContent": "Abilita accessi sicuri e senza interruzioni con SAML, Google, Facebook, GitHub, GitLab o OpenID Connect. Supporta più provider contemporaneamente. Nota che sia Baserow come strumento, sia il sistema di autenticazione del costruttore di applicazioni supportano SSO."
+        "ssoContent": "Abilita accessi sicuri e senza interruzioni con SAML, Google, Facebook, GitHub, GitLab o OpenID Connect. Supporta più provider contemporaneamente. Nota che sia Baserow come strumento, sia il sistema di autenticazione del costruttore di applicazioni supportano SSO.",
+        "semanticSearch": "Ricerca semantica",
+        "semanticSearchContent": "Trova le righe in base al significato del testo, anche quando le parole non coincidono, e usa i risultati nelle automazioni, nelle applicazioni e negli agenti.",
+        "automaticSnapshots": "Snapshot automatici",
+        "automaticSnapshotsContent": "Pianifica gli snapshot per tutte le applicazioni del progetto o per una singola applicazione, così avrai sempre una copia recente da ripristinare. I nuovi snapshot sostituiscono quelli non protetti più vecchi."
     },
     "assistantSidebarItem": {
         "title": "Kuma AI"
@@ -400,14 +420,28 @@
         "statusThinking": "Sto pensando...",
         "statusAnswering": "Sto rispondendo...",
         "statusCancelling": "Annullamento in corso...",
-        "messageCancelled": "Messaggio annullato"
+        "messageCancelled": "Messaggio annullato",
+        "runLimitReached": "Kuma sta già rispondendo al numero massimo di messaggi in contemporanea. Invia questo messaggio appena una risposta è pronta.",
+        "runFailedToStart": "Kuma non è riuscito a iniziare la risposta a questo messaggio. Riprova.",
+        "statusWaitingForWorker": "In attesa di un processo di esecuzione libero…",
+        "statusWaitingForOutput": "In attesa della risposta salvata…",
+        "statusStopping": "Arresto in corso…",
+        "runStopped": "Hai fermato Kuma. Le modifiche già salvate sono state mantenute.",
+        "runErrorInterrupted": "Kuma è stato interrotto. Verifica le modifiche che potrebbe aver già apportato, poi indicagli come proseguire.",
+        "runErrorNotStarted": "Nessun processo di esecuzione ha preso in carico il messaggio. Kuma non ha potuto iniziare e non è stata apportata alcuna modifica.",
+        "runErrorTimeout": "Kuma ha esaurito il tempo a disposizione. Potrebbe aver già apportato alcune modifiche.",
+        "runErrorFailed": "Si è verificato un errore durante l'esecuzione di Kuma. Potrebbe aver già apportato alcune modifiche.",
+        "runErrorPersistFailed": "Kuma ha terminato, ma non è stato possibile salvare la risposta. Le modifiche apportate sono state mantenute.",
+        "runErrorModelUnavailable": "Il modello di IA di Kuma al momento non è disponibile. Non è stata apportata alcuna modifica.",
+        "runErrorAccessLost": "Hai perso l'accesso a Kuma prima che iniziasse a rispondere a questo messaggio. Non è stata apportata alcuna modifica."
     },
     "assistantChatHistoryContext": {
         "empty": "Nessuna cronologia chat disponibile",
         "loading": "Caricamento cronologia chat..."
     },
     "chatwootSupportSidebarWorkspace": {
-        "directSupport": "Supporto diretto"
+        "directSupport": "Supporto diretto",
+        "loadError": "Impossibile aprire il supporto diretto. Riprova."
     },
     "userTeamsField": {
         "no_records": "Nessun team"
@@ -419,7 +453,7 @@
         "message": "Tieni presente che un'esportazione non includerà i permessi impostati sull'applicazione e sulle sue tabelle."
     },
     "auditLogSidebarWorkspace": {
-        "title": "Audit log",
+        "title": "Registro attività",
         "deactivated": "Disponibile con licenza advanced/enterprise"
     },
     "localBaserowUserSourceForm": {
@@ -488,7 +522,7 @@
         "name": "ID della tabella sorgente",
         "table": "Tabella",
         "authorizing": "Stai abilitando il tuo account per prelevare i dati dalla tabella sorgente.",
-        "workspace": "Workspace",
+        "workspace": "Progetto",
         "database": "Database",
         "view": "Vista",
         "viewHelper": "Vengono sincronizzati solo i campi visibili e le righe che corrispondono ai filtri."
@@ -511,14 +545,18 @@
         "sources": "{count} sorgente | {count} sorgenti"
     },
     "assistantMessageList": {
-        "disclaimer": "Kuma può commettere errori, verifica sempre le risposte"
+        "disclaimer": "Kuma può commettere errori, verifica sempre le risposte",
+        "expandReasoning": "Mostra ragionamento",
+        "collapseReasoning": "Nascondi ragionamento"
     },
     "assistantMessageActions": {
         "feedbackContextTitle": "Aiutaci a migliorare",
         "feedbackContextPlaceholder": "Cosa potremmo migliorare? (facoltativo)",
         "copiedToClipboard": "Copiato negli appunti",
         "copiedContentToast": "Il contenuto della risposta dell'assistente è stato copiato negli appunti",
-        "copyFailed": "Impossibile copiare negli appunti"
+        "copyFailed": "Impossibile copiare negli appunti",
+        "helpful": "Segna la risposta come utile",
+        "notHelpful": "Segna la risposta come non utile"
     },
     "advanced": {
         "license": "Avanzato",
@@ -564,13 +602,17 @@
     "chartWidget": {
         "name": "Grafico",
         "bar": "Grafico a barre",
-        "line": "Grafico a linee"
+        "line": "Grafico a linee",
+        "barDescription": "Confronta i valori con un grafico a barre",
+        "lineDescription": "Mostra l'andamento dei valori con un grafico a linee"
     },
     "pieChartWidget": {
         "name": "Grafico a torta",
         "pie": "Grafico a torta",
         "doughnut": "Grafico a ciambella",
-        "polarArea": "Grafico ad area polare"
+        "polarArea": "Grafico ad area polare",
+        "pieDescription": "Mostra la proporzione di ogni valore rispetto al totale",
+        "doughnutDescription": "Un grafico a torta con un foro al centro"
     },
     "groupedAggregateRowsDataSourceForm": {
         "series": "Serie",
@@ -846,7 +888,9 @@
     "applicationUserLimitNotification": {
         "titleWarning": "{workspaceName} ha utilizzato {usage} dei {limit} utenti dell'applicazione disponibili.",
         "titleReached": "{workspaceName} ha raggiunto il limite di {limit} utenti dell'applicazione. Effettua l'upgrade.",
-        "titleReachedEnforced": "{workspaceName} ha raggiunto il limite di {limit} utenti dell'applicazione. Una volta superato, nessuno potrà accedere alle sue applicazioni pubblicate finché non effettui l'upgrade."
+        "titleReachedEnforced": "{workspaceName} ha raggiunto il limite di {limit} utenti dell'applicazione. Una volta superato, nessuno potrà accedere alle sue applicazioni pubblicate finché non effettui l'upgrade.",
+        "titleWarningInstance": "Questa istanza utilizza {usage} dei {limit} utenti delle applicazioni disponibili. Il limite è condiviso tra tutti i progetti, incluso {workspaceName}.",
+        "titleReachedInstance": "Questa istanza ha raggiunto il limite di {limit} utenti delle applicazioni. Se il limite viene superato, nessuno potrà accedere alle applicazioni pubblicate di alcun progetto, incluso {workspaceName}, fino al passaggio a una licenza superiore."
     },
     "fieldPermissionModal": {
         "title": "Modifica permessi del campo",
@@ -858,26 +902,26 @@
         "builderDescription": "Utenti con ruolo Builder e Admin",
         "adminTitle": "Solo Admin",
         "adminDescription": "Utenti con ruolo Admin",
-        "customTitle": "Utenti, agenti o team specifici",
-        "customDescription": "Solo gli utenti, gli agenti e i membri dei team selezionati che hanno già un ruolo Editor, Builder o Admin",
+        "customTitle": "Utenti, identità o team specifici",
+        "customDescription": "Solo gli utenti, le identità e i membri dei team selezionati che hanno già il ruolo Editor, Builder o Admin",
         "nobodyTitle": "Nessuno",
         "nobodyDescription": "Nessun utente",
         "allowInForms": "Consenti di impostare questo campo nelle righe create tramite moduli",
-        "linkRowWarning": "Questo è un campo 'Link to table'. Per assicurare che i valori non possano essere cambiati dalla tabella collegata, per favore assicurati di impostare i permessi giusti anche sulla tabella collegata."
+        "linkRowWarning": "Questo campo è di tipo «Collega a tabella». Per impedire modifiche ai valori dalla tabella collegata, imposta i permessi anche su quella tabella."
     },
     "fieldPermissionSubjectsSelector": {
-        "accessNote": "La selezione non concede l'accesso alla tabella. Un utente o agente selezionato, o un membro di un team selezionato, deve avere anche un ruolo Editor, Builder o Admin dove si trova questa tabella.",
-        "canEdit": "Utenti, agenti e team selezionati",
-        "noSelectedSubjects": "Nessuno è ancora selezionato. Usa la ricerca qui sopra per aggiungere un utente, un agente o un team.",
-        "addPeopleOrTeams": "Aggiungi utenti, agenti o team",
-        "searchPlaceholder": "Cerca utenti, agenti o team",
+        "accessNote": "La selezione non concede l'accesso alla tabella. Ogni utente o identità selezionata e ogni membro di un team selezionato devono avere anche il ruolo Editor, Builder o Admin nella risorsa che contiene la tabella.",
+        "canEdit": "Utenti, identità e team selezionati",
+        "noSelectedSubjects": "Nessuna selezione. Usa la ricerca qui sopra per aggiungere un utente, un'identità o un team.",
+        "addPeopleOrTeams": "Aggiungi utenti, identità o team",
+        "searchPlaceholder": "Cerca utenti, identità o team",
         "searchHint": "Cerca per nome",
         "teamDescription": "Team",
         "teamSearchDescription": "Team · {count} membro | Team · {count} membri",
         "remove": "Rimuovi {subject}"
     },
     "builderSettingTypes": {
-        "customCode": "CSS/JS personalizzato"
+        "customCode": "Codice personalizzato"
     },
     "customCodeSettingForm": {
         "customCSS": "CSS personalizzato",
@@ -888,20 +932,25 @@
         "noScript": "Migliora la tua applicazione con script o fogli di stile esterni",
         "customCodeTitle": "Codice personalizzato",
         "customCodeHelp": "Il codice personalizzato è visibile solo in anteprima o nelle applicazioni pubblicate. I risultati non sono visibili nell'editor.",
-        "addExternalScript": "Aggiungi uno script esterno"
+        "addExternalScript": "Aggiungi uno script esterno",
+        "customHtml": "HTML personalizzato nella sezione head",
+        "customHtmlSaveError": "Impossibile salvare il codice HTML. Modifica il campo per riprovare.",
+        "customHtmlNotInPreview": "Su questa istanza il codice HTML della sezione head è visibile solo nei siti pubblicati.",
+        "customHtmlPlaceholder": "Inserisci il codice HTML personalizzato…",
+        "customCodeHelpRestricted": "Il CSS personalizzato è visibile sia in anteprima sia nelle applicazioni pubblicate. JavaScript personalizzato, codice HTML della sezione head e script esterni vengono eseguiti solo nelle applicazioni pubblicate perché, su questa istanza, l'anteprima condivide il dominio dell'editor. I risultati non sono visibili nell'editor."
     },
     "customCodeSettingScriptForm": {
         "type": "Tipo",
         "loadType": "Tipo di caricamento",
         "url": "URL",
         "urlPlaceholder": "Inserisci l'URL dello script...",
-        "crossorigin": "Cross origin",
+        "crossorigin": "Attributo crossorigin",
         "includeCredentials": "Includi credenziali",
         "typeCSS": "CSS",
         "typeJS": "Javascript",
         "loadTypeNone": "Normale",
-        "loadTypeDefer": "Defer",
-        "loadTypeAsync": "Async",
+        "loadTypeDefer": "Differito",
+        "loadTypeAsync": "Asincrono",
         "crossoriginTypeNone": "Normale",
         "crossoriginTypeAnonymous": "Anonimo",
         "crossoriginTypeCredentials": "Usa credenziali"
@@ -910,7 +959,10 @@
         "graph": "Grafico",
         "graphDescription": "Mostra dati basati su formule come grafico.",
         "errorUserSourceHasNoLoginOption": "La sorgente utenti selezionata non ha un'opzione di login",
-        "errorUserSourceMissing": "Nessuna sorgente utenti selezionata"
+        "errorUserSourceMissing": "Nessuna sorgente utenti selezionata",
+        "html": "HTML",
+        "htmlDescription": "Inserisci codice HTML direttamente nella pagina per creare layout personalizzati e integrare widget.",
+        "errorHtmlContentMissing": "Manca il contenuto HTML"
     },
     "graphElementForm": {
         "labels": "Etichette",
@@ -942,7 +994,11 @@
         "coreXLSFileReader": "Leggere un file XLS",
         "coreXLSFileReaderDescription": "Legge le righe da un file XLS o XLSX.",
         "errorCodeMissing": "Proprietà del codice mancante",
-        "errorXLSFileMissing": "Proprietà del file XLS mancante"
+        "errorXLSFileMissing": "Proprietà del file XLS mancante",
+        "errorSearchQueryMissing": "Manca la proprietà che contiene il testo da cercare",
+        "localBaserowSemanticSearch": "Ricerca semantica",
+        "localBaserowSemanticSearchDescription": "Trova le righe il cui significato corrisponde meglio al testo cercato.",
+        "semanticSearchUnavailable": "La ricerca semantica non è configurata su questa istanza"
     },
     "coreCodeServiceForm": {
         "codeLabel": "Codice",
@@ -968,6 +1024,406 @@
     },
     "nodeType": {
         "codeLabel": "Esegui codice",
-        "xlsFileReaderLabel": "Leggi un file XLS"
+        "xlsFileReaderLabel": "Leggi un file XLS",
+        "localBaserowSemanticSearchLabel": "Ricerca semantica in {tableName}"
+    },
+    "rowCommentTrigger": {
+        "name": "Viene pubblicato un commento su una riga",
+        "description": "Quando una persona commenta una riga della tabella selezionata. I commenti pubblicati dagli agenti vengono ignorati.",
+        "inTable": "Viene pubblicato un commento su una riga di {tableName}",
+        "onlyWhenMentioned": "Attiva il trigger solo se il commento menziona {name}",
+        "commentAccessRequired": "L'integrazione deve avere il permesso di leggere i commenti sulle righe di questa tabella.",
+        "upgradeDescription": "Avvia un'automazione o un agente quando qualcuno commenta una riga. Scegli una tabella e, se vuoi, richiedi che il commento menzioni l'utente connesso o l'identità dell'agente.",
+        "noMentionTarget": "Attiva il trigger solo in caso di menzione",
+        "message": "{author} ha commentato la riga {row} della tabella {table}: {text}"
+    },
+    "rowCommentTools": {
+        "listRowComments": "Leggi i commenti sulle righe",
+        "listRowCommentsDescription": "Legge i commenti su una riga",
+        "listRowCommentsRequestedTable": "Leggi i commenti in {table}",
+        "listRowCommentsRunning": "Lettura dei commenti in corso",
+        "listRowCommentsDone": "Commenti letti",
+        "listRowCommentsDoneTable": "Commenti letti in {table}",
+        "listRowCommentsDoneCount": "Letto {count} commento | Letti {count} commenti",
+        "listRowCommentsDoneCountTable": "Letto {count} commento in {table} | Letti {count} commenti in {table}",
+        "searchRowComments": "Cerca nei commenti sulle righe",
+        "searchRowCommentsDescription": "Trova i commenti in un database per menzione, autore e data",
+        "searchRowCommentsRunning": "Ricerca nei commenti in corso",
+        "searchRowCommentsDone": "Ricerca nei commenti completata",
+        "searchRowCommentsDoneCount": "Trovato {count} commento | Trovati {count} commenti",
+        "createRowComments": "Pubblica commenti sulle righe",
+        "createRowCommentsDescription": "Aggiunge commenti alle righe",
+        "createRowCommentsRequestedCount": "Pubblica {count} commento | Pubblica {count} commenti",
+        "createRowCommentsRequestedCountTable": "Pubblica {count} commento in {table} | Pubblica {count} commenti in {table}",
+        "createRowCommentsRunning": "Pubblicazione dei commenti in corso",
+        "createRowCommentsRunningCount": "Pubblicazione di {count} commento in corso | Pubblicazione di {count} commenti in corso",
+        "createRowCommentsDoneCount": "Pubblicato {count} commento | Pubblicati {count} commenti",
+        "createRowCommentsDoneCountTable": "Pubblicato {count} commento in {table} | Pubblicati {count} commenti in {table}"
+    },
+    "agentPermissions": {
+        "section": "Permessi",
+        "sectionDescription": "Scegli chi può chattare, approvare le chiamate agli strumenti e proseguire le conversazioni.",
+        "chat": "Chi può chattare",
+        "approve": "Chi può approvare le chiamate agli strumenti",
+        "continue": "Chi può proseguire le conversazioni avviate da un trigger",
+        "managePeople": "Gestisci persone e team ({count})",
+        "loadError": "Impossibile caricare i permessi dell'agente.",
+        "EDITOR": "Editor e ruoli superiori",
+        "CUSTOM": "Utenti o team specifici",
+        "NOBODY": "Nessuno",
+        "EVERYONE": "Tutti i membri del progetto",
+        "default": "Predefinito",
+        "loading": "Caricamento…",
+        "chooseSubjects": "Scegli almeno una persona o un team per «{setting}».",
+        "noApproverTitle": "Nessuno può approvare le richieste",
+        "noApproverDescription": "Nessuna delle persone selezionate o dei membri dei team selezionati ha il ruolo di Editor o superiore su questo agente. Includi almeno una persona che abbia questo ruolo.",
+        "unlicensedNote": "Senza un piano Advanced o Enterprise, tutti i membri possono chattare e approvare le chiamate agli strumenti e nessuno può proseguire le conversazioni avviate da un trigger."
+    },
+    "agentPermissionSubjects": {
+        "accessNote": "Le modifiche hanno effetto immediato. Le persone e i membri dei team devono avere il ruolo di Editor o superiore su questo agente.",
+        "canEdit": "Persone e team selezionati",
+        "noSelectedSubjects": "Scegli almeno una persona o un team.",
+        "addPeopleOrTeams": "Aggiungi persone o team",
+        "searchPlaceholder": "Cerca persone o team"
+    },
+    "semanticSearchFieldSetting": {
+        "label": "Ricerca semantica",
+        "description": "Permette di cercare le righe in base al significato dei valori di questo campo, anche quando le parole non coincidono. Puoi usare il campo nell'azione di ricerca semantica.",
+        "unavailable": "Per usare la ricerca semantica, configura pgvector e un servizio di embedding su questa istanza.",
+        "incompatible": "Questo tipo di campo non supporta la ricerca semantica.",
+        "indexing": "Indicizzazione dei valori per la ricerca semantica in corso…",
+        "statusError": "Non è stato possibile indicizzare i valori a causa di un errore del servizio di embedding. Il sistema riproverà automaticamente.",
+        "statusPaused": "L'indicizzazione è sospesa perché il progetto non dispone più del piano Advanced.",
+        "statusUnavailable": "L'indicizzazione è sospesa perché la ricerca semantica non è più configurata su questa istanza.",
+        "statusIncompatible": "L'indicizzazione è sospesa perché questo campo non restituisce più testo. Può succedere, ad esempio, se è stato eliminato un campo da cui dipende. L'indicizzazione riprenderà automaticamente quando il valore sarà di nuovo testuale."
+    },
+    "localBaserowSemanticSearchForm": {
+        "fields": "Campi in cui cercare",
+        "fieldsPlaceholder": "Tutti i campi con ricerca semantica",
+        "fieldsHelper": "Lascia vuoto per cercare in tutti i campi con ricerca semantica.",
+        "searchFieldsGone": "Nessuno dei campi selezionati è più disponibile per la ricerca. Scegli i campi in cui cercare.",
+        "noFieldsTitle": "Nessun campo di questa tabella è ancora abilitato alla ricerca semantica",
+        "noFields": "Nella tabella, apri le impostazioni di un campo di testo e attiva «Ricerca semantica» nella sezione avanzata. Potrai cercare tra le righe al termine dell'indicizzazione.",
+        "searchQuery": "Testo da cercare",
+        "searchQueryHelper": "Le righe vengono ordinate in base alla somiglianza tra il loro significato e quello di questo testo.",
+        "searchQueryTooltip": "Il punteggio dipende soprattutto dalla somiglianza di significato con il testo cercato e, in parte, dalla presenza delle stesse parole. Ogni riga compare una sola volta, con il campo che corrisponde meglio alla ricerca.",
+        "searchQueryPlaceholder": "Ad esempio: come si crea un campo?",
+        "includedFields": "Campi da restituire",
+        "includedFieldsHelper": "Lascia vuoto per restituire tutti i campi.",
+        "includedFieldsPlaceholder": "Tutti i campi",
+        "includedFieldsGone": "I campi selezionati non esistono più, quindi non viene restituito alcun valore. Scegli i campi da restituire.",
+        "maxResults": "Numero massimo di risultati",
+        "maxResultsHelper": "Fino a {max}.",
+        "minSimilarity": "Somiglianza minima",
+        "minSimilarityHelper": "Da 0 a 1. I risultati sotto questa soglia vengono esclusi.",
+        "minSimilarityTooltip": "Per ogni risultato, la soglia viene confrontata con il valore di somiglianza. Le righe con un valore inferiore vengono escluse anche se contengono le parole cercate.",
+        "minSimilarityPlaceholder": "Nessun minimo"
+    },
+    "agentSemanticSearch": {
+        "tool": "Cerca righe per significato",
+        "toolRunning": "Ricerca delle righe per significato in corso…",
+        "toolDone": "Ricerca delle righe per significato completata",
+        "filters": "Filtri"
+    },
+    "teamMembersSummary": {
+        "title": "Membri",
+        "empty": "Questo team non ha ancora membri",
+        "twoNames": "{first} e {second}",
+        "moreNames": "{first}, {second} e altri {count}",
+        "manage": "Gestisci membri",
+        "add": "Aggiungi membri"
+    },
+    "enterpriseIdentities": {
+        "teams": "Team",
+        "noTeams": "Nessun team",
+        "teamsLoadError": "Impossibile caricare i team.",
+        "teamsLoadErrorDescription": "Controlla la connessione e riprova.",
+        "retry": "Riprova"
+    },
+    "inviteModal": {
+        "memberRoute": "Invita membri"
+    },
+    "teamInvitationTarget": {
+        "title": "Gestisci i membri di {name}",
+        "subtitle": "Team nel progetto {workspace}",
+        "subtitleWithRole": "Team nel progetto {workspace} • {role}",
+        "navigationLabel": "team",
+        "linkRoleHelpText": "Chi entra per la prima volta nel progetto riceve il ruolo del team. Puoi modificarlo nelle impostazioni del team. Chi è già membro mantiene il proprio ruolo nel progetto.",
+        "linkAdminWarning": "Chiunque usi questo link entra nel team {name} e ottiene i permessi di amministratore su tutto il progetto, compresa la gestione dei membri e dei link di invito. Condividilo solo con persone di cui ti fidi.",
+        "linkDeleteWarning": "Vuoi eliminare questo link di invito al team {name}? Nessuno potrà più usarlo per entrare nel team, nemmeno se lo ha già ricevuto. Chi lo ha già usato per entrare rimarrà nel team.",
+        "targetName": "Team: {name}"
+    },
+    "teamMembersRoute": {
+        "name": "Membri del team",
+        "placeholder": "Cerca membri da aggiungere",
+        "placeholderWithEmail": "Cerca membri da aggiungere o inserisci un indirizzo email",
+        "noResults": "Nessun membro corrisponde alla ricerca.",
+        "noResultsWithEmail": "Nessun membro corrisponde alla ricerca. Inserisci un indirizzo email completo per invitare una nuova persona.",
+        "emailRequiresInvitePermission": "Per invitare nuove persone devi avere il permesso di inviare inviti al progetto. Puoi comunque aggiungere chi ne è già membro.",
+        "inviteEmailDescription": "Entra nel progetto con il ruolo {role} tramite questo team",
+        "inviteEmailDescriptionNoRole": "Entra nel progetto tramite questo team, senza un ruolo nel progetto",
+        "alreadyInvited": "C'è già un invito in attesa per questo team.\nPuoi revocarlo nell'elenco qui sotto.",
+        "invitePending": "Invito in attesa",
+        "invitedSubtitle": "Nessun ruolo nel progetto, solo in questo team",
+        "invitationRevokedTitle": "Invito al team revocato",
+        "invitationRevokedMessage": "L'invito al team per {email} è stato revocato. L'invito al progetto resta valido: revoca anche quello per impedire l'accesso al progetto.",
+        "add": "Aggiungi",
+        "addCount": "Aggiungi {count}",
+        "alreadyInTeam": "Fa già parte di questo team",
+        "inTeamHint": "Nel team",
+        "membersTitle": "Membri",
+        "emptyTitle": "Questo team non ha ancora membri.",
+        "emptyDescription": "I membri ricevono il ruolo del team su tutte le risorse a cui il team ha accesso."
+    },
+    "scopeInvitationTarget": {
+        "title": "Condividi {name}",
+        "application": "Applicazione",
+        "table": "Tabella",
+        "view": "Vista",
+        "linkAdminWarning": "Chiunque usi questo link diventa amministratore di {name} e può gestirne tutti i contenuti, i permessi di accesso e i link di invito. Condividilo solo con persone di cui ti fidi.",
+        "linkDeleteWarning": "Vuoi eliminare questo link di invito a {name}? Nessuno potrà più usarlo per ottenere l'accesso, nemmeno se lo ha già ricevuto. Chi ha già ottenuto l'accesso tramite il link lo manterrà.",
+        "targetName": "{type}: {name}"
+    },
+    "invitationDataType": {
+        "scopeTarget": "{name} ({type}, {role})",
+        "teamTarget": "{name} (team)",
+        "scopeTypeApplication": "applicazione",
+        "scopeTypeTable": "tabella",
+        "scopeTypeView": "vista",
+        "scopeTypeOther": "oggetto"
+    },
+    "shareScope": {
+        "pendingNoWorkspaceRole": "Nessun ruolo nel progetto",
+        "searchPlaceholder": "Cerca {subjects} o inserisci un indirizzo email",
+        "searchSubjectsPlaceholder": "Cerca {subjects}",
+        "workspaceInvitationRequired": "Per invitare nuove persone devi avere il permesso di inviare inviti al progetto. Puoi comunque concedere l'accesso a chi ne è già membro.",
+        "add": "Aggiungi",
+        "addAs": "Aggiungi {count} con il ruolo {role}",
+        "inviteEmailDescription": "Riceve il ruolo {role} solo su questa risorsa ({type}), senza un ruolo nel progetto",
+        "alreadyInvited": "C'è già un invito in attesa per questa risorsa ({type}).\nPuoi modificarne il ruolo nell'elenco qui sotto senza inviare un altro invito.",
+        "alreadyAssigned": "Ha già un ruolo su questa risorsa ({type}).\nPuoi modificarlo nell'elenco qui sotto.",
+        "alreadyAdmin": "Ha già pieno accesso a questa risorsa ({type}) come amministratore a livello di {level}.\nPer limitarne l'accesso, riduci prima i permessi del ruolo a livello di {level}.",
+        "roleHere": "{role} su questa risorsa",
+        "adminHint": "Amministratore",
+        "noResults": "Nessun risultato tra {subjects}. Inserisci un indirizzo email completo per invitare una nuova persona.",
+        "noSubjectResults": "Nessun risultato tra {subjects}.",
+        "directAccess": "Accesso diretto a questa risorsa ({type})",
+        "roleHeading": "Ruolo",
+        "emptyTitle": "Nessuno ha ancora un ruolo assegnato direttamente su questa risorsa ({type}).",
+        "emptyDescription": "Le persone elencate qui sotto ereditano l'accesso dai livelli superiori.",
+        "invitePending": "Invito in attesa",
+        "invitationRevokedTitle": "Invito revocato",
+        "invitationRevokedMessage": "{email} non riceverà più un ruolo su questa risorsa ({type}). L'invito al progetto resta valido: revoca anche quello per impedire l'accesso al progetto.",
+        "noWorkspaceRole": "Nessun ruolo nel progetto, solo su questa risorsa ({type})",
+        "inheritedAdminHelpText": "Chi è amministratore a livello di {level} ha sempre pieno accesso a questa risorsa ({type}). Il ruolo assegnato qui non ha effetto. Per limitare l'accesso, riduci prima i permessi del ruolo a livello di {level}.",
+        "scopeAdminHelpText": "Ha pieno accesso a questa risorsa ({type}) e a tutto il suo contenuto. I ruoli assegnati al suo interno non hanno effetto. Per limitare l'accesso, riduci prima i permessi di questo ruolo.",
+        "inheritedAccess": "Altri con accesso",
+        "inherited": "(ereditato)",
+        "everyoneAt": "Tutti i membri di {name}",
+        "roleCount": "{count} {role}",
+        "fromWorkspace": "Dal progetto",
+        "fromWorkspaceExplanation": "Tutti mantengono il proprio ruolo nel progetto per tutte le risorse al suo interno, compresa questa ({type}).",
+        "manageWorkspaceRoles": "Gestisci i ruoli del progetto",
+        "identityRoleCount": "{count} identità con il ruolo {role} | {count} identità con il ruolo {role}",
+        "noInheritedAccess": "Nessun altro ha accesso a questa risorsa ({type}).",
+        "everyoneWithRoleOn": "Chiunque abbia un ruolo su {name}",
+        "fromLevel": "Dal livello {level}",
+        "fromLevelExplanation": "Il ruolo assegnato a livello di {level} si applica a tutte le risorse al suo interno, compresa questa ({type}), salvo dove è stato assegnato un ruolo diverso.",
+        "manageLevelRoles": "Gestisci i ruoli a livello di {level}",
+        "noAccessTitle": "Negare l'accesso?",
+        "noAccessDescription": "{name} perderà l'accesso a questa risorsa ({type}) e ai suoi contenuti, salvo quelli per cui ha un ruolo specifico.",
+        "noAccessSelectionDescription": "Il membro, il team o l'identità selezionata perderà l'accesso a questa risorsa ({type}) e ai suoi contenuti, salvo quelli per cui ha un ruolo specifico. | I membri, i team e le identità selezionati ({count}) perderanno l'accesso a questa risorsa ({type}) e ai suoi contenuti, salvo quelli per cui hanno un ruolo specifico.",
+        "noAccessConfirm": "Nega l'accesso",
+        "error": {
+            "title": "Impossibile caricare i dati",
+            "description": "Si è verificato un errore durante il caricamento dei dati dei membri."
+        }
+    },
+    "subjectRoleAssignments": {
+        "location": "{type} in {path}",
+        "application": "Applicazione",
+        "table": "Tabella",
+        "view": "Vista",
+        "remove": "Rimuovi il ruolo su {name}",
+        "showMore": "Mostra {count} altro ruolo | Mostra altri {count} ruoli"
+    },
+    "htmlElement": {
+        "source": "Codice sorgente HTML",
+        "sourceHelp": "Aggiungi codice HTML per personalizzare contenuti, layout o widget. Gli script al suo interno vengono eseguiti ogni volta che l'elemento viene mostrato nell'applicazione pubblicata e anche in anteprima, se JavaScript è consentito. Per aggiungere JavaScript a tutte le pagine, apri le impostazioni dell'applicazione e scegli «CSS/JS personalizzato».",
+        "placeholder": "Inserisci il codice sorgente HTML…",
+        "previewTitle": "Anteprima HTML"
+    },
+    "madeWithBaserow": {
+        "reportAbuse": "Segnala un abuso"
+    },
+    "automaticSnapshots": {
+        "title": "Snapshot automatici",
+        "modalTitle": "Snapshot automatici di {name}",
+        "enterpriseBadge": "Advanced",
+        "upsell": "Pianifica gli snapshot di {name} e conserva quelli più recenti.",
+        "learnMore": "Scopri di più",
+        "badgeOwn": "Pianificazione personalizzata",
+        "badgeOff": "Disattivata",
+        "badgeWorkspace": "Pianificazione del progetto",
+        "off": "Gli snapshot automatici di {name} sono disattivati. La pianificazione del progetto non si applica a questa risorsa.",
+        "none": "Pianifica gli snapshot di {name} e conserva le copie più recenti per poter tornare indietro in caso di errore.",
+        "nextRun": "Prossima esecuzione: {date}",
+        "edit": "Modifica pianificazione",
+        "customise": "Personalizza per {name}",
+        "setByWorkspace": "Impostata da un amministratore del progetto",
+        "resetToWorkspace": "Usa la pianificazione del progetto",
+        "remove": "Rimuovi pianificazione",
+        "setUp": "Configura una pianificazione",
+        "loadFailed": "Impossibile caricare le pianificazioni degli snapshot automatici.",
+        "save": "Salva pianificazione",
+        "repeatLabel": "Ripeti",
+        "repeatMinutes": "Minuti",
+        "repeatHourly": "Ogni ora",
+        "repeatDaily": "Ogni giorno",
+        "repeatWeekly": "Ogni settimana",
+        "repeatMonthly": "Ogni mese",
+        "weekdayLabel": "Giorno della settimana",
+        "dayOfMonthLabel": "Giorno del mese",
+        "dayOfMonthHelper": "Per i mesi più corti viene usato l'ultimo giorno del mese.",
+        "timeLabel": "Ora",
+        "timeFormatError": "Inserisci un orario nel formato 02:00.",
+        "everyMinutesLabel": "Intervallo in minuti",
+        "minutePastLabel": "Minuti dopo l'ora esatta (UTC)",
+        "timezoneLabel": "Fuso orario",
+        "maxSnapshotsNote": "Ogni applicazione conserva il numero massimo di snapshot impostato nella finestra degli snapshot o, in mancanza di un limite specifico, quello predefinito del progetto. Al raggiungimento del limite, ogni nuovo snapshot sostituisce il più vecchio tra quelli non protetti. Le applicazioni con limite 0 vengono saltate.",
+        "everyMinutes": "Ogni minuto | Ogni {minutes} minuti",
+        "everyHour": "Ogni ora al minuto {minute} (UTC)",
+        "everyDay": "Ogni giorno alle {time}",
+        "everyWeek": "Ogni {day} alle {time}",
+        "everyMonth": "Il giorno {day} di ogni mese alle {time}",
+        "blockedDisabled": "L'esecuzione non può riuscire perché gli snapshot sono disattivati.",
+        "blockedMaxSnapshotsZero": "Questa applicazione viene saltata perché il numero massimo di snapshot è 0.",
+        "blockedFullOfProtected": "Questa applicazione viene saltata perché ha raggiunto il limite di {count} snapshot e sono tutti protetti.",
+        "lastRun": "Ultima esecuzione: {status}",
+        "executionFailed": "Non riuscita",
+        "executionSucceeded": "Riuscita",
+        "scheduleBlocked": "Gli snapshot pianificati verranno creati quando ci sarà di nuovo spazio."
+    },
+    "automaticSnapshotsSettings": {
+        "title": "Snapshot automatici",
+        "intro": "Pianifica gli snapshot delle applicazioni del progetto. Ogni applicazione può seguire la pianificazione del progetto, averne una propria o avere gli snapshot automatici disattivati.",
+        "upsell": "Pianifica gli snapshot di tutte le applicazioni del progetto e conserva le copie più recenti.",
+        "workspaceSchedule": "Pianificazione del progetto",
+        "workspaceScheduleOff": "La pianificazione del progetto è disattivata. Gli snapshot vengono creati solo per le applicazioni che hanno una propria pianificazione.",
+        "workspaceScheduleNone": "Imposta una pianificazione per tutte le applicazioni del progetto, comprese quelle che verranno create in futuro. Ogni applicazione può comunque averne una propria.",
+        "setUpWorkspace": "Configura la pianificazione del progetto",
+        "removeWorkspace": "Rimuovi la pianificazione del progetto",
+        "covers": "Applicazioni che seguono questa pianificazione: {count}",
+        "nextRun": "Prossima esecuzione: {date}",
+        "applications": "Pianificazione per applicazione",
+        "searchPlaceholder": "Cerca applicazioni",
+        "selected": "Selezionate: {count}",
+        "applySchedule": "Applica una pianificazione",
+        "clearSelection": "Cancella selezione",
+        "selectAll": "Seleziona tutte le applicazioni",
+        "columnApplication": "Applicazione",
+        "columnFollows": "Pianificazione usata",
+        "columnSchedule": "Pianificazione",
+        "columnActions": "Azioni",
+        "badgeNotScheduled": "Nessuna pianificazione",
+        "rowActions": "Azioni per {name}",
+        "noApplications": "Questo progetto non ha ancora applicazioni.",
+        "noSearchResults": "Nessuna applicazione corrisponde alla ricerca.",
+        "customise": "Assegna una pianificazione personalizzata",
+        "turnOff": "Disattiva",
+        "turnOn": "Attiva",
+        "bulkTitle": "Pianificazione per le applicazioni selezionate"
+    },
+    "automaticSnapshotFailedNotification": {
+        "title": "Creazione dello snapshot automatico di {name} non riuscita.",
+        "description": "{error} Per i dettagli, apri la finestra degli snapshot dell'applicazione."
+    },
+    "kumaInlinePrompt": {
+        "createWithKuma": "Crea con Kuma AI",
+        "working": "Elaborazione in corso…",
+        "workingHint": "Di solito bastano pochi secondi",
+        "keyboardHint": "Invio per inviare · Maiusc + Invio per andare a capo",
+        "tryAgain": "Riprova",
+        "tryAgainHint": "Modifica la richiesta e riprova",
+        "undo": "Annulla modifica",
+        "close": "Chiudi",
+        "dismiss": "Ignora"
+    },
+    "serviceFilterKumaPrompt": {
+        "title": "Crea un filtro con Kuma AI",
+        "placeholder": "Descrivi le righe da mostrare, ad esempio solo le attività completate",
+        "submit": "Crea filtro",
+        "working": "Lettura della tabella e creazione del filtro in corso…",
+        "unsavedChanges": "Kuma usa i filtri salvati. Prima di inviare la richiesta, salva le modifiche ai filtri oppure chiudi questo pannello e annullale.",
+        "unsavedTable": "Kuma usa la tabella salvata. Prima di inviare la richiesta, salva la nuova tabella oppure chiudi questo pannello e seleziona di nuovo la tabella salvata.",
+        "suggestion_pageParameter": "Usa un parametro della pagina",
+        "suggestion_pageParameter_prompt": "Mostra solo le righe in cui [campo] è uguale al parametro di pagina [nome]",
+        "suggestion_user": "Solo le righe dell'utente connesso",
+        "suggestion_user_prompt": "Mostra solo le righe che appartengono all'utente connesso",
+        "suggestion_previousNode": "Usa il valore di un passaggio precedente",
+        "suggestion_previousNode_prompt": "Mostra solo le righe in cui [campo] è uguale al [campo] del trigger",
+        "suggestion_change": "Modifica o rimuovi un filtro",
+        "suggestion_change_prompt": "Modifica il filtro sul campo [campo] in modo che "
+    },
+    "publicAgentChat": {
+        "passwordTitle": "Questa chat è protetta da password",
+        "passwordDescription": "Inserisci la password per iniziare una conversazione.",
+        "enter": "Entra",
+        "wrongPassword": "La password non è corretta.",
+        "messagePlaceholder": "Scrivi un messaggio",
+        "newConversation": "Nuova conversazione",
+        "waiting": "In attesa che il team approvi un passaggio.",
+        "failed": "Si è verificato un errore. Invia di nuovo il messaggio.",
+        "unavailable": "Questa chat non è più disponibile.",
+        "restoreFailed": "Impossibile caricare la conversazione. Nuovo tentativo in corso…",
+        "stopped": "Risposta interrotta.",
+        "poweredBy": "Con la tecnologia di"
+    },
+    "agentChannels": {
+        "section": "Canali",
+        "sectionDescription": "Consenti alle persone esterne al progetto di parlare con l'agente.",
+        "addChannel": "Aggiungi canale",
+        "loadError": "Impossibile caricare i canali.",
+        "empty": "Per ora nessuna persona esterna al progetto può parlare con questo agente.",
+        "publicChat": "Chat pubblica",
+        "publicChatDescription": "Una pagina con un link dedicato.",
+        "websiteWidget": "Widget per siti web",
+        "websiteWidgetDescription": "Un pulsante per avviare la chat dal tuo sito web.",
+        "settings": "Impostazioni di {name}",
+        "channelEnabled": "Canale attivo",
+        "publicLink": "Link pubblico",
+        "publicLinkNote": "Chiunque abbia il link può chiedere all'agente qualsiasi informazione che l'agente è autorizzato a leggere. L'agente può usare tutti gli strumenti che non richiedono approvazione.",
+        "copyURL": "Copia URL",
+        "embedCode": "Codice da incorporare",
+        "embedCodeNote": "Aggiungi il codice a ogni pagina del sito in cui vuoi mostrare il pulsante. Chiunque visiti la pagina può chiedere all'agente qualsiasi informazione che l'agente è autorizzato a leggere. L'agente può usare tutti gli strumenti che non richiedono approvazione.",
+        "copyCode": "Copia codice",
+        "buttonText": "Testo del pulsante",
+        "accentColorButtonNote": "Questo colore viene usato anche per il pulsante.",
+        "buttonPosition": "Posizione del pulsante",
+        "left": "A sinistra",
+        "right": "A destra",
+        "restrictWithPassword": "Proteggi l'accesso con una password",
+        "passwordProtected": "L'accesso è protetto da password",
+        "changePassword": "Cambia password",
+        "password": "Password",
+        "passwordTitle": "Inserisci una password",
+        "passwordDescription": "Per accedere al link pubblico sarà necessario inserire la password. Scegli una password di almeno 8 caratteri. Verrà salvata in modo sicuro.",
+        "changePasswordDescription": "Se cambi la password, la precedente non sarà più valida. Scegli una nuova password di almeno 8 caratteri. Verrà salvata in modo sicuro.",
+        "setPassword": "Imposta password",
+        "disablePasswordTitle": "Disattivare la protezione con password per questo link pubblico?",
+        "disablePasswordDescription": "Se disattivi la protezione, la password verrà eliminata e non potrà essere recuperata.",
+        "disablePassword": "Disattiva",
+        "title": "Titolo",
+        "welcomeText": "Testo di benvenuto",
+        "welcomeTextTooLong": "Il testo di benvenuto può contenere al massimo {max} caratteri.",
+        "deleteChannel": "Elimina canale",
+        "appearance": "Aspetto",
+        "accentColor": "Colore principale",
+        "background": "Sfondo",
+        "backgroundPlain": "Tinta unita",
+        "backgroundGradient": "Sfumatura",
+        "backgroundColor": "Colore di sfondo",
+        "resetColor": "Ripristina",
+        "automatic": "Automatico"
     }
 }

@@ -290,7 +290,8 @@
     },
     "premiumFieldType": {
         "ai": "Prompt pour l'IA",
-        "aiDescription": "Champ en lecture seule contenant un texte généré par une IA en fonction du prompt définit."
+        "aiDescription": "Champ en lecture seule contenant un texte généré par une IA en fonction du prompt définit.",
+        "aiRichTextDescription": "Un champ en lecture seule contenant du texte généré par l'IA à partir du prompt du champ, mis en forme avec Markdown."
     },
     "fieldAISubForm": {
         "AIType": "Type d'IA",
@@ -395,7 +396,8 @@
     "chart": {
         "other": "Autre",
         "true": "vrai",
-        "false": "faux"
+        "false": "faux",
+        "empty": "Vide"
     },
     "generateAIValuesModal": {
         "title": "Générer toutes les valeurs IA",
@@ -458,13 +460,21 @@
         "lineChart": "Courbes",
         "pieChart": "Secteurs",
         "doughnutChart": "Anneau",
-        "polarAreaChart": "Aire polaire"
+        "polarAreaChart": "Aire polaire",
+        "seriesColor": "Couleur",
+        "automaticColor": "Utiliser une couleur automatique"
     },
     "aggregationGroupByForm": {
         "groupByFieldLabel": "Grouper par",
         "groupByNone": "Aucun",
         "groupByRowId": "ID de ligne",
-        "rowIdDisabledTooltip": "Le regroupement par ID de ligne est actuellement indisponible, car le champ principal peut contenir plusieurs valeurs."
+        "rowIdDisabledTooltip": "Le regroupement par ID de ligne est actuellement indisponible, car le champ principal peut contenir plusieurs valeurs.",
+        "groupedByField": "Regroupé par {field}",
+        "bucketLimit": "Nombre maximal de groupes",
+        "bucketLimitHelp": "Inclut le groupe Autre. Laissez vide pour utiliser le maximum du serveur ({max}).",
+        "modeLabel": "Regrouper les sélections multiples",
+        "completeSelection": "Sélection complète",
+        "eachOption": "Chaque option sélectionnée"
     },
     "aggregationSortByForm": {
         "sortByFieldLabel": "Trier par",
@@ -475,5 +485,8 @@
     "aiProviderModelFeature": {
         "aiFields": "Champs IA",
         "aiFieldsDescription": "Générez des valeurs dans les champs IA."
+    },
+    "premiumDashboardShareOptions": {
+        "hideLogo": "Masquer le logo Baserow sur le tableau de bord partagé"
     }
 }

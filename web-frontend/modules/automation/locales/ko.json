@@ -77,7 +77,8 @@
         "switchLabelDisabled": "비활성화",
         "switchLabelPaused": "일시 중지됨",
         "switchLabelLive": "라이브",
-        "lastPublished": "마지막 게시됨"
+        "lastPublished": "마지막 게시됨",
+        "untrustedContentWarning": "사용자 지정 코드 노드가 차단되었습니다. 이 워크플로의 콘텐츠를 신뢰하기 전에 가져오기 보고서를 검토하세요."
     },
     "dataProviderType": {
         "currentIteration": "현재 버전",

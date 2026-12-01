@@ -89,7 +89,8 @@
         "switchLabelDisabled": "Wyłączony",
         "switchLabelPaused": "Wstrzymany",
         "switchLabelLive": "Aktywny",
-        "lastPublished": "Ostatnia publikacja"
+        "lastPublished": "Ostatnia publikacja",
+        "untrustedContentWarning": "Węzły z kodem własnym zostały zablokowane. Zapoznaj się z raportem importu, zanim użyjesz zawartości tego procesu."
     },
     "dataProviderType": {
         "currentIteration": "Bieżąca iteracja",
