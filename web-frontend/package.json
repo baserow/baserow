@@ -58,7 +58,7 @@
     "@tiptap/extension-highlight": "3.27.4",
     "@tiptap/extension-history": "3.27.4",
     "@tiptap/extension-horizontal-rule": "3.27.4",
-    "@tiptap/extension-image": "3.27.4",
+    "@tiptap/extension-image": "3.35.1",
     "@tiptap/extension-italic": "3.27.4",
     "@tiptap/extension-link": "3.27.4",
     "@tiptap/extension-list": "3.27.4",
