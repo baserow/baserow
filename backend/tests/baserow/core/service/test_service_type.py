@@ -4,6 +4,7 @@ import pytest
 from rest_framework.exceptions import PermissionDenied
 
 from baserow.api.exceptions import RequestBodyValidationException
+from baserow.core.formula.types import BaserowFormulaObject
 from baserow.core.registries import ImportExportConfig
 from baserow.core.services.handler import ServiceHandler
 from baserow.core.services.models import Service
@@ -45,6 +46,46 @@ def test_service_export_redacts_sensitive_scalars(data_fixture, exclude_sensitiv
         else:
             assert exported[prop_name]["formula"] == formula
         assert getattr(service, prop_name)["formula"] == formula
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,mode,kept",
+    [
+        ("get('tool_input.recipient')", "simple", True),
+        ("get('previous_node.1.email')", "advanced", True),
+        ("concat('Dear ', get('tool_input.name'))", "simple", False),
+        ("get('tool_input.recipient')", "raw", False),
+        ("'recipient@example.com'", "simple", False),
+    ],
+)
+def test_service_export_keeps_sensitive_formulas_that_only_reference_data(
+    data_fixture, formula, mode, kept
+):
+    """
+    A field that only points at other data carries nothing of its own, so a
+    workspace export keeps it. Anything with literal text is still left out.
+    """
+
+    formula_object = BaserowFormulaObject.create(formula, mode=mode)
+    services = [
+        (
+            data_fixture.create_core_smtp_email_service(to_emails=formula_object),
+            "to_emails",
+        ),
+        (
+            data_fixture.create_core_http_request_service(body_content=formula_object),
+            "body_content",
+        ),
+    ]
+    for service, prop_name in services:
+        exported = ServiceHandler().export_service(
+            service,
+            import_export_config=ImportExportConfig(
+                include_permission_data=False, exclude_sensitive_data=True
+            ),
+        )
+        assert exported[prop_name] == (formula_object if kept else None)
 
 
 def test_service_type_is_active_by_default(mocker):

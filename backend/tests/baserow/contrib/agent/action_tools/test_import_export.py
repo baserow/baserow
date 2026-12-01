@@ -93,8 +93,9 @@ def test_external_copy_disabled_and_redacted_without_reseeding(
     app_type = AgentApplicationType()
     serialized = app_type.export_serialized(agent, config)
     exported_action = serialized["actions"][0]
-    assert exported_action["service"]["subject"] is None
-    assert exported_action["service"]["to_emails"] is None
+    # The literal sender is left out, the fields bound to the action's inputs
+    # are kept: they hold no data of their own.
+    assert exported_action["service"]["from_email"] is None
     assert serialized["integrations"][0]["password"] is None
     id_mapping = {}
     copied = app_type.import_serialized(
@@ -103,8 +104,12 @@ def test_external_copy_disabled_and_redacted_without_reseeding(
     [clone] = AgentActionHandler().list_actions(copied)
     assert clone.enabled is False and clone.ask_first is True
     assert clone.inputs == action.inputs
-    assert clone.service.specific.subject["formula"] == ""
-    assert clone.service.specific.to_emails["formula"] == ""
+    clone_service = clone.service.specific
+    for field, item in zip(("to_emails", "subject", "body"), action.inputs):
+        assert getattr(clone_service, field)["formula"] == (
+            f"get('tool_input.{item['id']}')"
+        )
+    assert clone_service.from_email["formula"] == ""
     assert clone.service.integration.specific.password in (None, "")
     assert id_mapping["agent_actions"][action.id] == clone.id
 

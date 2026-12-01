@@ -27,8 +27,10 @@ from baserow.core.formula.exceptions import (
     InvalidFormulaContext,
     InvalidFormulaContextContent,
 )
+from baserow.core.formula.literals import is_direct_variable_reference
 from baserow.core.formula.parser.exceptions import BaserowFormulaException
 from baserow.core.formula.registries import formula_runtime_function_registry
+from baserow.core.formula.types import BASEROW_FORMULA_MODE_RAW, BaserowFormulaObject
 from baserow.core.formula.validator import ensure_integer
 from baserow.core.integrations.mixins import IntegrationConsumerMixin
 from baserow.core.models import Workspace
@@ -125,6 +127,10 @@ class ServiceType(
                 if prop_name not in serialized:
                     continue
                 value = serialized[prop_name]
+                if self._only_references_data(prop_name, value):
+                    # Points at an input or another node and holds nothing of
+                    # its own, so the copy keeps working without leaking data.
+                    continue
                 serialized[prop_name] = (
                     [
                         {**row, "value": None} if isinstance(row, dict) else row
@@ -143,6 +149,14 @@ class ServiceType(
                 else sanitize_sample_data(sample_data)
             )
         return serialized
+
+    def _only_references_data(self, prop_name: str, value: Any) -> bool:
+        if prop_name not in self.simple_formula_fields or not isinstance(value, dict):
+            return False
+        formula = BaserowFormulaObject.to_formula(value)
+        return formula["mode"] != BASEROW_FORMULA_MODE_RAW and (
+            is_direct_variable_reference(formula["formula"])
+        )
 
     # Whether this type's services return a list of records. A type whose services
     # can return either says so per service in `returns_list`.
