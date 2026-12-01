@@ -3946,6 +3946,15 @@ class LinkRowFieldType(
 
         return None
 
+    @staticmethod
+    def _related_model_key(table_id: int) -> str:
+        """
+        :param table_id: The linked table.
+        :return: The key of the linked table's model in `baserow_models`.
+        """
+
+        return Table.get_table_model_name(table_id).lower()
+
     def _prefetch_related_model_caches(self, model: "GeneratedTableModel") -> None:
         """
         Reads the caches of every table the model links to at once, instead of one
@@ -3954,19 +3963,13 @@ class LinkRowFieldType(
         :param model: The model whose link row fields are being set up.
         """
 
-        field_objects = [
-            *model._field_objects.values(),
-            *model._trashed_field_objects.values(),
-        ]
         prefetch_model_caches(
             [
                 field_object["field"].link_row_table_id
-                for field_object in field_objects
+                for field_object in model.get_field_objects(include_trash=True)
                 if isinstance(field_object["type"], LinkRowFieldType)
                 and field_object["field"].link_row_table_id is not None
-                and Table.get_table_model_name(
-                    field_object["field"].link_row_table_id
-                ).lower()
+                and self._related_model_key(field_object["field"].link_row_table_id)
                 not in model.baserow_models
             ]
         )
@@ -3982,9 +3985,7 @@ class LinkRowFieldType(
         if instance.is_self_referencing:
             related_model = model
         else:
-            related_model_name = Table.get_table_model_name(
-                instance.link_row_table_id
-            ).lower()
+            related_model_name = self._related_model_key(instance.link_row_table_id)
             related_model = model.baserow_models.get(related_model_name)
             # If we do not have a related table model already we can generate a new one.
             if related_model is None:
