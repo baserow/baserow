@@ -189,11 +189,16 @@ class DateFilterWidgetType(FilterWidgetType):
             "date_is_on_or_after",
         }
     )
-    allowed_fields = [*FilterWidgetType.allowed_fields, "default_value"]
-    serializer_field_names = [*FilterWidgetType.serializer_field_names, "default_value"]
+    allowed_fields = [*FilterWidgetType.allowed_fields, "default_value", "date_format"]
+    serializer_field_names = [
+        *FilterWidgetType.serializer_field_names,
+        "default_value",
+        "date_format",
+    ]
     public_serializer_field_names = [
         *FilterWidgetType.public_serializer_field_names,
         "default_value",
+        "date_format",
     ]
 
     serializer_field_overrides = {
@@ -203,6 +208,7 @@ class DateFilterWidgetType(FilterWidgetType):
 
     class SerializedDict(FilterWidgetType.SerializedDict):
         default_value: str | None
+        date_format: str
 
     def get_dispatch_data(self, widget: Widget, values: dict[str, Any]) -> date | str:
         return values.get(

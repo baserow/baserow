@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
+from baserow.core.constants import DATE_FORMAT_CHOICES
 from baserow.core.formula.field import FormulaField
 from baserow.core.mixins import (
     CreatedAndUpdatedOnMixin,
@@ -178,6 +179,9 @@ class TextFilterWidget(FilterWidget):
 
 class DateFilterWidget(FilterWidget):
     default_value = models.DateField(null=True, blank=True)
+    date_format = models.CharField(
+        choices=DATE_FORMAT_CHOICES, default="ISO", db_default="ISO", max_length=32
+    )
 
 
 class WidgetFilterTarget(models.Model):

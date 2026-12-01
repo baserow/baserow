@@ -34,6 +34,19 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("default_value", models.DateField(blank=True, null=True)),
+                (
+                    "date_format",
+                    models.CharField(
+                        choices=[
+                            ("EU", "European (D/M/Y)"),
+                            ("US", "US (M/D/Y)"),
+                            ("ISO", "ISO (Y-M-D)"),
+                        ],
+                        db_default="ISO",
+                        default="ISO",
+                        max_length=32,
+                    ),
+                ),
             ],
             options={
                 "abstract": False,

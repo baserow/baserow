@@ -25,19 +25,26 @@ def test_date_filter_default_and_export(api_client, data_fixture):
     url = reverse("api:dashboard:widgets:list", kwargs={"dashboard_id": dashboard.id})
     response = api_client.post(
         url,
-        {"type": "date_filter", "title": "Order date", "default_value": "2028-02-29"},
+        {
+            "type": "date_filter",
+            "title": "Order date",
+            "default_value": "2028-02-29",
+            "date_format": "EU",
+        },
         format="json",
         **headers,
     )
     assert response.status_code == 200, response.json()
     widget = response.json()
     assert widget["default_value"] == "2028-02-29"
+    assert widget["date_format"] == "EU"
     assert widget["target_filters"] == []
     config = ImportExportConfig(include_permission_data=True)
     exported = json.loads(
         json.dumps(DashboardApplicationType().export_serialized(dashboard, config))
     )
     assert exported["widgets"][0]["default_value"] == "2028-02-29"
+    assert exported["widgets"][0]["date_format"] == "EU"
     imported = DashboardApplicationType().import_serialized(
         dashboard.workspace, exported, config, id_mapping={}
     )
@@ -49,13 +56,20 @@ def test_date_filter_default_and_export(api_client, data_fixture):
         )
         assert copied_widgets.status_code == 200, copied_widgets.json()
         assert copied_widgets.json()[0]["default_value"] == "2028-02-29"
+        assert copied_widgets.json()[0]["date_format"] == "EU"
     public = api_client.get(
         reverse("api:dashboard:public:info", kwargs={"slug": dashboard.slug})
     )
     assert public.status_code == 200, public.json()
     assert public.json()["widgets"][0]["default_value"] == "2028-02-29"
+    assert public.json()["widgets"][0]["date_format"] == "EU"
     assert public.json()["widgets"][0]["target_widget_ids"] == []
     detail = reverse("api:dashboard:widgets:item", kwargs={"widget_id": widget["id"]})
+    response = api_client.patch(
+        detail, {"date_format": "invalid"}, format="json", **headers
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["date_format"][0]["code"] == "invalid_choice"
     assert (
         api_client.patch(
             detail, {"default_value": "2027-02-29"}, format="json", **headers
@@ -67,6 +81,23 @@ def test_date_filter_default_and_export(api_client, data_fixture):
     )
     assert response.status_code == 200, response.json()
     assert response.json()["default_value"] is None
+
+
+@pytest.mark.django_db
+def test_import_date_filter_without_date_format(data_fixture):
+    user = data_fixture.create_user()
+    dashboard = data_fixture.create_dashboard_application(user=user)
+    widget = WidgetService().create_widget(
+        user, "date_filter", dashboard.id, title="Order date"
+    )
+    assert widget.date_format == "ISO"
+    config = ImportExportConfig(include_permission_data=True)
+    exported = DashboardApplicationType().export_serialized(dashboard, config)
+    del exported["widgets"][0]["date_format"]
+    imported = DashboardApplicationType().import_serialized(
+        dashboard.workspace, exported, config, id_mapping={}
+    )
+    assert imported.widget_set.get().specific.date_format == "ISO"
 
 
 @pytest.mark.django_db
@@ -119,7 +150,12 @@ def test_filter_orders_by_local_day(
     )
     response = api_client.post(
         widgets_url,
-        {"type": "date_filter", "title": "Order date", "default_value": "2026-11-01"},
+        {
+            "type": "date_filter",
+            "title": "Order date",
+            "default_value": "2026-11-01",
+            "date_format": "US",
+        },
         format="json",
         **headers,
     )
@@ -199,14 +235,19 @@ def test_change_and_undo_date_filter_default(data_fixture):
         user, "date_filter", dashboard.id, title="Order date"
     )
     UpdateWidgetActionType.do(
-        user, widget.id, "date_filter", {"default_value": "2028-02-29"}
+        user,
+        widget.id,
+        "date_filter",
+        {"default_value": "2028-02-29", "date_format": "US"},
     )
     scopes = [ApplicationActionScopeType.value(application_id=dashboard.id)]
     undone = ActionHandler.undo(user, scopes, "date-default")
     assert_undo_redo_actions_are_valid(undone, [UpdateWidgetActionType])
     widget.refresh_from_db()
     assert widget.default_value is None
+    assert widget.date_format == "ISO"
     redone = ActionHandler.redo(user, scopes, "date-default")
     assert_undo_redo_actions_are_valid(redone, [UpdateWidgetActionType])
     widget.refresh_from_db()
     assert widget.default_value.isoformat() == "2028-02-29"
+    assert widget.date_format == "US"
