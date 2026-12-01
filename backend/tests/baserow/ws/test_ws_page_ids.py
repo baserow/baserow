@@ -68,7 +68,16 @@ def test_page_types_refuse_invalid_ids(value):
 
 @pytest.mark.parametrize(
     "parameters",
-    [{}, {"slug": 1}, {"slug": [1]}, {"slug": "abc", "token": {"a": 1}}],
+    [
+        {},
+        {"slug": 1},
+        {"slug": [1]},
+        {"slug": "ab\x00c"},
+        {"slug": "\ud800"},
+        {"slug": "abc", "token": {"a": 1}},
+        {"slug": "abc", "token": "t\x00"},
+        {"slug": "abc", "token": "\udfff"},
+    ],
 )
 def test_public_view_page_refuses_invalid_parameters(parameters):
     assert page_registry.get("view").clean_parameters(**parameters) is None
@@ -89,6 +98,8 @@ def test_chat_runs_page_refuses_invalid_run_type():
         ({"test_param": None}, {"test_param": None}),
         ({"test_param": 1.5}, {"test_param": 1.5}),
         ({"test_param": True}, None),
+        ({"test_param": "a\x00"}, None),
+        ({"test_param": "\ud800"}, None),
         ({"test_param": float("nan")}, None),
         ({"test_param": float("inf")}, None),
         ({"test_param": [1]}, None),
@@ -101,6 +112,21 @@ def test_default_clean_parameters_keeps_only_scalars(parameters, expected):
         parameters = ["test_param"]
 
     assert DefaultPageType().clean_parameters(**parameters) == expected
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [(5, 5), ("5", 5)] + [(value, None) for value in INVALID_IDS],
+)
+def test_default_clean_parameters_converts_ids(value, expected):
+    class DefaultPageType(PageType):
+        type = "default"
+        parameters = ["thing_id", "name"]
+
+    cleaned = DefaultPageType().clean_parameters(thing_id=value, name="a")
+    assert cleaned == (
+        None if expected is None else {"thing_id": expected, "name": "a"}
+    )
 
 
 async def _connect(token):
@@ -179,6 +205,13 @@ async def test_invalid_page_messages_are_ignored(data_fixture):
                 {"page": "view", "slug": value},
                 {"remove_page": "view", "slug": value},
             ]
+    for slug in ["ab\x00c", "\ud800"]:
+        messages += [
+            {"page": "view", "slug": slug},
+            {"page": "view", "slug": "abc", "token": slug},
+            {"remove_page": "view", "slug": slug},
+            {"type": "presence.focus", "page": "view", "slug": slug},
+        ]
     for message in messages:
         await communicator.send_json_to(message)
 
@@ -219,19 +252,35 @@ async def test_page_id_sent_as_string_is_converted(data_fixture):
 @pytest.mark.asyncio
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.websockets
-async def test_unsubscribing_a_page_that_is_not_subscribed(data_fixture):
+@pytest.mark.parametrize(
+    "page,parameters",
+    [
+        ("table", None),
+        # Channels refuses these group names, so leaving the group would fail.
+        ("view", {"slug": "a b", "token": None}),
+        ("view", {"slug": "a" * 120, "token": None}),
+        ("chat_runs", {"run_type": "a b", "chat_id": 1}),
+    ],
+)
+async def test_unsubscribing_a_page_that_is_not_subscribed(
+    data_fixture, page, parameters
+):
     user, token = data_fixture.create_user_and_token()
     table = data_fixture.create_database_table(user=user)
+    if parameters is None:
+        parameters = {"table_id": table.id}
     communicator = await _connect(token)
 
-    await communicator.send_json_to({"remove_page": "table", "table_id": table.id})
+    await communicator.send_json_to({"remove_page": page, **parameters})
     response = await communicator.receive_json_from(timeout=5)
     assert response == {
         "type": "page_discard",
-        "page": "table",
-        "parameters": {"table_id": table.id},
+        "page": page,
+        "parameters": parameters,
     }
     assert await communicator.receive_nothing(timeout=0.2)
+
+    await _assert_subscribes(communicator, table)
     await communicator.disconnect()
 
 

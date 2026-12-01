@@ -2,7 +2,7 @@ from baserow.contrib.database.views.exceptions import ViewDoesNotExist
 from baserow.contrib.database.views.handler import ViewHandler
 from baserow.core.exceptions import PermissionDenied, UserNotInWorkspace
 from baserow.core.handler import CoreHandler
-from baserow.ws.registries import PageType, parse_page_id
+from baserow.ws.registries import PageType
 from baserow_enterprise.view_ownership_types import RestrictedViewOwnershipType
 from baserow_enterprise.views.operations import (
     ListenToAllRestrictedViewEventsOperationType,
@@ -22,17 +22,6 @@ class RestrictedViewPageType(PageType):
 
     type = "restricted_view"
     parameters = ["restricted_view_id"]
-
-    def clean_parameters(self, restricted_view_id=None, **kwargs):
-        """
-        :return: The restricted view id as an integer, or None when it is not
-            valid.
-        """
-
-        restricted_view_id = parse_page_id(restricted_view_id)
-        if restricted_view_id is None:
-            return None
-        return {"restricted_view_id": restricted_view_id}
 
     def can_add(self, user, web_socket_id, restricted_view_id, **kwargs):
         try:

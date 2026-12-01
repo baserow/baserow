@@ -30,15 +30,33 @@ def parse_page_id(value: Any) -> int | None:
     return None
 
 
+def is_valid_page_string(value: Any) -> bool:
+    """
+    :param value: A page parameter value the client sent.
+    :return: Whether it is a string the database can store, so without NUL
+        characters or lone surrogates.
+    """
+
+    if not isinstance(value, str) or "\x00" in value:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _is_plain_parameter(value: Any) -> bool:
     """
     :param value: A page parameter value the client sent.
-    :return: Whether it is null, a string, a whole number or a finite decimal
-        number. Booleans, NaN, infinity, lists and objects are not.
+    :return: Whether it is null, a valid string, a whole number or a finite
+        decimal number. Booleans, NaN, infinity, lists and objects are not.
     """
 
-    if value is None or isinstance(value, str):
+    if value is None:
         return True
+    if isinstance(value, str):
+        return is_valid_page_string(value)
     if isinstance(value, bool):
         return False
     if isinstance(value, int):
@@ -72,11 +90,14 @@ class PageType(Instance):
         """
         Converts the parameters the client sent into the values that the other
         methods receive. It runs before `can_add`, `get_group_name` and the
-        presence methods, so they can rely on the values. Page types with id
-        parameters should override it to convert them with `parse_page_id`.
+        presence methods, so they can rely on the values.
 
-        By default strings, whole numbers, finite decimal numbers and null are kept
-        as they are.
+        By default a parameter whose name ends with `_id` is converted to an
+        integer with `parse_page_id`, so it can't be null or anything other than a
+        positive whole number. Other parameters are kept as they are when they are
+        a string the database can store, a whole number, a finite decimal number
+        or null. Override it to check a parameter more strictly, or to allow an
+        `_id` parameter that is optional or not a number.
 
         :param kwargs: The parameters as the client sent them, which can be of
             any JSON type.
@@ -84,9 +105,16 @@ class PageType(Instance):
             which case the message is ignored.
         """
 
-        if all(_is_plain_parameter(value) for value in kwargs.values()):
-            return kwargs
-        return None
+        cleaned = {}
+        for name, value in kwargs.items():
+            if name.endswith("_id"):
+                value = parse_page_id(value)
+                if value is None:
+                    return None
+            elif not _is_plain_parameter(value):
+                return None
+            cleaned[name] = value
+        return cleaned
 
     def can_add(self, user: Any, web_socket_id: str, **kwargs: Any) -> bool:
         """
