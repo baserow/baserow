@@ -1,5 +1,6 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import {
+  getToken,
   setToken,
   unsetToken,
   userSourceCookieTokenName,
@@ -36,6 +37,9 @@ describe('User source user store', () => {
   })
 
   afterEach(async () => {
+    vi.restoreAllMocks()
+    // The cookie of a test must not be the one the next test starts with.
+    await unsetToken(testApp.nuxtApp, userSourceCookieTokenName)
     await testApp.afterEach()
   })
 
@@ -80,6 +84,46 @@ describe('User source user store', () => {
       token({ jti: 'rotated', session_id: 'login' }),
       userSourceCookieTokenName
     )
+
+    const forgotten = await store.dispatch(
+      'userSourceUser/forgetLoginEndedElsewhere',
+      { application }
+    )
+
+    expect(forgotten).toBe(false)
+    expect(store.getters['userSourceUser/isAuthenticated'](application)).toBe(
+      true
+    )
+  })
+
+  test('keeps the login when the browser refuses to save the cookie', async () => {
+    // The browser of an iframe on another site ignores the cookie writes of the
+    // application.
+    vi.spyOn(document, 'cookie', 'set').mockImplementation(() => {})
+
+    await login(token({ jti: 'login' }))
+    expect(
+      await getToken(testApp.nuxtApp, userSourceCookieTokenName)
+    ).toBeFalsy()
+
+    const forgotten = await store.dispatch(
+      'userSourceUser/forgetLoginEndedElsewhere',
+      { application }
+    )
+
+    expect(forgotten).toBe(false)
+    expect(store.getters['userSourceUser/isAuthenticated'](application)).toBe(
+      true
+    )
+  })
+
+  test('keeps a login that was made without a cookie', async () => {
+    await store.dispatch('userSourceUser/login', {
+      application,
+      access: accessToken,
+      refresh: token({ jti: 'login' }),
+      setCookie: false,
+    })
 
     const forgotten = await store.dispatch(
       'userSourceUser/forgetLoginEndedElsewhere',
