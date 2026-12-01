@@ -99,7 +99,7 @@ export const registerRealtimeEvents = (realtime) => {
       }
       const view = store.getters['view/getSelected']
       const viewMustBeRefreshed =
-        view &&
+        store.getters['view/hasSelected'] &&
         app.$registry
           .get('view', view.type)
           .shouldRefreshWhenFieldCreated(
@@ -139,7 +139,9 @@ export const registerRealtimeEvents = (realtime) => {
         async callback() {
           await store.dispatch('field/fieldRestored', {
             table,
-            selectedView: store.getters['view/getSelected'],
+            selectedView: store.getters['view/hasSelected']
+              ? store.getters['view/getSelected']
+              : null,
             values: data.field,
           })
         },
