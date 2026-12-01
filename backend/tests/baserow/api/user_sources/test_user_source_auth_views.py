@@ -1024,6 +1024,9 @@ def test_user_source_token_blacklist(
     api_client, data_fixture, api_request_factory, stub_user_source_registry
 ):
     published_builder = data_fixture.create_builder_application(workspace=None)
+    data_fixture.create_builder_custom_domain(
+        domain_name="test.getbaserow.io", published_to=published_builder
+    )
 
     user_source = data_fixture.create_user_source_with_first_type(
         application=published_builder
@@ -1034,6 +1037,15 @@ def test_user_source_token_blacklist(
     refresh_token = us_user.get_refresh_token()
     refresh_token_str = str(us_user.get_refresh_token())
     access_token = UserSourceToken(refresh_token_str).access_token
+
+    fake_request = api_request_factory.get(
+        "/", HTTP_AUTHORIZATION=f"JWT {access_token}"
+    )
+    auth = UserSourceJSONWebTokenAuthentication()
+
+    with stub_user_source_registry(get_user_return=us_user):
+        authenticated_user, _ = auth.authenticate(fake_request)
+    assert authenticated_user == us_user
 
     response = api_client.post(
         reverse("api:user_sources:token_blacklist"),
@@ -1048,8 +1060,5 @@ def test_user_source_token_blacklist(
     assert token.expires_at.timestamp() == refresh_token.payload["exp"]
 
     # The access tokens of the logged out session don't authenticate anymore.
-    fake_request = api_request_factory.get(
-        "/", HTTP_AUTHORIZATION=f"JWT {access_token}"
-    )
     with stub_user_source_registry(get_user_return=us_user):
-        assert UserSourceJSONWebTokenAuthentication().authenticate(fake_request) is None
+        assert auth.authenticate(fake_request) is None
