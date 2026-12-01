@@ -36,7 +36,7 @@
     "pageForm": {
         "nameLabel": "Nome",
         "errorNameNotUnique": "Una pagina con questo nome esiste già",
-        "defaultName": "Page",
+        "defaultName": "Pagina",
         "errorStartingSlash": "Un percorso valido deve iniziare con '/'",
         "errorValidPathCharacters": "Il percorso contiene caratteri non validi",
         "pathLabel": "Percorso",
@@ -142,7 +142,8 @@
         "errorIframeContentMissing": "Contenuto IFrame mancante",
         "errorNoMenuItem": "Nessuna voce di menu configurata",
         "errorMenuItemInError": "Almeno una voce di menu non è configurata correttamente",
-        "errorSubMenuItemInError": "Almeno un sottomenu non è configurato correttamente"
+        "errorSubMenuItemInError": "Almeno un sottomenu non è configurato correttamente",
+        "errorInvalidVisibilityCondition": "La condizione di visibilità non è valida"
     },
     "addElementButton": {
         "label": "Elemento"
@@ -178,7 +179,8 @@
         "general": "Generale",
         "events": "Eventi",
         "eventsTabDeactivatedNoEvents": "Questo elemento non supporta nessun evento",
-        "eventsTabInError": "Una o più azioni non sono configurate correttamente."
+        "eventsTabInError": "Una o più azioni non sono configurate correttamente.",
+        "visibilityTabInError": "La condizione di visibilità contiene una formula non valida."
     },
     "emptySidePanelState": {
         "message": "Clicca su uno degli elementi per vedere maggiori dettagli"
@@ -436,7 +438,8 @@
         "domainNameLabel": "Nome dominio"
     },
     "subDomainForm": {
-        "domainNameLabel": "Nome dominio"
+        "domainNameLabel": "Nome dominio",
+        "noDotError": "Il sottodominio non può contenere punti"
     },
     "verticalAlignmentSelector": {
         "alignmentCenter": "Centro",
@@ -453,7 +456,9 @@
         "loginErrorToastTitle": "Autenticazione non riuscita",
         "authorizedToastTitle": "Autenticazione richiesta",
         "authorizedToastMessage": "Devi aver effettuato l'accesso per visualizzare questa pagina. Accedi per continuare.",
-        "siteNotFound": "Sito non trovato"
+        "siteNotFound": "Sito non trovato",
+        "siteUpdatedToastTitle": "Sito aggiornato",
+        "siteUpdatedToastMessage": "Il sito è stato aggiornato mentre lo usavi. La pagina è stata ricaricata. Riprova."
     },
     "mainThemeConfigBlock": {
         "headingLabel": "Titolo {i} (h{i})",
@@ -466,10 +471,12 @@
     "eventTypes": {
         "clickLabel": "Al click",
         "submitLabel": "All'invio",
-        "afterLoginLabel": "Dopo login"
+        "afterLoginLabel": "Dopo login",
+        "changeLabel": "Alla modifica"
     },
     "getExpressionComponent": {
-        "errorTooltip": "Riferimento non valido"
+        "errorTooltip": "Riferimento non valido",
+        "remove": "Rimuovi questo dato"
     },
     "tableElementForm": {
         "fields": "Campi",
@@ -490,7 +497,8 @@
         "orientationHorizontal": "Orizzontale",
         "orientationVertical": "Verticale",
         "buttonLoadMoreLabel": "Mostra altri",
-        "propertySelectorMissingArrays": "Nessun campo a valori multipli trovato da usare come righe."
+        "propertySelectorMissingArrays": "Nessun campo a valori multipli trovato da usare come righe.",
+        "styleColumn": "Stile"
     },
     "tableElement": {
         "showMore": "Mostra di più",
@@ -538,7 +546,8 @@
     "currentRecordDataProviderType": {
         "index": "Indice",
         "firstPartName": "Sorgente dati: {name}",
-        "schemaProperty": "{prefixName}: {schemaProperty}"
+        "schemaProperty": "{prefixName}: {schemaProperty}",
+        "chipSourceName": "Record corrente"
     },
     "workflowAction": {
         "sampleDataModalTitle": "Payload per {actionLabel}",
@@ -553,7 +562,7 @@
         "openPageLabel": "Apri Pagina",
         "openPageDescription": "Porta l'utente a un'altra pagina o URL.",
         "updateRowLabel": "Aggiorna Riga",
-        "logoutLabel": "Logout",
+        "logoutLabel": "Esci",
         "logoutDescription": "Disconnette l'utente corrente.",
         "refreshDataSourceLabel": "Aggiorna le sorgenti di dati",
         "refreshDataSourceDescription": "Ricarica una sorgente dati e aggiorna gli elementi che la usano.",
@@ -658,7 +667,10 @@
         "warningTitle": "Usa solo contenuti affidabili",
         "warningMessage": "Nell'editor il contenuto dell'IFrame è in sandbox, dove l'HTML incorporato può eseguire script in isolamento. Nelle anteprime e nelle applicazioni pubblicate, l'HTML incorporato può essere eseguito senza restrizioni, mentre gli URL esterni possono eseguire script, inviare moduli e aprire popup.",
         "heightLabel": "Altezza (px)",
-        "heightPlaceholder": "Altezza in pixel"
+        "heightPlaceholder": "Altezza in pixel",
+        "untrustedContent": "I contenuti incorporati sono bloccati. Seleziona «Esamina e autorizza» nell'intestazione dell'applicazione o nelle impostazioni generali per esaminarli e abilitarli.",
+        "editorEmbedHint": "Alcuni contenuti incorporati sono visibili per intero solo in anteprima.",
+        "editorEmbedHintPublished": "Alcuni contenuti incorporati sono visibili per intero solo nell'applicazione pubblicata."
     },
     "dnsStatus": {
         "typeHeader": "Tipo",
@@ -701,7 +713,7 @@
         "defaultValueTitle": "Valore predefinito",
         "defaultValuePlaceholder": "Inserisci il valore predefinito",
         "valuePlaceholder": "Inserisci un valore di default (opzionale)",
-        "placeholderTitle": "Placeholder",
+        "placeholderTitle": "Segnaposto",
         "placeholderPlaceholder": "Inserisci un placeholder (opzionale)",
         "requiredTitle": "Richiesto",
         "validationTitle": "Validazione"
@@ -950,10 +962,12 @@
     },
     "choiceElementForm": {
         "multiple": "Permetti valori multipli",
-        "display": "Display",
+        "display": "Visualizzazione",
         "dropdown": "Menu",
         "checkbox": "Checkbox",
-        "radio": "Radio"
+        "radio": "Radio",
+        "extraSettings": "Impostazioni aggiuntive",
+        "enableSearch": "Abilita la ricerca"
     },
     "choiceOptionSelector": {
         "label": "Opzioni",
@@ -981,7 +995,7 @@
     },
     "backgroundModes": {
         "fill": "Riempi",
-        "tile": "Tile",
+        "tile": "Ripeti",
         "fit": "Riempimento"
     },
     "customStyle": {
@@ -1234,5 +1248,29 @@
         "pageDropdownLabel": "Pagina di login",
         "pageDropdownPlaceholder": "Scegli una pagina",
         "pageDropdownDescription": "Seleziona la pagina di login a cui reindirizzare gli utenti non loggati quando tentano di accedere a una pagina riservata."
+    },
+    "previewSecurityNotice": {
+        "untrustedSummary": "In questa anteprima il codice importato e i contenuti incorporati sono bloccati.",
+        "untrustedDetails": "Seleziona «Esamina e autorizza» nell'intestazione dell'applicazione o nelle impostazioni generali per consultare il rapporto di importazione e abilitare questi contenuti.",
+        "summary": "In questa anteprima l'uso di JavaScript è limitato.",
+        "expand": "Mostra dettagli",
+        "collapse": "Nascondi dettagli",
+        "details": "Questa anteprima usa lo stesso dominio dell'editor di Baserow. Per questo motivo il codice JavaScript personalizzato, l'HTML nell'intestazione e gli script negli elementi HTML sono disattivati. Gli iframe incorporati non possono usare cookie o archiviazione locale. Per verificarne il funzionamento, pubblica l'applicazione e apri la versione pubblicata. Un amministratore può assegnare alle anteprime un dominio dedicato con BASEROW_BUILDER_PREVIEW_URL oppure impostare BASEROW_BUILDER_DANGEROUS_RELAX_PREVIEW_SECURITY su true.",
+        "learnMore": "Leggi la documentazione"
+    },
+    "builderUntrustedContent": {
+        "warning": "Il codice personalizzato e i contenuti incorporati sono bloccati. Controlla il rapporto di importazione prima di autorizzarli."
+    },
+    "dataSourceTestForm": {
+        "buttonLabelTest": "Testa la sorgente dati",
+        "buttonLabelTestAgain": "Ripeti il test della sorgente dati",
+        "testDescription": "Esegui il test per vedere i dati restituiti dalla sorgente. Potrai quindi usare i suoi campi nei tuoi elementi.",
+        "sampleDataModalTitle": "Payload per {dataSourceName}",
+        "sampleDataModalSubTitle": "Payload JSON",
+        "unexpectedError": "Impossibile eseguire il test della sorgente dati.",
+        "lastResponse": "Ultima risposta",
+        "succeeded": "Test riuscito",
+        "failed": "Test fallito",
+        "openInFull": "Apri la risposta completa"
     }
 }

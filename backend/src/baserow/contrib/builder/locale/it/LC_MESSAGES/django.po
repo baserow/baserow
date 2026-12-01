@@ -334,3 +334,88 @@ msgstr "Riordina azioni del flusso di lavoro"
 #: src/baserow/contrib/builder/workflow_actions/actions.py:245
 msgid "Workflow actions ordered"
 msgstr "Ordine delle azioni del flusso di lavoro modificato"
+
+#: src/baserow/contrib/builder/tools/actions.py:50
+#, python-format
+msgid "Listing actions on %(name)s..."
+msgstr "Recupero delle azioni di %(name)s…"
+
+#: src/baserow/contrib/builder/tools/actions.py:76
+#, python-format
+msgid "Creating %(type)s action..."
+msgstr "Creazione dell'azione di tipo %(type)s…"
+
+#: src/baserow/contrib/builder/tools/actions.py:193
+#, python-format
+msgid "Adding field mapping to action %(id)d..."
+msgstr "Aggiunta della mappatura dei campi all'azione %(id)d…"
+
+#: src/baserow/contrib/builder/tools/actions.py:222
+#, python-format
+msgid "Updating action %(id)d..."
+msgstr "Aggiornamento dell'azione %(id)d…"
+
+#: src/baserow/contrib/builder/tools/applications.py:65
+#, python-format
+msgid "Creating application %(name)s..."
+msgstr "Creazione dell'applicazione %(name)s…"
+
+#: src/baserow/contrib/builder/tools/data_sources.py:48
+#, python-format
+msgid "Listing data sources on %(name)s..."
+msgstr "Recupero delle sorgenti dati di %(name)s…"
+
+#: src/baserow/contrib/builder/tools/data_sources.py:77
+#, python-format
+msgid "Creating data source '%(name)s'..."
+msgstr "Creazione della sorgente dati «%(name)s»…"
+
+#: src/baserow/contrib/builder/tools/data_sources.py:184
+#, python-format
+msgid "Updating data source %(id)d..."
+msgstr "Aggiornamento della sorgente dati %(id)d…"
+
+#: src/baserow/contrib/builder/tools/elements.py:64
+#, python-format
+msgid "Listing elements on %(name)s..."
+msgstr "Recupero degli elementi di %(name)s…"
+
+#: src/baserow/contrib/builder/tools/elements.py:103
+#, python-format
+msgid "Creating %(count)d elements on %(name)s..."
+msgstr "Creazione di %(count)d elementi in %(name)s…"
+
+#: src/baserow/contrib/builder/tools/elements.py:364
+#, python-format
+msgid "Updating element %(id)d..."
+msgstr "Aggiornamento dell'elemento %(id)d…"
+
+#: src/baserow/contrib/builder/tools/elements.py:490
+#, python-format
+msgid "Styling element %(id)d..."
+msgstr "Modifica dello stile dell'elemento %(id)d…"
+
+#: src/baserow/contrib/builder/tools/elements.py:526
+#, python-format
+msgid "Moving element %(id)d..."
+msgstr "Spostamento dell'elemento %(id)d…"
+
+#: src/baserow/contrib/builder/tools/pages.py:58
+#, python-format
+msgid "Listing pages in %(app_name)s..."
+msgstr "Recupero delle pagine di %(app_name)s…"
+
+#: src/baserow/contrib/builder/tools/pages.py:106
+#, python-format
+msgid "Creating page %(name)s..."
+msgstr "Creazione della pagina %(name)s…"
+
+#: src/baserow/contrib/builder/tools/pages.py:161
+#, python-format
+msgid "Updating page %(id)d..."
+msgstr "Aggiornamento della pagina %(id)d…"
+
+#: src/baserow/contrib/builder/tools/themes.py:159
+#, python-format
+msgid "Applying %(theme)s theme to %(app)s..."
+msgstr "Applicazione del tema %(theme)s a %(app)s…"
