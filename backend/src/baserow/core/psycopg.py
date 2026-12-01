@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.db import IntegrityError, OperationalError
 from django.db.backends.postgresql.psycopg_any import is_psycopg3
 
@@ -61,6 +63,18 @@ def tighten_statement_timeout(cursor, timeout_ms: int) -> None:
 
     timeout = f"{timeout_ms}ms"
     cursor.execute(_TIGHTEN_STATEMENT_TIMEOUT_SQL, [timeout, timeout])
+
+
+_SAVEPOINT_SQL_PREFIXES = ("SAVEPOINT", "RELEASE SAVEPOINT", "ROLLBACK TO SAVEPOINT")
+
+
+def is_savepoint_sql(sql: Any) -> bool:
+    """
+    Whether the query is one of the savepoint statements Django runs to enter and
+    exit a nested atomic block.
+    """
+
+    return isinstance(sql, str) and sql.startswith(_SAVEPOINT_SQL_PREFIXES)
 
 
 def is_query_canceled_error(exc: Exception) -> bool:
