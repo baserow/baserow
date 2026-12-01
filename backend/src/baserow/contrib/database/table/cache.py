@@ -38,12 +38,22 @@ def table_model_cache_entry_key(table_id: int) -> str:
     return f"full_table_model_{table_id}_{BASEROW_VERSION}"
 
 
+def table_model_local_key(table_id: int) -> str:
+    """
+    :param table_id: The table whose model is cached.
+    :return: The request-local key of the table's model. Every other local key of
+        the table starts with it, so invalidating the prefix clears them all.
+    """
+
+    return f"database_table_model_{table_id}"
+
+
 def refreshed_table_version_local_key(table_id: int) -> str:
-    return f"database_table_model_{table_id}_refreshed"
+    return f"{table_model_local_key(table_id)}_refreshed"
 
 
 def _prefetched_cache_entry_local_key(table_id: int) -> str:
-    return f"database_table_model_{table_id}_prefetched_cache_entry"
+    return f"{table_model_local_key(table_id)}_prefetched_cache_entry"
 
 
 def prefetch_model_caches(table_ids: list[int]) -> None:
@@ -165,7 +175,7 @@ def invalidate_table_in_model_cache(table_id: int):
     table_schema_changed.send(Table, table_id=table_id)
 
     # Delete model local cache
-    local_cache.delete(f"database_table_model_{table_id}*")
+    local_cache.delete(f"{table_model_local_key(table_id)}*")
 
     if settings.BASEROW_DISABLE_MODEL_CACHE:
         return None
