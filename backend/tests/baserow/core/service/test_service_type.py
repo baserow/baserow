@@ -4,6 +4,7 @@ import pytest
 from rest_framework.exceptions import PermissionDenied
 
 from baserow.api.exceptions import RequestBodyValidationException
+from baserow.core.formula.types import BaserowFormulaObject
 from baserow.core.registries import ImportExportConfig
 from baserow.core.services.handler import ServiceHandler
 from baserow.core.services.models import Service
@@ -45,6 +46,53 @@ def test_service_export_redacts_sensitive_scalars(data_fixture, exclude_sensitiv
         else:
             assert exported[prop_name]["formula"] == formula
         assert getattr(service, prop_name)["formula"] == formula
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,mode,kept",
+    [
+        ("get('tool_input.recipient')", "simple", True),
+        ("get('previous_node.1.email')", "advanced", True),
+        ('GET("tool_input.recipient")', "simple", True),
+        (" ( get('tool_input.recipient') ) ", "simple", True),
+        ("concat('Dear ', get('tool_input.name'))", "simple", False),
+        ("get(concat('tool_input.', 'name'))", "advanced", False),
+        ("get('tool_input.recipient')", "raw", False),
+        ("'recipient@example.com'", "simple", False),
+        ("get('jane@example.com')", "advanced", False),
+        ("get('sk-live-abc123')", "advanced", False),
+        ("get('", "advanced", False),
+        ("", "simple", False),
+    ],
+)
+def test_service_export_keeps_sensitive_formulas_that_only_reference_data(
+    data_fixture, formula, mode, kept
+):
+    """
+    A field that only points at other data carries nothing of its own, so a
+    workspace export keeps it. Anything with literal text is still left out.
+    """
+
+    formula_object = BaserowFormulaObject.create(formula, mode=mode)
+    smtp = data_fixture.create_core_smtp_email_service(to_emails=formula_object)
+    http = data_fixture.create_core_http_request_service(body_content=formula_object)
+    for related in (http.headers, http.query_params, http.form_data):
+        related.create(key="key", value=formula_object)
+    config = ImportExportConfig(
+        include_permission_data=False, exclude_sensitive_data=True
+    )
+    expected = formula_object if kept else None
+
+    exported_smtp = ServiceHandler().export_service(smtp, import_export_config=config)
+    exported_http = ServiceHandler().export_service(http, import_export_config=config)
+
+    assert exported_smtp["to_emails"] == expected
+    assert exported_http["body_content"] == expected
+    for prop_name in ("headers", "query_params", "form_data"):
+        [row] = exported_http[prop_name]
+        assert row["key"] == "key"
+        assert row["value"] == expected
 
 
 def test_service_type_is_active_by_default(mocker):
