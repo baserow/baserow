@@ -173,6 +173,11 @@ def test_dispatch_number_input_to_a_number_comparison(
         url, {"widget_data": {str(widget.id): "abc"}}, format="json", **headers
     )
     assert response.status_code == 400, response.json()
+    if public:
+        assert response.json() == {
+            "error": "ERROR_INVALID_DASHBOARD_FILTER_VALUE",
+            "detail": "Enter a valid number.",
+        }
 
 
 @pytest.mark.django_db

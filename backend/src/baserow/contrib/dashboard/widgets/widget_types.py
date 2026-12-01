@@ -16,6 +16,7 @@ from baserow.contrib.integrations.local_baserow.service_types import (
 from baserow.core.formula.serializers import FormulaSerializerField
 from baserow.core.services.registries import service_type_registry
 
+from .exceptions import InvalidNumberFilterValue
 from .mixins import DisplayWidgetTypeMixin, FilterWidgetTypeMixin
 from .models import SummaryWidget, TextFilterWidget
 from .registries import WidgetType
@@ -353,6 +354,6 @@ class TextFilterWidgetType(FilterWidgetTypeMixin, WidgetType):
         ):
             normalized = normalize_text_filter_number(value)
             if normalized is None:
-                raise serializers.ValidationError("Enter a valid number.")
+                raise InvalidNumberFilterValue()
             return normalized
         return value

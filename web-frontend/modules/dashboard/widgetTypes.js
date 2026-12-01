@@ -257,6 +257,12 @@ export class FilterWidgetType extends WidgetType {
   getValueSchema(widget) {
     throw new Error('Filter types must define their value schema.')
   }
+
+  /** Accepted input format, which can be stricter than the formula schema. */
+  getDispatchValueFormat(widget) {
+    return this.getValueSchema(widget).type
+  }
+
   afterCreate(widget, context) {
     if (!Object.hasOwn(context.state.widgetValues, widget.id)) {
       this.valueChanged(widget, context, this.getDefaultValue(widget))
@@ -383,6 +389,13 @@ export class TextFilterWidgetType extends FilterWidgetType {
       ? { type: 'array', items: { type: 'string' }, title: widget.title }
       : { type: 'string', title: widget.title }
   }
+
+  getDispatchValueFormat(widget) {
+    return isTextFilterNumberInput(widget)
+      ? 'number'
+      : super.getDispatchValueFormat(widget)
+  }
+
   static getType() {
     return 'text_filter'
   }
