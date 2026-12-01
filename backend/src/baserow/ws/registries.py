@@ -3,6 +3,7 @@ import math
 from typing import Any, Optional
 
 from baserow.core.registry import Instance, Registry
+from baserow.core.utils import is_storable_string
 from baserow.ws.tasks import broadcast_many_to_channel_group, broadcast_to_channel_group
 
 # The largest value of a bigint id column.
@@ -30,22 +31,6 @@ def parse_page_id(value: Any) -> int | None:
     return None
 
 
-def is_valid_page_string(value: Any) -> bool:
-    """
-    :param value: A page parameter value the client sent.
-    :return: Whether it is a string the database can store, so without NUL
-        characters or lone surrogates.
-    """
-
-    if not isinstance(value, str) or "\x00" in value:
-        return False
-    try:
-        value.encode("utf-8")
-    except UnicodeEncodeError:
-        return False
-    return True
-
-
 def _is_plain_parameter(value: Any) -> bool:
     """
     :param value: A page parameter value the client sent.
@@ -56,7 +41,7 @@ def _is_plain_parameter(value: Any) -> bool:
     if value is None:
         return True
     if isinstance(value, str):
-        return is_valid_page_string(value)
+        return is_storable_string(value)
     if isinstance(value, bool):
         return False
     if isinstance(value, int):

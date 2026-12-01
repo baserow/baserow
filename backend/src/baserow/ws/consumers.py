@@ -177,8 +177,21 @@ class SubscribedPages:
             for page in self.pages
         )
 
-    def __contains__(self, page_scope: PageScope) -> bool:
-        return page_scope in self.pages
+    def get_pages_in_group(
+        self, page_type: PageType, group_name: str
+    ) -> list[PageScope]:
+        """
+        :param page_type: The type of the pages to look for.
+        :param group_name: The channel group name of the pages.
+        :return: The subscribed pages of that type that are in that channel group.
+        """
+
+        return [
+            page
+            for page in self.pages
+            if page.page_type == page_type.type
+            and page_type.get_group_name(**page.page_parameters) == group_name
+        ]
 
     def copy(self):
         new = SubscribedPages()
@@ -441,10 +454,13 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
             "resolved_page_type", "page_scope.page_parameters"
         )(context)
 
-        page_scope = PageScope(page_type=page_type.type, page_parameters=parameters)
-        # Only a subscribed page has groups to leave. The confirmation is still
-        # sent, so the client gets one even if it was already unsubscribed.
-        if page_scope in self.scope["pages"]:
+        # Only subscribed pages have groups to leave. They are matched on their
+        # group rather than their parameters, because a parameter that doesn't
+        # change the group, like a public view's token, can differ. The
+        # confirmation is still sent, so the client gets one even if it was already
+        # unsubscribed.
+        group_name = page_type.get_group_name(**parameters)
+        for page_scope in self.scope["pages"].get_pages_in_group(page_type, group_name):
             await self._leave_page_scope(page_scope, page_type)
 
         if send_confirmation:

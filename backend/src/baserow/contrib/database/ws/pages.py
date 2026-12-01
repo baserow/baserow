@@ -18,7 +18,8 @@ from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.registries import view_type_registry
 from baserow.core.exceptions import PermissionDenied, UserNotInWorkspace
 from baserow.core.handler import CoreHandler
-from baserow.ws.registries import PageType, PresenceFocusType, is_valid_page_string
+from baserow.core.utils import is_storable_string
+from baserow.ws.registries import PageType, PresenceFocusType
 
 
 class TablePageType(PageType):
@@ -92,8 +93,8 @@ class PublicViewPageType(PageType):
             valid string or the token is neither a valid string nor null.
         """
 
-        if not is_valid_page_string(slug) or not (
-            token is None or is_valid_page_string(token)
+        if not is_storable_string(slug) or not (
+            token is None or is_storable_string(token)
         ):
             return None
         return {"slug": slug, "token": token}

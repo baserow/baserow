@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
 
 from baserow.config.asgi import application
@@ -281,6 +282,52 @@ async def test_unsubscribing_a_page_that_is_not_subscribed(
     assert await communicator.receive_nothing(timeout=0.2)
 
     await _assert_subscribes(communicator, table)
+    await communicator.disconnect()
+
+
+async def _receive_all(communicator):
+    frames = []
+    while not await communicator.receive_nothing(timeout=0.3):
+        frames.append(await communicator.receive_json_from())
+    return frames
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.websockets
+async def test_unsubscribing_with_parameters_that_map_to_the_same_group(data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    view = data_fixture.create_grid_view(user, table=table, public=True)
+    group_name = f"view-{view.slug}"
+    channel_layer = get_channel_layer()
+    event = {
+        "type": "broadcast_to_group",
+        "payload": {"type": "test_event"},
+        "ignore_web_socket_id": None,
+    }
+    communicator = await _connect(token)
+
+    await communicator.send_json_to({"page": "view", "slug": view.slug})
+    frames = await _receive_all(communicator)
+    assert frames[0]["type"] == "page_add"
+    await channel_layer.group_send(group_name, event)
+    assert {"type": "test_event"} in await _receive_all(communicator)
+
+    # The token doesn't change the group, so this leaves the page subscribed
+    # without one.
+    await communicator.send_json_to(
+        {"remove_page": "view", "slug": view.slug, "token": "other"}
+    )
+    frames = await _receive_all(communicator)
+    assert frames[-1] == {
+        "type": "page_discard",
+        "page": "view",
+        "parameters": {"slug": view.slug, "token": "other"},
+    }
+
+    await channel_layer.group_send(group_name, event)
+    assert await communicator.receive_nothing(timeout=0.3)
     await communicator.disconnect()
 
 

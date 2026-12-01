@@ -699,6 +699,23 @@ def remove_null_characters(value: Any) -> Any:
     return value
 
 
+def is_storable_string(value: Any) -> bool:
+    """
+    :param value: Any value.
+    :return: Whether it is a string PostgreSQL can store in a text column, so
+        without NUL characters or lone surrogates. `remove_unstorable_characters`
+        removes the same characters.
+    """
+
+    if not isinstance(value, str) or "\x00" in value:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def remove_unstorable_characters(value: Any) -> Any:
     """
     Removes NUL characters and lone surrogates from every string in a JSON value,

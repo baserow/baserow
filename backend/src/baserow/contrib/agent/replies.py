@@ -77,7 +77,11 @@ from baserow.core.generative_ai.usage import (
 )
 from baserow.core.tools import ToolContext
 from baserow.core.tools.errors import ToolErrorCode, describe_failure
-from baserow.core.utils import remove_null_characters, remove_unstorable_characters
+from baserow.core.utils import (
+    is_storable_string,
+    remove_null_characters,
+    remove_unstorable_characters,
+)
 
 from .action_tools.tools import BoundActionTool
 from .constants import (
@@ -304,11 +308,7 @@ def create_reply_model(request: AgentReplyRequest) -> tuple[Model, dict]:
 def _step_text(value: object) -> str | None:
     """Validate and bound a value a provider reported before saving it in a step."""
 
-    if not isinstance(value, str) or not value.strip() or "\x00" in value:
-        return None
-    try:
-        value.encode("utf-8")
-    except UnicodeEncodeError:
+    if not is_storable_string(value) or not value.strip():
         return None
     max_length = WEB_SEARCH_STEP_QUERY_MAX_LENGTH
     return value if len(value) <= max_length else value[: max_length - 1] + "…"
