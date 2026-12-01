@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractUser
 
 _KEY_PREFIX = "user:"
+_REVOKED_SESSION_KEY_PREFIX = "revoked_session:"
 
 
 def _cache_key(user_id: int) -> str:
@@ -102,3 +103,34 @@ def invalidate_cached_user(user_id: int) -> None:
     if settings.BASEROW_CACHE_TTL_SECONDS <= 0:
         return
     cache.delete(_cache_key(user_id))
+
+
+def _revoked_session_cache_key(session_hash: str) -> str:
+    return f"{_REVOKED_SESSION_KEY_PREFIX}{session_hash}"
+
+
+def mark_session_revoked(session_hash: str) -> None:
+    """
+    Records that the login session with the given hash has been revoked, so that
+    its access tokens stop working. The record lives as long as the access tokens
+    of the session can. Unlike the user cache it's always written, because it's a
+    revocation record and not an optional cache.
+
+    :param session_hash: The hash of the revoked session.
+    """
+
+    cache.set(
+        _revoked_session_cache_key(session_hash),
+        True,
+        timeout=int(settings.ACCESS_TOKEN_LIFETIME.total_seconds()) + 60,
+    )
+
+
+def is_session_revoked(session_hash: str) -> bool:
+    """
+    :param session_hash: The hash of the session that must be checked.
+    :return: Whether the session has been revoked recently enough for its access
+        tokens to still be valid.
+    """
+
+    return cache.get(_revoked_session_cache_key(session_hash)) is not None

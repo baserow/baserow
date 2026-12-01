@@ -264,7 +264,8 @@ class BlacklistJSONWebToken(TokenBlacklistView):
         tags=["User"],
         operation_id="token_blacklist",
         description=(
-            "Blacklists the provided token. This can be used the sign the user off."
+            "Blacklists the provided token. This can be used the sign the user off. "
+            "The access tokens issued for the same login stop working too."
         ),
         responses={
             204: None,
