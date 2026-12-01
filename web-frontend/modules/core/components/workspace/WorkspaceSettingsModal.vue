@@ -1,6 +1,7 @@
 <template>
   <Modal
     ref="modal"
+    class="workspace-settings-modal"
     :left-sidebar="true"
     :left-sidebar-scrollable="true"
     :content-scrollable="true"

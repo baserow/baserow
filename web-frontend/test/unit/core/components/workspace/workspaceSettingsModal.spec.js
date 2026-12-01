@@ -139,6 +139,11 @@ describe('WorkspaceSettingsModal', () => {
       expect(wrapper.find('.loading-absolute-center').exists()).toBe(true)
       expect(wrapper.find('.placeholder').exists()).toBe(false)
       expect(wrapper.find('.page-first').exists()).toBe(false)
+      // The class gives the modal its minimum height, so it isn't short while
+      // only the spinner is in it.
+      expect(wrapper.find('.modal__wrapper').classes()).toContain(
+        'workspace-settings-modal'
+      )
 
       resolvePermissions()
       await flushPromises()
