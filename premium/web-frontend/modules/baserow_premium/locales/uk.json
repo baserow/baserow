@@ -326,6 +326,9 @@
         },
         "allowPublicExportLabel": "Дозволити експорт на спільному представленні"
     },
+    "premiumDashboardShareOptions": {
+        "hideLogo": "Приховати логотип Baserow на спільному дашборді"
+    },
     "viewsContext": {
         "personal": "Особисте"
     },
@@ -426,7 +429,8 @@
     },
     "premiumFieldType": {
         "ai": "ШІ-промпт",
-        "aiDescription": "Поле лише для читання, яке містить текст, згенерований ШІ на основі промпту поля."
+        "aiDescription": "Поле лише для читання, яке містить текст, згенерований ШІ на основі промпту поля.",
+        "aiRichTextDescription": "Поле лише для читання, що містить текст, згенерований ШІ на основі промпту поля та відформатований за допомогою Markdown."
     },
     "functionalGridViewFieldAI": {
         "generate": "Згенерувати"
@@ -479,7 +483,8 @@
     "chart": {
         "true": "істина",
         "false": "хибність",
-        "other": "Інше"
+        "other": "Інше",
+        "empty": "Порожньо"
     },
     "generateAIValuesModal": {
         "title": "Згенерувати всі значення ШІ",
@@ -538,6 +543,8 @@
         "aggregationTypeLabel": "Підсумок",
         "deleteSeries": "Видалити серію",
         "chartType": "Тип графіка",
+        "seriesColor": "Колір",
+        "automaticColor": "Використовувати автоматичний колір",
         "barChart": "Стовпчаста",
         "lineChart": "Лінійна",
         "pieChart": "Кругова",
@@ -548,6 +555,12 @@
         "groupByFieldLabel": "Групувати за",
         "groupByNone": "Жодного",
         "groupByRowId": "ID рядка",
+        "groupedByField": "Згруповано за {field}",
+        "bucketLimit": "Максимальна кількість груп",
+        "bucketLimitHelp": "Включно з групою «Інше». Залиште порожнім, щоб використати максимум сервера ({max}).",
+        "modeLabel": "Групування множинного вибору",
+        "completeSelection": "Вибір повністю",
+        "eachOption": "Кожна вибрана опція",
         "rowIdDisabledTooltip": "Групування за ID рядка наразі недоступне, оскільки основне поле може містити кілька значень."
     },
     "aggregationSortByForm": {

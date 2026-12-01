@@ -1,7 +1,13 @@
 {
+    "dashboardTableSelector": {
+        "confirmTitle": "Змінити таблицю та скинути фільтри?",
+        "confirmMessage": "Зміна таблиці очистить усі умови фільтрів для віджетів, які використовують це джерело, зокрема умови з фільтрів дашборда.",
+        "confirmAction": "Змінити та скинути"
+    },
     "dashboard": {
         "descriptionPlaceholder": "Опис",
         "addWidget": "Додати віджет",
+        "creatingWidget": "Додавання {name}…",
         "widgetsLoading": "Завантаження вашого дашборда…"
     },
     "dashboardHeader": {
@@ -15,14 +21,67 @@
     "dashboardHeaderMenuItems": {
         "editMode": "Режим редагування"
     },
+    "shareDashboardLink": {
+        "shareDashboard": "Поділитися дашбордом",
+        "notSharedTitle": "Ви ще не поділилися цим дашбордом",
+        "notSharedText": "Приватне посилання для поширення дозволяє будь-кому переглядати дані в цьому дашборді.",
+        "createPrivateLink": "Створити приватне посилання",
+        "sharedTitle": "Цим дашбордом зараз діляться через приватне посилання",
+        "sharedDescription": "Люди, які мають посилання, можуть переглядати дашборд.",
+        "copyURL": "Копіювати URL-адресу",
+        "generateNewUrl": "Згенерувати нову URL-адресу",
+        "disableLink": "Вимкнути спільне посилання",
+        "restrictWithPassword": "Обмежити доступ паролем",
+        "passwordProtected": "Доступ захищений паролем",
+        "changePassword": "Змінити пароль"
+    },
+    "dashboardRotateSlugModal": {
+        "title": "Оновити URL-адресу {dashboardName}?",
+        "refreshWarning": "Після оновлення буде згенеровано нову URL-адресу, і отримати доступ до дашборда за старою URL-адресою буде неможливо. Усі, з ким ви поділилися URL-адресою, не зможуть отримати доступ до дашборда.",
+        "generateNewUrl": "Згенерувати нову URL-адресу",
+        "success": "Нову URL-адресу успішно згенеровано"
+    },
+    "dashboardEnablePasswordModal": {
+        "title": "Введіть пароль",
+        "description": "Публічне посилання буде доступне лише після введення пароля. Пароль має містити щонайменше 8 символів і зберігатиметься в зашифрованому вигляді.",
+        "setPassword": "Встановити пароль",
+        "changeTitle": "Змінити пароль",
+        "changeDescription": "Після зміни пароля попередній більше не працюватиме. Пароль має містити щонайменше 8 символів і зберігатиметься в зашифрованому вигляді.",
+        "changePassword": "Змінити пароль",
+        "placeholder": "Пароль"
+    },
+    "dashboardDisablePasswordModal": {
+        "title": "Вимкнути захист паролем для цього публічного посилання?",
+        "description": "Після вимкнення пароль буде видалено, і відновити його буде неможливо.",
+        "disable": "Вимкнути"
+    },
+    "publicDashboard": {
+        "noWidgets": "У цьому дашборді ще немає віджетів.",
+        "reportAbuse": "Повідомити про порушення правил"
+    },
+    "publicDashboardAuth": {
+        "title": "Потрібен пароль",
+        "description": "Для доступу до цього сайту потрібен пароль.",
+        "passwordLabel": "Пароль",
+        "passwordPlaceholder": "Пароль...",
+        "continue": "Продовжити",
+        "incorrectPasswordTitle": "Неправильний пароль",
+        "incorrectPasswordText": "Введений пароль неправильний."
+    },
     "createWidgetModal": {
-        "title": "Додати новий віджет"
+        "title": "Додати новий віджет",
+        "searchPlaceholder": "Пошук віджетів і фільтрів",
+        "widgets": "Віджети",
+        "filters": "Фільтри"
     },
     "widget": {
-        "fixConfiguration": "Виправити налаштування"
+        "fixConfiguration": "Виправити налаштування",
+        "filteredResults": "Результати цього віджета відфільтровано.",
+        "filteredBy": "Відфільтровано за: {filters}"
     },
     "summaryWidget": {
-        "name": "Підсумок"
+        "name": "Підсумок",
+        "description": "Одне число, що підсумовує поле"
     },
     "emptyDashboardSidebar": {
         "title": "Елемент не вибрано",
@@ -41,12 +100,95 @@
         "aggregationTypeLabel": "Підсумок"
     },
     "widgetContext": {
-        "delete": "Видалити"
+        "delete": "Видалити",
+        "addFilter": "Додати фільтр для цього віджета"
     },
     "trashType": {
         "widget": "Віджет"
     },
     "lastViewedItemType": {
         "dashboard": "Дашборд"
+    },
+    "textFilterWidget": {
+        "name": "Фільтр",
+        "description": "Дозволяє глядачам звужувати дані інших віджетів",
+        "filterType": "Тип фільтра",
+        "input": "Поле введення",
+        "dropdown": "Спадний список",
+        "selection": "Вибір",
+        "singleValue": "Одне значення",
+        "multipleValues": "Кілька значень",
+        "filterValues": "Значення фільтра",
+        "filterValuesHelp": "Виберіть поле, щоб використати його опції, або скористайтеся формулою для власних значень.",
+        "chooseOptionsField": "Виберіть поле з опціями",
+        "choiceSelector": "Вибір варіантів",
+        "choiceSelectorDescription": "Фільтрує віджети за варіантами поля таблиці",
+        "optionsError": "Не вдалося завантажити значення фільтра. Перевірте джерело або формулу.",
+        "clear": "Очистити вибір",
+        "placeholder": "Заповнювач",
+        "defaultValue": "Значення за замовчуванням",
+        "targets": "Віджети, які він фільтрує",
+        "configureFilters": "Редагувати умови",
+        "emptyBehavior": "Коли нічого не вибрано",
+        "apply_nothing": "Ігнорувати цей фільтр",
+        "apply_alternative": "Використовувати інші умови",
+        "permanentGroup": "Налаштування віджета",
+        "removeLink": "Прибрати з фільтра",
+        "incompatibleConditions": "Деякі умови для введеного значення несумісні з вибраним джерелом. Оновіть їхні поля або оператори, перш ніж використовувати цей фільтр.",
+        "configureSourceFirst": "Спершу виберіть джерело даних для цього віджета.",
+        "unsupportedTarget": "Цей віджет не має джерела даних, яке можна фільтрувати.",
+        "targetsHelp": "Відкрийте віджет, щоб змінити його умови.",
+        "addWidgets": "Додати віджет",
+        "noTargets": "Цей фільтр ще не застосовується до жодного віджета. Додайте наявні віджети або створіть новий.",
+        "noAvailableTargets": "Немає доступних відповідних віджетів.",
+        "setUpConditions": "Налаштувати умови",
+        "conditionCount": "1 умова | Умов: {count}",
+        "targetDisabled": "Вимкнено",
+        "applyToWidget": "Застосувати фільтр до {widget}",
+        "targetOptions": "Параметри для {widget}",
+        "otherConditions": "Інші умови",
+        "editFilterConditions": "Редагуйте ці умови в налаштуваннях фільтра {filter}.",
+        "editWidgetConditions": "Редагуйте ці умови в налаштуваннях джерела даних віджета.",
+        "fieldsError": "Не вдалося завантажити поля. Спробуйте ще раз.",
+        "howItLooks": "Як це виглядає",
+        "notApplied": "Не застосовано",
+        "notAppliedHelp": "Цей фільтр ще не фільтрує жодного віджета. Виберіть його, щоб указати, що він фільтрує.",
+        "applyToNewWidgets": "Також фільтрувати віджети, додані пізніше, використовуючи умови для їхньої таблиці",
+        "createWidget": "Створити віджет",
+        "placeholderPlaceholder": "Наприклад: Пошук за назвою",
+        "defaultValuePlaceholder": "Порожньо: віджети показують усе",
+        "defaultValueNone": "Немає: віджети показують усе",
+        "conditionsFor": "Умови для «{widget}»",
+        "conditionsSubtitle": "Як фільтр «{filter}» звужує дані цього віджета.",
+        "withValueTitle": "Коли фільтр має значення",
+        "withValueHelp": "Віджет показує рядки, що відповідають цим умовам.",
+        "whenEmptyTitle": "Коли фільтр порожній",
+        "whenEmptyNothingHelp": "Віджет показує всі свої рядки.",
+        "whenEmptyAlternativeHelp": "Натомість віджет показує рядки, що відповідають цим умовам.",
+        "inputDefaultPlaceholder": "Введіть текст для фільтрування…",
+        "filterValuesPlaceholder": "Наприклад: Чернетка, Опубліковано, Архівовано",
+        "editInFilter": "Редагувати в налаштуваннях {filter}",
+        "conditionSummary": "{conditions}, {match}",
+        "anyCanMatch": "достатньо будь-якої",
+        "allMustMatch": "мають виконуватися всі",
+        "whenEmptyCount": "1 умова для порожнього фільтра | Умов для порожнього фільтра: {count}"
+    },
+    "dashboardDataProviderType": {
+        "widgetData": "Віджети фільтрів",
+        "tableContext": "Параметри таблиці"
+    },
+    "dashboardServiceRefinementForms": {
+        "dashboardFilters": "Фільтри дашборда"
+    },
+    "configureFilterTargetModal": {
+        "title": "Додати віджет до «{filter}»",
+        "subtitle": "Виберіть, що показує віджет і як фільтр «{filter}» звужує його дані.",
+        "widget": "Віджет",
+        "widgetSummary": "{title} · {table}",
+        "conditionsSummary": "{conditions} · Коли порожній: {empty}",
+        "conditions": "Як «{filter}» його фільтрує",
+        "conditionsHelp": "Спочатку вони такі самі, як у першого віджета на цій таблиці, до якого застосовується цей фільтр.",
+        "add": "Додати віджет",
+        "saveFailed": "Деякі зміни не вдалося зберегти. Оновіть відповідні налаштування та спробуйте ще раз."
     }
 }

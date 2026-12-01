@@ -304,6 +304,9 @@
         },
         "allowPublicExportLabel": "Export der geteilten Ansicht zulassen"
     },
+    "premiumDashboardShareOptions": {
+        "hideLogo": "Baserow-Logo im geteilten Dashboard ausblenden"
+    },
     "viewsContext": {
         "personal": "Persönlich"
     },
@@ -323,7 +326,8 @@
     },
     "premiumFieldType": {
         "ai": "KI-Eingabeaufforderung",
-        "aiDescription": "Ein schreibgeschütztes Feld, das den von KI generierten Text auf der Grundlage der Feld-Eingabeaufforderung enthält."
+        "aiDescription": "Ein schreibgeschütztes Feld, das den von KI generierten Text auf der Grundlage der Feld-Eingabeaufforderung enthält.",
+        "aiRichTextDescription": "Ein schreibgeschütztes Feld, das KI-generierten, mit Markdown formatierten Text auf Basis des Feld-Prompts enthält."
     },
     "functionalGridViewFieldAI": {
         "generate": "Generieren"
@@ -376,7 +380,8 @@
     "chart": {
         "true": "wahr",
         "false": "falsch",
-        "other": "Sonstige"
+        "other": "Sonstige",
+        "empty": "Leer"
     },
     "groupedAggregateRowsDataSourceForm": {
         "series": "Reihen",
@@ -402,6 +407,8 @@
         "aggregationTypeLabel": "Zusammenfassung",
         "deleteSeries": "Reihe löschen",
         "chartType": "Diagrammtyp",
+        "seriesColor": "Farbe",
+        "automaticColor": "Automatische Farbe verwenden",
         "barChart": "Balken",
         "lineChart": "Linie",
         "pieChart": "Kreis",
@@ -412,6 +419,12 @@
         "groupByFieldLabel": "Gruppieren nach",
         "groupByNone": "Keine",
         "groupByRowId": "Zeilen-ID",
+        "groupedByField": "Gruppiert nach {field}",
+        "bucketLimit": "Maximale Anzahl an Gruppen",
+        "bucketLimitHelp": "Einschließlich der Gruppe „Sonstige“. Leer lassen, um das Maximum des Servers ({max}) zu verwenden.",
+        "modeLabel": "Mehrfachauswahlen gruppieren",
+        "completeSelection": "Vollständige Auswahl",
+        "eachOption": "Jede ausgewählte Option",
         "rowIdDisabledTooltip": "Das Gruppieren nach Zeilen-ID ist derzeit nicht möglich, da das primäre Feld mehrere Werte enthalten kann."
     },
     "aggregationSortByForm": {

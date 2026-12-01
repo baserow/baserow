@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 10:12+0000\n"
+"POT-Creation-Date: 2026-11-19 06:27+0000\n"
 "PO-Revision-Date: 2024-12-16 15:08+0000\n"
 "Last-Translator: Anonymous <noreply@weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/baserow/backend-"
@@ -46,29 +46,29 @@ msgstr ""
 msgid "in group \"%(group_name)s\" (%(group_id)s)."
 msgstr "in werkruimte \"%(group_name)s\" (%(group_id)s)."
 
-#: src/baserow/core/actions.py:37
+#: src/baserow/core/actions.py:49
 msgid "Delete group"
 msgstr "Werkruimte verwijderen"
 
-#: src/baserow/core/actions.py:38
+#: src/baserow/core/actions.py:50
 #, python-format
 msgid "Group \"%(group_name)s\" (%(group_id)s) deleted."
 msgstr "Werkruimte \"%(group_name)s\" (%(group_id)s) verwijderd."
 
-#: src/baserow/core/actions.py:101
+#: src/baserow/core/actions.py:113
 msgid "Create group"
 msgstr "Werkruimte aanmaken"
 
-#: src/baserow/core/actions.py:102
+#: src/baserow/core/actions.py:114
 #, python-format
 msgid "Group \"%(group_name)s\" (%(group_id)s) created."
 msgstr "Werkruimte \"%(group_name)s\" (%(group_id)s) aangemaakt."
 
-#: src/baserow/core/actions.py:163
+#: src/baserow/core/actions.py:175
 msgid "Update group"
 msgstr "Werkruimte bijwerken"
 
-#: src/baserow/core/actions.py:165
+#: src/baserow/core/actions.py:177
 #, python-format
 msgid ""
 "Group (%(group_id)s) name changed from \"%(original_group_name)s\" to "
@@ -77,38 +77,38 @@ msgstr ""
 "Werkruimte (%(group_id)s) naam veranderd van \"%(original_group_name)s\" "
 "naar \"%(group_name)s.\""
 
-#: src/baserow/core/actions.py:247
+#: src/baserow/core/actions.py:259
 msgid "Order groups"
 msgstr "Order werkruimtes"
 
-#: src/baserow/core/actions.py:248
+#: src/baserow/core/actions.py:260
 msgid "Groups order changed."
 msgstr "Werkruimte volgorde gewijzigd."
 
-#: src/baserow/core/actions.py:307
+#: src/baserow/core/actions.py:319
 msgid "Order applications"
 msgstr "Order applicaties"
 
-#: src/baserow/core/actions.py:307
+#: src/baserow/core/actions.py:319
 msgid "Applications reordered"
 msgstr "Applicaties opnieuw gerangschikt"
 
-#: src/baserow/core/actions.py:373
+#: src/baserow/core/actions.py:401
 msgid "Create application"
 msgstr "Applicatie maken"
 
-#: src/baserow/core/actions.py:374
+#: src/baserow/core/actions.py:402
 #, python-format
 msgid ""
 "\"%(application_name)s\" (%(application_id)s) %(application_type)s created"
 msgstr ""
 "\"%(application_name)s\" (%(application_id)s) %(application_type)s aangemaakt"
 
-#: src/baserow/core/actions.py:455
+#: src/baserow/core/actions.py:481
 msgid "Delete application"
 msgstr "Applicatie verwijderen"
 
-#: src/baserow/core/actions.py:457
+#: src/baserow/core/actions.py:483
 #, python-format
 msgid ""
 "Application \"%(application_name)s\" (%(application_id)s) of type "
@@ -117,11 +117,11 @@ msgstr ""
 "Applicatie \"%(application_name)s\" (%(application_id)s) van het type "
 "%(application_type)s verwijderd"
 
-#: src/baserow/core/actions.py:524
+#: src/baserow/core/actions.py:548
 msgid "Update application"
 msgstr "Applicatie bijwerken"
 
-#: src/baserow/core/actions.py:526
+#: src/baserow/core/actions.py:550
 #, python-format
 msgid ""
 "Application (%(application_id)s) of type %(application_type)s renamed from "
@@ -130,11 +130,20 @@ msgstr ""
 "Applicatie (%(application_id)s) van type %(application_type)s hernoemd van "
 "\"%(original_application_name)s\" naar \"%(application_name)s\""
 
-#: src/baserow/core/actions.py:624
+#: src/baserow/core/actions.py:654
+#, python-format
+msgid ""
+"Application (%(application_id)s) of type %(application_type)s "
+"\"%(application_name)s\" updated"
+msgstr ""
+"Applicatie (%(application_id)s) van het type %(application_type)s "
+"\"%(application_name)s\" bijgewerkt"
+
+#: src/baserow/core/actions.py:666
 msgid "Duplicate application"
 msgstr "Applicatie dupliceren"
 
-#: src/baserow/core/actions.py:626
+#: src/baserow/core/actions.py:668
 #, python-format
 msgid ""
 "Application \"%(application_name)s\" (%(application_id)s) of type "
@@ -145,11 +154,11 @@ msgstr ""
 "%(application_type)s gedupliceerd van \"%(original_application_name)s\" "
 "(%(original_application_id)s)"
 
-#: src/baserow/core/actions.py:709
+#: src/baserow/core/actions.py:749
 msgid "Install template"
 msgstr "Template installeren"
 
-#: src/baserow/core/actions.py:711
+#: src/baserow/core/actions.py:751
 #, python-format
 msgid ""
 "Template \"%(template_name)s\" (%(template_id)s) installed into application "
@@ -158,11 +167,11 @@ msgstr ""
 "Template \"%(template_name)s\" (%(template_id)s) geïnstalleerd in applicatie "
 "ID's %(installed_application_ids)s"
 
-#: src/baserow/core/actions.py:794
+#: src/baserow/core/actions.py:847
 msgid "Create group invitation"
 msgstr "Werkruimte-uitnodiging maken"
 
-#: src/baserow/core/actions.py:796
+#: src/baserow/core/actions.py:849
 #, python-format
 msgid ""
 "Group invitation created for \"%(email)s\" to join \"%(group_name)s\" "
@@ -171,11 +180,11 @@ msgstr ""
 "Werkruimte-uitnodiging gemaakt voor \"%(email)s\" om lid te worden van "
 "\"%(group_name)s\" (%(group_id)s) als %(permissions)s."
 
-#: src/baserow/core/actions.py:850
+#: src/baserow/core/actions.py:902
 msgid "Delete group invitation"
 msgstr "Werkruimte-uitnodiging verwijderen"
 
-#: src/baserow/core/actions.py:852
+#: src/baserow/core/actions.py:904
 #, python-format
 msgid ""
 "Group invitation (%(invitation_id)s) deleted for \"%(email)s\" to join "
@@ -184,11 +193,11 @@ msgstr ""
 "Werkruimte-uitnodiging (%(invitation_id)s) verwijderd voor \"%(email)s\" om "
 "lid te worden van \"%(group_name)s\" (%(group_id)s) als %(permissions)s."
 
-#: src/baserow/core/actions.py:910
+#: src/baserow/core/actions.py:962
 msgid "Accept group invitation"
 msgstr "Uitnodiging accepteren"
 
-#: src/baserow/core/actions.py:912
+#: src/baserow/core/actions.py:964
 #, python-format
 msgid ""
 "Invitation (%(invitation_id)s) sent by \"%(sender)s\" to join "
@@ -198,11 +207,11 @@ msgstr ""
 "worden van \"%(group_name)s\" (%(group_id)s) als %(permissions)s, is "
 "geaccepteerd."
 
-#: src/baserow/core/actions.py:970
+#: src/baserow/core/actions.py:1023
 msgid "Reject group invitation"
 msgstr "Werkruimte-uitnodiging afwijzen"
 
-#: src/baserow/core/actions.py:972
+#: src/baserow/core/actions.py:1025
 #, python-format
 msgid ""
 "Invitation (%(invitation_id)s) sent by \"%(sender)s\" to join "
@@ -212,11 +221,11 @@ msgstr ""
 "worden van \"%(group_name)s\" (%(group_id)s) als %(permissions)s, is "
 "afgewezen."
 
-#: src/baserow/core/actions.py:1030
+#: src/baserow/core/actions.py:1083
 msgid "Update group invitation permissions"
 msgstr "Machtigingen voor groepsuitnodigingen bijwerken"
 
-#: src/baserow/core/actions.py:1032
+#: src/baserow/core/actions.py:1085
 #, python-format
 msgid ""
 "Invitation (%(invitation_id)s) permissions changed from "
@@ -227,38 +236,139 @@ msgstr ""
 "%(original_permissions)s naar %(permissions)s voor %(email)s in werkruimte "
 "\"%(group_name)s\" (%(group_id)s)."
 
-#: src/baserow/core/actions.py:1095
+#: src/baserow/core/actions.py:1148
+msgid "Create workspace invitation link"
+msgstr "Uitnodigingslink voor werkruimte maken"
+
+#: src/baserow/core/actions.py:1150
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) created to join \"%(group_name)s\" "
+"(%(group_id)s) as %(permissions)s."
+msgstr ""
+"Uitnodigingslink (%(invitation_link_id)s) gemaakt om lid te worden van "
+"\"%(group_name)s\" (%(group_id)s) als %(permissions)s."
+
+#: src/baserow/core/actions.py:1241
+msgid "Password protection added."
+msgstr "Wachtwoordbeveiliging toegevoegd."
+
+#: src/baserow/core/actions.py:1242
+msgid "Password changed."
+msgstr "Wachtwoord gewijzigd."
+
+#: src/baserow/core/actions.py:1243
+msgid "Password protection removed."
+msgstr "Wachtwoordbeveiliging verwijderd."
+
+#: src/baserow/core/actions.py:1251
+msgid "Update workspace invitation link"
+msgstr "Uitnodigingslink voor werkruimte bijwerken"
+
+#: src/baserow/core/actions.py:1253
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) to join \"%(group_name)s\" "
+"(%(group_id)s) changed from \"%(original_name)s\" as "
+"%(original_permissions)s to \"%(name)s\" as %(permissions)s."
+msgstr ""
+"Uitnodigingslink (%(invitation_link_id)s) om lid te worden van "
+"\"%(group_name)s\" (%(group_id)s) gewijzigd van \"%(original_name)s\" als "
+"%(original_permissions)s naar \"%(name)s\" als %(permissions)s."
+
+#: src/baserow/core/actions.py:1338
+msgid "Delete workspace invitation link"
+msgstr "Uitnodigingslink voor werkruimte verwijderen"
+
+#: src/baserow/core/actions.py:1340
+#, python-format
+msgid ""
+"Invitation link \"%(name)s\" (%(invitation_link_id)s) to join "
+"\"%(group_name)s\" (%(group_id)s) as %(permissions)s deleted."
+msgstr ""
+"Uitnodigingslink \"%(name)s\" (%(invitation_link_id)s) om lid te worden van "
+"\"%(group_name)s\" (%(group_id)s) als %(permissions)s verwijderd."
+
+#: src/baserow/core/actions.py:1391 src/baserow/core/actions.py:1398
+msgid "Join workspace via invitation link"
+msgstr "Lid worden van werkruimte via uitnodigingslink"
+
+#: src/baserow/core/actions.py:1393
+#, python-format
+msgid ""
+"Joined \"%(group_name)s\" (%(group_id)s) through invitation link "
+"(%(invitation_link_id)s) as %(permissions)s."
+msgstr ""
+"Lid geworden van \"%(group_name)s\" (%(group_id)s) via uitnodigingslink "
+"(%(invitation_link_id)s) als %(permissions)s."
+
+#: src/baserow/core/actions.py:1400
+#, python-format
+msgid ""
+"Joined \"%(group_name)s\" (%(group_id)s) through invitation link "
+"(%(invitation_link_id)s) as %(permissions)s on \"%(scope_type_name)s\" "
+"(%(scope_id)s)."
+msgstr ""
+"Lid geworden van \"%(group_name)s\" (%(group_id)s) via uitnodigingslink "
+"(%(invitation_link_id)s) als %(permissions)s op \"%(scope_type_name)s\" "
+"(%(scope_id)s)."
+
+#: src/baserow/core/actions.py:1484
 msgid "Leave group"
 msgstr "Werkruimte verlaten"
 
-#: src/baserow/core/actions.py:1096
+#: src/baserow/core/actions.py:1485
 #, python-format
 msgid "Group \"%(group_name)s\" (%(group_id)s) left."
 msgstr "Werkruimte \"%(group_name)s\" (%(group_id)s) verwijderd."
 
-#: src/baserow/core/actions.py:1131
+#: src/baserow/core/actions.py:1520
+msgid "Update settings"
+msgstr "Instellingen bijwerken"
+
+#: src/baserow/core/actions.py:1521
+#, python-format
+msgid "Settings updated: %(settings)s"
+msgstr "Instellingen bijgewerkt: %(settings)s"
+
+#: src/baserow/core/actions.py:1575
+msgctxt "setting value"
+msgid "on"
+msgstr "aan"
+
+#: src/baserow/core/actions.py:1577
+msgctxt "setting value"
+msgid "off"
+msgstr "uit"
+
+#: src/baserow/core/actions.py:1579
+msgctxt "setting value"
+msgid "none"
+msgstr "geen"
+
+#: src/baserow/core/actions.py:1590
 msgid "Create initial workspace"
 msgstr "Eerste werkruimte maken"
 
-#: src/baserow/core/actions.py:1132
+#: src/baserow/core/actions.py:1591
 msgid "Initial workspace created"
 msgstr "Eerste werkruimte aangemaakt"
 
-#: src/baserow/core/actions.py:1160
+#: src/baserow/core/actions.py:1619
 msgid "Export applications"
 msgstr "Applicaties exporteren"
 
-#: src/baserow/core/actions.py:1161
+#: src/baserow/core/actions.py:1620
 #, python-format
 msgid "Applications \"%(application_names)s\" (%(application_ids)s) exported"
 msgstr ""
 "Applicaties \"%(application_names)s\" (%(application_ids)s) geëxporteerd"
 
-#: src/baserow/core/actions.py:1234
+#: src/baserow/core/actions.py:1694
 msgid "Import applications"
 msgstr "Applicaties importeren"
 
-#: src/baserow/core/actions.py:1235
+#: src/baserow/core/actions.py:1695
 #, python-format
 msgid "Applications \"%(application_names)s\" (%(application_ids)s) imported"
 msgstr ""
@@ -277,41 +387,45 @@ msgstr ""
 "Beheerder \"%(user_email)s\" (%(user_id)s) heeft de tweestapsverificatie van "
 "gebruiker \"%(disabled_user_email)s\" (%(disabled_user_id)s) uitgeschakeld."
 
-#: src/baserow/core/emails.py:108
+#: src/baserow/core/emails.py:127
 #: src/baserow/core/templates/baserow/core/user/email_pending_verification.html:173
 msgid "Please confirm email"
 msgstr "Bevestig je e-mailadres"
 
-#: src/baserow/core/emails.py:128
+#: src/baserow/core/emails.py:147
 msgid "You've been invited to collaborate on Baserow"
 msgstr "Je bent uitgenodigd om samen te werken in Baserow"
 
-#: src/baserow/core/emails.py:168
+#: src/baserow/core/emails.py:187
 msgid "You have 1 new notification - Baserow"
 msgstr "Je hebt 1 nieuwe melding - Baserow"
 
-#: src/baserow/core/emails.py:170
+#: src/baserow/core/emails.py:189
 #, python-format
 msgid "You have %(count)d new notifications - Baserow"
 msgstr "Je hebt %(count)d nieuwe meldingen - Baserow"
 
-#: src/baserow/core/fields.py:114
+#: src/baserow/core/fields.py:116
 #, python-format
 msgid "“%(value)s” value must be a decimal number."
 msgstr "De waarde “%(value)s” moet een decimaal getal zijn."
 
-#: src/baserow/core/fields.py:116
+#: src/baserow/core/fields.py:118
 msgid "Decimal number"
 msgstr "Decimaal getal"
 
-#: src/baserow/core/graph/models.py:163
+#: src/baserow/core/graph/models.py:183
 msgid "Unlabeled"
 msgstr "Zonder label"
 
-#: src/baserow/core/handler.py:2404 src/baserow/core/user/handler.py:285
+#: src/baserow/core/handler.py:3267 src/baserow/core/user/handler.py:346
 #, python-format
 msgid "%(name)s's workspace"
 msgstr "Werkruimte van %(name)s"
+
+#: src/baserow/core/identities/trash_types.py:17
+msgid "identity"
+msgstr "identiteit"
 
 #: src/baserow/core/integrations/actions.py:19
 #: src/baserow/core/user_sources/actions.py:19
@@ -355,11 +469,11 @@ msgstr "Integratie verplaatsen"
 msgid "Integration (%(integration_id)s) moved"
 msgstr "Integratie (%(integration_id)s) verplaatst"
 
-#: src/baserow/core/mcp/actions.py:20
+#: src/baserow/core/mcp/actions.py:25
 msgid "Create MCP endpoint"
 msgstr "MCP-endpoint maken"
 
-#: src/baserow/core/mcp/actions.py:22
+#: src/baserow/core/mcp/actions.py:27
 #, python-format
 msgid ""
 "An MCP Endpoint with name \"%(endpoint_name)s\" (%(endpoint_id)s) has been "
@@ -368,11 +482,11 @@ msgstr ""
 "Een MCP-endpoint met de naam \"%(endpoint_name)s\" (%(endpoint_id)s) is "
 "aangemaakt"
 
-#: src/baserow/core/mcp/actions.py:60
+#: src/baserow/core/mcp/actions.py:65
 msgid "Update MCP endpoint name"
 msgstr "Naam van MCP-endpoint bijwerken"
 
-#: src/baserow/core/mcp/actions.py:62
+#: src/baserow/core/mcp/actions.py:67
 #, python-format
 msgid ""
 "The MCP Endpoint (%(endpoint_id)s) name changed from "
@@ -381,15 +495,44 @@ msgstr ""
 "De naam van het MCP-endpoint (%(endpoint_id)s) is gewijzigd van "
 "\"%(original_endpoint_name)s\" naar \"%(endpoint_name)s\""
 
-#: src/baserow/core/mcp/actions.py:108
+#: src/baserow/core/mcp/actions.py:113
+msgid "Change MCP tools"
+msgstr "MCP-tools wijzigen"
+
+#: src/baserow/core/mcp/actions.py:114
+#, python-format
+msgid "The tools of \"%(endpoint_name)s\" (%(endpoint_id)s) changed"
+msgstr "De tools van \"%(endpoint_name)s\" (%(endpoint_id)s) zijn gewijzigd"
+
+#: src/baserow/core/mcp/actions.py:164
 msgid "Delete MCP endpoint"
 msgstr "MCP-endpoint verwijderen"
 
-#: src/baserow/core/mcp/actions.py:109
+#: src/baserow/core/mcp/actions.py:165
 #, python-format
 msgid ""
 "The MCP Endpoint \"%(endpoint_name)s\" (%(endpoint_id)s) has been deleted"
 msgstr "Het MCP-endpoint \"%(endpoint_name)s\" (%(endpoint_id)s) is verwijderd"
+
+#: src/baserow/core/mcp/actions.py:224
+msgid "Connect app to MCP"
+msgstr "App verbinden met MCP"
+
+#: src/baserow/core/mcp/actions.py:226
+#, python-format
+msgid ""
+"\"%(client_name)s\" was connected to the MCP server with %(tool_count)s tools"
+msgstr ""
+"\"%(client_name)s\" is verbonden met de MCP-server met %(tool_count)s tools"
+
+#: src/baserow/core/mcp/actions.py:290
+msgid "Disconnect app from MCP"
+msgstr "Verbinding van app met MCP verbreken"
+
+#: src/baserow/core/mcp/actions.py:291
+#, python-format
+msgid "\"%(client_name)s\" was disconnected from the MCP server"
+msgstr "De verbinding van \"%(client_name)s\" met de MCP-server is verbroken"
 
 #: src/baserow/core/notification_types.py:92
 #, python-format
@@ -405,11 +548,11 @@ msgstr ""
 "%(user)s heeft je uitnodiging om samen te werken aan %(workspace_name)s "
 "afgewezen."
 
-#: src/baserow/core/snapshots/actions.py:21
+#: src/baserow/core/snapshots/actions.py:23
 msgid "Create Snapshot"
 msgstr "Snapshot maken"
 
-#: src/baserow/core/snapshots/actions.py:23
+#: src/baserow/core/snapshots/actions.py:25
 #, python-format
 msgid ""
 "Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) created for application "
@@ -418,11 +561,11 @@ msgstr ""
 "Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) aangemaakt voor applicatie "
 "\"%(application_name)s\" (%(application_id)s)."
 
-#: src/baserow/core/snapshots/actions.py:72
+#: src/baserow/core/snapshots/actions.py:85
 msgid "Restore Snapshot"
 msgstr "Snapshot herstellen"
 
-#: src/baserow/core/snapshots/actions.py:74
+#: src/baserow/core/snapshots/actions.py:87
 #, python-format
 msgid ""
 "Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) restored from application "
@@ -433,11 +576,11 @@ msgstr ""
 "\"%(original_application_name)s\" (%(original_application_id)s) naar "
 "applicatie \"%(application_name)s\" (%(application_id)s)."
 
-#: src/baserow/core/snapshots/actions.py:133
+#: src/baserow/core/snapshots/actions.py:148
 msgid "Delete Snapshot"
 msgstr "Snapshot verwijderen"
 
-#: src/baserow/core/snapshots/actions.py:135
+#: src/baserow/core/snapshots/actions.py:150
 #, python-format
 msgid ""
 "Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) deleted for application "
@@ -445,6 +588,49 @@ msgid ""
 msgstr ""
 "Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) verwijderd voor applicatie "
 "\"%(application_name)s\" (%(application_id)s)."
+
+#: src/baserow/core/snapshots/actions.py:215
+msgid "Update application max snapshots"
+msgstr "Maximum aantal snapshots van applicatie bijwerken"
+
+#: src/baserow/core/snapshots/actions.py:217
+#, python-format
+msgid ""
+"Max snapshots of application \"%(application_name)s\" (%(application_id)s) "
+"changed from %(original_max_snapshots)s to %(max_snapshots)s, deleting "
+"%(deleted_count)s snapshot(s)."
+msgstr ""
+"Maximum aantal snapshots van applicatie \"%(application_name)s\" "
+"(%(application_id)s) gewijzigd van %(original_max_snapshots)s naar "
+"%(max_snapshots)s, waarbij %(deleted_count)s snapshot(s) zijn verwijderd."
+
+#: src/baserow/core/snapshots/actions.py:283
+msgid "Update workspace default max snapshots"
+msgstr "Standaard maximum aantal snapshots van werkruimte bijwerken"
+
+#: src/baserow/core/snapshots/actions.py:285
+#, python-format
+msgid ""
+"Default max snapshots of workspace \"%(group_name)s\" (%(group_id)s) changed "
+"from %(original_max_snapshots)s to %(max_snapshots)s, deleting "
+"%(deleted_count)s snapshot(s)."
+msgstr ""
+"Standaard maximum aantal snapshots van werkruimte \"%(group_name)s\" "
+"(%(group_id)s) gewijzigd van %(original_max_snapshots)s naar "
+"%(max_snapshots)s, waarbij %(deleted_count)s snapshot(s) zijn verwijderd."
+
+#: src/baserow/core/snapshots/actions.py:344
+msgid "Update snapshot protection"
+msgstr "Bescherming van snapshot bijwerken"
+
+#: src/baserow/core/snapshots/actions.py:346
+#, python-format
+msgid ""
+"Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) of application "
+"\"%(application_name)s\" (%(application_id)s) protected: %(protected)s."
+msgstr ""
+"Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) van applicatie "
+"\"%(application_name)s\" (%(application_id)s) beschermd: %(protected)s."
 
 #: src/baserow/core/templates/baserow/core/notifications_summary.html:173
 #, python-format
@@ -643,11 +829,16 @@ msgstr "Als je deze afzender niet herkent, kun je deze e-mail veilig negeren."
 msgid "Accept invitation"
 msgstr "Uitnodiging accepteren"
 
-#: src/baserow/core/trash/actions.py:21
+#: src/baserow/core/tools/applications.py:186
+#, python-format
+msgid "Updating %(app_name)s..."
+msgstr "%(app_name)s wordt bijgewerkt..."
+
+#: src/baserow/core/trash/actions.py:26
 msgid "Empty trash"
 msgstr "Prullenbak legen"
 
-#: src/baserow/core/trash/actions.py:23
+#: src/baserow/core/trash/actions.py:28
 #, python-format
 msgid ""
 "Trash for application \"%(application_name)s\" (%(application_id)s) has been "
@@ -656,7 +847,7 @@ msgstr ""
 "Prullenbak voor applicatie \"%(application_name)s\" (%(application_id)s) is "
 "geleegd"
 
-#: src/baserow/core/trash/actions.py:84
+#: src/baserow/core/trash/actions.py:89
 #, python-format
 msgid ""
 "Trash for workspace \"%(workspace_name)s\" (%(workspace_id)s) has been "
@@ -665,11 +856,11 @@ msgstr ""
 "Prullenbak voor werkruimte \"%(workspace_name)s\" (%(workspace_id)s) is "
 "geleegd."
 
-#: src/baserow/core/trash/actions.py:95
+#: src/baserow/core/trash/actions.py:100
 msgid "Restore from trash"
 msgstr "Herstellen uit prullenbak"
 
-#: src/baserow/core/trash/actions.py:96
+#: src/baserow/core/trash/actions.py:101
 #, python-format
 msgid ""
 "Item of type \"%(item_type)s\" (%(item_id)s) has been restored from trash"
@@ -710,26 +901,28 @@ msgstr "Gebruiker aanmaken"
 #, python-format
 msgid ""
 "User \"%(user_email)s\" (%(user_id)s) created via \"%(auth_provider_type)s\" "
-"(%(auth_provider_id)s) auth provider (invitation: %(with_invitation_token)s)"
+"(%(auth_provider_id)s) auth provider (invitation: %(with_invitation_token)s, "
+"invitation link: %(with_invitation_link)s)"
 msgstr ""
 "Gebruiker \"%(user_email)s\" (%(user_id)s) aangemaakt via "
 "authenticatieprovider \"%(auth_provider_type)s\" (%(auth_provider_id)s) "
-"(uitnodiging: %(with_invitation_token)s)"
+"(uitnodiging: %(with_invitation_token)s, uitnodigingslink: "
+"%(with_invitation_link)s)"
 
-#: src/baserow/core/user/actions.py:122
+#: src/baserow/core/user/actions.py:144
 msgid "Update User"
 msgstr "Gebruiker bijwerken"
 
-#: src/baserow/core/user/actions.py:123
+#: src/baserow/core/user/actions.py:145
 #, python-format
 msgid "User \"%(user_email)s\" (%(user_id)s) updated"
 msgstr "Gebruiker \"%(user_email)s\" (%(user_id)s) bijgewerkt"
 
-#: src/baserow/core/user/actions.py:187
+#: src/baserow/core/user/actions.py:209
 msgid "Schedule user deletion"
 msgstr "Gepland verwijderen van gebruiker"
 
-#: src/baserow/core/user/actions.py:189
+#: src/baserow/core/user/actions.py:211
 #, python-format
 msgid ""
 "User \"%(user_email)s\" (%(user_id)s) scheduled to be deleted after grace "
@@ -738,11 +931,11 @@ msgstr ""
 "Gebruiker \"%(user_email)s\" (%(user_id)s) gepland om verwijderd te worden "
 "na respijtperiode"
 
-#: src/baserow/core/user/actions.py:223
+#: src/baserow/core/user/actions.py:245
 msgid "Cancel user deletion"
 msgstr "Annuleer gebruiker verwijderen"
 
-#: src/baserow/core/user/actions.py:225
+#: src/baserow/core/user/actions.py:247
 #, python-format
 msgid ""
 "User \"%(user_email)s\" (%(user_id)s) logged in cancelling the deletion "
@@ -751,11 +944,11 @@ msgstr ""
 "Gebruiker \"%(user_email)s\" (%(user_id)s) heeft ingelogd en daarmee het "
 "verwijderingsproces geannuleerd"
 
-#: src/baserow/core/user/actions.py:259
+#: src/baserow/core/user/actions.py:281
 msgid "Sign In User"
 msgstr "Aanmelden gebruiker"
 
-#: src/baserow/core/user/actions.py:261
+#: src/baserow/core/user/actions.py:283
 #, python-format
 msgid ""
 "User \"%(user_email)s\" (%(user_id)s) signed in via "
@@ -764,63 +957,63 @@ msgstr ""
 "Gebruiker \"%(user_email)s\" (%(user_id)s) ingelogd via "
 "authenticatieprovider \"%(auth_provider_type)s\" (%(auth_provider_id)s)"
 
-#: src/baserow/core/user/actions.py:330
+#: src/baserow/core/user/actions.py:352
 msgid "Send reset user password"
 msgstr "Wachtwoordherstel voor gebruiker versturen"
 
-#: src/baserow/core/user/actions.py:331
+#: src/baserow/core/user/actions.py:353
 #, python-format
 msgid "User \"%(user_email)s\" (%(user_id)s) requested to reset password"
 msgstr ""
 "Gebruiker \"%(user_email)s\" (%(user_id)s) heeft gevraagd het wachtwoord "
 "opnieuw in te stellen"
 
-#: src/baserow/core/user/actions.py:364
+#: src/baserow/core/user/actions.py:389
 msgid "Change user password"
 msgstr "Gebruikerswachtwoord wijzigen"
 
-#: src/baserow/core/user/actions.py:365
+#: src/baserow/core/user/actions.py:390
 #, python-format
 msgid "User \"%(user_email)s\" (%(user_id)s) changed password"
 msgstr ""
 "Gebruiker \"%(user_email)s\" (%(user_id)s) heeft het wachtwoord gewijzigd"
 
-#: src/baserow/core/user/actions.py:404
+#: src/baserow/core/user/actions.py:429
 msgid "Reset user password"
 msgstr "Gebruikerswachtwoord opnieuw instellen"
 
-#: src/baserow/core/user/actions.py:405
+#: src/baserow/core/user/actions.py:430
 #, python-format
 msgid "User \"%(user_email)s\" (%(user_id)s) reset password"
 msgstr ""
 "Gebruiker \"%(user_email)s\" (%(user_id)s) heeft het wachtwoord opnieuw "
 "ingesteld"
 
-#: src/baserow/core/user/actions.py:441
+#: src/baserow/core/user/actions.py:466
 msgid "Send verify email"
 msgstr "Verificatie-e-mail versturen"
 
-#: src/baserow/core/user/actions.py:442
+#: src/baserow/core/user/actions.py:467
 #, python-format
 msgid "User \"%(user_email)s\" (%(user_id)s) requested to verify email"
 msgstr ""
 "Gebruiker \"%(user_email)s\" (%(user_id)s) heeft gevraagd om e-"
 "mailverificatie"
 
-#: src/baserow/core/user/actions.py:475
+#: src/baserow/core/user/actions.py:501
 msgid "Verify email"
 msgstr "E-mail verifiëren"
 
-#: src/baserow/core/user/actions.py:476
+#: src/baserow/core/user/actions.py:502
 #, python-format
 msgid "User \"%(user_email)s\" (%(user_id)s) verify email"
 msgstr "Gebruiker \"%(user_email)s\" (%(user_id)s) heeft e-mail geverifieerd"
 
-#: src/baserow/core/user/actions.py:513
+#: src/baserow/core/user/actions.py:539
 msgid "Send change email confirmation"
 msgstr "Bevestiging van e-mailwijziging versturen"
 
-#: src/baserow/core/user/actions.py:515
+#: src/baserow/core/user/actions.py:541
 #, python-format
 msgid ""
 "User \"%(user_email)s\" (%(user_id)s) requested to change email to "
@@ -829,11 +1022,11 @@ msgstr ""
 "Gebruiker \"%(user_email)s\" (%(user_id)s) heeft gevraagd het e-mailadres te "
 "wijzigen naar \"%(new_email)s\""
 
-#: src/baserow/core/user/actions.py:561
+#: src/baserow/core/user/actions.py:582
 msgid "Change email"
 msgstr "E-mailadres wijzigen"
 
-#: src/baserow/core/user/actions.py:563
+#: src/baserow/core/user/actions.py:584
 #, python-format
 msgid ""
 "User \"%(old_email)s\" (%(user_id)s) changed email to \"%(new_email)s\" by "
@@ -901,3 +1094,206 @@ msgstr "Gebruikersbron verplaatsen"
 #, python-format
 msgid "User source (%(user_source_id)s) moved"
 msgstr "Gebruikersbron (%(user_source_id)s) verplaatst"
+
+#: src/baserow/core/user_templates/actions.py:30
+msgid "Create template"
+msgstr "Sjabloon maken"
+
+#: src/baserow/core/user_templates/actions.py:32
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) created from applications "
+"%(application_ids)s"
+msgstr ""
+"Sjabloon \"%(template_name)s\" (%(template_id)s) gemaakt van applicaties "
+"%(application_ids)s"
+
+#: src/baserow/core/user_templates/actions.py:138
+msgid "Update template"
+msgstr "Sjabloon bijwerken"
+
+#: src/baserow/core/user_templates/actions.py:139
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) updated"
+msgstr "Sjabloon \"%(template_name)s\" (%(template_id)s) bijgewerkt"
+
+#: src/baserow/core/user_templates/actions.py:286
+msgid "Delete template"
+msgstr "Sjabloon verwijderen"
+
+#: src/baserow/core/user_templates/actions.py:287
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) deleted"
+msgstr "Sjabloon \"%(template_name)s\" (%(template_id)s) verwijderd"
+
+#: src/baserow/core/user_templates/actions.py:332
+msgid "Change template visibility"
+msgstr "Zichtbaarheid van sjabloon wijzigen"
+
+#: src/baserow/core/user_templates/actions.py:334
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) made public with revision "
+"%(revision_id)s, with the consent of the author to list it and their name"
+msgstr ""
+"Sjabloon \"%(template_name)s\" (%(template_id)s) openbaar gemaakt met "
+"revisie %(revision_id)s, met toestemming van de auteur om het sjabloon en de "
+"eigen naam te vermelden"
+
+#: src/baserow/core/user_templates/actions.py:403
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) made private"
+msgstr "Sjabloon \"%(template_name)s\" (%(template_id)s) privé gemaakt"
+
+#: src/baserow/core/user_templates/actions.py:410
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) sent to review with "
+"revision %(revision_id)s, with the consent of the author to list it and "
+"their name"
+msgstr ""
+"Sjabloon \"%(template_name)s\" (%(template_id)s) ter beoordeling ingediend "
+"met revisie %(revision_id)s, met toestemming van de auteur om het sjabloon "
+"en de eigen naam te vermelden"
+
+#: src/baserow/core/user_templates/actions.py:426
+msgid "Admin approved template"
+msgstr "Beheerder heeft sjabloon goedgekeurd"
+
+#: src/baserow/core/user_templates/actions.py:428
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) approved and listed with "
+"revision %(revision_id)s"
+msgstr ""
+"Sjabloon \"%(template_name)s\" (%(template_id)s) goedgekeurd en vermeld met "
+"revisie %(revision_id)s"
+
+#: src/baserow/core/user_templates/actions.py:503
+msgid "Admin rejected template"
+msgstr "Beheerder heeft sjabloon afgewezen"
+
+#: src/baserow/core/user_templates/actions.py:505
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) rejected with revision "
+"%(revision_id)s: \"%(reason)s\""
+msgstr ""
+"Sjabloon \"%(template_name)s\" (%(template_id)s) afgewezen met revisie "
+"%(revision_id)s: \"%(reason)s\""
+
+#: src/baserow/core/user_templates/actions.py:511
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) rejected with revision "
+"%(revision_id)s and taken out of the listing: \"%(reason)s\""
+msgstr ""
+"Sjabloon \"%(template_name)s\" (%(template_id)s) afgewezen met revisie "
+"%(revision_id)s en uit de lijst gehaald: \"%(reason)s\""
+
+#: src/baserow/core/user_templates/actions.py:587
+msgid "Admin blocked template"
+msgstr "Beheerder heeft sjabloon geblokkeerd"
+
+#: src/baserow/core/user_templates/actions.py:588
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) blocked: \"%(reason)s\""
+msgstr ""
+"Sjabloon \"%(template_name)s\" (%(template_id)s) geblokkeerd: \"%(reason)s\""
+
+#: src/baserow/core/user_templates/actions.py:635
+msgid "Admin unblocked template"
+msgstr "Beheerder heeft blokkering van sjabloon opgeheven"
+
+#: src/baserow/core/user_templates/actions.py:636
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) unblocked"
+msgstr ""
+"Blokkering van sjabloon \"%(template_name)s\" (%(template_id)s) opgeheven"
+
+#: src/baserow/core/user_templates/actions.py:641
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) unblocked, now private"
+msgstr ""
+"Blokkering van sjabloon \"%(template_name)s\" (%(template_id)s) opgeheven, "
+"nu privé"
+
+#: src/baserow/core/user_templates/actions.py:646
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, now rejected"
+msgstr ""
+"Blokkering van sjabloon \"%(template_name)s\" (%(template_id)s) opgeheven, "
+"nu afgewezen"
+
+#: src/baserow/core/user_templates/actions.py:651
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, now in review"
+msgstr ""
+"Blokkering van sjabloon \"%(template_name)s\" (%(template_id)s) opgeheven, "
+"nu in beoordeling"
+
+#: src/baserow/core/user_templates/actions.py:657
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) unblocked, now listed"
+msgstr ""
+"Blokkering van sjabloon \"%(template_name)s\" (%(template_id)s) opgeheven, "
+"nu vermeld"
+
+#: src/baserow/core/user_templates/actions.py:664
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, listed, its edit "
+"now rejected"
+msgstr ""
+"Blokkering van sjabloon \"%(template_name)s\" (%(template_id)s) opgeheven, "
+"vermeld, de bewerking ervan is nu afgewezen"
+
+#: src/baserow/core/user_templates/actions.py:670
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, listed, its edit "
+"now in review"
+msgstr ""
+"Blokkering van sjabloon \"%(template_name)s\" (%(template_id)s) opgeheven, "
+"vermeld, de bewerking ervan is nu in beoordeling"
+
+#: src/baserow/core/user_templates/actions.py:677
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked and listed with "
+"revision %(listed_revision_id)s"
+msgstr ""
+"Blokkering van sjabloon \"%(template_name)s\" (%(template_id)s) opgeheven en "
+"vermeld met revisie %(listed_revision_id)s"
+
+#: src/baserow/core/user_templates/actions.py:743
+msgid "Change template private link"
+msgstr "Privé-link van sjabloon wijzigen"
+
+#: src/baserow/core/user_templates/actions.py:744
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) private link created"
+msgstr ""
+"Privé-link van sjabloon \"%(template_name)s\" (%(template_id)s) gemaakt"
+
+#: src/baserow/core/user_templates/actions.py:787
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) private link turned off"
+msgstr ""
+"Privé-link van sjabloon \"%(template_name)s\" (%(template_id)s) uitgeschakeld"
+
+#: src/baserow/core/user_templates/actions.py:799
+msgid "Regenerate template private link"
+msgstr "Privé-link van sjabloon opnieuw genereren"
+
+#: src/baserow/core/user_templates/actions.py:800
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) private link regenerated"
+msgstr ""
+"Privé-link van sjabloon \"%(template_name)s\" (%(template_id)s) opnieuw "
+"gegenereerd"

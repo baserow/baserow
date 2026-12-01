@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2023-01-31 17:08+0000\n"
+"POT-Creation-Date: 2026-11-23 15:00+0000\n"
 "PO-Revision-Date: 2026-01-29 07:02+0000\n"
 "Last-Translator: Marat Dospolov <marat.dospolov@gmail.com>\n"
 "Language-Team: Ukrainian <https://hosted.weblate.org/projects/baserow/"
@@ -20,109 +20,713 @@ msgstr ""
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "X-Generator: Weblate 5.16-dev\n"
 
-#: baserow_enterprise/audit_log/job_types.py:143
-msgid "User Email"
-msgstr "Email користувача"
+#: baserow_enterprise/application_users/notification_types.py:56
+msgid "Application user limit of the instance reached"
+msgstr "Досягнуто ліміту користувачів застосунку для інстансу"
 
-#: baserow_enterprise/audit_log/job_types.py:144
-msgid "User ID"
-msgstr "ID користувача"
+#: baserow_enterprise/application_users/notification_types.py:57
+msgid "Application user limit reached"
+msgstr "Досягнуто ліміту користувачів застосунку"
 
-#: baserow_enterprise/audit_log/job_types.py:145
+#: baserow_enterprise/application_users/notification_types.py:64
+#, python-format
+msgid "%(usage)s of %(limit)s application users of the instance used"
+msgstr "Використано %(usage)s із %(limit)s користувачів застосунку інстансу"
+
+#: baserow_enterprise/application_users/notification_types.py:67
+#, python-format
+msgid "%(usage)s of %(limit)s application users used"
+msgstr "Використано %(usage)s із %(limit)s користувачів застосунку"
+
+#: baserow_enterprise/assistant/tools/automation/agents.py:517
+#, python-format
+msgid "Generating formulas for node '%(label)s'..."
+msgstr "Генерування формул для вузла '%(label)s'..."
+
+#: baserow_enterprise/assistant/tools/automation/tools.py:38
+msgid "Listing workflows..."
+msgstr "Отримання переліку робочих процесів..."
+
+#: baserow_enterprise/assistant/tools/automation/tools.py:64
+msgid "Listing nodes..."
+msgstr "Отримання переліку вузлів..."
+
+#: baserow_enterprise/assistant/tools/automation/tools.py:111
+msgid "Adding nodes to workflow..."
+msgstr "Додавання вузлів до робочого процесу..."
+
+#: baserow_enterprise/assistant/tools/builder/agents.py:45
+#, python-format
+msgid "Generating formulas for data source %(id)d..."
+msgstr "Генерування формул для джерела даних %(id)d..."
+
+#: baserow_enterprise/assistant/tools/builder/agents.py:47
+#, python-format
+msgid "Generating formulas for element %(id)d..."
+msgstr "Генерування формул для елемента %(id)d..."
+
+#: baserow_enterprise/assistant/tools/builder/agents.py:49
+#, python-format
+msgid "Generating formulas for data source '%(name)s'..."
+msgstr "Генерування формул для джерела даних '%(name)s'..."
+
+#: baserow_enterprise/assistant/tools/builder/agents.py:53
+#, python-format
+msgid "Generating formulas for element '%(ref)s'..."
+msgstr "Генерування формул для елемента '%(ref)s'..."
+
+#: baserow_enterprise/assistant/tools/builder/agents.py:59
+#, python-format
+msgid "Generating formulas for action on '%(ref)s'..."
+msgstr "Генерування формул для дії на '%(ref)s'..."
+
+#: baserow_enterprise/assistant/tools/builder/tools.py:527
+#, python-format
+msgid "Updating data source %(id)d..."
+msgstr "Оновлення джерела даних %(id)d..."
+
+#: baserow_enterprise/assistant/tools/builder/tools.py:1017
+#, python-format
+msgid "Updating element %(id)d..."
+msgstr "Оновлення елемента %(id)d..."
+
+#: baserow_enterprise/assistant/tools/builder/tools.py:1193
+#, python-format
+msgid "Moving %(count)d elements on %(name)s..."
+msgstr "Переміщення елементів (%(count)d) на %(name)s..."
+
+#: baserow_enterprise/assistant/tools/core/tools.py:59
+#, python-format
+msgid "Listing %(builder_types)ss..."
+msgstr "Отримання переліку: %(builder_types)s..."
+
+#: baserow_enterprise/assistant/tools/core/tools.py:126
+msgid "Searching the workspace..."
+msgstr "Пошук у робочому просторі..."
+
+#: baserow_enterprise/assistant/tools/core/tools.py:179
+msgid "Reading the audit log..."
+msgstr "Читання журналу аудиту..."
+
+#: baserow_enterprise/assistant/tools/dashboard/tools.py:45
+msgid "Listing widgets..."
+msgstr "Отримання переліку віджетів..."
+
+#: baserow_enterprise/assistant/tools/dashboard/tools.py:72
+msgid "Reading widgets..."
+msgstr "Читання віджетів..."
+
+#: baserow_enterprise/assistant/tools/database/agents.py:457
+#, python-format
+msgid "Fixing formula for %(name)s..."
+msgstr "Виправлення формули для %(name)s..."
+
+#: baserow_enterprise/assistant/tools/database/agents.py:551
+msgid "Generating example rows for these new tables..."
+msgstr "Генерування прикладів рядків для цих нових таблиць..."
+
+#: baserow_enterprise/assistant/tools/database/tools.py:368
+#, python-format
+msgid "Listing rows in %(table_name)s "
+msgstr "Отримання рядків у %(table_name)s "
+
+#: baserow_enterprise/assistant/tools/database/tools.py:986
+msgid "Generating formula..."
+msgstr "Генерування формули..."
+
+#: baserow_enterprise/assistant/tools/database/tools.py:1132
+#, python-format
+msgid "Creating rows in %(table_name)s "
+msgstr "Створення рядків у %(table_name)s "
+
+#: baserow_enterprise/assistant/tools/database/tools.py:1186
+#, python-format
+msgid "Updating rows in %(table_name)s "
+msgstr "Оновлення рядків у %(table_name)s "
+
+#: baserow_enterprise/assistant/tools/database/tools.py:1224
+#, python-format
+msgid "Deleting rows in %(table_name)s "
+msgstr "Видалення рядків у %(table_name)s "
+
+#: baserow_enterprise/assistant/tools/database/tools.py:1434
+msgid "Reading the comments..."
+msgstr "Читання коментарів..."
+
+#: baserow_enterprise/assistant/tools/database/tools.py:1473
+msgid "Searching the comments..."
+msgstr "Пошук коментарів..."
+
+#: baserow_enterprise/assistant/tools/database/tools.py:1513
+msgid "Posting the comments..."
+msgstr "Публікація коментарів..."
+
+#: baserow_enterprise/assistant/tools/navigation/tools.py:46
+#, python-format
+msgid "Navigating to %(location)s..."
+msgstr "Перехід до: %(location)s..."
+
+#: baserow_enterprise/assistant/tools/search_user_docs/tools.py:195
+msgid "Exploring the knowledge base..."
+msgstr "Вивчення центру знань..."
+
+#: baserow_enterprise/assistant/types.py:211
+#, python-format
+msgid "table %(table_name)s"
+msgstr "таблиця %(table_name)s"
+
+#: baserow_enterprise/assistant/types.py:223
+#, python-format
+msgid "view %(view_name)s"
+msgstr "представлення %(view_name)s"
+
+#: baserow_enterprise/assistant/types.py:230
+msgid "home"
+msgstr "головна"
+
+#: baserow_enterprise/assistant/types.py:240
+#, python-format
+msgid "workflow %(workflow_name)s"
+msgstr "робочий процес %(workflow_name)s"
+
+#: baserow_enterprise/assistant/types.py:250
+#, python-format
+msgid "page %(page_name)s"
+msgstr "сторінка %(page_name)s"
+
+#: baserow_enterprise/assistant/types.py:259
+#, python-format
+msgid "dashboard %(dashboard_name)s"
+msgstr "дашборд %(dashboard_name)s"
+
+#: baserow_enterprise/audit_log/job_types.py:37
 msgid "Group Name"
 msgstr "Назва групи"
 
-#: baserow_enterprise/audit_log/job_types.py:146
+#: baserow_enterprise/audit_log/job_types.py:41
 msgid "Group ID"
 msgstr "ID групи"
 
-#: baserow_enterprise/audit_log/job_types.py:147
+#: baserow_enterprise/audit_log/job_types.py:45
 msgid "Action Type"
 msgstr "Тип дії"
 
-#: baserow_enterprise/audit_log/job_types.py:148
+#: baserow_enterprise/audit_log/job_types.py:49
 msgid "Description"
 msgstr "Опис"
 
-#: baserow_enterprise/audit_log/job_types.py:149
+#: baserow_enterprise/audit_log/job_types.py:53
 msgid "Timestamp"
 msgstr "Мітка часу"
 
-#: baserow_enterprise/audit_log/job_types.py:150
+#: baserow_enterprise/audit_log/job_types.py:57
 msgid "IP Address"
 msgstr "IP-адреса"
 
-#: baserow_enterprise/audit_log/models.py:30
+#: baserow_enterprise/audit_log/job_types.py:61
+msgid "Actor Type"
+msgstr "Тип ініціатора"
+
+#: baserow_enterprise/audit_log/job_types.py:65
+msgid "Actor User Type"
+msgstr "Тип користувача-ініціатора"
+
+#: baserow_enterprise/audit_log/job_types.py:69
+msgid "Actor Name"
+msgstr "Ім'я ініціатора"
+
+#: baserow_enterprise/audit_log/job_types.py:73
+msgid "Actor ID"
+msgstr "ID ініціатора"
+
+#: baserow_enterprise/audit_log/models.py:31
 msgid "DONE"
 msgstr "ВИКОНАНО"
 
-#: baserow_enterprise/audit_log/models.py:31
+#: baserow_enterprise/audit_log/models.py:32
 msgid "UNDONE"
 msgstr "СКАСОВАНО"
 
-#: baserow_enterprise/audit_log/models.py:32
+#: baserow_enterprise/audit_log/models.py:33
 msgid "REDONE"
 msgstr "ПОВТОРЕНО"
 
-#: baserow_enterprise/role/actions.py:30
-msgid "Assign role"
-msgstr "Призначити роль"
+#: baserow_enterprise/automatic_snapshots/actions.py:42
+msgid "Create workspace automatic snapshot schedule"
+msgstr "Створити розклад автоматичних знімків робочого простору"
 
-#: baserow_enterprise/role/actions.py:32
+#: baserow_enterprise/automatic_snapshots/actions.py:44
 #, python-format
 msgid ""
-"Role %(role_uid)s assigned to %(subject_type)s %(subject_id)s on "
-"%(scope_type)s %(scope_id)s"
+"Automatic snapshot schedule (%(schedule_id)s) created for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
 msgstr ""
-"Роль %(role_uid)s призначено для %(subject_type)s %(subject_id)s на %"
-"(scope_type)s %(scope_id)s"
+"Розклад автоматичних знімків (%(schedule_id)s) створено для робочого "
+"простору \"%(group_name)s\" (%(group_id)s)."
 
-#: baserow_enterprise/teams/actions.py:21
+#: baserow_enterprise/automatic_snapshots/actions.py:89
+msgid "Update workspace automatic snapshot schedule"
+msgstr "Оновити розклад автоматичних знімків робочого простору"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:91
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) updated for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr ""
+"Розклад автоматичних знімків (%(schedule_id)s) оновлено для робочого "
+"простору \"%(group_name)s\" (%(group_id)s)."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:141
+msgid "Delete workspace automatic snapshot schedule"
+msgstr "Видалити розклад автоматичних знімків робочого простору"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:143
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) deleted for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr ""
+"Розклад автоматичних знімків (%(schedule_id)s) видалено для робочого "
+"простору \"%(group_name)s\" (%(group_id)s)."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:183
+msgid "Create application automatic snapshot schedule"
+msgstr "Створити розклад автоматичних знімків застосунку"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:185
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) created for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Розклад автоматичних знімків (%(schedule_id)s) створено для застосунку "
+"\"%(application_name)s\" (%(application_id)s)."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:237
+msgid "Update application automatic snapshot schedule"
+msgstr "Оновити розклад автоматичних знімків застосунку"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:239
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) updated for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Розклад автоматичних знімків (%(schedule_id)s) оновлено для застосунку "
+"\"%(application_name)s\" (%(application_id)s)."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:293
+msgid "Delete application automatic snapshot schedule"
+msgstr "Видалити розклад автоматичних знімків застосунку"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:295
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) deleted for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Розклад автоматичних знімків (%(schedule_id)s) видалено для застосунку "
+"\"%(application_name)s\" (%(application_id)s)."
+
+#: baserow_enterprise/automation/nodes/node_types.py:50
+msgid "Code"
+msgstr "Код"
+
+#: baserow_enterprise/automation/nodes/node_types.py:104
+msgid "Row comment is posted"
+msgstr "Опубліковано коментар до рядка"
+
+#: baserow_enterprise/builder/elements/element_types.py:46
+msgid "HTML"
+msgstr "HTML"
+
+#: baserow_enterprise/builder/elements/element_types.py:116
+msgid "Auth form"
+msgstr "Форма автентифікації"
+
+#: baserow_enterprise/builder/elements/element_types.py:240
+msgid "File input"
+msgstr "Поле завантаження файлу"
+
+#: baserow_enterprise/builder/tools/user_sources.py:111
+msgid "Setting up user source..."
+msgstr "Налаштування джерела користувачів..."
+
+#: baserow_enterprise/builder/tools/user_sources.py:135
+msgid "Validating existing table..."
+msgstr "Перевірка наявної таблиці..."
+
+#: baserow_enterprise/builder/tools/user_sources.py:140
+msgid "Creating users table..."
+msgstr "Створення таблиці користувачів..."
+
+#: baserow_enterprise/builder/tools/user_sources.py:144
+msgid "Creating user source..."
+msgstr "Створення джерела користувачів..."
+
+#: baserow_enterprise/builder/tools/user_sources.py:153
+msgid "Creating login page..."
+msgstr "Створення сторінки входу..."
+
+#: baserow_enterprise/data_scanner/actions.py:18
+msgid "Create data scan"
+msgstr "Створити сканування даних"
+
+#: baserow_enterprise/data_scanner/actions.py:19
+#, python-format
+msgid "Data scan \"%(scan_name)s\" (%(scan_id)s) created"
+msgstr "Сканування даних \"%(scan_name)s\" (%(scan_id)s) створено"
+
+#: baserow_enterprise/data_scanner/actions.py:45
+msgid "Update data scan"
+msgstr "Оновити сканування даних"
+
+#: baserow_enterprise/data_scanner/actions.py:46
+#, python-format
+msgid "Data scan \"%(scan_name)s\" (%(scan_id)s) updated"
+msgstr "Сканування даних \"%(scan_name)s\" (%(scan_id)s) оновлено"
+
+#: baserow_enterprise/data_scanner/actions.py:72
+msgid "Delete data scan"
+msgstr "Видалити сканування даних"
+
+#: baserow_enterprise/data_scanner/actions.py:73
+#, python-format
+msgid "Data scan \"%(scan_name)s\" (%(scan_id)s) deleted"
+msgstr "Сканування даних \"%(scan_name)s\" (%(scan_id)s) видалено"
+
+#: baserow_enterprise/data_scanner/job_types.py:34
+msgid "Scan Name"
+msgstr "Назва сканування"
+
+#: baserow_enterprise/data_scanner/job_types.py:38
+msgid "Workspace Name"
+msgstr "Назва робочого простору"
+
+#: baserow_enterprise/data_scanner/job_types.py:42
+msgid "Database Name"
+msgstr "Назва бази даних"
+
+#: baserow_enterprise/data_scanner/job_types.py:46
+msgid "Table Name"
+msgstr "Назва таблиці"
+
+#: baserow_enterprise/data_scanner/job_types.py:50
+msgid "Field Name"
+msgstr "Назва поля"
+
+#: baserow_enterprise/data_scanner/job_types.py:54
+msgid "Row ID"
+msgstr "ID рядка"
+
+#: baserow_enterprise/data_scanner/job_types.py:58
+msgid "Matched Value"
+msgstr "Знайдене значення"
+
+#: baserow_enterprise/data_scanner/job_types.py:62
+msgid "First Identified On"
+msgstr "Вперше виявлено"
+
+#: baserow_enterprise/data_scanner/job_types.py:66
+msgid "Last Identified On"
+msgstr "Востаннє виявлено"
+
+#: baserow_enterprise/data_scanner/notification_types.py:79
+#, python-format
+msgid "%(count)d new result found for %(scan_name)s"
+msgid_plural "%(count)d new results found for %(scan_name)s"
+msgstr[0] "Знайдено %(count)d новий результат для %(scan_name)s"
+msgstr[1] "Знайдено %(count)d нові результати для %(scan_name)s"
+msgstr[2] "Знайдено %(count)d нових результатів для %(scan_name)s"
+
+#: baserow_enterprise/data_scanner/notification_types.py:91
+#, python-format
+msgid ""
+"The data scanner \"%(scan_name)s\" found %(count)d new match during its "
+"latest run. Review the results in the admin panel."
+msgid_plural ""
+"The data scanner \"%(scan_name)s\" found %(count)d new matches during its "
+"latest run. Review the results in the admin panel."
+msgstr[0] ""
+"Сканер даних \"%(scan_name)s\" знайшов %(count)d новий збіг під час "
+"останнього запуску. Перегляньте результати в панелі адміністратора."
+msgstr[1] ""
+"Сканер даних \"%(scan_name)s\" знайшов %(count)d нові збіги під час "
+"останнього запуску. Перегляньте результати в панелі адміністратора."
+msgstr[2] ""
+"Сканер даних \"%(scan_name)s\" знайшов %(count)d нових збігів під час "
+"останнього запуску. Перегляньте результати в панелі адміністратора."
+
+#: baserow_enterprise/data_sync/actions.py:21
+msgid "Update periodic data sync interval"
+msgstr "Оновити інтервал періодичної синхронізації даних"
+
+#: baserow_enterprise/data_sync/actions.py:22
+#, python-format
+msgid "Data sync table \"%(table_name)s\" (%(table_id)s) updated"
+msgstr "Таблицю синхронізації даних \"%(table_name)s\" (%(table_id)s) оновлено"
+
+#: baserow_enterprise/data_sync/notification_types.py:106
+#, python-format
+msgid "%(name)s periodic data sync has been deactivated."
+msgstr "Періодичну синхронізацію даних %(name)s деактивовано."
+
+#: baserow_enterprise/data_sync/notification_types.py:115
+msgid ""
+"The periodic data sync has been disabled because the workspace no longer has "
+"a valid license for data sync features. Please update your license to "
+"restore automatic syncing."
+msgstr ""
+"Періодичну синхронізацію даних вимкнено, оскільки робочий простір більше не "
+"має дійсної ліцензії на функції синхронізації даних. Оновіть ліцензію, щоб "
+"відновити автоматичну синхронізацію."
+
+#: baserow_enterprise/data_sync/notification_types.py:121
+#, python-format
+msgid ""
+"The periodic data sync failed more than %(max_failures)s consecutive times "
+"and was therefore deactivated."
+msgstr ""
+"Періодична синхронізація даних зазнала невдачі понад %(max_failures)s разів "
+"поспіль, тому її деактивовано."
+
+#: baserow_enterprise/data_sync/notification_types.py:150
+#, python-format
+msgid "%(table_name)s two-way sync update failed."
+msgstr "Помилка оновлення двосторонньої синхронізації %(table_name)s."
+
+#: baserow_enterprise/data_sync/notification_types.py:180
+#, python-format
+msgid "%(table_name)s two-way sync deactivated."
+msgstr "Двосторонню синхронізацію %(table_name)s деактивовано."
+
+#: baserow_enterprise/data_sync/notification_types.py:187
+msgid ""
+"The two-way sync was deactivated because an update failed too many times "
+"consecutively. Please manually sync, and reactivate when the problem is "
+"resolved."
+msgstr ""
+"Двосторонню синхронізацію деактивовано, оскільки оновлення зазнало невдачі "
+"надто багато разів поспіль. Виконайте синхронізацію вручну та активуйте її "
+"знову, коли проблему буде вирішено."
+
+#: baserow_enterprise/field_permissions/actions.py:26
+msgid "Update field permissions"
+msgstr "Оновити дозволи поля"
+
+#: baserow_enterprise/field_permissions/actions.py:28
+#, python-format
+msgid ""
+"Field \"%(field_name)s\" (%(field_id)s): permissions updated to role "
+"\"%(role)s\" and \"allow in forms\" set to \"%(allow_in_forms)s\""
+msgstr ""
+"Поле \"%(field_name)s\" (%(field_id)s): дозволи оновлено до ролі "
+"\"%(role)s\", а для параметра «дозволити у формах» встановлено значення "
+"\"%(allow_in_forms)s\""
+
+#: baserow_enterprise/role/actions.py:35
+msgid "Assign multiple roles"
+msgstr "Призначити кілька ролей"
+
+#: baserow_enterprise/role/actions.py:36
+msgid "Multiple roles have been assigned"
+msgstr "Призначено кілька ролей"
+
+#: baserow_enterprise/role/actions.py:39
+#, python-format
+msgid ""
+"Role %(role_uid)s assigned to subject type \"%(subject_type_name)s\" "
+"(%(subject_id)s) on scope type \"%(scope_type_name)s\" (%(scope_id)s)."
+msgstr ""
+"Роль %(role_uid)s призначено суб'єкту типу \"%(subject_type_name)s\" "
+"(%(subject_id)s) для області типу \"%(scope_type_name)s\" (%(scope_id)s)."
+
+#: baserow_enterprise/role/actions.py:137
+msgid "Create scoped invitation"
+msgstr "Створити запрошення з обмеженою областю"
+
+#: baserow_enterprise/role/actions.py:139
+#, python-format
+msgid ""
+"Invitation created for \"%(email)s\" to join \"%(group_name)s\" "
+"(%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" (%(scope_id)s)."
+msgstr ""
+"Створено запрошення для \"%(email)s\" приєднатися до \"%(group_name)s\" "
+"(%(group_id)s) з роллю %(role_uid)s для \"%(scope_type_name)s\" "
+"(%(scope_id)s)."
+
+#: baserow_enterprise/role/actions.py:202
+msgid "Update scoped invitation"
+msgstr "Оновити запрошення з обмеженою областю"
+
+#: baserow_enterprise/role/actions.py:204
+#, python-format
+msgid ""
+"Invitation (%(invitation_id)s) role for \"%(email)s\" on "
+"\"%(scope_type_name)s\" (%(scope_id)s) in \"%(group_name)s\" (%(group_id)s) "
+"changed from %(original_role_uid)s to %(role_uid)s."
+msgstr ""
+"Роль запрошення (%(invitation_id)s) для \"%(email)s\" для "
+"\"%(scope_type_name)s\" (%(scope_id)s) у \"%(group_name)s\" (%(group_id)s) "
+"змінено з %(original_role_uid)s на %(role_uid)s."
+
+#: baserow_enterprise/role/actions.py:272
+msgid "Delete scoped invitation"
+msgstr "Видалити запрошення з обмеженою областю"
+
+#: baserow_enterprise/role/actions.py:274
+#, python-format
+msgid ""
+"Invitation (%(invitation_id)s) role %(role_uid)s for \"%(email)s\" on "
+"\"%(scope_type_name)s\" (%(scope_id)s) in \"%(group_name)s\" (%(group_id)s) "
+"revoked."
+msgstr ""
+"Запрошення (%(invitation_id)s) з роллю %(role_uid)s для \"%(email)s\" для "
+"\"%(scope_type_name)s\" (%(scope_id)s) у \"%(group_name)s\" (%(group_id)s) "
+"відкликано."
+
+#: baserow_enterprise/role/actions.py:331
+msgid "Create scoped invitation link"
+msgstr "Створити посилання-запрошення з обмеженою областю"
+
+#: baserow_enterprise/role/actions.py:333
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) created to join \"%(group_name)s\" "
+"(%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" (%(scope_id)s)."
+msgstr ""
+"Створено посилання-запрошення (%(invitation_link_id)s) для приєднання до "
+"\"%(group_name)s\" (%(group_id)s) з роллю %(role_uid)s для "
+"\"%(scope_type_name)s\" (%(scope_id)s)."
+
+#: baserow_enterprise/role/actions.py:398
+msgid "Update scoped invitation link"
+msgstr "Оновити посилання-запрошення з обмеженою областю"
+
+#: baserow_enterprise/role/actions.py:400
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) to join \"%(group_name)s\" "
+"(%(group_id)s) on \"%(scope_type_name)s\" (%(scope_id)s) changed from "
+"\"%(original_name)s\" as %(original_role_uid)s to \"%(name)s\" as "
+"%(role_uid)s."
+msgstr ""
+"Посилання-запрошення (%(invitation_link_id)s) для приєднання до "
+"\"%(group_name)s\" (%(group_id)s) для \"%(scope_type_name)s\" (%(scope_id)s) "
+"змінено з \"%(original_name)s\" з роллю %(original_role_uid)s на "
+"\"%(name)s\" з роллю %(role_uid)s."
+
+#: baserow_enterprise/role/actions.py:486
+msgid "Delete scoped invitation link"
+msgstr "Видалити посилання-запрошення з обмеженою областю"
+
+#: baserow_enterprise/role/actions.py:488
+#, python-format
+msgid ""
+"Invitation link \"%(name)s\" (%(invitation_link_id)s) to join "
+"\"%(group_name)s\" (%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" "
+"(%(scope_id)s) deleted."
+msgstr ""
+"Посилання-запрошення \"%(name)s\" (%(invitation_link_id)s) для приєднання до "
+"\"%(group_name)s\" (%(group_id)s) з роллю %(role_uid)s для "
+"\"%(scope_type_name)s\" (%(scope_id)s) видалено."
+
+#: baserow_enterprise/teams/actions.py:22
 #, python-format
 msgid "in team \"%(team_name)s\" (%(team_id)s) "
 msgstr "у команді \"%(team_name)s\" (%(team_id)s) "
 
-#: baserow_enterprise/teams/actions.py:27
+#: baserow_enterprise/teams/actions.py:31
 msgid "Create team"
 msgstr "Створити команду"
 
-#: baserow_enterprise/teams/actions.py:28
+#: baserow_enterprise/teams/actions.py:32
 #, python-format
 msgid "Team \"%(name)s\" (%(team_id)s) created."
 msgstr "Команду \"%(name)s\" (%(team_id)s) створено."
 
-#: baserow_enterprise/teams/actions.py:101
+#: baserow_enterprise/teams/actions.py:88
 msgid "Update team"
 msgstr "Оновити команду"
 
-#: baserow_enterprise/teams/actions.py:102
+#: baserow_enterprise/teams/actions.py:89
 #, python-format
 msgid "Team \"%(name)s\" (%(team_id)s) updated."
 msgstr "Команду \"%(name)s\" (%(team_id)s) оновлено."
 
-#: baserow_enterprise/teams/actions.py:193
+#: baserow_enterprise/teams/actions.py:165
 msgid "Delete team"
 msgstr "Видалити команду"
 
-#: baserow_enterprise/teams/actions.py:194
+#: baserow_enterprise/teams/actions.py:166
 #, python-format
 msgid "Team \"%(team_name)s\" (%(team_id)s) deleted."
 msgstr "Команду \"%(team_name)s\" (%(team_id)s) видалено."
 
-#: baserow_enterprise/teams/actions.py:240
+#: baserow_enterprise/teams/actions.py:206
 msgid "Create team subject"
 msgstr "Створити суб'єкт команди"
 
-#: baserow_enterprise/teams/actions.py:240
+#: baserow_enterprise/teams/actions.py:206
 #, python-format
 msgid "Subject (%(subject_id)s) created"
 msgstr "Суб'єкт (%(subject_id)s) створено"
 
-#: baserow_enterprise/teams/actions.py:320
+#: baserow_enterprise/teams/actions.py:264
 msgid "Delete team subject"
 msgstr "Видалити суб'єкт команди"
 
-#: baserow_enterprise/teams/actions.py:321
+#: baserow_enterprise/teams/actions.py:265
 #, python-format
 msgid "Subject (%(subject_id)s) deleted"
 msgstr "Суб'єкт (%(subject_id)s) видалено"
+
+#: baserow_enterprise/teams/actions.py:319
+msgid "Create team invitation"
+msgstr "Створити запрошення до команди"
+
+#: baserow_enterprise/teams/actions.py:320
+#, python-format
+msgid "Invitation created for \"%(email)s\" to join the workspace"
+msgstr "Створено запрошення для \"%(email)s\" приєднатися до робочого простору"
+
+#: baserow_enterprise/teams/actions.py:369
+msgid "Delete team invitation"
+msgstr "Видалити запрошення до команди"
+
+#: baserow_enterprise/teams/actions.py:370
+#, python-format
+msgid "Invitation (%(invitation_id)s) for \"%(email)s\" revoked"
+msgstr "Запрошення (%(invitation_id)s) для \"%(email)s\" відкликано"
+
+#: baserow_enterprise/teams/actions.py:420
+msgid "Create team invitation link"
+msgstr "Створити посилання-запрошення до команди"
+
+#: baserow_enterprise/teams/actions.py:421
+#, python-format
+msgid "Invitation link \"%(name)s\" (%(invitation_link_id)s) created"
+msgstr "Посилання-запрошення \"%(name)s\" (%(invitation_link_id)s) створено"
+
+#: baserow_enterprise/teams/actions.py:471
+msgid "Update team invitation link"
+msgstr "Оновити посилання-запрошення до команди"
+
+#: baserow_enterprise/teams/actions.py:473
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) renamed from \"%(original_name)s\" "
+"to \"%(name)s\""
+msgstr ""
+"Посилання-запрошення (%(invitation_link_id)s) перейменовано з "
+"\"%(original_name)s\" на \"%(name)s\""
+
+#: baserow_enterprise/teams/actions.py:551
+msgid "Delete team invitation link"
+msgstr "Видалити посилання-запрошення до команди"
+
+#: baserow_enterprise/teams/actions.py:552
+#, python-format
+msgid "Invitation link \"%(name)s\" (%(invitation_link_id)s) deleted"
+msgstr "Посилання-запрошення \"%(name)s\" (%(invitation_link_id)s) видалено"

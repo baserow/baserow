@@ -1,4 +1,7 @@
 {
+    "databaseSnapshotPermissions": {
+        "description": "Inclusief de machtigingen die zijn ingesteld op de database, de tabellen en de weergaven."
+    },
     "webhookModal": {
         "title": "{name} webhooks",
         "createWebhook": "Webhook aanmaken",
@@ -191,7 +194,7 @@
         "viewId": "Standaard worden geen filters en sorteringen toegepast die buiten de query parameters zijn gedefinieerd. U kunt de filters en sorteringen van een view toevoegen door zijn `id` in de `view_id` GET parameter op te geven. Bijvoorbeeld, als u de volgende GET parameter `view_id=1` opgeeft, dan zullen de filters en sorteringen die zijn gedefinieerd in de view met id `1` worden toegepast. U kunt de `view_id` vinden in het context menu van een gegeven view. Het is het getal tussen haakjes achter de view naam. \n\n #### Met `filter__{'{'}field{'}'}__{'{'}filter{'}'}` \n\n Zowel het filter dat in de query parameter is opgegeven als de filters die in de view zijn gedefinieerd zullen worden toegepast.\n\n #### Met `order_by` \n\n Als `order_by` wordt meegegeven dan zal de sortering gedefinieerd in de view worden genegeerd.",
         "filtersBuilder": "Open filters parameter bouwer",
         "filters": "Rijen kunnen optioneel worden gefilterd met dezelfde weergavefilters die beschikbaar zijn voor de weergaven. Deze parameter accepteert een JSON geserialiseerde string met de filterboom die moet worden toegepast op deze weergave. De filterboom is een geneste structuur die de filters bevat die moeten worden toegepast. \\n\\n#### Met `user_field_names`:\\n\\nEen voorbeeld van een geldige filterboom is de volgende: `{'{'}\"filter_type\":\"AND\",\"filters\": [{'{'}\"veld\":\"Naam\",\"type\":\"gelijk\",\"waarde\":\"test\"{'}'}]{'}'}.\\n\\n#### Zonder `user_field_names`:\\n\\nAls je bijvoorbeeld optioneel de volgende GET-parameter opgeeft: `{'{'}{'{'}'filter_type': 'AND', 'filters': [{'{'}{'{'}'veld': 1, 'type': 'equal', 'value': 'test'{'}'}{'}'}{'}'}]{'}'}{'}'}`\\n\\nHoud er rekening mee dat als deze parameter wordt opgegeven, alle andere `filter__{'{'}field{'}'}__{'{'}filter{'}'}` worden genegeerd, evenals de filter_type parameter.",
-        "join": "Maakt het mogelijk om een lookup aan te vragen van veldwaarden uit een doeltabel via bestaande linkrijvelden. De parameternaam moet de naam zijn van een bestaand veld in een linkrij, gevolgd door __join. De waarde moet een lijst met veldnamen zijn waarvoor we extra waarden willen opzoeken. Je kunt één of meerdere doelvelden opgeven. Het is niet mogelijk om een waarde van een veld in een linkrij in de doeltabel op te zoeken.\n\n #### Met `user_field_names`:\n\n `join` moet een door komma's gescheiden lijst zijn van veldnamen die in de resultaten moeten worden opgenomen. Bijvoorbeeld: Als je de volgende GET-parameter `LinkRowField__join=MyField,MyField2` opgeeft, dan worden de waarden van `MyField` en `My Field2` in de door `LinkRowField` gekoppelde tabel opgenomen in de respons .\n\n#### Zonder `user_field_names`:\n\n `join` moet een door komma's gescheiden lijst zijn van `field_` gevolgd door het id van het veld dat in de resultaten moet worden opgenomen. Bijvoorbeeld: Als u de volgende GET-parameter `field_1__join=field_2,field_3` opgeeft, dan worden de waarden van `field_2` en `field_3` in de tabel die is gekoppeld door `field_1` opgenomen in de respons.",
+        "join": "Maakt het mogelijk om een lookup aan te vragen van veldwaarden uit een doeltabel via bestaande linkrijvelden. De parameternaam moet de naam zijn van een bestaand veld in een linkrij, gevolgd door __join. De waarde moet een lijst met veldnamen zijn waarvoor we extra waarden willen opzoeken. Je kunt één of meerdere doelvelden opgeven. Het is niet mogelijk om een waarde van een veld in een linkrij in de doeltabel op te zoeken. Leestoegang tot de doeltabel is vereist.\n\n #### Met `user_field_names`:\n\n `join` moet een door komma's gescheiden lijst zijn van veldnamen die in de resultaten moeten worden opgenomen. Bijvoorbeeld: Als je de volgende GET-parameter `LinkRowField__join=MyField,MyField2` opgeeft, dan worden de waarden van `MyField` en `My Field2` in de door `LinkRowField` gekoppelde tabel opgenomen in de respons .\n\n#### Zonder `user_field_names`:\n\n `join` moet een door komma's gescheiden lijst zijn van `field_` gevolgd door het id van het veld dat in de resultaten moet worden opgenomen. Bijvoorbeeld: Als u de volgende GET-parameter `field_1__join=field_2,field_3` opgeeft, dan worden de waarden van `field_2` en `field_3` in de tabel die is gekoppeld door `field_1` opgenomen in de respons.",
         "test": "`{'{'}\"filter_type\": \"AND\", \"filters\": [{'{'}\"field\": \"Name\", \"type\": \"equal\", \"value\": \"test\"{'}'}]{'}'}"
     },
     "apiDocsIntro": {
@@ -610,6 +613,11 @@
         "rowNotMatchingSearch": "Rij komt niet overeen met zoekopdracht",
         "rowHasMoved": "Rij is verplaatst"
     },
+    "hiddenRows": {
+        "title": "Rij verborgen | Rijen verborgen",
+        "createdMessage": "De nieuwe rij voldoet niet aan de filters van deze weergave en wordt daarom niet getoond. Vraag de builder van de weergave om standaardwaarden in te stellen die aan de filters voldoen. | {count} nieuwe rijen voldoen niet aan de filters van deze weergave en worden daarom niet getoond. Vraag de builder van de weergave om standaardwaarden in te stellen die aan de filters voldoen.",
+        "updatedMessage": "De rij voldoet niet meer aan de filters van deze weergave en is daarom verborgen. | {count} rijen voldoen niet meer aan de filters van deze weergave en zijn daarom verborgen."
+    },
     "gridView": {
         "insertRowAbove": "Rij hierboven invoegen",
         "insertRowBelow": "Voeg rij hieronder in",
@@ -831,6 +839,32 @@
         "includeRowId": "Gebruik {row_id} om de nieuw aangemaakte rij id in de URL op te nemen."
     },
     "snapshotsModal": {
+        "heading": "Snapshots van {name}",
+        "learnMore": "Hoe snapshots werken",
+        "workspaceUsage": "Snapshottegoed van de werkruimte",
+        "usage": "{used} van {limit} gereserveerd",
+        "usageWithoutLimit": "{used} gereserveerd, geen limiet",
+        "usageDisabled": "Snapshots zijn uitgeschakeld",
+        "overAllowance": "Deze werkruimte reserveert meer snapshots dan het tegoed toelaat. Verlaag het maximum aantal snapshots van een paar applicaties, of upgrade, om snapshots te kunnen blijven maken.",
+        "takeTitle": "Nu een snapshot maken",
+        "disabledTitle": "Snapshots zijn uitgeschakeld",
+        "disabled": "Snapshots zijn uitgeschakeld voor deze werkruimte.",
+        "maxSnapshotsZeroTitle": "{name} heeft een maximum van 0 snapshots",
+        "maxSnapshotsZero": "Verhoog het maximum aantal snapshots om er een te maken.",
+        "allProtectedTitle": "Geen ruimte voor nog een snapshot",
+        "allProtected": "Het maximum aantal snapshots is bereikt en ze zijn allemaal beschermd. Verhoog het maximum aantal snapshots, of hef hieronder de bescherming van een snapshot op of verwijder er een.",
+        "blockedTitle": "Snapshots zijn gepauzeerd",
+        "blocked": "Deze werkruimte heeft te lang meer snapshots gereserveerd dan het tegoed toelaat. Verlaag het maximum aantal snapshots van een paar applicaties, of upgrade, om weer snapshots te kunnen maken.",
+        "askAnAdmin": "Vraag een beheerder om dit te wijzigen.",
+        "maxSnapshotsZeroRaise": "Door een snapshot te maken wordt het maximum aantal snapshots verhoogd naar {count}.",
+        "allProtectedRaise": "Het maximum aantal snapshots is bereikt en ze zijn allemaal beschermd, dus door er nog een te maken wordt het maximum verhoogd naar {count}. Of hef hieronder de bescherming van een snapshot op of verwijder er een, zodat die wordt vervangen.",
+        "allProtectedCantRaise": "Alle {count} snapshots zijn beschermd. Hef de bescherming van een snapshot op of verwijder er een om ruimte te maken.",
+        "cantRaiseAboveMaximum": "Het maximum kan niet hoger: een applicatie kan maximaal {count} snapshots hebben.",
+        "cantRaiseAllowance": "Het maximum kan niet hoger: het snapshottegoed van de werkruimte is volledig gereserveerd. Verlaag het maximum aantal snapshots van een andere applicatie om ruimte vrij te maken.",
+        "replaces": "Het maximum aantal snapshots is bereikt, dus een nieuwe snapshot vervangt “{name}”, de oudste onbeschermde.",
+        "confirmReplace": "“{name}” vervangen? Deze wordt verwijderd zodra de nieuwe snapshot klaar is.",
+        "replaceAndCreate": "Vervangen en snapshot maken",
+        "nameLabel": "Naam",
         "title": "snapshots",
         "description": "Snapshots zijn een volledige kopie van je {applicationTypeName} van het moment waarop ze werden aangemaakt. Een duplicaat van die gegevens wordt gemaakt bij het terugzetten. Snapshots worden na een jaar automatisch verwijderd.",
         "descriptionLimits": "U kunt een maximum aan {n} snapshots per werkruimte hebben. | U kunt een maximum van {n} snapshot per werkruimte hebben. | U kunt een maximum aan {n} snapshots per werkruimte hebben.",
@@ -841,12 +875,20 @@
         "snapshotRestoredErrorTitle": "Fout opgetreden",
         "createLabel": "Maak een nieuwe snapshot",
         "create": "Snapshot maken",
+        "raiseAndCreate": "Snapshot maken en maximum verhogen naar {count}",
         "snapshotRestoredErrorMessage": "De snapshot kan niet worden hersteld. probeer het later opnieuw.",
         "snapshotDeletedErrorTitle": "Fout opgetreden",
         "importingState": "Maken",
         "cancel": "Annuleren",
-        "noSnapshots": "Er zijn nog geen snapshots voor deze applicatie.",
-        "nameAlreadyExists": "Er bestaat al een snapshot met deze naam."
+        "noSnapshots": "Nog geen snapshots van {name}",
+        "noSnapshotsDescription": "Maak er nu een, zodat er altijd een kopie is om naar terug te gaan.",
+        "noFilteredSnapshots": "Geen snapshots komen overeen met dit filter.",
+        "expiry": "Snapshots worden automatisch verwijderd {days} dagen nadat ze zijn gemaakt.",
+        "nameAlreadyExists": "Er bestaat al een snapshot met deze naam.",
+        "listTitle": "Snapshots",
+        "filterAll": "Alle",
+        "filterAutomatic": "Automatisch",
+        "filterManual": "Handmatig"
     },
     "deleteSnapshotModal": {
         "title": "Snapshot verwijderen",
@@ -854,9 +896,22 @@
         "confirm": "Verwijderen"
     },
     "snapshotListItem": {
-        "delete": "verwijderen",
+        "automatic": "Automatisch",
+        "protected": "Beschermd",
+        "protectedTooltip": "Beschermd: wordt nooit verwijderd om ruimte te maken voor een nieuwe snapshot.",
+        "protect": "Beschermen",
+        "unprotect": "Bescherming opheffen",
+        "delete": "Snapshot verwijderen",
+        "moreActions": "Meer acties voor {name}",
+        "keptUntil": "Bewaard tot {date}",
+        "restoring": "Herstellen · {percentage}%",
+        "restored": "Hersteld als nieuwe {applicationTypeName}. Je vindt deze in de zijbalk.",
+        "dismiss": "Sluiten",
+        "confirmDelete": "“{name}” verwijderen?",
+        "confirmDeleteDescription": "De snapshot wordt definitief verwijderd. De {applicationTypeName} zelf blijft ongewijzigd.",
+        "deleteConfirm": "Verwijderen",
         "created": "gemaakt",
-        "restore": "herstellen"
+        "restore": "Herstellen"
     },
     "table": {
         "chooseView": "Kies weergave",
@@ -896,6 +951,7 @@
         }
     },
     "fieldmultipleCollaboratorsDropdown": {
+        "identities": "Identiteiten",
         "notFound": "Medewerker niet gevonden"
     },
     "formViewModeType": {
@@ -975,6 +1031,7 @@
     },
     "rowHistorySidebar": {
         "you": "Jij",
+        "anonymousUser": "Anonieme gebruiker",
         "name": "Geschiedenis",
         "empty": "Nog geen wijzigingen. Wijzigingen in deze rij kun je hier volgen.",
         "created": "deze rij is aangemaakt",
@@ -1006,7 +1063,9 @@
         "unknownUser": "Een onbekende gebruiker"
     },
     "fieldCollaboratorSubForm": {
-        "notifyUserWhenAdded": "Gebruiker op de hoogte stellen wanneer toegevoegd"
+        "notifyUserWhenAdded": "Gebruiker op de hoogte stellen wanneer toegevoegd",
+        "includeIdentities": "Toewijzen van identiteiten toestaan",
+        "removesIdentities": "Bij het opslaan worden de identiteiten verwijderd die al in dit veld zijn toegewezen."
     },
     "viewFieldConditionsForm": {
         "addCondition": "Voorwaarde toevoegen",
@@ -1346,12 +1405,15 @@
         "writesToTrashedField": "Deze actie schrijft naar een veld dat in de prullenbak staat. Herstel het veld om de actie weer uit te voeren.",
         "tableTrashed": "Deze actie gebruikt een tabel die in de prullenbak staat of niet meer bestaat. Herstel de tabel of kies een andere.",
         "requiresReconfiguration": "Deze actie verwijst naar een tabel, veld of integratie die in de prullenbak staat of verdwenen is.",
-        "noInstanceSmtp": "Deze Baserow instantie heeft geen SMTP-server geconfigureerd, dus een knop kan geen e-mail versturen.",
-        "instanceSmtpTurnedOff": "Versturen via de eigen SMTP-server van deze Baserow instantie is uitgeschakeld, dus een knop kan geen e-mail versturen.",
+        "noInstanceSmtp": "Deze Baserow-instantie heeft geen SMTP-server geconfigureerd. Kies een SMTP-integratie om deze e-mail te versturen.",
+        "instanceSmtpTurnedOff": "Versturen via de eigen SMTP-server van deze Baserow-instantie is uitgeschakeld. Kies een SMTP-integratie om deze e-mail te versturen.",
         "slackOk": "OK",
         "slackChannel": "Kanaal",
         "slackTs": "Tijdstempel van bericht",
+        "smtpIntegrationIncomplete": "Deze SMTP-integratie heeft geen server. Vul de host in voordat de knop kan verzenden.",
+        "smtpWorkspaceIntegrationIncomplete": "Deze SMTP-integratie van de werkruimte heeft geen server. Een werkruimtebeheerder kan de host invullen in de werkruimte-instellingen, onder Integraties.",
         "slackTokenMissing": "Deze bot heeft geen token. Voeg een nieuwe bot met zijn token toe, of plak er een in deze bot, voordat de knop berichten kan plaatsen.",
+        "slackWorkspaceTokenMissing": "Deze werkruimtebot heeft geen token. Voeg een nieuwe bot met een token toe, of laat een werkruimtebeheerder er een plakken in deze bot in de werkruimte-instellingen, onder Integraties.",
         "slackData": "Data",
         "startWorkflowMissing": "De workflow van deze actie kan niet worden gevonden. Mogelijk is deze verwijderd, of heb je er geen toegang toe. Kies een andere workflow, of vraag het aan iemand die deze wel kan zien.",
         "startWorkflowUnpublished": "Deze workflow is nog niet gepubliceerd. Publiceer de workflow voordat de knop hem kan starten.",

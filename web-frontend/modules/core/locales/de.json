@@ -1,4 +1,101 @@
 {
+    "applicationSnapshotPermissions": {
+        "description": "Umfasst die Berechtigungen, die hier festgelegt sind ({applicationTypeName})."
+    },
+    "untrustedContentReviewModal": {
+        "title": "Importierte Inhalte prüfen",
+        "publishBlocked": "Prüfen Sie die importierten Inhalte und vertrauen Sie ihnen, bevor Sie veröffentlichen.",
+        "description": "Importierte Inhalte werden blockiert, um Ihre Daten und Besucher zu schützen. Aktivieren Sie sie nur, wenn Sie ihrer Quelle vertrauen und geprüft haben, was sie tun.",
+        "contents": "Beim Import gefundene Inhalte",
+        "typeHtml": "HTML-Element",
+        "riskHtml": "Fügt Markup direkt in die Seite ein. Es kann externe Ressourcen laden oder Informationen von Besuchern sammeln.",
+        "riskHeadHtml": "Fügt HTML in den Head jeder Seite ein. Es kann Skripte ausführen oder externe Ressourcen in den Browsern der Besucher laden.",
+        "riskIframe": "Bettet eine andere Seite oder HTML ein, das irreführende Inhalte anzeigen oder von Besuchern eingegebene Informationen sammeln kann.",
+        "riskCode": "Führt Code aus, der mit dem konfigurierten Zugriff des Workflows Daten lesen, ändern oder an externe Dienste senden kann.",
+        "riskScript": "Führt JavaScript in den Browsern der Besucher aus, das auf Seitendaten zugreifen oder Informationen an externe Dienste senden kann.",
+        "riskStyles": "Ändert das Erscheinungsbild der Seite und kann Inhalte verbergen oder verschleiern. Externe Stylesheets kontaktieren außerdem einen Server eines Drittanbieters.",
+        "riskUnknown": "Kann Code ausführen oder externe Ressourcen laden. Prüfen Sie die Konfiguration, bevor Sie den Inhalt aktivieren.",
+        "confirmation": "Diese Liste ist eine Momentaufnahme vom Import und hat sich möglicherweise geändert. Wenn Sie vertrauen, werden alle aktuellen benutzerdefinierten Inhalte aktiviert. Veröffentlichen Sie erneut, um sie in der veröffentlichten Version zu aktivieren.",
+        "trust": "Inhalten vertrauen",
+        "empty": "Beim Import wurden keine aktiven Inhalte erfasst. Prüfen Sie die aktuellen Inhalte im Editor, bevor Sie ihnen vertrauen.",
+        "page": "Seite: {name}",
+        "typeIframe": "IFrame",
+        "typeCodeAction": "Code-Aktion",
+        "typeCodeNode": "Code-Knoten",
+        "typeCss": "Benutzerdefiniertes CSS",
+        "typeJs": "Benutzerdefiniertes JavaScript",
+        "typeHeadHtml": "Benutzerdefiniertes HTML im Head",
+        "typeScript": "Externes Skript",
+        "typeStylesheet": "Externes Stylesheet",
+        "typeUnknown": "Aktiver Inhalt",
+        "errorTitle": "Den Inhalten konnte nicht vertraut werden",
+        "errorMessage": "Die Inhalte sind weiterhin blockiert. Überprüfen Sie Ihre Berechtigungen und versuchen Sie es erneut."
+    },
+    "applicationUntrustedContentAlert": {
+        "title": "Nicht vertrauenswürdige Inhalte blockiert",
+        "review": "Prüfen und vertrauen"
+    },
+    "mcpAuthorize": {
+        "title": "{client} verbinden",
+        "titleFrom": "{client} von {host} verbinden",
+        "subtitle": "Die App handelt in dem von Ihnen gewählten Arbeitsbereich in Ihrem Namen.",
+        "unverified": "Nicht verifiziert · leitet Sie zurück zu {host}",
+        "returns": "Kehrt zu {host} zurück",
+        "workspace": "Arbeitsbereich",
+        "databases": "{count} Datenbank | {count} Datenbanken",
+        "noWorkspaces": "Sie können in keinem Ihrer Arbeitsbereiche Apps verbinden. Bitten Sie einen Administrator des Arbeitsbereichs um Zugriff.",
+        "loopbackWarning": "Diese App meldet sich über Ihren eigenen Computer an. Jedes Programm darauf könnte diesen Namen verwenden. Fahren Sie daher nur fort, wenn Sie die Anmeldung gerade selbst gestartet haben.",
+        "signedIn": "Angemeldet als {email}",
+        "allow": "Erlauben",
+        "deny": "Ablehnen",
+        "invalid": "Diese Autorisierungsanfrage ist ungültig.",
+        "invalidMessage": "Versuchen Sie, die Verbindung von der App aus erneut herzustellen. Wenn das Problem weiterhin auftritt, entfernen Sie den Baserow-Server aus der App und fügen Sie ihn erneut hinzu.",
+        "unknownClient": "Die Anmelderegistrierung dieser App ist unbekannt oder abgelaufen. Entfernen Sie den Baserow-Server aus der App und fügen Sie ihn erneut hinzu.",
+        "clientRejected": "Diese App kann sich nicht bei diesem Baserow-Server anmelden. Ein Baserow-Administrator kann den Grund im Server-Log finden.",
+        "invalidTarget": "Diese Server-URL kann nicht zur Anmeldung verwendet werden. Kopieren Sie die URL aus dem Tab „OAuth“ in Ihren Baserow-MCP-Einstellungen und fügen Sie den Server erneut zur App hinzu.",
+        "legacyWarning": "Sie haben die Verbindung über den alten MCP-Endpunkt hergestellt, daher sind nur diese Tools verfügbar. Verwenden Sie die URL aus dem Tab „OAuth“ in Ihren Baserow-MCP-Einstellungen, um auf alle Tools zuzugreifen.",
+        "legacyTools": "Tools",
+        "legacySubtitle": "Die App handelt im Arbeitsbereich des alten MCP-Endpunkts in Ihrem Namen.",
+        "legacyNoTools": "Für den alten MCP-Endpunkt sind keine Tools verfügbar. Verwenden Sie stattdessen die URL aus dem Tab „OAuth“ in Ihren Baserow-MCP-Einstellungen.",
+        "legacyEndpointNotFound": "Diese URL des alten MCP-Endpunkts existiert nicht oder gehört nicht Ihnen. Verwenden Sie stattdessen die URL aus dem Tab „OAuth“ in Ihren Baserow-MCP-Einstellungen.",
+        "loadFailed": "Diese Anmeldeanfrage konnte nicht geladen werden.",
+        "loadFailedMessage": "Überprüfen Sie Ihre Verbindung und laden Sie die Seite neu, um es erneut zu versuchen.",
+        "failed": "Die Verbindung konnte nicht abgeschlossen werden.",
+        "framed": "Zu Ihrer Sicherheit kann diese Seite nicht innerhalb einer anderen Website angezeigt werden. Öffnen Sie sie in einem eigenen Browserfenster, um fortzufahren."
+    },
+    "mcpToolPicker": {
+        "tools": "Was die App tun darf",
+        "readOnly": "Nur lesen",
+        "fullAccess": "Vollzugriff",
+        "none": "Keine",
+        "noTools": "Es sind keine Tools verfügbar.",
+        "deletes": "Löscht",
+        "overwrites": "Überschreibt",
+        "areaWorkspace": "Arbeitsbereich",
+        "workspaceRead": "Den Arbeitsbereich durchsuchen",
+        "workspaceUndo": "Änderungen rückgängig machen und wiederherstellen",
+        "areaDatabase": "Datenbanken",
+        "databaseRead": "Tabellen und Zeilen lesen",
+        "databaseEdit": "Erstellen und ändern",
+        "databaseDelete": "Löschen",
+        "areaAutomation": "Automatisierungen",
+        "automationRead": "Workflows und Knoten lesen",
+        "automationEdit": "Erstellen und ändern",
+        "automationDelete": "Löschen",
+        "areaDashboard": "Dashboards",
+        "dashboardRead": "Dashboards und Widgets lesen",
+        "dashboardEdit": "Erstellen und ändern",
+        "dashboardDelete": "Löschen",
+        "areaDataSources": "Datenquellen",
+        "dataSourcesRead": "Filter lesen",
+        "dataSourcesEdit": "Filter ändern",
+        "areaAuditLog": "Audit-Log",
+        "auditLogRead": "Das Audit-Log lesen",
+        "areaBuilder": "Anwendungs-Builder",
+        "builderRead": "Anwendungen lesen",
+        "builderEdit": "Erstellen und ändern",
+        "builderDelete": "Löschen"
+    },
     "paginator": {
         "page": "Seite",
         "of": "von {pages}"
@@ -68,7 +165,9 @@
         }
     },
     "copied": {
-        "label": "Kopiert!"
+        "label": "Kopiert!",
+        "linkFailedTitle": "Link nicht kopiert",
+        "linkFailedMessage": "Ihr Browser hat das Kopieren in die Zwischenablage nicht erlaubt. Erlauben Sie es und versuchen Sie es erneut."
     },
     "action": {
         "cancel": "Abbrechen",
@@ -85,19 +184,38 @@
         "duplicating": "Duplizieren",
         "duplicatedTitle": "Anwendung dupliziert"
     },
+    "createUserTemplateJobType": {
+        "name": "Vorlage erstellen"
+    },
     "InstallTemplateJobType": {
         "installing": "Installieren",
-        "installedTitle": "Vorlage installiert"
+        "installedTitle": "Vorlage installiert",
+        "installingTitle": "„{name}“ wird installiert",
+        "installedMessage": "„{name}“ wurde erfolgreich installiert",
+        "failedTitle": "„{name}“ konnte nicht installiert werden",
+        "dismiss": "Schließen"
+    },
+    "downloadTemplateToast": {
+        "preparingTitle": "Download wird vorbereitet…",
+        "preparingMessage": "„{name}“ wird als Arbeitsbereichsdatei exportiert",
+        "readyTitle": "Download bereit",
+        "readyMessage": "„{name}“ kann jetzt heruntergeladen werden. Zum Importieren öffnen Sie in der Seitenleiste eines Arbeitsbereichs „Neu hinzufügen…“ → „Daten importieren“.",
+        "failedTitle": "Download fehlgeschlagen",
+        "download": "Herunterladen",
+        "dismiss": "Schließen"
     },
     "sidebar": {
         "createWorkspace": "Arbeitsbereich erstellen",
         "addNewWorkspace": "Neuen Arbeitsbereich hinzufügen",
+        "noWorkspacesFound": "Keine passenden Arbeitsbereiche",
+        "workspaceActions": "Aktionen für {workspace}",
         "inviteOthers": "Andere einladen",
         "members": "Mitglieder",
         "logoff": "Abmelden",
         "errorNoWorkspace": "Sie haben keine Arbeitsbereiche.",
         "adminTools": "Administrations-Tools",
         "recents": "Zuletzt verwendet",
+        "overview": "Übersicht",
         "allWorkspaces": "Alle Arbeitsbereiche",
         "recentlyViewed": "Kürzlich angesehen",
         "backToHome": "Zurück zur Startseite",
@@ -106,12 +224,17 @@
         "dashboard": "Dashboard",
         "trash": "Papierkorb",
         "settings": "Meine Einstellungen",
+        "workspaceSettings": "Einstellungen",
+        "help": "Hilfe",
+        "knowledgeBase": "Wissensdatenbank",
+        "apiDocumentation": "API-Dokumentation",
         "replayGuidedTour": "Geführte Tour erneut abspielen",
         "notifications": "Benachrichtigungen",
         "adminSettings": "Administrations-Einstellungen",
         "general": "Allgemein",
         "people": "Personen",
-        "licenses": "Lizenzen"
+        "licenses": "Lizenzen",
+        "adminContentCategory": "Inhalte"
     },
     "accountForm": {
         "nameLabel": "Ihr Name",
@@ -260,6 +383,24 @@
     },
     "invitationTitle": "Einladung",
     "invitationMessage": "{invitedBy} hat Sie eingeladen, {workspace} beizutreten.",
+    "invitationLinkMessage": "Sie wurden eingeladen, {workspace} beizutreten.",
+    "invitationLinkJoin": {
+        "title": "{workspace} beitreten",
+        "joinAs": "Sie treten als {email} bei. Die Mitglieder des Arbeitsbereichs können Ihren Namen und Ihre E-Mail-Adresse sehen.",
+        "join": "Arbeitsbereich beitreten",
+        "upgradeTitle": "Ihre Rolle in {workspace} ändern",
+        "upgradeRole": "Sie sind bereits Mitglied dieses Arbeitsbereichs. Ihre Rolle ändert sich von {from} zu {to}.",
+        "upgrade": "Meine Rolle ändern",
+        "scopeIn": "{name} in {workspace}",
+        "upgradeScopeTitle": "Ihre Rolle für {name} ändern",
+        "upgradeScopeRole": "Sie sind bereits Mitglied von {workspace}. Ihre Rolle für {name} ändert sich von {from} zu {to}.",
+        "failed": "Beitritt zum Arbeitsbereich nicht möglich",
+        "failedMessage": "Beim Beitritt zum Arbeitsbereich ist etwas schiefgegangen. Bitte versuchen Sie es erneut.",
+        "invalidLinkMessage": "Dieser Einladungslink ist nicht mehr gültig. Bitten Sie die Person, die ihn geteilt hat, um einen neuen.",
+        "addMemberTitle": "{name} beitreten",
+        "addMember": "Sie sind bereits Mitglied von {workspace}. Sie werden zu {name} hinzugefügt.",
+        "addMemberButton": "Beitreten"
+    },
     "workspaceForm": {
         "nameLabel": "Name"
     },
@@ -291,6 +432,7 @@
         "onlyStructureDescription": "Wenn diese Option aktiviert ist, wird nur die Struktur der Anwendungen exportiert. Die Daten werden nicht enthalten sein."
     },
     "importWorkspaceModal": {
+        "createsIdentities": "Erstellt außerdem die Identitäten, die zu den ausgewählten Anwendungen gehören, mit Zugriff ausschließlich auf diese Anwendungen.",
         "title": "Baserow-Daten importieren",
         "description": "Sie können bestehende Baserow-Daten importieren, indem Sie die .zip-Datei einer anderen Baserow-Instanz hochladen.",
         "import": "Daten importieren",
@@ -348,7 +490,79 @@
         "title": "Einladung",
         "message": "{by} hat Sie eingeladen, dem {workspace} beizutreten.",
         "reject": "Ablehnen",
-        "accept": "Akzeptieren"
+        "accept": "Akzeptieren",
+        "emailNotVerified": "Verifizieren Sie Ihre E-Mail-Adresse, um diese Einladung anzunehmen, oder öffnen Sie den Link in der Einladungs-E-Mail.",
+        "sendVerificationEmail": "Verifizierungs-E-Mail senden"
+    },
+    "inviteModal": {
+        "backTo": "Zurück zu {level}: {title}",
+        "emailRoute": "Einladung per E-Mail",
+        "linkRoute": "Einladungslinks",
+        "emailTitle": "Mitglieder per E-Mail einladen",
+        "linkTitle": "Mitglieder mit einem Link einladen",
+        "linkEmptyTitle": "Sie haben noch keinen Einladungslink erstellt",
+        "linkEmptyDescription": "Sie können mehrere Links mit unterschiedlichen Rollen erstellen.",
+        "linkEmptyDescriptionNoRole": "Jeder, mit dem Sie einen Link teilen, kann beitreten. Sie können so viele Links erstellen, wie Sie benötigen.",
+        "linkColumn": "Link",
+        "linkName": "Name",
+        "linkNamePlaceholder": "Z. B. Vertriebsteam",
+        "linkAdd": "Link hinzufügen",
+        "linkInviteAs": "Einladen als",
+        "linkNoRole": "Keine Rolle",
+        "linkCopy": "Link kopieren",
+        "linkDelete": "Link löschen",
+        "linkAddPassword": "Mit einem Passwort schützen",
+        "linkPasswordProtected": "Passwortgeschützt",
+        "pendingTitle": "Ausstehende Einladungen",
+        "pendingEmptyTitle": "Es stehen keine Einladungen aus.",
+        "pendingEmptyDescription": "Einladungen werden hier angezeigt, bis sie angenommen werden.",
+        "pendingRoleHeading": "Rolle im Arbeitsbereich",
+        "pendingInvitedTo": "Eingeladen zu: {targets}",
+        "pendingWorkspace": "Arbeitsbereich",
+        "pendingMoreTargets": "+{count} weitere"
+    },
+    "invitationLinkPasswordModal": {
+        "newTitle": "Link mit einem Passwort schützen",
+        "changeTitle": "Passwort des Links ändern",
+        "description": "Personen, die den Link öffnen, müssen dieses Passwort eingeben, bevor sie ihn sehen oder darüber beitreten können. Wenn Sie es ändern, werden alle ausgesperrt, die nur das bisherige kennen.",
+        "save": "Passwort speichern",
+        "remove": "Passwort entfernen"
+    },
+    "invitationLinkPassword": {
+        "title": "Dieser Einladungslink ist passwortgeschützt",
+        "description": "Geben Sie das Passwort ein, das Sie erhalten haben, um fortzufahren.",
+        "passwordLabel": "Passwort",
+        "continue": "Weiter",
+        "incorrectTitle": "Falsches Passwort",
+        "incorrectMessage": "Das Passwort ist nicht korrekt. Bitten Sie die Person, die den Link geteilt hat, um das richtige."
+    },
+    "invitationLinkDeleteModal": {
+        "title": "Link löschen",
+        "deleteWarning": "Sind Sie sicher, dass Sie diesen Einladungslink zu {workspaceName} löschen möchten? Nach dem Löschen ist es nicht mehr möglich, dem Arbeitsbereich über diesen Link beizutreten. Alle, mit denen Sie den Link geteilt haben, können ihn nicht mehr verwenden. Personen, die bereits darüber beigetreten sind, behalten ihren Zugriff.",
+        "delete": "Link löschen"
+    },
+    "invitationLinkAdminConfirmModal": {
+        "title": "Über einen Link als Administrator einladen?",
+        "message": "Jeder mit diesem Link kann dem Arbeitsbereich als Administrator beitreten, und Administratoren können darin alles verwalten, einschließlich der Mitglieder und Einladungslinks. Teilen Sie ihn nur mit Personen, denen Sie vertrauen.",
+        "confirm": "Als Administrator einladen"
+    },
+    "scopeAccessList": {
+        "remove": "Entfernen"
+    },
+    "inviteInput": {
+        "batchLimitExceeded": "Sie können bis zu {limit} E-Mail-Adressen auf einmal einladen. Entfernen Sie überzählige Adressen, um fortzufahren.",
+        "placeholder": "E-Mail-Adressen eingeben oder einfügen",
+        "invite": "Einladen",
+        "inviteAs": "{count} als {role} einladen",
+        "tabAll": "Alle",
+        "inviteEmail": "{email} einladen",
+        "inviteEmailDescription": "Tritt dem Arbeitsbereich als {role} bei",
+        "alreadyInvited": "Eine Einladung steht bereits aus.\nSie können deren Rolle auf der Seite „Einladungen“ ändern, statt erneut einzuladen.",
+        "alreadyMember": "Bereits Mitglied dieses Arbeitsbereichs",
+        "invitedHint": "Eingeladen",
+        "memberHint": "Mitglied",
+        "roleNotForEmails": "Neue Personen können nicht mit der Rolle {role} eingeladen werden",
+        "noResults": "Geben Sie eine vollständige E-Mail-Adresse ein, um jemanden einzuladen."
     },
     "workspaceInviteForm": {
         "invitationFormTitle": "Einladen per E-Mail",
@@ -371,7 +585,49 @@
     },
     "workspaceSettingType": {
         "generativeAI": "Generative KI",
-        "aiProviders": "KI-Anbieter"
+        "aiProviders": "KI-Anbieter",
+        "snapshots": "Snapshots"
+    },
+    "snapshotsWorkspaceSettings": {
+        "title": "Snapshots",
+        "intro": "Jede Anwendung hat ein Snapshot-Maximum, das vom Kontingent dieses Arbeitsbereichs reserviert wird. Sobald eine Anwendung es erreicht, ersetzt ein neuer Snapshot ihren ältesten ungeschützten.",
+        "adminsOnly": "Nur Administratoren des Arbeitsbereichs können die Snapshot-Einstellungen sehen und ändern.",
+        "loadFailed": "Das Snapshot-Kontingent und die Snapshot-Maxima konnten nicht geladen werden.",
+        "allowance": "Snapshot-Kontingent",
+        "disabled": "Snapshots sind deaktiviert",
+        "usage": "{used} von {limit} reserviert",
+        "usageWithoutLimit": "{used} reserviert, kein Limit",
+        "held": "Vorhandene Snapshots: {count}",
+        "overAllowance": "Dieser Arbeitsbereich reserviert mehr Snapshots, als sein Kontingent erlaubt. Senken Sie einige Snapshot-Maxima oder führen Sie ein Upgrade durch, um weiterhin Snapshots erstellen zu können.",
+        "defaultMaxSnapshots": "Standard-Snapshot-Maximum",
+        "defaultMaxSnapshotsDescription": "Das Snapshot-Maximum der Anwendungen, die kein eigenes haben. Anwendungen, die ihm folgen: {count}.",
+        "applications": "Snapshot-Maximum pro Anwendung",
+        "columnApplication": "Anwendung",
+        "columnMaxSnapshots": "Snapshot-Maximum",
+        "columnSnapshots": "Snapshots",
+        "maxSnapshotsDefault": "{count} (Standard)",
+        "snapshotsProtected": "{count} ({protected} geschützt)"
+    },
+    "maxSnapshots": {
+        "title": "Snapshot-Maximum",
+        "sourceWorkspace": "Vom Arbeitsbereich übernommen (Standard: {count}).",
+        "change": "Ändern",
+        "descriptionNone": "Solange es 0 ist, können keine Snapshots erstellt werden.",
+        "descriptionDefault": "Maximal {count} Snapshots (Standard des Arbeitsbereichs). Sobald das Maximum erreicht ist, ersetzt ein neuer Snapshot den ältesten ungeschützten.",
+        "descriptionOwn": "Maximal {count} Snapshots. Sobald das Maximum erreicht ist, ersetzt ein neuer Snapshot den ältesten ungeschützten.",
+        "upTo": "Bis zu {count}",
+        "save": "Speichern",
+        "useDefault": "Standard des Arbeitsbereichs verwenden ({count})",
+        "confirmDelete": "Bei einem Maximum von {maxSnapshots} wird {count} Snapshot gelöscht: der älteste ungeschützte. | Bei einem Maximum von {maxSnapshots} werden {count} Snapshots gelöscht: die ältesten ungeschützten.",
+        "deleteAndSave": "Löschen und speichern",
+        "errorInvalid": "Geben Sie eine ganze Zahl ab 0 ein.",
+        "errorAboveMaximum": "Eine Anwendung kann höchstens {count} Snapshots haben.",
+        "errorExceedsAllowance": "Vom Kontingent des Arbeitsbereichs ist nicht genug übrig. Bis zu {count}.",
+        "errorBelowProtected": "Es ist {count} geschützter Snapshot vorhanden, daher kann das Maximum nicht niedriger sein. | Es sind {count} geschützte Snapshots vorhanden, daher kann das Maximum nicht niedriger sein.",
+        "overAllowance": "Damit überschreitet der Arbeitsbereich sein Snapshot-Kontingent ({used} von {limit} reserviert). Ist es nach Ablauf der Schonfrist weiterhin überschritten, werden neue Snapshots pausiert, bis einige Snapshot-Maxima gesenkt werden oder ein Upgrade des Plans durchgeführt wird."
+    },
+    "snapshotAllowanceWarning": {
+        "overAllowance": "Eine neue Anwendung hat standardmäßig ein Maximum von {maxSnapshots} Snapshots, womit dieser Arbeitsbereich sein Snapshot-Kontingent überschreitet ({used} von {limit} reserviert). Senken Sie einige Snapshot-Maxima oder den Standard, um im Kontingent zu bleiben."
     },
     "generativeAIModelType": {
         "openai": "OpenAI",
@@ -389,6 +645,18 @@
         "anthropicModelsLabel": "Aktivierte Modelle",
         "anthropicModelsDescription": "Geben Sie eine durch Kommata getrennte Liste von [Anthropic-Modellkennungen](https://platform.claude.com/docs/en/about-claude/models/overview) an, die in Baserow verwendet werden können. Zum Beispiel: `claude-sonnet-5,claude-opus-4-8,claude-haiku-4-5`.",
         "anthropicModelIdentifierDescription": "Geben Sie eine [Anthropic-Modellkennung](https://platform.claude.com/docs/en/about-claude/models/overview) ein. Zum Beispiel: `claude-sonnet-5`, `claude-opus-4-8` oder `claude-haiku-4-5`.",
+        "bedrock": "Amazon Bedrock",
+        "bedrockSecretLabel": "API-Schlüssel oder geheimer Zugriffsschlüssel",
+        "bedrockSecretDescription": "Geben Sie einen [Amazon-Bedrock-API-Schlüssel](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) oder den geheimen Zugriffsschlüssel der Zugriffsschlüssel-ID ein.",
+        "bedrockChangeSecret": "API-Schlüssel oder geheimen Zugriffsschlüssel ändern",
+        "bedrockSecretUpdateHint": "Geben Sie einen neuen API-Schlüssel oder geheimen Zugriffsschlüssel ein. Geben Sie ihn jedes Mal erneut ein, wenn Sie die Zugriffsschlüssel-ID hinzufügen oder entfernen.",
+        "bedrockAccessKeyIdLabel": "Zugriffsschlüssel-ID",
+        "bedrockAccessKeyIdDescription": "Die [IAM-Zugriffsschlüssel-ID](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html), die zum geheimen Zugriffsschlüssel gehört. Leer lassen, um einen Bedrock-API-Schlüssel zu verwenden.",
+        "bedrockRegionLabel": "Region",
+        "bedrockRegionDescription": "Die AWS-Region, in der Bedrock aufgerufen wird, zum Beispiel `eu-central-1`.",
+        "bedrockModelsLabel": "Aktivierte Modelle",
+        "bedrockModelsDescription": "Geben Sie eine durch Kommas getrennte Liste von [Bedrock-Inferenzprofil- oder Modell-IDs](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html) an, die in Baserow verwendet werden können. Zum Beispiel: `eu.anthropic.claude-sonnet-4-5-20250929-v1:0,eu.amazon.nova-pro-v1:0`.",
+        "bedrockModelIdentifierDescription": "Geben Sie eine [Bedrock-Inferenzprofil-ID](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html) wie `eu.anthropic.claude-sonnet-4-5-20250929-v1:0` ein. Neuere Modelle lehnen ihre Basismodell-ID ab.",
         "mistral": "Mistral",
         "mistralApiKeyLabel": "API-Schlüssel",
         "mistralApiKeyDescription": "Geben Sie einen Mistral-API-Schlüssel ein. [Anleitung zum Erhalt eines API-Schlüssels](https://docs.mistral.ai/getting-started/quickstart/).",
@@ -419,7 +687,19 @@
         "groqApiKeyDescription": "Geben Sie einen Groq-API-Schlüssel ein. [API-Schlüssel erstellen oder anzeigen](https://console.groq.com/keys).",
         "groqModelsLabel": "Aktivierte Modelle",
         "groqModelsDescription": "Geben Sie eine durch Kommata getrennte Liste von [Groq-Modellkennungen](https://console.groq.com/docs/models) an, die in Baserow verwendet werden können. Zum Beispiel: `openai/gpt-oss-120b,openai/gpt-oss-20b`.",
-        "groqModelIdentifierDescription": "Geben Sie eine [Groq-Modellkennung](https://console.groq.com/docs/models) ein. Zum Beispiel: `openai/gpt-oss-120b` oder `openai/gpt-oss-20b`."
+        "groqModelIdentifierDescription": "Geben Sie eine [Groq-Modellkennung](https://console.groq.com/docs/models) ein. Zum Beispiel: `openai/gpt-oss-120b` oder `openai/gpt-oss-20b`.",
+        "xai": "xAI",
+        "xaiApiKeyLabel": "API-Schlüssel",
+        "xaiApiKeyDescription": "Geben Sie einen xAI-API-Schlüssel ein. [API-Schlüssel erstellen oder anzeigen](https://console.x.ai).",
+        "xaiModelsLabel": "Aktivierte Modelle",
+        "xaiModelsDescription": "Geben Sie eine durch Kommas getrennte Liste von [xAI-Modellkennungen](https://docs.x.ai/developers/models) an, die in Baserow verwendet werden können. Zum Beispiel: `grok-4.3,grok-4.20-non-reasoning`.",
+        "xaiModelIdentifierDescription": "Geben Sie eine [xAI-Modellkennung](https://docs.x.ai/developers/models) ein. Zum Beispiel: `grok-4.3` oder `grok-4.20-non-reasoning`.",
+        "zai": "Z.ai",
+        "zaiApiKeyLabel": "API-Schlüssel",
+        "zaiApiKeyDescription": "Geben Sie einen Z.ai-API-Schlüssel ein. [API-Schlüssel erstellen oder anzeigen](https://z.ai/manage-apikey/apikey-list).",
+        "zaiModelsLabel": "Aktivierte Modelle",
+        "zaiModelsDescription": "Geben Sie eine durch Kommas getrennte Liste von [Z.ai-Modellkennungen](https://docs.z.ai/guides/overview/pricing) an, die in Baserow verwendet werden können. Zum Beispiel: `glm-5.2,glm-4.6v`.",
+        "zaiModelIdentifierDescription": "Geben Sie eine [Z.ai-Modellkennung](https://docs.z.ai/guides/overview/pricing) ein. Zum Beispiel: `glm-5.2` oder `glm-4.6v`."
     },
     "generativeAIWorkspaceSettings": {
         "title": "Generative-KI-Einstellungen",
@@ -448,11 +728,246 @@
     },
     "templateCategories": {
         "search": "Vorlagen suchen",
-        "title": "Vorlagen"
+        "title": "Vorlagen",
+        "allTemplates": "Alle Vorlagen",
+        "noResults": "Keine Vorlagen gefunden"
+    },
+    "templateCategoryNames": {
+        "Application Themes": "Anwendungsdesigns",
+        "Baserow": "Baserow",
+        "Business Continuity": "Geschäftskontinuität",
+        "Business Operations": "Geschäftsbetrieb",
+        "Business Strategy": "Unternehmensstrategie",
+        "Finance and Accounting": "Finanzen und Buchhaltung",
+        "Food and Restaurants": "Gastronomie und Restaurants",
+        "Governance": "Governance",
+        "HR and Recruiting": "Personalwesen und Recruiting",
+        "Health and Wellness": "Gesundheit und Wellness",
+        "Legal": "Recht",
+        "Marketing": "Marketing",
+        "Nonprofits": "Gemeinnützige Organisationen",
+        "Personal and Hobbies": "Privates und Hobbys",
+        "Product Management": "Produktmanagement",
+        "Project Management": "Projektmanagement",
+        "Public Sector": "Öffentlicher Sektor",
+        "Real Estate": "Immobilien",
+        "Sales and CRM": "Vertrieb und CRM",
+        "Software Development": "Softwareentwicklung",
+        "Students": "Studierende",
+        "Teachers": "Lehrkräfte",
+        "Travel and Outdoors": "Reisen und Outdoor",
+        "🔥 Most Popular": "🔥 Am beliebtesten"
+    },
+    "templateEmptyState": {
+        "noResultsTitle": "Keine Vorlagen gefunden",
+        "noResultsDescription": "Keine Vorlagen entsprechen „{query}“. Versuchen Sie es mit einer anderen Suche."
     },
     "templateHeader": {
         "use": "Verwenden Sie diese Vorlage",
         "selectWorkspace": "Arbeitsbereich auswählen"
+    },
+    "templateInstall": {
+        "use": "Diese Vorlage verwenden",
+        "selectWorkspace": "Arbeitsbereich auswählen",
+        "workspaceNoPermission": "Sie haben keine Berechtigung, Anwendungen zu diesem Arbeitsbereich hinzuzufügen.",
+        "more": "Mehr",
+        "copyLink": "Link zum Teilen kopieren",
+        "copyPrivateLink": "Privaten Link kopieren",
+        "download": "Herunterladen",
+        "noWorkspace": "Eine Vorlage wird in einem Arbeitsbereich installiert. Erstellen Sie zuerst einen Arbeitsbereich und installieren Sie die Vorlage dann darin.",
+        "noWorkspaceAskInvite": "Sie sind in keinem Arbeitsbereich Mitglied. Eine Vorlage wird in einem Arbeitsbereich installiert, daher müssen Sie zuerst von einem Administrator in einen Arbeitsbereich eingeladen werden.",
+        "createWorkspace": "Arbeitsbereich erstellen",
+        "createsIdentities": "Erstellt außerdem die Identitäten, die zu dieser Vorlage gehören, mit Zugriff ausschließlich auf deren Anwendungen."
+    },
+    "templateDetails": {
+        "back": "Zurück zu den Vorlagen",
+        "contents": "Das ist enthalten",
+        "editDetails": "Details bearbeiten",
+        "updateContent": "Vorlageninhalt aktualisieren",
+        "delete": "Löschen",
+        "you": "Sie",
+        "private": "Nur Sie, Instanz-Administratoren und Personen mit dem privaten Link können diese Vorlage sehen.",
+        "makePublic": "Öffentlich machen",
+        "submitForReviewAgain": "Erneut zur Prüfung einreichen",
+        "makePrivate": "Privat machen",
+        "blockedTitle": "„{name}“ ist gesperrt",
+        "blockedDescription": "Sie befindet sich im Tab „Gesperrt“ der Administrationsseite „Vorlagen“.",
+        "blockReasonChangedTitle": "Sperrgrund von „{name}“ geändert",
+        "blockReasonChangedDescription": "Sie bleibt gesperrt, und der Autor sieht den neuen Grund.",
+        "changeBlockReason": "Sperrgrund ändern"
+    },
+    "templateModal": {
+        "officialTemplates": "Offizielle Vorlagen",
+        "publicTemplates": "Geteilte Vorlagen",
+        "yourTemplates": "Ihre Vorlagen",
+        "unavailableTitle": "Vorlage nicht verfügbar",
+        "unavailableDescription": "Diese Vorlage wird nicht mehr geteilt. Die Liste zeigt die geteilten Vorlagen in ihrem aktuellen Stand.",
+        "linkUnavailableDescription": "Der Link verweist auf eine Vorlage, die nicht existiert oder nicht mehr geteilt wird."
+    },
+    "createUserTemplateModal": {
+        "detailsTitle": "Neue Vorlage",
+        "detailsDescription": "Veröffentlichen Sie eine wiederverwendbare Kopie Ihrer Arbeit für andere Personen auf dieser Instanz.",
+        "continue": "Weiter",
+        "contentTitle": "Vorlageninhalt auswählen",
+        "contentDescription": "Wählen Sie den Arbeitsbereich, aus dem der Inhalt übernommen werden soll, und legen Sie dann fest, was die Vorlage enthalten soll.",
+        "create": "Vorlage erstellen",
+        "cannotBeCancelled": "Abbrechen ist nicht möglich, da die Vorlage bereits erstellt wurde.",
+        "failedAfterCreatedTitle": "Vorlage mit einem Fehler erstellt",
+        "failedAfterCreatedMessage": "Nach dem Erstellen ist etwas schiefgegangen.",
+        "failedPublicAfterCreatedTitle": "Vorlage erstellt, aber weiterhin privat",
+        "failedPublicAfterCreatedMessage": "Sie konnte nicht öffentlich gemacht werden. Sie können sie unter „Ihre Vorlagen“ öffentlich machen."
+    },
+    "userTemplateVisibilityForm": {
+        "visibility": "Sichtbarkeit",
+        "private": "Privat",
+        "privateDescription": "Im Vorlagenbrowser ausgeblendet. Nur Sie, Instanz-Administratoren und Personen mit dem privaten Link können sie sehen und installieren.",
+        "public": "Öffentlich",
+        "publicDescription": "Auf dieser Instanz werden Vorlagen nicht geprüft, daher erscheint sie sofort im Vorlagenbrowser.",
+        "publicReviewDescription": "Eine öffentliche Vorlage wird von einem Administrator geprüft, bevor sie im Vorlagenbrowser erscheint.",
+        "listedDescription": "Im Vorlagenbrowser gelistet. Sie können sie später wieder privat machen.",
+        "consent": "Für alle auf dieser Instanz im Vorlagenbrowser gelistet. Sie nehmen außerdem zur Kenntnis, dass Ihr Kontoname {author} als Autor angezeigt wird."
+    },
+    "updateUserTemplateModal": {
+        "detailsTitle": "Vorlage bearbeiten",
+        "detailsDescription": "Ändern Sie, wie Ihre Vorlage präsentiert wird. Der Vorlageninhalt bleibt unverändert.",
+        "contentTitle": "Inhalt aktualisieren",
+        "save": "Änderungen speichern",
+        "update": "Vorlage aktualisieren",
+        "updated": "Vorlage aktualisiert",
+        "updatedMessage": "Ihre Änderungen an „{name}“ wurden gespeichert.",
+        "failedAfterUpdatedTitle": "Vorlage mit einem Fehler aktualisiert",
+        "failedAfterUpdatedMessage": "Nach dem Aktualisieren ist etwas schiefgegangen.",
+        "failedPublicAfterUpdatedTitle": "Vorlage aktualisiert, aber weiterhin privat",
+        "failedPublicAfterUpdatedMessage": "Sie konnte nicht öffentlich gemacht werden. Sie können sie unter „Ihre Vorlagen“ öffentlich machen.",
+        "blockedAfterUpdatedTitle": "Vorlage aktualisiert, aber gesperrt",
+        "blockedAfterUpdatedMessage": "Ein Administrator hat sie gesperrt, daher kann sie erst öffentlich gemacht werden, wenn die Sperre aufgehoben wurde.",
+        "cannotBeCancelled": "Abbrechen ist nicht möglich, da die Vorlage bereits aktualisiert wurde.",
+        "invalidKeptDetails": "Das Symbol oder eine Kategorie der Vorlage kann nicht mehr verwendet werden. Ändern Sie diese zuerst über „Details bearbeiten“ und aktualisieren Sie dann den Inhalt.",
+        "reviewTitle": "Beim Speichern wird diese Vorlage erneut zur Prüfung eingereicht",
+        "reviewText": "Die genehmigte Version bleibt im Vorlagenbrowser gelistet, bis ein Administrator die Änderungen genehmigt.",
+        "inReviewTitle": "Diese Vorlage wird geprüft",
+        "inReviewText": "Beim Speichern wird die Version in Prüfung ersetzt, sodass ein Administrator stattdessen Ihre Änderungen prüft.",
+        "rejectedTitle": "Beim Speichern wird diese Vorlage nicht erneut zur Prüfung eingereicht",
+        "rejectedText": "Sie bleibt abgelehnt. Machen Sie sie öffentlich, sobald Ihre Änderungen fertig sind.",
+        "blockedTitle": "Ein Administrator wird über Ihre Änderungen benachrichtigt",
+        "blockedText": "Diese Vorlage ist gesperrt, daher kann nur ein Administrator sie wieder freigeben.",
+        "privateTitle": "Beim Speichern wird diese Vorlage aus dem Vorlagenbrowser entfernt",
+        "publicAgainNeedsApproval": "Um sie wieder öffentlich zu machen, ist die Genehmigung eines Administrators erforderlich.",
+        "publicAgainAnyTime": "Sie können sie jederzeit wieder öffentlich machen."
+    },
+    "deleteUserTemplateModal": {
+        "title": "Sind Sie sicher, dass Sie „{name}“ löschen möchten?",
+        "description": "Die Vorlage wird für alle auf dieser Instanz entfernt. Kopien, die bereits in Arbeitsbereichen installiert wurden, sind davon nicht betroffen.",
+        "delete": "Vorlage löschen"
+    },
+    "makeTemplatePrivateModal": {
+        "title": "„{name}“ privat machen?",
+        "description": "„{name}“ wird aus den geteilten Vorlagen entfernt. Bereits installierte Kopien bleiben in den jeweiligen Arbeitsbereichen erhalten.",
+        "reviewDescription": "„{name}“ wird nicht in den geteilten Vorlagen gelistet, und die Prüfung wird zurückgezogen. Bereits installierte Kopien bleiben in den jeweiligen Arbeitsbereichen erhalten.",
+        "makePrivate": "Privat machen"
+    },
+    "makeTemplatePublicModal": {
+        "title": "„{name}“ öffentlich machen?",
+        "description": "„{name}“ wird für alle auf dieser Instanz im Vorlagenbrowser gelistet, und Ihr Kontoname, {author}, wird als Autor angezeigt. Sie können sie später wieder privat machen.",
+        "makePublic": "Öffentlich machen",
+        "reviewDescription": "„{name}“ wird für alle auf dieser Instanz im Vorlagenbrowser gelistet, sobald ein Instanz-Administrator sie genehmigt, und Ihr Kontoname, {author}, wird als Autor angezeigt. Sie können sie später wieder privat machen.",
+        "resubmitListedDescription": "Die genehmigte Version von „{name}“ bleibt im Vorlagenbrowser gelistet, bis ein Instanz-Administrator diese Version genehmigt, die sie dann ersetzt.",
+        "resubmitTitle": "„{name}“ erneut zur Prüfung einreichen?",
+        "submitForReviewAgain": "Erneut zur Prüfung einreichen"
+    },
+    "userTemplatePrivateLink": {
+        "emptyTitle": "Diese Vorlage hat keinen privaten Link",
+        "emptyDescription": "Jeder mit dem Link kann eine Vorschau dieser Vorlage ansehen. Zum Installieren oder Herunterladen ist eine Anmeldung erforderlich.",
+        "create": "Einen privaten Link erstellen",
+        "sharedTitle": "Diese Vorlage wird über einen privaten Link geteilt",
+        "sharedDescription": "Jeder mit dem Link kann eine Vorschau dieser Vorlage ansehen. Zum Installieren oder Herunterladen ist eine Anmeldung erforderlich.",
+        "copy": "Link kopieren",
+        "regenerate": "Einen neuen Link generieren",
+        "regenerateHint": "Beim erneuten Generieren wird ein neuer Link erstellt und der alte funktioniert nicht mehr.",
+        "remove": "Privaten Link deaktivieren",
+        "createdTitle": "Privater Link erstellt",
+        "createdDescription": "Jeder mit dem Link kann eine Vorschau dieser Vorlage ansehen. Zum Installieren oder Herunterladen ist eine Anmeldung erforderlich.",
+        "regeneratedTitle": "Neuer privater Link generiert",
+        "regeneratedDescription": "Der alte Link funktioniert nicht mehr.",
+        "removedTitle": "Privater Link deaktiviert",
+        "removedDescription": "Der Link funktioniert nicht mehr. Wenn die Vorlage öffentlich ist, bleibt sie öffentlich.",
+        "blocked": "Diese Vorlage ist gesperrt, daher kann ihr privater Link nicht geändert werden.",
+        "confirmTitle": "Einen neuen privaten Link generieren?",
+        "confirmText": "Der alte Link funktioniert dann für niemanden mehr, der ihn hat.",
+        "confirmButton": "Neuen Link generieren"
+    },
+    "userTemplateDetailsForm": {
+        "name": "Name",
+        "namePlaceholder": "Name der Vorlage",
+        "nameRequired": "Ein Name ist erforderlich.",
+        "chooseIcon": "Ein Symbol auswählen",
+        "description": "Beschreibung",
+        "descriptionPlaceholder": "Wofür ist diese Vorlage gedacht?",
+        "categories": "Kategorien",
+        "categoriesRequired": "Wählen Sie mindestens eine Kategorie."
+    },
+    "userTemplateContentForm": {
+        "workspace": "Arbeitsbereich",
+        "workspaceEmpty": "In diesem Arbeitsbereich gibt es nichts zu kopieren.",
+        "workspaceNoPermission": "Sie haben keine Berechtigung, diesen Arbeitsbereich zu kopieren.",
+        "applications": "Inhalt",
+        "noticeTitle": "Was nicht kopiert wird",
+        "noticeSecrets": "Die meisten Passwörter, Token und API-Schlüssel von Integrationen und Datensynchronisationen.",
+        "noticePasswords": "Werte von Passwortfeldern in Ihren Tabellen, einschließlich der Passwörter Ihrer Anwendungsbenutzer.",
+        "noticePeople": "Personen: Werte von Mitarbeiterfeldern, der Benutzer, in dessen Namen automatische KI-Feldaktualisierungen ausgeführt werden, sowie Rollenzuweisungen, mit Ausnahme derjenigen, die die zu den kopierten Anwendungen gehörenden Identitäten für diese Anwendungen haben.",
+        "noticePersonalViews": "Persönliche Ansichten.",
+        "noticeReferences": "Verbindungen zu Datenbanken, die nicht enthalten sind. Datenquellen, Filter und Auslöser, die sie verwenden, müssen neu eingerichtet werden.",
+        "noticeRest": "Alles andere wird unverändert geteilt.",
+        "selectedApplications": "Noch nichts ausgewählt | 1 Anwendung ausgewählt | {count} Anwendungen ausgewählt"
+    },
+    "templateIconSelectContext": {
+        "search": "Symbole suchen",
+        "noResults": "Keine Symbole gefunden"
+    },
+    "userTemplateList": {
+        "title": "Ihre Vorlagen",
+        "count": "0 Vorlagen | 1 Vorlage | {count} Vorlagen",
+        "search": "Vorlagen suchen",
+        "newTemplate": "Neue Vorlage",
+        "name": "Name",
+        "visibility": "Sichtbarkeit",
+        "lastUpdated": "Zuletzt aktualisiert",
+        "used": "Verwendet",
+        "usedTimes": "{count}-mal | {count}-mal",
+        "emptyTitle": "Sie haben noch keine Vorlage geteilt",
+        "emptyDescription": "Machen Sie aus Ihrer Arbeit eine Vorlage, die jeder auf dieser Instanz mit einem Klick installieren kann.",
+        "noWorkspace": "Eine Vorlage wird aus einem Arbeitsbereich erstellt. Erstellen Sie zuerst einen Arbeitsbereich oder treten Sie einem bei.",
+        "noContent": "Eine Vorlage wird aus dem Inhalt eines Arbeitsbereichs erstellt. Fügen Sie zuerst eine Datenbank, eine Anwendung oder eine Automatisierung hinzu.",
+        "statePrivate": "Privat",
+        "stateInReview": "In Prüfung",
+        "stateRejected": "Abgelehnt",
+        "stateBlocked": "Gesperrt",
+        "statePublic": "Öffentlich",
+        "stateListed": "Gelistet",
+        "errorTitle": "Ihre Vorlagen konnten nicht geladen werden",
+        "errorDescription": "Beim Laden Ihrer Vorlagen ist etwas schiefgegangen.",
+        "retry": "Erneut versuchen",
+        "actions": "Aktionen",
+        "editDetails": "Details bearbeiten",
+        "updateContent": "Vorlageninhalt aktualisieren",
+        "download": "Herunterladen",
+        "makePublic": "Öffentlich machen",
+        "submitForReviewAgain": "Erneut zur Prüfung einreichen",
+        "makePrivate": "Privat machen",
+        "privateLink": "Privater Link",
+        "delete": "Löschen",
+        "turnedOff": "Benutzervorlagen sind auf dieser Instanz deaktiviert. Sie können von Ihnen erstellte Vorlagen weiterhin herunterladen und löschen."
+    },
+    "publicTemplateList": {
+        "title": "Geteilte Vorlagen",
+        "you": "Sie",
+        "updated": "Aktualisiert {ago}",
+        "emptyTitle": "Noch keine geteilten Vorlagen",
+        "emptyCategoryTitle": "Keine geteilten Vorlagen in dieser Kategorie",
+        "emptyDescription": "Vorlagen, die Personen auf dieser Instanz öffentlich machen, werden hier aufgelistet.",
+        "errorTitle": "Geteilte Vorlagen konnten nicht geladen werden",
+        "errorDescription": "Beim Laden der geteilten Vorlagen ist etwas schiefgegangen.",
+        "retry": "Erneut versuchen"
     },
     "trashSidebar": {
         "unnamedWorkspace": "Unbenannter Arbeitsbereich {id}",
@@ -706,6 +1221,7 @@
         "settingAllowNewAccountsDescription": "Standardmäßig kann sich jeder Benutzer, der Ihre Baserow-Domain besucht, für ein neues Konto anmelden.",
         "settingAllowSignupsViaWorkspaceInvitationsName": "Erlaube Registrierungen durch Arbeitsbereicheinladungen",
         "settingAllowSignupsViaWorkspaceInvitationDescription": "Auch wenn die Erstellung von neuen Konten deaktiviert ist können Nutzer:innen durch Setzen dieser Option Nutzer:innen ein Konto erstellen.",
+        "settingAllowSignupsViaWorkspaceInvitationOrLinkDescription": "Auch wenn die Erstellung neuer Konten deaktiviert ist, können mit dieser Option direkt eingeladene Benutzer sowie alle, die einen Einladungslink zu einem Arbeitsbereich öffnen, weiterhin ein Konto erstellen.",
         "settingAllowNonStaffCreateWorkspaceOperation": "Jedem die Möglichkeit geben, neue Arbeitsbereiche zu erstellen",
         "settingAllowNonStaffCreateWorkspaceOperationDescription": "Standardmäßig kann jeder neue Arbeitsbereiche erstellen. Deaktivieren Sie diese Option, damit nur Mitglieder neue Arbeitsbereiche erstellen können.",
         "settingAllowNonStaffCreateWorkspaceOperationWarning": "Für neue Benutzer wird automatisch ein Arbeitsbereich erstellt, in der sie Administrator sind.",
@@ -725,7 +1241,18 @@
         "settingsVerifyImportSignature": "Import-Signatur prüfen",
         "settingsVerifyImportSignatureDescription": "Wenn diese Funktion aktiviert ist, wird die Signatur der importierten Daten überprüft um sicherzustellen, dass die Daten nicht manipuliert wurden.",
         "settingAllowReportingAbuseName": "Melden von Missbrauch erlauben",
-        "settingAllowReportingAbuseDescription": "Wenn aktiviert, können Besucher öffentlich geteilter Ansichten und Formulare diese wegen Missbrauchs melden, und alle Instanz-Administratoren werden über die Meldung benachrichtigt."
+        "settingAllowReportingAbuseDescription": "Wenn aktiviert, können Besucher öffentlich geteilter Ansichten, Formulare, Dashboards und veröffentlichter Anwendungen diese wegen Missbrauchs melden, und alle Instanz-Administratoren werden über die Meldung benachrichtigt.",
+        "userTemplates": "Benutzervorlagen",
+        "settingAllowUserTemplatesName": "Benutzervorlagen erlauben",
+        "settingAllowUserTemplatesDescription": "Wenn aktiviert, können Personen Benutzervorlagen erstellen, teilen und installieren. Wenn deaktiviert, sind Benutzervorlagen ausgeblendet und nur Instanz-Administratoren können sie öffnen. Es wird nichts gelöscht.",
+        "settingAllowUserTemplatesOffTitle": "Benutzervorlagen deaktivieren?",
+        "settingAllowUserTemplatesOffMessage": "Außer Instanz-Administratoren kann niemand Benutzervorlagen öffnen, installieren oder herunterladen, und niemand kann sie erstellen oder teilen. Autoren können ihre eigenen weiterhin herunterladen und löschen. Beim erneuten Aktivieren wird alles wiederhergestellt.",
+        "settingAllowUserTemplatesOff": "Deaktivieren",
+        "settingUserTemplatesRequireApprovalName": "Vorlagen müssen genehmigt werden",
+        "settingUserTemplatesRequireApprovalDescription": "Wenn aktiviert, wird eine öffentlich gemachte Vorlage erst im Vorlagenbrowser gelistet, nachdem ein Instanz-Administrator sie genehmigt hat. Das gilt auch für jede Änderung an einer gelisteten Vorlage.",
+        "settingUserTemplatesRequireApprovalOffTitle": "Genehmigung von Vorlagen deaktivieren?",
+        "settingUserTemplatesRequireApprovalOffMessage": "Vorlagen, die auf eine Prüfung warten, werden sofort gelistet, mit Ausnahme derjenigen, die seit ihrer letzten Genehmigung abgelehnt wurden. Von da an werden öffentlich gemachte Vorlagen und Änderungen an gelisteten Vorlagen ohne Genehmigung eines Administrators gelistet.",
+        "settingUserTemplatesRequireApprovalOff": "Deaktivieren"
     },
     "formSidebar": {
         "fields": "Felder",
@@ -805,6 +1332,7 @@
         "stateFailed": "Gescheitert",
         "errorJobCannotBeCancelledTitle": "Abbrechen nicht möglich",
         "errorJobCannotBeCancelledDescription": "Es ist nicht möglich, den Auftrag abzubrechen, da er bereits abgeschlossen ist.\nBitte löschen Sie den ersten Snapshot in der untenstehenden Liste, um ihn zu entfernen.",
+        "errorJobCannotBeCancelledGenericDescription": "Der Auftrag kann nicht abgebrochen werden, da er bereits abgeschlossen ist.",
         "errorJobAlreadyRunningTitle": "Wird bereits ausgeführt",
         "errorJobAlreadyRunningDescription": "Es läuft bereits ein anderer Importauftrag. Sie müssen warten, bis dieser beendet ist, bevor Sie einen weiteren Auftrag starten."
     },
@@ -818,6 +1346,14 @@
         "lessThanMinuteAgo": "vor weniger als einer Minute",
         "justNow": "gerade eben"
     },
+    "crudTable": {
+        "empty": "Noch keine Einträge",
+        "emptyPage": "Keine Ergebnisse auf dieser Seite.",
+        "noResults": "Keine Ergebnisse gefunden. Passen Sie Ihre Suche oder Ihre Filter an.",
+        "rowActions": "Zeilenaktionen",
+        "expandRow": "Zeilendetails ausklappen",
+        "collapseRow": "Zeilendetails einklappen"
+    },
     "crudTableSearch": {
         "search": "Suchen"
     },
@@ -826,7 +1362,10 @@
         "invitesTabTitle": "Einladungen",
         "membersTable": {
             "title": "{userAmount} Mitglieder in {workspaceName}",
-            "inviteMember": "Mitglied einladen",
+            "inviteMember": "Mitglieder einladen",
+            "pendingInvitations": "Ausstehende Einladungen ({count})",
+            "emptyTitle": "Noch keine Mitglieder",
+            "emptyDescription": "Laden Sie Personen zur Zusammenarbeit in diesen Arbeitsbereich ein. Wählen Sie für jede Person eine Rolle, um zu steuern, was sie ansehen und bearbeiten kann.",
             "columns": {
                 "name": "Name",
                 "email": "E-Mail",
@@ -840,7 +1379,8 @@
             "actions": {
                 "copyEmail": "E-Mail kopieren",
                 "remove": "Aus dem Arbeitsbereich entfernen"
-            }
+            },
+            "search": "Mitglieder suchen"
         },
         "invitesTable": {
             "title": "{invitesAmount} Ausstehende Einladungen in {workspaceName}",
@@ -897,6 +1437,23 @@
         "credentialRequiredTitle": "Zugangsdaten erforderlich",
         "credentialRequiredMessage": "Geben Sie die Zugangsdaten erneut ein, um zu ändern, wohin diese Integration verbindet."
     },
+    "promoteIntegration": {
+        "action": "Für den gesamten Arbeitsbereich verfügbar machen",
+        "title": "{name} für den gesamten Arbeitsbereich verfügbar machen",
+        "description": "Jede Anwendung in {workspace} kann sie dann verwenden. Von da an können nur Administratoren des Arbeitsbereichs sie in den Einstellungen des Arbeitsbereichs ändern oder löschen.",
+        "keepsWorking": "Diese Anwendung verwendet sie weiterhin. Veröffentlichte Versionen behalten ihre aktuelle Kopie, bis sie erneut veröffentlicht werden.",
+        "confirm": "Verfügbar machen",
+        "successTitle": "Integration für den gesamten Arbeitsbereich verfügbar",
+        "successMessage": "{name} ist jetzt in den Einstellungen des Arbeitsbereichs unter „Integrationen“ aufgeführt."
+    },
+    "applicationIntegrationSettings": {
+        "description": "Die Integrationen, die diese Anwendung verwenden kann. Neue werden hinzugefügt, wenn Sie eine Datenquelle, eine Aktion oder eine Benutzeranmeldung einrichten.",
+        "workspaceIntegrations": "Arbeitsbereich",
+        "manageInWorkspace": "In den Einstellungen des Arbeitsbereichs verwalten",
+        "applicationIntegrations": "Diese Anwendung",
+        "shareHint": "Verwenden Sie eine Integration in anderen Anwendungen, indem Sie sie über ihr Menü für den {workspace} freigeben.",
+        "shareHintWorkspace": "Arbeitsbereich"
+    },
     "integrationEditForm": {
         "name": "Name",
         "namePlaceholder": "Geben Sie den Namen der Integration ein..."
@@ -906,7 +1463,9 @@
         "noIntegrations": "Keine Integrationen gefunden.",
         "selectTypeFirst": "Wählen Sie zuerst den Typ aus",
         "integrationPlaceholder": "Wählen Sie eine Integration aus",
-        "editIntegration": "Integration bearbeiten"
+        "editIntegration": "Integration bearbeiten",
+        "applicationIntegrations": "Diese Anwendung",
+        "workspaceIntegrations": "Arbeitsbereich"
     },
     "dropdown": {
         "empty": "Keine Einträge verfügbar",
@@ -943,6 +1502,18 @@
         "detailsTitle": "Missbrauchsmeldung",
         "reportedBy": "Gemeldet von {reporterName} ({reporterEmail})."
     },
+    "userTemplateNotification": {
+        "inReview": "{author} hat die Vorlage {name} zur Prüfung eingereicht",
+        "blockedChanged": "{author} hat die gesperrte Vorlage {name} geändert. Prüfen Sie, ob die Sperre aufgehoben werden kann.",
+        "approved": "Ihre Vorlage {name} wurde genehmigt",
+        "rejected": "Ihre Vorlage {name} wurde abgelehnt",
+        "changeRejected": "Ihre Änderungen an {name} wurden abgelehnt. Die vorherige Version bleibt in den geteilten Vorlagen.",
+        "unlisted": "Ihre Vorlage {name} wurde aus den geteilten Vorlagen entfernt.",
+        "blocked": "Ihre Vorlage {name} wurde gesperrt",
+        "unblocked": "Die Sperre Ihrer Vorlage {name} wurde aufgehoben",
+        "showMore": "Mehr anzeigen",
+        "reasonTitle": "Grund"
+    },
     "reportAbuseModal": {
         "title": "Missbrauch melden",
         "description": "Glauben Sie, dass diese Seite für Phishing, Identitätsmissbrauch, Betrug oder andere missbräuchliche Zwecke verwendet wird? Informieren Sie die Administratoren dieser Baserow-Instanz, indem Sie das untenstehende Formular absenden.",
@@ -976,12 +1547,16 @@
         "invalidFormulaTitle": "Ungültige Formel",
         "invalidSyntax": "Keine gültige Expertenformel, bitte überprüfen Sie die Syntax.",
         "useFormulaMode": "Formelmodus verwenden",
-        "useRawMode": "Rohmodus verwenden"
+        "useRawMode": "Rohmodus verwenden",
+        "formatPlain": "Reiner Text",
+        "formatMarkdown": "Markdown",
+        "formatBadgeTitle": "Format: {format}. Zum Ändern klicken."
     },
     "formulaInputErrorContext": {
         "viewFullError": "Vollständigen Fehler anzeigen"
     },
     "formulaInputExplorerContext": {
+        "formatLabel": "Format",
         "variables": "Variablen",
         "functions": "Funktionen",
         "operators": "Operatoren",
@@ -999,13 +1574,19 @@
         "invalidArgCountRange": "Die Funktion '{funcType}' erwartet zwischen {minArgs} und {maxArgs} Argumenten.",
         "invalidArgumentType": "'{value}' ist kein gültiges Argument für die Funktion '{funcType}'."
     },
+    "nodeExplorer": {
+        "noDataAvailable": "Für diese Formel sind keine Daten verfügbar."
+    },
     "dataExplorer": {
         "noMatchingNodesText": "Es wurden keine passenden Ergebnisse gefunden.",
         "noProvidersText": "Es wurden keine Datenanbieter gefunden. Um loszulegen, können Sie zum Beispiel eine Datenquelle oder einen Seitenparameter hinzufügen."
     },
     "dataExplorerNode": {
         "showMore": "Mehr Wiederholungen anzeigen",
-        "selectNode": "Auswählen"
+        "selectNode": "Auswählen",
+        "emptyValue": "leer",
+        "itemCount": "{count} Element | {count} Elemente",
+        "fieldCount": "{count} Feld | {count} Felder"
     },
     "richTextEditorBubbleMenu": {
         "bold": "Fett",
@@ -1099,6 +1680,7 @@
         "dashboard": "Dashboard",
         "users": "Benutzer",
         "workspaces": "Arbeitsbereiche",
+        "templates": "Vorlagen",
         "aiProviders": "KI-Anbieter"
     },
     "aiProviderAdmin": {
@@ -1107,12 +1689,18 @@
         "addProvider": "Anbieter hinzufügen",
         "editProvider": "Anbieter bearbeiten",
         "providerType": "Anbietertyp",
+        "excludedWorkspaces": "Ausgeschlossene Arbeitsbereiche",
+        "excludedWorkspacesHelp": "Diese Arbeitsbereiche können diesen Instanz-Anbieter nicht verwenden. Anbieter der Arbeitsbereiche sind davon nicht betroffen.",
+        "addExcludedWorkspace": "Einen Arbeitsbereich ausschließen",
+        "removeExcludedWorkspace": "{name} aus den ausgeschlossenen Arbeitsbereichen entfernen",
         "apiKey": "API-Schlüssel",
         "changeApiKey": "API-Schlüssel ändern",
         "apiKeyUpdateHint": "Geben Sie einen neuen API-Schlüssel ein, um den bestehenden Schlüssel zu ersetzen.",
         "extraField_organization": "Organisation",
         "extraField_base_url": "Basis-URL",
         "extraField_host": "Host",
+        "extraField_region": "Region",
+        "extraField_access_key_id": "Zugriffsschlüssel-ID",
         "models": "Modelle",
         "addModel": "Modell hinzufügen",
         "removeModel": "Modell entfernen",
@@ -1127,6 +1715,7 @@
         "kumaDisabled": "Deaktiviert",
         "kumaInvalidFallback": "Ausgewähltes Modell nicht verfügbar — veraltetes Umgebungsmodell wird verwendet: {model}",
         "kumaInvalidNoFallback": "Ausgewähltes Modell nicht verfügbar — kein Umgebungsmodell konfiguriert",
+        "modelUnavailableInWorkspace": "Ausgewähltes Modell in diesem Arbeitsbereich nicht verfügbar",
         "kumaDisabledInWorkspace": "In diesem Arbeitsbereich deaktiviert",
         "kumaUseInstance": "Instanzeinstellung verwenden — {model}",
         "kumaInheritedUnavailable": "ausgewähltes Instanzmodell nicht verfügbar",
@@ -1138,6 +1727,7 @@
         "modelScopeInstance": "Instanz",
         "modelScopeWorkspace": "Arbeitsbereich",
         "noFeatureModels": "Keine geeigneten Modelle verfügbar. Bearbeiten Sie ein Modell und wählen Sie aus, welche Funktionen es verwenden dürfen.",
+        "noFeatureModelsWithoutProviders": "Fügen Sie einen Anbieter hinzu, um ein Modell für diese Funktionen auszuwählen.",
         "featureSettingError": "Die Einstellung der KI-Funktion konnte nicht gespeichert werden.",
         "featureSettingErrorDescription": "Aktualisieren Sie die Seite und wählen Sie ein verfügbares Modell aus.",
         "modelDiscoveryHelp": "Wählen Sie ein Modell aus der Liste oder geben Sie eine beliebige eigene Kennung ein.",
@@ -1221,6 +1811,72 @@
         "dateJoined": "Angemeldet",
         "active": "Aktiv",
         "twoFactorAuth": "2FA"
+    },
+    "templatesAdmin": {
+        "title": "Vorlagen",
+        "subtitle": "Alle Benutzervorlagen auf dieser Instanz: öffentlich, in Prüfung, abgelehnt, gesperrt und privat.",
+        "inReview": "In Prüfung",
+        "public": "Öffentlich",
+        "rejectedTab": "Abgelehnt",
+        "tabCount": "{name} · {count}",
+        "inReviewEmpty": "Keine Vorlagen in Prüfung.",
+        "publicEmpty": "Keine öffentlichen Vorlagen.",
+        "rejectedEmpty": "Keine abgelehnten Vorlagen.",
+        "blockedTab": "Gesperrt",
+        "blockedEmpty": "Keine gesperrten Vorlagen.",
+        "privateTab": "Privat",
+        "privateEmpty": "Keine privaten Vorlagen.",
+        "privateLink": "Privater Link",
+        "hasPrivateLink": "Hat einen privaten Link",
+        "noPrivateLink": "Kein privater Link",
+        "template": "Vorlage",
+        "author": "Autor",
+        "reason": "Grund",
+        "submitted": "Eingereicht",
+        "used": "Verwendet",
+        "usedTimes": "{count}-mal | {count}-mal",
+        "searchPlaceholder": "Nach Name oder Autor suchen",
+        "viewInTemplates": "In den Vorlagen anzeigen",
+        "preview": "Vorschau",
+        "unlistFromBrowser": "Aus dem Vorlagenbrowser entfernen",
+        "approveAfterAll": "Doch genehmigen",
+        "block": "Sperren",
+        "unblock": "Sperre aufheben",
+        "updatedSinceBlocked": "Seit der Sperrung aktualisiert",
+        "delete": "Löschen",
+        "deletedAuthor": "Ein gelöschter Benutzer",
+        "review": "Prüfen",
+        "approve": "Genehmigen",
+        "editedSinceSubmitted": "Der Autor hat sie seit dem Einreichen bearbeitet. Sie kann genehmigt werden, sobald er sie wieder öffentlich macht.",
+        "noContent": "Der Inhalt ist nicht mehr verfügbar, daher kann sie nicht genehmigt werden.",
+        "reject": "Ablehnen",
+        "unlist": "Nicht mehr listen",
+        "changedTitle": "Die Vorlage wurde geändert",
+        "changedDescription": "Die Vorlage wurde geändert, seit die Seite geladen wurde. Die Liste zeigt sie in ihrem aktuellen Stand.",
+        "alreadyApprovedTitle": "„{name}“ bereits genehmigt",
+        "alreadyApprovedDescription": "Sie wurde genehmigt, seit die Seite geladen wurde, höchstwahrscheinlich von einem anderen Administrator. Die Liste zeigt sie in ihrem aktuellen Stand.",
+        "alreadyRejectedTitle": "„{name}“ bereits abgelehnt",
+        "alreadyRejectedDescription": "Sie wurde abgelehnt, seit die Seite geladen wurde, höchstwahrscheinlich von einem anderen Administrator. Die Liste zeigt sie in ihrem aktuellen Stand.",
+        "alreadyUnlistedTitle": "„{name}“ wird bereits nicht mehr gelistet",
+        "alreadyUnlistedDescription": "Sie wurde aus der Liste entfernt, seit die Seite geladen wurde, höchstwahrscheinlich von einem anderen Administrator. Die Liste zeigt sie in ihrem aktuellen Stand."
+    },
+    "rejectTemplateModal": {
+        "title": "„{name}“ ablehnen?",
+        "description": "Der Autor sieht diesen Grund bei seiner Vorlage. Sie erscheint nicht im Vorlagenbrowser, bis Sie sie genehmigen.",
+        "editDescription": "Nur die letzte Änderung wird abgelehnt. Die genehmigte Version bleibt im Vorlagenbrowser gelistet, und der Autor sieht den Grund.",
+        "reasonLabel": "Grund",
+        "reasonPlaceholder": "Warum diese Version nicht gelistet werden kann",
+        "reject": "Vorlage ablehnen",
+        "unlistTitle": "„{name}“ nicht mehr listen?",
+        "unlistDescription": "Der Autor sieht diesen Grund bei seiner Vorlage. Sie wird aus dem Vorlagenbrowser entfernt, bis Sie sie erneut genehmigen.",
+        "unlist": "Vorlage nicht mehr listen",
+        "blockTitle": "„{name}“ sperren?",
+        "blockDescription": "Sie wird für alle außer dem Autor und den Instanz-Administratoren ausgeblendet, und ihr privater Link funktioniert nicht mehr. Der Autor sieht diesen Grund.",
+        "blockPlaceholder": "Warum die Vorlage gesperrt wird",
+        "block": "Vorlage sperren",
+        "changeBlockReasonTitle": "Sperrgrund von „{name}“ ändern",
+        "changeBlockReasonDescription": "Sie bleibt gesperrt. Der Autor sieht den neuen Grund.",
+        "changeBlockReason": "Grund ändern"
     },
     "editUserContext": {
         "changePassword": "Passwort ändern",
@@ -1315,7 +1971,7 @@
     },
     "controlCenterGuidedTourStep": {
         "title": "Ihre Baserow-Schaltzentrale",
-        "content": "Die linke Seitenleiste hilft Ihnen, Ihren Arbeitsbereich zu verwalten:\n\n- Startseite – Greifen Sie auf Ihr Haupt-Dashboard zu.\n- Benachrichtigungen – Bleiben Sie über Änderungen und Erwähnungen informiert.\n- Mitglieder einladen – Arbeiten Sie zusammen, indem Sie Teammitglieder hinzufügen.\n- Papierkorb – Listen Sie alle gelöschten Elemente auf und stellen Sie sie wieder her."
+        "content": "Die linke Seitenleiste hilft Ihnen, Ihren Arbeitsbereich zu verwalten:\n\n- Übersicht – Greifen Sie auf die Startseite Ihres Arbeitsbereichs zu.\n- Benachrichtigungen – Bleiben Sie über Änderungen und Erwähnungen informiert.\n- Einstellungen – Laden Sie Personen ein, verwalten Sie Mitglieder und stellen Sie gelöschte Elemente wieder her.\n- Hilfe – Finden Sie Dokumentation und Unterstützung."
     },
     "createNewGuidedTourStep": {
         "title": "Neue Datenbank oder Anwendung erstellen",
@@ -1326,7 +1982,43 @@
         "createEndpoint": "Endpunkt erstellen",
         "createNewTitle": "MCP-Server-Endpunkt erstellen",
         "backToOverview": "Zurück",
-        "noEndpointsMessage": "Es wurden keine MCP-Server-Endpunkte (Model Context Protocol) hinzugefügt. Diese können verwendet werden, um direkt mit einem LLM wie Claude zu integrieren und dem LLM zu erlauben, Aktionen direkt in Baserow auszuführen. Erstellen Sie einen Server-Endpunkt, um zu beginnen."
+        "noEndpointsMessage": "Es wurden keine MCP-Server-Endpunkte (Model Context Protocol) hinzugefügt. Diese können verwendet werden, um direkt mit einem LLM wie Claude zu integrieren und dem LLM zu erlauben, Aktionen direkt in Baserow auszuführen. Erstellen Sie einen Server-Endpunkt, um zu beginnen.",
+        "oauthTab": "OAuth",
+        "endpointTab": "Endpunkt",
+        "configOnlyTitle": "Nur für Konfigurationsdateien",
+        "configOnlyMessage": "Diese Endpunkt-URLs funktionieren nur in Konfigurationsdateien, etwa in Claude Desktop, Cursor oder Windsurf. Apps, die Sie zur Anmeldung auffordern, wie ChatGPT und claude.ai, erhalten nur mit der URL aus dem Tab „OAuth“ alle Tools."
+    },
+    "mcpOAuthConnections": {
+        "title": "Ein KI-Tool verbinden",
+        "description": "Eine URL für jedes Tool. Beim Verbinden melden Sie sich an und wählen den Arbeitsbereich und die Tools aus.",
+        "copyURL": "URL kopieren",
+        "setupSteps": "Die Schritte für Claude, ChatGPT und andere Apps sowie die Möglichkeiten des Agenten finden Sie in der {link}.",
+        "setupStepsLink": "Baserow-Dokumentation",
+        "claudeCodePluginInstructions": "Installieren Sie das Baserow-Plugin. Es fügt den Server und Skills hinzu, die Claude beibringen, wie Baserow verwendet wird. Wenn nach der URL gefragt wird, fügen Sie die obige ein. Führen Sie anschließend `/mcp` aus, um sich anzumelden.",
+        "claudeCodeServerInstructions": "Oder fügen Sie nur den Server hinzu:",
+        "chatGptInstructions": "1. Öffnen Sie in ChatGPT **Plugins**, klicken Sie oben rechts auf **Add** und wählen Sie **Add custom MCP server**.\n1. Vergeben Sie einen Namen und fügen Sie die obige URL als Server-URL ein.\n1. Wählen Sie **OAuth** als Authentifizierung, setzen Sie das Häkchen zur Bestätigung und klicken Sie auf **Create as a plugin**.\n1. Melden Sie sich bei Baserow an und wählen Sie den Arbeitsbereich aus, wenn ChatGPT danach fragt.",
+        "addToCursor": "Zu Cursor hinzufügen",
+        "cursorInstructions": "Oder fügen Sie dies zu `~/.cursor/mcp.json` hinzu. Cursor fordert Sie beim Verbinden zur Anmeldung auf.",
+        "addToVsCode": "Zu VS Code hinzufügen",
+        "vsCodeInstructions": "Oder fügen Sie dies zu `.vscode/mcp.json` hinzu. VS Code fordert Sie beim Starten des Servers zur Anmeldung auf.",
+        "otherApps": "Andere Apps",
+        "codexInstructions": "**Codex**. Mit dem zweiten Befehl melden Sie sich an.",
+        "geminiInstructions": "**Gemini CLI**, führen Sie anschließend `/mcp auth baserow` aus, um sich anzumelden.",
+        "otherAppsInstructions": "**Jeder andere Agent.** `add-mcp` fragt, zu welchen Ihrer installierten Agenten Baserow hinzugefügt werden soll, und `skills add` kopiert die Skills, die ihnen beibringen, wie Baserow verwendet wird.",
+        "connectedApps": "Verbundene Apps",
+        "noConnections": "Noch keine Apps verbunden.",
+        "publishedBy": "{host}",
+        "expired": "Abgemeldet",
+        "expiredTooltip": "Die Anmeldung dieser App ist beendet. Melden Sie sich von der App aus erneut an, um sie zu verwenden.",
+        "tools": "{count} Tool | {count} Tools",
+        "connectedOn": "Verbunden am {date}",
+        "toolsOff": "{count} Tool deaktiviert | {count} Tools deaktiviert",
+        "editTools": "Tools bearbeiten",
+        "editToolsTitle": "Tools für {client}",
+        "editToolsDescription": "Legen Sie fest, was die App in {workspace} tun darf. Die App erhält die Änderung bei ihrer nächsten Anfrage, ohne erneute Anmeldung.",
+        "saveTools": "Speichern",
+        "disconnect": "Trennen",
+        "confirmDisconnect": "Zum Trennen erneut klicken"
     },
     "mcpEndpointForm": {
         "nameLabel": "Name",
@@ -1348,7 +2040,7 @@
         "urlVersionTest": "Test",
         "copyUrl": "Webhook-URL kopieren",
         "urlCopied": "Webhook-URL in die Zwischenablage kopiert",
-        "description": "Dieser Webhook empfängt HTTP-Anfragen und löst den Workflow mit den Anfragedaten als Nutzlast aus.",
+        "description": "Dieser Webhook empfängt HTTP-Anfragen und startet eine Ausführung mit den Anfragedaten.",
         "methodsOptionLabel": "Erlaubte HTTP-Methoden",
         "methodsOptionDescription": "Steuert, welche HTTP-Methoden für diesen Webhook erlaubt sind. Das Ausschließen von GET reduziert die Wahrscheinlichkeit, dass der Webhook versehentlich ausgelöst wird.",
         "methodsOptionAll": "Alle",
@@ -1400,11 +2092,12 @@
         "addressVersionTest": "Test",
         "addressVersionPublished": "Veröffentlicht",
         "copyAddress": "E-Mail-Adresse kopieren",
-        "description": "Jede an diese Adresse gesendete E-Mail startet den Workflow mit Absender, Betreff, Inhalt und Anhangsdetails der E-Mail als Payload.",
+        "description": "Jede an diese Adresse gesendete E-Mail startet eine Ausführung mit Absender, Betreff, Inhalt und Anhangsdetails der E-Mail als Nutzlast.",
         "limits": "E-Mails bis {size} MB werden angenommen, und der Text- und HTML-Inhalt wird jeweils bis zu 1 MB weitergegeben. Anhänge werden nicht gespeichert: Nur ihr Name, Typ und ihre Größe sind in der Payload enthalten.",
-        "autoForwardTip": "Tipp: Sie können diese Adresse auch als automatische Weiterleitungsregel in Ihrem eigenen Posteingang hinzufügen, sodass der Workflow bei jeder eingehenden E-Mail ausgeführt wird.",
-        "secretWarning": "Behandeln Sie diese Adresse als Geheimnis: Jeder, der sie kennt, kann diesen Workflow starten.",
+        "autoForwardTip": "Tipp: Sie können diese Adresse auch als automatische Weiterleitungsregel in Ihrem eigenen Posteingang hinzufügen, sodass bei jeder eingehenden E-Mail eine Ausführung gestartet wird.",
+        "secretWarning": "Behandeln Sie diese Adresse als Geheimnis: Jeder, der sie kennt, kann eine Ausführung starten.",
         "regenerate": "Adresse neu generieren",
+        "infoDescription": "Nachdem Sie eine E-Mail gesendet haben, kann es je nach Anbieter bis zu mehrere Minuten dauern, bis sie empfangen wird.",
         "notConfigured": "Diese Baserow-Instanz ist nicht für den Empfang eingehender E-Mails konfiguriert. Setzen Sie die Umgebungsvariable BASEROW_INBOUND_EMAIL_DOMAIN, um diesen Auslöser zu aktivieren."
     },
     "twoFactorAuthEmpty": {
@@ -1441,8 +2134,111 @@
     "subjectType": {
         "user": "Benutzer",
         "users": "Benutzer",
+        "anonymousUser": "Anonymer Benutzer",
+        "identity": "Identität",
+        "identities": "Identitäten",
+        "members": "Mitglieder",
         "agent": "Agent",
         "agents": "Agenten"
+    },
+    "identities": {
+        "saved": "Änderungen gespeichert",
+        "tabTitle": "Identitäten",
+        "title": "{count} Identitäten in {workspace}",
+        "create": "Identität erstellen",
+        "createTitle": "Identität erstellen",
+        "updateTitle": "Identität bearbeiten",
+        "save": "Änderungen speichern",
+        "edit": "Identität bearbeiten",
+        "delete": "Identität löschen",
+        "general": "Allgemein",
+        "mcpServerPlaceholder": "Die MCP-Server-Einstellungen werden hier verfügbar sein.",
+        "name": "Name",
+        "invalidNameTitle": "Name der Identität nicht zulässig",
+        "lastActive": "Zuletzt aktiv",
+        "workspaceRole": "Rolle im Arbeitsbereich",
+        "search": "Identitäten suchen",
+        "emptyTitle": "Noch keine Identitäten",
+        "emptyDescription": "Erstellen Sie eine Identität, um KI-Tools mit Ihrem Arbeitsbereich zu verbinden. Legen Sie über ihre Rolle und ihre Teams fest, worauf sie zugreifen kann.",
+        "new": "Neu",
+        "roleHelpText": "Beginnen Sie mit „Kein Zugriff“ und gewähren Sie dann nach Bedarf Zugriff auf bestimmte Datenbanken, Tabellen oder Ansichten."
+    },
+    "workspaceIntegrations": {
+        "tabTitle": "Integrationen",
+        "title": "Integrationen des Arbeitsbereichs",
+        "loading": "Integrationen werden geladen",
+        "loadError": "Die Integrationen des Arbeitsbereichs konnten nicht geladen werden.",
+        "retry": "Erneut versuchen",
+        "actions": "Aktionen für Integrationen",
+        "subtitle": "Jede Anwendung in diesem Arbeitsbereich kann diese Integrationen verwenden. Änderungen wirken sich auf veröffentlichte Builder-Anwendungen und Automatisierungs-Workflows aus, sobald diese erneut veröffentlicht werden.",
+        "search": "Integrationen suchen",
+        "create": "Integration erstellen",
+        "name": "Name",
+        "type": "Typ",
+        "details": "Details",
+        "edit": "Integration bearbeiten",
+        "delete": "Integration löschen",
+        "emptyTitle": "Noch keine Integrationen",
+        "emptyDescription": "Erstellen Sie hier eine Integration, um sie einmal einzurichten und in jeder Anwendung dieses Arbeitsbereichs zu verwenden.",
+        "emptyReadOnlyDescription": "Administratoren des Arbeitsbereichs können hier Integrationen hinzufügen, die Anwendungen in diesem Arbeitsbereich verwenden können.",
+        "deleteTitle": "Integration löschen",
+        "deleteMessage": "Jede Anwendung in diesem Arbeitsbereich, die {name} verwendet, verliert diese Integration, bis sie aus dem Papierkorb wiederhergestellt wird. Veröffentlichte Builder-Anwendungen und Automatisierungs-Workflows behalten ihre eigene Kopie, bis sie erneut veröffentlicht werden."
+    },
+    "managementPages": {
+        "you": "Sie"
+    },
+    "toolPresentation": {
+        "tool": "Tool",
+        "running": "Ein Tool wird verwendet",
+        "waiting": "Tool wartet auf Genehmigung",
+        "done": "Tool abgeschlossen",
+        "failed": "Tool fehlgeschlagen",
+        "rejected": "Tool abgelehnt",
+        "stopped": "Tool unterbrochen",
+        "statusRunning": "Wird ausgeführt",
+        "statusWaiting": "Wartet auf Genehmigung",
+        "statusDone": "Abgeschlossen",
+        "statusPartial": "Mit Fehlern abgeschlossen",
+        "statusFailed": "Fehlgeschlagen",
+        "statusRejected": "Abgelehnt",
+        "statusStopped": "Unterbrochen; Änderungen wurden möglicherweise durchgeführt",
+        "statusInterrupted": "Unterbrochen",
+        "stepAnnouncement": "{title}: {status}",
+        "failureNotFound": "Nicht gefunden oder für den Agenten nicht zugänglich.",
+        "failurePermissionDenied": "Keine Berechtigung für diesen Vorgang.",
+        "failureInvalidInput": "Das Tool hat eine ungültige Eingabe erhalten.",
+        "failureInvalidFormula": "Die Formel ist ungültig.",
+        "failureConflict": "Es besteht ein Konflikt mit etwas, das bereits existiert.",
+        "failureFailed": "Dieser Tool-Aufruf ist fehlgeschlagen.",
+        "failureNotRun": "Es wurde nicht ausgeführt.",
+        "input": "Eingabe",
+        "inputTruncated": "Dies ist eine gekürzte Vorschau der Eingabe.",
+        "inputOmittedValues": "{count} Wert ist zu umfangreich für die Anzeige und wird ausgelassen. | {count} Werte sind zu umfangreich für die Anzeige und werden ausgelassen.",
+        "inputOmittedCharacters": "{count} Zeichen eines langen Textes wird ausgelassen. | {count} Zeichen eines langen Textes werden ausgelassen.",
+        "itemErrors": "Nicht erledigt",
+        "workspaceRunning": "Ihr Arbeitsbereich wird angesehen",
+        "workspaceDone": "Ihr Arbeitsbereich wurde angesehen",
+        "workspace": "Aktivität im Arbeitsbereich"
+    },
+    "serviceType": {
+        "eventCount": "Anzahl"
+    },
+    "itemPickerModal": {
+        "noResults": "Keine Ergebnisse gefunden"
+    },
+    "invitationLinksSettings": {
+        "tabTitle": "Einladungslinks",
+        "title": "{count} Einladungslinks in {workspace}",
+        "search": "Einladungslinks suchen",
+        "description": "Verwalten Sie die Einladungslinks zu diesem Arbeitsbereich und zu seinen Anwendungen, Tabellen, Ansichten und Teams.",
+        "name": "Name",
+        "to": "Ziel",
+        "inviteAs": "Einladen als",
+        "passwordProtected": "Passwort",
+        "unnamed": "Unbenannter Link",
+        "workspaceTarget": "Arbeitsbereich",
+        "emptyTitle": "Noch keine Einladungslinks",
+        "emptyDescription": "Einladungslinks, die Sie verwalten können, werden hier angezeigt. Erstellen Sie einen Link zum Arbeitsbereich über den Einladen-Button auf der Seite „Mitglieder“, zu einer Anwendung, Tabelle oder Ansicht über deren Dialog zum Teilen oder zu einem Team über dessen Mitglieder."
     },
     "agents": {
         "saved": "Änderungen gespeichert",
@@ -1470,6 +2266,14 @@
         "truncatedLabel": "[Ausgabe gekürzt]",
         "truncatedPayloadWarning": "Es werden nur die ersten {size} Zeichen angezeigt. Laden Sie die vollständige Payload herunter, um sie auf Ihrem Computer zu untersuchen.",
         "noHtmlContent": "Diese E-Mail hat keinen HTML-Inhalt."
+    },
+    "noteField": {
+        "label": "Notiz",
+        "help": "Wird allen angezeigt, die dies öffnen können, und ist in Exporten enthalten. Markdown wird unterstützt."
+    },
+    "noteIndicator": {
+        "title": "Notiz",
+        "show": "Notiz anzeigen"
     },
     "workspaceOutdatedToast": {
         "title": "Zu viele Änderungen",

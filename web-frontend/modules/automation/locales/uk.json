@@ -70,12 +70,14 @@
         "integrationMessage": "Ви можете створювати нові інтеграції, додаючи джерело даних, дію або автентифікацію користувача."
     },
     "automationHeader": {
+        "untrustedContentWarning": "Вузли з користувацьким кодом заблоковано. Перегляньте звіт про імпорт, перш ніж довіряти вмісту цього робочого процесу.",
         "startTestRun": "Запустити тестовий запуск",
         "stopTestRun": "Зупинити тестовий запуск",
         "publishBtn": "Опублікувати",
         "settingsBtn": "Налаштування",
         "historyBtn": "Історія",
         "docsBtn": "Документація",
+        "descriptionBtn": "Опис",
         "switchLabelDraft": "Чернетка",
         "switchLabelDisabled": "Вимкнено",
         "switchLabelPaused": "Призупинено",
@@ -84,11 +86,24 @@
     },
     "dataProviderType": {
         "currentIteration": "Поточна ітерація",
+        "currentNode": "Цей вузол",
         "item": "Об’єкт",
-        "previousNode": "Попередній елемент"
+        "previousNode": "Попередній елемент",
+        "requiresTesting": "Потрібне тестування"
     },
     "nodeSidePanel": {
-        "labelTitle": "Позначка"
+        "labelTitle": "Позначка",
+        "notePlaceholder": "Для чого цей крок?"
+    },
+    "nodeErrorHandlingForm": {
+        "title": "Обробка помилок",
+        "onFailureLabel": "У разі помилки",
+        "stop": "Зупинити",
+        "retry": "Повторити",
+        "conditionLabel": "Умова",
+        "conditionHelp": "Перевіряється за результатом цього вузла після кожної спроби. Якщо умова істинна, спроба вважається невдалою і вузол виконується повторно, наприклад коли HTTP-запит повертає певний код стану.",
+        "conditionPlaceholder": "get('current_node.status_code') = 429",
+        "retriesLabel": "Повторні спроби"
     },
     "historySidePanel": {
         "title": "Історія",
@@ -109,10 +124,16 @@
         "errorHideDetails": "Приховати деталі",
         "errorShowDetails": "Показати деталі",
         "runNumber": "Запуск {n}",
+        "retryNumber": "Повторна спроба {n}",
         "runCount": "{n} запусків",
         "showResult": "Показати результат",
         "statusCancelled": "Скасовано",
         "statusSkippedBadge": "Пропущено",
+        "statusRetriedBadge": "Повторено",
+        "statusWaitingBadge": "Очікування",
+        "statusRunningBadge": "Виконується",
+        "statusCancelledBadge": "Скасовано",
+        "waitingUntil": "Очікування до {time}",
         "startedBy": "Запущено користувачем {name}",
         "cancelRun": "Скасувати цей запуск робочого процесу",
         "cancelling": "Скасування цього запуску. Його буде зупинено після завершення поточного вузла.",
@@ -131,6 +152,10 @@
         "smtpEmailLabel": "Надіслати електронного листа",
         "routerLabel": "Слідувати 1 із {edgeCount} гілок",
         "iterationLabel": "Обробляти елементи по черзі",
+        "iteratorAliases": "цикл, цикл for, для кожного, повторити, ітерація, loop, for each",
+        "gotoAliases": "цикл while, повторювати доки, цикл, повторна спроба, перехід, назад, loop, retry, jump",
+        "waitNodeLabel": "Очікування",
+        "waitAliases": "затримка, сон, пауза, таймер, delay, sleep, pause, timer",
         "routerDefaultEdgeLabelFallback": "За замовчуванням",
         "routerWithOutputNodesDeleteError": "Не можна видалити, поки не будуть видалені {outputCount} вихідних вузлів.",
         "routerWithOutputNodesReplaceError": "Не можна замінити, поки не будуть видалені {outputCount} вихідних вузлів.",
@@ -179,6 +204,20 @@
         "searchPlaceholderTrigger": "Пошук події…",
         "searchPlaceholderActions": "Пошук дій…",
         "noResults": "Результатів не знайдено"
+    },
+    "nodeRecipe": {
+        "groupLabel": "Рецепти",
+        "forLoopName": "Цикл for",
+        "forLoopDescription": "Додає ітератор, який виконує свої дочірні вузли 5 разів. Змініть діапазон, щоб цикл виконувався більше або менше разів.",
+        "forLoopAliases": "цикл, для кожного, повторити, ітерація, loop, for each",
+        "forLoopIteratorLabel": "Повторити 5 разів",
+        "whileLoopName": "Цикл while",
+        "whileLoopDescription": "Додає вузол «Отримати декілька рядків» і вузол «Перейти до», який повертається назад, доки знаходяться рядки. Додайте між ними вузли, що змінюють ці рядки, інакше цикл ніколи не завершиться.",
+        "whileLoopAliases": "цикл, повторювати доки, доки, повторна спроба, loop, until, retry",
+        "whileLoopListRowsLabel": "Знайти рядки для обробки",
+        "whileLoopGotoLabel": "Повторювати, доки знаходяться рядки",
+        "nodesLeftTitle": "Рецепт додано частково",
+        "nodesLeftMessage": "Рецепт «{recipe}» не вдалося додати повністю, а вже додані ним вузли не вдалося видалити. Скасуйте дію, щоб прибрати їх, або видаліть їх із робочого процесу."
     },
     "serviceType": {
         "periodicTrigger": "Періодичний тригер",
@@ -238,6 +277,9 @@
     "workflowGeneralSettings": {
         "titleOverview": "Налаштування робочого процесу",
         "nameLabel": "Назва робочого процесу",
+        "descriptionLabel": "Опис",
+        "descriptionPlaceholder": "Для чого цей робочий процес?",
+        "descriptionHelp": "Відображається всім, хто може відкрити цей робочий процес. Підтримується Markdown.",
         "workflowDisabledRecipientsLabel": "Одержувачі сповіщень",
         "workflowDisabledRecipientsHelp": "Ці учасники робочого простору отримають сповіщення в застосунку, якщо цей робочий процес буде автоматично вимкнено.",
         "selectWorkflowDisabledRecipients": "Виберіть одержувачів",

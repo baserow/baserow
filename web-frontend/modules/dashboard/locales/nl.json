@@ -1,7 +1,13 @@
 {
+    "dashboardTableSelector": {
+        "confirmTitle": "Tabel wijzigen en filters resetten?",
+        "confirmMessage": "Als je de tabel wijzigt, worden alle filtervoorwaarden gewist voor widgets die deze bron gebruiken, inclusief voorwaarden van dashboardfilters.",
+        "confirmAction": "Wijzigen en resetten"
+    },
     "dashboard": {
         "descriptionPlaceholder": "Beschrijving",
         "addWidget": "Widget toevoegen",
+        "creatingWidget": "{name} toevoegen…",
         "widgetsLoading": "Je dashboard wordt geladen..."
     },
     "dashboardHeader": {
@@ -15,14 +21,67 @@
     "dashboardHeaderMenuItems": {
         "editMode": "Bewerkmodus"
     },
+    "shareDashboardLink": {
+        "shareDashboard": "Dashboard delen",
+        "notSharedTitle": "Je hebt dit dashboard nog niet gedeeld",
+        "notSharedText": "Met een privé-deelbare link kan iedereen de gegevens in dit dashboard bekijken.",
+        "createPrivateLink": "Een privé-link maken",
+        "sharedTitle": "Dit dashboard wordt momenteel gedeeld via een privé-link",
+        "sharedDescription": "Mensen die de link hebben, kunnen het dashboard bekijken.",
+        "copyURL": "URL kopiëren",
+        "generateNewUrl": "Nieuwe URL genereren",
+        "disableLink": "Gedeelde link uitschakelen",
+        "restrictWithPassword": "Toegang beperken met een wachtwoord",
+        "passwordProtected": "Toegang is beveiligd met een wachtwoord",
+        "changePassword": "Wachtwoord wijzigen"
+    },
+    "dashboardRotateSlugModal": {
+        "title": "De URL van {dashboardName} vernieuwen?",
+        "refreshWarning": "Na het vernieuwen wordt een nieuwe URL gegenereerd en is het dashboard niet meer bereikbaar via de oude URL. Iedereen met wie je de URL hebt gedeeld, heeft dan geen toegang meer tot het dashboard.",
+        "generateNewUrl": "Nieuwe URL genereren",
+        "success": "Nieuwe URL is gegenereerd"
+    },
+    "dashboardEnablePasswordModal": {
+        "title": "Voer een wachtwoord in",
+        "description": "De openbare link is alleen toegankelijk na het invoeren van het wachtwoord. Dit wachtwoord moet uit 8 of meer tekens bestaan en wordt versleuteld opgeslagen.",
+        "setPassword": "Wachtwoord instellen",
+        "changeTitle": "Wachtwoord wijzigen",
+        "changeDescription": "Als je het wachtwoord wijzigt, werkt het vorige niet meer. Dit wachtwoord moet uit 8 of meer tekens bestaan en wordt versleuteld opgeslagen.",
+        "changePassword": "Wachtwoord wijzigen",
+        "placeholder": "Wachtwoord"
+    },
+    "dashboardDisablePasswordModal": {
+        "title": "Wachtwoordbeveiliging voor deze openbare link uitschakelen?",
+        "description": "Bij het uitschakelen wordt het wachtwoord verwijderd en kan het niet meer worden hersteld.",
+        "disable": "Uitschakelen"
+    },
+    "publicDashboard": {
+        "noWidgets": "Dit dashboard heeft nog geen widgets.",
+        "reportAbuse": "Misbruik melden"
+    },
+    "publicDashboardAuth": {
+        "title": "Wachtwoord vereist",
+        "description": "Je hebt een wachtwoord nodig om toegang te krijgen tot deze site.",
+        "passwordLabel": "Wachtwoord",
+        "passwordPlaceholder": "Wachtwoord...",
+        "continue": "Doorgaan",
+        "incorrectPasswordTitle": "Onjuist wachtwoord",
+        "incorrectPasswordText": "Het opgegeven wachtwoord is onjuist."
+    },
     "createWidgetModal": {
-        "title": "Nieuwe widget toevoegen"
+        "title": "Nieuwe widget toevoegen",
+        "searchPlaceholder": "Zoek widgets en filters",
+        "widgets": "Widgets",
+        "filters": "Filters"
     },
     "widget": {
-        "fixConfiguration": "Configuratie oplossen"
+        "fixConfiguration": "Configuratie oplossen",
+        "filteredResults": "De resultaten van deze widget zijn gefilterd.",
+        "filteredBy": "Gefilterd op {filters}"
     },
     "summaryWidget": {
-        "name": "Samenvatting"
+        "name": "Samenvatting",
+        "description": "Eén getal dat een veld samenvat"
     },
     "emptyDashboardSidebar": {
         "title": "Geen element geselecteerd",
@@ -41,12 +100,95 @@
         "aggregationTypeLabel": "Samenvatting"
     },
     "widgetContext": {
-        "delete": "Verwijderen"
+        "delete": "Verwijderen",
+        "addFilter": "Een filter voor deze widget toevoegen"
     },
     "trashType": {
         "widget": "widget"
     },
     "lastViewedItemType": {
         "dashboard": "Dashboard"
+    },
+    "textFilterWidget": {
+        "name": "Filter",
+        "description": "Laat kijkers andere widgets verfijnen",
+        "filterType": "Filtertype",
+        "input": "Invoer",
+        "dropdown": "Dropdown",
+        "selection": "Selectie",
+        "singleValue": "Eén waarde",
+        "multipleValues": "Meerdere waarden",
+        "filterValues": "Filterwaarden",
+        "filterValuesHelp": "Kies een veld om de opties ervan te gebruiken, of gebruik een formule voor aangepaste waarden.",
+        "chooseOptionsField": "Kies een veld met opties",
+        "choiceSelector": "Keuzeselector",
+        "choiceSelectorDescription": "Filter widgets met de keuzes van een tabelveld",
+        "optionsError": "De filterwaarden konden niet worden geladen. Controleer de bron of de formule.",
+        "clear": "Selectie wissen",
+        "placeholder": "Placeholder",
+        "defaultValue": "Standaardwaarde",
+        "targets": "Widgets die het filtert",
+        "configureFilters": "Voorwaarden bewerken",
+        "emptyBehavior": "Wanneer niets is geselecteerd",
+        "apply_nothing": "Dit filter negeren",
+        "apply_alternative": "Andere voorwaarden gebruiken",
+        "permanentGroup": "Widgetinstellingen",
+        "removeLink": "Uit filter verwijderen",
+        "incompatibleConditions": "Sommige invoervoorwaarden zijn niet compatibel met de geselecteerde bron. Werk hun velden of operatoren bij voordat je dit filter gebruikt.",
+        "configureSourceFirst": "Kies eerst een gegevensbron voor deze widget.",
+        "unsupportedTarget": "Deze widget heeft geen filterbare gegevensbron.",
+        "targetsHelp": "Open een widget om de voorwaarden te wijzigen.",
+        "addWidgets": "Een widget toevoegen",
+        "noTargets": "Dit filter is nog op geen enkele widget van toepassing. Voeg bestaande widgets toe of maak er een.",
+        "noAvailableTargets": "Geen passende widgets beschikbaar.",
+        "setUpConditions": "Voorwaarden instellen",
+        "conditionCount": "1 voorwaarde | {count} voorwaarden",
+        "targetDisabled": "Uitgeschakeld",
+        "applyToWidget": "Filter toepassen op {widget}",
+        "targetOptions": "Opties voor {widget}",
+        "otherConditions": "Andere voorwaarden",
+        "editFilterConditions": "Bewerk deze voorwaarden in de instellingen van het filter {filter}.",
+        "editWidgetConditions": "Bewerk deze voorwaarden in de gegevensbroninstellingen van de widget.",
+        "fieldsError": "De velden konden niet worden geladen. Probeer het opnieuw.",
+        "howItLooks": "Hoe het eruitziet",
+        "notApplied": "Niet toegepast",
+        "notAppliedHelp": "Dit filter filtert nog geen enkele widget. Selecteer het om te kiezen wat het filtert.",
+        "applyToNewWidgets": "Ook widgets filteren die later worden toegevoegd, met de voorwaarden voor hun tabel",
+        "createWidget": "Widget maken",
+        "placeholderPlaceholder": "Bijvoorbeeld: Zoek op naam",
+        "defaultValuePlaceholder": "Leeg: widgets tonen alles",
+        "defaultValueNone": "Geen: widgets tonen alles",
+        "conditionsFor": "Voorwaarden voor “{widget}”",
+        "conditionsSubtitle": "Hoe het filter “{filter}” deze widget verfijnt.",
+        "withValueTitle": "Wanneer het filter een waarde heeft",
+        "withValueHelp": "De widget toont de rijen die aan deze voorwaarden voldoen.",
+        "whenEmptyTitle": "Wanneer het filter leeg is",
+        "whenEmptyNothingHelp": "De widget toont al zijn rijen.",
+        "whenEmptyAlternativeHelp": "De widget toont in plaats daarvan de rijen die aan deze voorwaarden voldoen.",
+        "inputDefaultPlaceholder": "Typ om te filteren…",
+        "filterValuesPlaceholder": "Bijvoorbeeld: Concept, Gepubliceerd, Gearchiveerd",
+        "editInFilter": "Bewerken in de instellingen van {filter}",
+        "conditionSummary": "{conditions}, {match}",
+        "anyCanMatch": "één moet voldoen",
+        "allMustMatch": "alle moeten voldoen",
+        "whenEmptyCount": "1 voorwaarde wanneer leeg | {count} voorwaarden wanneer leeg"
+    },
+    "dashboardDataProviderType": {
+        "widgetData": "Filterwidgets",
+        "tableContext": "Tabelopties"
+    },
+    "dashboardServiceRefinementForms": {
+        "dashboardFilters": "Dashboardfilters"
+    },
+    "configureFilterTargetModal": {
+        "title": "Een widget toevoegen aan “{filter}”",
+        "subtitle": "Kies wat de widget toont en hoe het filter “{filter}” deze verfijnt.",
+        "widget": "Widget",
+        "widgetSummary": "{title} · {table}",
+        "conditionsSummary": "{conditions} · Wanneer leeg: {empty}",
+        "conditions": "Hoe “{filter}” deze filtert",
+        "conditionsHelp": "Ze beginnen gelijk aan die van de eerste widget op dezelfde tabel waarop dit filter van toepassing is.",
+        "add": "Widget toevoegen",
+        "saveFailed": "Sommige wijzigingen konden niet worden opgeslagen. Werk de betreffende instellingen bij en probeer het opnieuw."
     }
 }

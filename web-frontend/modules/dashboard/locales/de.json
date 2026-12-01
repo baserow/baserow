@@ -1,7 +1,13 @@
 {
+    "dashboardTableSelector": {
+        "confirmTitle": "Tabelle ändern und Filter zurücksetzen?",
+        "confirmMessage": "Wenn Sie die Tabelle ändern, werden alle Filterbedingungen der Widgets gelöscht, die diese Quelle verwenden, einschließlich der Bedingungen aus Dashboard-Filtern.",
+        "confirmAction": "Ändern und zurücksetzen"
+    },
     "dashboard": {
         "descriptionPlaceholder": "Beschreibung",
         "addWidget": "Widget hinzufügen",
+        "creatingWidget": "{name} wird hinzugefügt…",
         "widgetsLoading": "Ihr Dashboard wird geladen..."
     },
     "dashboardHeader": {
@@ -15,14 +21,67 @@
     "dashboardHeaderMenuItems": {
         "editMode": "Bearbeitungsmodus"
     },
+    "shareDashboardLink": {
+        "shareDashboard": "Dashboard teilen",
+        "notSharedTitle": "Sie haben dieses Dashboard noch nicht geteilt",
+        "notSharedText": "Ein privater, gemeinsam nutzbarer Link erlaubt es jedem, die Daten in diesem Dashboard zu sehen.",
+        "createPrivateLink": "Einen privaten Link erstellen",
+        "sharedTitle": "Dieses Dashboard ist derzeit über einen privaten Link freigegeben",
+        "sharedDescription": "Personen, die den Link haben, können das Dashboard sehen.",
+        "copyURL": "URL kopieren",
+        "generateNewUrl": "Neue URL generieren",
+        "disableLink": "Freigegebenen Link deaktivieren",
+        "restrictWithPassword": "Zugriff mit einem Passwort beschränken",
+        "passwordProtected": "Zugriff ist passwortgeschützt",
+        "changePassword": "Passwort ändern"
+    },
+    "dashboardRotateSlugModal": {
+        "title": "URL von {dashboardName} aktualisieren?",
+        "refreshWarning": "Nach der Aktualisierung wird eine neue URL generiert, und es ist nicht mehr möglich, über die alte URL auf das Dashboard zuzugreifen. Alle, mit denen Sie die URL geteilt haben, können nicht mehr auf das Dashboard zugreifen.",
+        "generateNewUrl": "Neue URL generieren",
+        "success": "Neue URL erfolgreich generiert"
+    },
+    "dashboardEnablePasswordModal": {
+        "title": "Passwort eingeben",
+        "description": "Der öffentliche Link ist erst nach Eingabe des Passworts zugänglich. Das Passwort muss mindestens 8 Zeichen lang sein und wird verschlüsselt gespeichert.",
+        "setPassword": "Passwort festlegen",
+        "changeTitle": "Passwort ändern",
+        "changeDescription": "Wenn Sie das Passwort ändern, funktioniert das bisherige nicht mehr. Das Passwort muss mindestens 8 Zeichen lang sein und wird verschlüsselt gespeichert.",
+        "changePassword": "Passwort ändern",
+        "placeholder": "Passwort"
+    },
+    "dashboardDisablePasswordModal": {
+        "title": "Passwortschutz für diesen öffentlichen Link deaktivieren?",
+        "description": "Beim Deaktivieren wird das Passwort gelöscht und kann nicht wiederhergestellt werden.",
+        "disable": "Deaktivieren"
+    },
+    "publicDashboard": {
+        "noWidgets": "Dieses Dashboard enthält noch keine Widgets.",
+        "reportAbuse": "Missbrauch melden"
+    },
+    "publicDashboardAuth": {
+        "title": "Passwort erforderlich",
+        "description": "Sie benötigen ein Passwort, um auf diese Seite zuzugreifen.",
+        "passwordLabel": "Passwort",
+        "passwordPlaceholder": "Passwort...",
+        "continue": "Weiter",
+        "incorrectPasswordTitle": "Falsches Passwort",
+        "incorrectPasswordText": "Das angegebene Passwort ist falsch."
+    },
     "createWidgetModal": {
-        "title": "Neues Widget hinzufügen"
+        "title": "Neues Widget hinzufügen",
+        "searchPlaceholder": "Widgets und Filter suchen",
+        "widgets": "Widgets",
+        "filters": "Filter"
     },
     "widget": {
-        "fixConfiguration": "Konfiguration korrigieren"
+        "fixConfiguration": "Konfiguration korrigieren",
+        "filteredResults": "Die Ergebnisse dieses Widgets sind gefiltert.",
+        "filteredBy": "Gefiltert nach {filters}"
     },
     "summaryWidget": {
-        "name": "Zusammenfassung"
+        "name": "Zusammenfassung",
+        "description": "Eine einzelne Zahl, die ein Feld zusammenfasst"
     },
     "emptyDashboardSidebar": {
         "title": "Kein Element ausgewählt",
@@ -41,12 +100,95 @@
         "aggregationTypeLabel": "Zusammenfassung"
     },
     "widgetContext": {
-        "delete": "Löschen"
+        "delete": "Löschen",
+        "addFilter": "Einen Filter für dieses Widget hinzufügen"
     },
     "trashType": {
         "widget": "Widget"
     },
     "lastViewedItemType": {
         "dashboard": "Dashboard"
+    },
+    "textFilterWidget": {
+        "name": "Filter",
+        "description": "Ermöglicht Betrachtern, andere Widgets einzugrenzen",
+        "filterType": "Filtertyp",
+        "input": "Eingabefeld",
+        "dropdown": "Dropdown",
+        "selection": "Auswahl",
+        "singleValue": "Einzelner Wert",
+        "multipleValues": "Mehrere Werte",
+        "filterValues": "Filterwerte",
+        "filterValuesHelp": "Wählen Sie ein Feld, um dessen Optionen zu verwenden, oder nutzen Sie eine Formel für eigene Werte.",
+        "chooseOptionsField": "Ein Feld mit Optionen wählen",
+        "choiceSelector": "Optionsauswahl",
+        "choiceSelectorDescription": "Widgets anhand der Optionen eines Tabellenfelds filtern",
+        "optionsError": "Die Filterwerte konnten nicht geladen werden. Überprüfen Sie die Quelle oder die Formel.",
+        "clear": "Auswahl aufheben",
+        "placeholder": "Platzhalter",
+        "defaultValue": "Standardwert",
+        "targets": "Gefilterte Widgets",
+        "configureFilters": "Bedingungen bearbeiten",
+        "emptyBehavior": "Wenn nichts ausgewählt ist",
+        "apply_nothing": "Diesen Filter ignorieren",
+        "apply_alternative": "Andere Bedingungen verwenden",
+        "permanentGroup": "Widget-Einstellungen",
+        "removeLink": "Aus dem Filter entfernen",
+        "incompatibleConditions": "Einige Eingabebedingungen sind nicht mit der ausgewählten Quelle kompatibel. Aktualisieren Sie deren Felder oder Operatoren, bevor Sie diesen Filter verwenden.",
+        "configureSourceFirst": "Wählen Sie zuerst eine Datenquelle für dieses Widget.",
+        "unsupportedTarget": "Dieses Widget hat keine filterbare Datenquelle.",
+        "targetsHelp": "Öffnen Sie ein Widget, um seine Bedingungen zu ändern.",
+        "addWidgets": "Ein Widget hinzufügen",
+        "noTargets": "Dieser Filter wird noch auf kein Widget angewendet. Fügen Sie vorhandene Widgets hinzu oder erstellen Sie ein neues.",
+        "noAvailableTargets": "Keine passenden Widgets verfügbar.",
+        "setUpConditions": "Bedingungen einrichten",
+        "conditionCount": "1 Bedingung | {count} Bedingungen",
+        "targetDisabled": "Deaktiviert",
+        "applyToWidget": "Filter auf {widget} anwenden",
+        "targetOptions": "Optionen für {widget}",
+        "otherConditions": "Weitere Bedingungen",
+        "editFilterConditions": "Bearbeiten Sie diese Bedingungen in den Einstellungen des Filters {filter}.",
+        "editWidgetConditions": "Bearbeiten Sie diese Bedingungen in den Datenquellen-Einstellungen des Widgets.",
+        "fieldsError": "Die Felder konnten nicht geladen werden. Versuchen Sie es erneut.",
+        "howItLooks": "Darstellung",
+        "notApplied": "Nicht angewendet",
+        "notAppliedHelp": "Dieser Filter filtert noch kein Widget. Wählen Sie ihn aus, um festzulegen, was er filtert.",
+        "applyToNewWidgets": "Auch später hinzugefügte Widgets filtern, mit den Bedingungen für deren Tabelle",
+        "createWidget": "Widget erstellen",
+        "placeholderPlaceholder": "Zum Beispiel: Nach Name suchen",
+        "defaultValuePlaceholder": "Leer: Widgets zeigen alles an",
+        "defaultValueNone": "Keiner: Widgets zeigen alles an",
+        "conditionsFor": "Bedingungen für „{widget}“",
+        "conditionsSubtitle": "Wie der Filter „{filter}“ dieses Widget eingrenzt.",
+        "withValueTitle": "Wenn der Filter einen Wert hat",
+        "withValueHelp": "Das Widget zeigt die Zeilen an, die diese Bedingungen erfüllen.",
+        "whenEmptyTitle": "Wenn der Filter leer ist",
+        "whenEmptyNothingHelp": "Das Widget zeigt alle seine Zeilen an.",
+        "whenEmptyAlternativeHelp": "Das Widget zeigt stattdessen die Zeilen an, die diese Bedingungen erfüllen.",
+        "inputDefaultPlaceholder": "Zum Filtern tippen…",
+        "filterValuesPlaceholder": "Zum Beispiel: Entwurf, Veröffentlicht, Archiviert",
+        "editInFilter": "In den Einstellungen von {filter} bearbeiten",
+        "conditionSummary": "{conditions}, {match}",
+        "anyCanMatch": "mindestens eine muss zutreffen",
+        "allMustMatch": "alle müssen zutreffen",
+        "whenEmptyCount": "1 Bedingung, wenn leer | {count} Bedingungen, wenn leer"
+    },
+    "dashboardDataProviderType": {
+        "widgetData": "Filter-Widgets",
+        "tableContext": "Tabellenoptionen"
+    },
+    "dashboardServiceRefinementForms": {
+        "dashboardFilters": "Dashboard-Filter"
+    },
+    "configureFilterTargetModal": {
+        "title": "Ein Widget zu „{filter}“ hinzufügen",
+        "subtitle": "Legen Sie fest, was das Widget anzeigt und wie der Filter „{filter}“ es eingrenzt.",
+        "widget": "Widget",
+        "widgetSummary": "{title} · {table}",
+        "conditionsSummary": "{conditions} · Wenn leer: {empty}",
+        "conditions": "Wie „{filter}“ es filtert",
+        "conditionsHelp": "Sie beginnen wie beim ersten Widget, auf das dieser Filter in derselben Tabelle angewendet wird.",
+        "add": "Widget hinzufügen",
+        "saveFailed": "Einige Änderungen konnten nicht gespeichert werden. Aktualisieren Sie die betroffenen Einstellungen und versuchen Sie es erneut."
     }
 }
