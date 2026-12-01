@@ -1004,6 +1004,32 @@ def test_refreshed_access_token_rejected_after_logout(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_access_tokens_rejected_after_logout_with_a_rotated_refresh_token(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+    login = _login(api_client)
+
+    # Another tab refreshed, so the tab that logs out holds a rotated token.
+    refreshed = _refresh(api_client, login["refresh_token"]).json()
+    assert _list_workspaces(api_client, refreshed["access_token"]).status_code == (
+        HTTP_200_OK
+    )
+
+    response = api_client.post(
+        reverse("api:user:token_blacklist"),
+        {"refresh_token": login["refresh_token"]},
+        format="json",
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_REFRESH_TOKEN_ALREADY_BLACKLISTED"
+
+    _assert_access_token_rejected(api_client, login["access_token"])
+    _assert_access_token_rejected(api_client, refreshed["access_token"])
+
+
+@pytest.mark.django_db
 def test_logout_keeps_the_other_logins_of_the_user_working(api_client, data_fixture):
     data_fixture.create_password_provider()
     data_fixture.create_user(email="test@test.nl", password="password")
