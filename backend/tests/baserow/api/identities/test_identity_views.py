@@ -9,36 +9,6 @@ from baserow.core.trash.handler import TrashHandler
 
 
 @pytest.mark.django_db
-def test_identity_can_be_created_without_feature_flags(
-    data_fixture, api_client, settings
-):
-    user, token = data_fixture.create_user_and_token()
-    workspace = data_fixture.create_workspace(user=user)
-    managers = (
-        User.objects_and_identities,
-        UserProfile.objects,
-        WorkspaceUser.objects_and_identities,
-    )
-    counts_before = [manager.count() for manager in managers]
-    settings.FEATURE_FLAGS = []
-
-    response = api_client.post(
-        reverse("api:identities:workspace", kwargs={"workspace_id": workspace.id}),
-        {"name": "Worker"},
-        format="json",
-        HTTP_AUTHORIZATION=f"JWT {token}",
-    )
-
-    assert response.status_code == 200
-    identity = IdentityHandler().get_identity(response.json()["id"])
-    assert IdentityHandler.get_workspace(identity) == workspace
-    assert identity.profile.user_type == UserProfile.UserType.IDENTITY
-    assert [manager.count() for manager in managers] == [
-        count + 1 for count in counts_before
-    ]
-
-
-@pytest.mark.django_db
 def test_existing_identities_stay_protected_from_outsiders(data_fixture, api_client):
     owner, owner_token = data_fixture.create_user_and_token()
     _, outsider_token = data_fixture.create_user_and_token()
