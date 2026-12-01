@@ -1,4 +1,7 @@
 {
+  "databaseSnapshotPermissions": {
+    "description": "Includes the permissions set on the database, its tables and its views."
+  },
   "webhookModal": {
     "title": "{name} webhooks",
     "createWebhook": "Create webhook",
@@ -192,7 +195,7 @@
     "exclude": "All the fields are included in the response by default. You can select a subset of fields to exclude by providing the exclude query parameter.\n\n #### With `user_field_names`:\n\n `exclude` should be a comma separated list of field names to be excluded from the results. For example if you provide the following GET param: `exclude=My Field,-My Field 2` then those fields will be excluded.\n\n The name of fields containing commas must be surrounded by quotes: `\"Name ,\"`. If the field names contain quotes, then they must be escaped using the `\\` character. Eg: `Name \\\"`.\n\n #### Without `user_field_names`:\n\n `exclude` should be a comma separated list of `field_` followed by the id of the field to exclude from the results. For example: If you provide the following GET parameter `exclude=field_1,field_2` then the fields with id `1` and id `2` will be excluded.",
     "viewId": "By default non of the filters and sorts outside of the ones defined in the query parameters are applied. You can add the filters and sorts of a view by providing its `id` in the `view_id` GET parameter. For example if you provide the following GET parameter `view_id=1` then the filters and sorts defined in the view with id `1` will be applied. You can find the `view_id` in the context menu of any given view. It is the number in brackets behind the view name. \n\n #### With `filter__{'{'}field{'}'}__{'{'}filter{'}'}` \n\n Both the filter provided in the query parameter and the filters defined in the view will be applied.\n\n #### With `order_by` \n\n If `order_by` is provided then the sort defined in the view will be ignored.",
     "filtersBuilder": "Open filters parameter builder",
-    "join": "Makes it possible to request a lookup of field values from a target table through existing link row fields. The parameter name has to be the name of an existing link row field, followed by __join. The value should be a list of field names for which we want to lookup additional values. You can provide one or multiple target fields. It is not possible to lookup a value of a link row field in the target table.\n\n #### With `user_field_names`:\n\n `join` should be a comma separated list of field names to be included in results. For example: If you provide the following GET parameter `LinkRowField__join=MyField,MyField2` then the values of `MyField` and `My Field2` in the table linked by `LinkRowField` will be included in the response .\n\n#### Without `user_field_names`:\n\n `join` should be a comma separated list of `field_` followed by the id of the field to include in the results. For example: If you provide the following GET parameter `field_1__join=field_2,field_3` then the values of `field_2` and `field_3` in the table linked by `field_1` will be included in the response."
+    "join": "Makes it possible to request a lookup of field values from a target table through existing link row fields. The parameter name has to be the name of an existing link row field, followed by __join. The value should be a list of field names for which we want to lookup additional values. You can provide one or multiple target fields. It is not possible to lookup a value of a link row field in the target table. Read access to the target table is required.\n\n #### With `user_field_names`:\n\n `join` should be a comma separated list of field names to be included in results. For example: If you provide the following GET parameter `LinkRowField__join=MyField,MyField2` then the values of `MyField` and `My Field2` in the table linked by `LinkRowField` will be included in the response .\n\n#### Without `user_field_names`:\n\n `join` should be a comma separated list of `field_` followed by the id of the field to include in the results. For example: If you provide the following GET parameter `field_1__join=field_2,field_3` then the values of `field_2` and `field_3` in the table linked by `field_1` will be included in the response."
   },
   "apiDocsIntro": {
     "intro": "The {name} database provides an easy way to integrate the data with any external system. The API follows REST semantics, uses JSON to encode objects and relies on standard HTTP codes, machine and human readable errors to signal operation outcomes.",
@@ -295,6 +298,7 @@
     "notFound": "Option not found"
   },
   "fieldmultipleCollaboratorsDropdown": {
+    "identities": "Identities",
     "notFound": "Collaborator not found"
   },
   "fieldDateSubForm": {
@@ -976,32 +980,63 @@
     "existingPrimary": "\"{name}\" is currently the primary field."
   },
   "snapshotsModal": {
-    "title": "snapshots",
-    "description": "Snapshots are a full copy of your {applicationTypeName} of the moment when they were created. A duplication of that data will be created when restoring. Snapshots are automatically deleted after one year.",
-    "descriptionLimits": "You can have a maximum of {n} snapshots per workspace. | You can have a maximum of {n} snapshot per workspace. | You can have a maximum of {n} snapshots per workspace.",
-    "createLabel": "Create a new snapshot",
-    "create": "Create snapshot",
+    "heading": "Snapshots of {name}",
+    "learnMore": "How snapshots work",
+    "workspaceUsage": "Workspace snapshot allowance",
+    "usage": "{used} of {limit} reserved",
+    "usageWithoutLimit": "{used} reserved, no limit",
+    "usageDisabled": "Snapshots are turned off",
+    "overAllowance": "This workspace reserves more snapshots than its allowance. Lower some max snapshots, or upgrade, to keep taking snapshots.",
+    "takeTitle": "Take a snapshot now",
+    "disabledTitle": "Snapshots are turned off",
+    "disabled": "Snapshots are turned off for this workspace.",
+    "maxSnapshotsZeroTitle": "{name} has a max of 0 snapshots",
+    "maxSnapshotsZero": "Raise its max snapshots to take one.",
+    "allProtectedTitle": "No room for another snapshot",
+    "allProtected": "It's at its max snapshots and every one is protected. Raise its max snapshots, or unprotect or delete a snapshot below.",
+    "blockedTitle": "Snapshots are paused",
+    "blocked": "This workspace has reserved more snapshots than its allowance for too long. Lower some max snapshots, or upgrade, to take snapshots again.",
+    "askAnAdmin": "Ask an admin to change it.",
+    "maxSnapshotsZeroRaise": "Taking a snapshot raises its max snapshots to {count}.",
+    "allProtectedRaise": "It's at its max snapshots and every one is protected, so taking another raises its max to {count}. Or unprotect or delete one below so it's replaced instead.",
+    "allProtectedCantRaise": "All {count} snapshots are protected. Unprotect or delete one to make room.",
+    "cantRaiseAboveMaximum": "Its max can't go higher: an application can have at most {count} snapshots.",
+    "cantRaiseAllowance": "Its max can't go higher: the workspace's snapshot allowance is fully reserved. Lower another application's max snapshots to free some.",
+    "replaces": "It's at its max snapshots, so a new snapshot replaces “{name}”, its oldest unprotected one.",
+    "confirmReplace": "Replace “{name}”? It's deleted once the new snapshot is ready.",
+    "replaceAndCreate": "Replace and take snapshot",
+    "nameLabel": "Name",
+    "create": "Take snapshot",
+    "raiseAndCreate": "Take snapshot and raise max to {count}",
     "cancel": "Cancel",
-    "snapshotRestoredErrorTitle": "Error occurred",
-    "snapshotRestoredErrorMessage": "The snapshot couldn't be restored. please try again later.",
-    "snapshotDeletedErrorTitle": "Error occurred",
-    "snapshotDeletedErrorMessage": "The snapshot couldn't be deleted. please try again later.",
-    "limitReached": "The limit of maximum snapshots has been reached.",
-    "snapshot": "Snapshot",
-    "importingState": "Creating",
     "reset": "Create another",
-    "noSnapshots": "No snapshots for this application yet.",
-    "nameAlreadyExists": "A snapshot with this name already exists."
-  },
-  "deleteSnapshotModal": {
-    "title": "Delete snapshot",
-    "content": "Are you sure you want to permanently delete snapshot {name}?",
-    "confirm": "Delete"
+    "importingState": "Creating",
+    "nameAlreadyExists": "A snapshot with this name already exists.",
+    "listTitle": "Snapshots",
+    "filterAll": "All",
+    "filterAutomatic": "Automatic",
+    "filterManual": "Manual",
+    "noSnapshots": "No snapshots of {name} yet",
+    "noSnapshotsDescription": "Take one now so there's always a copy to go back to.",
+    "noFilteredSnapshots": "No snapshots match this filter.",
+    "expiry": "Snapshots are deleted automatically {days} days after they were taken."
   },
   "snapshotListItem": {
-    "restore": "restore",
-    "delete": "delete",
-    "created": "created"
+    "automatic": "Automatic",
+    "protected": "Protected",
+    "protectedTooltip": "Protected: never deleted to make room for a new snapshot.",
+    "protect": "Protect",
+    "unprotect": "Unprotect",
+    "restore": "Restore",
+    "delete": "Delete snapshot",
+    "moreActions": "More actions for {name}",
+    "keptUntil": "Kept until {date}",
+    "restoring": "Restoring · {percentage}%",
+    "restored": "Restored as a new {applicationTypeName}. You'll find it in the sidebar.",
+    "dismiss": "Dismiss",
+    "confirmDelete": "Delete “{name}”?",
+    "confirmDeleteDescription": "The snapshot is removed for good. The {applicationTypeName} itself isn't affected.",
+    "deleteConfirm": "Delete"
   },
   "formViewModeType": {
     "form": "Form",
@@ -1053,7 +1088,9 @@
     "errorEmptyFileNameMessage": "You can't set an empty name for a file."
   },
   "fieldCollaboratorSubForm": {
-    "notifyUserWhenAdded": "Notify user when added"
+    "notifyUserWhenAdded": "Notify user when added",
+    "includeIdentities": "Allow assigning identities",
+    "removesIdentities": "Saving removes the identities already assigned in this field."
   },
   "collaboratorAddedToRowNotification": {
     "title": "{sender} assigned you to {fieldName} in row {rowId} in {tableName}",
@@ -1067,6 +1104,7 @@
     "name": "History",
     "empty": "No changes yet. You'll be able to track any changes to this row here.",
     "you": "You",
+    "anonymousUser": "Anonymous user",
     "created": "created this row",
     "updated": "updated this row",
     "submitted": "submitted this row",
@@ -1338,7 +1376,9 @@
     "slackChannel": "Channel",
     "slackTs": "Message timestamp",
     "smtpIntegrationIncomplete": "This SMTP integration has no server. Fill in its host before the button can send.",
+    "smtpWorkspaceIntegrationIncomplete": "This workspace SMTP integration has no server. A workspace admin can fill in its host in the workspace settings, under Integrations.",
     "slackTokenMissing": "This bot has no token. Add a new bot with its token, or paste one into this bot, before the button can post.",
+    "slackWorkspaceTokenMissing": "This workspace bot has no token. Add a new bot with its token, or have a workspace admin paste one into this bot in the workspace settings, under Integrations.",
     "slackData": "Data",
     "startWorkflowMissing": "This action's workflow can't be found. It may have been deleted, or you may not have access to it. Pick another workflow, or ask someone who can see this one.",
     "startWorkflowUnpublished": "This workflow hasn't been published yet. Publish it before the button can start it.",

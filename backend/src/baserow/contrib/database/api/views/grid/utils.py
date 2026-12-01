@@ -16,7 +16,7 @@ response, and key-building helpers used by both.
 
 import json
 from collections import defaultdict
-from typing import Any, Dict, Iterable, List, Optional, Tuple, Type
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Type
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -37,6 +37,7 @@ from baserow.contrib.database.views.constants import GROUP_BY_DATA_DEFAULT_LIMIT
 from baserow.contrib.database.views.exceptions import ViewGroupByFieldNotSupported
 from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.models import ViewGroupBy
+from baserow.contrib.database.views.utils import get_user_visible_aggregations
 
 GROUP_BY_DATA_DESCENDANT_MAX_GROUPS = 2000
 # Only a coarse backstop: a deep tree legitimately produces one parent page per internal
@@ -655,7 +656,9 @@ def get_group_by_data_pages(
     return pages, truncated
 
 
-def get_grid_view_group_by_aggregations(view, view_type) -> List[Tuple[Field, str]]:
+def get_grid_view_group_by_aggregations(
+    view, view_type, *, hidden_field_ids: Optional[Set[int]]
+) -> List[Tuple[Field, str]]:
     """
     Resolves the per-group aggregations to compute for a grid view's group-by data.
 
@@ -665,20 +668,16 @@ def get_grid_view_group_by_aggregations(view, view_type) -> List[Tuple[Field, st
 
     :param view: The grid view to resolve the configured aggregations for.
     :param view_type: The resolved view type of ``view``.
+    :param hidden_field_ids: Fields hidden from the user, which are left out even
+        when the view shows them.
     :return: The configured ``(field, aggregation_raw_type)`` pairs, or an empty
         list when the view type does not support field aggregations.
     """
 
     if not getattr(view_type, "can_aggregate_field", False):
         return []
-    visible_field_ids = {
-        option.field_id for option in view_type.get_visible_field_options_in_order(view)
-    }
-    return [
-        (field.specific, raw_type)
-        for field, raw_type in view_type.get_aggregations(view)
-        if field.id in visible_field_ids
-    ]
+    _, aggregations = get_user_visible_aggregations(view, view_type, hidden_field_ids)
+    return [(field.specific, raw_type) for field, raw_type in aggregations]
 
 
 def build_group_by_data_response(

@@ -30,6 +30,7 @@ import {
 import moment from '@baserow/modules/core/moment'
 import guessFormat from 'moment-guess'
 import { Registerable } from '@baserow/modules/core/registry'
+import { getFieldCollaborators } from '@baserow/modules/core/utils/collaborator'
 import { mix } from '@baserow/modules/core/mixins'
 import {
   plainTextToMarkdown,
@@ -361,10 +362,11 @@ export class FieldType extends Registerable {
    * Indicates whether this field type is compatible with the default values
    * feature. By default all writable field types are compatible. Override and
    * return `false` for field types whose row-edit component or write behaviour
-   * is incompatible with default value setting (e.g. the AI field).
+   * is incompatible with default value setting (e.g. the AI field). Write-only
+   * field types are never compatible.
    */
   canBeDefaultValue() {
-    return true
+    return !this.isWriteOnlyField()
   }
 
   /**
@@ -426,6 +428,19 @@ export class FieldType extends Registerable {
    */
   getDefaultValueFieldName() {
     return null
+  }
+
+  /**
+   * Group labels differ from required-input validation: false and zero identify
+   * real groups, while only missing values and empty selections have no label.
+   */
+  isEmptyForGrouping(field, value) {
+    return (
+      value === null ||
+      value === undefined ||
+      value === '' ||
+      (Array.isArray(value) && value.length === 0)
+    )
   }
 
   /**
@@ -928,9 +943,8 @@ export class FieldType extends Registerable {
 
   /**
    * Is called for each field in the row when a row has moved to another position.
-   * Optionally, a different value can be returned here for that field. This is for
-   * example used by the last modified field type to update the last modified value
-   * in real time when a row has moved.
+   * Optionally, a different value can be returned here for fields whose values
+   * depend on the row order.
    */
   onRowMove(row, order, oldOrder, currentField, currentFieldValue) {
     return currentFieldValue
@@ -2547,6 +2561,24 @@ class BaseDateFieldType extends FieldType {
     return RowHistoryFieldDate
   }
 
+  getGroupValueFromRowValue(field, value) {
+    // Date formulas delegate here, but their backend groups keep full timestamps.
+    if (value == null || !field.date_include_time || field.type !== this.type) {
+      return value
+    }
+    return moment.utc(value).startOf('minute').format()
+  }
+
+  getGroupBySort(name, order, field, sortType) {
+    const sort = super.getGroupBySort(name, order, field, sortType)
+    // Equal minute groups fall through to the next group-by or view sort.
+    return (a, b) =>
+      sort(
+        { [name]: this.getGroupValueFromRowValue(field, a[name]) },
+        { [name]: this.getGroupValueFromRowValue(field, b[name]) }
+      )
+  }
+
   getSort(name, order) {
     return (a, b) => {
       if (moment.isMoment(a[name]) && moment.isMoment(b[name])) {
@@ -2910,8 +2942,8 @@ export class CreatedOnLastModifiedBaseFieldType extends BaseDateFieldType {
    * The "new row" value for the new row in the case of LastModified or CreatedOn Fields
    * is simply the current time.
    */
-  getNewRowValue() {
-    return moment().local().format()
+  getNewRowValue(field) {
+    return this.formatValue(field, moment())
   }
 
   shouldFetchDataWhenAdded() {
@@ -2964,16 +2996,8 @@ export class LastModifiedFieldType extends CreatedOnLastModifiedBaseFieldType {
     )
   }
 
-  _onRowChangeOrMove() {
-    return moment().utc().format()
-  }
-
   onRowChange(row, currentField, currentFieldValue) {
-    return this._onRowChangeOrMove()
-  }
-
-  onRowMove(row, order, oldOrder, currentField, currentFieldValue) {
-    return this._onRowChangeOrMove()
+    return this.formatValue(currentField, moment())
   }
 }
 
@@ -3059,14 +3083,14 @@ export class LastModifiedByFieldType extends FieldType {
       if (workspaceAvailable) {
         if (a[name] !== null) {
           const workspaceUserA = this.app.$store.getters[
-            'workspace/getUserById'
+            'workspace/getCollaboratorById'
           ](a[name].id)
           userNameA = workspaceUserA ? workspaceUserA.name : userNameA
         }
 
         if (b[name] !== null) {
           const workspaceUserB = this.app.$store.getters[
-            'workspace/getUserById'
+            'workspace/getCollaboratorById'
           ](b[name].id)
           userNameB = workspaceUserB ? workspaceUserB.name : userNameB
         }
@@ -3104,9 +3128,9 @@ export class LastModifiedByFieldType extends FieldType {
 
     const workspaces = this.app.$store.getters['workspace/getAll']
     if (workspaces.length > 0) {
-      const workspaceUser = this.app.$store.getters['workspace/getUserById'](
-        value.id
-      )
+      const workspaceUser = this.app.$store.getters[
+        'workspace/getCollaboratorById'
+      ](value.id)
       return workspaceUser ? workspaceUser.name : name
     }
 
@@ -3201,14 +3225,14 @@ export class CreatedByFieldType extends FieldType {
       if (workspaceAvailable) {
         if (a[name] !== null) {
           const workspaceUserA = this.app.$store.getters[
-            'workspace/getUserById'
+            'workspace/getCollaboratorById'
           ](a[name].id)
           userNameA = workspaceUserA ? workspaceUserA.name : userNameA
         }
 
         if (b[name] !== null) {
           const workspaceUserB = this.app.$store.getters[
-            'workspace/getUserById'
+            'workspace/getCollaboratorById'
           ](b[name].id)
           userNameB = workspaceUserB ? workspaceUserB.name : userNameB
         }
@@ -3246,9 +3270,9 @@ export class CreatedByFieldType extends FieldType {
 
     const workspaces = this.app.$store.getters['workspace/getAll']
     if (workspaces.length > 0) {
-      const workspaceUser = this.app.$store.getters['workspace/getUserById'](
-        value.id
-      )
+      const workspaceUser = this.app.$store.getters[
+        'workspace/getCollaboratorById'
+      ](value.id)
       return workspaceUser ? workspaceUser.name : name
     }
 
@@ -4960,7 +4984,7 @@ export class MultipleCollaboratorsFieldType extends FieldType {
   }
 
   static getIconClass() {
-    return 'iconoir-community'
+    return 'baserow-icon-team'
   }
 
   parseFromLinkedRowItemValue(field, value) {
@@ -5050,7 +5074,10 @@ export class MultipleCollaboratorsFieldType extends FieldType {
         stringA = valuesA
           .map(
             (obj) =>
-              this.app.$store.getters['workspace/getUserById'](obj.id).name
+              this.app.$store.getters['workspace/getCollaboratorById'](obj.id)
+                ?.name ??
+              obj.name ??
+              ''
           )
           .join('')
       } else if (valuesA.length > 0) {
@@ -5061,7 +5088,10 @@ export class MultipleCollaboratorsFieldType extends FieldType {
         stringB = valuesB
           .map(
             (obj) =>
-              this.app.$store.getters['workspace/getUserById'](obj.id).name
+              this.app.$store.getters['workspace/getCollaboratorById'](obj.id)
+                ?.name ??
+              obj.name ??
+              ''
           )
           .join('')
       } else if (valuesB.length > 0) {
@@ -5076,7 +5106,9 @@ export class MultipleCollaboratorsFieldType extends FieldType {
     const resolveName = (obj) => {
       const workspaces = this.app.$store.getters['workspace/getAll']
       if (workspaces.length > 0) {
-        const user = this.app.$store.getters['workspace/getUserById'](obj.id)
+        const user = this.app.$store.getters['workspace/getCollaboratorById'](
+          obj.id
+        )
         return user?.name ?? obj.name ?? ''
       }
       return obj.name ?? ''
@@ -5123,10 +5155,10 @@ export class MultipleCollaboratorsFieldType extends FieldType {
 
     if (workspaces.length > 0) {
       return value.map((value) => {
-        const workspaceUser = this.app.$store.getters['workspace/getUserById'](
-          value.id
-        )
-        return workspaceUser.name
+        const workspaceUser = this.app.$store.getters[
+          'workspace/getCollaboratorById'
+        ](value.id)
+        return workspaceUser?.name ?? value.name ?? ''
       })
     } else {
       // public views
@@ -5162,28 +5194,33 @@ export class MultipleCollaboratorsFieldType extends FieldType {
       try {
         const data = this.app.$papa.stringToArray(clipboardData)
         const uniqueValuesOnly = Array.from(new Set(data))
+        const collaborators = getFieldCollaborators(
+          this.app.$store,
+          field,
+          this.app.$store.getters['workspace/getSelected'].id
+        )
 
         return uniqueValuesOnly
           .map((emailOrName) => {
+            emailOrName = emailOrName.trim()
             // verify if it respects the format `$name ($email)`
             const matches = emailOrName.match(/(.*)\s*<(.*)>/)
-            let email = emailOrName
-            if (matches) {
-              email = matches[2]
-            }
-            const workspaceUser =
-              this.app.$store.getters['workspace/getUserByEmail'](email)
-            if (workspaceUser !== undefined) {
-              return workspaceUser
-            }
-            return this.app.$store.getters['workspace/getUserByName'](
-              emailOrName
+            const email = matches ? matches[2] : emailOrName
+            // Exports write an identity as `$name <identity>`: it has no email.
+            const identityName =
+              matches && email === 'identity' ? matches[1].trim() : undefined
+            return collaborators.find(
+              (collaborator) =>
+                collaborator.email === email ||
+                collaborator.name === emailOrName ||
+                (collaborator.user_type === 'identity' &&
+                  collaborator.name === identityName)
             )
           })
-          .filter((obj) => obj !== null)
+          .filter((obj) => obj != null)
           .map((obj) => {
             return {
-              id: obj.user_id,
+              id: obj.id,
               name: obj.name,
             }
           })

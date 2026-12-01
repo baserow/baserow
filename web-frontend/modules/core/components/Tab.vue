@@ -13,6 +13,8 @@ export default {
     },
   },
   props: {
+    badge: { type: String, default: null },
+    badgeColor: { type: String, default: 'cyan' },
     title: {
       type: String,
       default: 'Tab',
@@ -45,6 +47,12 @@ export default {
       type: String,
       required: false,
       default: null,
+    },
+    developmentStage: {
+      type: String,
+      required: false,
+      default: null,
+      validator: (value) => value === null || ['alpha', 'beta'].includes(value),
     },
     highlight: {
       type: [String, null],

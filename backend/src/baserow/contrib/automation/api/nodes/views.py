@@ -41,6 +41,7 @@ from baserow.contrib.automation.api.nodes.serializers import (
     MoveAutomationNodeSerializer,
     ReplaceAutomationNodeSerializer,
     UpdateAutomationNodeSerializer,
+    node_serializer_context,
 )
 from baserow.contrib.automation.api.workflows.errors import (
     ERROR_AUTOMATION_WORKFLOW_DOES_NOT_EXIST,
@@ -58,7 +59,6 @@ from baserow.contrib.automation.nodes.exceptions import (
     AutomationNodeDoesNotExist,
     AutomationNodeError,
     AutomationNodeFirstNodeMustBeTrigger,
-    AutomationNodeMisconfiguredService,
     AutomationNodeNotDeletable,
     AutomationNodeNotInWorkflow,
     AutomationNodeNotMovable,
@@ -79,7 +79,10 @@ from baserow.contrib.automation.workflows.signals import (
     automation_workflow_loaded,
 )
 from baserow.core.graph.exceptions import GraphPointReferencePointInvalid
-from baserow.core.services.exceptions import ServiceTypeDoesNotExist
+from baserow.core.services.exceptions import (
+    ServiceMisconfigured,
+    ServiceTypeDoesNotExist,
+)
 
 AUTOMATION_NODES_TAG = "Automation nodes"
 
@@ -146,7 +149,9 @@ class AutomationNodesView(APIView):
         )
 
         serializer = automation_node_type_registry.get_serializer(
-            node, AutomationNodeSerializer
+            node,
+            AutomationNodeSerializer,
+            context=node_serializer_context(request.user, [node]),
         )
         return Response(serializer.data)
 
@@ -184,11 +189,13 @@ class AutomationNodesView(APIView):
     def get(self, request, workflow_id: int):
         workflow = AutomationWorkflowHandler().get_workflow(workflow_id)
 
-        nodes = AutomationNodeService().get_nodes(request.user, workflow)
+        nodes = list(AutomationNodeService().get_nodes(request.user, workflow))
 
+        # One context for every node, so each table is checked once.
+        context = node_serializer_context(request.user, nodes, all_of_workflow=True)
         data = [
             automation_node_type_registry.get_serializer(
-                node, AutomationNodeSerializer
+                node, AutomationNodeSerializer, context=context
             ).data
             for node in nodes
         ]
@@ -240,7 +247,7 @@ class AutomationNodeView(APIView):
     @map_exceptions(
         {
             AutomationNodeDoesNotExist: ERROR_AUTOMATION_NODE_DOES_NOT_EXIST,
-            AutomationNodeMisconfiguredService: ERROR_AUTOMATION_NODE_MISCONFIGURED_SERVICE,
+            ServiceMisconfigured: ERROR_AUTOMATION_NODE_MISCONFIGURED_SERVICE,
             ServiceTypeDoesNotExist: ERROR_SERVICE_INVALID_TYPE,
         }
     )
@@ -264,7 +271,9 @@ class AutomationNodeView(APIView):
         node = UpdateAutomationNodeActionType.do(request.user, node_id, data)
 
         serializer = automation_node_type_registry.get_serializer(
-            node, AutomationNodeSerializer
+            node,
+            AutomationNodeSerializer,
+            context=node_serializer_context(request.user, [node]),
         )
 
         return Response(serializer.data)
@@ -351,7 +360,9 @@ class DuplicateAutomationNodeView(APIView):
         duplicated_node = DuplicateAutomationNodeActionType.do(request.user, node_id)
         return Response(
             automation_node_type_registry.get_serializer(
-                duplicated_node, AutomationNodeSerializer
+                duplicated_node,
+                AutomationNodeSerializer,
+                context=node_serializer_context(request.user, [duplicated_node]),
             ).data
         )
 
@@ -398,7 +409,9 @@ class ReplaceAutomationNodeView(APIView):
 
         return Response(
             automation_node_type_registry.get_serializer(
-                replaced_node, AutomationNodeSerializer
+                replaced_node,
+                AutomationNodeSerializer,
+                context=node_serializer_context(request.user, [replaced_node]),
             ).data
         )
 

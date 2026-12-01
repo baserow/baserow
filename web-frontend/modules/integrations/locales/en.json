@@ -10,9 +10,17 @@
     "ai": "AI"
   },
   "localBaserowIntegrationType": {
-    "localBaserowSummary": "Local Baserow - {name}, {username}",
-    "localBaserowNoUser": "Local Baserow - Not configured",
-    "localBaserowWarning": "Authorizing your account gives everyone who has edit permissions to the application full access to the data you have access to. It's possible to create a second user, give the right permissions and use that one."
+    "localBaserowNoUser": "Not configured",
+    "localBaserowWorkspaceHint": "Runs as {name} in all applications in this workspace",
+    "localBaserowWorkspaceSubjectHint": "Runs as {name} ({type}) in all applications in this workspace",
+    "localBaserowPromotionHint": "It will run as you in all applications in this workspace.",
+    "localBaserowPromotionReauthorizeHint": "It will run as you instead of {name} in all applications in this workspace. Undoing this won't make it run as {name} again.",
+    "localBaserowPromotionSubjectHint": "It will keep running as {name} ({type}) in all applications in this workspace.",
+    "localBaserowPromotionUnauthorizedHint": "Nobody has authorized it yet, so it will run as you in all applications in this workspace.",
+    "localBaserowPromotionAccessHint": "Builders of any application in this workspace can then read and change rows as you, in the tables they can open.",
+    "localBaserowPromotionSubjectAccessHint": "Builders of any application in this workspace can then read and change rows as {name}, in the tables they can open.",
+    "errorTrashedIdentity": "The authorized identity has been trashed",
+    "errorNoUser": "No user or identity has authorized this integration."
   },
   "aiIntegrationType": {
     "inheritingWorkspace": "Inheriting workspace AI settings",
@@ -23,8 +31,9 @@
     "aiAgentDescription": "Run AI Agent actions in Automation and Application Builder workflows."
   },
   "slackBotIntegrationType": {
-    "slackBotSummary": "Slack Bot",
-    "slackBotNoToken": "Slack Bot - Not configured",
+    "slackBotSummary": "Bot token set",
+    "slackBotNoToken": "Not configured",
+    "errorNoToken": "No bot token has been set.",
     "slackBotWarning": "Anyone who can build in this application can send messages through this bot, and can replace its token. Use a bot whose access you are happy to share."
   },
   "serviceType": {
@@ -52,6 +61,10 @@
     "localBaserowRowsDeletedDescription": "Triggered when rows are deleted in a Baserow table.",
     "localBaserowFieldsUpdated": "Specific field values are updated",
     "localBaserowFieldsUpdatedDescription": "Triggered when rows are updated in specific fields of a Baserow table.",
+    "localBaserowRowsCreatedInTable": "Rows are created in {tableName}",
+    "localBaserowRowsUpdatedInTable": "Rows are updated in {tableName}",
+    "localBaserowRowsDeletedInTable": "Rows are deleted in {tableName}",
+    "eventTable": "Table",
     "coreHTTPTrigger": "Receive an HTTP Request",
     "coreHTTPTriggerDescription": "Triggered when an HTTP request is received.",
     "inboundEmailTrigger": "Email Trigger",
@@ -60,6 +73,8 @@
     "coreManualTriggerDescription": "Starts only when another workflow action starts this workflow.",
     "coreHTTPRequest": "Send an HTTP request",
     "coreHTTPRequestDescription": "Sends an HTTP request to a specified endpoint.",
+    "coreHTTPDataSource": "HTTP request",
+    "coreHTTPDataSourceDescription": "Reads the JSON answer of a GET request to an endpoint.",
     "coreSMTPEmail": "Send Email",
     "coreRouter": "Router",
     "coreRouterEdgesRequired": "At least one edge is required",
@@ -67,11 +82,14 @@
     "coreRouterEdgeConditionRequired": "A branch condition is required.",
     "coreRouterDescription": "Routes the workflow to the next branch based on a condition.",
     "coreGoto": "Go to",
-    "coreGotoDescription": "Jumps to another point in the workflow when a condition is true.",
+    "coreGotoDescription": "Jumps back to an earlier node while a condition is true, to repeat or retry steps.",
     "coreGotoDestinationRequired": "A destination is required.",
+    "coreWait": "Wait",
+    "coreWaitDescription": "Pauses the workflow for a number of seconds before the next node runs.",
+    "coreWaitSecondsRequired": "The number of seconds to wait is required.",
     "coreSMTPEmailDescription": "Sends an email using SMTP configuration.",
     "coreIteration": "Iterator",
-    "coreIterationDescription": "Iterate on items.",
+    "coreIterationDescription": "Loops over each item of a list and runs its child nodes once per item.",
     "coreCSVFileReader": "Read a CSV file",
     "coreCSVFileReaderDescription": "Reads rows from a CSV file.",
     "coreStartWorkflow": "Start workflow",
@@ -84,8 +102,10 @@
     "misconfigured": "Misconfigured",
     "trashedField": "Trashed field",
     "errorUrlMissing": "Missing Url property",
+    "errorHTTPDataSourceNotTested": "Test the request to see its fields",
     "errorNoTableSelected": "No table selected",
     "errorMisconfiguredIntegration": "The integration is missing or has been trashed",
+    "errorViewUnusable": "The selected view can't be used, choose another one",
     "errorFilterInError": "At least one filter is misconfigured",
     "errorSortingInError": "At least one sort is misconfigured",
     "errorNoFieldSelected": "No fields selected",
@@ -93,8 +113,13 @@
     "errorNoRowIdSelected": "No row ID selected",
     "errorNoAggregationTypeSelected": "No aggregation type selected",
     "corePeriodic": "Periodic trigger",
-    "corePeriodicDescription": "Triggers the workflow on a periodic basis at specified intervals",
+    "corePeriodicDescription": "Runs on a periodic basis at specified intervals.",
     "corePeriodicErrorIntervalMissing": "An interval is required.",
+    "corePeriodicNameMinute": "Every minute | Every {count} minutes",
+    "corePeriodicNameHour": "Every hour at minute {minute}",
+    "corePeriodicNameDay": "Every day at {time}",
+    "corePeriodicNameWeek": "Every {day} at {time}",
+    "corePeriodicNameMonth": "On day {day} of every month at {time}",
     "errorIterationSourceMissing": "Missing source property",
     "errorCSVFileMissing": "Missing CSV file property",
     "errorCSVContentMissing": "Missing CSV data property",
@@ -118,8 +143,13 @@
     "localBaserow": "Baserow table authentication"
   },
   "localBaserowForm": {
-    "user": "User",
-    "userMessage": "By creating this connection, you're authorizing the application to use your account to make changes in your local Baserow workspace."
+    "subject": "Authenticate as",
+    "currentUser": "My user account",
+    "currentUserDescription": "Warning: using your account gives everyone who has edit permissions to the application full access to the data you have access to.",
+    "identityRole": "Workspace role: {role}",
+    "noIdentities": "You do not have any identities yet",
+    "addIdentity": "Add identity",
+    "subjectMessage": "Actions use the permissions of the selected user or identity. Identity actions are identified as such in the audit log."
   },
   "aiForm": {
     "description": "Configure AI provider settings for this integration. By default, workspace AI settings are inherited.",
@@ -127,7 +157,8 @@
     "workspaceSettingsDescription": "This integration inherits AI provider settings from your workspace by default. A provider override is self-contained: include its own credentials or host, because connection fields are never combined with inherited credentials.",
     "overrideWorkspaceSettings": "Override workspace settings for this provider",
     "inherited": "Inherited",
-    "overridden": "Overridden"
+    "overridden": "Overridden",
+    "apiKeyKeepPlaceholder": "Leave blank to keep the saved API key"
   },
   "aiAgentServiceForm": {
     "integrationLabel": "Integration",
@@ -163,7 +194,7 @@
     "noTableChosenForSorting": "Choose a table to begin using data source sorts.",
     "advancedConfig": "Advanced",
     "defaultResultCount": "Default result count",
-    "defaultResultCountHelp": "The default number of records this data source will fetch on your page. Setting the value to 0, and using it on a collection element, will improve performance on page load by only fetching the records when the element is paginated.",
+    "defaultResultCountHelp": "How many rows are fetched by default.",
     "defaultResultCountPlaceholder": "Default value..."
   },
   "serviceRefinementForms": {
@@ -175,7 +206,18 @@
     "noTableChosenForFiltering": "Choose a table to begin using data source filters.",
     "noTableChosenForGrouping": "Choose a table to begin using data source groups.",
     "noTableChosenForSorting": "Choose a table to begin using data source sorts.",
-    "refinements": "Refinements"
+    "refinements": "Refine rows",
+    "filterPopoverTitle": "Filter rows",
+    "filterPopoverDescription": "Only rows that match are used.",
+    "noFiltersTitle": "No filters yet",
+    "noFiltersDescription": "Every row in the table is used.",
+    "groupPopoverTitle": "Group rows",
+    "sortPopoverTitle": "Sort rows",
+    "sortPopoverDescription": "Choose the order rows come back in.",
+    "noSortsTitle": "No sorting yet",
+    "noSortsDescription": "Rows come back in the table's default order.",
+    "searchPopoverTitle": "Search rows",
+    "searchPopoverDescription": "Only rows containing this text in any field are used."
   },
   "localBaserowAggregateRowsForm": {
     "aggregationFieldLabel": "Field",
@@ -237,6 +279,32 @@
     "nameFieldInvalid": "The name must contain only alphanumeric characters, dashes, or underscores, and must not start with a dash or an underscore.",
     "timeout": "Timeout"
   },
+  "coreHTTPDataSourceServiceForm": {
+    "test": "Test",
+    "response": "Response",
+    "settings": "Settings",
+    "oneRecord": "One record",
+    "oneRecordDescription": "For headings, text and other single elements.",
+    "listOfRecords": "A list of records",
+    "listOfRecordsDescription": "For tables, repeats and other collection elements.",
+    "aList": "A list",
+    "queryParamsHelp": "Query parameters are added to the URL as ?name=value.",
+    "headersHelp": "Header values are left out when the application is exported.",
+    "timeoutHelper": "Up to {max} seconds.",
+    "listPath": "Path to the list",
+    "listPathPlaceholder": "data.items",
+    "listPathHelper": "Where the list is in the response, with dots between keys. Leave it empty when the response itself is the list.",
+    "responseHelp": "Choose the records in the response of the last test: the whole response is one record, a list in it is a list of records.",
+    "testToChoose": "Test the request to choose the records in its response, or set them here without testing.",
+    "listNotInResponse": "The list of records isn't in the response of the last test anymore. Choose where the records are in it below."
+  },
+  "httpResponsePicker": {
+    "response": "Response",
+    "oneRecord": "One record",
+    "aList": "A list",
+    "expand": "Expand",
+    "collapse": "Collapse"
+  },
   "coreCSVFileReaderServiceForm": {
     "inputType": "Source",
     "inputTypeFile": "File",
@@ -269,23 +337,26 @@
     "destinationDescription": "The node to jump to when the condition is true.",
     "destinationPlaceholder": "Choose a destination node..."
   },
+  "coreWaitServiceForm": {
+    "secondsLabel": "Seconds",
+    "secondsDescription": "The workflow pauses for this many whole seconds before the next node runs. Maximum {max} seconds.",
+    "secondsPlaceholder": "Number of seconds, e.g. 60"
+  },
   "slackBotForm": {
     "tokenLabel": "Bot User Token",
     "tokenPlaceholder": "xoxb-1234-...",
     "tokenMustStartWith": "Token must start with \"xoxb-\"",
-    "supportHeading": "Need help?",
-    "supportDescription": "If you need any assistance with pairing with your Slack app, please refer to the steps below.",
-    "supportSetupHeading": "1. Setting up the app",
-    "supportSetupDescription": "Depending on your Slack workspace settings, you may be able to create a new Slack app. Otherwise, an admin will need to do this for you. If you are re-using an existing app which can write messages, skip to the section called 'Pairing with your Slack app'.",
-    "supportSetupStep1": "Navigate to your workspace's {link}.",
-    "supportSetupStep1Link": "apps page",
-    "supportSetupStep2": "Create a new app, choose 'From scratch' and enter a name. Select the workspace your app should operate in, and click 'Create'.",
-    "supportSetupStep3": "In the left sidebar, navigate to 'OAuth > Permissions', scroll down to Scopes and under 'Bot Token Scopes', select 'Add an OAuth Scope'.",
-    "supportSetupStep4": "To allow your app to post messages, add the {scope} scope.",
-    "supportPairingHeading": "2. Pairing with your Slack app",
-    "supportPairingStep1": "If your app is new: navigate to 'Settings' > 'Install App'. Click the green button to install the app to your workspace.",
-    "supportPairingStep2": "Copy your 'Bot User OAuth Token' and store it in the 'Bot User Token' field in this form.",
-    "supportPairingStep3": "Finally, if your app is new: in Slack, invite your app to your chosen channel with {command}",
+    "heading": "Connect Slack",
+    "intro": "Already have a Slack app that can write messages? Skip to step 3.",
+    "createApp": "Create Slack app",
+    "stepCreateTitle": "Create the Slack app",
+    "stepCreateDescription": "Pick your workspace, review, then click 'Create'. Permissions are set for you.",
+    "stepCreateAdmin": "Can't create apps in your workspace? Ask a Slack admin to do this step.",
+    "stepInstallTitle": "Install it to your workspace",
+    "stepInstallDescription": "In the app's sidebar, open 'Install App'.",
+    "stepTokenTitle": "Paste the Bot User OAuth Token",
+    "stepTokenDescription": "Slack shows it on the 'Install App' page once the app is installed.",
+    "privateChannels": "Posting to a private channel? Invite the bot there first: {command}",
     "tokenKeepPlaceholder": "Leave blank to keep the saved token",
     "tokenConfigured": "A token is saved. Leave blank to keep it."
   },
@@ -302,12 +373,12 @@
     "viewFieldLabel": "View",
     "tableFieldLabel": "Table",
     "chooseNoView": "Not selected",
-    "databaseFieldLabel": "Database",
     "oneWayDataSyncedTableDescription": "One-way synced",
     "twoWayDataSyncedTableDescription": "Two-way synced"
   },
   "smtpIntegrationType": {
-    "smtpSummary": "SMTP - {host}:{port}"
+    "smtpSummary": "{host}:{port}",
+    "errorNoHost": "No SMTP host has been set."
   },
   "smtpForm": {
     "host": "SMTP Host",
@@ -368,7 +439,7 @@
   },
   "periodicForm": {
     "intervalLabel": "Interval",
-    "intervalHelper": "Choose how frequently you want this workflow to run",
+    "intervalHelper": "Choose how often this trigger runs",
     "everyMinute": "Every {minute} minutes",
     "everyMinuteDefault": "Every specified minutes",
     "everyHour": "Every hour",
@@ -386,11 +457,11 @@
     "minutePlaceholder": "0-59",
     "minuteFrequencyPlaceholder": "15",
     "dayOfMonthPlaceholder": "1-31",
-    "minuteHelper": "This workflow will run every specified minutes",
-    "hourHelper": "This workflow will run every hour at the specified minute",
-    "dayHelper": "This workflow will run every day at the specified time",
-    "weekHelper": "This workflow will run every week on the specified day and time",
-    "monthHelper": "This workflow will run every month on the specified day and time",
+    "minuteHelper": "Runs every specified number of minutes",
+    "hourHelper": "Runs every hour at the specified minute",
+    "dayHelper": "Runs every day at the specified time",
+    "weekHelper": "Runs every week on the specified day and time",
+    "monthHelper": "Runs every month on the specified day and time",
     "deactivatedTitle": "Periodic trigger deactivated",
     "deactivatedText": "This periodic trigger has been automatically deactivated due to consecutive failures."
   },
@@ -425,5 +496,47 @@
     "rowsLabel": "Rows",
     "rowsPlaceholder": "Choose a list of row objects with IDs",
     "rowsHelper": "The expression must return an array of row objects, or a JSON string that parses to one. Each object must include an id property. Use field names or field IDs as object keys. Up to {limit} rows can be updated at once."
+  },
+  "oauthAccountIntegrationType": {
+    "summary": "{provider} - {email}",
+    "notConnectedSummary": "{provider} - Not connected",
+    "errorNotConnected": "The {provider} account must be connected again."
+  },
+  "oauthAccountForm": {
+    "intro": "Sign in with the {provider} account Baserow should use. You'll be asked to allow what each action needs when you first use it.",
+    "signIn": "Sign in with {provider}",
+    "reconnect": "Reconnect",
+    "disconnect": "Disconnect",
+    "connected": "Connected",
+    "disconnected": "Not connected",
+    "connectedBy": "Connected by {name} on {date}",
+    "actsAsNote": "Actions using this integration act as the account you sign in with, whoever triggers them.",
+    "reconnectNote": "Reconnecting with another account makes actions act as that account from now on.",
+    "reconnectSameAccountNote": "Reconnect with the same account. To use another account, create another integration.",
+    "publishedNote": "Published applications and workflows keep using this account until they're published again, even after you disconnect it.",
+    "reconnectNeeded": "{provider} no longer accepts this account's sign-in, or it was disconnected. Reconnect it to use it again.",
+    "notConfiguredTitle": "{provider} isn't set up",
+    "notConfigured": "An admin of this Baserow installation must register an app with {provider} before {provider} accounts can be connected.",
+    "redirectUri": "Redirect URI to register:",
+    "signInFailedTitle": "The account wasn't connected",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied"
+  },
+  "oauthAccountCallback": {
+    "connecting": "Connecting your {provider} account...",
+    "connected": "Your {provider} account is connected. You can close this window.",
+    "adminApproved": "Baserow is approved for your organisation. Close this window and sign in again."
+  },
+  "oauthAccountErrors": {
+    "notConfigured": "This Baserow installation isn't set up to connect {provider} accounts.",
+    "stateInvalid": "This sign-in expired or was started elsewhere. Try again.",
+    "cancelled": "The sign-in was cancelled.",
+    "adminConsentRequired": "Your organisation only lets an admin approve Baserow. Send this link to your {provider} admin, then sign in again once they've approved it.",
+    "tenantNotAllowed": "This Baserow installation doesn't accept accounts of your organisation.",
+    "clientRejected": "{provider} refused the app this integration signs in through, maybe because its secret expired. Contact your Baserow admin.",
+    "accountMismatch": "You signed in with another account than the one connected. Create another integration to connect it.",
+    "serviceTypeNotAllowed": "The account can't be connected for this action.",
+    "failed": "The {provider} sign-in didn't complete. Try again.",
+    "popupBlocked": "Your browser blocked the {provider} sign-in window. Allow pop-ups for Baserow, then try again."
   }
 }

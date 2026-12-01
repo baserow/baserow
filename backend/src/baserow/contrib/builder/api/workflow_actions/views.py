@@ -33,6 +33,9 @@ from baserow.api.utils import (
     type_from_data_or_registry,
     validate_data_custom_fields,
 )
+from baserow.contrib.builder.api.data_sources.errors import (
+    ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN,
+)
 from baserow.contrib.builder.api.elements.errors import ERROR_ELEMENT_DOES_NOT_EXIST
 from baserow.contrib.builder.api.pages.errors import ERROR_PAGE_DOES_NOT_EXIST
 from baserow.contrib.builder.api.workflow_actions.errors import (
@@ -52,6 +55,9 @@ from baserow.contrib.builder.application_types import BuilderApplicationType
 from baserow.contrib.builder.data_sources.builder_dispatch_context import (
     BuilderDispatchContext,
 )
+from baserow.contrib.builder.data_sources.exceptions import (
+    DataSourceRefinementForbidden,
+)
 from baserow.contrib.builder.elements.exceptions import ElementDoesNotExist
 from baserow.contrib.builder.elements.handler import ElementHandler
 from baserow.contrib.builder.pages.exceptions import PageDoesNotExist
@@ -69,6 +75,9 @@ from baserow.contrib.builder.workflow_actions.exceptions import (
 )
 from baserow.contrib.builder.workflow_actions.handler import (
     BuilderWorkflowActionHandler,
+)
+from baserow.contrib.builder.workflow_actions.models import (
+    BuilderWorkflowServiceAction,
 )
 from baserow.contrib.builder.workflow_actions.registries import (
     builder_workflow_action_type_registry,
@@ -413,6 +422,7 @@ class DispatchBuilderWorkflowActionView(APIView):
             DoesNotExist: ERROR_DATA_DOES_NOT_EXIST,
             WorkflowActionDoesNotExist: ERROR_WORKFLOW_ACTION_DOES_NOT_EXIST,
             BuilderWorkflowActionCannotBeDispatched: ERROR_WORKFLOW_ACTION_CANNOT_BE_DISPATCHED,
+            DataSourceRefinementForbidden: ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN,
             DeadlockException: ERROR_DATABASE_DEADLOCK,
             ServiceImproperlyConfiguredDispatchException: ERROR_SERVICE_IMPROPERLY_CONFIGURED,
             InvalidContextDispatchException: ERROR_SERVICE_INVALID_DISPATCH_CONTEXT,
@@ -420,6 +430,7 @@ class DispatchBuilderWorkflowActionView(APIView):
             UnexpectedDispatchException: ERROR_SERVICE_UNEXPECTED_DISPATCH_ERROR,
         }
     )
+    @require_request_data_type(dict)
     def post(
         self,
         request,
@@ -447,8 +458,12 @@ class DispatchBuilderWorkflowActionView(APIView):
                 dispatch_context,  # type: ignore
             )
 
-        service = workflow_action.service.specific
-        if service.get_type().requires_autocommit(service):
+        requires_autocommit = False
+        if isinstance(workflow_action, BuilderWorkflowServiceAction):
+            service = workflow_action.service.specific
+            requires_autocommit = service.get_type().requires_autocommit(service)
+
+        if requires_autocommit:
             # Waiting dispatches must commit their history before starting Celery.
             # An outer transaction would hide it from the worker until we time out.
             response = dispatch_action()

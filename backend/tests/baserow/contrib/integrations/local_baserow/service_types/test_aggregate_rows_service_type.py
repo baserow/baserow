@@ -2,12 +2,15 @@ from decimal import Decimal
 from unittest.mock import Mock
 
 from django.db import transaction
+from django.db.models import Max
 
 import pytest
 from rest_framework.exceptions import ValidationError
 
+from baserow.contrib.database.api.constants import PUBLIC_PLACEHOLDER_ENTITY_ID
 from baserow.contrib.database.fields.exceptions import FieldDoesNotExist
 from baserow.contrib.database.fields.handler import FieldHandler
+from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.integrations.local_baserow.models import LocalBaserowAggregateRows
 from baserow.core.services.exceptions import (
@@ -76,6 +79,41 @@ def test_local_baserow_aggregate_rows_service_generate_schema_for_count_result(
     }
 
 
+@pytest.mark.django_db
+def test_local_baserow_aggregate_rows_service_get_public_context_data(data_fixture):
+    user = data_fixture.create_user(first_name="Hidden collaborator")
+    table = data_fixture.create_database_table(user=user)
+    field = data_fixture.create_created_by_field(table=table, name="Author")
+    service = data_fixture.create_local_baserow_aggregate_rows_service(
+        table_id=table.id,
+        field_id=field.id,
+        aggregation_type="empty_count",
+    )
+    service_type = service_type_registry.get("local_baserow_aggregate_rows")
+
+    # The creator of the application gets the whole field.
+    context_data = service_type.get_context_data(service)
+    assert context_data["field"]["table_id"] == table.id
+    assert context_data["field"]["available_collaborators"] == [
+        {"id": user.id, "name": "Hidden collaborator", "user_type": "human"}
+    ]
+
+    # Anonymous visitors only get what they need to format the result.
+    assert service_type.get_public_context_data(service) == {
+        "field": {
+            "id": field.id,
+            "table_id": PUBLIC_PLACEHOLDER_ENTITY_ID,
+            "name": "Author",
+            "type": "created_by",
+            "primary": False,
+            "read_only": True,
+            "database_id": PUBLIC_PLACEHOLDER_ENTITY_ID,
+            "workspace_id": PUBLIC_PLACEHOLDER_ENTITY_ID,
+        }
+    }
+    assert service_type.get_public_context_data(service, allowed_fields=[]) == {}
+
+
 def test_local_baserow_aggregate_rows_resolve_service_formulas():
     service_type = service_type_registry.get("local_baserow_aggregate_rows")
     with pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc:
@@ -94,7 +132,12 @@ def test_create_local_baserow_aggregate_rows_service(data_fixture):
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
     dashboard = page.builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=page.builder.workspace
+        ),
+        user=user,
+    )
     field = data_fixture.create_number_field(table=table)
     view = data_fixture.create_grid_view(user=user, table=table)
     integration = data_fixture.create_local_baserow_integration(
@@ -250,7 +293,12 @@ def test_local_baserow_aggregate_rows_prepare_values_incorrect_field(data_fixtur
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
     dashboard = page.builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=page.builder.workspace
+        ),
+        user=user,
+    )
     table_2 = data_fixture.create_database_table(user=user)
     field = data_fixture.create_number_field(table=table_2)
     view = data_fixture.create_grid_view(user=user, table=table)
@@ -259,16 +307,20 @@ def test_local_baserow_aggregate_rows_prepare_values_incorrect_field(data_fixtur
     )
     service_type = service_type_registry.get("local_baserow_aggregate_rows")
 
-    # field doesn't exist
+    # field doesn't exist. The id is taken above every existing field, because
+    # field ids keep counting up across tests, so a fixed id can be the one that
+    # the field created above received.
+    missing_field_id = Field.objects_and_trash.aggregate(Max("id"))["id__max"] + 1
     with pytest.raises(
-        FieldDoesNotExist, match=f"The field with id 999 does not exist"
+        FieldDoesNotExist,
+        match=f"The field with id {missing_field_id} does not exist",
     ):
         service_type.prepare_values(
             {
                 "view_id": view.id,
                 "table_id": view.table_id,
                 "integration_id": integration.id,
-                "field_id": 999,
+                "field_id": missing_field_id,
                 "aggregation_type": "",
             },
             user,
@@ -297,7 +349,12 @@ def test_local_baserow_aggregate_rows_prepare_values_incompatible_aggregation_ty
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
     dashboard = page.builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=page.builder.workspace
+        ),
+        user=user,
+    )
     field = data_fixture.create_text_field(table=table)
     view = data_fixture.create_grid_view(user=user, table=table)
     integration = data_fixture.create_local_baserow_integration(
@@ -326,7 +383,12 @@ def test_local_baserow_aggregate_rows_dispatch_data_with_table(data_fixture):
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
     dashboard = page.builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=page.builder.workspace
+        ),
+        user=user,
+    )
     field = data_fixture.create_number_field(table=table)
     RowHandler().create_rows(
         user,
@@ -367,7 +429,12 @@ def test_local_baserow_aggregate_rows_dispatch_data_with_view(data_fixture):
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
     dashboard = page.builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=page.builder.workspace
+        ),
+        user=user,
+    )
     field = data_fixture.create_number_field(table=table)
     RowHandler().create_rows(
         user,
@@ -452,7 +519,9 @@ def test_local_baserow_aggregate_rows_dispatch_with_null_result(
 
     user = data_fixture.create_user()
     dashboard = data_fixture.create_builder_page(user=user).builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(workspace=dashboard.workspace)
+    )
     field = getattr(data_fixture, field_factory)(table=table)
     integration = data_fixture.create_local_baserow_integration(
         application=dashboard, user=user
@@ -480,7 +549,12 @@ def test_local_baserow_aggregate_rows_dispatch_data_with_total(data_fixture):
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
     dashboard = page.builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=page.builder.workspace
+        ),
+        user=user,
+    )
     field = data_fixture.create_number_field(table=table)
     RowHandler().create_rows(
         user,
@@ -520,7 +594,12 @@ def test_local_baserow_aggregate_rows_dispatch_data_with_view_filters(data_fixtu
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
     dashboard = page.builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=page.builder.workspace
+        ),
+        user=user,
+    )
     field = data_fixture.create_number_field(table=table)
     RowHandler().create_rows(
         user,
@@ -565,7 +644,12 @@ def test_local_baserow_aggregate_rows_dispatch_data_with_service_filters(data_fi
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
     dashboard = page.builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=page.builder.workspace
+        ),
+        user=user,
+    )
     field = data_fixture.create_number_field(table=table)
     field_2 = data_fixture.create_number_field(table=table)
     RowHandler().create_rows(
@@ -619,7 +703,12 @@ def test_local_baserow_aggregate_rows_dispatch_data_with_search(data_fixture):
         user = data_fixture.create_user()
         page = data_fixture.create_builder_page(user=user)
         dashboard = page.builder
-        table = data_fixture.create_database_table(user=user)
+        table = data_fixture.create_database_table(
+            database=data_fixture.create_database_application(
+                workspace=page.builder.workspace
+            ),
+            user=user,
+        )
         field = data_fixture.create_text_field(table=table)
         field_2 = data_fixture.create_number_field(table=table)
         RowHandler().create_rows(
@@ -663,7 +752,12 @@ def test_local_baserow_aggregate_rows_dispatch_data_field_deleted(data_fixture):
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
     dashboard = page.builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=page.builder.workspace
+        ),
+        user=user,
+    )
     field = data_fixture.create_number_field(table=table)
     RowHandler().create_rows(
         user,
@@ -704,7 +798,12 @@ def test_local_baserow_aggregate_rows_dispatch_data_field_trashed(data_fixture):
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
     dashboard = page.builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=page.builder.workspace
+        ),
+        user=user,
+    )
     field = data_fixture.create_number_field(table=table)
     RowHandler().create_rows(
         user,
@@ -747,7 +846,12 @@ def test_local_baserow_aggregate_rows_dispatch_data_field_type_not_compatible_an
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
     dashboard = page.builder
-    table = data_fixture.create_database_table(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=page.builder.workspace
+        ),
+        user=user,
+    )
     field = data_fixture.create_number_field(table=table)
     RowHandler().create_rows(
         user,
@@ -827,7 +931,7 @@ def test_local_baserow_aggregate_rows_extract_properties_with_empty_path():
     "path,expected",
     [
         (["result"], ["result"]),
-        (["field_123"], []),
+        (["field_123"], ["field_123"]),
     ],
 )
 def test_local_baserow_aggregate_rows_extract_properties(path, expected):

@@ -14,6 +14,15 @@ import {
 } from '@baserow_enterprise/adminTypes'
 import authProviderAdminStore from '@baserow_enterprise/store/authProviderAdmin'
 import assistantStore from '@baserow_enterprise/store/assistant'
+import {
+  ChannelsAgentConfigurationSectionType,
+  PermissionsAgentConfigurationSectionType,
+} from '@baserow_enterprise/agentConfigurationSectionTypes'
+import { AssistantChatRunType } from '@baserow_enterprise/chatRunTypes'
+import {
+  storeChatUuid,
+  setOnboardingRunId,
+} from '@baserow_enterprise/utils/assistantTabStorage'
 import { PasswordAuthProviderType as CorePasswordAuthProviderType } from '@baserow/modules/core/authProviderTypes'
 import { MadeWithBaserowBuilderPageDecoratorType } from '@baserow_enterprise/builderPageDecoratorTypes'
 import {
@@ -26,15 +35,35 @@ import {
   SamlAuthProviderType,
 } from '@baserow_enterprise/authProviderTypes'
 import { TeamsWorkspaceSettingsPageType } from '@baserow_enterprise/workspaceSettingsPageTypes'
-import { EnterpriseTeamsAgentExtensionType } from '@baserow_enterprise/agentExtensionTypes'
-import { EnterpriseTeamsAgentSettingsType } from '@baserow_enterprise/agentSettingsTypes'
-import { TeamSubjectType } from '@baserow_enterprise/subjectTypes'
+import {
+  EnterpriseRolesIdentityExtensionType,
+  EnterpriseTeamsIdentityExtensionType,
+} from '@baserow_enterprise/identityExtensionTypes'
+import { EnterpriseTeamsIdentitySettingsType } from '@baserow_enterprise/identitySettingsTypes'
+import { TeamSubjectType } from '@baserow_enterprise/subjectTypes.jsx'
+import {
+  ScopeInvitationTargetType,
+  TeamInvitationTargetType,
+} from '@baserow_enterprise/invitationTargetTypes'
+import {
+  ScopesInvitationDataType,
+  TeamsInvitationDataType,
+} from '@baserow_enterprise/invitationDataTypes'
+import {
+  MemberInvitationRouteType,
+  TeamMembersInvitationRouteType,
+} from '@baserow_enterprise/invitationRouteTypes'
 import { EnterpriseMembersPagePluginType } from '@baserow_enterprise/membersPagePluginTypes'
 import {
   AdvancedLicenseType,
   EnterpriseLicenseType,
   EnterpriseWithoutSupportLicenseType,
 } from '@baserow_enterprise/licenseTypes'
+import {
+  CreateRowCommentsToolPresentationType,
+  ListRowCommentsToolPresentationType,
+  SearchRowCommentsToolPresentationType,
+} from '@baserow_enterprise/agent/toolPresentationTypes'
 import { EnterprisePlugin } from '@baserow_enterprise/plugins'
 import { LocalBaserowUserSourceType } from '@baserow_enterprise/integrations/userSourceTypes'
 import {
@@ -46,6 +75,7 @@ import {
   AuthFormElementType,
   FileInputElementType,
   GraphElementType,
+  HTMLElementType,
 } from '@baserow_enterprise/builder/elementTypes'
 import {
   EnterpriseAdminRoleType,
@@ -67,6 +97,7 @@ import {
 } from '@baserow_enterprise/dataSyncTypes'
 import { PeriodicIntervalFieldsConfigureDataSyncType } from '@baserow_enterprise/configureDataSyncTypes'
 import {
+  AutomaticSnapshotFailedNotificationType,
   ApplicationUserLimitNotificationType,
   DataScanNewResultsNotificationType,
   PeriodicDataSyncDeactivatedNotificationType,
@@ -81,6 +112,7 @@ import {
   BuilderCustomCodePaidFeature,
   BuilderFileInputElementPaidFeature,
   BuilderGraphElementPaidFeature,
+  BuilderHTMLElementPaidFeature,
   CodeRunnerPaidFeature,
   CoBrandingPaidFeature,
   DataScannerPaidFeature,
@@ -88,9 +120,12 @@ import {
   DateDependencyPaidFeature,
   FieldLevelPermissionsPaidFeature,
   RBACPaidFeature,
+  RowCommentTriggerPaidFeature,
   SSOPaidFeature,
   SupportPaidFeature,
+  SemanticSearchPaidFeature,
   XLSFileReaderPaidFeature,
+  AutomaticSnapshotsPaidFeature,
 } from '@baserow_enterprise/paidFeatures'
 import { FieldPermissionsContextItemType } from '@baserow_enterprise/fieldContextItemTypes'
 import {
@@ -111,9 +146,33 @@ import {
   CoreXLSFileReaderWorkflowActionType,
 } from '@baserow_enterprise/builder/workflowActionTypes'
 import {
-  CoreCodeNodeType,
-  CoreXLSFileReaderNodeType,
+  CoreCodeActionNodeType,
+  CoreXLSFileReaderActionNodeType,
+  LocalBaserowSemanticSearchActionNodeType,
+  LocalBaserowRowCommentPostedTriggerNodeType,
 } from '@baserow_enterprise/automation/nodeTypes'
+import { RowCommentPostedAgentTriggerType } from '@baserow_enterprise/agent/agentTriggerTypes'
+import {
+  PublicChatAgentChannelType,
+  WebsiteWidgetAgentChannelType,
+} from '@baserow_enterprise/agent/agentChannelTypes'
+import {
+  LocalBaserowSemanticSearchServiceType,
+  LocalBaserowRowCommentPostedTriggerServiceType,
+} from '@baserow_enterprise/integrations/localBaserow/serviceTypes'
+import { LocalBaserowSemanticSearchToolPresentationType } from '@baserow_enterprise/agentToolPresentationTypes'
+import { SemanticSearchFieldFormAdvancedSettingType } from '@baserow_enterprise/fieldFormAdvancedSettingTypes'
+import {
+  AISemanticSearchFieldType,
+  EmailSemanticSearchFieldType,
+  FormulaSemanticSearchFieldType,
+  LongTextSemanticSearchFieldType,
+  LookupSemanticSearchFieldType,
+  PhoneNumberSemanticSearchFieldType,
+  RollupSemanticSearchFieldType,
+  TextSemanticSearchFieldType,
+  URLSemanticSearchFieldType,
+} from '@baserow_enterprise/semanticSearchFieldTypes'
 import { KumaAIProviderModelFeatureType } from '@baserow_enterprise/aiProviderModelFeatureTypes'
 
 export default defineNuxtPlugin({
@@ -125,6 +184,14 @@ export default defineNuxtPlugin({
     const context = { app: nuxtApp }
 
     $registry.register('plugin', new EnterprisePlugin(context))
+    $registry.register(
+      'agentConfigurationSection',
+      new PermissionsAgentConfigurationSectionType(context)
+    )
+    $registry.register(
+      'agentConfigurationSection',
+      new ChannelsAgentConfigurationSectionType(context)
+    )
     $registry.register(
       'aiProviderModelFeature',
       new KumaAIProviderModelFeatureType(context)
@@ -141,6 +208,21 @@ export default defineNuxtPlugin({
 
     $store.registerModuleNuxtSafe('authProviderAdmin', authProviderAdminStore)
     $store.registerModuleNuxtSafe('assistant', assistantStore)
+    $registry.register('chatRunType', new AssistantChatRunType(context))
+    if (import.meta.client) {
+      $store.watch(
+        (_, getters) => getters['auth/isAuthenticated'],
+        (authenticated) => {
+          if (!authenticated) {
+            storeChatUuid(null)
+            setOnboardingRunId(null)
+            $store.dispatch('assistant/reset')
+            $store.commit('assistant/SET_UI_LOCATION', null)
+          }
+        },
+        { flush: 'sync' }
+      )
+    }
 
     $registry.register('admin', new AuthProvidersType(context))
     $registry.unregister(
@@ -172,14 +254,36 @@ export default defineNuxtPlugin({
       new TeamsWorkspaceSettingsPageType(context)
     )
     $registry.register(
-      'agentExtension',
-      new EnterpriseTeamsAgentExtensionType(context)
+      'identityExtension',
+      new EnterpriseTeamsIdentityExtensionType(context)
     )
     $registry.register(
-      'agentSettings',
-      new EnterpriseTeamsAgentSettingsType(context)
+      'identityExtension',
+      new EnterpriseRolesIdentityExtensionType(context)
+    )
+    $registry.register(
+      'identitySettings',
+      new EnterpriseTeamsIdentitySettingsType(context)
     )
     $registry.register('subject', new TeamSubjectType(context))
+    $registry.register('invitationData', new ScopesInvitationDataType(context))
+    $registry.register('invitationData', new TeamsInvitationDataType(context))
+    $registry.register(
+      'invitationTarget',
+      new ScopeInvitationTargetType(context)
+    )
+    $registry.register(
+      'invitationTarget',
+      new TeamInvitationTargetType(context)
+    )
+    $registry.register(
+      'invitationRoute',
+      new MemberInvitationRouteType(context)
+    )
+    $registry.register(
+      'invitationRoute',
+      new TeamMembersInvitationRouteType(context)
+    )
 
     $registry.register('job', new AuditLogExportJobType(context))
     $registry.register('job', new DataScanResultExportJobType(context))
@@ -198,14 +302,68 @@ export default defineNuxtPlugin({
         'workflowAction',
         new CoreCodeWorkflowActionType(context)
       )
-      $registry.register('node', new CoreCodeNodeType(context))
+      $registry.register('node', new CoreCodeActionNodeType(context))
     }
+    $registry.register(
+      'service',
+      new LocalBaserowRowCommentPostedTriggerServiceType(context)
+    )
+    $registry.register(
+      'node',
+      new LocalBaserowRowCommentPostedTriggerNodeType(context)
+    )
+    $registry.register(
+      'agentTriggerType',
+      new RowCommentPostedAgentTriggerType(context)
+    )
+    $registry.register(
+      'agentChannelType',
+      new PublicChatAgentChannelType(context)
+    )
+    $registry.register(
+      'agentChannelType',
+      new WebsiteWidgetAgentChannelType(context)
+    )
     $registry.register('service', new CoreXLSFileReaderServiceType(context))
     $registry.register(
       'workflowAction',
       new CoreXLSFileReaderWorkflowActionType(context)
     )
-    $registry.register('node', new CoreXLSFileReaderNodeType(context))
+    $registry.register('node', new CoreXLSFileReaderActionNodeType(context))
+
+    $registry.registerNamespace('semanticSearchFieldType')
+    for (const SemanticSearchFieldType of [
+      TextSemanticSearchFieldType,
+      LongTextSemanticSearchFieldType,
+      URLSemanticSearchFieldType,
+      EmailSemanticSearchFieldType,
+      PhoneNumberSemanticSearchFieldType,
+      FormulaSemanticSearchFieldType,
+      LookupSemanticSearchFieldType,
+      RollupSemanticSearchFieldType,
+      AISemanticSearchFieldType,
+    ]) {
+      $registry.register(
+        'semanticSearchFieldType',
+        new SemanticSearchFieldType(context)
+      )
+    }
+    $registry.register(
+      'fieldFormAdvancedSetting',
+      new SemanticSearchFieldFormAdvancedSettingType(context)
+    )
+    $registry.register(
+      'service',
+      new LocalBaserowSemanticSearchServiceType(context)
+    )
+    $registry.register(
+      'node',
+      new LocalBaserowSemanticSearchActionNodeType(context)
+    )
+    $registry.register(
+      'toolPresentation',
+      new LocalBaserowSemanticSearchToolPresentationType(context)
+    )
 
     $registry.register(
       'appAuthProvider',
@@ -230,6 +388,7 @@ export default defineNuxtPlugin({
     $registry.register('element', new AuthFormElementType(context))
     $registry.register('element', new FileInputElementType(context))
     $registry.register('element', new GraphElementType(context))
+    $registry.register('element', new HTMLElementType(context))
 
     $registry.unregister('dataSync', PostgreSQLDataSyncType.getType())
     $registry.register('dataSync', new PostgreSQLDataSyncType(context))
@@ -259,6 +418,10 @@ export default defineNuxtPlugin({
       'notification',
       new ApplicationUserLimitNotificationType(context)
     )
+    $registry.register(
+      'notification',
+      new AutomaticSnapshotFailedNotificationType(context)
+    )
 
     $registry.register(
       'configureDataSync',
@@ -270,9 +433,23 @@ export default defineNuxtPlugin({
       new RowsEnterViewWebhookEventType(context)
     )
 
+    $registry.register(
+      'toolPresentation',
+      new ListRowCommentsToolPresentationType(context)
+    )
+    $registry.register(
+      'toolPresentation',
+      new SearchRowCommentsToolPresentationType(context)
+    )
+    $registry.register(
+      'toolPresentation',
+      new CreateRowCommentsToolPresentationType(context)
+    )
+
     $registry.register('paidFeature', new SSOPaidFeature(context))
     $registry.register('paidFeature', new AuditLogPaidFeature(context))
     $registry.register('paidFeature', new RBACPaidFeature(context))
+    $registry.register('paidFeature', new RowCommentTriggerPaidFeature(context))
     $registry.register('paidFeature', new DataSyncPaidFeature(context))
     $registry.register('paidFeature', new CoBrandingPaidFeature(context))
     $registry.register('paidFeature', new AdvancedWebhooksPaidFeature(context))
@@ -285,6 +462,10 @@ export default defineNuxtPlugin({
     $registry.register('paidFeature', new BuilderCustomCodePaidFeature(context))
     $registry.register(
       'paidFeature',
+      new BuilderHTMLElementPaidFeature(context)
+    )
+    $registry.register(
+      'paidFeature',
       new BuilderFileInputElementPaidFeature(context)
     )
     $registry.register(
@@ -293,9 +474,14 @@ export default defineNuxtPlugin({
     )
     $registry.register('paidFeature', new CodeRunnerPaidFeature(context))
     $registry.register('paidFeature', new XLSFileReaderPaidFeature(context))
+    $registry.register('paidFeature', new SemanticSearchPaidFeature(context))
 
     $registry.register('paidFeature', new DataScannerPaidFeature(context))
     $registry.register('paidFeature', new DateDependencyPaidFeature(context))
+    $registry.register(
+      'paidFeature',
+      new AutomaticSnapshotsPaidFeature(context)
+    )
     $registry.register(
       'timelineFieldRules',
       new DateDependencyTimelineComponent(context)

@@ -6,6 +6,8 @@ import MemberRolesTableContextItem from '@baserow_enterprise/components/member-r
 import MemberRolesViewContextItem from '@baserow_enterprise/components/member-roles/MemberRolesViewContextItem'
 import EnterpriseFeatures from '@baserow_enterprise/features'
 import SnapshotModalWarning from '@baserow_enterprise/components/SnapshotModalWarning'
+import AutomaticSnapshotsSettings from '@baserow_enterprise/components/automaticSnapshots/AutomaticSnapshotsSettings'
+import AutomaticSnapshotScheduleSection from '@baserow_enterprise/components/automaticSnapshots/AutomaticSnapshotScheduleSection'
 import EnterpriseSettings from '@baserow_enterprise/components/EnterpriseSettings'
 import EnterpriseSettingsOverrideDashboardHelp from '@baserow_enterprise/components/EnterpriseSettingsOverrideDashboardHelp'
 import EnterpriseLogo from '@baserow_enterprise/components/EnterpriseLogo'
@@ -13,6 +15,7 @@ import { DatabaseApplicationType } from '@baserow/modules/database/applicationTy
 import AssistantSidebarItem from '@baserow_enterprise/components/assistant/AssistantSidebarItem'
 import AssistantPanel from '@baserow_enterprise/components/assistant/AssistantPanel'
 import AssistantDashboardPrompt from '@baserow_enterprise/components/assistant/AssistantDashboardPrompt'
+import ServiceFilterKumaPrompt from '@baserow_enterprise/components/assistant/ServiceFilterKumaPrompt'
 import { isAssistantConfigured } from '@baserow_enterprise/utils/assistant'
 import DateDependencyMenuItem from '@baserow_enterprise/components/dateDependency/DateDependencyMenuItem'
 import DateDependencyFieldTypeIcon from '@baserow_enterprise/components/dateDependency/DateDependencyFieldTypeIcon'
@@ -24,14 +27,18 @@ export class EnterprisePlugin extends BaserowPlugin {
     return 'enterprise'
   }
 
-  getSidebarWorkspaceComponents(workspace) {
-    const sidebarItems = []
-    sidebarItems.push(AssistantSidebarItem)
-    if (!this.app.$config.public.baserowDisableSupport) {
-      sidebarItems.push(ChatwootSupportSidebarWorkspace)
+  getSidebarWorkspaceComponents() {
+    return [AssistantSidebarItem]
+  }
+
+  getSidebarWorkspaceMenuComponents(workspace, menu) {
+    if (menu === 'settings') {
+      return [AuditLogSidebarWorkspace]
     }
-    sidebarItems.push(AuditLogSidebarWorkspace)
-    return sidebarItems
+    if (menu === 'help' && !this.app.$config.public.baserowDisableSupport) {
+      return [ChatwootSupportSidebarWorkspace]
+    }
+    return []
   }
 
   getAdditionalApplicationContextComponents(workspace, application) {
@@ -68,6 +75,10 @@ export class EnterprisePlugin extends BaserowPlugin {
     return isAssistantConfigured(this.app, workspace) ? [AssistantPanel] : []
   }
 
+  getServiceFilterFooterComponents() {
+    return [ServiceFilterKumaPrompt]
+  }
+
   getGridViewFieldTypeIconsBefore(workspace, view, field) {
     const out = []
     out.push(DateDependencyFieldTypeIcon)
@@ -92,12 +103,20 @@ export class EnterprisePlugin extends BaserowPlugin {
     return components
   }
 
-  getExtraSnapshotModalComponents(workspace) {
+  getExtraSnapshotModalComponents(workspace, application) {
     const rbacSupport = this.app.$hasFeature(
       EnterpriseFeatures.RBAC,
       workspace.id
     )
     return rbacSupport ? SnapshotModalWarning : null
+  }
+
+  getSnapshotModalComponents(workspace, application) {
+    return [AutomaticSnapshotScheduleSection]
+  }
+
+  getWorkspaceSnapshotSettingsComponents(workspace) {
+    return [AutomaticSnapshotsSettings]
   }
 
   getExtraExportWorkspaceModalComponents(workspace) {
@@ -106,6 +125,16 @@ export class EnterprisePlugin extends BaserowPlugin {
       workspace.id
     )
     return rbacSupport ? ExportWorkspaceModalWarning : null
+  }
+
+  canCreateScopedIdentities(workspace) {
+    // Without roles, an identity could only access the whole workspace.
+    return (
+      this.app.$hasFeature(EnterpriseFeatures.RBAC, workspace.id) &&
+      ['identity.create_scoped', 'identity.bind'].every((operation) =>
+        this.app.$hasPermission(operation, workspace, workspace.id)
+      )
+    )
   }
 
   getSettingsPageComponents() {
@@ -147,16 +176,30 @@ export class EnterprisePlugin extends BaserowPlugin {
     return []
   }
 
+  hasBuilderAuthorCode({ builder }) {
+    return Boolean(
+      builder.custom_code?.js ||
+      builder.has_head_html ||
+      builder.scripts?.some((s) => s.type === 'javascript' && s.url)
+    )
+  }
+
   /**
    * Adds the custom CSS/JS defined for this builder.
    */
   getBuilderApplicationHeaderAddition({ builder, mode }) {
+    if (builder.untrusted_content) {
+      return { link: [], script: [] }
+    }
+
     const customCodeBase =
       mode === 'preview'
         ? `${this.app.$config.public.publicBackendUrl}/api/builder/preview/${builder.id}/custom-code`
         : `${this.app.$config.public.publicBackendUrl}/api/custom_code/${builder.id}`
     const css = `${customCodeBase}/css/${mode === 'preview' ? '' : 'public/'}`
     const js = `${customCodeBase}/js/${mode === 'preview' ? '' : 'public/'}`
+
+    const runJS = !this.app.$isAuthorCodeRestricted()
 
     const script = []
     const link = []
@@ -173,7 +216,7 @@ export class EnterprisePlugin extends BaserowPlugin {
             ? 'anonymous'
             : null
 
-      if (s.type === 'javascript') {
+      if (s.type === 'javascript' && runJS) {
         script.push({
           src: s.url,
           crossorigin,
@@ -201,7 +244,7 @@ export class EnterprisePlugin extends BaserowPlugin {
         tagPosition: 'bodyClose',
       })
     }
-    if (builder.custom_code.js) {
+    if (builder.custom_code.js && runJS) {
       script.push({
         src: js,
         crossorigin: mode === 'preview' ? 'use-credentials' : null,

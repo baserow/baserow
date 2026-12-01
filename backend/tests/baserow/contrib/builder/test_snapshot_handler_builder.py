@@ -10,6 +10,8 @@ from baserow.core.utils import Progress
 def test_can_create_a_snapshot_for_builder_application(data_fixture):
     user = data_fixture.create_user()
     builder = data_fixture.create_builder_application(user)
+    builder.max_snapshots = 1
+    builder.save()
 
     snapshot = SnapshotHandler().start_create_job(
         builder.id, performed_by=user, name="test"
@@ -24,6 +26,8 @@ def test_can_create_a_snapshot_for_builder_application(data_fixture):
 def test_can_delete_a_snapshot_for_builder_application(data_fixture):
     user = data_fixture.create_user()
     builder = data_fixture.create_builder_application(user)
+    builder.max_snapshots = 1
+    builder.save()
 
     snapshot = SnapshotHandler().start_create_job(
         builder.id, performed_by=user, name="test"
@@ -67,4 +71,4 @@ def test_can_restore_a_snapshot_with_integration(data_fixture):
     )
     snapshot_restored = SnapshotHandler().perform_restore(snapshot, Progress(total=100))
 
-    assert snapshot_restored.integrations.all()[0].specific.authorized_user == user
+    assert snapshot_restored.integrations.all()[0].specific.authorized_subject == user

@@ -1,0 +1,329 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-10 11:53+0000\n"
+"Language-Team: Ukrainian\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: src/baserow/contrib/builder/action_scopes.py:10
+#, python-format
+msgid ""
+"of type \"%(element_type)s\" on page (%(page_id)s) in builder "
+"\"%(builder_name)s\" (%(builder_id)s)."
+msgstr ""
+"типу \"%(element_type)s\" на сторінці (%(page_id)s) у застосунку "
+"\"%(builder_name)s\" (%(builder_id)s)."
+
+#: src/baserow/contrib/builder/builder_beta_init_application.py:45
+msgid "Homepage"
+msgstr "Головна сторінка"
+
+#: src/baserow/contrib/builder/builder_beta_init_application.py:46
+msgid "Examples"
+msgstr "Приклади"
+
+#: src/baserow/contrib/builder/builder_beta_init_application.py:47
+msgid "Customers"
+msgstr "Клієнти"
+
+#: src/baserow/contrib/builder/builder_beta_init_application.py:48
+msgid "List rows"
+msgstr "Отримати декілька рядків"
+
+#: src/baserow/contrib/builder/builder_beta_init_application.py:49
+msgid "Local Baserow"
+msgstr "Локальний Baserow"
+
+#: src/baserow/contrib/builder/builder_beta_init_application.py:50
+msgid "Name"
+msgstr "Назва"
+
+#: src/baserow/contrib/builder/builder_beta_init_application.py:51
+msgid "Last name"
+msgstr "Прізвище"
+
+#: src/baserow/contrib/builder/data_providers/data_provider_types.py:789
+#, python-format
+msgid "%(user_source_name)s member"
+msgstr "Учасник %(user_source_name)s"
+
+#: src/baserow/contrib/builder/data_sources/actions.py:29
+#: src/baserow/contrib/builder/workflow_actions/actions.py:36
+#, python-format
+msgid "of page (%(page_id)s) in builder \"%(builder_name)s\" (%(builder_id)s)."
+msgstr ""
+"сторінки (%(page_id)s) у застосунку \"%(builder_name)s\" (%(builder_id)s)."
+
+#: src/baserow/contrib/builder/data_sources/actions.py:50
+msgid "Create data source"
+msgstr "Створити джерело даних"
+
+#: src/baserow/contrib/builder/data_sources/actions.py:51
+#, python-format
+msgid "Data source (%(data_source_id)s) created"
+msgstr "Джерело даних (%(data_source_id)s) створено"
+
+#: src/baserow/contrib/builder/data_sources/actions.py:114
+msgid "Update data source"
+msgstr "Оновити джерело даних"
+
+#: src/baserow/contrib/builder/data_sources/actions.py:115
+#, python-format
+msgid "Data source (%(data_source_id)s) updated"
+msgstr "Джерело даних (%(data_source_id)s) оновлено"
+
+#: src/baserow/contrib/builder/data_sources/actions.py:206
+msgid "Delete data source"
+msgstr "Видалити джерело даних"
+
+#: src/baserow/contrib/builder/data_sources/actions.py:207
+#, python-format
+msgid "Data source (%(data_source_id)s) deleted"
+msgstr "Джерело даних (%(data_source_id)s) видалено"
+
+#: src/baserow/contrib/builder/data_sources/actions.py:262
+msgid "Move data source"
+msgstr "Перемістити джерело даних"
+
+#: src/baserow/contrib/builder/data_sources/actions.py:263
+#, python-format
+msgid "Data source (%(data_source_id)s) moved"
+msgstr "Джерело даних (%(data_source_id)s) переміщено"
+
+#: src/baserow/contrib/builder/data_sources/service.py:173
+msgid "Data source"
+msgstr "Джерело даних"
+
+#: src/baserow/contrib/builder/elements/actions.py:48
+msgid "Create element"
+msgstr "Створити елемент"
+
+#: src/baserow/contrib/builder/elements/actions.py:49
+#, python-format
+msgid "Element (%(element_id)s) created"
+msgstr "Елемент (%(element_id)s) створено"
+
+#: src/baserow/contrib/builder/elements/actions.py:107
+msgid "Update element"
+msgstr "Оновити елемент"
+
+#: src/baserow/contrib/builder/elements/actions.py:108
+#, python-format
+msgid "Element (%(element_id)s) updated"
+msgstr "Елемент (%(element_id)s) оновлено"
+
+#: src/baserow/contrib/builder/elements/actions.py:161
+msgid "Delete element"
+msgstr "Видалити елемент"
+
+#: src/baserow/contrib/builder/elements/actions.py:162
+#, python-format
+msgid "Element (%(element_id)s) deleted"
+msgstr "Елемент (%(element_id)s) видалено"
+
+#: src/baserow/contrib/builder/elements/actions.py:217
+msgid "Duplicate element"
+msgstr "Дублювати елемент"
+
+#: src/baserow/contrib/builder/elements/actions.py:218
+#, python-format
+msgid "Element (%(element_id)s) duplicated"
+msgstr "Елемент (%(element_id)s) дубльовано"
+
+#: src/baserow/contrib/builder/elements/actions.py:278
+msgid "Move element"
+msgstr "Перемістити елемент"
+
+#: src/baserow/contrib/builder/elements/actions.py:279
+#, python-format
+msgid "Element (%(element_id)s) moved"
+msgstr "Елемент (%(element_id)s) переміщено"
+
+#: src/baserow/contrib/builder/elements/element_types.py:144
+msgid "Column"
+msgstr "Колонка"
+
+#: src/baserow/contrib/builder/elements/element_types.py:353
+msgid "Form"
+msgstr "Форма"
+
+#: src/baserow/contrib/builder/elements/element_types.py:428
+msgid "Container"
+msgstr "Контейнер"
+
+#: src/baserow/contrib/builder/elements/element_types.py:440
+msgid "Table"
+msgstr "Таблиця"
+
+#: src/baserow/contrib/builder/elements/element_types.py:505
+msgid "Repeat"
+msgstr "Повторення"
+
+#: src/baserow/contrib/builder/elements/element_types.py:573
+msgid "Record selector"
+msgstr "Вибір записів"
+
+#: src/baserow/contrib/builder/elements/element_types.py:834
+msgid "Heading"
+msgstr "Заголовок"
+
+#: src/baserow/contrib/builder/elements/element_types.py:901
+msgid "Text"
+msgstr "Текст"
+
+#: src/baserow/contrib/builder/elements/element_types.py:1123
+msgid "Link"
+msgstr "Посилання"
+
+#: src/baserow/contrib/builder/elements/element_types.py:1261
+msgid "Image"
+msgstr "Зображення"
+
+#: src/baserow/contrib/builder/elements/element_types.py:1431
+msgid "Rating"
+msgstr "Рейтинг"
+
+#: src/baserow/contrib/builder/elements/element_types.py:1478
+msgid "Rating input"
+msgstr "Поле введення рейтингу"
+
+#: src/baserow/contrib/builder/elements/element_types.py:1568
+msgid "Input text"
+msgstr "Текстове поле введення"
+
+#: src/baserow/contrib/builder/elements/element_types.py:1716
+msgid "Button"
+msgstr "Кнопка"
+
+#: src/baserow/contrib/builder/elements/element_types.py:1764
+msgid "Checkbox"
+msgstr "Прапорець"
+
+#: src/baserow/contrib/builder/elements/element_types.py:1842
+msgid "Choice"
+msgstr "Вибір"
+
+#: src/baserow/contrib/builder/elements/element_types.py:2187
+msgid "Iframe"
+msgstr "Iframe"
+
+#: src/baserow/contrib/builder/elements/element_types.py:2259
+msgid "Date time picker"
+msgstr "Вибір дати й часу"
+
+#: src/baserow/contrib/builder/elements/element_types.py:2407
+msgid "Shared header"
+msgstr "Спільний верхній колонтитул"
+
+#: src/baserow/contrib/builder/elements/element_types.py:2417
+msgid "Shared footer"
+msgstr "Спільний нижній колонтитул"
+
+#: src/baserow/contrib/builder/elements/element_types.py:2427
+msgid "Menu"
+msgstr "Меню"
+
+#: src/baserow/contrib/builder/elements/mixins.py:748
+#: src/baserow/contrib/builder/elements/mixins.py:753
+#: src/baserow/contrib/builder/elements/mixins.py:758
+#, python-format
+msgid "Column %(count)s"
+msgstr "Колонка %(count)s"
+
+#: src/baserow/contrib/builder/elements/registries.py:68
+msgid "Unnamed element"
+msgstr "Елемент без назви"
+
+#: src/baserow/contrib/builder/pages/actions.py:24
+#, python-format
+msgid "in builder \"%(builder_name)s\" (%(builder_id)s)."
+msgstr "у застосунку \"%(builder_name)s\" (%(builder_id)s)."
+
+#: src/baserow/contrib/builder/pages/actions.py:30
+msgid "Create page"
+msgstr "Створити сторінку"
+
+#: src/baserow/contrib/builder/pages/actions.py:31
+#, python-format
+msgid "Page \"%(page_name)s\" (%(page_id)s) created"
+msgstr "Сторінку \"%(page_name)s\" (%(page_id)s) створено"
+
+#: src/baserow/contrib/builder/pages/actions.py:88
+msgid "Update page"
+msgstr "Оновити сторінку"
+
+#: src/baserow/contrib/builder/pages/actions.py:89
+#, python-format
+msgid "Page \"%(page_name)s\" (%(page_id)s) updated"
+msgstr "Сторінку \"%(page_name)s\" (%(page_id)s) оновлено"
+
+#: src/baserow/contrib/builder/pages/actions.py:143
+msgid "Delete page"
+msgstr "Видалити сторінку"
+
+#: src/baserow/contrib/builder/pages/actions.py:144
+#, python-format
+msgid "Page \"%(page_name)s\" (%(page_id)s) deleted"
+msgstr "Сторінку \"%(page_name)s\" (%(page_id)s) видалено"
+
+#: src/baserow/contrib/builder/pages/actions.py:187
+msgid "Duplicate page"
+msgstr "Дублювати сторінку"
+
+#: src/baserow/contrib/builder/pages/actions.py:189
+#, python-format
+msgid ""
+"Page \"%(page_name)s\" (%(page_id)s) duplicated from "
+"\"%(original_page_name)s\" (%(original_page_id)s)"
+msgstr ""
+"Сторінку \"%(page_name)s\" (%(page_id)s) дубльовано з "
+"\"%(original_page_name)s\" (%(original_page_id)s)"
+
+#: src/baserow/contrib/builder/pages/actions.py:253
+msgid "Order pages"
+msgstr "Упорядкувати сторінки"
+
+#: src/baserow/contrib/builder/pages/actions.py:254
+msgid "Pages ordered"
+msgstr "Сторінки впорядковано"
+
+#: src/baserow/contrib/builder/workflow_actions/actions.py:57
+msgid "Create workflow action"
+msgstr "Створити дію робочого процесу"
+
+#: src/baserow/contrib/builder/workflow_actions/actions.py:58
+#, python-format
+msgid "Workflow action (%(workflow_action_id)s) created"
+msgstr "Дію робочого процесу (%(workflow_action_id)s) створено"
+
+#: src/baserow/contrib/builder/workflow_actions/actions.py:120
+msgid "Update workflow action"
+msgstr "Оновити дію робочого процесу"
+
+#: src/baserow/contrib/builder/workflow_actions/actions.py:121
+#, python-format
+msgid "Workflow action (%(workflow_action_id)s) updated"
+msgstr "Дію робочого процесу (%(workflow_action_id)s) оновлено"
+
+#: src/baserow/contrib/builder/workflow_actions/actions.py:188
+msgid "Delete workflow action"
+msgstr "Видалити дію робочого процесу"
+
+#: src/baserow/contrib/builder/workflow_actions/actions.py:189
+#, python-format
+msgid "Workflow action (%(workflow_action_id)s) deleted"
+msgstr "Дію робочого процесу (%(workflow_action_id)s) видалено"
+
+#: src/baserow/contrib/builder/workflow_actions/actions.py:244
+msgid "Order workflow actions"
+msgstr "Упорядкувати дії робочого процесу"
+
+#: src/baserow/contrib/builder/workflow_actions/actions.py:245
+msgid "Workflow actions ordered"
+msgstr "Дії робочого процесу впорядковано"

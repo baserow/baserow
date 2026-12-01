@@ -23,6 +23,7 @@ from baserow.core.exceptions import PermissionDenied
 from baserow.core.operations import ReadApplicationOperationType
 from baserow.core.registries import PermissionManagerType, operation_type_registry
 from baserow.core.subjects import AnonymousUserSubjectType, UserSubjectType
+from baserow.core.user.identity import is_human
 from baserow.core.user_sources.operations import (
     AuthenticateUserSourceOperationType,
     ListUserSourcesApplicationOperationType,
@@ -123,6 +124,11 @@ class AllowPublicBuilderManagerType(PermissionManagerType):
         AnonymousUserSubjectType.type,
     ]
 
+    def actor_is_supported(self, actor):
+        if isinstance(actor, User):
+            return is_human(actor)
+        return super().actor_is_supported(actor)
+
     # Public elements, public data sources and public actions
     page_level_operations = [
         ListElementsPageOperationType.type,
@@ -138,9 +144,10 @@ class AllowPublicBuilderManagerType(PermissionManagerType):
         LoginUserSourceOperationType.type,
         AuthenticateUserSourceOperationType.type,
     ]
+    # The published app gets its user sources from the public builder serializer,
+    # listing them is reserved to the editors of the application.
     application_level_operations = [
         ReadApplicationOperationType.type,
-        ListUserSourcesApplicationOperationType.type,
     ]
 
     def get_builder_from_id(self, builder_id):

@@ -69,6 +69,29 @@ function firstAvailableRow(layout, item, minimumY = 0) {
   return candidate.y
 }
 
+function projectWidgetWidth(width, columns) {
+  return width > DASHBOARD_GRID_COLUMNS / 2 ? columns : 1
+}
+
+/** Find the first available slot in the layout currently on screen. */
+export function getWidgetPreviewPosition(layout, { width, height }, columns) {
+  const w =
+    columns === DASHBOARD_GRID_COLUMNS
+      ? width
+      : projectWidgetWidth(width, columns)
+  let bestX = 0
+  let bestY = Infinity
+  for (let x = 0; x <= columns - w; x++) {
+    const y = firstAvailableRow(layout, { x, w, h: height })
+    if (y < bestY) {
+      bestX = x
+      bestY = y
+      if (y === 0) break
+    }
+  }
+  return { x: bestX, y: bestY, w, h: height }
+}
+
 /**
  * Plans a resize from the saved layout so reversing the gesture also restores
  * neighbors. Width growth pushes right first; height growth pushes downward.
@@ -80,7 +103,7 @@ export function resizeWidgetGridLayout(layout, widgetId, width, height) {
   const resolved = []
   const neighbors = layout
     .filter((item) => item !== original)
-    .toSorted(
+    .sort(
       (first, second) =>
         first.y - second.y ||
         first.x - second.x ||
@@ -113,12 +136,33 @@ export function resizeWidgetGridLayout(layout, widgetId, width, height) {
 }
 
 /**
- * Uses saved six-column coordinates at every viewport size and in both modes.
+ * Projects narrow viewing layouts into rows without changing saved geometry.
+ * Editing and wide viewing use the canonical six-column coordinates.
  */
-export function createWidgetGridLayout(widgets) {
+export function createWidgetGridLayout(
+  widgets,
+  columns = DASHBOARD_GRID_COLUMNS
+) {
+  let x = 0
+  let y = 0
+  let rowHeight = 0
+
   return sortWidgetsByGridPosition(widgets).reduce((layout, widget) => {
     const item = getCanonicalLayoutItem(widget)
-    item.y = firstAvailableRow(layout, item, item.y)
+    if (columns === DASHBOARD_GRID_COLUMNS) {
+      item.y = firstAvailableRow(layout, item, item.y)
+    } else {
+      item.w = projectWidgetWidth(item.w, columns)
+      if (x + item.w > columns) {
+        y += rowHeight
+        x = 0
+        rowHeight = 0
+      }
+      item.x = x
+      item.y = y
+      x += item.w
+      rowHeight = Math.max(rowHeight, item.h)
+    }
     layout.push(item)
     return layout
   }, [])

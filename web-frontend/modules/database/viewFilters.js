@@ -2272,6 +2272,40 @@ export class IsEvenAndWholeViewFilterType extends ViewFilterType {
   }
 }
 
+/**
+ * Parses an id filter value with the same rule as the backend
+ * `parse_int_filter_value`. Returns `null` for an empty value and `NaN` for a
+ * value that is not an integer, which never equals a row id.
+ */
+const parseIdFilterValue = (value) => {
+  const trimmed = String(value ?? '').trim()
+  if (trimmed === '') {
+    return null
+  }
+  return isInteger(trimmed) ? parseInt(trimmed) : NaN
+}
+
+const parseSelectOptionValue = (value) => {
+  const id = parseIdFilterValue(value)
+  return Number.isNaN(id) ? String(value).trim() : id
+}
+
+const matchesSelectOption = (option, values) =>
+  option != null &&
+  values.some((value) =>
+    typeof value === 'number' ? option.id === value : option.value === value
+  )
+
+const parseSelectOptionValues = (value, papa) => {
+  if (value == null || String(value).trim() === '') return null
+  const tokens = Array.isArray(value)
+    ? value
+    : papa.stringToArray(String(value))
+  return _.uniq(
+    tokens.map(parseSelectOptionValue).filter((item) => item !== null)
+  )
+}
+
 export class SingleSelectEqualViewFilterType extends ViewFilterType {
   static getType() {
     return 'single_select_equal'
@@ -2298,11 +2332,12 @@ export class SingleSelectEqualViewFilterType extends ViewFilterType {
   }
 
   matches(rowValue, filterValue, field, fieldType) {
-    if (filterValue === '') {
+    const filterValueId = parseSelectOptionValue(filterValue)
+    if (filterValueId === null) {
       return null
     }
 
-    return rowValue != null && rowValue.id === parseInt(filterValue)
+    return matchesSelectOption(rowValue, [filterValueId])
   }
 }
 
@@ -2332,11 +2367,12 @@ export class SingleSelectNotEqualViewFilterType extends ViewFilterType {
   }
 
   matches(rowValue, filterValue, field, fieldType) {
-    if (filterValue === '') {
+    const filterValueId = parseSelectOptionValue(filterValue)
+    if (filterValueId === null) {
       return null
     }
 
-    return rowValue == null || rowValue.id !== parseInt(filterValue)
+    return !matchesSelectOption(rowValue, [filterValueId])
   }
 }
 
@@ -2366,8 +2402,7 @@ export class SingleSelectIsAnyOfViewFilterType extends ViewFilterType {
   }
 
   prepareValue(value, field) {
-    const t = (this._prepareValue(value, field) || []).join(',')
-    return t
+    return this.app.$papa.arrayToString(this._prepareValue(value, field) || [])
   }
 
   /**
@@ -2379,18 +2414,12 @@ export class SingleSelectIsAnyOfViewFilterType extends ViewFilterType {
    * @private
    */
   _prepareValue(value, field) {
-    if (value == null || value === '') {
-      return null
-    }
-    const _parsed = this.app.$papa
-      .stringToArray(String(value))
-      .map((v) => parseInt(v))
-    return _.uniq(_parsed)
+    return parseSelectOptionValues(value, this.app.$papa)
   }
 
   matches(rowValue, filterValue, field, fieldType) {
     const parsedValue = this._prepareValue(filterValue)
-    return parsedValue === null || _.includes(parsedValue, rowValue?.id)
+    return parsedValue === null || matchesSelectOption(rowValue, parsedValue)
   }
 }
 
@@ -2406,7 +2435,7 @@ export class SingleSelectIsNoneOfViewFilterType extends SingleSelectIsAnyOfViewF
 
   matches(rowValue, filterValue, field, fieldType) {
     const parsedValue = this._prepareValue(filterValue)
-    return parsedValue === null || !_.includes(parsedValue, rowValue?.id)
+    return parsedValue === null || !matchesSelectOption(rowValue, parsedValue)
   }
 }
 
@@ -2436,17 +2465,11 @@ export class MultipleSelectHasFilterType extends ViewFilterType {
   }
 
   prepareValue(value, field) {
-    return (this._prepareValue(value, field) || []).join(',')
+    return this.app.$papa.arrayToString(this._prepareValue(value, field) || [])
   }
 
   _prepareValue(value, field) {
-    if (value == null || value === '') {
-      return null
-    }
-    const _parsed = this.app.$papa
-      .stringToArray(String(value))
-      .map((v) => parseInt(v))
-    return _.uniq(_parsed)
+    return parseSelectOptionValues(value, this.app.$papa)
   }
 
   matches(rowValue, filterValue, field, fieldType) {
@@ -2454,7 +2477,7 @@ export class MultipleSelectHasFilterType extends ViewFilterType {
     return (
       parsedValue === null ||
       (rowValue?.length &&
-        rowValue.some((opt) => _.includes(parsedValue, opt?.id)))
+        rowValue.some((opt) => matchesSelectOption(opt, parsedValue)))
     )
   }
 }
@@ -2485,17 +2508,11 @@ export class MultipleSelectHasNotFilterType extends ViewFilterType {
   }
 
   prepareValue(value, field) {
-    return (this._prepareValue(value, field) || []).join(',')
+    return this.app.$papa.arrayToString(this._prepareValue(value, field) || [])
   }
 
   _prepareValue(value, field) {
-    if (value == null || value === '') {
-      return null
-    }
-    const _parsed = this.app.$papa
-      .stringToArray(String(value))
-      .map((v) => parseInt(v))
-    return _.uniq(_parsed)
+    return parseSelectOptionValues(value, this.app.$papa)
   }
 
   matches(rowValue, filterValue, field, fieldType) {
@@ -2504,7 +2521,7 @@ export class MultipleSelectHasNotFilterType extends ViewFilterType {
       parsedValue === null ||
       rowValue == null ||
       rowValue.length === 0 ||
-      rowValue.every((opt) => !_.includes(parsedValue, opt?.id))
+      rowValue.every((opt) => !matchesSelectOption(opt, parsedValue))
     )
   }
 }
@@ -2535,7 +2552,8 @@ export class MultipleCollaboratorsHasFilterType extends ViewFilterType {
   }
 
   matches(rowValue, filterValue, field, fieldType) {
-    if (!isInteger(filterValue)) {
+    const filterValueId = parseIdFilterValue(filterValue)
+    if (filterValueId === null) {
       return true
     }
 
@@ -2543,7 +2561,6 @@ export class MultipleCollaboratorsHasFilterType extends ViewFilterType {
       return false
     }
 
-    const filterValueId = parseInt(filterValue)
     return rowValue.some((user) => user.id === filterValueId)
   }
 }
@@ -2574,7 +2591,8 @@ export class MultipleCollaboratorsHasNotFilterType extends ViewFilterType {
   }
 
   matches(rowValue, filterValue, field, fieldType) {
-    if (!isInteger(filterValue)) {
+    const filterValueId = parseIdFilterValue(filterValue)
+    if (filterValueId === null) {
       return true
     }
 
@@ -2582,7 +2600,6 @@ export class MultipleCollaboratorsHasNotFilterType extends ViewFilterType {
       return true
     }
 
-    const filterValueId = parseInt(filterValue)
     return !rowValue.some((user) => user.id === filterValueId)
   }
 }
@@ -2614,11 +2631,11 @@ export class UserIsFilterType extends ViewFilterType {
   }
 
   matches(rowValue, filterValue, field, fieldType) {
-    if (!isInteger(filterValue)) {
+    const filterValueId = parseIdFilterValue(filterValue)
+    if (filterValueId === null) {
       return true
     }
 
-    const filterValueId = parseInt(filterValue)
     return rowValue?.id === filterValueId
   }
 }
@@ -2650,11 +2667,11 @@ export class UserIsNotFilterType extends ViewFilterType {
   }
 
   matches(rowValue, filterValue, field, fieldType) {
-    if (!isInteger(filterValue)) {
+    const filterValueId = parseIdFilterValue(filterValue)
+    if (filterValueId === null) {
       return true
     }
 
-    const filterValueId = parseInt(filterValue)
     return rowValue?.id !== filterValueId
   }
 }
@@ -2721,7 +2738,8 @@ export class LinkRowHasFilterType extends ViewFilterType {
   }
 
   matches(rowValue, filterValue, field, fieldType) {
-    if (!isInteger(filterValue)) {
+    const value = String(filterValue ?? '').trim()
+    if (value === '') {
       return true
     }
 
@@ -2729,8 +2747,14 @@ export class LinkRowHasFilterType extends ViewFilterType {
       return false
     }
 
-    const filterValueId = parseInt(filterValue)
-    return rowValue.some((relation) => relation.id === filterValueId)
+    // Like the backend, accepts a comma separated list of ids and ignores the
+    // tokens that are not ids.
+    const filterValueIds = value
+      .split(',')
+      .map((v) => v.trim())
+      .filter((v) => /^\d+$/.test(v))
+      .map((v) => parseInt(v))
+    return rowValue.some((relation) => filterValueIds.includes(relation.id))
   }
 }
 
@@ -2757,7 +2781,8 @@ export class LinkRowHasNotFilterType extends ViewFilterType {
   }
 
   matches(rowValue, filterValue, field, fieldType) {
-    if (!isInteger(filterValue)) {
+    const filterValueId = parseIdFilterValue(filterValue)
+    if (filterValueId === null) {
       return true
     }
 
@@ -2765,7 +2790,6 @@ export class LinkRowHasNotFilterType extends ViewFilterType {
       return true
     }
 
-    const filterValueId = parseInt(filterValue)
     return !rowValue.some((relation) => relation.id === filterValueId)
   }
 }

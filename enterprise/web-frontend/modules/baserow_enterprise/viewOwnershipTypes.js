@@ -121,10 +121,21 @@ export class RestrictedViewOwnershipType extends ViewOwnershipType {
       view,
       storePrefix
     )
-    const visibleFieldIds = new Set(visibleFields.map((f) => f.id))
+    const visibleFieldIds = new Set([
+      ...visibleFields.map((f) => f.id),
+      ...viewType.getAlwaysVisibleFieldIds(view),
+    ])
     return new Set(
       fields.filter((f) => !visibleFieldIds.has(f.id)).map((f) => f.id)
     )
+  }
+
+  getAdhocFields(view, fields, database, storePrefix) {
+    if (this._canUpdateFieldOptions(view, database)) {
+      return fields
+    }
+    const hiddenFieldIds = this._getHiddenFieldIds(fields, view, storePrefix)
+    return fields.filter((field) => !hiddenFieldIds.has(field.id))
   }
 
   getSortContextWarning(view, fields, database, storePrefix) {

@@ -21,6 +21,7 @@ import PagePreview from '@baserow/modules/builder/components/page/PagePreview'
 import PageSidePanels from '@baserow/modules/builder/components/page/PageSidePanels'
 import ApplicationBuilderFormulaInput from '@baserow/modules/builder/components/ApplicationBuilderFormulaInput'
 import { DataProviderType } from '@baserow/modules/core/dataProviderTypes'
+import { DATA_SCOPES } from '@baserow/modules/builder/constants'
 import _ from 'lodash'
 
 const mode = 'editing'
@@ -28,6 +29,7 @@ const mode = 'editing'
 export default {
   name: 'PageTemplate',
   components: { PagePreview, PageHeader, PageSidePanels },
+  inject: { withoutLiveData: { default: false } },
   provide() {
     return {
       workspace: this.workspace,
@@ -40,6 +42,8 @@ export default {
         builder: this.builder,
         page: this.currentPage,
         mode,
+        dataScope: DATA_SCOPES.EXCLUDE_TARGET_SUBTREE,
+        withoutLiveData: this.withoutLiveData,
       },
     }
   },
@@ -71,6 +75,8 @@ export default {
         builder: this.builder,
         page: this.currentPage,
         mode,
+        dataScope: DATA_SCOPES.EXCLUDE_TARGET_SUBTREE,
+        withoutLiveData: this.withoutLiveData,
       }
     },
     sharedPage() {
@@ -100,7 +106,10 @@ export default {
        * Update data source content on backend context changes
        */
       handler(newDispatchContext, oldDispatchContext) {
-        if (!_.isEqual(newDispatchContext, oldDispatchContext)) {
+        if (
+          !this.withoutLiveData &&
+          !_.isEqual(newDispatchContext, oldDispatchContext)
+        ) {
           this.$store.dispatch(
             'dataSourceContent/debouncedFetchPageDataSourceContent',
             {

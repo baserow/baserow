@@ -93,7 +93,7 @@ async function mountForm({
         $t: (key) => key,
         $store: {
           getters: {
-            'integration/getIntegrations': () => integrations,
+            'integration/getUsableIntegrations': () => integrations,
             'integration/getIntegrationById': (application, id) =>
               integrations.find((candidate) => candidate.id === id),
             'workspace/get': () => workspaceValue,
@@ -438,7 +438,10 @@ describe('AIAgentServiceType', () => {
     new AIAgentServiceType({
       app: {
         $i18n: { t: (key) => key },
-        $registry: { getAll: () => modelTypes },
+        $registry: {
+          getAll: () => modelTypes,
+          get: () => ({ getErrorMessage: () => null }),
+        },
         $store: {
           getters: {
             'integration/getIntegrationById': () => integration,

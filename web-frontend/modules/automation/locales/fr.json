@@ -80,15 +80,20 @@
         "switchLabelDisabled": "Désactivé",
         "switchLabelPaused": "En pause",
         "switchLabelLive": "Actif",
-        "lastPublished": "Dernière publication"
+        "lastPublished": "Dernière publication",
+        "untrustedContentWarning": "Les nœuds de code personnalisé sont bloqués. Consultez le rapport d'importation avant de faire confiance au contenu de ce scénario.",
+        "descriptionBtn": "Description"
     },
     "dataProviderType": {
         "currentIteration": "Itération actuelle",
         "item": "Ligne",
-        "previousNode": "Noeud précédent"
+        "previousNode": "Noeud précédent",
+        "currentNode": "Ce nœud",
+        "requiresTesting": "Nécessite un test"
     },
     "nodeSidePanel": {
-        "labelTitle": "Libéllé"
+        "labelTitle": "Libéllé",
+        "notePlaceholder": "À quoi sert cette étape ?"
     },
     "historySidePanel": {
         "title": "Historique",
@@ -117,13 +122,16 @@
         "cancelRun": "Annuler cette exécution du scénario",
         "cancelling": "Annulation de cette exécution. Elle s'arrêtera une fois le nœud actuel terminé.",
         "cancellationAlreadyRequestedTitle": "Annulation déjà demandée",
-        "cancellationAlreadyRequested": "Une autre personne a déjà demandé l'annulation de cette exécution. Elle s'arrêtera une fois le nœud actuel terminé."
+        "cancellationAlreadyRequested": "Une autre personne a déjà demandé l'annulation de cette exécution. Elle s'arrêtera une fois le nœud actuel terminé.",
+        "statusRetriedBadge": "Relancé",
+        "statusWaitingBadge": "En attente",
+        "statusRunningBadge": "En cours",
+        "statusCancelledBadge": "Annulé",
+        "waitingUntil": "En attente jusqu'à {time}",
+        "retryNumber": "Tentative {n}"
     },
     "nodeType": {
         "triggerDeletionError": "Les déclencheurs ne peuvent être supprimés, seulement remplacés.",
-        "localBaserowRowsCreatedLabel": "Des lignes sont créées dans {tableName}",
-        "localBaserowRowsUpdatedLabel": "Des lignes sont mises à jour dans {tableName}",
-        "localBaserowRowsDeletedLabel": "Des lignes sont supprimées dans {tableName}",
         "localBaserowCreateRowLabel": "Créer une ligne dans {tableName}",
         "localBaserowUpdateRowLabel": "Modifier une ligne dans {tableName}",
         "localBaserowDeleteRowLabel": "Supprimer des lignes dans {tableName}",
@@ -155,7 +163,11 @@
         "csvFileReaderLabel": "Lire un fichier CSV",
         "startWorkflowLabel": "Lancer {workflowName}",
         "defaultEdgeLabelFallback": "Défaut",
-        "responseLabel": "Réponse"
+        "responseLabel": "Réponse",
+        "iteratorAliases": "boucle, boucle pour, pour chaque, répéter, itérer",
+        "gotoAliases": "boucle tant que, répéter jusqu'à, boucle, réessayer, sauter, retour",
+        "waitNodeLabel": "Attendre",
+        "waitAliases": "délai, attente, pause, minuterie"
     },
     "workflowNode": {
         "actionDelete": "Supprimer",
@@ -246,12 +258,39 @@
         "selectWorkflowDisabledRecipients": "Sélectionnez les destinataires",
         "noWorkflowDisabledRecipients": "Aucun destinataire n'a été sélectionné.",
         "cantUpdateWorkflowTitle": "Impossible de mettre à jour le scénario",
-        "cantUpdateWorkflowDescription": "Désolé, impossible de mettre à jour le scénario."
+        "cantUpdateWorkflowDescription": "Désolé, impossible de mettre à jour le scénario.",
+        "descriptionLabel": "Description",
+        "descriptionPlaceholder": "À quoi sert ce scénario ?",
+        "descriptionHelp": "Visible par toutes les personnes pouvant ouvrir ce scénario. Le Markdown est pris en charge."
     },
     "workflowDisabledNotification": {
         "body": "Le scénario {name} a été désactivé."
     },
     "lastViewedItemType": {
         "automationWorkflow": "Scénario"
+    },
+    "nodeErrorHandlingForm": {
+        "title": "Gestion des erreurs",
+        "onFailureLabel": "En cas d'échec",
+        "stop": "Arrêter",
+        "retry": "Réessayer",
+        "conditionLabel": "Condition",
+        "conditionHelp": "Évaluée sur le résultat de ce nœud après chaque tentative. Lorsqu'elle est vraie, la tentative est considérée comme échouée et le nœud est relancé, par exemple lorsqu'une requête HTTP renvoie un certain code de statut.",
+        "conditionPlaceholder": "get('current_node.status_code') = 429",
+        "retriesLabel": "Nouvelles tentatives"
+    },
+    "nodeRecipe": {
+        "groupLabel": "Recettes",
+        "forLoopName": "Boucle pour",
+        "forLoopDescription": "Ajoute un itérateur qui exécute ses nœuds enfants 5 fois. Modifiez l'intervalle pour augmenter ou réduire le nombre de répétitions.",
+        "forLoopAliases": "boucle, pour chaque, répéter, itérer",
+        "forLoopIteratorLabel": "Répéter 5 fois",
+        "whileLoopName": "Boucle tant que",
+        "whileLoopDescription": "Ajoute un nœud de liste de lignes et un nœud Aller à qui revient en arrière tant que des lignes sont trouvées. Ajoutez entre eux des nœuds qui modifient ces lignes, sinon la boucle ne se terminera jamais.",
+        "whileLoopAliases": "boucle, répéter jusqu'à, jusqu'à, réessayer",
+        "whileLoopListRowsLabel": "Trouver des lignes à traiter",
+        "whileLoopGotoLabel": "Répéter tant que des lignes sont trouvées",
+        "nodesLeftTitle": "Recette partiellement ajoutée",
+        "nodesLeftMessage": "La recette {recipe} n'a pas pu être terminée et les nœuds déjà ajoutés n'ont pas pu être supprimés. Annulez l'action pour les retirer ou supprimez-les du scénario."
     }
 }

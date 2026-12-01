@@ -1,4 +1,16 @@
 {
+    "previewSecurityNotice": {
+        "untrustedSummary": "Geïmporteerde code en ingesloten inhoud zijn geblokkeerd in dit voorbeeld.",
+        "untrustedDetails": "Gebruik Controleren en vertrouwen in de applicatiekop of in Algemene instellingen om het importrapport te bekijken en deze inhoud in te schakelen.",
+        "summary": "JavaScript is beperkt in dit voorbeeld.",
+        "expand": "Details tonen",
+        "collapse": "Details verbergen",
+        "details": "Dit voorbeeld deelt zijn domein met de Baserow-editor. Daarom zijn aangepaste JavaScript, head-HTML en scripts in HTML-elementen uitgeschakeld en kunnen ingesloten IFrames geen cookies of opslag gebruiken. Publiceer de applicatie en open deze daar om ze in werking te zien. Een beheerder kan voorbeelden ook een eigen domein geven met BASEROW_BUILDER_PREVIEW_URL, of BASEROW_BUILDER_DANGEROUS_RELAX_PREVIEW_SECURITY op true zetten.",
+        "learnMore": "Lees de documentatie"
+    },
+    "builderUntrustedContent": {
+        "warning": "Aangepaste code en ingesloten inhoud zijn geblokkeerd. Bekijk het importrapport voordat je de inhoud vertrouwt."
+    },
     "sidebarComponentBuilder": {
         "settings": "Instellingen",
         "createPage": "Pagina maken"
@@ -137,6 +149,7 @@
         "errorDataSourceMissing": "Geen gegevensbron geselecteerd",
         "errorSchemaPropertyMissing": "Geen schema-eigenschap geselecteerd",
         "errorWorkflowActionInError": "Ten minste één actie is verkeerd geconfigureerd",
+        "errorInvalidVisibilityCondition": "De zichtbaarheidsvoorwaarde is ongeldig",
         "errorCollectionFieldInError": "Ten minste één veld is verkeerd geconfigureerd",
         "errorNavigateToPageMissing": "Ontbreekt Navigeer naar eigenschap",
         "errorPageParameterInError": "Ten minste één paginaparameter is verkeerd geconfigureerd",
@@ -172,7 +185,8 @@
         "visibility": "Zichtbaarheid",
         "events": "Gebeurtenissen",
         "eventsTabDeactivatedNoEvents": "Dit element ondersteunt geen events",
-        "eventsTabInError": "Een of meer acties zijn verkeerd geconfigureerd."
+        "eventsTabInError": "Een of meer acties zijn verkeerd geconfigureerd.",
+        "visibilityTabInError": "De zichtbaarheidsvoorwaarde bevat een ongeldige formule."
     },
     "emptySidePanelState": {
         "message": "Klik op een van de elementen om meer details te zien"
@@ -321,7 +335,9 @@
         "loginToastMessage": "Je bent succesvol aangemeld.",
         "loginErrorToastTitle": "Authenticatie mislukt",
         "authorizedToastTitle": "Authenticatie vereist",
-        "authorizedToastMessage": "Je moet ingelogd zijn om toegang te krijgen tot deze pagina. Log in om verder te gaan."
+        "authorizedToastMessage": "Je moet ingelogd zijn om toegang te krijgen tot deze pagina. Log in om verder te gaan.",
+        "siteUpdatedToastTitle": "Site bijgewerkt",
+        "siteUpdatedToastMessage": "Deze site is bijgewerkt terwijl je hem gebruikte, dus de pagina is opnieuw geladen. Probeer het opnieuw."
     },
     "integrationSettings": {
         "title": "Integraties",
@@ -341,6 +357,18 @@
         "actionLabel": "Actie",
         "nameLabel": "Naam",
         "integrationLabel": "Verbinding"
+    },
+    "dataSourceTestForm": {
+        "buttonLabelTest": "Gegevensbron testen",
+        "buttonLabelTestAgain": "Gegevensbron opnieuw testen",
+        "testDescription": "Test deze gegevensbron om te zien welke gegevens deze teruggeeft. De velden kunnen daarna in je elementen worden gebruikt.",
+        "sampleDataModalTitle": "Payload voor {dataSourceName}",
+        "sampleDataModalSubTitle": "JSON-payload",
+        "unexpectedError": "De gegevensbron kon niet worden getest.",
+        "lastResponse": "Laatste antwoord",
+        "succeeded": "Geslaagd",
+        "failed": "Mislukt",
+        "openInFull": "Volledig openen"
     },
     "dataSourceContext": {
         "addDataSource": "Nieuwe gegevensbron toevoegen",
@@ -388,6 +416,7 @@
         "metadata": "Metadata"
     },
     "tableElementForm": {
+        "styleColumn": "Opmaak",
         "addField": "veld toevoegen",
         "itemsPerPage": "Items per pagina",
         "fieldType": "Type",
@@ -554,6 +583,7 @@
     },
     "currentRecordDataProviderType": {
         "index": "Index",
+        "chipSourceName": "Huidig record",
         "firstPartName": "Gegevensbron: {name}",
         "schemaProperty": "{prefixName}: {schemaProperty}"
     },
@@ -631,10 +661,12 @@
     "eventTypes": {
         "submitLabel": "Op versturen",
         "clickLabel": "Op klik",
+        "changeLabel": "Bij wijziging",
         "afterLoginLabel": "Na inloggen"
     },
     "getExpressionComponent": {
-        "errorTooltip": "Ongeldige verwijzing"
+        "errorTooltip": "Ongeldige verwijzing",
+        "remove": "Deze gegevens verwijderen"
     },
     "formContainerElementForm": {
         "submitButtonLabel": "Verstuur knop",
@@ -644,7 +676,8 @@
         "resetToInitialValuesDescription": "Als aangevinkt, worden de standaardwaarden van het formulier gebruikt om het formulier te resetten na een succesvolle verzending. Als niet aangevinkt, blijven de waarden van de gebruiker behouden."
     },
     "subDomainForm": {
-        "domainNameLabel": "Domeinnaam"
+        "domainNameLabel": "Domeinnaam",
+        "noDotError": "Het subdomein mag geen punt bevatten"
     },
     "linkField": {
         "details": "Details"
@@ -677,6 +710,7 @@
         "targetNewTab": "Nieuw tabblad"
     },
     "iframeElementForm": {
+        "untrustedContent": "Ingesloten inhoud is geblokkeerd. Gebruik Controleren en vertrouwen in de applicatiekop of in Algemene instellingen om deze te bekijken en in te schakelen.",
         "empty": "Leeg IFrame...",
         "sourceTypeLabel": "Bron soort",
         "urlLabel": "URL",
@@ -692,7 +726,9 @@
         "heightPlaceholder": "Hoogte in pixels",
         "missingValue": "IFrame bron ontbreekt...",
         "emptyValue": "Lege IFrame bron...",
-        "editorPreviewPlaceholder": "Dit iframe wordt niet weergegeven in de editor.\nGebruik Voorbeeld om te zien hoe het eruitziet in je applicatie."
+        "editorPreviewPlaceholder": "Dit iframe wordt niet weergegeven in de editor.\nGebruik Voorbeeld om te zien hoe het eruitziet in je applicatie.",
+        "editorEmbedHint": "Sommige ingesloten inhoud wordt alleen volledig weergegeven in Voorbeeld.",
+        "editorEmbedHintPublished": "Sommige ingesloten inhoud wordt alleen volledig weergegeven in je gepubliceerde applicatie."
     },
     "dropdownOptionSelector": {
         "label": "Opties",
@@ -738,7 +774,7 @@
         "allVisitors": "Alle bezoekers",
         "loggedInVisitors": "Aangemelde bezoekers",
         "notLoggedInVisitors": "Uitgelogde bezoekers",
-        "warningMessage": "Op dit moment wordt de zichtbaarheid alleen toegepast in de UI, de onderliggende gegevens zijn nog steeds toegankelijk via de API. Raadpleeg de &lt;a href='https://baserow.io/user-docs/application-builder-element-visibility#note-accessing-hidden-data-via-api'&gt;documentatie&lt;/a&gt; voor meer informatie over gegevensbeveiliging.",
+        "warningMessage": "Bekijk de {link} voor meer informatie over hoe we gegevens beveiligen.",
         "warningTitle": "We verbeteren voortdurend de beveiliging",
         "excludedRolesLabel": "alle rollen behalve",
         "switchAllowLabel": "Sta toe",
@@ -872,8 +908,10 @@
         "imageBorderRadiusPlaceholder": "Voer de afbeelding rand radius in"
     },
     "choiceElementForm": {
+        "extraSettings": "Extra instellingen",
         "multiple": "Meerdere waarden toestaan",
         "display": "Weergave",
+        "enableSearch": "Zoeken inschakelen",
         "dropdown": "Dropdown",
         "checkbox": "Checkbox",
         "radio": "Radio"
@@ -1263,7 +1301,7 @@
         "invalidContentMessage": "Een of meer velden bevatten ongeldige waarden.",
         "serviceMisconfiguredTitle": "Onvolledige configuratie",
         "serviceMisconfiguredMessage": "Controleer de configuratie.",
-        "errorWorkflowActionDispatch": "De actie \"{naam}\" is mislukt: ",
+        "errorWorkflowActionDispatch": "De actie \"{name}\" is mislukt: ",
         "errorDataSourceDispatch": "Mislukt bij het laden van \"{name}\" gegevens: "
     },
     "workflowAction": {

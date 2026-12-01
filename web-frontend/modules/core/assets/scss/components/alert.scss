@@ -38,6 +38,11 @@
 .alert__message {
   margin-top: 4px;
 
+  &:first-child {
+    margin-top: 1px;
+    line-height: 18px;
+  }
+
   a {
     text-decoration: underline;
   }
@@ -185,5 +190,37 @@
       transparent;
     animation: spin infinite 1800ms;
     animation-timing-function: cubic-bezier(0.785, 0.135, 0.15, 0.86);
+  }
+}
+
+// Compact status messages keep their type colors without an enclosing box.
+.alert--compact {
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+
+  .alert__wrapper {
+    padding: 0;
+    gap: 6px;
+  }
+
+  .alert__icon {
+    font-size: 16px;
+    line-height: 18px;
+  }
+
+  .alert__content {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .alert__message {
+    color: var(--alert-message-color);
+
+    &:first-child {
+      margin-top: 0;
+    }
   }
 }

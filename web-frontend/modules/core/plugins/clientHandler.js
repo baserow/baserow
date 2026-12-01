@@ -2,6 +2,7 @@ import axios from 'axios'
 import { showError, useRuntimeConfig } from '#imports'
 
 import { upperCaseFirst } from '@baserow/modules/core/utils/string'
+import { addPrivateLinkTokenHeader } from '@baserow/modules/core/utils/templatePrivateLink'
 import { makeRefreshAuthInterceptor } from '@baserow/modules/core/plugins/clientAuthRefresh'
 
 export class ResponseErrorMessage {
@@ -24,6 +25,10 @@ export class ClientErrorMap {
       ERROR_USER_NOT_IN_GROUP: new ResponseErrorMessage(
         $i18n.t('clientHandler.userNotInWorkspaceTitle'),
         $i18n.t('clientHandler.userNotInWorkspaceDescription')
+      ),
+      ERROR_GROUP_INVITATION_EMAIL_NOT_VERIFIED: new ResponseErrorMessage(
+        $i18n.t('clientHandler.invitationEmailNotVerifiedTitle'),
+        $i18n.t('clientHandler.invitationEmailNotVerifiedDescription')
       ),
       ERROR_USER_INVALID_GROUP_PERMISSIONS: new ResponseErrorMessage(
         $i18n.t('clientHandler.invalidWorkspacePermissionsTitle'),
@@ -114,6 +119,30 @@ export class ClientErrorMap {
         $i18n.t('clientHandler.maximumSnapshotsReachedTitle'),
         $i18n.t('clientHandler.maximumSnapshotsReachedDescription')
       ),
+      ERROR_MAX_SNAPSHOTS_IS_ZERO: new ResponseErrorMessage(
+        $i18n.t('clientHandler.maxSnapshotsIsZeroTitle'),
+        $i18n.t('clientHandler.maxSnapshotsIsZeroDescription')
+      ),
+      ERROR_MAX_SNAPSHOTS_FULL_OF_PROTECTED: new ResponseErrorMessage(
+        $i18n.t('clientHandler.maxSnapshotsFullOfProtectedTitle'),
+        $i18n.t('clientHandler.maxSnapshotsFullOfProtectedDescription')
+      ),
+      ERROR_MAX_SNAPSHOTS_EXCEEDS_ALLOWANCE: new ResponseErrorMessage(
+        $i18n.t('clientHandler.maxSnapshotsExceedsAllowanceTitle'),
+        $i18n.t('clientHandler.maxSnapshotsExceedsAllowanceDescription')
+      ),
+      ERROR_MAX_SNAPSHOTS_ABOVE_LIMIT: new ResponseErrorMessage(
+        $i18n.t('clientHandler.maxSnapshotsAboveLimitTitle'),
+        $i18n.t('clientHandler.maxSnapshotsAboveLimitDescription')
+      ),
+      ERROR_MAX_SNAPSHOTS_BELOW_PROTECTED: new ResponseErrorMessage(
+        $i18n.t('clientHandler.maxSnapshotsBelowProtectedTitle'),
+        $i18n.t('clientHandler.maxSnapshotsBelowProtectedDescription')
+      ),
+      ERROR_MAX_SNAPSHOTS_CHANGE_DELETES_SNAPSHOTS: new ResponseErrorMessage(
+        $i18n.t('clientHandler.maxSnapshotsChangeDeletesSnapshotsTitle'),
+        $i18n.t('clientHandler.maxSnapshotsChangeDeletesSnapshotsDescription')
+      ),
       ERROR_SNAPSHOT_IS_BEING_CREATED: new ResponseErrorMessage(
         $i18n.t('clientHandler.snapshotBeingCreatedTitle'),
         $i18n.t('clientHandler.snapshotBeingCreatedDescription')
@@ -151,6 +180,22 @@ export class ClientErrorMap {
         $i18n.t('clientHandler.maxLocksPerTransactionExceededTitle'),
         $i18n.t('clientHandler.maxLocksPerTransactionExceededDescription')
       ),
+      ERROR_TEMPLATE_BLOCKED: new ResponseErrorMessage(
+        $i18n.t('clientHandler.templateBlockedTitle'),
+        $i18n.t('clientHandler.templateBlockedDescription')
+      ),
+      ERROR_TEMPLATE_HAS_NO_CONTENT: new ResponseErrorMessage(
+        $i18n.t('clientHandler.templateHasNoContentTitle'),
+        $i18n.t('clientHandler.templateHasNoContentDescription')
+      ),
+      ERROR_TEMPLATE_UPDATED: new ResponseErrorMessage(
+        $i18n.t('clientHandler.templateUpdatedTitle'),
+        $i18n.t('clientHandler.templateUpdatedDescription')
+      ),
+      ERROR_USER_TEMPLATES_DISABLED: new ResponseErrorMessage(
+        $i18n.t('clientHandler.userTemplatesDisabledTitle'),
+        $i18n.t('clientHandler.userTemplatesDisabledDescription')
+      ),
       ERROR_LAST_ADMIN_OF_GROUP: new ResponseErrorMessage(
         $i18n.t('clientHandler.lastAdminTitle'),
         $i18n.t('clientHandler.lastAdminMessage')
@@ -174,6 +219,14 @@ export class ClientErrorMap {
       ERROR_CANNOT_CREATE_ROWS_IN_TABLE: new ResponseErrorMessage(
         $i18n.t('clientHandler.cannotCreateRowsInTableTitle'),
         $i18n.t('clientHandler.cannotCreateRowsInTableDescription')
+      ),
+      ERROR_CANNOT_READ_LINKED_TABLE: new ResponseErrorMessage(
+        $i18n.t('clientHandler.cannotReadLinkedTableTitle'),
+        $i18n.t('clientHandler.cannotReadLinkedTableDescription')
+      ),
+      ERROR_LINKED_ROWS_NOT_VISIBLE_IN_VIEW: new ResponseErrorMessage(
+        $i18n.t('clientHandler.cannotReadLinkedTableTitle'),
+        $i18n.t('clientHandler.linkedRowsNotVisibleInViewDescription')
       ),
       ERROR_DATABASE_DEADLOCK: new ResponseErrorMessage(
         $i18n.t('clientHandler.databaseDeadlockTitle'),
@@ -588,6 +641,7 @@ export default defineNuxtPlugin({
     const clientErrorMap = new ClientErrorMap(nuxtApp)
 
     client.interceptors.request.use(prepareRequestHeaders(store))
+    client.interceptors.request.use(addPrivateLinkTokenHeader(nuxtApp))
 
     client.interceptors.response.use(
       null,

@@ -1,5 +1,6 @@
 import { Registerable } from '@baserow/modules/core/registry'
 import ApplicationForm from '@baserow/modules/core/components/application/ApplicationForm'
+import CreateApplicationModal from '@baserow/modules/core/components/application/CreateApplicationModal'
 
 /**
  * The application type base class that can be extended when creating a plugin
@@ -28,6 +29,23 @@ export class ApplicationType extends Registerable {
   }
 
   /**
+   * Describes the permissions included when taking a snapshot of this application.
+   */
+  getSnapshotPermissionDescription() {
+    return this.app.$i18n.t('applicationSnapshotPermissions.description', {
+      applicationTypeName: this.getName().toLowerCase(),
+    })
+  }
+
+  /**
+   * The label of a link that opens an application of this type, like "View
+   * database". A string per type, so that translators decide on the case.
+   */
+  getViewLabel() {
+    return null
+  }
+
+  /**
    * Small description of the application type, shown in the create new application
    * context menu.
    */
@@ -51,6 +69,15 @@ export class ApplicationType extends Registerable {
   }
 
   /**
+   * The name used for a trashed application of this type in the trash, for
+   * example in "{user} deleted {type} {title}".
+   */
+  getTrashItemTypeName() {
+    const { $i18n: i18n } = this.app
+    return i18n.t('trashType.application')
+  }
+
+  /**
    * The form component that will be rendered when creating a new instance of
    * this application. By default the ApplicationForm component is returned, but
    * this only contains a name field. If custom fields are required upon
@@ -58,6 +85,15 @@ export class ApplicationType extends Registerable {
    */
   getApplicationFormComponent() {
     return ApplicationForm
+  }
+
+  /**
+   * The modal that creates an application of this type. It receives the
+   * `applicationType` and `workspace` props, emits `created` with the new
+   * application and exposes `toggle`, `show` and `hide`.
+   */
+  getCreateModalComponent() {
+    return CreateApplicationModal
   }
 
   /**
@@ -98,6 +134,22 @@ export class ApplicationType extends Registerable {
   }
 
   /**
+   * Whether an installed application of this type acts as an identity that the
+   * install creates for it, with access to only the installed applications.
+   */
+  createsIdentityOnInstall(application) {
+    return false
+  }
+
+  /**
+   * Whether an application of this type in an export file can refer to one of
+   * the identities of the file, which an import then creates.
+   */
+  canReferToExportedIdentities() {
+    return false
+  }
+
+  /**
    * Should return an array where the first element is the describing name of the
    * dependents in singular and the second element in plural. Can be null if there
    * aren't any dependants.
@@ -117,6 +169,30 @@ export class ApplicationType extends Registerable {
    */
   getDependents() {
     return []
+  }
+
+  /**
+   * Returns why something in the application needs the user's attention, for
+   * example a misconfigured integration, or null when nothing does. It's used
+   * to flag the application in the sidebar, so the user can follow the trail
+   * to the issue.
+   *
+   * @param {object} application The application to check.
+   * @returns {string|null} The error message, if any.
+   */
+  getErrorMessage(application) {
+    return null
+  }
+
+  /**
+   * Override `getErrorMessage` instead of this method so an application in
+   * error also provides a user-facing explanation.
+   *
+   * @param {object} application The application to check.
+   * @returns {boolean} If the application is in error.
+   */
+  isInError(application) {
+    return Boolean(this.getErrorMessage(application))
   }
 
   constructor(...args) {
@@ -217,5 +293,46 @@ export class ApplicationType extends Registerable {
 
   getOrder() {
     return 50
+  }
+}
+
+/**
+ * The hidden application of a workspace that owns its workspace integrations.
+ * Baserow keeps one per workspace and nobody creates, opens or deletes it, so it's
+ * never shown. The application store leaves it out of its lists and returns it with
+ * `getSharedApplication`, and the integration store keeps the workspace
+ * integrations on it like on any other application.
+ */
+export class SharedApplicationType extends ApplicationType {
+  static getType() {
+    return 'shared'
+  }
+
+  getIconClass() {
+    return 'iconoir-ev-plug'
+  }
+
+  getName() {
+    return this.app.$i18n.t('applicationType.shared')
+  }
+
+  supportsTrash() {
+    return false
+  }
+
+  populate(application) {
+    const values = super.populate(application)
+    if (!values.integrations) {
+      values.integrations = []
+    }
+    return values
+  }
+
+  isVisible(application) {
+    return false
+  }
+
+  canBeCreated() {
+    return false
   }
 }

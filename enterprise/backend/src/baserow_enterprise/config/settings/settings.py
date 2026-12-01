@@ -15,6 +15,22 @@ def setup(settings):
         value['engine'] = 'some custom engine'
     """
 
+    settings.BASEROW_SEMANTIC_SEARCH_CHUNK_SIZE = int(
+        os.getenv("BASEROW_SEMANTIC_SEARCH_CHUNK_SIZE", "") or 1000
+    )
+    settings.BASEROW_SEMANTIC_SEARCH_CHUNK_OVERLAP = int(
+        os.getenv("BASEROW_SEMANTIC_SEARCH_CHUNK_OVERLAP", "") or 150
+    )
+    settings.BASEROW_SEMANTIC_SEARCH_MAX_CHUNKS_PER_CELL = int(
+        os.getenv("BASEROW_SEMANTIC_SEARCH_MAX_CHUNKS_PER_CELL", "") or 30
+    )
+    settings.BASEROW_SEMANTIC_SEARCH_TASK_TIME_BUDGET_SECONDS = int(
+        os.getenv("BASEROW_SEMANTIC_SEARCH_TASK_TIME_BUDGET_SECONDS", "") or 240
+    )
+    settings.BASEROW_SEMANTIC_SEARCH_MAX_RESULTS = int(
+        os.getenv("BASEROW_SEMANTIC_SEARCH_MAX_RESULTS", "") or 100
+    )
+
     settings.BASEROW_ENTERPRISE_USER_SOURCE_COUNTING_TASK_INTERVAL_MINUTES = int(
         os.getenv("BASEROW_ENTERPRISE_USER_SOURCE_COUNTING_TASK_INTERVAL_MINUTES", "")
         or 15
@@ -32,6 +48,23 @@ def setup(settings):
 
     settings.BASEROW_ENTERPRISE_AUDIT_LOG_RETENTION_DAYS = int(
         os.getenv("BASEROW_ENTERPRISE_AUDIT_LOG_RETENTION_DAYS", "") or 365
+    )
+
+    # The shortest interval, in minutes, an automatic snapshot schedule can run at.
+    # Snapshots copy a whole application, so the default is hourly. Self-hosters can
+    # lower it if they choose to.
+    settings.BASEROW_ENTERPRISE_AUTOMATIC_SNAPSHOTS_MIN_INTERVAL_MINUTES = max(
+        1,
+        int(
+            os.getenv("BASEROW_ENTERPRISE_AUTOMATIC_SNAPSHOTS_MIN_INTERVAL_MINUTES", "")
+            or 60
+        ),
+    )
+
+    # The Celery queue the automatic snapshots are created on. It makes it possible
+    # to run them on dedicated workers, so they can't crowd out the user exports.
+    settings.BASEROW_ENTERPRISE_AUTOMATIC_SNAPSHOTS_QUEUE_NAME = (
+        os.getenv("BASEROW_ENTERPRISE_AUTOMATIC_SNAPSHOTS_QUEUE_NAME", "") or "export"
     )
 
     # Comma-separated list of percentages (e.g. "50,80,95") at which the members of a

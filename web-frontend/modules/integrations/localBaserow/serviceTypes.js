@@ -36,7 +36,9 @@ export class LocalBaserowTableServiceType extends ServiceType {
 
   getSchemaProperties(service) {
     const schema = this.getDataSchema(service)
-    return this.returnsList ? schema?.items?.properties : schema?.properties
+    return this.returnsList(service)
+      ? schema?.items?.properties
+      : schema?.properties
   }
 
   getSchemaProperty(service, propertyName) {
@@ -79,10 +81,12 @@ export class LocalBaserowTableServiceType extends ServiceType {
       // reported by the more specific checks below (e.g. no table selected).
       // Callers must only pass `application` when the builder's integrations are
       // loaded in the store (editor mode) - see WorkflowActionServiceType.
+      let integration = null
       if (application !== undefined && service.integration_id) {
-        const integration = this.app.$store.getters[
-          'integration/getIntegrationById'
-        ](application, service.integration_id)
+        integration = this.app.$store.getters['integration/getIntegrationById'](
+          application,
+          service.integration_id
+        )
         // A data source whose integration has been trashed keeps its
         // integration_id, but the trashed integration is no longer in the store,
         // so it can't be resolved — the data source is misconfigured.
@@ -90,11 +94,42 @@ export class LocalBaserowTableServiceType extends ServiceType {
           return this.app.$i18n.t('serviceType.errorMisconfiguredIntegration')
         }
       }
+      const inheritedError = super.getErrorMessage({ service, application })
+      if (inheritedError) {
+        return inheritedError
+      }
       if (!service.table_id) {
         return this.app.$i18n.t('serviceType.errorNoTableSelected')
       }
+      if (this.isViewUnusable(service, integration)) {
+        return this.app.$i18n.t('serviceType.errorViewUnusable')
+      }
     }
     return super.getErrorMessage({ service, application })
+  }
+
+  /**
+   * Whether the view of the service can't be used through its integration, for
+   * example because it became a personal view. The integration lists the views it
+   * offers per database, so the view is unusable when its table is listed and the
+   * view itself isn't. Nothing is reported when the table isn't listed, because
+   * the views of that table are then unknown.
+   *
+   * @param service - The service object.
+   * @param integration - The integration of the service, if it's resolved.
+   * @returns {boolean} - If the view of the service can't be used.
+   */
+  isViewUnusable(service, integration) {
+    if (!service.view_id || !integration) {
+      return false
+    }
+    const database = (integration.context_data?.databases || []).find(
+      ({ tables }) => tables.some(({ id }) => id === service.table_id)
+    )
+    if (!database) {
+      return false
+    }
+    return !database.views.some(({ id }) => id === service.view_id)
   }
 
   /**
@@ -140,7 +175,7 @@ export class LocalBaserowTableServiceType extends ServiceType {
     let humanName = field
 
     if (schema && typeof field === 'string' && field.startsWith('field_')) {
-      if (this.returnsList) {
+      if (this.returnsList(service)) {
         if (schema.items?.properties?.[field]?.title) {
           humanName = schema.items.properties[field].title
         }
@@ -166,7 +201,17 @@ export class DataSourceLocalBaserowTableServiceType extends DataSourceServiceTyp
    * specialized rendering and formula paths.
    */
   getDefaultCollectionFields(service) {
-    const properties = this.getSchemaProperties(service) || {}
+    return this.getCollectionFieldsForProperties(
+      this.getSchemaProperties(service) || {},
+      'current_record'
+    )
+  }
+
+  /**
+   * @param {object} properties - The schema properties of a record.
+   * @param {string} recordPath - The formula path to a record.
+   */
+  getCollectionFieldsForProperties(properties, recordPath) {
     return Object.keys(properties)
       .filter(
         (field) =>
@@ -180,7 +225,7 @@ export class DataSourceLocalBaserowTableServiceType extends DataSourceServiceTyp
           ? type
           : properties[field].original_type || type
         let outputType = 'text'
-        let valueFormula = `get('current_record.${field}')`
+        let valueFormula = `get('${recordPath}.${field}')`
         if (originalType === 'boolean') {
           outputType = 'boolean'
         } else if (originalType === 'rating') {
@@ -202,21 +247,21 @@ export class DataSourceLocalBaserowTableServiceType extends DataSourceServiceTyp
             id: uuid(),
             name: properties[field].title,
             type: 'image',
-            src: { formula: `get('current_record.${field}.*.url')` },
-            alt: { formula: `get('current_record.${field}.*.visible_name')` },
+            src: { formula: `get('${recordPath}.${field}.*.url')` },
+            alt: { formula: `get('${recordPath}.${field}.*.visible_name')` },
           }
         } else if (
           originalType === 'last_modified_by' ||
           originalType === 'created_by'
         ) {
-          valueFormula = `get('current_record.${field}.name')`
+          valueFormula = `get('${recordPath}.${field}.name')`
         } else if (originalType === 'single_select') {
-          valueFormula = `get('current_record.${field}.value')`
+          valueFormula = `get('${recordPath}.${field}.value')`
         }
         if (originalType === 'multiple_collaborators') {
-          valueFormula = `get('current_record.${field}.*.name')`
+          valueFormula = `get('${recordPath}.${field}.*.name')`
         } else if (type === 'array') {
-          valueFormula = `get('current_record.${field}.*.value')`
+          valueFormula = `get('${recordPath}.${field}.*.value')`
         }
         return {
           name: properties[field].title,
@@ -323,7 +368,7 @@ export class LocalBaserowListRowsServiceType extends DataSourceLocalBaserowTable
     return LocalBaserowAdhocHeader
   }
 
-  get returnsList() {
+  returnsList(service) {
     return true
   }
 
@@ -465,7 +510,7 @@ export class LocalBaserowAggregateRowsServiceType extends DataSourceLocalBaserow
   }
 }
 
-export class LocalBaserowCreateRowWorkflowServiceType extends WorkflowActionServiceTypeMixin(
+export class LocalBaserowCreateRowServiceType extends WorkflowActionServiceTypeMixin(
   LocalBaserowTableServiceType
 ) {
   static getType() {
@@ -501,7 +546,7 @@ export class LocalBaserowCreateRowWorkflowServiceType extends WorkflowActionServ
   }
 }
 
-export class LocalBaserowUpsertRowsWorkflowServiceType extends WorkflowActionServiceTypeMixin(
+export class LocalBaserowUpsertRowsServiceType extends WorkflowActionServiceTypeMixin(
   LocalBaserowTableServiceType
 ) {
   supportedTables(tables) {
@@ -510,7 +555,7 @@ export class LocalBaserowUpsertRowsWorkflowServiceType extends WorkflowActionSer
     )
   }
 
-  get returnsList() {
+  returnsList(service) {
     return true
   }
 
@@ -530,7 +575,7 @@ export class LocalBaserowUpsertRowsWorkflowServiceType extends WorkflowActionSer
   }
 }
 
-export class LocalBaserowCreateRowsWorkflowServiceType extends LocalBaserowUpsertRowsWorkflowServiceType {
+export class LocalBaserowCreateRowsServiceType extends LocalBaserowUpsertRowsServiceType {
   static getType() {
     return 'local_baserow_create_rows'
   }
@@ -548,7 +593,7 @@ export class LocalBaserowCreateRowsWorkflowServiceType extends LocalBaserowUpser
   }
 }
 
-export class LocalBaserowUpdateRowWorkflowServiceType extends WorkflowActionServiceTypeMixin(
+export class LocalBaserowUpdateRowServiceType extends WorkflowActionServiceTypeMixin(
   LocalBaserowTableServiceType
 ) {
   static getType() {
@@ -587,7 +632,7 @@ export class LocalBaserowUpdateRowWorkflowServiceType extends WorkflowActionServ
   }
 }
 
-export class LocalBaserowUpdateRowsWorkflowServiceType extends LocalBaserowUpsertRowsWorkflowServiceType {
+export class LocalBaserowUpdateRowsServiceType extends LocalBaserowUpsertRowsServiceType {
   static getType() {
     return 'local_baserow_update_rows'
   }
@@ -605,7 +650,7 @@ export class LocalBaserowUpdateRowsWorkflowServiceType extends LocalBaserowUpser
   }
 }
 
-export class LocalBaserowDeleteRowWorkflowServiceType extends WorkflowActionServiceTypeMixin(
+export class LocalBaserowDeleteRowServiceType extends WorkflowActionServiceTypeMixin(
   LocalBaserowTableServiceType
 ) {
   static getType() {
@@ -641,11 +686,51 @@ export class LocalBaserowDeleteRowWorkflowServiceType extends WorkflowActionServ
   }
 }
 
-export class LocalBaserowTriggerServiceType extends TriggerServiceTypeMixin(
+export class LocalBaserowTableSignalTriggerServiceType extends TriggerServiceTypeMixin(
   LocalBaserowTableServiceType
 ) {
-  get returnsList() {
+  /**
+   * The message naming a service of this type after its table, with a
+   * `{tableName}` placeholder, or null when the type has none.
+   */
+  get defaultNameTemplate() {
+    return null
+  }
+
+  /**
+   * @param {object|null} service The trigger service.
+   * @param {object} formChoices What its form chooses from: the `databases`
+   *   with the tables it may watch.
+   * @returns {string} The name with the service's table, or the type's name
+   *   while the table is unknown.
+   */
+  getDefaultName(service, { databases = [] } = {}) {
+    const table = databases
+      .flatMap((database) => database.tables)
+      .find(({ id }) => id === service?.table_id)
+    return table && this.defaultNameTemplate
+      ? this.app.$i18n.t(this.defaultNameTemplate, { tableName: table.name })
+      : this.name
+  }
+}
+
+export class LocalBaserowRowsSignalTriggerServiceType extends LocalBaserowTableSignalTriggerServiceType {
+  returnsList(service) {
     return true
+  }
+
+  /**
+   * @param {object} service The trigger service.
+   * @returns {object} The count of the event's rows and the name of their table.
+   */
+  getEventContextSchema(service) {
+    return {
+      ...super.getEventContextSchema(service),
+      table: {
+        type: 'string',
+        title: this.app.$i18n.t('serviceType.eventTable'),
+      },
+    }
   }
 
   getErrorMessage({ service }) {
@@ -658,9 +743,9 @@ export class LocalBaserowTriggerServiceType extends TriggerServiceTypeMixin(
   }
 }
 
-export class LocalBaserowRowsCreatedTriggerServiceType extends LocalBaserowTriggerServiceType {
+export class LocalBaserowRowsCreatedTriggerServiceType extends LocalBaserowRowsSignalTriggerServiceType {
   static getType() {
-    return 'rows_created'
+    return 'local_baserow_rows_created'
   }
 
   get name() {
@@ -678,11 +763,15 @@ export class LocalBaserowRowsCreatedTriggerServiceType extends LocalBaserowTrigg
   get formComponent() {
     return LocalBaserowSignalTriggerServiceForm
   }
+
+  get defaultNameTemplate() {
+    return 'serviceType.localBaserowRowsCreatedInTable'
+  }
 }
 
-export class LocalBaserowRowsUpdatedTriggerServiceType extends LocalBaserowTriggerServiceType {
+export class LocalBaserowRowsUpdatedTriggerServiceType extends LocalBaserowRowsSignalTriggerServiceType {
   static getType() {
-    return 'rows_updated'
+    return 'local_baserow_rows_updated'
   }
 
   get name() {
@@ -700,11 +789,15 @@ export class LocalBaserowRowsUpdatedTriggerServiceType extends LocalBaserowTrigg
   get formComponent() {
     return LocalBaserowSignalTriggerServiceForm
   }
+
+  get defaultNameTemplate() {
+    return 'serviceType.localBaserowRowsUpdatedInTable'
+  }
 }
 
-export class LocalBaserowRowsDeletedTriggerServiceType extends LocalBaserowTriggerServiceType {
+export class LocalBaserowRowsDeletedTriggerServiceType extends LocalBaserowRowsSignalTriggerServiceType {
   static getType() {
-    return 'rows_deleted'
+    return 'local_baserow_rows_deleted'
   }
 
   get name() {
@@ -722,11 +815,15 @@ export class LocalBaserowRowsDeletedTriggerServiceType extends LocalBaserowTrigg
   get formComponent() {
     return LocalBaserowSignalTriggerServiceForm
   }
+
+  get defaultNameTemplate() {
+    return 'serviceType.localBaserowRowsDeletedInTable'
+  }
 }
 
-export class LocalBaserowFieldsUpdatedTriggerServiceType extends LocalBaserowTriggerServiceType {
+export class LocalBaserowFieldsUpdatedTriggerServiceType extends LocalBaserowRowsSignalTriggerServiceType {
   static getType() {
-    return 'fields_updated'
+    return 'local_baserow_fields_updated'
   }
 
   get name() {

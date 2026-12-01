@@ -108,7 +108,7 @@
         "licenceId": "Licentie ID",
         "premium": "Premium",
         "expired": "Verlopen",
-        "validity": "Geldig van {start} tot {einde}",
+        "validity": "Geldig van {start} tot {end}",
         "seats": "plaatsen",
         "premiumFeatures": "Premium functies",
         "applicationUsers": "Applicatie gebruikers"
@@ -237,6 +237,9 @@
         },
         "allowPublicExportLabel": "Exporteren toestaan op gedeelde weergave"
     },
+    "premiumDashboardShareOptions": {
+        "hideLogo": "Baserow-logo verbergen op gedeeld dashboard"
+    },
     "viewsContext": {
         "personal": "Persoonlijk"
     },
@@ -314,7 +317,8 @@
     },
     "premiumFieldType": {
         "ai": "AI prompt",
-        "aiDescription": "Een alleen-lezen veld dat AI-gegenereerde tekst bevat op basis van de veldprompt."
+        "aiDescription": "Een alleen-lezen veld dat AI-gegenereerde tekst bevat op basis van de veldprompt.",
+        "aiRichTextDescription": "Een alleen-lezen veld dat AI-gegenereerde tekst bevat op basis van de veldprompt, opgemaakt met markdown."
     },
     "aiFormulaModal": {
         "title": "Formule genereren met AI",
@@ -394,6 +398,7 @@
     },
     "chart": {
         "other": "Andere",
+        "empty": "Leeg",
         "true": "waar",
         "false": "onwaar"
     },
@@ -421,6 +426,8 @@
         "aggregationTypeLabel": "Samenvatting",
         "deleteSeries": "Serie verwijderen",
         "chartType": "Grafiektype",
+        "seriesColor": "Kleur",
+        "automaticColor": "Automatische kleur gebruiken",
         "barChart": "Staaf",
         "lineChart": "Lijn",
         "pieChart": "Cirkel",
@@ -431,6 +438,12 @@
         "groupByFieldLabel": "Groeperen op",
         "groupByNone": "Geen",
         "groupByRowId": "Rij-ID",
+        "groupedByField": "Gegroepeerd op {field}",
+        "bucketLimit": "Maximum aantal groepen",
+        "bucketLimitHelp": "Inclusief de groep Overig. Laat leeg om het servermaximum ({max}) te gebruiken.",
+        "modeLabel": "Meervoudige selecties groeperen",
+        "completeSelection": "Volledige selectie",
+        "eachOption": "Elke geselecteerde optie",
         "rowIdDisabledTooltip": "Groeperen op rij-ID is momenteel niet beschikbaar omdat het primaire veld meerdere waarden kan bevatten."
     },
     "aggregationSortByForm": {

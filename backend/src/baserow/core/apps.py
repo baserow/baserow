@@ -12,6 +12,10 @@ class CoreConfig(AppConfig):
     name = "baserow.core"
 
     def ready(self):
+        from baserow.core.user.managers import install_user_managers
+
+        install_user_managers()
+
         import pydantic_ai
 
         # Otherwise the first uninstrumented agent run prints a Logfire promo to stderr.
@@ -25,6 +29,8 @@ class CoreConfig(AppConfig):
 
         DecimalField.to_python = LenientDecimalField.to_python
 
+        # Registers the check of the encryption keys.
+        import baserow.core.encryption  # noqa: F401
         from baserow.core.action.registries import (
             action_scope_registry,
             action_type_registry,
@@ -37,9 +43,14 @@ class CoreConfig(AppConfig):
 
         trash_item_type_registry.register(WorkspaceTrashableItemType())
         trash_item_type_registry.register(ApplicationTrashableItemType())
-        from .agents.trash_types import AgentTrashableItemType
+        from .identities.trash_types import IdentityTrashableItemType
 
-        trash_item_type_registry.register(AgentTrashableItemType())
+        trash_item_type_registry.register(IdentityTrashableItemType())
+
+        from baserow.core.application_types import SharedApplicationType
+        from baserow.core.registries import application_type_registry
+
+        application_type_registry.register(SharedApplicationType())
 
         from baserow.core.formula.registries import formula_runtime_function_registry
         from baserow.core.formula.runtime_formula_types import (
@@ -74,6 +85,7 @@ class CoreConfig(AppConfig):
             RuntimeLessThan,
             RuntimeLessThanOrEqual,
             RuntimeLower,
+            RuntimeMarkdownToHtml,
             RuntimeMinus,
             RuntimeMinute,
             RuntimeMonth,
@@ -149,6 +161,7 @@ class CoreConfig(AppConfig):
         formula_runtime_function_registry.register(RuntimeStrip())
         formula_runtime_function_registry.register(RuntimeEncodeUri())
         formula_runtime_function_registry.register(RuntimeEncodeUriComponent())
+        formula_runtime_function_registry.register(RuntimeMarkdownToHtml())
         formula_runtime_function_registry.register(RuntimeSum())
         formula_runtime_function_registry.register(RuntimeAvg())
         formula_runtime_function_registry.register(RuntimeAt())
@@ -201,6 +214,7 @@ class CoreConfig(AppConfig):
         from .object_scopes import (
             ApplicationObjectScopeType,
             CoreObjectScopeType,
+            WorkspaceInvitationLinkObjectScopeType,
             WorkspaceInvitationObjectScopeType,
             WorkspaceObjectScopeType,
             WorkspaceUserObjectScopeType,
@@ -211,27 +225,28 @@ class CoreConfig(AppConfig):
         object_scope_type_registry.register(ApplicationObjectScopeType())
         object_scope_type_registry.register(WorkspaceObjectScopeType())
         object_scope_type_registry.register(WorkspaceInvitationObjectScopeType())
+        object_scope_type_registry.register(WorkspaceInvitationLinkObjectScopeType())
         object_scope_type_registry.register(SnapshotObjectScopeType())
         object_scope_type_registry.register(WorkspaceUserObjectScopeType())
 
         from baserow.core.registries import subject_type_registry
 
-        from .agents.subjects import AgentSubjectType
         from .subjects import AnonymousUserSubjectType, UserSubjectType
         from .user_sources.subjects import UserSourceUserSubjectType
 
         subject_type_registry.register(UserSubjectType())
         subject_type_registry.register(AnonymousUserSubjectType())
         subject_type_registry.register(UserSourceUserSubjectType())
-        subject_type_registry.register(AgentSubjectType())
 
-        from .agents.operations import (
-            CreateAgentOperationType,
-            DeleteAgentOperationType,
-            ListAgentsWorkspaceOperationType,
-            UpdateAgentOperationType,
-        )
         from .ai_provider.operations import ManageAIProvidersOperationType
+        from .identities.operations import (
+            BindIdentityOperationType,
+            CreateIdentityOperationType,
+            CreateScopedIdentityOperationType,
+            DeleteIdentityOperationType,
+            ListIdentitiesWorkspaceOperationType,
+            UpdateIdentityOperationType,
+        )
         from .notifications.operations import (
             ClearNotificationsOperationType,
             ListNotificationsOperationType,
@@ -239,15 +254,18 @@ class CoreConfig(AppConfig):
         )
         from .operations import (
             CreateApplicationsWorkspaceOperationType,
+            CreateInvitationLinkWorkspaceOperationType,
             CreateInvitationsWorkspaceOperationType,
             CreateWorkspaceOperationType,
             DeleteApplicationOperationType,
+            DeleteWorkspaceInvitationLinkOperationType,
             DeleteWorkspaceInvitationOperationType,
             DeleteWorkspaceOperationType,
             DeleteWorkspaceUserOperationType,
             DuplicateApplicationOperationType,
             ExportWorkspaceOperationType,
             ListApplicationsWorkspaceOperationType,
+            ListInvitationLinksWorkspaceOperationType,
             ListInvitationsWorkspaceOperationType,
             ListWorkspacesOperationType,
             ListWorkspaceUsersWorkspaceOperationType,
@@ -259,6 +277,7 @@ class CoreConfig(AppConfig):
             RestoreWorkspaceOperationType,
             UpdateApplicationOperationType,
             UpdateSettingsOperationType,
+            UpdateWorkspaceInvitationLinkOperationType,
             UpdateWorkspaceInvitationType,
             UpdateWorkspaceOperationType,
             UpdateWorkspaceUserOperationType,
@@ -267,7 +286,10 @@ class CoreConfig(AppConfig):
             CreateSnapshotApplicationOperationType,
             DeleteApplicationSnapshotOperationType,
             ListSnapshotsApplicationOperationType,
+            ReadWorkspaceSnapshotSettingsOperationType,
             RestoreApplicationSnapshotOperationType,
+            UpdateApplicationMaxSnapshotsOperationType,
+            UpdateWorkspaceSnapshotSettingsOperationType,
         )
         from .trash.operations import (
             EmptyApplicationTrashOperationType,
@@ -289,6 +311,10 @@ class CoreConfig(AppConfig):
         operation_type_registry.register(ReadInvitationWorkspaceOperationType())
         operation_type_registry.register(ListWorkspacesOperationType())
         operation_type_registry.register(UpdateWorkspaceInvitationType())
+        operation_type_registry.register(ListInvitationLinksWorkspaceOperationType())
+        operation_type_registry.register(CreateInvitationLinkWorkspaceOperationType())
+        operation_type_registry.register(UpdateWorkspaceInvitationLinkOperationType())
+        operation_type_registry.register(DeleteWorkspaceInvitationLinkOperationType())
         operation_type_registry.register(ReadWorkspaceOperationType())
         operation_type_registry.register(ExportWorkspaceOperationType())
         operation_type_registry.register(UpdateWorkspaceOperationType())
@@ -305,6 +331,9 @@ class CoreConfig(AppConfig):
         operation_type_registry.register(DeleteApplicationSnapshotOperationType())
         operation_type_registry.register(ListSnapshotsApplicationOperationType())
         operation_type_registry.register(RestoreApplicationSnapshotOperationType())
+        operation_type_registry.register(UpdateApplicationMaxSnapshotsOperationType())
+        operation_type_registry.register(ReadWorkspaceSnapshotSettingsOperationType())
+        operation_type_registry.register(UpdateWorkspaceSnapshotSettingsOperationType())
         operation_type_registry.register(ReadWorkspaceTrashOperationType())
         operation_type_registry.register(ReadApplicationTrashOperationType())
         operation_type_registry.register(EmptyApplicationTrashOperationType())
@@ -312,10 +341,12 @@ class CoreConfig(AppConfig):
         operation_type_registry.register(RestoreApplicationOperationType())
         operation_type_registry.register(RestoreWorkspaceOperationType())
         operation_type_registry.register(ReadApplicationOperationType())
-        operation_type_registry.register(ListAgentsWorkspaceOperationType())
-        operation_type_registry.register(CreateAgentOperationType())
-        operation_type_registry.register(UpdateAgentOperationType())
-        operation_type_registry.register(DeleteAgentOperationType())
+        operation_type_registry.register(ListIdentitiesWorkspaceOperationType())
+        operation_type_registry.register(CreateIdentityOperationType())
+        operation_type_registry.register(UpdateIdentityOperationType())
+        operation_type_registry.register(DeleteIdentityOperationType())
+        operation_type_registry.register(BindIdentityOperationType())
+        operation_type_registry.register(CreateScopedIdentityOperationType())
 
         from baserow.core.actions import (
             AcceptWorkspaceInvitationActionType,
@@ -323,20 +354,25 @@ class CoreConfig(AppConfig):
             CreateInitialWorkspaceActionType,
             CreateWorkspaceActionType,
             CreateWorkspaceInvitationActionType,
+            CreateWorkspaceInvitationLinkActionType,
             DeleteApplicationActionType,
             DeleteWorkspaceActionType,
             DeleteWorkspaceInvitationActionType,
+            DeleteWorkspaceInvitationLinkActionType,
             DuplicateApplicationActionType,
             ExportApplicationsActionType,
             ImportApplicationsActionType,
             InstallTemplateActionType,
+            JoinWorkspaceViaInvitationLinkActionType,
             LeaveWorkspaceActionType,
             OrderApplicationsActionType,
             OrderWorkspacesActionType,
             RejectWorkspaceInvitationActionType,
+            UpdateAdminSettingsActionType,
             UpdateApplicationActionType,
             UpdateWorkspaceActionType,
             UpdateWorkspaceInvitationActionType,
+            UpdateWorkspaceInvitationLinkActionType,
         )
 
         action_type_registry.register(CreateWorkspaceActionType())
@@ -352,22 +388,69 @@ class CoreConfig(AppConfig):
         action_type_registry.register(CreateWorkspaceInvitationActionType())
         action_type_registry.register(DeleteWorkspaceInvitationActionType())
         action_type_registry.register(AcceptWorkspaceInvitationActionType())
+        action_type_registry.register(CreateWorkspaceInvitationLinkActionType())
+        action_type_registry.register(UpdateWorkspaceInvitationLinkActionType())
+        action_type_registry.register(DeleteWorkspaceInvitationLinkActionType())
+        action_type_registry.register(JoinWorkspaceViaInvitationLinkActionType())
         action_type_registry.register(RejectWorkspaceInvitationActionType())
         action_type_registry.register(UpdateWorkspaceInvitationActionType())
         action_type_registry.register(LeaveWorkspaceActionType())
         action_type_registry.register(CreateInitialWorkspaceActionType())
         action_type_registry.register(ExportApplicationsActionType())
         action_type_registry.register(ImportApplicationsActionType())
+        action_type_registry.register(UpdateAdminSettingsActionType())
+
+        from baserow.core.identities.actions import (
+            CreateIdentityActionType,
+            CreateScopedIdentityActionType,
+            DeleteIdentityActionType,
+            UpdateIdentityActionType,
+        )
+
+        action_type_registry.register(CreateIdentityActionType())
+        action_type_registry.register(CreateScopedIdentityActionType())
+        action_type_registry.register(UpdateIdentityActionType())
+        action_type_registry.register(DeleteIdentityActionType())
 
         from baserow.core.snapshots.actions import (
             CreateSnapshotActionType,
             DeleteSnapshotActionType,
             RestoreSnapshotActionType,
+            UpdateApplicationMaxSnapshotsActionType,
+            UpdateSnapshotProtectionActionType,
+            UpdateWorkspaceDefaultMaxSnapshotsActionType,
         )
 
         action_type_registry.register(CreateSnapshotActionType())
         action_type_registry.register(DeleteSnapshotActionType())
         action_type_registry.register(RestoreSnapshotActionType())
+        action_type_registry.register(UpdateApplicationMaxSnapshotsActionType())
+        action_type_registry.register(UpdateWorkspaceDefaultMaxSnapshotsActionType())
+        action_type_registry.register(UpdateSnapshotProtectionActionType())
+
+        from baserow.core.user_templates.actions import (
+            ApproveUserTemplateAdminActionType,
+            BlockUserTemplateAdminActionType,
+            CreateUserTemplateActionType,
+            DeleteUserTemplateActionType,
+            RejectUserTemplateAdminActionType,
+            RotateUserTemplatePrivateLinkActionType,
+            UnblockUserTemplateAdminActionType,
+            UpdateUserTemplateActionType,
+            UpdateUserTemplatePrivateLinkActionType,
+            UpdateUserTemplateVisibilityActionType,
+        )
+
+        action_type_registry.register(CreateUserTemplateActionType())
+        action_type_registry.register(UpdateUserTemplateActionType())
+        action_type_registry.register(DeleteUserTemplateActionType())
+        action_type_registry.register(UpdateUserTemplateVisibilityActionType())
+        action_type_registry.register(ApproveUserTemplateAdminActionType())
+        action_type_registry.register(RejectUserTemplateAdminActionType())
+        action_type_registry.register(BlockUserTemplateAdminActionType())
+        action_type_registry.register(UnblockUserTemplateAdminActionType())
+        action_type_registry.register(UpdateUserTemplatePrivateLinkActionType())
+        action_type_registry.register(RotateUserTemplatePrivateLinkActionType())
 
         from baserow.core.trash.actions import (
             EmptyTrashActionType,
@@ -385,14 +468,34 @@ class CoreConfig(AppConfig):
         trash_operation_type_registry.register(DefaultTrashOperationType())
 
         from baserow.core.mcp.actions import (
+            ConnectMCPOAuthClientActionType,
             CreateMCPEndpointActionType,
             DeleteMCPEndpointActionType,
+            DisconnectMCPOAuthClientActionType,
             UpdateMCPEndpointActionType,
+            UpdateMCPEndpointToolsActionType,
         )
+        from baserow.core.mcp.groups import (
+            WorkspaceReadMCPToolGroup,
+            WorkspaceUndoMCPToolGroup,
+            mcp_tool_group_registry,
+        )
+        from baserow.core.mcp.registries import mcp_tool_registry
+        from baserow.core.mcp.search.tools import SearchWorkspaceMcpTool
+        from baserow.core.mcp.undo.tools import RedoMcpTool, UndoMcpTool
+
+        mcp_tool_group_registry.register(WorkspaceReadMCPToolGroup())
+        mcp_tool_group_registry.register(WorkspaceUndoMCPToolGroup())
+        mcp_tool_registry.register(SearchWorkspaceMcpTool())
+        mcp_tool_registry.register(UndoMcpTool())
+        mcp_tool_registry.register(RedoMcpTool())
 
         action_type_registry.register(CreateMCPEndpointActionType())
         action_type_registry.register(UpdateMCPEndpointActionType())
+        action_type_registry.register(UpdateMCPEndpointToolsActionType())
         action_type_registry.register(DeleteMCPEndpointActionType())
+        action_type_registry.register(ConnectMCPOAuthClientActionType())
+        action_type_registry.register(DisconnectMCPOAuthClientActionType())
 
         from baserow.core.user.actions import (
             CancelUserDeletionActionType,
@@ -455,6 +558,10 @@ class CoreConfig(AppConfig):
             InstallTemplateJobType,
         )
         from .snapshots.job_types import CreateSnapshotJobType, RestoreSnapshotJobType
+        from .user_templates.job_types import (
+            CreateUserTemplateJobType,
+            DownloadUserTemplateJobType,
+        )
 
         job_type_registry.register(DuplicateApplicationJobType())
         job_type_registry.register(InstallTemplateJobType())
@@ -462,14 +569,20 @@ class CoreConfig(AppConfig):
         job_type_registry.register(RestoreSnapshotJobType())
         job_type_registry.register(ExportApplicationsJobType())
         job_type_registry.register(ImportApplicationsJobType())
+        job_type_registry.register(CreateUserTemplateJobType())
+        job_type_registry.register(DownloadUserTemplateJobType())
 
         from baserow.api.notifications.user_data_types import (
             UnreadUserNotificationsCountPermissionsDataType,
         )
         from baserow.api.user.registries import user_data_registry
-        from baserow.api.user.user_data_types import GlobalPermissionsDataType
+        from baserow.api.user.user_data_types import (
+            GlobalPermissionsDataType,
+            UserFeatureFlagsDataType,
+        )
 
         user_data_registry.register(GlobalPermissionsDataType())
+        user_data_registry.register(UserFeatureFlagsDataType())
         user_data_registry.register(UnreadUserNotificationsCountPermissionsDataType())
 
         from baserow.core.preference_types import (
@@ -542,6 +655,30 @@ class CoreConfig(AppConfig):
         action_type_registry.register(SubmitAbuseReportActionType())
         notification_type_registry.register(AbuseReportCreatedNotificationType())
 
+        from baserow.core.user_templates.notification_types import (
+            BlockedUserTemplateChangedNotificationType,
+            UserTemplateApprovedNotificationType,
+            UserTemplateBlockedNotificationType,
+            UserTemplateChangeRejectedNotificationType,
+            UserTemplateInReviewNotificationType,
+            UserTemplateRejectedNotificationType,
+            UserTemplateUnblockedNotificationType,
+            UserTemplateUnlistedNotificationType,
+        )
+
+        notification_type_registry.register(UserTemplateInReviewNotificationType())
+        notification_type_registry.register(
+            BlockedUserTemplateChangedNotificationType()
+        )
+        notification_type_registry.register(UserTemplateApprovedNotificationType())
+        notification_type_registry.register(UserTemplateRejectedNotificationType())
+        notification_type_registry.register(
+            UserTemplateChangeRejectedNotificationType()
+        )
+        notification_type_registry.register(UserTemplateUnlistedNotificationType())
+        notification_type_registry.register(UserTemplateBlockedNotificationType())
+        notification_type_registry.register(UserTemplateUnblockedNotificationType())
+
         from baserow.core.generative_ai.generative_ai_model_types import (
             AnthropicGenerativeAIModelType,
             BedrockGenerativeAIModelType,
@@ -579,6 +716,15 @@ class CoreConfig(AppConfig):
         # Create all operations from registry
         post_migrate.connect(sync_operations_after_migrate, sender=self)
 
+        from baserow.core.user_templates.archive import clear_template_archive_stamp
+
+        # The archives of user templates built before a migration are stale.
+        post_migrate.connect(
+            clear_template_archive_stamp,
+            sender=self,
+            dispatch_uid="baserow_core_user_template_archive_stamp",
+        )
+
         if settings.CACHALOT_ENABLED:
             pre_migrate.connect(lambda *a, **kw: clear_cachalot_cache(), sender=self)
 
@@ -587,8 +733,11 @@ class CoreConfig(AppConfig):
 
             patch_user_model_str()
 
+        import baserow.core.identities.receivers  # noqa: F401
         import baserow.core.last_viewed.receivers  # noqa: F401
+        import baserow.core.mcp.receivers  # noqa: F401
         import baserow.core.receivers  # noqa: F401
+        import baserow.core.user_templates.receivers  # noqa: F401
         from baserow.core.telemetry.telemetry import setup_logging
 
         setup_logging()
@@ -617,12 +766,18 @@ class CoreConfig(AppConfig):
 
         from baserow.core.integrations.operations import (
             CreateIntegrationOperationType,
+            CreateIntegrationWorkspaceOperationType,
             DeleteIntegrationOperationType,
+            DeleteWorkspaceIntegrationOperationType,
             ListIntegrationsApplicationOperationType,
+            ListIntegrationsWorkspaceOperationType,
             OrderIntegrationsOperationType,
+            OrderIntegrationsWorkspaceOperationType,
             ReadIntegrationOperationType,
             RestoreIntegrationOperationType,
+            RestoreWorkspaceIntegrationOperationType,
             UpdateIntegrationOperationType,
+            UpdateWorkspaceIntegrationOperationType,
         )
 
         operation_type_registry.register(CreateIntegrationOperationType())
@@ -632,6 +787,12 @@ class CoreConfig(AppConfig):
         operation_type_registry.register(ReadIntegrationOperationType())
         operation_type_registry.register(OrderIntegrationsOperationType())
         operation_type_registry.register(RestoreIntegrationOperationType())
+        operation_type_registry.register(ListIntegrationsWorkspaceOperationType())
+        operation_type_registry.register(CreateIntegrationWorkspaceOperationType())
+        operation_type_registry.register(OrderIntegrationsWorkspaceOperationType())
+        operation_type_registry.register(UpdateWorkspaceIntegrationOperationType())
+        operation_type_registry.register(DeleteWorkspaceIntegrationOperationType())
+        operation_type_registry.register(RestoreWorkspaceIntegrationOperationType())
 
         from baserow.core.action.registries import action_type_registry
         from baserow.core.integrations.actions import (
@@ -703,17 +864,33 @@ class CoreConfig(AppConfig):
         operation_type_registry.register(UpdateMCPEndpointOperationType())
         operation_type_registry.register(DeleteMCPEndpointOperationType())
 
-        from baserow.core.mcp.object_scopes import MCPEndpointObjectScopeType
-
-        object_scope_type_registry.register(MCPEndpointObjectScopeType())
-
         plugin_dir.register(DebugModeHealthCheck)
         if getattr(settings, "HEROKU_ENABLED", False):
             plugin_dir.register(HerokuExternalFileStorageConfiguredHealthCheck)
         plugin_dir.register(DefaultFileStorageHealthCheck)
 
+        from baserow.config.streaming import register_async_stream_path
+        from baserow.core.chat_runs.health_checks import ChatRunsHealthCheck
+        from baserow.core.chat_runs.pages import ChatRunsPageType
+        from baserow.ws.registries import page_registry
+
+        plugin_dir.register(ChatRunsHealthCheck)
+        page_registry.register(ChatRunsPageType())
+
+        from baserow.api.generative_ai.errors import ERROR_AI_USAGE_LIMIT_EXCEEDED
+        from baserow.api.registries import RegisteredException, api_exception_registry
+        from baserow.core.generative_ai.usage import AIUsageLimitExceeded
+
+        # Registered for every API view, because a plugin can refuse the AI
+        # request of any of them, with a message that's meant for the user.
+        api_exception_registry.register(
+            RegisteredException(AIUsageLimitExceeded, ERROR_AI_USAGE_LIMIT_EXCEEDED)
+        )
+        register_async_stream_path("api:chat_runs:stream", methods=("GET",))
+
         import baserow.core.import_export.tasks  # noqa: F403, F401
         import baserow.core.integrations.receivers  # noqa: F403, F401
+        import baserow.core.integrations.tasks  # noqa: F401
         import baserow.core.integrations.ws.signals  # noqa: F403, F401
         import baserow.core.user_sources.ws.signals  # noqa: F403, F401
 

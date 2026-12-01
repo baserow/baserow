@@ -1,13 +1,20 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { WidgetDataProviderType } from '@baserow/modules/dashboard/dataProviderTypes'
+import { mountSuspended } from '@nuxt/test-utils/runtime'
+import flushPromises from 'flush-promises'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import {
   actions,
+  getters,
   mutations,
   prioritizeDataSources,
   state as createState,
 } from '@baserow/modules/dashboard/store/dashboardApplication'
 import DataSourceService from '@baserow/modules/dashboard/services/dataSource'
+import PublicDashboardService from '@baserow/modules/dashboard/services/publicDashboard'
 import WidgetService from '@baserow/modules/dashboard/services/widget'
+import DashboardWidget from '@baserow/modules/dashboard/components/widget/DashboardWidget'
+import DashboardTemplate from '@baserow/modules/dashboard/components/DashboardTemplate'
 
 vi.mock('@baserow/modules/dashboard/services/dataSource', () => ({
   default: vi.fn(),
@@ -16,6 +23,25 @@ vi.mock('@baserow/modules/dashboard/services/dataSource', () => ({
 vi.mock('@baserow/modules/dashboard/services/widget', () => ({
   default: vi.fn(),
 }))
+
+vi.mock('@baserow/modules/dashboard/services/publicDashboard', () => ({
+  default: vi.fn(),
+}))
+
+const { getToken, setToken } = vi.hoisted(() => ({
+  getToken: vi.fn(),
+  setToken: vi.fn(),
+}))
+
+vi.mock('@baserow/modules/core/utils/auth', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getToken,
+  setToken,
+}))
+
+const providerRegistry = {
+  getAll: () => [new WidgetDataProviderType({ app: {} })],
+}
 
 const deferred = () => {
   let resolve
@@ -68,7 +94,10 @@ describe('Dashboard application store', () => {
     }
 
     const fetchPromise = actions.fetchNewDataSources.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, commit, dispatch, getters },
       42
     )
@@ -105,7 +134,10 @@ describe('Dashboard application store', () => {
     })
 
     const fetch = actions.fetchInitial.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, commit, dispatch },
       { dashboardId: 42, forEditing: false }
     )
@@ -125,7 +157,10 @@ describe('Dashboard application store', () => {
     const commit = applyCommit(dashboardState)
 
     await actions.deleteWidget.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, commit, dispatch },
       1
     )
@@ -144,7 +179,10 @@ describe('Dashboard application store', () => {
     const commit = applyCommit(dashboardState)
 
     const result = await actions.fetchWidgets.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, commit },
       42
     )
@@ -203,6 +241,7 @@ describe('Dashboard application store', () => {
       return actions.dispatchDataSource.call(
         {
           $client: {},
+          $registry: providerRegistry,
           $config: {
             public: { baserowDashboardDataSourceDispatchConcurrency: '2' },
           },
@@ -215,6 +254,7 @@ describe('Dashboard application store', () => {
     const fetch = actions.fetchNewDataSources.call(
       {
         $client: {},
+        $registry: providerRegistry,
         $config: {
           public: { baserowDashboardDataSourceDispatchConcurrency: '2' },
         },
@@ -258,7 +298,10 @@ describe('Dashboard application store', () => {
     const commit = applyCommit(dashboardState)
 
     const result = await actions.updateWidgetLayout.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, commit },
       { dashboardId: 42, layout: canonicalLayout }
     )
@@ -291,8 +334,22 @@ describe('Dashboard application store', () => {
     const commit = applyCommit(dashboardState)
     const context = { state: dashboardState, commit }
 
-    const firstFetch = actions.fetchWidgets.call({ $client: {} }, context, 42)
-    const secondFetch = actions.fetchWidgets.call({ $client: {} }, context, 42)
+    const firstFetch = actions.fetchWidgets.call(
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
+      context,
+      42
+    )
+    const secondFetch = actions.fetchWidgets.call(
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
+      context,
+      42
+    )
 
     const newestWidgets = [{ id: 2, title: 'Newest' }]
     secondRequest.resolve({ data: newestWidgets })
@@ -312,7 +369,10 @@ describe('Dashboard application store', () => {
     const commit = applyCommit(dashboardState)
 
     const fetchPromise = actions.fetchWidgets.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, commit },
       42
     )
@@ -337,7 +397,10 @@ describe('Dashboard application store', () => {
       const dispatch = vi.fn().mockResolvedValue()
 
       const fetchPromise = actions.fetchNewDataSources.call(
-        { $client: {} },
+        {
+          $client: {},
+          $registry: providerRegistry,
+        },
         {
           state: dashboardState,
           commit,
@@ -388,13 +451,19 @@ describe('Dashboard application store', () => {
     const context = { state: dashboardState, commit, dispatch, getters }
 
     const firstFetch = actions.fetchNewDataSources.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       context,
       42
     )
     await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1))
     const secondFetch = actions.fetchNewDataSources.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       context,
       42
     )
@@ -423,7 +492,10 @@ describe('Dashboard application store', () => {
     const dispatch = vi.fn((action, payload) => {
       if (action === 'dispatchDataSource') {
         return actions.dispatchDataSource.call(
-          { $client: {} },
+          {
+            $client: {},
+            $registry: providerRegistry,
+          },
           { state: dashboardState, commit },
           payload
         )
@@ -447,10 +519,41 @@ describe('Dashboard application store', () => {
 
     expect(dispatchDataSource).toHaveBeenCalledTimes(2)
     expect(dashboardState.data).toEqual({
-      1: { result: 'first' },
-      2: { result: 'second' },
+      1: { result: 'first', _loaded: true },
+      2: { result: 'second', _loaded: true },
     })
   })
+
+  test.each([{ result: 0 }, { result: null }, { results: [] }])(
+    'keeps previous data during dispatch and replaces it with %j',
+    async (newData) => {
+      const dashboardState = createDashboardState()
+      dashboardState.dataSources = [{ id: 1 }]
+      const request = deferred()
+      DataSourceService.mockReturnValue({ dispatch: () => request.promise })
+      const context = {
+        state: dashboardState,
+        commit: applyCommit(dashboardState),
+      }
+      const client = { $client: {}, $registry: providerRegistry }
+      const initial = actions.dispatchDataSource.call(client, context, 1)
+      expect(dashboardState.data[1]).toEqual({ _loading: true })
+      request.resolve({ data: { result: 42 } })
+      await initial
+
+      const refresh = deferred()
+      DataSourceService.mockReturnValue({ dispatch: () => refresh.promise })
+      const pending = actions.dispatchDataSource.call(client, context, 1)
+      expect(dashboardState.data[1]).toEqual({
+        result: 42,
+        _loaded: true,
+        _loading: true,
+      })
+      refresh.resolve({ data: newData })
+      await pending
+      expect(dashboardState.data[1]).toEqual({ ...newData, _loaded: true })
+    }
+  )
 
   test('ignores an obsolete dispatch response for the same data source', async () => {
     const dashboardState = createDashboardState()
@@ -466,13 +569,19 @@ describe('Dashboard application store', () => {
     const context = { state: dashboardState, commit }
 
     const firstDispatch = actions.dispatchDataSource.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       context,
       1
     )
     await vi.waitFor(() => expect(dispatchDataSource).toHaveBeenCalledOnce())
     const secondDispatch = actions.dispatchDataSource.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       context,
       1
     )
@@ -482,7 +591,7 @@ describe('Dashboard application store', () => {
     firstRequest.resolve({ data: { result: 'stale' } })
     await firstDispatch
 
-    expect(dashboardState.data[1]).toEqual({ result: 'newest' })
+    expect(dashboardState.data[1]).toEqual({ result: 'newest', _loaded: true })
   })
 
   test('retries a throttled dispatch after the retry-after delay', async () => {
@@ -501,7 +610,10 @@ describe('Dashboard application store', () => {
       const commit = applyCommit(dashboardState)
 
       const dispatch = actions.dispatchDataSource.call(
-        { $client: {} },
+        {
+          $client: {},
+          $registry: providerRegistry,
+        },
         { state: dashboardState, commit },
         1
       )
@@ -512,7 +624,10 @@ describe('Dashboard application store', () => {
       await dispatch
 
       expect(dispatchDataSource).toHaveBeenCalledTimes(2)
-      expect(dashboardState.data[1]).toEqual({ result: 'retried' })
+      expect(dashboardState.data[1]).toEqual({
+        result: 'retried',
+        _loaded: true,
+      })
     } finally {
       vi.useRealTimers()
     }
@@ -531,7 +646,10 @@ describe('Dashboard application store', () => {
       const commit = applyCommit(dashboardState)
 
       const dispatch = actions.dispatchDataSource.call(
-        { $client: {} },
+        {
+          $client: {},
+          $registry: providerRegistry,
+        },
         { state: dashboardState, commit },
         1
       )
@@ -558,6 +676,7 @@ describe('Dashboard application store', () => {
     const context = { state: dashboardState, commit }
     const app = {
       $client: {},
+      $registry: providerRegistry,
       $config: {
         public: { baserowDashboardDataSourceDispatchConcurrency: '1' },
       },
@@ -590,7 +709,10 @@ describe('Dashboard application store', () => {
       const commit = applyCommit(dashboardState)
 
       const dispatch = actions.dispatchDataSource.call(
-        { $client: {} },
+        {
+          $client: {},
+          $registry: providerRegistry,
+        },
         { state: dashboardState, commit },
         1
       )
@@ -616,12 +738,18 @@ describe('Dashboard application store', () => {
     const commit = applyCommit(dashboardState)
 
     const pendingDispatch = actions.dispatchDataSource.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, commit },
       1
     )
     await actions.fetchNewDataSources.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       {
         state: dashboardState,
         commit,
@@ -669,6 +797,7 @@ describe('Dashboard application store', () => {
 
     const dataSourceUpdated = vi.fn().mockResolvedValue()
     const $registry = {
+      getAll: () => [new WidgetDataProviderType({ app: {} })],
       get: vi.fn().mockReturnValue({ dataSourceUpdated }),
     }
     const commit = applyCommit(dashboardState)
@@ -679,7 +808,10 @@ describe('Dashboard application store', () => {
     const dispatch = vi.fn((action, payload) => {
       if (action === 'dispatchDataSource') {
         return actions.dispatchDataSource.call(
-          { $client: {} },
+          {
+            $client: {},
+            $registry: providerRegistry,
+          },
           { state: dashboardState, commit },
           payload
         )
@@ -699,7 +831,10 @@ describe('Dashboard application store', () => {
     await vi.waitFor(() => expect(update).toHaveBeenCalledOnce())
 
     const collectionPromise = actions.fetchNewDataSources.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, commit, dispatch, getters },
       42
     )
@@ -711,12 +846,18 @@ describe('Dashboard application store', () => {
     expect(dataSourceUpdated).toHaveBeenCalledWith(widget, updatedDataSource)
     expect(dispatchDataSource).toHaveBeenCalledTimes(2)
     expect(dashboardState.dataSources).toEqual([updatedDataSource])
-    expect(dashboardState.data[dataSourceId]).toEqual({ result: 'updated' })
+    expect(dashboardState.data[dataSourceId]).toEqual({
+      result: 'updated',
+      _loaded: true,
+    })
 
     collectionDispatchRequest.resolve({ data: { result: 'stale' } })
     await collectionPromise
 
-    expect(dashboardState.data[dataSourceId]).toEqual({ result: 'updated' })
+    expect(dashboardState.data[dataSourceId]).toEqual({
+      result: 'updated',
+      _loaded: true,
+    })
   })
 
   test('keeps a realtime update authoritative over a pending local update', async () => {
@@ -735,7 +876,10 @@ describe('Dashboard application store', () => {
     const dispatch = vi.fn((action, payload) => {
       if (action === 'dispatchDataSource') {
         return actions.dispatchDataSource.call(
-          { $client: {} },
+          {
+            $client: {},
+            $registry: providerRegistry,
+          },
           { state: dashboardState, commit },
           payload
         )
@@ -744,7 +888,10 @@ describe('Dashboard application store', () => {
     })
 
     const localUpdate = actions.updateDataSource.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, commit, dispatch },
       { dataSourceId, values: { name: 'Local update' } }
     )
@@ -760,7 +907,10 @@ describe('Dashboard application store', () => {
     await localUpdate
 
     expect(dashboardState.dataSources).toEqual([realtimeDataSource])
-    expect(dashboardState.data[dataSourceId]).toEqual({ result: 'remote' })
+    expect(dashboardState.data[dataSourceId]).toEqual({
+      result: 'remote',
+      _loaded: true,
+    })
     expect(dispatchDataSource).toHaveBeenCalledOnce()
   })
 
@@ -780,7 +930,10 @@ describe('Dashboard application store', () => {
     const dispatch = vi.fn((action, payload) => {
       if (action === 'dispatchDataSource') {
         return actions.dispatchDataSource.call(
-          { $client: {} },
+          {
+            $client: {},
+            $registry: providerRegistry,
+          },
           { state: dashboardState, commit },
           payload
         )
@@ -789,7 +942,10 @@ describe('Dashboard application store', () => {
     })
 
     const localUpdate = actions.updateDataSource.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, commit, dispatch },
       { dataSourceId, values: { name: 'Local update' } }
     )
@@ -802,8 +958,41 @@ describe('Dashboard application store', () => {
 
     await expect(localUpdate).rejects.toBe(updateError)
     expect(dashboardState.dataSources).toEqual([realtimeDataSource])
-    expect(dashboardState.data[dataSourceId]).toEqual({ result: 'remote' })
+    expect(dashboardState.data[dataSourceId]).toEqual({
+      result: 'remote',
+      _loaded: true,
+    })
   })
+
+  test.each([10, 20])(
+    'reloads reset filter links only when the source table changes to %i',
+    async (tableId) => {
+      const dashboardState = createDashboardState()
+      dashboardState.dataSources = [{ id: 7, table_id: 10 }]
+      DataSourceService.mockReturnValue({
+        update: vi
+          .fn()
+          .mockResolvedValue({ data: { id: 7, table_id: tableId } }),
+      })
+      const dispatch = vi.fn()
+
+      await actions.updateDataSource.call(
+        { $client: {}, $registry: providerRegistry },
+        {
+          state: dashboardState,
+          commit: applyCommit(dashboardState),
+          dispatch,
+        },
+        { dataSourceId: 7, values: { table_id: tableId } }
+      )
+
+      if (tableId === 10) {
+        expect(dispatch).not.toHaveBeenCalledWith('fetchWidgets', 42)
+      } else {
+        expect(dispatch).toHaveBeenNthCalledWith(1, 'fetchWidgets', 42)
+      }
+    }
+  )
 
   test('restores cached data when updating a data source fails', async () => {
     const dashboardState = createDashboardState()
@@ -820,7 +1009,10 @@ describe('Dashboard application store', () => {
 
     await expect(
       actions.updateDataSource.call(
-        { $client: {} },
+        {
+          $client: {},
+          $registry: providerRegistry,
+        },
         { state: dashboardState, commit, dispatch },
         { dataSourceId, values: { name: 'Invalid update' } }
       )
@@ -842,7 +1034,10 @@ describe('Dashboard application store', () => {
 
     await expect(
       actions.updateDataSource.call(
-        { $client: {} },
+        {
+          $client: {},
+          $registry: providerRegistry,
+        },
         { state: dashboardState, commit, dispatch: vi.fn() },
         { dataSourceId, values: { name: 'Invalid update' } }
       )
@@ -886,7 +1081,10 @@ describe('Dashboard application store', () => {
     })
 
     const createWidgetPromise = actions.createWidget.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, commit, dispatch },
       { dashboard, widget }
     )
@@ -934,7 +1132,10 @@ describe('Dashboard application store', () => {
 
     await expect(
       actions.createWidget.call(
-        { $client: {} },
+        {
+          $client: {},
+          $registry: providerRegistry,
+        },
         { state: dashboardState, commit, dispatch },
         {
           dashboard,
@@ -1007,7 +1208,10 @@ describe('Dashboard application store', () => {
     const dashboard = { id: 42 }
 
     const createPromise = actions.createWidget.call(
-      { $client: {} },
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
       { state: dashboardState, dispatch },
       {
         dashboard,
@@ -1034,5 +1238,259 @@ describe('Dashboard application store', () => {
     })
 
     expect(state.widgets).toEqual([{ id: 1, title: 'Existing widget' }])
+  })
+
+  test('getWidgets returns the widgets in grid order without mutating the state', () => {
+    const widgets = [
+      { id: 3, grid_x: 0, grid_y: 4 },
+      { id: 2, grid_x: 3, grid_y: 0 },
+      { id: 1, grid_x: 0, grid_y: 0 },
+    ]
+    const state = { ...createState(), widgets }
+
+    expect(getters.getWidgets(state).map((widget) => widget.id)).toEqual([
+      1, 2, 3,
+    ])
+    expect(state.widgets.map((widget) => widget.id)).toEqual([3, 2, 1])
+  })
+})
+
+describe('Dashboard application store public mode', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const openPublicDashboard = (dashboardState, values = {}) => {
+    const commit = applyCommit(dashboardState)
+    actions.openPublicDashboard(
+      { state: dashboardState, commit },
+      {
+        slug: 'public-slug',
+        authToken: 'public-token',
+        dashboardId: 42,
+        widgets: [],
+        dataSources: [],
+        ...values,
+      }
+    )
+    return commit
+  }
+
+  test('openPublicDashboard stores the public payload without fetching', () => {
+    const dashboardState = createState()
+    const widgets = [{ id: 1, data_source_id: 7, grid_x: 0, grid_y: 0 }]
+    const dataSources = [{ id: 7, type: 'local_baserow_aggregate_rows' }]
+
+    openPublicDashboard(dashboardState, { widgets, dataSources })
+
+    expect(dashboardState.dashboardId).toBe(42)
+    expect(dashboardState.widgets).toEqual(widgets)
+    expect(dashboardState.dataSources).toEqual(dataSources)
+    expect(dashboardState.loading).toBe(false)
+    expect(getters.isPublic(dashboardState)).toBe(true)
+    expect(getters.getPublicSlug(dashboardState)).toBe('public-slug')
+    expect(getters.getPublicAuthToken(dashboardState)).toBe('public-token')
+    expect(WidgetService).not.toHaveBeenCalled()
+    expect(DataSourceService).not.toHaveBeenCalled()
+  })
+
+  test('dispatchDataSources dispatches the data sources of the top widgets first', async () => {
+    const dashboardState = createState()
+    openPublicDashboard(dashboardState, {
+      widgets: [
+        { id: 1, data_source_id: 8, grid_x: 0, grid_y: 4 },
+        { id: 2, data_source_id: 7, grid_x: 0, grid_y: 0 },
+      ],
+      dataSources: [{ id: 7 }, { id: 8 }, { id: 9 }],
+    })
+    const dispatch = vi.fn().mockResolvedValue()
+
+    await actions.dispatchDataSources({ state: dashboardState, dispatch })
+
+    expect(
+      dispatch.mock.calls.map(([action, payload]) => [
+        action,
+        payload.dataSourceId,
+        payload.priority,
+      ])
+    ).toEqual([
+      ['dispatchDataSource', 7, 0],
+      ['dispatchDataSource', 8, 1],
+      ['dispatchDataSource', 9, 2],
+    ])
+    expect(dispatch).toHaveBeenCalledWith(
+      'dispatchDataSource',
+      expect.objectContaining({ dashboardId: 42 })
+    )
+  })
+
+  test('dispatchDataSource uses the public endpoint of the slug', async () => {
+    const dashboardState = createState()
+    const commit = openPublicDashboard(dashboardState, {
+      dataSources: [{ id: 7 }],
+    })
+    const publicDispatch = vi.fn().mockResolvedValue({ data: { result: '60' } })
+    PublicDashboardService.mockReturnValue({ dispatch: publicDispatch })
+    const privateDispatch = vi.fn()
+    DataSourceService.mockReturnValue({ dispatch: privateDispatch })
+
+    await actions.dispatchDataSource.call(
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
+      { state: dashboardState, commit },
+      { dataSourceId: 7 }
+    )
+
+    expect(publicDispatch).toHaveBeenCalledWith(
+      'public-slug',
+      7,
+      'public-token',
+      { widget_data: {} }
+    )
+    expect(privateDispatch).not.toHaveBeenCalled()
+    expect(dashboardState.data).toEqual({ 7: { result: '60', _loaded: true } })
+  })
+
+  test('fetchInitial leaves the public mode', async () => {
+    const dashboardState = createState()
+    const commit = openPublicDashboard(dashboardState)
+    const dispatch = vi.fn().mockResolvedValue([])
+
+    await actions.fetchInitial.call(
+      {
+        $client: {},
+        $registry: providerRegistry,
+      },
+      { state: dashboardState, commit, dispatch },
+      { dashboardId: 43, forEditing: false }
+    )
+
+    expect(getters.isPublic(dashboardState)).toBe(false)
+    expect(getters.getPublicAuthToken(dashboardState)).toBe(null)
+    expect(dashboardState.dashboardId).toBe(43)
+  })
+
+  test('setPublicAuthToken remembers the token in a cookie keyed by the slug', async () => {
+    const dashboardState = createState()
+    const commit = applyCommit(dashboardState)
+    const app = { name: 'nuxt app' }
+
+    await actions.setPublicAuthToken.call(
+      { app },
+      { commit },
+      { slug: 'public-slug', token: 'public-token' }
+    )
+
+    expect(setToken).toHaveBeenCalledWith(app, 'public-token', 'public-slug')
+    expect(getters.getPublicSlug(dashboardState)).toBe('public-slug')
+    expect(getters.getPublicAuthToken(dashboardState)).toBe('public-token')
+  })
+
+  test('restorePublicAuthToken returns the token that was just entered', async () => {
+    const dashboardState = createState()
+    openPublicDashboard(dashboardState)
+
+    const token = await actions.restorePublicAuthToken.call(
+      { app: {} },
+      { state: dashboardState },
+      { slug: 'public-slug' }
+    )
+
+    expect(token).toBe('public-token')
+    expect(getToken).not.toHaveBeenCalled()
+  })
+
+  test('restorePublicAuthToken reads the cookie of another slug', async () => {
+    const dashboardState = createState()
+    openPublicDashboard(dashboardState)
+    const app = { name: 'nuxt app' }
+    getToken.mockResolvedValue('cookie-token')
+
+    const token = await actions.restorePublicAuthToken.call(
+      { app },
+      { state: dashboardState },
+      { slug: 'other-slug' }
+    )
+
+    expect(token).toBe('cookie-token')
+    expect(getToken).toHaveBeenCalledWith(app, 'other-slug')
+  })
+
+  test('restorePublicAuthToken returns null without a cookie', async () => {
+    const dashboardState = createState()
+    getToken.mockResolvedValue(undefined)
+
+    const token = await actions.restorePublicAuthToken.call(
+      { app: {} },
+      { state: dashboardState },
+      { slug: 'public-slug' }
+    )
+
+    expect(token).toBe(null)
+  })
+})
+
+describe('Dashboard application store without live data', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  test('a template preview shows its widgets without running their data sources', async () => {
+    const widget = {
+      id: 1,
+      type: 'summary',
+      title: 'Open tasks',
+      description: '',
+      data_source_id: 7,
+      grid_x: 0,
+      grid_y: 0,
+      grid_width: 2,
+      grid_height: 2,
+    }
+    const dataSource = {
+      id: 7,
+      type: 'local_baserow_aggregate_rows',
+      aggregation_type: 'sum',
+      context_data: { field: { id: 3, type: 'number' } },
+    }
+    const dispatch = vi.fn()
+    WidgetService.mockReturnValue({
+      getAllWidgets: vi.fn().mockResolvedValue({ data: [widget] }),
+    })
+    DataSourceService.mockReturnValue({
+      getAllDataSources: vi.fn().mockResolvedValue({ data: [dataSource] }),
+      dispatch,
+    })
+    PublicDashboardService.mockReturnValue({ dispatch })
+
+    const template = await mountSuspended(DashboardTemplate, {
+      props: { pageValue: { dashboard: { id: 42 } } },
+      global: {
+        provide: { withoutLiveData: true },
+        stubs: { Dashboard: true },
+      },
+    })
+    await flushPromises()
+    const wrapper = await mountSuspended(DashboardWidget, {
+      props: {
+        dashboard: { id: 42, workspace: { id: 1 } },
+        widget,
+        storePrefix: 'template/',
+      },
+      global: { stubs: { WidgetContextMenu: true } },
+    })
+    await flushPromises()
+
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Open tasks')
+    expect(wrapper.classes()).not.toContain('skeleton-loading')
+    expect(
+      wrapper.find('.dashboard-widget__configuration-status').exists()
+    ).toBe(false)
+    expect(wrapper.find('.dashboard-summary-widget__summary').text()).toBe('')
+    wrapper.unmount()
+    template.unmount()
   })
 })

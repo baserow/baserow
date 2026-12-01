@@ -43,3 +43,25 @@ describe('rich-text mention rendering', () => {
     expect(html).not.toContain('Tom & Jerry')
   })
 })
+
+test('renders an Identity mention with its current collaborator name', () => {
+  const html = parseMarkdown('Ask @42', {
+    workspaceUsers: [
+      { id: 42, user_id: 42, name: 'Ops Identity', user_type: 'identity' },
+    ],
+  })
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const mention = doc.querySelector('[data-type="mention"]')
+  expect(mention.getAttribute('data-id')).toBe('42')
+  expect(mention.textContent).toBe('@Ops Identity')
+})
+
+test('renders no mention in email-like text or before a letter', () => {
+  const html = parseMarkdown('team@1.io, @1am and @1', {
+    workspaceUsers: [{ user_id: 1, name: 'Jane Doe' }],
+  })
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const mentions = doc.querySelectorAll('[data-type="mention"]')
+  expect(mentions).toHaveLength(1)
+  expect(doc.body.textContent.trim()).toBe('team@1.io, @1am and @Jane Doe')
+})

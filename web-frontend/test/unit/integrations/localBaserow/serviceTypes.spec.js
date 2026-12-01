@@ -2,9 +2,12 @@ import {
   LocalBaserowListRowsServiceType,
   LocalBaserowGetRowServiceType,
   LocalBaserowTableServiceType,
-  LocalBaserowCreateRowWorkflowServiceType,
-  LocalBaserowDeleteRowWorkflowServiceType,
+  LocalBaserowCreateRowServiceType,
+  LocalBaserowDeleteRowServiceType,
   LocalBaserowFieldsUpdatedTriggerServiceType,
+  LocalBaserowRowsCreatedTriggerServiceType,
+  LocalBaserowRowsUpdatedTriggerServiceType,
+  LocalBaserowRowsDeletedTriggerServiceType,
 } from '@baserow/modules/integrations/localBaserow/serviceTypes'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { readFileSync } from 'fs'
@@ -12,12 +15,19 @@ import { resolve } from 'path'
 
 // Read rather than imported: the i18n loader turns an imported locale file
 // into compiled message ASTs, which the copy below can't be read off of.
-const en = JSON.parse(
-  readFileSync(
-    resolve(process.cwd(), 'modules/integrations/locales/en.json'),
-    'utf8'
+const readLocale = (module) =>
+  JSON.parse(
+    readFileSync(
+      resolve(process.cwd(), `modules/${module}/locales/en.json`),
+      'utf8'
+    )
   )
-)
+const core = readLocale('core')
+const integrations = readLocale('integrations')
+const en = {
+  ...integrations,
+  serviceType: { ...core.serviceType, ...integrations.serviceType },
+}
 
 describe('Local baserow service types', () => {
   let testApp = null
@@ -224,9 +234,9 @@ describe('Local baserow service types', () => {
     expect(result.length).toBe(3)
   })
 
-  test('LocalBaserowCreateRowWorkflowServiceType supportedTables returns non data-synced tables or two-way data-synced tables.', () => {
+  test('LocalBaserowCreateRowServiceType supportedTables returns non data-synced tables or two-way data-synced tables.', () => {
     const fakeApp = {}
-    const serviceType = new LocalBaserowCreateRowWorkflowServiceType(fakeApp)
+    const serviceType = new LocalBaserowCreateRowServiceType(fakeApp)
 
     const tables = [
       {
@@ -267,9 +277,9 @@ describe('Local baserow service types', () => {
     expect(result.length).toBe(2)
   })
 
-  test('LocalBaserowDeleteRowWorkflowServiceType supportedTables returns non data-synced tables or two-way data-synced tables', () => {
+  test('LocalBaserowDeleteRowServiceType supportedTables returns non data-synced tables or two-way data-synced tables', () => {
     const fakeApp = {}
-    const serviceType = new LocalBaserowDeleteRowWorkflowServiceType(fakeApp)
+    const serviceType = new LocalBaserowDeleteRowServiceType(fakeApp)
 
     const tables = [
       {
@@ -338,6 +348,9 @@ describe('Local baserow service types', () => {
             id === 5 ? { id: 5, type: 'local_baserow' } : undefined,
         },
       },
+      $registry: {
+        get: () => ({ getErrorMessage: () => null }),
+      },
       $i18n: { t: (key) => key },
     }
     const serviceType = new LocalBaserowGetRowServiceType({ app: fakeApp })
@@ -375,6 +388,100 @@ describe('Local baserow service types', () => {
         application,
       })
     ).toBe(null)
+  })
+
+  test('getErrorMessage flags a service whose view is not offered by its integration', () => {
+    const application = { id: 1 }
+    const integration = {
+      id: 5,
+      type: 'local_baserow',
+      context_data: {
+        databases: [
+          {
+            id: 1,
+            tables: [{ id: 99 }, { id: 100 }],
+            views: [{ id: 7, table_id: 99 }],
+          },
+        ],
+      },
+    }
+    const fakeApp = {
+      $store: {
+        getters: { 'integration/getIntegrationById': () => integration },
+      },
+      $registry: {
+        get: () => ({ getErrorMessage: () => null }),
+      },
+      $i18n: { t: (key) => key },
+    }
+    const serviceType = new LocalBaserowListRowsServiceType({ app: fakeApp })
+    const getErrorMessage = (service) =>
+      serviceType.getErrorMessage({
+        service: { integration_id: 5, ...service },
+        application,
+      })
+
+    // The view is offered by the integration.
+    expect(getErrorMessage({ table_id: 99, view_id: 7 })).toBe(null)
+    // No view is selected.
+    expect(getErrorMessage({ table_id: 99, view_id: null })).toBe(null)
+    // The table is listed, but the view isn't, like a personal view.
+    expect(getErrorMessage({ table_id: 99, view_id: 8 })).toBe(
+      'serviceType.errorViewUnusable'
+    )
+    // The table isn't listed, so its views are unknown.
+    expect(getErrorMessage({ table_id: 101, view_id: 8 })).toBe(null)
+    // Without an application the integration can't be resolved.
+    expect(
+      serviceType.getErrorMessage({
+        service: { integration_id: 5, table_id: 99, view_id: 8 },
+      })
+    ).toBe(null)
+
+    expect(en.serviceType.errorViewUnusable).toBe(
+      "The selected view can't be used, choose another one"
+    )
+  })
+
+  test('a trashed integration identity marks the integration and service as in error', () => {
+    const integration = {
+      id: 5,
+      type: 'local_baserow',
+      authorized_subject: {
+        id: 9,
+        type: 'auth.User',
+        user_type: 'identity',
+        name: 'Writer',
+        trashed: true,
+      },
+    }
+    const application = { id: 1, integrations: [integration] }
+    const registry = testApp.getRegistry()
+    const integrationType = registry.get('integration', 'local_baserow')
+    const serviceType = registry.get('service', 'local_baserow_get_row')
+
+    expect(integrationType.isInError(integration)).toBe(true)
+    expect(integrationType.getSummary(integration)).toBe(
+      'localBaserowIntegrationType.localBaserowNoUser'
+    )
+    expect(
+      integrationType.getSummary({
+        ...integration,
+        authorized_subject: {
+          ...integration.authorized_subject,
+          trashed: false,
+        },
+      })
+    ).toBe('Writer')
+    expect(
+      serviceType.getErrorMessage({
+        service: { integration_id: 5, table_id: 99 },
+        application,
+      })
+    ).toBe('localBaserowIntegrationType.errorTrashedIdentity')
+    expect(en.localBaserowIntegrationType.errorTrashedIdentity).toBe(
+      'The authorized identity has been trashed'
+    )
   })
 
   test('the update row service is in error without a row ID, the create row service is not', () => {
@@ -427,5 +534,75 @@ describe('Local baserow service types', () => {
     expect(
       createRows.getErrorMessage({ service: { table_id: 1, rows: emptyRows } })
     ).toBe('serviceType.errorNoRowsSelected')
+  })
+
+  test('row trigger service types are keyed like the backend', () => {
+    expect(
+      [
+        LocalBaserowRowsCreatedTriggerServiceType,
+        LocalBaserowRowsUpdatedTriggerServiceType,
+        LocalBaserowRowsDeletedTriggerServiceType,
+        LocalBaserowFieldsUpdatedTriggerServiceType,
+      ].map((ServiceType) => ServiceType.getType())
+    ).toEqual([
+      'local_baserow_rows_created',
+      'local_baserow_rows_updated',
+      'local_baserow_rows_deleted',
+      'local_baserow_fields_updated',
+    ])
+    expect(
+      testApp.getRegistry().get('service', 'local_baserow_rows_created')
+    ).toBeInstanceOf(LocalBaserowRowsCreatedTriggerServiceType)
+  })
+
+  test('row trigger types describe their event with a count and a table', () => {
+    const t = (key, values = {}) =>
+      key
+        .split('.')
+        .reduce((messages, part) => messages[part], en)
+        .replace(/\{(\w+)\}/g, (placeholder, name) => values[name])
+    const rowsCreated = new LocalBaserowRowsCreatedTriggerServiceType({
+      app: { $i18n: { t } },
+    })
+
+    expect(rowsCreated.getEventContextSchema({})).toEqual({
+      count: { type: 'number', title: 'Count' },
+      table: { type: 'string', title: 'Table' },
+    })
+  })
+
+  test('row trigger types are named after the table they watch', () => {
+    const t = (key, values = {}) =>
+      key
+        .split('.')
+        .reduce((messages, part) => messages[part], en)
+        .replace(/\{(\w+)\}/g, (placeholder, name) => values[name])
+    const app = { $i18n: { t } }
+    const types = [
+      LocalBaserowRowsCreatedTriggerServiceType,
+      LocalBaserowRowsUpdatedTriggerServiceType,
+      LocalBaserowRowsDeletedTriggerServiceType,
+    ].map((ServiceType) => new ServiceType({ app }))
+    const databases = [{ tables: [{ id: 31, name: 'Orders' }] }]
+
+    expect(
+      types.map((type) => type.getDefaultName({ table_id: 31 }, { databases }))
+    ).toEqual([
+      'Rows are created in Orders',
+      'Rows are updated in Orders',
+      'Rows are deleted in Orders',
+    ])
+    expect(types[0].getDefaultName({ table_id: 99 }, { databases })).toBe(
+      'Rows are created'
+    )
+    expect(types[0].getDefaultName({ table_id: 31 }, {})).toBe(
+      'Rows are created'
+    )
+  })
+
+  test('a trigger type without a list payload describes no event values', () => {
+    const periodic = testApp.getRegistry().get('service', 'periodic')
+
+    expect(periodic.getEventContextSchema({})).toEqual({})
   })
 })

@@ -7,8 +7,6 @@ and/or released.
 
 Add/remove features flags to the list below:
 
-- `agents` — workspace Agent management and Agent creation.
-
 ## Enabling feature flags
 
 To enable specific feature flags set the environment variable

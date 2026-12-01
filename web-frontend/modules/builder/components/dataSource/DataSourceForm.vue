@@ -28,6 +28,7 @@
           />
         </FormGroup>
         <FormGroup
+          v-if="!serviceType || serviceType.integrationType"
           :label="$t('dataSourceForm.integrationLabel')"
           small-label
           required
@@ -58,7 +59,7 @@
         </FormGroup>
       </div>
     </div>
-    <template v-if="!create && integration">
+    <template v-if="!create && (integration || hasNoIntegration)">
       <component
         :is="serviceType.formComponent"
         ref="subForm"
@@ -66,30 +67,51 @@
         :service="dataSource"
         :service-type="serviceType"
         :default-values="defaultValues"
-        :context-data="integration.context_data"
-        :databases="integration.context_data?.databases || []"
+        :context-data="integration?.context_data"
+        :databases="integration?.context_data?.databases || []"
         @values-changed="emitChange($event)"
+      />
+      <DataSourceTestForm
+        v-if="serviceType.canBeTested"
+        :data-source="dataSource"
+        :page="page"
+        :show-button="!serviceType.hasOwnTestButton"
       />
     </template>
   </div>
 </template>
 
 <script>
+import { getDefaultIntegration } from '@baserow/modules/core/utils/integration'
+import _ from 'lodash'
+import { computed, getCurrentInstance } from 'vue'
 import { useVuelidate } from '@vuelidate/core'
+import { useDataSourceTest } from '@baserow/modules/builder/composables/useDataSourceTest'
 import IntegrationDropdown from '@baserow/modules/core/components/integrations/IntegrationDropdown'
 import GroupedDropdown from '@baserow/modules/core/components/GroupedDropdown'
+import DataSourceTestForm from '@baserow/modules/builder/components/dataSource/DataSourceTestForm'
 import form from '@baserow/modules/core/mixins/form'
 import applicationContext from '@baserow/modules/builder/mixins/applicationContext'
-import { required, maxLength, helpers } from '@vuelidate/validators'
+import { required, requiredIf, maxLength, helpers } from '@vuelidate/validators'
 import { DATA_PROVIDERS_ALLOWED_DATA_SOURCES } from '@baserow/modules/builder/enums'
 import { getNextAvailableNameInSequence } from '@baserow/modules/core/utils/string'
 
 export default {
   name: 'DataSourceForm',
-  components: { GroupedDropdown, IntegrationDropdown },
+  components: { GroupedDropdown, IntegrationDropdown, DataSourceTestForm },
   mixins: [form, applicationContext],
   provide() {
-    return { dataProvidersAllowed: DATA_PROVIDERS_ALLOWED_DATA_SOURCES }
+    return {
+      dataProvidersAllowed: DATA_PROVIDERS_ALLOWED_DATA_SOURCES,
+      // Shared by the service form, which can have a Test button of its own,
+      // and the test form showing the result.
+      dataSourceTest: this.dataSourceTest,
+      // Identifies the data source to the filter form, e.g. for Kuma.
+      serviceFilterTarget: computed(() => ({
+        kind: 'builder_data_source',
+        id: this.dataSource?.id,
+      })),
+    }
   },
   props: {
     builder: {
@@ -115,8 +137,17 @@ export default {
       default: false,
     },
   },
-  setup() {
-    return { v$: useVuelidate({ $lazy: true }) }
+  // The test saved the data source.
+  emits: ['saved'],
+  setup(props) {
+    const instance = getCurrentInstance()
+    const dataSourceTest = useDataSourceTest({
+      dataSource: () => props.dataSource,
+      page: () => props.page,
+      applicationContext: () => instance.proxy.applicationContext,
+      beforeTest: () => instance.proxy.saveBeforeTest(),
+    })
+    return { v$: useVuelidate({ $lazy: true }), dataSourceTest }
   },
   data() {
     return {
@@ -138,13 +169,13 @@ export default {
           ({ id }) => id === this.v$.values.integration_id.$model
         )
         if (!selectedIntegrationIsAvailable) {
-          this.v$.values.integration_id.$model = null
-        }
-        if (this.availableIntegrations.length === 1) {
           this.v$.values.integration_id.$model =
-            this.availableIntegrations[0].id
+            this.preselectedIntegration?.id ?? null
         }
       },
+    },
+    preselectedIntegration() {
+      return getDefaultIntegration(this.availableIntegrations, this.builder)
     },
     integration() {
       return this.integrations.find(
@@ -155,12 +186,22 @@ export default {
       return this.$registry.getOrderedList('service')
     },
     dataSourceServiceTypes() {
-      return this.serviceTypes.filter(({ isDataSource }) => isDataSource)
+      return this.serviceTypes.filter(
+        ({ isDataSource, hiddenInDataSourcePicker }) =>
+          isDataSource && !hiddenInDataSourcePicker
+      )
     },
     serviceType() {
       return this.values.type
         ? this.$registry.get('service', this.values.type)
         : null
+    },
+    /**
+     * Whether the selected service type works without an integration, like an
+     * HTTP request, in which case there's no integration to choose.
+     */
+    hasNoIntegration() {
+      return Boolean(this.serviceType && !this.serviceType.integrationType)
     },
     existingNames() {
       return this.$store.getters['dataSource/getPageDataSources'](this.page)
@@ -197,29 +238,74 @@ export default {
           ),
         ])
     },
+    /**
+     * The service types without an integration, grouped by their own group
+     * (e.g. HTTP), in the order the groups first appear.
+     */
+    serviceTypesPerGroup() {
+      const groups = new Map()
+      this.dataSourceServiceTypes
+        .filter((serviceType) => !serviceType.integrationType)
+        .forEach((serviceType) => {
+          const group = serviceType.group
+          if (!groups.has(group.id)) {
+            groups.set(group.id, { group, serviceTypes: [] })
+          }
+          groups.get(group.id).serviceTypes.push(serviceType)
+        })
+      return [...groups.values()]
+    },
     serviceTypeOptions() {
-      return this.serviceTypesPerIntegration
-        .map(([integrationType, serviceTypes]) => ({
+      const integrationGroups = this.serviceTypesPerIntegration.map(
+        ([integrationType, serviceTypes]) => ({
           id: `integration-${integrationType.getType()}`,
           label: integrationType.name,
           image: integrationType.image,
           icon: integrationType.iconClass,
           iconColor: integrationType.iconColor,
-          children: serviceTypes.map((serviceType) => ({
-            id: `service-${serviceType.getType()}`,
-            label: serviceType.name,
-            value: serviceType.getType(),
-            icon: serviceType.icon,
-            iconColor: serviceType.iconColor,
-            description: serviceType.description,
-            disabled: this.isServiceTypeDeactivated(serviceType),
-            disabledReason: this.getServiceTypeDeactivatedReason(serviceType),
-          })),
-        }))
+          children: serviceTypes.map(this.getServiceTypeOption),
+        })
+      )
+      const otherGroups = this.serviceTypesPerGroup.map(
+        ({ group, serviceTypes }) => ({
+          id: group.id,
+          label: group.label,
+          image: group.image,
+          icon: group.icon,
+          iconColor: group.iconColor,
+          children: serviceTypes.map(this.getServiceTypeOption),
+        })
+      )
+      // The menu sorts groups by their order, then by label: the integration
+      // groups, like Local Baserow, come first.
+      return [...integrationGroups, ...otherGroups]
         .filter(({ children }) => children.length > 0)
+        .map((group, index) => ({ ...group, order: index }))
+    },
+  },
+  watch: {
+    availableIntegrations(integrations) {
+      // The integration request can finish after the user chooses a service.
+      // Only fill a new source's empty choice; leave existing sources untouched.
+      if (this.create && this.values.integration_id === null) {
+        this.v$.values.integration_id.$model =
+          getDefaultIntegration(integrations, this.builder)?.id ?? null
+      }
     },
   },
   methods: {
+    getServiceTypeOption(serviceType) {
+      return {
+        id: `service-${serviceType.getType()}`,
+        label: serviceType.name,
+        value: serviceType.getType(),
+        icon: serviceType.icon,
+        iconColor: serviceType.iconColor,
+        description: serviceType.description,
+        disabled: this.isServiceTypeDeactivated(serviceType),
+        disabledReason: this.getServiceTypeDeactivatedReason(serviceType),
+      }
+    },
     getFormValues(deep = false) {
       const values = Object.assign(
         {},
@@ -237,6 +323,32 @@ export default {
         ? this.$refs.subForm.isFormValid(deep)
         : true
       return !thisFormInvalid && this.areChildFormsValid(deep) && subFormValid
+    },
+    /**
+     * The test dispatches the saved data source, so what the form changed is
+     * saved first. Returns false when the form isn't valid, as there is then
+     * nothing that can be saved and tested.
+     */
+    async saveBeforeTest() {
+      if (!this.isFormValid(true)) {
+        this.touch(true)
+        return false
+      }
+      // Compared the way the modal does when it saves.
+      const changes = Object.fromEntries(
+        Object.entries(this.getFormValues(true)).filter(
+          ([key, value]) => !_.isEqual(value, this.dataSource[key])
+        )
+      )
+      if (Object.keys(changes).length) {
+        await this.$store.dispatch('dataSource/update', {
+          page: this.page,
+          dataSourceId: this.dataSource.id,
+          values: changes,
+        })
+        this.$emit('saved')
+      }
+      return true
     },
     getServiceTypeDeactivatedReason(serviceType) {
       return (
@@ -284,7 +396,7 @@ export default {
         integration_id: {
           required: helpers.withMessage(
             this.$t('error.requiredField'),
-            required
+            requiredIf(() => !this.hasNoIntegration)
           ),
         },
         type: {

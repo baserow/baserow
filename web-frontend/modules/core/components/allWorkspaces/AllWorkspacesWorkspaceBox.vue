@@ -205,6 +205,10 @@ import CreateApplicationContext from '@baserow/modules/core/components/applicati
 import SearchHighlight from '@baserow/modules/core/components/SearchHighlight'
 import AllWorkspacesApplicationCard from '@baserow/modules/core/components/allWorkspaces/AllWorkspacesApplicationCard'
 import { SORT_BY_LAST_VIEWED } from '@baserow/modules/core/utils/allWorkspaces'
+import {
+  canListIdentities,
+  getWorkspaceMembersCount,
+} from '@baserow/modules/core/utils/workspace'
 
 const COMPACT_APPLICATION_LIMIT = 3
 
@@ -307,7 +311,10 @@ export default {
       return this.workspace.name.trim().charAt(0).toUpperCase()
     },
     memberCount() {
-      return this.workspace.users?.length ?? 0
+      return getWorkspaceMembersCount(
+        this.workspace,
+        canListIdentities(this, this.workspace)
+      )
     },
     hasUnreadNotifications() {
       return this.$store.getters['notification/workspaceHasUnread'](

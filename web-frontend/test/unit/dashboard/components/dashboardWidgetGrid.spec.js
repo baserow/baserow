@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { reactive, ref } from 'vue'
+import { nextTick, reactive, ref } from 'vue'
 
 import DashboardWidgetGrid from '@baserow/modules/dashboard/components/DashboardWidgetGrid.client'
 
@@ -18,14 +18,24 @@ const widgets = [
 
 const GridLayoutStub = {
   name: 'GridLayout',
-  props: ['colNum', 'isDraggable', 'isResizable'],
+  props: ['colNum', 'isDraggable', 'isResizable', 'verticalCompact'],
   emits: ['layout-ready', 'layout-updated'],
+  methods: {
+    getItem(id) {
+      return {
+        wrapper: this.$el.querySelector(
+          `[data-testid="dashboard-widget-grid-item-${id}"]`
+        ),
+      }
+    },
+  },
   template: `
     <div
       class="vgl-layout"
       :data-columns="colNum"
       :data-draggable="isDraggable"
       :data-resizable="isResizable"
+      :data-compact="verticalCompact"
     ><slot /></div>
   `,
 }
@@ -97,20 +107,24 @@ describe('DashboardWidgetGrid', () => {
     hasPermission = () => true,
     widgetList = widgets,
     editMode = ref(true),
+    storePrefix = '',
+    widgetCreation = ref(null),
   } = {}) {
     wrapper = mount(DashboardWidgetGrid, {
       props: {
         dashboard: { id: 1, workspace: { id: 1 } },
+        storePrefix,
       },
       global: {
+        provide: { dashboardWidgetCreation: widgetCreation },
         mocks: {
           $hasPermission: hasPermission,
           $t: (key) => key,
           $store: {
             dispatch,
             getters: {
-              'dashboardApplication/getWidgets': widgetList,
-              get 'dashboardApplication/isEditMode'() {
+              [`${storePrefix}dashboardApplication/getWidgets`]: widgetList,
+              get [`${storePrefix}dashboardApplication/isEditMode`]() {
                 return editMode.value
               },
             },
@@ -158,7 +172,7 @@ describe('DashboardWidgetGrid', () => {
     expect(
       wrapper.find('[data-testid="dashboard-widget-grid-loading"]').exists()
     ).toBe(true)
-    expect(wrapper.get('.vgl-layout').attributes('data-columns')).toBe('6')
+    expect(wrapper.get('.vgl-layout').attributes('data-columns')).toBe('2')
 
     await wrapper.findComponent(GridLayoutStub).vm.$emit('layout-ready')
 
@@ -173,6 +187,65 @@ describe('DashboardWidgetGrid', () => {
       wrapper.find('[data-testid="dashboard-widget-grid-loading"]').exists()
     ).toBe(false)
     expect(wrapper.classes('dashboard-widget-grid--layout-ready')).toBe(true)
+  })
+
+  test('places a widget added to a ready grid without its position transition', async () => {
+    const widgetList = reactive([...widgets])
+    mountGrid({ widgetList })
+    await measureGrid(1200)
+    await wrapper.findComponent(GridLayoutStub).vm.$emit('layout-ready')
+    animationFrames.shift()()
+    await nextTick()
+    const placing = (id) =>
+      wrapper
+        .get(`[data-testid="dashboard-widget-grid-item-${id}"]`)
+        .classes('dashboard-widget-grid__item--placing')
+
+    widgetList.push({
+      id: 2,
+      type: 'summary',
+      title: 'New',
+      grid_x: 2,
+      grid_y: 0,
+      grid_width: 2,
+      grid_height: 4,
+    })
+    await nextTick()
+    await nextTick()
+
+    expect(placing(1)).toBe(false)
+    expect(placing(2)).toBe(true)
+    // Two frames: the grid applies the position, then it is painted.
+    animationFrames.shift()()
+    await nextTick()
+    expect(placing(2)).toBe(true)
+    animationFrames.shift()()
+    await nextTick()
+    expect(placing(2)).toBe(false)
+  })
+
+  test('reveals only the locally created widget once the grid has placed it', async () => {
+    const widgetList = reactive([...widgets])
+    const widgetCreation = ref(null)
+    mountGrid({ widgetList, widgetCreation })
+    await measureGrid(1200)
+    await wrapper.findComponent(GridLayoutStub).vm.$emit('layout-ready')
+    animationFrames.shift()()
+    await nextTick()
+
+    const local = { ...widgets[0], id: 2 }
+    widgetList.push(local, { ...widgets[0], id: 3 })
+    widgetCreation.value = { widgetId: local.id }
+    await nextTick()
+    const cards = wrapper.findAllComponents(GridItemStub)
+    const scrolls = cards.map((card) =>
+      vi.spyOn(card.element, 'scrollIntoView')
+    )
+    expect(scrolls[1]).not.toHaveBeenCalled()
+    animationFrames.shift()()
+    animationFrames.shift()()
+    await nextTick()
+    expect(scrolls.map((scroll) => scroll.mock.calls.length)).toEqual([0, 1, 0])
   })
 
   test('cleans up the resize cursor when a pointer operation ends outside a grid item', async () => {
@@ -263,12 +336,13 @@ describe('DashboardWidgetGrid', () => {
   )
 
   test.each([
-    ['desktop', 1200],
-    ['tablet', 700],
-    ['mobile', 599],
+    [1100, 6, 2, 4],
+    [1099, 2, 0, 2],
+    [700, 2, 0, 2],
+    [699, 1, 0, 1],
   ])(
-    'keeps saved positions and read-only controls on %s in view mode',
-    async (_viewport, width) => {
+    'adapts the read-only layout to %s pixels of available width',
+    async (width, columns, x, w) => {
       mountGrid({
         editMode: ref(false),
         widgetList: [{ ...widgets[0], grid_x: 2, grid_width: 4 }],
@@ -278,12 +352,62 @@ describe('DashboardWidgetGrid', () => {
       const gridLayout = wrapper.get('.vgl-layout')
       const gridItem = wrapper.get('.vgl-item')
 
-      expect(gridLayout.attributes('data-columns')).toBe('6')
-      expect(gridItem.attributes()).toMatchObject({ x: '2', w: '4' })
+      expect(gridLayout.attributes('data-columns')).toBe(String(columns))
+      expect(gridLayout.attributes('data-compact')).toBe(String(columns === 6))
+      expect(gridItem.attributes()).toMatchObject({
+        x: String(x),
+        w: String(w),
+        h: '4',
+      })
       expect(gridLayout.attributes('data-draggable')).toBe('false')
       expect(gridLayout.attributes('data-resizable')).toBe('false')
       expect(gridItem.attributes('data-draggable')).toBe('false')
       expect(gridItem.attributes('data-resizable')).toBe('false')
+    }
+  )
+
+  test.each([699, 700])(
+    'fits chart constraints to the projected width at %s pixels and restores them for editing',
+    async (width) => {
+      const editMode = ref(false)
+      mountGrid({
+        editMode,
+        widgetList: [
+          {
+            ...widgets[0],
+            type: 'chart',
+            grid_width: 3,
+            grid_height: 9,
+            grid_layout: {
+              min_width: 3,
+              max_width: 6,
+              min_height: 8,
+              max_height: 16,
+            },
+          },
+        ],
+      })
+      await measureGrid(width)
+
+      expect(wrapper.get('.vgl-item').attributes()).toMatchObject({
+        w: '1',
+        h: '9',
+        minw: '1',
+        minh: '8',
+        maxw: '6',
+        maxh: '16',
+        'data-resizable': 'false',
+      })
+
+      editMode.value = true
+      await nextTick()
+      expect(wrapper.get('.vgl-item').attributes()).toMatchObject({
+        w: '3',
+        h: '9',
+        minw: '3',
+        'data-resizable': 'true',
+      })
+      expect(dispatch).not.toHaveBeenCalled()
     }
   )
 
@@ -307,15 +431,30 @@ describe('DashboardWidgetGrid', () => {
     }
   )
 
-  test('keeps coordinates when switching modes and resumes remote updates after an interrupted drag', async () => {
+  test('uses the template store for responsive template previews', async () => {
+    mountGrid({ editMode: ref(false), storePrefix: 'template/' })
+    await measureGrid(700)
+
+    expect(wrapper.get('.vgl-layout').attributes('data-columns')).toBe('2')
+    expect(wrapper.get('.vgl-item').attributes()).toMatchObject({
+      x: '0',
+      w: '1',
+      h: '4',
+      'data-draggable': 'false',
+    })
+    expect(wrapper.get('.dashboard-widget-stub').text()).toBe('Summary')
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  test('restores saved coordinates for editing and resumes remote updates after an interrupted drag', async () => {
     const editMode = ref(false)
     const widgetList = reactive([{ ...widgets[0], grid_x: 2, grid_width: 4 }])
     mountGrid({ editMode, widgetList })
     await measureGrid(700)
-    expect(wrapper.get('.vgl-layout').attributes('data-columns')).toBe('6')
+    expect(wrapper.get('.vgl-layout').attributes('data-columns')).toBe('2')
     expect(wrapper.get('.vgl-item').attributes()).toMatchObject({
-      x: '2',
-      w: '4',
+      x: '0',
+      w: '2',
     })
 
     editMode.value = true
@@ -338,17 +477,52 @@ describe('DashboardWidgetGrid', () => {
     expect(wrapper.classes()).not.toContain(
       'dashboard-widget-grid--interacting'
     )
-    expect(wrapper.get('.vgl-layout').attributes('data-columns')).toBe('6')
+    expect(wrapper.get('.vgl-layout').attributes('data-columns')).toBe('1')
     expect(wrapper.get('.vgl-item').attributes()).toMatchObject({
-      x: '2',
-      w: '4',
+      x: '0',
+      w: '1',
     })
     widgetList[0].grid_x = 1
+    widgetList[0].grid_height = 6
     await flushPromises()
-    expect(wrapper.get('.vgl-item').attributes('x')).toBe('1')
+    expect(wrapper.get('.vgl-item').attributes('h')).toBe('6')
+    await measureGrid(1100)
+    expect(wrapper.get('.vgl-item').attributes()).toMatchObject({
+      x: '1',
+      w: '4',
+      h: '6',
+    })
     await wrapper
       .findComponent(GridLayoutStub)
       .vm.$emit('layout-updated', [{ i: 1, x: 1, y: 0, w: 4, h: 4 }])
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  test('reprojects realtime widget changes and width changes without saving', async () => {
+    const widgetList = reactive([
+      { ...widgets[0], grid_height: 6 },
+      { ...widgets[0], id: 2, grid_x: 2 },
+      { ...widgets[0], id: 3, grid_x: 4 },
+    ])
+    const saved = JSON.parse(JSON.stringify(widgetList))
+    mountGrid({ editMode: ref(false), widgetList })
+
+    for (const width of [1100, 1099, 700, 699, 1100]) {
+      await measureGrid(width)
+      await wrapper.findComponent(GridLayoutStub).vm.$emit('layout-updated', [])
+    }
+    expect(widgetList).toEqual(saved)
+    expect(dispatch).not.toHaveBeenCalled()
+
+    await measureGrid(700)
+    expect(
+      wrapper.get('[data-testid="dashboard-widget-grid-item-3"]').attributes()
+    ).toMatchObject({ x: '0', y: '6', w: '1' })
+    widgetList.splice(0, 1)
+    await nextTick()
+    expect(
+      wrapper.get('[data-testid="dashboard-widget-grid-item-3"]').attributes()
+    ).toMatchObject({ x: '1', y: '0', w: '1' })
     expect(dispatch).not.toHaveBeenCalled()
   })
 

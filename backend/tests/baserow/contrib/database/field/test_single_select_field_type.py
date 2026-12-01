@@ -131,35 +131,85 @@ def test_can_convert_a_single_select_option_field_with_dollar_dollar_option(
 
 
 @pytest.mark.django_db
-def test_cant_use_dollar_end_tag_as_option_name_during_conversion(
+def test_dollar_quote_tag_in_option_value_is_preserved_during_conversion(
     data_fixture,
 ):
+    """
+    A select option value is embedded in the body of the generated try_cast function,
+    which is dollar-quoted. If that body were delimited by a fixed tag, a value
+    containing the tag could break out of the body and inject SQL. The body is instead
+    delimited by an unguessable random tag (see `generate_try_cast_dollar_tag`), so
+    even values that contain the literal tag - or a nested variant that would defeat a
+    single non-recursive str.replace - are stored verbatim and cannot break out.
+    """
+
     user = data_fixture.create_user()
     database = data_fixture.create_database_application(user=user, name="Placeholder")
     table = data_fixture.create_database_table(name="Example", database=database)
 
     field_handler = FieldHandler()
+    row_handler = RowHandler()
+
+    option_values = [
+        "a$FUNCTION$b",
+        "some $FUNCTION$ thing",
+        # A nested variant that a single str.replace("$FUNCTION$", "") would collapse
+        # back into a working $FUNCTION$ tag.
+        "x$FUNC$FUNCTION$TION$ injected",
+        "x$FUNCTION$ language plpgsql; select pg_sleep(0); --",
+    ]
+
+    for option_value in option_values:
+        field = field_handler.create_field(
+            user=user,
+            table=table,
+            type_name="single_select",
+            name=f"select for {option_value}",
+            select_options=[{"value": option_value, "color": "red"}],
+        )
+        select_option = field.select_options.all()[0]
+        row = row_handler.create_row(
+            user, table, {f"field_{field.id}": select_option.id}
+        )
+
+        field_handler.update_field(user=user, field=field, new_type_name="text")
+
+        new_row = row_handler.get_row(user, table, row.id)
+        assert getattr(new_row, f"field_{field.id}") == option_value
+
+
+@pytest.mark.django_db
+def test_get_unique_row_values_with_dollar_quote_tag_in_option_value(data_fixture):
+    """
+    Regression test for a SQL injection: get_unique_row_values embeds the select
+    option values in the body of the generated try_cast function. A value containing
+    the dollar-quote tag that delimits that body must not be able to break out of it.
+    """
+
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user, name="Placeholder")
+    table = data_fixture.create_database_table(name="Example", database=database)
+
+    field_handler = FieldHandler()
+    row_handler = RowHandler()
+
     field = field_handler.create_field(
         user=user,
         table=table,
         type_name="single_select",
         name="Single select",
         select_options=[
-            {
-                "value": "some $FUNCTION$ thing",
-                "color": "red",
-            }
+            {"value": "a$FUNCTION$b", "color": "red"},
+            {"value": "x$FUNCTION$ language plpgsql; select 1; --", "color": "blue"},
         ],
     )
-    select_option = field.select_options.all()[0]
+    options = list(field.select_options.all())
+    for option in options:
+        row_handler.create_row(user, table, {f"field_{field.id}": option.id})
 
-    row_handler = RowHandler()
-    row = row_handler.create_row(user, table, {f"field_{field.id}": select_option.id})
+    unique_values = field_handler.get_unique_row_values(field, limit=10)
 
-    field_handler.update_field(user=user, field=field, new_type_name="text")
-
-    new_row = row_handler.get_row(user, table, row.id)
-    assert getattr(new_row, f"field_{field.id}") == "some  thing"
+    assert set(unique_values) == {option.value for option in options}
 
 
 @pytest.mark.django_db
@@ -1067,9 +1117,11 @@ def test_single_select_adjacent_row(data_fixture):
     ).created_rows
 
     previous_row = handler.get_adjacent_row(
-        table_model, row_b.id, previous=True, view=grid_view
+        table_model, row_b.id, previous=True, view=grid_view, hidden_field_ids=None
     )
-    next_row = handler.get_adjacent_row(table_model, row_b.id, view=grid_view)
+    next_row = handler.get_adjacent_row(
+        table_model, row_b.id, view=grid_view, hidden_field_ids=None
+    )
 
     assert previous_row.id == row_a.id
     assert next_row.id == row_c.id
@@ -1102,7 +1154,9 @@ def test_single_select_adjacent_row_working_with_sorts_and_null_values(data_fixt
         model=table_model,
     ).created_rows
 
-    next_row = handler.get_adjacent_row(table_model, row_a.id, view=grid_view)
+    next_row = handler.get_adjacent_row(
+        table_model, row_a.id, view=grid_view, hidden_field_ids=None
+    )
     assert next_row.id == row_b.id
 
 
@@ -1394,6 +1448,11 @@ def test_single_select_equal_filter_type(field_name, data_fixture):
     assert len(ids) == 1
     assert row_1.id in ids
 
+    view_filter.value = f"00{option_a.id}"
+    view_filter.save()
+    ids = [r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()]
+    assert ids == [row_1.id]
+
     view_filter.value = str(option_b.id)
     view_filter.save()
     ids = [r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()]
@@ -1405,10 +1464,20 @@ def test_single_select_equal_filter_type(field_name, data_fixture):
     ids = [r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()]
     assert len(ids) == 0
 
-    view_filter.value = "Test"
-    view_filter.save()
-    ids = [r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()]
-    assert len(ids) == 3
+    fullwidth_id = "".join(chr(ord(c) + 0xFEE0) for c in str(option_a.id))
+    for invalid_value in [
+        "Test",
+        f"{option_a.id}%",
+        f"{option_a.id}_",
+        f"+{option_a.id}",
+        fullwidth_id,
+    ]:
+        view_filter.value = invalid_value
+        view_filter.save()
+        ids = [
+            r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()
+        ]
+        assert len(ids) == 0
 
 
 @pytest.mark.django_db
@@ -1418,7 +1487,7 @@ def test_single_select_equal_filter_type_export_import():
     assert view_filter_type.get_export_serialized_value("1", {}) == "1"
     assert view_filter_type.set_import_serialized_value("1", id_mapping) == "2"
     assert view_filter_type.set_import_serialized_value("", id_mapping) == ""
-    assert view_filter_type.set_import_serialized_value("wrong", id_mapping) == ""
+    assert view_filter_type.set_import_serialized_value("wrong", id_mapping) == "wrong"
 
 
 @pytest.mark.django_db
@@ -1426,7 +1495,7 @@ def test_single_select_equal_filter_type_export_import_string_keys():
     view_filter_type = view_filter_type_registry.get("single_select_equal")
     id_mapping = {"database_field_select_options": {"test": 2}}
     assert view_filter_type.set_import_serialized_value("test", id_mapping) == "2"
-    assert view_filter_type.set_import_serialized_value("test2", id_mapping) == ""
+    assert view_filter_type.set_import_serialized_value("test2", id_mapping) == "test2"
 
 
 @pytest.mark.django_db
@@ -1467,10 +1536,20 @@ def test_single_select_not_equal_filter_type(field_name, data_fixture):
     ids = [r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()]
     assert len(ids) == 3
 
-    view_filter.value = "Test"
-    view_filter.save()
-    ids = [r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()]
-    assert len(ids) == 3
+    fullwidth_id = "".join(chr(ord(c) + 0xFEE0) for c in str(option_a.id))
+    for invalid_value in [
+        "Test",
+        f"{option_a.id}%",
+        f"{option_a.id}_",
+        f"+{option_a.id}",
+        fullwidth_id,
+    ]:
+        view_filter.value = invalid_value
+        view_filter.save()
+        ids = [
+            r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()
+        ]
+        assert len(ids) == 3
 
 
 @pytest.mark.django_db
@@ -1719,8 +1798,11 @@ def test_single_select_is_any_of_filter_type_export_import():
     assert view_filter_type.get_export_serialized_value("1", {}) == "1"
     assert view_filter_type.set_import_serialized_value("1", id_mapping) == "2"
     assert view_filter_type.set_import_serialized_value("", id_mapping) == ""
-    assert view_filter_type.set_import_serialized_value("wrong", id_mapping) == ""
-    assert view_filter_type.set_import_serialized_value("1,invalid", id_mapping) == "2"
+    assert view_filter_type.set_import_serialized_value("wrong", id_mapping) == "wrong"
+    assert (
+        view_filter_type.set_import_serialized_value("1,invalid", id_mapping)
+        == "2,invalid"
+    )
     assert view_filter_type.set_import_serialized_value("1,100", id_mapping) == "2,200"
     assert view_filter_type.set_import_serialized_value("2,100", id_mapping) == "200"
     assert view_filter_type.set_import_serialized_value(None, id_mapping) == ""
@@ -1737,7 +1819,8 @@ def test_single_select_is_any_of_filter_type_export_import_string_keys():
         view_filter_type.set_import_serialized_value("test,test2", id_mapping) == "2,3"
     )
     assert (
-        view_filter_type.set_import_serialized_value("test,invalid", id_mapping) == "2"
+        view_filter_type.set_import_serialized_value("test,invalid", id_mapping)
+        == "2,invalid"
     )
 
 
@@ -1752,7 +1835,8 @@ def test_single_multiple_select_has_type_export_import_string_keys():
         view_filter_type.set_import_serialized_value("test,test2", id_mapping) == "2,3"
     )
     assert (
-        view_filter_type.set_import_serialized_value("test,invalid", id_mapping) == "2"
+        view_filter_type.set_import_serialized_value("test,invalid", id_mapping)
+        == "2,invalid"
     )
 
 

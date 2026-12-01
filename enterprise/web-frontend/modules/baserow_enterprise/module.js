@@ -2,11 +2,12 @@ import path from 'path'
 import {
   defineNuxtModule,
   addPlugin,
+  addNitroPlugin,
   createResolver,
   extendPages,
   addRouteMiddleware,
 } from 'nuxt/kit'
-import { routes, rootChildRoutes } from './routes'
+import { routes, rootChildRoutes, publicRoutes } from './routes'
 import { locales } from '../../../../web-frontend/config/locales.js'
 import _ from 'lodash'
 
@@ -39,6 +40,12 @@ export default defineNuxtModule({
         }
       })
 
+      publicRoutes.forEach((route) => {
+        if (!pages.find(({ name }) => name === route.name)) {
+          pages.push(route)
+        }
+      })
+
       // Add login pages as children of login-pages (inherit login layout)
       const loginPagesRoute = pages.find(
         (route) => route.name === 'login-pages'
@@ -62,10 +69,6 @@ export default defineNuxtModule({
     })
 
     addPlugin({
-      src: resolve('./plugin.js'),
-    })
-
-    addPlugin({
       src: resolve('./plugins/realtime.js'),
     })
 
@@ -76,6 +79,9 @@ export default defineNuxtModule({
     addPlugin({
       src: resolve('./plugins/extraClientScriptUrls.js'),
     })
+
+    addPlugin(resolve('./plugins/builderHeadHtml.server.js'))
+    addNitroPlugin(resolve('./server/plugins/builderHeadHtml.js'))
 
     addRouteMiddleware({
       name: 'enterpriseExtraClientScripts',

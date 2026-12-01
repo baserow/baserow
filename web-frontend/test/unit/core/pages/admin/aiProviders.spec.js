@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 
 import AIProviderActionsMenu from '@baserow/modules/core/components/ai/AIProviderActionsMenu'
-import AIProviderConfirmModal from '@baserow/modules/core/components/ai/AIProviderConfirmModal'
+import ConfirmModal from '@baserow/modules/core/components/modals/ConfirmModal'
 import AdminAIProviders from '@baserow/modules/core/pages/admin/aiProviders'
 import { TestApp } from '@baserow/test/helpers/testApp'
 
@@ -38,10 +38,22 @@ describe('AdminAIProviders', () => {
     const wrapper = await testApp.mount(AdminAIProviders)
     await flushPromises()
 
-    const header = wrapper.find('.ai-provider-admin__header')
-    expect(header.find('button').text()).toBe('aiProviderAdmin.addProvider')
-    expect(wrapper.find('.ai-provider-feature-settings').exists()).toBe(true)
-    expect(wrapper.text()).toContain('aiProviderAdmin.noProviders')
+    // The add button moves from the header into the empty state, which comes
+    // before the feature settings because they need a provider first.
+    expect(wrapper.find('.ai-provider-admin__header button').exists()).toBe(
+      false
+    )
+    const emptyState = wrapper.find('.ai-provider-empty')
+    expect(emptyState.text()).toContain('aiProviderAdmin.noProviders')
+    expect(emptyState.find('button').text()).toBe('aiProviderAdmin.addProvider')
+    expect(emptyState.find('button').attributes('disabled')).toBeUndefined()
+    const featureSettings = wrapper.find('.ai-provider-feature-settings')
+    expect(featureSettings.exists()).toBe(true)
+    expect(
+      emptyState.element.compareDocumentPosition(featureSettings.element) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(wrapper.find('.placeholder').exists()).toBe(false)
   })
 
   test('shows the skeleton while the providers are being fetched', async () => {
@@ -175,7 +187,7 @@ describe('AdminAIProviders', () => {
     expect(dispatch).toHaveBeenCalledWith('aiProvider/fetchModelUsage', {
       modelId: 2,
     })
-    const confirmModal = wrapper.findComponent(AIProviderConfirmModal)
+    const confirmModal = wrapper.findComponent(ConfirmModal)
     expect(confirmModal.props('title')).toBe(
       'aiProviderAdmin.disableModelTitle'
     )
@@ -207,7 +219,7 @@ describe('AdminAIProviders', () => {
 
     await selectModelAction(wrapper, 'toggle')
 
-    expect(wrapper.findComponent(AIProviderConfirmModal).exists()).toBe(false)
+    expect(wrapper.findComponent(ConfirmModal).exists()).toBe(false)
     expect(dispatch).toHaveBeenCalledWith('aiProvider/updateModel', {
       modelId: 2,
       values: { is_enabled: false },

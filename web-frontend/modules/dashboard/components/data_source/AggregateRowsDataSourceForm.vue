@@ -1,40 +1,18 @@
 <template>
   <form @submit.prevent>
+    <div class="separator"></div>
     <FormSection
       :title="$t('aggregateRowsDataSourceForm.data')"
       class="margin-bottom-2"
     >
-      <FormGroup
-        :label="$t('aggregateRowsDataSourceForm.sourceFieldLabel')"
-        class="margin-bottom-2"
-        small-label
-        required
-        horizontal
-        horizontal-narrow
-      >
-        <Dropdown
-          v-model="computedTableId"
-          :show-search="true"
-          fixed-items
-          :error="fieldHasErrors('table_id')"
-        >
-          <DropdownSection
-            v-for="database in databases"
-            :key="database.id"
-            :title="`${database.name} (${database.id})`"
-          >
-            <DropdownItem
-              v-for="table in database.tables"
-              :key="table.id"
-              :name="table.name"
-              :value="table.id"
-              :indented="true"
-            >
-              {{ table.name }}
-            </DropdownItem>
-          </DropdownSection>
-        </Dropdown>
-      </FormGroup>
+      <DashboardTableSelector
+        v-model="computedTableId"
+        :databases="databases"
+        :data-source="{ ...dataSource, filters: values.filters }"
+        :store-prefix="storePrefix"
+        :error="fieldHasErrors('table_id')"
+      />
+
       <FormGroup
         v-if="values.table_id && !fieldHasErrors('table_id')"
         :label="$t('aggregateRowsDataSourceForm.viewFieldLabel')"
@@ -116,18 +94,43 @@
         </Dropdown>
       </FormGroup>
     </FormSection>
+    <DashboardServiceRefinementForms
+      v-if="
+        showOwnFilters &&
+        values.table_id &&
+        !fieldHasErrors('table_id') &&
+        !fieldsLoading
+      "
+      :small="small"
+      :values="values"
+      :table-fields="tableFields"
+      :widget="widget"
+      :dashboard="dashboard"
+      :store-prefix="storePrefix"
+      show-filter
+    />
   </form>
 </template>
 
 <script>
+import DashboardTableSelector from '@baserow/modules/dashboard/components/data_source/DashboardTableSelector'
+import DashboardServiceRefinementForms from '@baserow/modules/dashboard/components/data_source/DashboardServiceRefinementForms'
 import { useVuelidate } from '@vuelidate/core'
 import form from '@baserow/modules/core/mixins/form'
+import _ from 'lodash'
+import { computed } from 'vue'
+import { clone } from '@baserow/modules/core/utils/object'
+import serviceFiltersSync from '@baserow/modules/integrations/localBaserow/mixins/serviceFiltersSync'
 import { required } from '@vuelidate/validators'
 import tableFields from '@baserow/modules/database/mixins/tableFields'
 
 const includes = (array) => (value) => {
   return array.includes(value)
 }
+
+// The saved values copied into the open form when they change elsewhere, e.g. by
+// another user or an undo. The filters are kept in sync by `serviceFiltersSync`.
+const SYNCED_VALUES = ['table_id', 'view_id', 'field_id', 'aggregation_type']
 
 const includesIfSet = (array) => (value) => {
   if (value === null || value === undefined) {
@@ -138,8 +141,26 @@ const includesIfSet = (array) => (value) => {
 
 export default {
   name: 'AggregateRowsDataSourceForm',
-  mixins: [form, tableFields],
+  components: { DashboardTableSelector, DashboardServiceRefinementForms },
+  mixins: [form, tableFields, serviceFiltersSync],
+  provide() {
+    return {
+      serviceFilterTarget: computed(() => ({
+        kind: 'dashboard_data_source',
+        id: this.dataSource.id,
+      })),
+    }
+  },
   props: {
+    /** Whether the widget's own filter conditions can be edited here. */
+    showOwnFilters: {
+      type: Boolean,
+      default: true,
+    },
+    small: {
+      type: Boolean,
+      default: true,
+    },
     dashboard: {
       type: Object,
       required: true,
@@ -163,12 +184,23 @@ export default {
   },
   data() {
     return {
-      allowedValues: ['table_id', 'view_id', 'field_id', 'aggregation_type'],
+      allowedValues: [
+        'table_id',
+        'view_id',
+        'field_id',
+        'aggregation_type',
+        'filters',
+        'filter_groups',
+        'filter_type',
+      ],
       values: {
         table_id: null,
         view_id: null,
         field_id: null,
         aggregation_type: 'sum',
+        filters: [],
+        filter_groups: [],
+        filter_type: 'AND',
       },
       tableLoading: false,
       skipFirstValuesEmit: true,
@@ -186,6 +218,8 @@ export default {
           this.tableIdHasChanged = true
           this.v$.values.view_id.$model = null
           this.v$.values.field_id.$model = null
+          this.values.filters = []
+          this.values.filter_groups = []
         }
       },
     },
@@ -195,7 +229,7 @@ export default {
       ](this.dataSource.integration_id)
     },
     databases() {
-      return this.integration.context_data.databases
+      return this.integration?.context_data?.databases || []
     },
     databaseSelected() {
       return this.databases.find((database) =>
@@ -242,8 +276,8 @@ export default {
     },
   },
   watch: {
-    dataSource: {
-      async handler(values) {
+    'dataSource.id': {
+      async handler() {
         this.setEmitValues(false)
         // Reset the form to set default values
         // again after a different widget is selected
@@ -253,6 +287,26 @@ export default {
         this.v$.$touch()
         await this.$nextTick()
         this.setEmitValues(true)
+      },
+    },
+    dataSource: {
+      handler(dataSource, previous) {
+        // Another data source is handled by the `dataSource.id` watcher.
+        if (dataSource !== previous) {
+          return
+        }
+        const keys = SYNCED_VALUES.filter(
+          (key) =>
+            key in dataSource && !_.isEqual(this.values[key], dataSource[key])
+        )
+        if (!keys.length) {
+          return
+        }
+        // The values now match what's saved, so there is nothing to emit or save.
+        this.skipFirstValuesEmit = true
+        keys.forEach((key) => {
+          this.values[key] = clone(dataSource[key])
+        })
       },
       deep: true,
     },
@@ -319,6 +373,9 @@ export default {
     }
   },
   methods: {
+    getServiceFiltersSource() {
+      return this.dataSource
+    },
     /* Overrides the method in the tableFields mixin */
     getTableId() {
       return this.values.table_id

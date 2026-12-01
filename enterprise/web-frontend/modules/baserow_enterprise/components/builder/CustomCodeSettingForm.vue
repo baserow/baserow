@@ -4,7 +4,11 @@
       {{ $t('customCodeSettingForm.customCodeTitle') }}
     </h2>
     <p>
-      {{ $t('customCodeSettingForm.customCodeHelp') }}
+      {{
+        previewRestrictsCustomCode
+          ? $t('customCodeSettingForm.customCodeHelpRestricted')
+          : $t('customCodeSettingForm.customCodeHelp')
+      }}
     </p>
     <FormGroup
       :label="$t('customCodeSettingForm.customCSS')"
@@ -32,6 +36,7 @@
         :modal-title="$t('customCodeSettingForm.customJS')"
       />
     </FormGroup>
+    <slot name="head-html" />
     <hr class="margin-top-3 margin-bottom-3" />
     <div class="custom-code__add-script">
       <ButtonText
@@ -92,6 +97,11 @@ export default {
       values: { custom_code: { css: '', js: '' }, scripts: [] },
       allowedValues: ['custom_code', 'scripts'],
     }
+  },
+  computed: {
+    previewRestrictsCustomCode() {
+      return this.$previewRestrictsAuthorCode()
+    },
   },
   methods: {
     addExternalScript() {

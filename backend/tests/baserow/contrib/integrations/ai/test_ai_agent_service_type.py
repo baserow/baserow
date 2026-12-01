@@ -1,14 +1,19 @@
 import json
 from io import StringIO
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.core.management import call_command
 from django.http import HttpRequest
 
 import pytest
+import sentry_sdk
+from pydantic_ai.messages import ModelResponse, TextPart
+from pydantic_ai.models.function import FunctionModel
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from baserow.api.exceptions import RequestBodyValidationException
 from baserow.contrib.automation.automation_dispatch_context import (
     AutomationDispatchContext,
 )
@@ -23,6 +28,10 @@ from baserow.contrib.builder.workflow_actions.models import (
     AIAgentWorkflowAction,
     EventTypes,
 )
+from baserow.contrib.integrations.ai.constants import (
+    AI_NODE_USAGE_FEATURE,
+    BUILDER_AI_ACTION_USAGE_FEATURE,
+)
 from baserow.contrib.integrations.ai.integration_types import AIIntegrationType
 from baserow.contrib.integrations.ai.service_types import AIAgentServiceType
 from baserow.core.ai_provider.constants import AI_PROVIDER_FEATURE_AI_AGENT
@@ -33,8 +42,13 @@ from baserow.core.generative_ai.registries import (
     GenerativeAIModelType,
     generative_ai_model_type_registry,
 )
+from baserow.core.generative_ai.usage import (
+    AIUsageLimitExceeded,
+    ai_request_starting,
+)
 from baserow.core.integrations.service import IntegrationService
 from baserow.core.services.exceptions import (
+    RuntimeDispatchException,
     ServiceImproperlyConfiguredDispatchException,
     UnexpectedDispatchException,
 )
@@ -42,6 +56,7 @@ from baserow.core.services.handler import ServiceHandler
 from baserow.core.trash.handler import TrashHandler
 from baserow.test_utils.helpers import AnyInt
 from baserow.test_utils.pytest_conftest import FakeDispatchContext
+from baserow.test_utils.sentry import make_openai_error, sent_exception_types
 
 
 def mock_ai_prompt(return_value="AI response", should_fail=False):
@@ -731,11 +746,65 @@ def test_ai_agent_service_dispatch_ai_error(data_fixture, settings):
     service_type = service.get_type()
     dispatch_context = FakeDispatchContext()
 
-    with pytest.raises(UnexpectedDispatchException) as exc_info:
+    # A provider that fails to answer, e.g. because it is overloaded or rate
+    # limited, may answer a later attempt: the automation runner may retry.
+    with pytest.raises(RuntimeDispatchException) as exc_info:
         with mock_ai_prompt(should_fail=True):
             service_type.dispatch(service, dispatch_context)
 
     assert "AI prompt execution failed" in str(exc_info.value)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "make_error,reported",
+    [
+        # The provider's fault fails the node, which shows it in its history.
+        (lambda: make_openai_error(403, "<html>Just a moment...</html>"), False),
+        # A request Baserow built that the provider rejects is still sent.
+        (lambda: make_openai_error(400, "Invalid schema"), True),
+    ],
+)
+def test_ai_agent_service_dispatch_reports_only_errors_not_caused_by_the_provider(
+    data_fixture, settings, sentry_events, make_error, reported
+):
+    settings.BASEROW_OPENAI_API_KEY = "sk-test"
+    settings.BASEROW_OPENAI_MODELS = ["gpt-4"]
+
+    user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    integration = (
+        IntegrationService()
+        .create_integration(user, AIIntegrationType(), application=application)
+        .specific
+    )
+    service = ServiceHandler().create_service(
+        AIAgentServiceType(),
+        integration_id=integration.id,
+        ai_generative_ai_type="openai",
+        ai_generative_ai_model="gpt-4",
+        ai_output_type="text",
+        ai_prompt="'Test'",
+    )
+
+    error = make_error()
+
+    async def run_failing_provider(*args, **kwargs):
+        # Like the Sentry AI client integrations, which capture the client error
+        # before re-raising it to the caller.
+        sentry_sdk.capture_exception(error)
+        raise error
+
+    with patch(
+        "baserow.core.generative_ai.lifecycle.run_agent_with_model",
+        side_effect=run_failing_provider,
+    ):
+        with pytest.raises(RuntimeDispatchException):
+            service.get_type().dispatch(service, FakeDispatchContext())
+
+    assert sent_exception_types(sentry_events) == (
+        [type(error).__name__] if reported else []
+    )
 
 
 @pytest.mark.django_db
@@ -785,6 +854,44 @@ def test_ai_agent_service_dispatch_with_integration_settings(data_fixture, setti
         call_kwargs = mock_prompt.call_args[1]
         assert "settings_override" in call_kwargs
         assert call_kwargs["settings_override"]["api_key"] == "sk-integration-key"
+
+
+@pytest.mark.django_db
+def test_ai_agent_service_dispatch_uses_api_key_kept_on_update(data_fixture):
+    user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    integration = IntegrationService().create_integration(
+        user,
+        AIIntegrationType(),
+        application=application,
+        ai_settings={"openai": {"api_key": "sk-integration-key", "models": ["gpt-4"]}},
+    )
+    integration = (
+        IntegrationService()
+        .update_integration(
+            user, integration, ai_settings={"openai": {"models": ["gpt-4o"]}}
+        )
+        .integration
+    )
+
+    service = ServiceHandler().create_service(
+        AIAgentServiceType(),
+        integration_id=integration.id,
+        ai_generative_ai_type="openai",
+        ai_generative_ai_model="gpt-4o",
+        ai_output_type="text",
+        ai_prompt="'Test'",
+    )
+
+    with patch(
+        "baserow.core.generative_ai.generative_ai_model_types.OpenAIGenerativeAIModelType.prompt"
+    ) as mock_prompt:
+        mock_prompt.return_value = "Response"
+        service.get_type().dispatch(service, FakeDispatchContext())
+
+    settings_override = mock_prompt.call_args[1]["settings_override"]
+    assert settings_override["api_key"] == "sk-integration-key"
+    assert settings_override["models"] == ["gpt-4o"]
 
 
 @pytest.mark.django_db
@@ -1301,7 +1408,7 @@ def test_prepare_values_rejects_nonexistent_integration(data_fixture):
     integration_id = integration.id
     integration.delete()
 
-    with pytest.raises(DRFValidationError, match="integration.*does not exist"):
+    with pytest.raises(RequestBodyValidationException) as exc:
         AIAgentServiceType().prepare_values(
             {
                 "integration_id": integration_id,
@@ -1310,6 +1417,9 @@ def test_prepare_values_rejects_nonexistent_integration(data_fixture):
             },
             user,
         )
+    assert exc.value.detail["detail"]["integration_id"][0]["code"] == (
+        "invalid_integration"
+    )
 
 
 @pytest.mark.django_db
@@ -1552,7 +1662,8 @@ def test_partial_override_narrows_complete_legacy_workspace_models(data_fixture)
     with (
         patch(
             "baserow.core.generative_ai.generative_ai_model_types."
-            "OpenAIGenerativeAIModelType.get_ai_model"
+            "OpenAIGenerativeAIModelType.get_ai_model",
+            return_value=_function_model(),
         ) as get_model,
         patch(
             "baserow.core.generative_ai.registries.run_agent_sync_with_model"
@@ -1937,6 +2048,35 @@ def test_prepare_values_rejects_unknown_env_model_without_database_provider(
 
 
 @pytest.mark.django_db
+def test_prepare_values_validates_model_of_an_already_resolved_integration(
+    data_fixture, settings
+):
+    settings.BASEROW_OPENAI_API_KEY = "sk-env-key"
+    settings.BASEROW_OPENAI_MODELS = ["env-model"]
+    user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    service_type = AIAgentServiceType()
+    integration = IntegrationService().create_integration(
+        user, AIIntegrationType(), application=application, ai_settings={}
+    )
+    service = ServiceHandler().create_service(service_type)
+
+    # The caller resolves the integration before the values are prepared.
+    for instance in [None, service]:
+        values = service_type.resolve_integration(
+            application,
+            {
+                "integration_id": integration.id,
+                "ai_generative_ai_type": "openai",
+                "ai_generative_ai_model": "unknown-model",
+            },
+        )
+        assert values["integration"] == integration
+        with pytest.raises(DRFValidationError, match="unknown-model.*not available"):
+            service_type.prepare_values(values, user, instance)
+
+
+@pytest.mark.django_db
 def test_prepare_values_rejects_partial_override_model_not_in_legacy_allowlist(
     data_fixture, settings
 ):
@@ -2150,3 +2290,157 @@ def test_dispatch_preserves_custom_provider_integration_override(
         assert prompt.call_args.kwargs["settings_override"] == integration_settings
     finally:
         generative_ai_model_type_registry.unregister(model_type)
+
+
+def _record_ai_usage_scopes():
+    """Returns the scopes sent with `ai_request_starting`, and the receiver."""
+
+    scopes = []
+
+    def receiver(sender, scope, **kwargs):
+        scopes.append(scope)
+
+    ai_request_starting.connect(receiver, weak=False)
+    return scopes, receiver
+
+
+def _function_model():
+    return FunctionModel(
+        lambda messages, info: ModelResponse(parts=[TextPart(content="Hi")])
+    )
+
+
+@pytest.mark.django_db
+def test_ai_agent_service_dispatch_reports_an_ai_node_with_shared_credentials(
+    data_fixture, settings
+):
+    settings.BASEROW_OPENAI_API_KEY = "sk-test"
+    settings.BASEROW_OPENAI_MODELS = ["gpt-4"]
+    user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    integration = (
+        IntegrationService()
+        .create_integration(user, AIIntegrationType(), application=application)
+        .specific
+    )
+    service = ServiceHandler().create_service(
+        AIAgentServiceType(),
+        integration_id=integration.id,
+        ai_generative_ai_type="openai",
+        ai_generative_ai_model="gpt-4",
+        ai_output_type="text",
+        ai_prompt="'Tell me a joke'",
+    )
+    scopes, receiver = _record_ai_usage_scopes()
+
+    try:
+        with patch(
+            "baserow.core.generative_ai.generative_ai_model_types."
+            "OpenAIGenerativeAIModelType.get_ai_model",
+            return_value=_function_model(),
+        ):
+            service.get_type().dispatch(service, FakeDispatchContext())
+    finally:
+        ai_request_starting.disconnect(receiver)
+
+    (scope,) = scopes
+    assert scope.feature == AI_NODE_USAGE_FEATURE
+    assert scope.uses_shared_key is True
+
+
+@pytest.mark.django_db
+def test_ai_agent_service_dispatch_reports_integration_credentials(
+    data_fixture, settings
+):
+    user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    integration = (
+        IntegrationService()
+        .create_integration(
+            user,
+            AIIntegrationType(),
+            application=application,
+            ai_settings={"openai": {"api_key": "own-key", "models": ["gpt-4"]}},
+        )
+        .specific
+    )
+    service = ServiceHandler().create_service(
+        AIAgentServiceType(),
+        integration_id=integration.id,
+        ai_generative_ai_type="openai",
+        ai_generative_ai_model="gpt-4",
+        ai_output_type="text",
+        ai_prompt="'Tell me a joke'",
+    )
+    scopes, receiver = _record_ai_usage_scopes()
+
+    try:
+        with patch(
+            "baserow.core.generative_ai.generative_ai_model_types."
+            "OpenAIGenerativeAIModelType.get_ai_model",
+            return_value=_function_model(),
+        ):
+            service.get_type().dispatch(service, FakeDispatchContext())
+    finally:
+        ai_request_starting.disconnect(receiver)
+
+    (scope,) = scopes
+    assert scope.uses_shared_key is False
+
+
+@pytest.mark.django_db
+def test_ai_agent_service_dispatch_does_not_retry_a_refused_request(
+    data_fixture, settings
+):
+    settings.BASEROW_OPENAI_API_KEY = "sk-test"
+    settings.BASEROW_OPENAI_MODELS = ["gpt-4"]
+    user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    integration = (
+        IntegrationService()
+        .create_integration(user, AIIntegrationType(), application=application)
+        .specific
+    )
+    service = ServiceHandler().create_service(
+        AIAgentServiceType(),
+        integration_id=integration.id,
+        ai_generative_ai_type="openai",
+        ai_generative_ai_model="gpt-4",
+        ai_output_type="text",
+        ai_prompt="'Tell me a joke'",
+    )
+
+    def refuse(sender, scope, **kwargs):
+        raise AIUsageLimitExceeded("No credits left.")
+
+    ai_request_starting.connect(refuse, weak=False)
+    try:
+        with pytest.raises(UnexpectedDispatchException) as exc_info:
+            service.get_type().dispatch(service, FakeDispatchContext())
+    finally:
+        ai_request_starting.disconnect(refuse)
+
+    # A `RuntimeDispatchException` would be retried by the automation runner.
+    assert not isinstance(exc_info.value, RuntimeDispatchException)
+    assert str(exc_info.value) == "No credits left."
+
+
+def test_ai_agent_service_usage_is_attributed_to_the_builder_action_or_the_run():
+    page = SimpleNamespace(id=4)
+    history = SimpleNamespace(id=9)
+
+    assert AIAgentServiceType._get_ai_usage_context(SimpleNamespace(page=page)) == {
+        "feature": BUILDER_AI_ACTION_USAGE_FEATURE,
+    }
+    assert AIAgentServiceType._get_ai_usage_context(
+        SimpleNamespace(history=history)
+    ) == {
+        "feature": AI_NODE_USAGE_FEATURE,
+        "reference_type": "automation_workflow_history",
+        "reference_id": 9,
+    }
+    assert AIAgentServiceType._get_ai_usage_context(SimpleNamespace()) == {
+        "feature": AI_NODE_USAGE_FEATURE,
+        "reference_type": None,
+        "reference_id": None,
+    }

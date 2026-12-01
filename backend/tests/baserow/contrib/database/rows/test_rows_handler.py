@@ -456,8 +456,10 @@ def test_get_adjacent_row(data_fixture):
         model=table_model,
     ).created_rows
 
-    next_row = handler.get_adjacent_row(table_model, rows[1].id)
-    previous_row = handler.get_adjacent_row(table_model, rows[1].id, previous=True)
+    next_row = handler.get_adjacent_row(table_model, rows[1].id, hidden_field_ids=None)
+    previous_row = handler.get_adjacent_row(
+        table_model, rows[1].id, previous=True, hidden_field_ids=None
+    )
 
     assert next_row.id == rows[2].id
     assert previous_row.id == rows[0].id
@@ -538,9 +540,11 @@ def test_get_adjacent_row_with_view_sort(data_fixture):
         model=table_model,
     ).created_rows
 
-    next_row = handler.get_adjacent_row(table_model, row_2.id, view=view)
+    next_row = handler.get_adjacent_row(
+        table_model, row_2.id, view=view, hidden_field_ids=None
+    )
     previous_row = handler.get_adjacent_row(
-        table_model, row_2.id, previous=True, view=view
+        table_model, row_2.id, previous=True, view=view, hidden_field_ids=None
     )
 
     assert next_row.id == row_1.id
@@ -577,9 +581,11 @@ def test_get_adjacent_row_with_view_group_by(data_fixture):
         model=table_model,
     ).created_rows
 
-    next_row = handler.get_adjacent_row(table_model, row_2.id, view=view)
+    next_row = handler.get_adjacent_row(
+        table_model, row_2.id, view=view, hidden_field_ids=None
+    )
     previous_row = handler.get_adjacent_row(
-        table_model, row_2.id, previous=True, view=view
+        table_model, row_2.id, previous=True, view=view, hidden_field_ids=None
     )
 
     assert next_row.id == row_1.id
@@ -615,18 +621,32 @@ def test_get_adjacent_row_with_search(data_fixture):
     ).created_rows
 
     search = "a"
-    next_row = handler.get_adjacent_row(table_model, row_2.id, view=view, search=search)
+    next_row = handler.get_adjacent_row(
+        table_model, row_2.id, view=view, search=search, hidden_field_ids=None
+    )
     previous_row = handler.get_adjacent_row(
-        table_model, row_2.id, previous=True, view=view, search=search
+        table_model,
+        row_2.id,
+        previous=True,
+        view=view,
+        search=search,
+        hidden_field_ids=None,
     )
 
     assert previous_row.id == row_1.id
     assert next_row is None
 
     search = "b"
-    next_row = handler.get_adjacent_row(table_model, row_2.id, view=view, search=search)
+    next_row = handler.get_adjacent_row(
+        table_model, row_2.id, view=view, search=search, hidden_field_ids=None
+    )
     previous_row = handler.get_adjacent_row(
-        table_model, row_2.id, previous=True, view=view, search=search
+        table_model,
+        row_2.id,
+        previous=True,
+        view=view,
+        search=search,
+        hidden_field_ids=None,
     )
 
     assert previous_row is None
@@ -668,9 +688,11 @@ def test_get_adjacent_row_with_view_group_by_and_view_sort(data_fixture):
         model=table_model,
     ).created_rows
 
-    next_row = handler.get_adjacent_row(table_model, row_2.id, view=view)
+    next_row = handler.get_adjacent_row(
+        table_model, row_2.id, view=view, hidden_field_ids=None
+    )
     previous_row = handler.get_adjacent_row(
-        table_model, row_2.id, previous=True, view=view
+        table_model, row_2.id, previous=True, view=view, hidden_field_ids=None
     )
 
     assert next_row.id == row_1.id
@@ -701,7 +723,7 @@ def test_get_adjacent_row_performance_many_rows(data_fixture):
 
     profiler = Profiler()
     profiler.start()
-    next_row = handler.get_adjacent_row(table_model, rows[5].id)
+    next_row = handler.get_adjacent_row(table_model, rows[5].id, hidden_field_ids=None)
     profiler.stop()
 
     print(profiler.output_text(unicode=True, color=True))
@@ -740,7 +762,7 @@ def test_get_adjacent_row_performance_many_fields(data_fixture):
 
     profiler = Profiler()
     profiler.start()
-    next_row = handler.get_adjacent_row(table_model, rows[5].id)
+    next_row = handler.get_adjacent_row(table_model, rows[5].id, hidden_field_ids=None)
     profiler.stop()
 
     print(profiler.output_text(unicode=True, color=True))

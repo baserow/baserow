@@ -1,4 +1,7 @@
+from typing import Dict, Iterable, List
+
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 
@@ -18,15 +21,16 @@ from baserow.api.decorators import (
 from baserow.api.errors import (
     BAD_TOKEN_SIGNATURE,
     ERROR_GROUP_DOES_NOT_EXIST,
-    ERROR_HOSTNAME_IS_NOT_ALLOWED,
     ERROR_USER_INVALID_GROUP_PERMISSIONS,
     ERROR_USER_NOT_IN_GROUP,
 )
 from baserow.api.mixins import SearchableViewMixin, SortableViewMixin
 from baserow.api.schemas import get_error_schema
+from baserow.api.workspaces.errors import ERROR_INVALID_WORKSPACE_ROLE
 from baserow.api.workspaces.invitations.errors import (
     ERROR_GROUP_INVITATION_DOES_NOT_EXIST,
     ERROR_GROUP_INVITATION_EMAIL_MISMATCH,
+    ERROR_GROUP_INVITATION_EMAIL_NOT_VERIFIED,
 )
 from baserow.api.workspaces.serializers import WorkspaceUserWorkspaceSerializer
 from baserow.api.workspaces.users.errors import ERROR_GROUP_USER_ALREADY_EXISTS
@@ -41,16 +45,17 @@ from baserow.core.actions import (
 from baserow.core.captcha.exceptions import CaptchaVerificationFailed
 from baserow.core.captcha.handler import CaptchaHandler
 from baserow.core.exceptions import (
-    BaseURLHostnameNotAllowed,
+    InvalidWorkspaceRole,
     UserInvalidWorkspacePermissionsError,
     UserNotInWorkspace,
     WorkspaceDoesNotExist,
     WorkspaceInvitationDoesNotExist,
     WorkspaceInvitationEmailMismatch,
+    WorkspaceInvitationEmailNotVerified,
     WorkspaceUserAlreadyExists,
 )
 from baserow.core.handler import CoreHandler
-from baserow.core.models import WorkspaceInvitation
+from baserow.core.models import Workspace, WorkspaceInvitation
 from baserow.core.operations import (
     ListInvitationsWorkspaceOperationType,
     ReadInvitationWorkspaceOperationType,
@@ -58,15 +63,54 @@ from baserow.core.operations import (
 from baserow.core.utils import get_user_remote_ip_address_from_request
 from baserow.throttling.handler import WorkspaceInvitationRateThrottle
 
+from .generated_serializers import WorkspaceInvitationWithDataSerializer
+from .registries import invitation_data_registry
 from .serializers import (
+    AcceptWorkspaceInvitationSerializer,
     CreateWorkspaceInvitationSerializer,
     GetWorkspaceInvitationsViewQuerySerializer,
     UpdateWorkspaceInvitationSerializer,
     UserWorkspaceInvitationSerializer,
-    WorkspaceInvitationSerializer,
 )
 
 User = get_user_model()
+
+
+def serialize_workspace_invitations(
+    workspace: Workspace,
+    workspace_invitations: Iterable[WorkspaceInvitation],
+    user: AbstractUser,
+) -> List[Dict]:
+    """
+    Serializes the given invitations of the workspace for the people who manage
+    them, with the data every registered invitation data type adds to them.
+
+    :param workspace: The workspace the invitations belong to.
+    :param workspace_invitations: The invitations to serialize.
+    :param user: The user the invitations are returned to.
+    :return: The serialized invitations.
+    """
+
+    serialized_data = WorkspaceInvitationWithDataSerializer(
+        workspace_invitations, many=True
+    ).data
+    for data_type in invitation_data_registry.get_all():
+        data_type.annotate_serialized_workspace_invitations_data(
+            workspace, serialized_data, user
+        )
+    return serialized_data
+
+
+def serialize_workspace_invitation(
+    workspace_invitation: WorkspaceInvitation, user: AbstractUser
+) -> Dict:
+    """
+    Serializes one invitation like `serialize_workspace_invitations` does.
+    """
+
+    return serialize_workspace_invitations(
+        workspace_invitation.workspace, [workspace_invitation], user
+    )[0]
 
 
 class WorkspaceInvitationsView(APIView, SortableViewMixin, SearchableViewMixin):
@@ -112,7 +156,7 @@ class WorkspaceInvitationsView(APIView, SortableViewMixin, SearchableViewMixin):
             "workspace."
         ),
         responses={
-            200: WorkspaceInvitationSerializer(many=True),
+            200: WorkspaceInvitationWithDataSerializer(many=True),
             400: get_error_schema(
                 ["ERROR_USER_NOT_IN_GROUP", "ERROR_USER_INVALID_GROUP_PERMISSIONS"]
             ),
@@ -149,8 +193,11 @@ class WorkspaceInvitationsView(APIView, SortableViewMixin, SearchableViewMixin):
             sorts, workspace_invitations
         )
 
-        serializer = WorkspaceInvitationSerializer(workspace_invitations, many=True)
-        return Response(serializer.data)
+        return Response(
+            serialize_workspace_invitations(
+                workspace, workspace_invitations, request.user
+            )
+        )
 
     @extend_schema(
         parameters=[
@@ -171,13 +218,14 @@ class WorkspaceInvitationsView(APIView, SortableViewMixin, SearchableViewMixin):
         ),
         request=CreateWorkspaceInvitationSerializer,
         responses={
-            200: WorkspaceInvitationSerializer,
+            200: WorkspaceInvitationWithDataSerializer,
             400: get_error_schema(
                 [
                     "ERROR_USER_NOT_IN_GROUP",
                     "ERROR_USER_INVALID_GROUP_PERMISSIONS",
                     "ERROR_REQUEST_BODY_VALIDATION",
                     "ERROR_CAPTCHA_VERIFICATION_FAILED",
+                    "ERROR_INVALID_WORKSPACE_ROLE",
                 ]
             ),
             404: get_error_schema(["ERROR_GROUP_DOES_NOT_EXIST"]),
@@ -191,8 +239,8 @@ class WorkspaceInvitationsView(APIView, SortableViewMixin, SearchableViewMixin):
             UserNotInWorkspace: ERROR_USER_NOT_IN_GROUP,
             UserInvalidWorkspacePermissionsError: ERROR_USER_INVALID_GROUP_PERMISSIONS,
             WorkspaceUserAlreadyExists: ERROR_GROUP_USER_ALREADY_EXISTS,
-            BaseURLHostnameNotAllowed: ERROR_HOSTNAME_IS_NOT_ALLOWED,
             CaptchaVerificationFailed: ERROR_CAPTCHA_VERIFICATION_FAILED,
+            InvalidWorkspaceRole: ERROR_INVALID_WORKSPACE_ROLE,
         }
     )
     def post(self, request, data, workspace_id):
@@ -213,10 +261,11 @@ class WorkspaceInvitationsView(APIView, SortableViewMixin, SearchableViewMixin):
                 workspace,
                 data["email"],
                 data["permissions"],
-                data["base_url"],
             )
 
-        return Response(WorkspaceInvitationSerializer(workspace_invitation).data)
+        return Response(
+            serialize_workspace_invitation(workspace_invitation, request.user)
+        )
 
 
 class WorkspaceInvitationView(APIView):
@@ -239,7 +288,7 @@ class WorkspaceInvitationView(APIView):
             "right to the related workspace"
         ),
         responses={
-            200: WorkspaceInvitationSerializer,
+            200: WorkspaceInvitationWithDataSerializer,
             400: get_error_schema(
                 ["ERROR_USER_NOT_IN_GROUP", "ERROR_USER_INVALID_GROUP_PERMISSIONS"]
             ),
@@ -269,7 +318,9 @@ class WorkspaceInvitationView(APIView):
             context=workspace_invitation,
         )
 
-        return Response(WorkspaceInvitationSerializer(workspace_invitation).data)
+        return Response(
+            serialize_workspace_invitation(workspace_invitation, request.user)
+        )
 
     @extend_schema(
         parameters=[
@@ -290,12 +341,13 @@ class WorkspaceInvitationView(APIView):
         ),
         request=UpdateWorkspaceInvitationSerializer,
         responses={
-            200: WorkspaceInvitationSerializer,
+            200: WorkspaceInvitationWithDataSerializer,
             400: get_error_schema(
                 [
                     "ERROR_USER_NOT_IN_GROUP",
                     "ERROR_USER_INVALID_GROUP_PERMISSIONS",
                     "ERROR_REQUEST_BODY_VALIDATION",
+                    "ERROR_INVALID_WORKSPACE_ROLE",
                 ]
             ),
             404: get_error_schema(["ERROR_GROUP_INVITATION_DOES_NOT_EXIST"]),
@@ -308,6 +360,7 @@ class WorkspaceInvitationView(APIView):
             WorkspaceInvitationDoesNotExist: ERROR_GROUP_INVITATION_DOES_NOT_EXIST,
             UserNotInWorkspace: ERROR_USER_NOT_IN_GROUP,
             UserInvalidWorkspacePermissionsError: ERROR_USER_INVALID_GROUP_PERMISSIONS,
+            InvalidWorkspaceRole: ERROR_INVALID_WORKSPACE_ROLE,
         }
     )
     def patch(self, request, data, workspace_invitation_id):
@@ -320,7 +373,9 @@ class WorkspaceInvitationView(APIView):
         workspace_invitation = action_type_registry.get(
             UpdateWorkspaceInvitationActionType.type
         ).do(request.user, workspace_invitation, **data)
-        return Response(WorkspaceInvitationSerializer(workspace_invitation).data)
+        return Response(
+            serialize_workspace_invitation(workspace_invitation, request.user)
+        )
 
     @extend_schema(
         parameters=[
@@ -386,12 +441,19 @@ class AcceptWorkspaceInvitationView(APIView):
         operation_id="accept_workspace_invitation",
         description=(
             "Accepts a workspace invitation with the given id if the email address of the "
-            "user matches that of the invitation."
+            "user matches that of the invitation. The token from the invitation email "
+            "must be provided unless the email address of the user is verified."
         ),
-        request=None,
+        request=AcceptWorkspaceInvitationSerializer,
         responses={
             200: WorkspaceUserWorkspaceSerializer,
-            400: get_error_schema(["ERROR_GROUP_INVITATION_EMAIL_MISMATCH"]),
+            400: get_error_schema(
+                [
+                    "ERROR_GROUP_INVITATION_EMAIL_MISMATCH",
+                    "ERROR_GROUP_INVITATION_EMAIL_NOT_VERIFIED",
+                    "ERROR_REQUEST_BODY_VALIDATION",
+                ]
+            ),
             404: get_error_schema(["ERROR_GROUP_INVITATION_DOES_NOT_EXIST"]),
         },
     )
@@ -399,10 +461,14 @@ class AcceptWorkspaceInvitationView(APIView):
     @map_exceptions(
         {
             WorkspaceInvitationEmailMismatch: ERROR_GROUP_INVITATION_EMAIL_MISMATCH,
+            WorkspaceInvitationEmailNotVerified: (
+                ERROR_GROUP_INVITATION_EMAIL_NOT_VERIFIED
+            ),
             WorkspaceInvitationDoesNotExist: ERROR_GROUP_INVITATION_DOES_NOT_EXIST,
         }
     )
-    def post(self, request, workspace_invitation_id):
+    @validate_body(AcceptWorkspaceInvitationSerializer)
+    def post(self, request, data, workspace_invitation_id):
         """Accepts a workspace invitation."""
 
         try:
@@ -416,7 +482,7 @@ class AcceptWorkspaceInvitationView(APIView):
 
         workspace_user = action_type_registry.get(
             AcceptWorkspaceInvitationActionType.type
-        ).do(request.user, workspace_invitation)
+        ).do(request.user, workspace_invitation, token=data.get("token"))
         workspaceuser_workspace = (
             CoreHandler()
             .get_workspaceuser_workspace_queryset()

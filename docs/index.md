@@ -1,11 +1,12 @@
 # Table of contents
 
-Baserow is an open-source online database tool. Users can use this no-code platform to
-create a database without any technical experience. It lowers the barriers to app
-creation so that anyone who can work with a spreadsheet can also create a database. The
-interface looks a lot like a spreadsheet. Our goal is to provide a perfect and fast user
-experience while keeping it easy for developers to write plugins and maintain the
-codebase. The developer documentation contains several topics you might need as a
+Baserow is an open-source no-code platform. Users can organize their data in a shared
+database, and build applications, dashboards, automations, and AI agents on top of it
+without any technical experience. Anyone who can work with a spreadsheet can also use
+Baserow, because the database interface looks a lot like one. It can be used in the
+cloud or self-hosted on your own infrastructure. Our goal is to provide a perfect and
+fast user experience while keeping it easy for developers to write plugins and maintain
+the codebase. The developer documentation contains several topics you might need as a
 developer.
 
 ## Installation
@@ -47,6 +48,13 @@ Baserow by following one the guides below:
   when using a Nginx reverse proxy.
 * [Install behind Apache](installation/install-behind-apache.md): How to configure Baserow
   when using an Apache reverse proxy.
+* [MCP OAuth sign-in](installation/mcp-oauth.md): What a self-hosted Baserow needs so
+  MCP clients can sign in with OAuth.
+* [Integrations that connect an account](installation/oauth-account-integrations.md):
+  How integrations that sign in to another service's account work, and how to register
+  Baserow with a provider.
+* [Encryption keys](installation/encryption-keys.md): Back up, restore and change the
+  key that encrypts stored credentials.
 * [DEPRECATED: Install on Ubuntu](installation/old-install-on-ubuntu.md): A deprecated
   and now unsupported guide on how to manually install Baserow and its required services
   on a fresh Ubuntu install. Please use the guides above instead.
@@ -96,6 +104,11 @@ Baserow provides various APIs detailed below:
 * [Copy and paste](technical/copy-and-paste.md): How cell values move through the
   clipboard, why Baserow keeps the exact value in local storage, and how the long text
   field behaves across every copy/paste path.
+* [Automation node and service type naming](technical/automation-node-and-service-type-naming.md):
+  How automation node types, the integration service types they wrap, their form
+  components and their test fixtures are named on the backend and the frontend.
+* [Storing secrets](technical/encrypted-secrets.md): How to store a secret Baserow sends
+  to other services encrypted, what the database can do with it, and the tests to keep.
 
 ## Development
 

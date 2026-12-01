@@ -1,11 +1,11 @@
 from typing import (
     TYPE_CHECKING,
     Any,
-    Callable,
     Dict,
     Generator,
     List,
     Optional,
+    Set,
     Tuple,
     Type,
     Union,
@@ -23,7 +23,11 @@ from django.utils.translation import gettext as _
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
-from baserow.contrib.database.api.fields.serializers import FieldSerializer
+from baserow.api.exceptions import RequestBodyValidationException
+from baserow.contrib.database.api.fields.serializers import (
+    FieldSerializer,
+    serialize_public_field,
+)
 from baserow.contrib.database.api.rows.serializers import (
     RowSerializer,
     get_row_serializer_class,
@@ -55,6 +59,7 @@ from baserow.contrib.database.rows.actions import (
 from baserow.contrib.database.rows.exceptions import (
     CannotCreateRowsInTable,
     CannotDeleteRowsInTable,
+    CannotReadLinkedTable,
     RowDoesNotExist,
     RowIdsNotUnique,
 )
@@ -73,9 +78,13 @@ from baserow.contrib.database.views.exceptions import (
     ViewDoesNotExist,
 )
 from baserow.contrib.database.views.models import DEFAULT_SORT_TYPE_KEY
+from baserow.contrib.database.views.registries import view_ownership_type_registry
 from baserow.contrib.database.views.service import ViewService
 from baserow.contrib.database.views.view_aggregations import (
     DistributionViewAggregationType,
+)
+from baserow.contrib.integrations.api.local_baserow.serializers import (
+    LocalBaserowDatabaseSerializer,
 )
 from baserow.contrib.integrations.local_baserow.api.serializers import (
     LocalBaserowTableServiceFieldMappingSerializer,
@@ -88,6 +97,7 @@ from baserow.contrib.integrations.local_baserow.mixins import (
     LocalBaserowTableServiceSearchableMixin,
     LocalBaserowTableServiceSortableMixin,
     LocalBaserowTableServiceSpecificRowMixin,
+    import_refinement_field_id,
 )
 from baserow.contrib.integrations.local_baserow.models import (
     LocalBaserowAggregateRows,
@@ -105,11 +115,14 @@ from baserow.contrib.integrations.local_baserow.models import (
     LocalBaserowUpsertRow,
     Service,
 )
+from baserow.contrib.integrations.local_baserow.types import FieldMappingValues
 from baserow.contrib.integrations.local_baserow.utils import (
     guess_cast_function_from_response_serializer_field,
     guess_json_type_from_response_serializer_field,
 )
-from baserow.core.cache import global_cache
+from baserow.core.action.handler import is_replaying_action
+from baserow.core.cache import global_cache, local_cache
+from baserow.core.db import specific_queryset
 from baserow.core.formula.serializers import FormulaSerializerField
 from baserow.core.formula.types import BaserowFormulaObject
 from baserow.core.formula.validator import (
@@ -118,8 +131,10 @@ from baserow.core.formula.validator import (
     ensure_object,
 )
 from baserow.core.handler import CoreHandler
+from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.models import Integration
 from baserow.core.models import Workspace
+from baserow.core.registries import subject_type_registry
 from baserow.core.registry import Instance
 from baserow.core.services.dispatch_context import DispatchContext
 from baserow.core.services.exceptions import (
@@ -141,13 +156,28 @@ from baserow.core.services.types import (
     ServiceSubClass,
 )
 from baserow.core.trash.handler import TrashHandler
-from baserow.core.types import PermissionCheck
+from baserow.core.types import PermissionCheck, Subject
+from baserow.core.user.identity import is_identity
 
 if TYPE_CHECKING:
     from baserow.contrib.database.table.models import GeneratedTableModel, Table
 
 
 SCHEMA_CACHE_TTL = 60 * 60  # 1 hour
+
+
+def linked_table_not_readable_dispatch_exception(
+    exc: CannotReadLinkedTable,
+) -> ServiceImproperlyConfiguredDispatchException:
+    """
+    Returns the dispatch exception for a write that links rows of a table the acting
+    user can't read, so the editor can see which table needs read access.
+    """
+
+    return ServiceImproperlyConfiguredDispatchException(
+        f"The rows can't be linked because the user of this action doesn't have "
+        f"read access to the linked table {exc.table_id}."
+    )
 
 
 class LocalBaserowServiceType(ServiceType):
@@ -159,32 +189,37 @@ class LocalBaserowServiceType(ServiceType):
 
     def get_acting_user(
         self, service: ServiceSubClass, dispatch_context: DispatchContext
-    ) -> AbstractUser:
+    ) -> Subject:
         """
-        Returns the user whose permissions and identity this dispatch runs under.
+        Returns the subject whose permissions and identity this dispatch runs under.
 
-        With an integration, that integration's `authorized_user` acts, as in the
+        With an integration, that integration's `authorized_subject` acts, as in the
         builder, automation and dashboard. Without one, the dispatch context's
         actor acts instead. This is the only place a Local Baserow service type
-        may resolve its user.
+        may resolve its subject.
 
         :param service: The service being dispatched.
         :param dispatch_context: The context this dispatch runs in.
         :raises ServiceImproperlyConfiguredDispatchException: When neither an
-            integration nor an actor supplies a user.
-        :return: The acting user.
+            integration nor an actor supplies a subject.
+        :return: The acting subject.
         """
 
         if service.integration_id:
-            authorized_user = service.integration.specific.authorized_user
-            # Nullable, and an import leaves it null when the exported username
-            # is not in the target workspace. Refuse rather than let a `None`
-            # reach a permission check as anonymous.
-            if authorized_user is None:
+            integration = service.integration.specific
+            authorized_subject = integration.authorized_subject_including_trash
+            if is_identity(authorized_subject) and authorized_subject.profile.trashed:
                 raise ServiceImproperlyConfiguredDispatchException(
-                    "The integration has no authorized user"
+                    "The integration's authorized identity is trashed"
                 )
-            return authorized_user
+
+            # Nullable, and an import can leave the authorized user null. Refuse
+            # rather than let a `None` reach a permission check as anonymous.
+            if authorized_subject is None:
+                raise ServiceImproperlyConfiguredDispatchException(
+                    "The integration has no authorized subject"
+                )
+            return authorized_subject
 
         if dispatch_context.actor is None:
             raise ServiceImproperlyConfiguredDispatchException(
@@ -205,19 +240,38 @@ class LocalBaserowServiceType(ServiceType):
 
         return False
 
+    def before_dispatch(
+        self,
+        service: ServiceSubClass,
+        dispatch_context: DispatchContext,
+    ) -> None:
+        """Record when this service uses an authorized identity."""
+
+        if not service.integration_id:
+            return
+
+        integration = service.integration.specific
+        if not integration.authorized_subject_type:
+            return
+
+        subject_type = subject_type_registry.get(integration.authorized_subject_type)
+        subject = integration.authorized_subject
+        if subject is not None:
+            subject_type.track_usage(subject)
+
     def get_schema_for_return_type(
         self, service: ServiceSubClass, properties: Dict[str, Any]
     ) -> Dict[str, Any]:
         """
-        Responsible for returning the JSON Schema object based on the
-        `returns_list` attribute set on this service type.
+        Responsible for returning the JSON Schema object based on whether the
+        service returns a list.
 
         :param service: The service we are generating a schema for.
         :param properties: A dictionary of properties which describe this service.
         :return: A JSON Schema formatted dictionary.
         """
 
-        if self.returns_list:
+        if self.returns_list(service):
             return {
                 "items": {"type": "object", "properties": properties},
                 "title": self.get_schema_name(service),
@@ -229,6 +283,153 @@ class LocalBaserowServiceType(ServiceType):
                 "title": self.get_schema_name(service),
                 "type": "object",
             }
+
+
+class LocalBaserowSubjectReadableTablesMixin:
+    """
+    Lists and checks the tables a subject may read through a service type, for
+    consumers that act as a subject of their own rather than through an
+    integration, like an Agent with its run identity.
+    """
+
+    read_operations = (ListRowsDatabaseTableOperationType.type,)
+    # Whether the form choices hold the views of each table, for a form with a
+    # view picker.
+    form_choices_with_views = False
+
+    def can_subject_read(
+        self,
+        service: LocalBaserowTableService,
+        subject: Optional[Subject],
+        workspace: Workspace,
+    ) -> bool:
+        """
+        A subject needs the type's read permissions on the whole table, in the
+        consumer's workspace. Without a selected table there is nothing to read.
+
+        :param service: The specific service.
+        :param subject: The subject the consumer acts as, or None for none.
+        :param workspace: The workspace the consumer acts in.
+        :return: Whether the subject may read what the service reads.
+        """
+
+        if service.table_id is None:
+            return True
+        return service.table_id in self.get_subject_readable_table_ids(
+            [service], subject, workspace
+        )
+
+    def get_subject_readable_table_ids(
+        self,
+        services: List[LocalBaserowTableService],
+        subject: Optional[Subject],
+        workspace: Workspace,
+        operations: Optional[Tuple[str, ...]] = None,
+    ) -> Set[int]:
+        """
+        Like `can_subject_read`, for many services in one permission check.
+
+        :param services: The specific services, with their tables.
+        :param subject: The subject the consumer acts as, or None for none.
+        :param workspace: The workspace the consumer acts in.
+        :param operations: The operations the subject needs on a table instead of
+            the type's read operations, for a consumer that does more than read.
+        :return: The ids of the services' tables the subject may read.
+        """
+
+        if subject is None:
+            return set()
+        tables = {
+            service.table_id: service.table
+            for service in services
+            if service.table_id is not None
+        }
+        checks_by_table_id = {
+            table_id: [
+                PermissionCheck(subject, operation, table)
+                for operation in operations or self.read_operations
+            ]
+            for table_id, table in tables.items()
+            if table.database.workspace_id == workspace.id
+            and not TrashHandler.item_has_a_trashed_parent(table, check_item_also=True)
+        }
+        if not checks_by_table_id:
+            return set()
+        allowed = CoreHandler().check_multiple_permissions(
+            [check for checks in checks_by_table_id.values() for check in checks],
+            workspace=workspace,
+        )
+        return {
+            table_id
+            for table_id, checks in checks_by_table_id.items()
+            if all(allowed[check] is True for check in checks)
+        }
+
+    def get_form_choices(
+        self, subject: Optional[Subject], workspace: Workspace
+    ) -> Dict[str, List[Dict]]:
+        """
+        The databases and tables readable by the subject, shared by types
+        requiring the same permissions.
+
+        :param subject: The subject the consumer acts as, or None for none.
+        :param workspace: The workspace the consumer acts in.
+        :return: ``databases`` for the table selector, empty without a subject.
+        """
+
+        if subject is None:
+            return {"databases": []}
+        subject_type = subject_type_registry.get_by_model(subject).type
+        return local_cache.get(
+            f"local_baserow_form_choices_{subject_type}_{subject.pk}_"
+            f"{workspace.id}_{self.read_operations}_{self.form_choices_with_views}",
+            lambda: {"databases": self._list_readable_databases(subject, workspace)},
+        )
+
+    def _list_readable_databases(
+        self, subject: Subject, workspace: Workspace
+    ) -> List[Dict]:
+        """
+        :param subject: The subject the tables are listed for.
+        :param workspace: The workspace the tables are in.
+        :return: The serialized databases holding a table whose rows the subject
+            may list, with only those tables, and their views when the form
+            picks one.
+        """
+
+        databases = LocalBaserowIntegrationType.get_local_baserow_databases_for(
+            subject, workspace, with_views=self.form_choices_with_views
+        )
+        checks = [
+            PermissionCheck(subject, operation, table)
+            for database in databases
+            for table in database.tables
+            for operation in self.read_operations
+        ]
+        allowed = CoreHandler().check_multiple_permissions(checks, workspace=workspace)
+        unreadable_ids = {
+            check.context.id for check in checks if allowed[check] is not True
+        }
+        serialized = LocalBaserowDatabaseSerializer(databases, many=True).data
+        return [
+            {
+                **database,
+                "tables": tables,
+                "views": [
+                    view
+                    for view in database["views"]
+                    if view["table_id"] not in unreadable_ids
+                ],
+            }
+            for database in serialized
+            if (
+                tables := [
+                    table
+                    for table in database["tables"]
+                    if table["id"] not in unreadable_ids
+                ]
+            )
+        ]
 
 
 class LocalBaserowTableServiceType(LocalBaserowServiceType):
@@ -265,8 +466,62 @@ class LocalBaserowTableServiceType(LocalBaserowServiceType):
         MultipleCollaboratorsFieldType.type,
     ]
 
+    def get_table_ids(self, service: ServiceSubClass) -> Set[int]:
+        return {service.table_id} if service.table_id is not None else set()
+
+    def outdates_sample_data(self, changes: Dict[str, Tuple]) -> bool:
+        """
+        The sample data holds rows of the table the service was tested with,
+        keyed by field name. It says nothing about another table.
+        """
+
+        return "table" in changes or super().outdates_sample_data(changes)
+
     class SerializedDict(ServiceDict):
         table_id: int
+
+    def get_acting_user(
+        self, service: ServiceSubClass, dispatch_context: DispatchContext
+    ) -> Subject:
+        """
+        Returns the subject whose permissions and identity this dispatch runs under,
+        once the service's table is checked to belong to its integration's
+        workspace, as the table is read through the integration.
+
+        :param service: The service being dispatched.
+        :param dispatch_context: The context this dispatch runs in.
+        :raises ServiceImproperlyConfiguredDispatchException: When the table belongs
+            to another workspace, or no subject can act.
+        :return: The acting subject.
+        """
+
+        if service.table_id and not self.is_table_in_integration_workspace(service):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The selected table belongs to another workspace."
+            )
+
+        return super().get_acting_user(service, dispatch_context)
+
+    def is_table_in_integration_workspace(
+        self, service: ServiceSubClass, table: Optional["Table"] = None
+    ) -> bool:
+        """
+        Returns whether the service's table belongs to its integration's workspace,
+        as the table is read through the integration. A service without an
+        integration has nothing to compare against.
+
+        :param service: The service in question.
+        :param table: The service's table, if already at hand.
+        :return: True when the table may be read through the integration.
+        """
+
+        if not service.integration_id:
+            return True
+
+        table = table or service.table
+        return IntegrationHandler().is_integration_usable(
+            service.integration, workspace_id=table.database.workspace_id
+        )
 
     def get_permission_workspace(self, service: ServiceSubClass) -> Workspace:
         """
@@ -338,7 +593,7 @@ class LocalBaserowTableServiceType(LocalBaserowServiceType):
             for field_obj in table_model.get_field_objects() or []
         }
 
-        if self.returns_list:
+        if self._returns_list:
             return {
                 **dispatch_result,
                 "results": [
@@ -514,6 +769,33 @@ class LocalBaserowTableServiceType(LocalBaserowServiceType):
 
         return [field_dbname]
 
+    def import_context_path(
+        self, path: List[str], id_mapping: Dict[int, int], **kwargs
+    ):
+        """
+        Updates the field ids in the path.
+
+        For context path data there is no row ID, as it represents the structure of the
+        overall data, and not a specific row.
+        """
+
+        # Only process the path name if it includes at least one database field id
+        if len(path) >= 1:
+            field_dbname, *rest = path
+        else:
+            return path
+
+        if field_dbname == "id":
+            return path
+
+        # Apply the mapping in case it is present for this field. Like in
+        # `import_path`, an unmapped field keeps its reference.
+        imported_field_dbname = (
+            self.import_property_name(field_dbname, id_mapping) or field_dbname
+        )
+
+        return [imported_field_dbname, *rest]
+
     def deserialize_property(
         self,
         prop_name: str,
@@ -530,11 +812,12 @@ class LocalBaserowTableServiceType(LocalBaserowServiceType):
 
         if prop_name == "table_id" and "database_tables" in id_mapping:
             # A duplicate stays in the same workspace, so a table outside the
-            # duplicated scope is still the right target. An import can land in
-            # another workspace, where a kept id would reach a table the
-            # importer cannot see.
+            # duplicated scope is still the right target. An import, a template
+            # install included, can land in another workspace, where a kept id
+            # would reach a table the importer cannot see.
             config = kwargs.get("import_export_config")
-            unmapped = value if getattr(config, "is_duplicate", False) else None
+            keeps = getattr(config, "keeps_unmapped_references", False)
+            unmapped = value if keeps else None
             return id_mapping["database_tables"].get(value, unmapped)
 
         return super().deserialize_property(
@@ -570,7 +853,48 @@ class LocalBaserowTableServiceType(LocalBaserowServiceType):
             else:
                 values["table"] = None
 
-        return super().prepare_values(values, user, instance)
+        values = super().prepare_values(values, user, instance)
+        self._check_table_workspace(values, instance)
+        return values
+
+    def _check_table_workspace(
+        self, values: Dict[str, Any], instance: Optional[ServiceSubClass] = None
+    ):
+        """
+        Validates that the service's table belongs to its integration's workspace,
+        as the table is read through the integration.
+
+        :param values: The prepared values.
+        :param instance: The current instance if it exists.
+        :raises RequestBodyValidationException: When the table belongs to another
+            workspace.
+        """
+
+        table = (
+            values["table"] if "table" in values else getattr(instance, "table", None)
+        )
+        integration = (
+            values["integration"]
+            if "integration" in values
+            else getattr(instance, "integration", None)
+        )
+        if table is None or integration is None:
+            return
+
+        if not IntegrationHandler().is_integration_usable(
+            integration, workspace_id=table.database.workspace_id
+        ):
+            raise RequestBodyValidationException(
+                {
+                    "table_id": [
+                        {
+                            "detail": f"The table with ID {table.id} is not related "
+                            "to the given workspace.",
+                            "code": "invalid_table",
+                        }
+                    ]
+                }
+            )
 
     def export_prepared_values(self, instance: Service) -> dict[str, any]:
         values = super().export_prepared_values(instance)
@@ -761,6 +1085,22 @@ class LocalBaserowTableServiceType(LocalBaserowServiceType):
     def get_context_data(
         self, service: ServiceSubClass, allowed_fields: Optional[List[str]] = None
     ) -> Dict[str, Any]:
+        return self._get_table_context_data(service, allowed_fields)
+
+    def get_public_context_data(
+        self, service: ServiceSubClass, allowed_fields: Optional[List[str]] = None
+    ) -> Dict[str, Any]:
+        return self._get_table_context_data(service, allowed_fields)
+
+    def get_context_option_names(self, service: ServiceSubClass) -> set[str]:
+        """The table context data only holds select options of the table fields."""
+
+        return set(self._get_table_context_data(service) or {})
+
+    def _get_table_context_data(
+        self, service: ServiceSubClass, allowed_fields: Optional[List[str]] = None
+    ) -> Dict[str, Any]:
+        """Expose table options independently of how the service dispatches rows."""
         if service.table_id is None:
             return None
 
@@ -795,8 +1135,12 @@ class LocalBaserowTableServiceType(LocalBaserowServiceType):
         for field_object in field_objects:
             field_type = field_object["type"]
             if field_type.can_have_select_options:
+                # Like the data schema, without the properties of field extensions,
+                # which would otherwise be looked up for every field.
                 field_serializer = field_type.get_serializer(
-                    field_object["field"], FieldSerializer
+                    field_object["field"],
+                    FieldSerializer,
+                    extra_params={"data_schema": True},
                 )
                 ret[field_object["name"]] = field_serializer.data["select_options"]
 
@@ -828,7 +1172,7 @@ class LocalBaserowTableServiceType(LocalBaserowServiceType):
 
         return {
             "type": "object",
-            "title": self.get_schema_name(service),
+            "title": service.table.name,
             "properties": properties,
         }
 
@@ -884,6 +1228,12 @@ class LocalBaserowViewServiceType(LocalBaserowTableServiceType):
     """
     The `ServiceType` for `LocalBaserowViewService` subclasses.
     """
+
+    def is_filtered(self, service, dispatch_context):
+        """Include filters configured on the selected database view."""
+        return bool(
+            service.view_id and service.view.viewfilter_set.exists()
+        ) or super().is_filtered(service, dispatch_context)
 
     @property
     def allowed_fields(self):
@@ -984,6 +1334,28 @@ class LocalBaserowViewServiceType(LocalBaserowTableServiceType):
                         code="view_does_not_exist",
                     ) from exc
 
+                # A view the service already uses is kept as is, and so is one
+                # that an undo or redo restores, so only a view which is being
+                # newly set is checked.
+                view_is_being_set = (
+                    getattr(instance, "view_id", None) != view.id
+                    and not is_replaying_action()
+                )
+                if (
+                    view_is_being_set
+                    and not view_ownership_type_registry.get(
+                        view.ownership_type
+                    ).can_be_used_by_integrations
+                ):
+                    raise DRFValidationError(
+                        detail={
+                            "detail": f"The view with ID {view_id} can't be used "
+                            "because of its ownership type.",
+                            "error": "invalid_view",
+                        },
+                        code="invalid_view",
+                    )
+
                 # If we're PATCHing with a `table_id` alongside the `view_id`,
                 # validate with that table, otherwise we're PATCHing with just a
                 # `view_id`, so we need to validate against the instance's table.
@@ -1006,8 +1378,11 @@ class LocalBaserowViewServiceType(LocalBaserowTableServiceType):
                 # Check that the view table_id match the given table
                 if view.table_id != table_to_validate.id:
                     raise DRFValidationError(
-                        detail=f"The view with ID {view_id} is not related to the "
-                        f"given table {table_to_validate.id}.",
+                        detail={
+                            "detail": f"The view with ID {view_id} is not related "
+                            f"to the given table {table_to_validate.id}.",
+                            "error": "invalid_view",
+                        },
                         code="invalid_view",
                     )
                 else:
@@ -1027,8 +1402,98 @@ class LocalBaserowViewServiceType(LocalBaserowTableServiceType):
         return values
 
 
+class LocalBaserowTableRowsListServiceTypeMixin(ListServiceTypeMixin):
+    """
+    For services returning a list of rows of their table, allowing them to be used
+    as collection data source.
+    """
+
+    def get_name_property(self, service: ServiceSubClass) -> Optional[str]:
+        """
+        Returns the primary field name.
+        """
+
+        if service.table_id:
+            primary_field = service.table.field_set.filter(primary=True).first()
+            return getattr(primary_field, "db_column", None)
+        else:
+            return None
+
+    def import_path(self, path, id_mapping):
+        """
+        Updates the field ids in the path.
+        """
+
+        # If the path length is greater or equal to two, then we have
+        # the current data source formula format of row, and field.
+        if len(path) >= 2:
+            row, field_dbname, *rest = path
+        else:
+            # In any other scenario, we have a formula that is not a format we
+            # can currently import properly, so we return the path as is.
+            return path
+
+        # If the field_dbname starts with anything other than "field_", it
+        # implies that the path is not a valid one for this service type or the name
+        # is the id.
+        #
+        # E.g. if the Page Designer changes a Data Source service type from
+        # List Rows to Get Row, any Element using the Data Source will have
+        # an invalid formula. E.g. instead of ["field_5165"], the path would
+        # be [0, "field_5165"].
+        #
+        # When this is the case, do not attempt to import the formula.
+        if not str(field_dbname).startswith("field_"):
+            return path
+
+        # Apply the mapping in case it is present for this field
+        imported_field_dbname = (
+            self.import_property_name(field_dbname, id_mapping) or field_dbname
+        )
+
+        return [row, imported_field_dbname, *rest]
+
+    def get_record_names(
+        self,
+        service: LocalBaserowListRows,
+        record_ids: List[int],
+        dispatch_context: DispatchContext,
+    ) -> Dict[str, str]:
+        """
+        Return the record name associated with each one of the provided record ids.
+
+        :param service: The table service.
+        :param record_ids: A list containing the record identifiers.
+        :param dispatch_context: The context used for the dispatch.
+        :return: A dictionary mapping each record id to its name.
+        :raises ServiceImproperlyConfiguredDispatchException: When service has no
+            associated table.
+        :raises ServiceImproperlyConfiguredDispatchException: When the table is trashed.
+        """
+
+        if not service.table_id:
+            raise ServiceImproperlyConfiguredDispatchException("No table selected")
+        try:
+            table = TableHandler().get_table(service.table_id)
+            # NOTE: This is an expensive operation, so in the future we need to
+            # calculate the list of used fields for searching/sorting/filtering
+            # and pass them to `get_model`.
+            # See: https://gitlab.com/baserow/baserow/-/issues/3062
+            model = table.get_model()
+            queryset = self.build_queryset(
+                service, table, dispatch_context, model
+            ).filter(pk__in=record_ids)
+            record_names = {row.id: str(row) for row in queryset}
+            return record_names
+        except TableDoesNotExist as e:
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The selected table is trashed"
+            ) from e
+
+
 class LocalBaserowListRowsUserServiceType(
-    ListServiceTypeMixin,
+    LocalBaserowSubjectReadableTablesMixin,
+    LocalBaserowTableRowsListServiceTypeMixin,
     LocalBaserowTableServiceSearchableMixin,
     LocalBaserowTableServiceFilterableMixin,
     LocalBaserowTableServiceSortableMixin,
@@ -1040,6 +1505,7 @@ class LocalBaserowListRowsUserServiceType(
     """
 
     type = "local_baserow_list_rows"
+    form_choices_with_views = True
     model_class = LocalBaserowListRows
     dispatch_types = [
         DispatchTypes.DATA,
@@ -1098,75 +1564,6 @@ class LocalBaserowListRowsUserServiceType(
 
     def get_default_result_limit(self, service: Service):
         return service.default_result_count
-
-    def get_name_property(self, service: ServiceSubClass) -> Optional[str]:
-        """
-        Returns the primary field name.
-        """
-
-        if service.table_id:
-            primary_field = service.table.field_set.filter(primary=True).first()
-            return getattr(primary_field, "db_column", None)
-        else:
-            return None
-
-    def import_path(self, path, id_mapping):
-        """
-        Updates the field ids in the path.
-        """
-
-        # If the path length is greater or equal to two, then we have
-        # the current data source formula format of row, and field.
-        if len(path) >= 2:
-            row, field_dbname, *rest = path
-        else:
-            # In any other scenario, we have a formula that is not a format we
-            # can currently import properly, so we return the path as is.
-            return path
-
-        # If the field_dbname starts with anything other than "field_", it
-        # implies that the path is not a valid one for this service type or the name
-        # is the id.
-        #
-        # E.g. if the Page Designer changes a Data Source service type from
-        # List Rows to Get Row, any Element using the Data Source will have
-        # an invalid formula. E.g. instead of ["field_5165"], the path would
-        # be [0, "field_5165"].
-        #
-        # When this is the case, do not attempt to import the formula.
-        if not str(field_dbname).startswith("field_"):
-            return path
-
-        # Apply the mapping in case it is present for this field
-        imported_field_dbname = (
-            self.import_property_name(field_dbname, id_mapping) or field_dbname
-        )
-
-        return [row, imported_field_dbname, *rest]
-
-    def import_context_path(
-        self, path: List[str], id_mapping: Dict[int, int], **kwargs
-    ):
-        """
-        Updates the field ids in the path.
-
-        For context path data there is no row ID, as it represents the structure of the
-        overall data, and not a specific row.
-        """
-
-        # Only process the path name if it includes at least one database field id
-        if len(path) >= 1:
-            field_dbname, *rest = path
-        else:
-            return path
-
-        if field_dbname == "id":
-            return path
-
-        # Apply the mapping in case it is present for this field
-        field_id = self.import_property_name(field_dbname, id_mapping)
-
-        return [field_id, *rest]
 
     def dispatch_data(
         self,
@@ -1283,45 +1680,9 @@ class LocalBaserowListRowsUserServiceType(
 
         return DispatchResult(data=result)
 
-    def get_record_names(
-        self,
-        service: LocalBaserowListRows,
-        record_ids: List[int],
-        dispatch_context: DispatchContext,
-    ) -> Dict[str, str]:
-        """
-        Return the record name associated with each one of the provided record ids.
-
-        :param service: The table service.
-        :param record_ids: A list containing the record identifiers.
-        :param dispatch_context: The context used for the dispatch.
-        :return: A dictionary mapping each record id to its name.
-        :raises ServiceImproperlyConfiguredDispatchException: When service has no
-            associated table.
-        :raises ServiceImproperlyConfiguredDispatchException: When the table is trashed.
-        """
-
-        if not service.table_id:
-            raise ServiceImproperlyConfiguredDispatchException("No table selected")
-        try:
-            table = TableHandler().get_table(service.table_id)
-            # NOTE: This is an expensive operation, so in the future we need to
-            # calculate the list of used fields for searching/sorting/filtering
-            # and pass them to `get_model`.
-            # See: https://gitlab.com/baserow/baserow/-/issues/3062
-            model = table.get_model()
-            queryset = self.build_queryset(
-                service, table, dispatch_context, model
-            ).filter(pk__in=record_ids)
-            record_names = {row.id: str(row) for row in queryset}
-            return record_names
-        except TableDoesNotExist as e:
-            raise ServiceImproperlyConfiguredDispatchException(
-                "The selected table is trashed"
-            ) from e
-
 
 class LocalBaserowAggregateRowsUserServiceType(
+    LocalBaserowSubjectReadableTablesMixin,
     LocalBaserowTableServiceSearchableMixin,
     LocalBaserowTableServiceFilterableMixin,
     LocalBaserowViewServiceType,
@@ -1331,7 +1692,20 @@ class LocalBaserowAggregateRowsUserServiceType(
     """
 
     type = "local_baserow_aggregate_rows"
+    form_choices_with_views = True
     model_class = LocalBaserowAggregateRows
+    # The aggregations the service can compute.
+    aggregation_registry = field_aggregation_registry
+
+    def get_configuration_errors(
+        self, service: LocalBaserowAggregateRows
+    ) -> dict[str, str]:
+        return {
+            field: "required"
+            for field in ("field_id", "aggregation_type")
+            if not getattr(service, field)
+        }
+
     dispatch_types = [
         DispatchTypes.DATA,
         DispatchTypes.ACTION,
@@ -1398,26 +1772,59 @@ class LocalBaserowAggregateRowsUserServiceType(
         service: LocalBaserowAggregateRows,
         allowed_fields: Optional[List[str]] = None,
     ) -> dict:
+        return {
+            **(super().get_context_data(service, allowed_fields) or {}),
+            **self._get_field_context_data(service, allowed_fields, public=False),
+        }
+
+    def get_public_context_data(
+        self,
+        service: LocalBaserowAggregateRows,
+        allowed_fields: Optional[List[str]] = None,
+    ) -> dict:
+        # Anonymous visitors only need the field to format the result, never its
+        # configuration.
+        return {
+            **(super().get_public_context_data(service, allowed_fields) or {}),
+            **self._get_field_context_data(service, allowed_fields, public=True),
+        }
+
+    def _get_field_context_data(
+        self,
+        service: LocalBaserowAggregateRows,
+        allowed_fields: Optional[List[str]],
+        public: bool,
+    ) -> dict:
         context_data = {}
         if service.field and not (
             allowed_fields is not None and "result" not in allowed_fields
         ):
-            serialized_field = field_type_registry.get_serializer(
-                service.field, FieldSerializer
-            ).data
+            if public:
+                serialized_field = serialize_public_field(service.field)
+            else:
+                # Like the data schema, this describes the values of the field, so
+                # the properties of field extensions are left out.
+                serialized_field = field_type_registry.get_serializer(
+                    service.field, FieldSerializer, extra_params={"data_schema": True}
+                ).data
             context_data["field"] = serialized_field
         return context_data
-
-    def get_context_data_schema(
-        self, service: LocalBaserowAggregateRows
-    ) -> dict | None:
-        return None
 
     def enhance_queryset(self, queryset):
         return (
             super()
             .enhance_queryset(queryset)
-            .prefetch_related("field__table__database")
+            .prefetch_related(
+                # The context data serializes the field in its specific form,
+                # which reads its constraints.
+                Prefetch(
+                    "field",
+                    queryset=specific_queryset(
+                        Field.objects_and_trash.prefetch_related("field_constraints")
+                    ),
+                ),
+                "field__table__database",
+            )
         )
 
     @property
@@ -1443,6 +1850,13 @@ class LocalBaserowAggregateRowsUserServiceType(
             + LocalBaserowTableServiceFilterableMixin.mixin_serializer_field_names
             + LocalBaserowTableServiceSearchableMixin.mixin_serializer_field_names
         ) + ["field_id", "aggregation_type"]
+
+    @property
+    def public_serializer_field_names(self):
+        # Visitors of a publicly shared dashboard need the aggregation type to
+        # format the result. The field is part of the context data already, the
+        # view, filters and search query stay private.
+        return super().public_serializer_field_names + ["aggregation_type"]
 
     @property
     def serializer_field_overrides(self):
@@ -1583,7 +1997,9 @@ class LocalBaserowAggregateRowsUserServiceType(
         """
 
         if prop_name == "field_id":
-            return id_mapping.get("database_fields", {}).get(value, value)
+            return import_refinement_field_id(
+                value, id_mapping, kwargs.get("import_export_config")
+            )
 
         return super().deserialize_property(
             prop_name,
@@ -1722,10 +2138,11 @@ class LocalBaserowAggregateRowsUserServiceType(
         if path[0] == "result":
             return ["result"]
 
-        return []
+        return super().extract_properties(service, path, **kwargs)
 
 
 class LocalBaserowGetRowUserServiceType(
+    LocalBaserowSubjectReadableTablesMixin,
     LocalBaserowTableServiceSearchableMixin,
     LocalBaserowTableServiceFilterableMixin,
     LocalBaserowTableServiceSortableMixin,
@@ -1738,6 +2155,7 @@ class LocalBaserowGetRowUserServiceType(
     """
 
     type = "local_baserow_get_row"
+    form_choices_with_views = True
     model_class = LocalBaserowGetRow
     dispatch_types = [
         DispatchTypes.DATA,
@@ -1912,7 +2330,9 @@ class LocalBaserowGetRowUserServiceType(
 
 
 class LocalBaserowUpsertRowServiceType(
-    LocalBaserowTableServiceSpecificRowMixin, LocalBaserowTableServiceType
+    LocalBaserowSubjectReadableTablesMixin,
+    LocalBaserowTableServiceSpecificRowMixin,
+    LocalBaserowTableServiceType,
 ):
     """
     A `LocalBaserow` service type which will create or update rows in
@@ -2039,6 +2459,46 @@ class LocalBaserowUpsertRowServiceType(
                 bulk_field_mappings
             )
 
+    def field_mappings_with(
+        self,
+        instance: LocalBaserowUpsertRow,
+        values: Dict[int, BaserowFormulaObject],
+        enable: bool = False,
+    ) -> List[FieldMappingValues]:
+        """
+        The service's field mappings, mappings on trashed fields included, with
+        new values for some fields, in the shape ``after_update`` takes. The update
+        replaces the whole list, so a caller should hold the service lock between
+        reading this and writing it back.
+
+        :param instance: The service.
+        :param values: The new value of each field, by field ID. A field the service
+            doesn't map yet is added at the end, enabled.
+        :param enable: Whether a field already mapped is enabled too, or keeps
+            whether it was.
+        :return: The mappings.
+        """
+
+        mappings = []
+        for mapping in LocalBaserowTableServiceFieldMapping.objects_and_trash.filter(
+            service=instance
+        ):
+            changed = mapping.field_id in values
+            mappings.append(
+                {
+                    "field_id": mapping.field_id,
+                    "enabled": True if changed and enable else mapping.enabled,
+                    "value": values[mapping.field_id] if changed else mapping.value,
+                }
+            )
+        mapped = {mapping["field_id"] for mapping in mappings}
+        mappings.extend(
+            {"field_id": field_id, "enabled": True, "value": value}
+            for field_id, value in values.items()
+            if field_id not in mapped
+        )
+        return mappings
+
     def export_prepared_values(self, instance: Service) -> dict[str, any]:
         values = super().export_prepared_values(instance)
         # The field mappings (each row field's value/formula) live on a related model,
@@ -2081,6 +2541,7 @@ class LocalBaserowUpsertRowServiceType(
         self,
         service: LocalBaserowUpsertRow,
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -2097,15 +2558,21 @@ class LocalBaserowUpsertRowServiceType(
                     "value": m.value,
                     "enabled": m.enabled,
                 }
-                for m in service.field_mappings.all()
+                # Ordered, so that two exports of the same service are equal.
+                for m in sorted(service.field_mappings.all(), key=lambda m: m.field_id)
             ]
 
         return super().serialize_property(
-            service, prop_name, files_zip=files_zip, storage=storage, cache=cache
+            service,
+            prop_name,
+            import_export_config=import_export_config,
+            files_zip=files_zip,
+            storage=storage,
+            cache=cache,
         )
 
     def _import_field_mapping_field_id(
-        self, field_id: int, id_mapping: Dict[str, Any], is_duplicate: bool
+        self, field_id: int, id_mapping: Dict[str, Any], keeps_unmapped: bool
     ) -> Optional[int]:
         """
         The id a field mapping should point at once imported.
@@ -2115,7 +2582,8 @@ class LocalBaserowUpsertRowServiceType(
 
         :param field_id: The field id the mapping was exported with.
         :param id_mapping: The id mapping dict.
-        :param is_duplicate: Whether this import is a duplicate.
+        :param keeps_unmapped: Whether this import keeps unmapped references, see
+            `ImportExportConfig.keeps_unmapped_references`.
         :return: The field id to point at, or None to drop the mapping.
         """
 
@@ -2123,7 +2591,7 @@ class LocalBaserowUpsertRowServiceType(
             return field_id
 
         mapped_field_id = id_mapping["database_fields"].get(field_id)
-        if mapped_field_id is not None or not is_duplicate:
+        if mapped_field_id is not None or not keeps_unmapped:
             return mapped_field_id
 
         # `objects` excludes trashed fields, so this tells the two apart.
@@ -2150,12 +2618,12 @@ class LocalBaserowUpsertRowServiceType(
 
         if prop_name == "field_mappings":
             config = kwargs.get("import_export_config")
-            is_duplicate = getattr(config, "is_duplicate", False)
+            keeps_unmapped = getattr(config, "keeps_unmapped_references", False)
             return [
                 {
                     **item,
                     "field_id": self._import_field_mapping_field_id(
-                        item["field_id"], id_mapping, is_duplicate
+                        item["field_id"], id_mapping, keeps_unmapped
                     ),
                 }
                 for item in value
@@ -2248,7 +2716,9 @@ class LocalBaserowUpsertRowServiceType(
         for field_mapping in field_mappings:
             formulas.append(
                 FormulaToResolve(
-                    field_mapping.id,
+                    # Named after the field, which, unlike the mapping's id,
+                    # survives a save of the mappings and a JSON round trip.
+                    f"field_{field_mapping.field_id}",
                     field_mapping.value,
                     lambda x: x,
                     f'field "{field_mapping.field.name}"',
@@ -2350,8 +2820,9 @@ class LocalBaserowUpsertRowServiceType(
                 "You don't have permission to write to the fields this action changes."
             )
 
+        validated_values = {}
         for field_mapping in writable_field_mappings:
-            if field_mapping.id not in resolved_values:
+            if f"field_{field_mapping.field_id}" not in resolved_values:
                 continue
 
             field = field_mapping.field
@@ -2364,7 +2835,7 @@ class LocalBaserowUpsertRowServiceType(
             if field_type.read_only:
                 continue
 
-            resolved_value = resolved_values[field_mapping.id]
+            resolved_value = resolved_values[f"field_{field_mapping.field_id}"]
 
             # Transform and validate the resolved value with the field type's DRF field.
             serializer_field = field_type.get_serializer_field(field.specific)
@@ -2387,6 +2858,21 @@ class LocalBaserowUpsertRowServiceType(
                     f": {self._get_validation_details(exc)}"
                 ) from exc
 
+            validated_values[field] = (field_type, resolved_value)
+
+        model = table.get_model()
+
+        # Checked first, because preparing errors reveal which link names exist.
+        try:
+            RowHandler().check_can_read_linked_tables(
+                acting_user,
+                model,
+                [{f.db_column: value for f, (_, value) in validated_values.items()}],
+            )
+        except CannotReadLinkedTable as exc:
+            raise linked_table_not_readable_dispatch_exception(exc) from exc
+
+        for field, (field_type, resolved_value) in validated_values.items():
             # Then transform and validate the resolved value for prepare value for db.
             try:
                 field_type.prepare_value_for_db(field.specific, resolved_value)
@@ -2395,8 +2881,6 @@ class LocalBaserowUpsertRowServiceType(
                 raise InvalidContextContentDispatchException(
                     f'Value error for field "{field.name}": {exc.message}'
                 ) from exc
-
-        model = table.get_model()
 
         if row_id is not None:
             try:
@@ -2508,7 +2992,7 @@ class LocalBaserowUpsertRowsServiceType(LocalBaserowTableServiceType):
     """
 
     dispatch_types = [DispatchTypes.ACTION]
-    returns_list = True
+    _returns_list = True
     rows_help_text = ""
     batch_operation_name = ""
     include_id = False
@@ -2638,6 +3122,11 @@ class LocalBaserowUpsertRowsServiceType(LocalBaserowTableServiceType):
         rows_values = self._normalize_rows_values(
             model, rows, include_id=self.include_id
         )
+        # Checked first, because validation errors reveal which link names exist.
+        try:
+            RowHandler().check_can_read_linked_tables(acting_user, model, rows_values)
+        except CannotReadLinkedTable as exc:
+            raise linked_table_not_readable_dispatch_exception(exc) from exc
         self._raise_if_rows_values_are_invalid(model, rows_values)
         rows = self.dispatch_rows(service, rows_values, model, acting_user)
 
@@ -2762,6 +3251,8 @@ class LocalBaserowCreateRowsServiceType(LocalBaserowUpsertRowsServiceType):
                 f"Cannot create rows in table {table.id} because "
                 "it violates a field constraint."
             ) from exc
+        except CannotReadLinkedTable as exc:
+            raise linked_table_not_readable_dispatch_exception(exc) from exc
 
 
 class LocalBaserowUpdateRowsServiceType(LocalBaserowUpsertRowsServiceType):
@@ -2804,10 +3295,14 @@ class LocalBaserowUpdateRowsServiceType(LocalBaserowUpsertRowsServiceType):
                 f"Cannot update rows in table {table.id} because "
                 "it violates a field constraint."
             ) from exc
+        except CannotReadLinkedTable as exc:
+            raise linked_table_not_readable_dispatch_exception(exc) from exc
 
 
 class LocalBaserowDeleteRowServiceType(
-    LocalBaserowTableServiceSpecificRowMixin, LocalBaserowTableServiceType
+    LocalBaserowSubjectReadableTablesMixin,
+    LocalBaserowTableServiceSpecificRowMixin,
+    LocalBaserowTableServiceType,
 ):
     type = "local_baserow_delete_row"
     model_class = LocalBaserowDeleteRow
@@ -2945,27 +3440,85 @@ class LocalBaserowDeleteRowServiceType(
         return DispatchResult(data=dispatch_data["data"], status=204)
 
 
-class LocalBaserowRowsSignalServiceType(
-    TriggerServiceTypeMixin, LocalBaserowTableServiceType
+class LocalBaserowTableSignalTriggerServiceType(
+    LocalBaserowSubjectReadableTablesMixin,
+    TriggerServiceTypeMixin,
+    LocalBaserowTableServiceType,
 ):
-    # The signal that this service type is called by.
-    signal: Signal = None
+    signal: Signal
+    events_can_be_skipped = False
 
-    # Local Baserow signal services (e.g. rows created, updated, deleted)
-    # all return an array of rows, even if only a single row is affected.
-    # We set `returns_list` to `True` so that when we generate the schema,
-    # the `type` is set to `array` instead of `object`.
-    returns_list = True
+    def get_event_source_id(self, service: LocalBaserowTableService) -> int | None:
+        return service.table_id
 
-    def start_listening(self, on_event: Callable):
-        super().start_listening(on_event)
+    def connect(self) -> None:
+        """
+        Receives the Django signal this type reacts to.
+        """
+
         self.signal.connect(self._signal_receiver)
 
-    def stop_listening(self):
+    def disconnect(self) -> None:
+        """
+        Stops receiving the Django signal.
+        """
+
         self.signal.disconnect(self._signal_receiver)
 
+    def get_services_for_table(self, table: "Table", **kwargs):
+        """Return the services watching the table through its own workspace."""
+        # A service reading the table through an integration of another
+        # workspace isn't dispatched.
+        services = [
+            service
+            for service in self._get_services_to_dispatch(
+                table, **kwargs
+            ).select_related("integration__application")
+            if self.is_table_in_integration_workspace(service, table)
+        ]
+        for service in services:
+            # Listeners read the table per service; the event already holds it.
+            service.table = table
+        return services
+
+    def _get_services_to_dispatch(self, table: "Table", **signal_kwargs):
+        """
+        Returns the queryset of services which should be dispatched for this signal.
+        Subclasses can narrow this down (e.g. only services watching a field which
+        actually changed) by overriding this method and using the signal kwargs.
+
+        :param table: The table the signal was sent for.
+        :param signal_kwargs: The remaining kwargs sent with the signal.
+        :return: A queryset of `model_class` instances to dispatch.
+        """
+
+        return self.model_class.objects.filter(table=table)
+
+    def _signal_receiver(self, *args, **kwargs):
+        transaction.on_commit(lambda: self._handle_signal(*args, **kwargs))
+
+
+class LocalBaserowRowsSignalTriggerServiceType(
+    LocalBaserowTableSignalTriggerServiceType
+):
+    _returns_list = True
+
+    def get_event_context(
+        self, service: LocalBaserowTableService, event_payload: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """
+        :param service: The specific trigger service the event fired.
+        :param event_payload: The payload, or one part of it.
+        :return: How many rows the payload holds and the name of their table.
+        """
+
+        return {
+            **super().get_event_context(service, event_payload),
+            "table": service.table.name,
+        }
+
     def _process_event(self, *args, **kwargs):
-        return self.on_event(*args, **kwargs) if callable(self.on_event) else None
+        return self.on_event(*args, **kwargs)
 
     def _handle_signal(
         self,
@@ -2987,8 +3540,9 @@ class LocalBaserowRowsSignalServiceType(
 
             return self._prepare_result(local_model, data_to_process)
 
+        services = self.get_services_for_table(table, **kwargs)
         self._process_event(
-            self._get_services_to_dispatch(table, **kwargs),
+            services,
             get_data,
             user=user,
         )
@@ -3009,22 +3563,6 @@ class LocalBaserowRowsSignalServiceType(
             local_model, RowSerializer, is_response=True, user_field_names=True
         )
         return serializer(rows, many=True).data
-
-    def _get_services_to_dispatch(self, table: "Table", **signal_kwargs):
-        """
-        Returns the queryset of services which should be dispatched for this signal.
-        Subclasses can narrow this down (e.g. only services watching a field which
-        actually changed) by overriding this method and using the signal kwargs.
-
-        :param table: The table the signal was sent for.
-        :param signal_kwargs: The remaining kwargs sent with the signal.
-        :return: A queryset of `model_class` instances to dispatch.
-        """
-
-        return self.model_class.objects.filter(table=table)
-
-    def _signal_receiver(self, *args, **kwargs):
-        transaction.on_commit(lambda: self._handle_signal(*args, **kwargs))
 
     def import_context_path(
         self, path: List[str], id_mapping: Dict[int, int], **kwargs
@@ -3064,27 +3602,35 @@ class LocalBaserowRowsSignalServiceType(
         return [index, imported_field_dbname, *rest]
 
 
-class LocalBaserowRowsCreatedServiceType(LocalBaserowRowsSignalServiceType):
+class LocalBaserowRowsCreatedTriggerServiceType(
+    LocalBaserowRowsSignalTriggerServiceType
+):
     signal = rows_created
     type = "local_baserow_rows_created"
     model_class = LocalBaserowRowsCreated
 
 
-class LocalBaserowRowsUpdatedServiceType(LocalBaserowRowsSignalServiceType):
+class LocalBaserowRowsUpdatedTriggerServiceType(
+    LocalBaserowRowsSignalTriggerServiceType
+):
     signal = rows_updated
     type = "local_baserow_rows_updated"
     model_class = LocalBaserowRowsUpdated
 
 
-class LocalBaserowRowsDeletedServiceType(LocalBaserowRowsSignalServiceType):
+class LocalBaserowRowsDeletedTriggerServiceType(
+    LocalBaserowRowsSignalTriggerServiceType
+):
     signal = rows_deleted
     type = "local_baserow_rows_deleted"
     model_class = LocalBaserowRowsDeleted
 
 
-class LocalBaserowFieldsUpdatedServiceType(LocalBaserowRowsSignalServiceType):
+class LocalBaserowFieldsUpdatedTriggerServiceType(
+    LocalBaserowRowsSignalTriggerServiceType
+):
     """
-    Like `LocalBaserowRowsUpdatedServiceType`, this service listens to the
+    Like `LocalBaserowRowsUpdatedTriggerServiceType`, this service listens to the
     `rows_updated` signal, but it only dispatches when one of the watched
     `fields` is among the fields that actually changed (`updated_field_ids`).
     This lets users avoid recursive trigger loops by watching specific fields.
@@ -3113,7 +3659,7 @@ class LocalBaserowFieldsUpdatedServiceType(LocalBaserowRowsSignalServiceType):
             ),
         }
 
-    class SerializedDict(LocalBaserowRowsSignalServiceType.SerializedDict):
+    class SerializedDict(LocalBaserowRowsSignalTriggerServiceType.SerializedDict):
         field_ids: List[int]
 
     def enhance_queryset(self, queryset):
@@ -3253,6 +3799,7 @@ class LocalBaserowFieldsUpdatedServiceType(LocalBaserowRowsSignalServiceType):
         self,
         service: LocalBaserowFieldsUpdated,
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -3261,7 +3808,12 @@ class LocalBaserowFieldsUpdatedServiceType(LocalBaserowRowsSignalServiceType):
             return service.field_ids
 
         return super().serialize_property(
-            service, prop_name, files_zip=files_zip, storage=storage, cache=cache
+            service,
+            prop_name,
+            import_export_config=import_export_config,
+            files_zip=files_zip,
+            storage=storage,
+            cache=cache,
         )
 
     def deserialize_property(
@@ -3276,11 +3828,18 @@ class LocalBaserowFieldsUpdatedServiceType(LocalBaserowRowsSignalServiceType):
     ):
         if prop_name == "field_ids":
             database_fields = id_mapping.get("database_fields", {})
-            # Remap each field id; skip fields that were trashed during export.
+            # Remap each field id like the filters do; also skip fields that were
+            # trashed during export.
             return [
-                database_fields.get(field_id, field_id)
+                new_field_id
                 for field_id in value
-                if not database_fields or database_fields.get(field_id) is not None
+                if (
+                    new_field_id := import_refinement_field_id(
+                        field_id, id_mapping, kwargs.get("import_export_config")
+                    )
+                )
+                is not None
+                and (not database_fields or field_id in database_fields)
             ]
 
         return super().deserialize_property(

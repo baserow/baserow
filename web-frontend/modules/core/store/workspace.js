@@ -7,6 +7,7 @@ import { pageFinished } from '@baserow/modules/core/utils/routing'
 import { nextTick } from '#imports'
 
 export function populateWorkspace(workspace) {
+  workspace.identities ??= []
   workspace._ = {
     loading: false,
     selected: false,
@@ -176,6 +177,38 @@ export const mutations = {
     const user = state.items[workspaceIndex].users[usersIndex]
     state.userIdsInSelected.delete(user.user_id)
     state.items[workspaceIndex].users.splice(usersIndex, 1)
+  },
+  UPSERT_WORKSPACE_IDENTITY(state, { workspaceId, identity }) {
+    const workspace = state.items.find((item) => item.id === workspaceId)
+    if (!workspace) {
+      return
+    }
+    workspace.identities ??= []
+    const existing = workspace.identities.find(
+      (item) => item.id === identity.id
+    )
+    if (existing) {
+      Object.assign(existing, identity)
+    } else {
+      workspace.identities.push(identity)
+    }
+  },
+  DELETE_WORKSPACE_IDENTITY(state, { workspaceId, identityId }) {
+    const workspace = state.items.find((item) => item.id === workspaceId)
+    if (workspace?.identities) {
+      workspace.identities = workspace.identities.filter(
+        (identity) => identity.id !== identityId
+      )
+    }
+  },
+  UPDATE_IDENTITIES_COUNT(state, { workspaceId, delta }) {
+    const workspace = state.items.find((item) => item.id === workspaceId)
+    if (workspace !== undefined && workspace.identities_count !== undefined) {
+      workspace.identities_count = Math.max(
+        0,
+        workspace.identities_count + delta
+      )
+    }
   },
   SET_PERMISSIONS(state, { workspaceId, permissions }) {
     const workspaceIndex = state.items.findIndex(
@@ -459,7 +492,11 @@ export const actions = {
   async forceDelete({ commit, dispatch, rootGetters }, workspace) {
     dispatch('job/deleteForWorkspace', workspace, { root: true })
     this.$bus.$emit('workspace-deleted', { workspace })
-    const applications = rootGetters['application/getAllOfWorkspace'](workspace)
+    // The shared application isn't in the list, but it goes with the workspace too.
+    const applications = [
+      ...rootGetters['application/getAllOfWorkspace'](workspace),
+      rootGetters['application/getSharedApplication'](workspace),
+    ].filter(Boolean)
     applications.forEach((application) => {
       return dispatch('application/forceDelete', application, { root: true })
     })
@@ -468,9 +505,12 @@ export const actions = {
       // Navigate to the all workspaces homepage if selected because any of those
       // related pages can't be accessed anymore.
       await dispatch('unselect', workspace)
-      await this.$router.push({ name: 'all-workspaces' })
-      await pageFinished(this.app)
-      await nextTick()
+      // Pushing the current route doesn't navigate, so the page never finishes.
+      if (this.$router.currentRoute.value.name !== 'all-workspaces') {
+        await this.$router.push({ name: 'all-workspaces' })
+        await pageFinished(this.app)
+        await nextTick()
+      }
     }
 
     commit('DELETE_ITEM', workspace.id)
@@ -517,15 +557,15 @@ export const actions = {
       commit('SET_ITEM_ADDITIONAL_LOADING', { workspace, value: false })
     }
   },
-  /**
-   * Select a workspace and fetch all the applications related to that workspace.
-   */
+  async fetchPermissionsAndRoles({ dispatch }, workspace) {
+    await dispatch('fetchPermissions', workspace)
+    await dispatch('fetchRoles', workspace)
+  },
   async select({ commit, dispatch, state }, workspace) {
     commit('INCREMENT_SELECT_REQUEST_ID')
     const requestId = state.selectRequestId
 
-    await dispatch('fetchPermissions', workspace)
-    await dispatch('fetchRoles', workspace)
+    await dispatch('fetchPermissionsAndRoles', workspace)
     // Pages select without blocking the navigation, so a slower selection of the
     // workspace that was navigated away from can finish after the current one.
     // It must then not switch the selection and scopes back.
@@ -619,16 +659,22 @@ export const actions = {
    * Forcefully deletes a workspace user in the list of workspace's users. If the
    * workspace user is the current user, the whole workspace is removed.
    */
-  forceDeleteWorkspaceUser(
-    { commit, rootGetters },
+  async forceDeleteWorkspaceUser(
+    { commit, dispatch, getters, rootGetters },
     { workspaceId, id, values }
   ) {
     const userId = rootGetters['auth/getUserId']
     if (values.user_id === userId) {
-      commit('DELETE_ITEM', { id: workspaceId })
+      const workspace = getters.get(workspaceId)
+      if (workspace !== undefined) {
+        await dispatch('forceDelete', workspace)
+      }
     } else {
       commit('DELETE_WORKSPACE_USER', { workspaceId, id })
     }
+  },
+  updateIdentitiesCount({ commit }, { workspaceId, delta }) {
+    commit('UPDATE_IDENTITIES_COUNT', { workspaceId, delta })
   },
   /**
    * Forcefully deletes a user by deleting various user workspace instances
@@ -691,6 +737,35 @@ export const getters = {
   isUserIdMemberOfSelectedWorkspace: (state) => (userId) => {
     return state.userIdsInSelected.has(parseInt(userId))
   },
+  getCollaboratorsByWorkspace(state) {
+    const collaborators = {}
+    for (const workspace of state.items) {
+      collaborators[workspace.id] = [
+        ...(workspace.users || []),
+        ...(workspace.identities || []).map((identity) => ({
+          ...identity,
+          user_id: identity.id,
+          user_type: 'identity',
+        })),
+      ]
+    }
+    return collaborators
+  },
+  getAllCollaborators(state, getters) {
+    return Object.fromEntries(
+      Object.values(getters.getCollaboratorsByWorkspace)
+        .flat()
+        .map((collaborator) => [collaborator.user_id, collaborator])
+    )
+  },
+  getCollaborators: (state, getters) => (workspaceId) => {
+    return workspaceId === undefined
+      ? Object.values(getters.getAllCollaborators)
+      : getters.getCollaboratorsByWorkspace[workspaceId] || []
+  },
+  getCollaboratorById: (state, getters) => (userId) => {
+    return getters.getAllCollaborators[userId]
+  },
   getAllUsers(state) {
     const users = {}
     for (const workspace of state.items) {
@@ -709,15 +784,6 @@ export const getters = {
     }
     return users
   },
-  getAllUsersByName(state) {
-    const users = {}
-    for (const workspace of state.items) {
-      for (const user of workspace.users) {
-        users[user.name] = user
-      }
-    }
-    return users
-  },
   getUserById: (state, getters) => (userId) => {
     const users = getters.getAllUsers
     return users[userId]
@@ -725,10 +791,6 @@ export const getters = {
   getUserByEmail: (state, getters) => (email) => {
     const users = getters.getAllUsersByEmail
     return users[email]
-  },
-  getUserByName: (state, getters) => (name) => {
-    const users = getters.getAllUsersByName
-    return users[name]
   },
   haveWorkspacePermissionsBeenLoaded: (state, getters) => (workspaceId) => {
     return getters.get(workspaceId)._.permissionsLoaded

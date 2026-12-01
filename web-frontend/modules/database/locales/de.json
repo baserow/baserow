@@ -1,4 +1,7 @@
 {
+    "databaseSnapshotPermissions": {
+        "description": "Umfasst die Berechtigungen, die für die Datenbank, ihre Tabellen und ihre Ansichten festgelegt sind."
+    },
     "webhookModal": {
         "title": "{name} Webhooks",
         "createWebhook": "Webhook erstellen",
@@ -184,15 +187,15 @@
         "search": "Wenn angegeben, werden nur Zeilen mit Daten zurückgegeben, die der Suchanfrage entsprechen.",
         "test": "`{'{'}\"filter_type\": \"AND\", \"filters\": [{'{'}\"field\": \"Name\", \"type\": \"equal\", \"value\": \"test\"{'}'}]{'}'}",
         "orderBy": "Optional können die Zeilen nach durch Komma getrennten Feldern geordnet werden. Standardmäßig oder wenn einem Feld ein '+' vorangestellt wird, ist es aufsteigend (A-Z) geordnet, aber durch Voranstellen eines '-' kann es absteigend (Z-A) geordnet werden.\n #### Mit`user_field_names`:\n\n `order_by`sollte eine durch ein Komma getrennte Liste der Feldnamen sein, nach denen geordnet werden soll. Wenn Sie beispielsweise den folgenden GET-Parameter angeben: `order_by=My Field,-My Field 2`, werden die Zeilen nach dem Feld mit der Bezeichnung `My Field`in aufsteigender Reihenfolge geordnet. Wenn einige Felder denselben Wert haben, wird diese Teilmenge nach dem Feld `My Field 2` in absteigender Reihenfolge geordnet.\n\n Stellen Sie sicher, dass Feldern, deren Namen mit einem `+` oder `-` beginnen, ausdrücklich ein weiteres `+` oder `-` vorangestellt wird. Z.B.`+-Name`.\n\n\n Feldnamen, die Kommas enthalten, müssen in Anführungszeichen eingeschlossen werden: `\"Name ,\"`. Wenn Feldnamen Anführungszeichen enthalten, müssen sie mit dem Zeichen `\\` geschützt werden. Beispiel: `Name `.\n\n#### Ohne `user_field_names`:\n\n `order_by` sollte eine durch das Komma getrennte Liste von `field_` sein, gefolgt von der ID des Feldes, nach dem geordnet werden soll. Wenn Sie zum Beispiel den folgenden GET-Parameter angeben: `order_by=field_1,-field_2`, werden die Zeilen nach `field_1` in aufsteigender Reihenfolge geordnet. Wenn einige Felder denselben Wert haben, wird diese Teilmenge nach `field_2` in absteigender Reihenfolge geordnet.",
-        "filters": "Die Zeilen können optional mit denselben Ansichtsfiltern gefiltert werden, die auch für die Ansichten verfügbar sind. Dieser Parameter akzeptiert eine serialisierte JSON-Zeichenkette, die den Filterbaum enthält, der auf diese Ansicht anzuwenden ist. Der Filterbaum ist eine verschachtelte Struktur, die die anzuwendenden Filter enthält. \n\n#### Mit `user_field_names`:\n\nEin Beispiel für einen gültigen Filterbaum ist der Folgende: `{'{'}\\\"filter_type\\\": \\\"AND\\\", \\\"filters\\\": [{'{'}\\\"field\\\": \\\"Name\\\", \\\"type\\\": \\\"equal\\\", \\\"value\\\": \\\"test\\\"{'}'}]{'}'}`.\n\n#### Ohne `user_field_names`:\n\nWenn Sie zum Beispiel optional den folgenden GET-Parameter angeben: `{'{'}\\\"filter_type\\\": \\\"AND\\\", \\\"filters\\\": [{'{'}\\\"field\\\": 1, \\\"type\\\": \\\"equal\\\", \\\"value\\\": \\\"test\\\"{'}'}]{'}'}`\n\nBitte beachten Sie, dass bei Angabe dieses Parameters alle anderen `filter__{field}__{filter}` ignoriert werden, ebenso wie der Parameter \\\"filter_type\\\".",
+        "filters": "Die Zeilen können optional mit denselben Ansichtsfiltern gefiltert werden, die auch für die Ansichten verfügbar sind. Dieser Parameter akzeptiert eine serialisierte JSON-Zeichenkette, die den Filterbaum enthält, der auf diese Ansicht anzuwenden ist. Der Filterbaum ist eine verschachtelte Struktur, die die anzuwendenden Filter enthält. \n\n#### Mit `user_field_names`:\n\nEin Beispiel für einen gültigen Filterbaum ist der Folgende: `{'{'}\\\"filter_type\\\": \\\"AND\\\", \\\"filters\\\": [{'{'}\\\"field\\\": \\\"Name\\\", \\\"type\\\": \\\"equal\\\", \\\"value\\\": \\\"test\\\"{'}'}]{'}'}`.\n\n#### Ohne `user_field_names`:\n\nWenn Sie zum Beispiel optional den folgenden GET-Parameter angeben: `{'{'}\\\"filter_type\\\": \\\"AND\\\", \\\"filters\\\": [{'{'}\\\"field\\\": 1, \\\"type\\\": \\\"equal\\\", \\\"value\\\": \\\"test\\\"{'}'}]{'}'}`\n\nBitte beachten Sie, dass bei Angabe dieses Parameters alle anderen `filter__{'{'}field{'}'}__{'{'}filter{'}'}` ignoriert werden, ebenso wie der Parameter \\\"filter_type\\\".",
         "filter": "Die Zeilen können optional mit denselben Ansichtsfiltern gefiltert werden, die auch für die Ansichten verfügbar sind. Es können mehrere Filter angewandt werden, wenn sie das gleiche Format haben. Die Variablen `field` und `filter` geben an, wie bzw. wo der Filter angewendet werden soll.\n\n#### Mit `user_field_names`:\n\nWenn Sie zum Beispiel optional den folgenden GET-Parameter angeben: `filter__Name__equal=test`, werden nur Zeilen zurückgegeben, in denen der Wert von `Name` gleich 'test' ist. Diese Methode ist abwärtskompatibel und prüft gegen `field_id`, wenn sie am Namen fehlschlägt.\n\n#### Ohne `user_field_names`:\n\nWenn Sie zum Beispiel optional den folgenden GET-Parameter angeben: `filter__field_1__equal=test`, werden nur Zeilen zurückgegeben, bei denen der Wert von `field_1` gleich 'test' ist.\n\nBitte beachten Sie, dass dieser Parameter ignoriert wird, wenn der Parameter filters angegeben wird. ",
         "filterLink": "Eine Liste mit allen Filtern finden Sie hier.",
         "filterType": "- `AND`: Gibt an, dass die Zeilen allen angegebenen Filtern entsprechen müssen.\n- `OR`: Gibt an, dass die Zeilen nur einem der Filter entsprechen müssen.\n\n Dies funktioniert nur, wenn zwei oder mehr Filter vorhanden sind.",
         "include": "Alle Felder werden standardmäßig in die Antwort aufgenommen. Sie können eine Teilmenge der einzuschließenden Felder auswählen, indem Sie den Abfrageparameter include angeben.\n\n #### Mit `user_field_names`:\n\n Include\" sollte eine durch das Komma getrennte Liste von Feldnamen sein, die in die Ergebnisse aufgenommen werden sollen. Wenn Sie zum Beispiel den folgenden GET-Parameter angeben: `include=My Field,-My Field 2`, dann werden nur diese Felder eingeschlossen (es sei denn, sie werden ausdrücklich ausgeschlossen).\n\n Der Name des Feldes, das die Felder enthält, muss mit einem Hinweis versehen werden: `name ,'. Enthält der Feldname Schrägstriche, so müssen diese unter Verwendung des Zeichens `\\` geschützt werden. Ex : `Name \\'.\n\n #### Ohne `user_field_names`:\n\n `include` sollte eine durch das Komma getrennte Liste von `field_` sein, gefolgt von der ID des Feldes, das in die Ergebnisse aufgenommen werden soll. Zum Beispiel: Wenn Sie den folgenden GET-Parameter `include=field_1,field_2` angeben, werden nur die Felder mit der ID `1` und der ID `2` einbezogen (es sei denn, sie werden ausdrücklich ausgeschlossen).",
         "exclude": "Alle Felder werden standardmäßig in die Antwort aufgenommen. Sie können eine Untergruppe von Feldern auswählen, die ausgeschlossen werden sollen, indem Sie den Abfrageparameter exclude angeben.\n\n #### Mit \"user_field_names\":\n\n`exclude` sollte eine durch das Komma getrennte Liste von Feldern sein, die von den Ergebnissen ausgeschlossen werden sollen. Wenn Sie zum Beispiel den folgenden GET-Parameter angeben: `exclude=My Field,-My Field 2` dann werden diese Felder ausgeschlossen.\n\n Der Name des Feldes, das die Felder enthält, muss mit einem Hinweis versehen sein: \"name,\". Wenn der Feldname Schrägstriche enthält, müssen diese ebenfalls mit dem Zeichen \"name\" geschützt werden. Ex : `name\\\"`.\n\n #### Ohne `user_field_names`:\n\n `exclude` sollte eine durch das Komma getrennte Liste von `field_` sein, gefolgt von der ID des Feldes, das von den Ergebnissen ausgeschlossen werden soll. Zum Beispiel: Wenn Sie den folgenden GET-Parameter `exclude=field_1,field_2` angeben, werden die Felder mit der id `1` und id `2` ausgeschlossen.",
-        "viewId": "Standardmäßig werden keine Filter und Sortierungen außerhalb der in den Abfrageparametern definierten angewendet. Sie können die Filter und Sortierungen einer Ansicht hinzufügen, indem Sie deren `id` im GET-Parameter `view_id` angeben. Wenn Sie z. B. den folgenden GET-Parameter angeben: \"view_id=1\", werden die in der Ansicht mit der ID \"1\" definierten Filter und Sortierungen angewandt. Sie können die `view_id` im Kontextmenü einer beliebigen Ansicht finden. Es ist die Zahl in Klammern hinter dem Namen der Ansicht. \n\n #### Mit `filter__{field}__{filter}` \n\n Es werden sowohl der im Abfrageparameter angegebene Filter als auch die in der Ansicht definierten Filter angewendet.\n\n #### Mit `order_by` \n\n Wenn `order_by` angegeben wird, wird die in der Ansicht definierte Sortierung ignoriert.",
+        "viewId": "Standardmäßig werden keine Filter und Sortierungen außerhalb der in den Abfrageparametern definierten angewendet. Sie können die Filter und Sortierungen einer Ansicht hinzufügen, indem Sie deren `id` im GET-Parameter `view_id` angeben. Wenn Sie z. B. den folgenden GET-Parameter angeben: \"view_id=1\", werden die in der Ansicht mit der ID \"1\" definierten Filter und Sortierungen angewandt. Sie können die `view_id` im Kontextmenü einer beliebigen Ansicht finden. Es ist die Zahl in Klammern hinter dem Namen der Ansicht. \n\n #### Mit `filter__{'{'}field{'}'}__{'{'}filter{'}'}` \n\n Es werden sowohl der im Abfrageparameter angegebene Filter als auch die in der Ansicht definierten Filter angewendet.\n\n #### Mit `order_by` \n\n Wenn `order_by` angegeben wird, wird die in der Ansicht definierte Sortierung ignoriert.",
         "filtersBuilder": "Filter-Parameter-Builder öffnen",
-        "join": "Ermöglicht die Abfrage von Feldwerten aus einer Zieltabelle über vorhandene Verknüpfungszeilenfelder. Der Parametername muss der Name eines bestehenden Link-Zeilenfeldes sein, gefolgt von __join. Der Wert sollte eine Liste von Feldnamen sein, für die zusätzliche Werte abgefragt werden sollen. Sie können ein oder mehrere Zielfelder angeben. Es ist nicht möglich, den Wert eines Link-Zeilenfeldes in der Zieltabelle zu suchen.\n\n #### Mit `user_field_names`:\n\n `join` sollte eine durch Komma getrennte Liste von Feldnamen sein, die in die Ergebnisse aufgenommen werden sollen. Zum Beispiel: Wenn Sie den folgenden GET-Parameter `LinkRowField__join=MyField,MyField2` angeben, werden die Werte von `MyField` und `My Field2` in der durch `LinkRowField` verknüpften Tabelle in die Antwort aufgenommen.\n\n#### Ohne `user_field_names`:\n\n `join` sollte eine durch Komma getrennte Liste von `field_` sein, gefolgt von der ID des Feldes, das in die Ergebnisse aufgenommen werden soll. Zum Beispiel: Wenn Sie den folgenden GET-Parameter angeben: `field_1__join=field_2,field_3`, werden die Werte von `field_2` und `field_3` in der mit `field_1` verknüpften Tabelle in die Antwort aufgenommen."
+        "join": "Ermöglicht die Abfrage von Feldwerten aus einer Zieltabelle über vorhandene Verknüpfungszeilenfelder. Der Parametername muss der Name eines bestehenden Link-Zeilenfeldes sein, gefolgt von __join. Der Wert sollte eine Liste von Feldnamen sein, für die zusätzliche Werte abgefragt werden sollen. Sie können ein oder mehrere Zielfelder angeben. Es ist nicht möglich, den Wert eines Link-Zeilenfeldes in der Zieltabelle zu suchen. Lesezugriff auf die Zieltabelle ist erforderlich.\n\n #### Mit `user_field_names`:\n\n `join` sollte eine durch Komma getrennte Liste von Feldnamen sein, die in die Ergebnisse aufgenommen werden sollen. Zum Beispiel: Wenn Sie den folgenden GET-Parameter `LinkRowField__join=MyField,MyField2` angeben, werden die Werte von `MyField` und `My Field2` in der durch `LinkRowField` verknüpften Tabelle in die Antwort aufgenommen.\n\n#### Ohne `user_field_names`:\n\n `join` sollte eine durch Komma getrennte Liste von `field_` sein, gefolgt von der ID des Feldes, das in die Ergebnisse aufgenommen werden soll. Zum Beispiel: Wenn Sie den folgenden GET-Parameter angeben: `field_1__join=field_2,field_3`, werden die Werte von `field_2` und `field_3` in der mit `field_1` verknüpften Tabelle in die Antwort aufgenommen."
     },
     "apiDocsIntro": {
         "intro": "Die Datenbank {name} bietet eine einfache Möglichkeit, die Daten in ein beliebiges externes System zu integrieren. Die API folgt der REST-Semantik, verwendet JSON zur Kodierung von Objekten und stützt sich auf Standard-HTTP-Codes sowie maschinen- und menschenlesbare Fehler zur Signalisierung von Operationsergebnissen.",
@@ -295,6 +298,7 @@
         "notFound": "Option nicht gefunden"
     },
     "fieldmultipleCollaboratorsDropdown": {
+        "identities": "Identitäten",
         "notFound": "Mitarbeiter nicht gefunden"
     },
     "fieldDateSubForm": {
@@ -756,6 +760,11 @@
         "rowNotMatchingSearch": "Zeile stimmt nicht mit Suche überein",
         "rowHasMoved": "Zeile hat sich verschoben"
     },
+    "hiddenRows": {
+        "title": "Zeile ausgeblendet | Zeilen ausgeblendet",
+        "createdMessage": "Die neue Zeile entspricht nicht den Filtern dieser Ansicht und wird daher nicht angezeigt. Bitten Sie den Ersteller der Ansicht, Standardwerte festzulegen, die zu den Filtern passen. | {count} neue Zeilen entsprechen nicht den Filtern dieser Ansicht und werden daher nicht angezeigt. Bitten Sie den Ersteller der Ansicht, Standardwerte festzulegen, die zu den Filtern passen.",
+        "updatedMessage": "Die Zeile entspricht nicht mehr den Filtern dieser Ansicht und wird daher ausgeblendet. | {count} Zeilen entsprechen nicht mehr den Filtern dieser Ansicht und werden daher ausgeblendet."
+    },
     "gridView": {
         "selectRow": "Zeile auswählen",
         "insertRowAbove": "Zeile oben einfügen",
@@ -951,11 +960,38 @@
         "existingPrimary": "„{name}“ ist derzeit das primäre Feld."
     },
     "snapshotsModal": {
+        "heading": "Snapshots von {name}",
+        "learnMore": "So funktionieren Snapshots",
+        "workspaceUsage": "Snapshot-Kontingent des Arbeitsbereichs",
+        "usage": "{used} von {limit} reserviert",
+        "usageWithoutLimit": "{used} reserviert, kein Limit",
+        "usageDisabled": "Snapshots sind deaktiviert",
+        "overAllowance": "Dieser Arbeitsbereich reserviert mehr Snapshots, als sein Kontingent erlaubt. Senken Sie einige Snapshot-Maxima oder führen Sie ein Upgrade durch, um weiterhin Snapshots erstellen zu können.",
+        "takeTitle": "Jetzt einen Snapshot erstellen",
+        "disabledTitle": "Snapshots sind deaktiviert",
+        "disabled": "Snapshots sind für diesen Arbeitsbereich deaktiviert.",
+        "maxSnapshotsZeroTitle": "{name} hat ein Maximum von 0 Snapshots",
+        "maxSnapshotsZero": "Erhöhen Sie das Snapshot-Maximum, um einen Snapshot zu erstellen.",
+        "allProtectedTitle": "Kein Platz für einen weiteren Snapshot",
+        "allProtected": "Das Snapshot-Maximum ist erreicht und alle Snapshots sind geschützt. Erhöhen Sie das Snapshot-Maximum, oder heben Sie unten den Schutz eines Snapshots auf oder löschen Sie einen.",
+        "blockedTitle": "Snapshots sind pausiert",
+        "blocked": "Dieser Arbeitsbereich hat zu lange mehr Snapshots reserviert, als sein Kontingent erlaubt. Senken Sie einige Snapshot-Maxima oder führen Sie ein Upgrade durch, um wieder Snapshots erstellen zu können.",
+        "askAnAdmin": "Bitten Sie einen Administrator, es zu ändern.",
+        "maxSnapshotsZeroRaise": "Beim Erstellen eines Snapshots wird das Snapshot-Maximum auf {count} erhöht.",
+        "allProtectedRaise": "Das Snapshot-Maximum ist erreicht und alle Snapshots sind geschützt. Beim Erstellen eines weiteren wird das Maximum daher auf {count} erhöht. Oder heben Sie unten den Schutz eines Snapshots auf oder löschen Sie einen, damit dieser stattdessen ersetzt wird.",
+        "allProtectedCantRaise": "Alle {count} Snapshots sind geschützt. Heben Sie den Schutz eines Snapshots auf oder löschen Sie einen, um Platz zu schaffen.",
+        "cantRaiseAboveMaximum": "Das Maximum kann nicht weiter erhöht werden: Eine Anwendung kann höchstens {count} Snapshots haben.",
+        "cantRaiseAllowance": "Das Maximum kann nicht weiter erhöht werden: Das Snapshot-Kontingent des Arbeitsbereichs ist vollständig reserviert. Senken Sie das Snapshot-Maximum einer anderen Anwendung, um Kontingent freizugeben.",
+        "replaces": "Das Snapshot-Maximum ist erreicht, daher ersetzt ein neuer Snapshot „{name}“, den ältesten ungeschützten.",
+        "confirmReplace": "„{name}“ ersetzen? Er wird gelöscht, sobald der neue Snapshot bereit ist.",
+        "replaceAndCreate": "Ersetzen und Snapshot erstellen",
+        "nameLabel": "Name",
         "title": "Snapshots",
         "description": "Snapshots sind eine vollständige Kopie Ihres {applicationTypeName} zum Zeitpunkt der Erstellung. Bei der Wiederherstellung wird ein Duplikat dieser Daten erstellt. Snapshots werden nach einem Jahr automatisch gelöscht.",
         "descriptionLimits": "Sie können maximal {n} Snapshots pro Arbeitsbereich haben. | Sie können maximal {n} Snapshot pro Arbeitsbereich haben. | Sie können maximal {n} Snapshots pro Arbeitsbereich haben.",
         "createLabel": "Einen neuen Snapshot erstellen",
         "create": "Snapshot erstellen",
+        "raiseAndCreate": "Snapshot erstellen und Maximum auf {count} erhöhen",
         "cancel": "Abbrechen",
         "snapshotRestoredErrorTitle": "Ein Fehler ist aufgetreten",
         "snapshotRestoredErrorMessage": "Der Snapshot konnte nicht wiederhergestellt werden. Bitte versuchen Sie es später noch einmal.",
@@ -965,8 +1001,15 @@
         "snapshot": "Snapshot",
         "importingState": "Erstellen",
         "reset": "Einen weiteren erstellen",
-        "noSnapshots": "Noch keine Snapshots für diese Anwendung.",
-        "nameAlreadyExists": "Ein Snapshot mit diesem Namen existiert bereits."
+        "noSnapshots": "Noch keine Snapshots von {name}",
+        "noSnapshotsDescription": "Erstellen Sie jetzt einen, damit es immer eine Kopie gibt, zu der Sie zurückkehren können.",
+        "noFilteredSnapshots": "Keine Snapshots entsprechen diesem Filter.",
+        "expiry": "Snapshots werden {days} Tage nach ihrer Erstellung automatisch gelöscht.",
+        "nameAlreadyExists": "Ein Snapshot mit diesem Namen existiert bereits.",
+        "listTitle": "Snapshots",
+        "filterAll": "Alle",
+        "filterAutomatic": "Automatisch",
+        "filterManual": "Manuell"
     },
     "deleteSnapshotModal": {
         "title": "Snapshot löschen",
@@ -974,8 +1017,21 @@
         "confirm": "Löschen"
     },
     "snapshotListItem": {
-        "restore": "wiederherstellen",
-        "delete": "löschen",
+        "automatic": "Automatisch",
+        "protected": "Geschützt",
+        "protectedTooltip": "Geschützt: wird nie gelöscht, um Platz für einen neuen Snapshot zu schaffen.",
+        "protect": "Schützen",
+        "unprotect": "Schutz aufheben",
+        "restore": "Wiederherstellen",
+        "delete": "Snapshot löschen",
+        "moreActions": "Weitere Aktionen für {name}",
+        "keptUntil": "Wird bis {date} aufbewahrt",
+        "restoring": "Wird wiederhergestellt · {percentage}%",
+        "restored": "Wiederhergestellt als neue Anwendung vom Typ {applicationTypeName}. Sie finden sie in der Seitenleiste.",
+        "dismiss": "Schließen",
+        "confirmDelete": "„{name}“ löschen?",
+        "confirmDeleteDescription": "Der Snapshot wird endgültig entfernt. Die Anwendung selbst ({applicationTypeName}) ist davon nicht betroffen.",
+        "deleteConfirm": "Löschen",
         "created": "erstellt"
     },
     "formViewModeType": {
@@ -1028,7 +1084,9 @@
         "errorEmptyFileNameMessage": "Sie können keinen leeren Namen für eine Datei angeben."
     },
     "fieldCollaboratorSubForm": {
-        "notifyUserWhenAdded": "Benutzer beim Hinzufügen benachrichtigen"
+        "notifyUserWhenAdded": "Benutzer beim Hinzufügen benachrichtigen",
+        "includeIdentities": "Zuweisen von Identitäten erlauben",
+        "removesIdentities": "Beim Speichern werden die in diesem Feld bereits zugewiesenen Identitäten entfernt."
     },
     "collaboratorAddedToRowNotification": {
         "title": "{sender} hat Sie {fieldName} in Zeile {rowId} in {tableName} zugewiesen",
@@ -1042,6 +1100,7 @@
         "name": "Historie",
         "empty": "Noch keine Änderungen. Sie können alle Änderungen an dieser Zeile hier verfolgen.",
         "you": "Sie",
+        "anonymousUser": "Anonymer Benutzer",
         "created": "hat diese Zeile erstellt",
         "updated": "hat diese Zeile aktualisiert",
         "submitted": "hat diese Zeile abgesendet",
@@ -1310,12 +1369,15 @@
         "writesToTrashedField": "Diese Aktion schreibt in ein Feld, das sich im Papierkorb befindet. Stellen Sie das Feld wieder her, um die Aktion erneut auszuführen.",
         "tableTrashed": "Diese Aktion verwendet eine Tabelle, die sich im Papierkorb befindet oder nicht mehr existiert. Stellen Sie die Tabelle wieder her oder wählen Sie eine andere aus.",
         "requiresReconfiguration": "Diese Aktion verweist auf eine Tabelle, ein Feld oder eine Integration, die sich im Papierkorb befindet oder nicht mehr existiert.",
-        "noInstanceSmtp": "Für diese Baserow-Instanz ist kein SMTP-Server konfiguriert, daher kann ein Button keine E-Mails senden.",
-        "instanceSmtpTurnedOff": "Das Senden über den eigenen SMTP-Server dieser Baserow-Instanz ist deaktiviert, daher kann ein Button keine E-Mails senden.",
+        "noInstanceSmtp": "Für diese Baserow-Instanz ist kein SMTP-Server konfiguriert. Wählen Sie eine SMTP-Integration, um diese E-Mail zu senden.",
+        "instanceSmtpTurnedOff": "Das Senden über den eigenen SMTP-Server dieser Baserow-Instanz ist deaktiviert. Wählen Sie eine SMTP-Integration, um diese E-Mail zu senden.",
         "slackOk": "OK",
         "slackChannel": "Kanal",
         "slackTs": "Nachrichten-Zeitstempel",
+        "smtpIntegrationIncomplete": "Für diese SMTP-Integration ist kein Server angegeben. Tragen Sie den Host ein, bevor der Button senden kann.",
+        "smtpWorkspaceIntegrationIncomplete": "Für diese SMTP-Integration des Arbeitsbereichs ist kein Server angegeben. Ein Administrator des Arbeitsbereichs kann den Host in den Einstellungen des Arbeitsbereichs unter „Integrationen“ eintragen.",
         "slackTokenMissing": "Dieser Bot hat kein Token. Fügen Sie einen neuen Bot mit seinem Token hinzu oder fügen Sie in diesen Bot ein Token ein, bevor der Button posten kann.",
+        "slackWorkspaceTokenMissing": "Dieser Bot des Arbeitsbereichs hat kein Token. Fügen Sie einen neuen Bot mit seinem Token hinzu, oder bitten Sie einen Administrator des Arbeitsbereichs, in den Einstellungen des Arbeitsbereichs unter „Integrationen“ ein Token für diesen Bot einzufügen.",
         "slackData": "Daten",
         "startWorkflowMissing": "Der Workflow dieser Aktion wurde nicht gefunden. Möglicherweise wurde er gelöscht oder Sie haben keinen Zugriff darauf. Wählen Sie einen anderen Workflow oder fragen Sie jemanden, der diesen sehen kann.",
         "startWorkflowUnpublished": "Dieser Workflow wurde noch nicht veröffentlicht. Veröffentlichen Sie ihn, bevor der Button ihn starten kann.",

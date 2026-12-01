@@ -1,4 +1,5 @@
-from django.db import IntegrityError, connection
+from django.db import IntegrityError, connection, transaction
+from django.db.migrations.loader import MigrationLoader
 from django.utils import timezone
 
 import pytest
@@ -336,3 +337,435 @@ def test_0125_imports_legacy_ai_provider_settings(
         (workspace.id, instance_provider.id),
         (trashed_workspace.id, instance_provider.id),
     }
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0129_backfills_existing_templates_as_listed_official_templates(
+    migrator, teardown_table_metadata
+):
+    old_state = migrator.migrate(
+        [("core", "0127_mcpendpoint_allowed_tools")]
+    )
+    Template = old_state.apps.get_model("core", "Template")
+    Workspace = old_state.apps.get_model("core", "Workspace")
+    template = Template.objects.create(
+        name="Template", slug="template", icon="file", workspace=Workspace.objects.create()
+    )
+    # Left behind when the sync failed to delete a template after its workspace.
+    orphan = Template.objects.create(name="Orphan", slug="orphan", icon="file")
+
+    new_state = migrator.migrate([("core", "0129_template_backfill_official")])
+    NewTemplate = new_state.apps.get_model("core", "Template")
+
+    migrated = NewTemplate.objects.get(id=template.id)
+    assert migrated.type == "official"
+    assert migrated.version == 1
+    assert migrated.review_state == "approved"
+    assert migrated.public_revision_id == template.id
+    assert migrated.install_count == 0
+    assert migrated.created_on is None
+    assert migrated.updated_on is None
+
+    # Without content it can't be listed.
+    migrated_orphan = NewTemplate.objects.get(id=orphan.id)
+    assert migrated_orphan.type == "official"
+    assert migrated_orphan.review_state == "not_submitted"
+    assert migrated_orphan.public_revision_id is None
+
+    # The previous version keeps inserting templates during the deploy, without
+    # knowing the new columns.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO core_template "
+            "(name, slug, icon, export_hash, keywords, open_application) "
+            "VALUES ('Old', 'old', 'file', '', '', NULL) RETURNING id"
+        )
+        old_id = cursor.fetchone()[0]
+
+    inserted = NewTemplate.objects.get(id=old_id)
+    assert inserted.type is None
+    assert inserted.version == 1
+    assert inserted.review_state == "not_submitted"
+    assert inserted.public_revision_id is None
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        NewTemplate.objects.create(name="Duplicate", slug="template", icon="file")
+
+    NewTemplate.objects.update(public_revision=None)
+    NewTemplate.objects.all().delete()
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0128_upgrades_instance_with_duplicate_template_slugs(
+    migrator, teardown_table_metadata
+):
+    # Two syncs running at the same time (the task before it was a singleton, or
+    # `manage.py sync_templates` next to the task) each create a template for the
+    # same file. Such an instance must still be able to upgrade, keeping both rows.
+    old_state = migrator.migrate(
+        [("core", "0127_mcpendpoint_allowed_tools")]
+    )
+    Template = old_state.apps.get_model("core", "Template")
+    Workspace = old_state.apps.get_model("core", "Workspace")
+    first = Template.objects.create(
+        name="CRM", slug="crm", icon="file", workspace=Workspace.objects.create()
+    )
+    second = Template.objects.create(
+        name="CRM", slug="crm", icon="file", workspace=Workspace.objects.create()
+    )
+    # Already uses the slug the duplicate would get with its id appended.
+    taken = Template.objects.create(
+        name="CRM", slug=f"crm-{second.id}", icon="file", workspace=Workspace.objects.create()
+    )
+
+    new_state = migrator.migrate([("core", "0129_template_backfill_official")])
+    NewTemplate = new_state.apps.get_model("core", "Template")
+
+    ids = [first.id, second.id, taken.id]
+    rows = {t.id: t for t in NewTemplate.objects.filter(id__in=ids)}
+    assert set(rows) == set(ids)
+    assert rows[first.id].slug == "crm"
+    assert rows[taken.id].slug == f"crm-{second.id}"
+    assert rows[second.id].slug not in ("", "crm", f"crm-{second.id}")
+    assert rows[second.id].workspace_id == second.workspace_id
+
+    NewTemplate.objects.update(public_revision=None)
+    NewTemplate.objects.all().delete()
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0130_freezes_mcp_endpoints_without_an_allow_list(
+    migrator, teardown_table_metadata
+):
+    old_state = migrator.migrate([("core", "0129_template_backfill_official")])
+    User = old_state.apps.get_model("auth", "User")
+    Workspace = old_state.apps.get_model("core", "Workspace")
+    MCPEndpoint = old_state.apps.get_model("core", "MCPEndpoint")
+    user = User.objects.create(username="mcp-freeze")
+    workspace = Workspace.objects.create(name="ws")
+    legacy = MCPEndpoint.objects.create(
+        name="legacy", key="a" * 32, user=user, workspace=workspace
+    )
+    limited = MCPEndpoint.objects.create(
+        name="limited",
+        key="b" * 32,
+        user=user,
+        workspace=workspace,
+        allowed_tools=["list_tables"],
+    )
+
+    new_state = migrator.migrate([("core", "0130_mcpendpoint_freeze_allowed_tools")])
+    NewMCPEndpoint = new_state.apps.get_model("core", "MCPEndpoint")
+
+    assert NewMCPEndpoint.objects.get(id=legacy.id).allowed_tools == [
+        "list_databases",
+        "list_tables",
+        "get_table_schema",
+        "list_table_rows",
+        "create_rows",
+        "update_rows",
+        "delete_rows",
+    ]
+    assert NewMCPEndpoint.objects.get(id=limited.id).allowed_tools == ["list_tables"]
+
+    NewMCPEndpoint.objects.all().delete()
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0133_adds_template_metadata_and_lets_revisions_share_a_workspace(
+    migrator, teardown_table_metadata
+):
+    def insert_template_like_the_previous_code(workspace_id, slug):
+        # The previous code version doesn't know `metadata`.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO core_template (name, slug, icon, keywords, workspace_id,
+                    export_hash, type, version, review_state, reject_reason,
+                    install_count, created_on, updated_on, description)
+                VALUES ('T', %s, 'file', '', %s, '', 'official', 1, 'draft', '', 0,
+                    now(), now(), '')
+                RETURNING id
+                """,
+                [slug, workspace_id],
+            )
+            return cursor.fetchone()[0]
+
+    old_state = migrator.migrate([("core", "0132_createusertemplatejob")])
+    Workspace = old_state.apps.get_model("core", "Workspace")
+    workspace = Workspace.objects.create(name="ws")
+    existing_id = insert_template_like_the_previous_code(workspace.id, "existing")
+
+    new_state = migrator.migrate([("core", "0133_template_shared_content")])
+    NewTemplate = new_state.apps.get_model("core", "Template")
+
+    # A row written by the previous code during the deploy shares the workspace.
+    written_id = insert_template_like_the_previous_code(workspace.id, "written")
+    assert NewTemplate.objects.get(id=existing_id).metadata == {}
+    assert NewTemplate.objects.get(id=written_id).metadata == {}
+    assert NewTemplate.objects.filter(workspace_id=workspace.id).count() == 2
+
+    NewTemplate.objects.update(public_revision=None)
+    NewTemplate.objects.all().delete()
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0137_renames_create_dashboards_in_stored_allow_lists(
+    migrator, teardown_table_metadata
+):
+    old_state = migrator.migrate([("core", "0136_template_reject_reason_help_text")])
+    User = old_state.apps.get_model("auth", "User")
+    Workspace = old_state.apps.get_model("core", "Workspace")
+    MCPEndpoint = old_state.apps.get_model("core", "MCPEndpoint")
+    user = User.objects.create(username="mcp-rename-dashboards")
+    workspace = Workspace.objects.create(name="ws")
+
+    def endpoint(key, allowed_tools):
+        return MCPEndpoint.objects.create(
+            name=key,
+            key=key * 32,
+            user=user,
+            workspace=workspace,
+            allowed_tools=allowed_tools,
+        )
+
+    granted = endpoint("a", ["list_dashboards", "create_dashboards", "list_tables"])
+    both = endpoint("b", ["create_dashboard", "create_dashboards"])
+    other = endpoint("c", ["list_dashboards"])
+    legacy = endpoint("d", None)
+
+    new_state = migrator.migrate(
+        [("core", "0137_mcpendpoint_rename_create_dashboards")]
+    )
+    NewMCPEndpoint = new_state.apps.get_model("core", "MCPEndpoint")
+
+    def allowed(e):
+        return NewMCPEndpoint.objects.get(id=e.id).allowed_tools
+
+    assert allowed(granted) == ["list_dashboards", "create_dashboard", "list_tables"]
+    assert allowed(both) == ["create_dashboard"]
+    assert allowed(other) == ["list_dashboards"]
+    assert allowed(legacy) is None
+
+    NewMCPEndpoint.objects.all().delete()
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0137_keeps_a_tool_revoked_while_it_runs(migrator, teardown_table_metadata):
+    import threading
+
+    from django.db import connection as test_connection
+
+    old_state = migrator.migrate([("core", "0136_template_reject_reason_help_text")])
+    User = old_state.apps.get_model("auth", "User")
+    Workspace = old_state.apps.get_model("core", "Workspace")
+    MCPEndpoint = old_state.apps.get_model("core", "MCPEndpoint")
+    endpoint = MCPEndpoint.objects.create(
+        name="a",
+        key="a" * 32,
+        user=User.objects.create(username="mcp-revoke-during-rename"),
+        workspace=Workspace.objects.create(name="ws"),
+        allowed_tools=["create_dashboards", "delete_rows"],
+    )
+    revoked = threading.Event()
+    migrated = threading.Event()
+
+    def revoke():
+        # Another connection removes delete_rows and commits only once the
+        # migration has started, like a user revoking a tool during a deploy.
+        connection = test_connection.copy()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("BEGIN")
+                cursor.execute(
+                    "UPDATE core_mcpendpoint SET allowed_tools = %s::jsonb "
+                    "WHERE id = %s",
+                    ['["create_dashboards"]', endpoint.id],
+                )
+                revoked.set()
+                migrated.wait(timeout=2)
+                cursor.execute("COMMIT")
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=revoke)
+    thread.start()
+    revoked.wait(timeout=10)
+    # The migration waits for the revocation's lock, so release it shortly.
+    threading.Timer(0.5, migrated.set).start()
+    new_state = migrator.migrate(
+        [("core", "0137_mcpendpoint_rename_create_dashboards")]
+    )
+    thread.join(timeout=10)
+
+    NewMCPEndpoint = new_state.apps.get_model("core", "MCPEndpoint")
+    assert NewMCPEndpoint.objects.get(id=endpoint.id).allowed_tools == [
+        "create_dashboard"
+    ]
+
+    NewMCPEndpoint.objects.all().delete()
+def _core_migration_targets(name):
+    # Other apps go to their latest state that doesn't need a later core migration.
+    graph = MigrationLoader(connection).graph
+    core_plan = set(graph.forwards_plan(("core", name)))
+
+    def needs_later_core(node):
+        return any(
+            dependency[0] == "core" and dependency not in core_plan
+            for dependency in graph.forwards_plan(node)
+        )
+
+    targets = []
+    for node in graph.leaf_nodes():
+        while node is not None and node[0] != "core" and needs_later_core(node):
+            parents = [
+                parent.key
+                for parent in graph.node_map[node].parents
+                if parent.key[0] == node[0]
+            ]
+            node = parents[0] if parents else None
+        if node is not None and node[0] != "core":
+            targets.append(node)
+    return targets + [("core", name)]
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0139_identity_upgrade_and_guarded_rollback(migrator, teardown_table_metadata):
+    previous = _core_migration_targets("0138_workspaceinvitationlink_password")
+    current = _core_migration_targets("0139_user_identities")
+    old_state = migrator.migrate(previous)
+    OldWorkspace = old_state.apps.get_model("core", "Workspace")
+    OldAgent = old_state.apps.get_model("core", "Agent")
+    workspace = OldWorkspace.objects.create(name="Old process")
+    OldUser = old_state.apps.get_model("auth", "User")
+    OldProfile = old_state.apps.get_model("core", "UserProfile")
+    human = OldUser.objects.create(username="human@example.com")
+    OldProfile.objects.create(user_id=human.id, timezone="UTC")
+
+    new_state = migrator.migrate(current)
+    Profile = new_state.apps.get_model("core", "UserProfile")
+    assert Profile._base_manager.get(user_id=human.id).user_type == "human"
+    with pytest.raises(LookupError):
+        new_state.apps.get_model("core", "Agent")
+    # Old processes still query this table, including workspace deletion's cascade.
+    assert OldAgent.objects.filter(workspace_id=workspace.id).count() == 0
+    workspace.delete()
+
+    User = new_state.apps.get_model("auth", "User")
+    identity = User.objects.create(username="identity@example.invalid", is_active=True)
+    Profile._base_manager.create(
+        user_id=identity.id, user_type="identity", trashed=True, timezone="UTC"
+    )
+    with pytest.raises(RuntimeError, match="while identities exist"):
+        migrator.migrate(previous)
+    assert Profile._base_manager.get(user_id=identity.id).user_type == "identity"
+    assert User.objects.get(id=identity.id).is_active
+    assert "core_agent" in connection.introspection.table_names()
+
+    Profile._base_manager.filter(user_id=identity.id).delete()
+    User.objects.filter(id=identity.id).delete()
+    reversed_state = migrator.migrate(previous)
+    OldProfile = reversed_state.apps.get_model("core", "UserProfile")
+    assert "user_type" not in {field.name for field in OldProfile._meta.fields}
+    assert "core_agent" in connection.introspection.table_names()
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0139_discards_legacy_agents_without_converting_references(
+    migrator, teardown_table_metadata
+):
+    previous = _core_migration_targets("0138_workspaceinvitationlink_password")
+    old_state = migrator.migrate(previous)
+    Workspace = old_state.apps.get_model("core", "Workspace")
+    Agent = old_state.apps.get_model("core", "Agent")
+    TrashEntry = old_state.apps.get_model("core", "TrashEntry")
+    Action = old_state.apps.get_model("core", "Action")
+    workspace = Workspace.objects.create(name="Legacy data")
+    agent = Agent.objects.create(workspace=workspace, name="Legacy")
+    trash = TrashEntry.objects.create(
+        workspace=workspace,
+        trash_item_type="agent",
+        trash_item_id=agent.id,
+        name="Legacy",
+    )
+    action = Action.objects.create(
+        type="batch_assign_role",
+        scope="workspace",
+        params={
+            "assignments": [
+                {"subject_type_name": "core.Agent", "subject_id": agent.id}
+            ]
+        },
+    )
+    users_before = old_state.apps.get_model("auth", "User").objects.count()
+
+    new_state = migrator.migrate(_core_migration_targets("0139_user_identities"))
+
+    assert Agent.objects.count() == 0
+    assert new_state.apps.get_model("auth", "User").objects.count() == users_before
+    # Disposable legacy references are not reinterpreted as User IDs.
+    action.refresh_from_db()
+    assert action.params["assignments"][0]["subject_type_name"] == "core.Agent"
+    # A trash entry of the removed type would block the permanent deletion job.
+    assert not TrashEntry.objects.filter(id=trash.id).exists()
+    action.delete()
+    workspace.delete()
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0142_sets_max_snapshots_of_applications_with_snapshots(
+    migrator, teardown_table_metadata
+):
+    old_state = migrator.migrate(_core_migration_targets("0141_ai_provider_excluded_workspaces"))
+    ContentType = old_state.apps.get_model("contenttypes", "ContentType")
+    Workspace = old_state.apps.get_model("core", "Workspace")
+    Application = old_state.apps.get_model("core", "Application")
+    Snapshot = old_state.apps.get_model("core", "Snapshot")
+    content_type = ContentType.objects.get_for_model(Application)
+
+    workspace = Workspace.objects.create(name="Workspace")
+
+    def create_application(name, **kwargs):
+        return Application.objects.create(
+            name=name, order=1, content_type=content_type, **kwargs
+        )
+
+    with_snapshots = create_application("With snapshots", workspace=workspace)
+    without_snapshots = create_application("Without snapshots", workspace=workspace)
+    for mark_for_deletion in [False, False, True]:
+        Snapshot.objects.create(
+            name="Snapshot",
+            snapshot_from_application=with_snapshots,
+            snapshot_to_application=create_application("Copy"),
+            mark_for_deletion=mark_for_deletion,
+        )
+    # Not copied yet, so it doesn't count.
+    Snapshot.objects.create(name="Snapshot", snapshot_from_application=with_snapshots)
+
+    new_state = migrator.migrate(
+        _core_migration_targets("0142_max_snapshots_and_protection")
+    )
+    NewApplication = new_state.apps.get_model("core", "Application")
+    NewSnapshot = new_state.apps.get_model("core", "Snapshot")
+    NewWorkspace = new_state.apps.get_model("core", "Workspace")
+
+    assert NewApplication.objects.get(id=with_snapshots.id).max_snapshots == 2
+    assert NewApplication.objects.get(id=without_snapshots.id).max_snapshots is None
+    assert NewWorkspace.objects.get(id=workspace.id).default_max_snapshots == 0
+    assert set(NewSnapshot.objects.values_list("protected", flat=True)) == {True}
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0145_keeps_user_templates_allowed_on_existing_servers(
+    migrator, teardown_table_metadata
+):
+    old_state = migrator.migrate(
+        _core_migration_targets("0144_identity_definition")
+    )
+    existing = old_state.apps.get_model("core", "Settings").objects.create()
+
+    new_state = migrator.migrate(
+        _core_migration_targets("0145_settings_allow_user_templates")
+    )
+    Settings = new_state.apps.get_model("core", "Settings")
+    assert Settings.objects.get(id=existing.id).allow_user_templates is True

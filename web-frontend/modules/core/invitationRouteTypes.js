@@ -1,5 +1,4 @@
 import { Registerable } from '@baserow/modules/core/registry'
-import { FF_RBAC_IMPROVEMENTS } from '@baserow/modules/core/plugins/featureFlags'
 import EmailInvitationRoute from '@baserow/modules/core/components/invitation/EmailInvitationRoute'
 import LinkInvitationRoute from '@baserow/modules/core/components/invitation/LinkInvitationRoute'
 
@@ -26,17 +25,22 @@ export class InvitationRouteType extends Registerable {
 
   /**
    * The component rendered in the modal content when the route is active. It
-   * receives the `workspace` prop and must emit `submitted` with the created
-   * invitation once it has been sent, so the modal can close.
+   * receives the `workspace`, `target` and `targetType` props. Emit `navigate`
+   * with another registered invitation target to replace the modal content and
+   * offer Back navigation, or `close` when leaving the dialog entirely.
+   * Returning remounts the route to refresh its data.
    */
   getComponent() {
     throw new Error('The component of an invitation route type must be set.')
   }
 
   /**
-   * Whether the route is offered for the given workspace.
+   * Whether the route is offered for the given workspace and invitation target.
+   *
+   * @param {Object} workspace The workspace the modal was opened in.
+   * @param {Object} target The target the modal was opened with, `{ type, ... }`.
    */
-  isEnabled(workspace) {
+  isEnabled(workspace, target) {
     return true
   }
 
@@ -58,9 +62,18 @@ export class InvitationRouteType extends Registerable {
   }
 }
 
+/**
+ * Invites someone into the workspace by email. Objects inside the workspace get
+ * their own route that combines existing members and new email addresses, so this
+ * one is only offered for the workspace itself.
+ */
 export class EmailInvitationRouteType extends InvitationRouteType {
   static getType() {
     return 'email'
+  }
+
+  isEnabled(workspace, target) {
+    return target.type === 'workspace'
   }
 
   getIconClass() {
@@ -80,6 +93,11 @@ export class EmailInvitationRouteType extends InvitationRouteType {
   }
 }
 
+/**
+ * Invites people with permanent links that anyone can use to join. Only offered
+ * for targets that support links, while the instance lets people sign up through
+ * them.
+ */
 export class LinkInvitationRouteType extends InvitationRouteType {
   static getType() {
     return 'link'
@@ -97,8 +115,19 @@ export class LinkInvitationRouteType extends InvitationRouteType {
     return LinkInvitationRoute
   }
 
-  isEnabled(workspace) {
-    return this.app.$featureFlagIsEnabled(FF_RBAC_IMPROVEMENTS)
+  isEnabled(workspace, target) {
+    // New people can only sign up from a link when the instance allows signups,
+    // or at least signups through invitations.
+    const settings = this.app.$store.getters['settings/get']
+    const signupsAllowed =
+      settings.allow_new_signups ||
+      settings.allow_signups_via_workspace_invitations
+    return (
+      signupsAllowed &&
+      this.app.$registry
+        .get('invitationTarget', target.type)
+        .supportsInvitationLinks(workspace, target)
+    )
   }
 
   getOrder() {

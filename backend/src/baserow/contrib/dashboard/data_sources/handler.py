@@ -13,8 +13,10 @@ from baserow.contrib.dashboard.data_sources.exceptions import (
 )
 from baserow.contrib.dashboard.data_sources.models import DashboardDataSource
 from baserow.contrib.dashboard.models import Dashboard
-from baserow.core.integrations.models import Integration
+from baserow.core.deferred_callbacks import deferred_callback_context
+from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.registries import integration_type_registry
+from baserow.core.registries import ImportExportConfig
 from baserow.core.services.handler import ServiceHandler
 from baserow.core.services.models import Service
 from baserow.core.services.registries import ServiceType, service_type_registry
@@ -187,11 +189,8 @@ class DashboardDataSourceHandler:
 
         order = DashboardDataSource.get_last_order(dashboard)
 
-        # Currently all Dashboard data sources will be of
-        # local baserow integration type
-        integration = Integration.objects.filter(application=dashboard).first()
         service = self.service_handler.create_service(
-            service_type=service_type, integration=integration, **kwargs
+            service_type=service_type, **kwargs
         )
         data_source = DashboardDataSource.objects.create(
             dashboard=dashboard, order=order, name=name, service=service
@@ -203,6 +202,7 @@ class DashboardDataSourceHandler:
         data_source: DashboardDataSourceForUpdate,
         service_type: ServiceType,
         name: str | None = None,
+        link_filter_widget_id: int | None = None,
         **kwargs,
     ) -> UpdatedDashboardDataSource:
         """
@@ -212,6 +212,8 @@ class DashboardDataSourceHandler:
         :param service_type: The new service type. If the service type
             shouldn't change, pass in the current service type.
         :param name: A new name for the data source.
+        :param link_filter_widget_id: A filter that links the widget for its new
+            table, even when it does not filter widgets added later.
         :param kwargs: The values that should be set on the service.
         :return: The updated data source.
         """
@@ -219,6 +221,7 @@ class DashboardDataSourceHandler:
         original_service_type = service_type_registry.get_by_model(
             data_source.service.specific
         )
+        original_table_id = getattr(data_source.service.specific, "table_id", None)
         original_service = data_source.service
         updated_service = None
         if service_type != original_service_type:
@@ -260,11 +263,28 @@ class DashboardDataSourceHandler:
         if original_service.id != data_source.service.id:
             self.service_handler.delete_service(service_type, original_service)
 
-        return UpdatedDashboardDataSource(
+        from baserow.contrib.dashboard.widgets.handler import WidgetHandler
+        from baserow.contrib.dashboard.widgets.models import Widget
+        from baserow.contrib.dashboard.widgets.types import UpdatedWidget
+
+        updated = UpdatedDashboardDataSource(
             data_source,
             updated_service.original_service_values if updated_service else {},
             updated_service.new_service_values if updated_service else {},
         )
+        for widget in WidgetHandler().get_widgets_for_update(
+            data_source.dashboard, base_queryset=Widget.objects_and_trash.all()
+        ):
+            widget = widget.specific
+            widget.get_type().after_update(
+                UpdatedWidget(
+                    widget,
+                    {"data_source": {"table_id": original_table_id}},
+                    {"data_source": updated},
+                ),
+                link_filter_widget_id=link_filter_widget_id,
+            )
+        return updated
 
     def delete_data_source(self, data_source: DashboardDataSource):
         """
@@ -305,16 +325,23 @@ class DashboardDataSourceHandler:
                 "The service type is missing."
             )
 
+        if dispatch_context.dashboard is None:
+            dispatch_context.dashboard = data_source.dashboard
+        for provider in dispatch_context.data_provider_registry.get_all():
+            provider.validate_data(dispatch_context)
         specific_service = ServiceHandler().get_service(data_source.service.id)
         service_dispatch = self.service_handler.dispatch_service(
             specific_service, dispatch_context
         )
 
+        if specific_service.get_type().is_filtered(specific_service, dispatch_context):
+            return {**service_dispatch.data, "_is_filtered": True}
         return service_dispatch.data
 
     def export_data_source(
         self,
         data_source: DashboardDataSource,
+        import_export_config: ImportExportConfig | None = None,
         files_zip: ExportZipFile | None = None,
         storage: Storage | None = None,
         cache: dict[str, any] | None = None,
@@ -333,7 +360,11 @@ class DashboardDataSourceHandler:
 
         if data_source.service:
             serialized_service = ServiceHandler().export_service(
-                data_source.service, files_zip=files_zip, storage=storage, cache=cache
+                data_source.service,
+                import_export_config=import_export_config,
+                files_zip=files_zip,
+                storage=storage,
+                cache=cache,
             )
 
         return DashboardDataSourceDict(
@@ -343,6 +374,7 @@ class DashboardDataSourceHandler:
             service=serialized_service,
         )
 
+    @deferred_callback_context()
     def import_data_source(
         self,
         dashboard: Dashboard,
@@ -351,6 +383,7 @@ class DashboardDataSourceHandler:
         files_zip: ExportZipFile | None = None,
         storage: Storage | None = None,
         cache: dict[str, any] | None = None,
+        import_export_config: ImportExportConfig | None = None,
     ) -> DashboardDataSource:
         """
         Creates an instance using the serialized version previously exported with
@@ -362,22 +395,19 @@ class DashboardDataSourceHandler:
             when we have foreign keys that need to be migrated.
         :param files_zip: Contains files to import if any.
         :param storage: Storage to get the files from.
+        :param import_export_config: What kind of import this is. It decides
+            whether the service keeps an integration the import didn't copy.
         :return: the new data source instance.
         """
-
-        if "dashboard_data_sources" not in id_mapping:
-            id_mapping["dashboard_data_sources"] = {}
 
         service = None
         serialized_service = serialized_data_source.get("service", None)
         if serialized_service:
-            integration = None
-            integration_id = serialized_service.pop("integration_id", None)
-            if integration_id:
-                integration_id = id_mapping["integrations"].get(
-                    integration_id, integration_id
-                )
-                integration = Integration.objects.get(id=integration_id)
+            integration = IntegrationHandler().get_integration_for_import(
+                serialized_service.pop("integration_id", None),
+                id_mapping,
+                application_id=dashboard.id,
+            )
 
             service = ServiceHandler().import_service(
                 integration,
@@ -386,7 +416,7 @@ class DashboardDataSourceHandler:
                 files_zip=files_zip,
                 storage=storage,
                 cache=cache,
-                import_formula=lambda formula, id_mapping, **kwargs: formula,
+                import_export_config=import_export_config,
             )
 
         data_source = DashboardDataSource.objects.create(
@@ -399,5 +429,30 @@ class DashboardDataSourceHandler:
         id_mapping["dashboard_data_sources"][serialized_data_source["id"]] = (
             data_source.id
         )
+
+        if service is not None:
+
+            def finalize_service():
+                """Remap formulas and service references once all import IDs exist."""
+                from baserow.contrib.dashboard.formula_importer import import_formula
+
+                service_type = service.get_type()
+                updated_models = service_type.import_formulas(
+                    service,
+                    id_mapping,
+                    import_formula,
+                    import_export_config=import_export_config,
+                )
+                updated_models.update(
+                    service_type.after_import(
+                        service,
+                        id_mapping,
+                        import_export_config=import_export_config,
+                    )
+                )
+                for updated in updated_models:
+                    updated.save()
+
+            deferred_callback_context.register(finalize_service)
 
         return data_source

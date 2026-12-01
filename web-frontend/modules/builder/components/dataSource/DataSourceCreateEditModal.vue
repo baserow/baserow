@@ -28,6 +28,7 @@
         }"
         @values-changed="onValuesChanged"
         @submitted="onFormSubmit($event)"
+        @saved="emitDataSourceUpdated"
       />
 
       <div class="actions">
@@ -87,8 +88,9 @@ export default {
   },
   computed: {
     submitIsDisabled() {
+      // The form can report a change while it mounts, before its ref is set.
       return (
-        this.loading || !this.changed || this.$refs.dataSourceForm.v$.$anyError
+        this.loading || !this.changed || this.$refs.dataSourceForm?.v$.$anyError
       )
     },
     dataSources() {
@@ -120,7 +122,9 @@ export default {
       return this.allDataSources.find(({ id }) => id === this.dataSourceId)
     },
     integrations() {
-      return this.$store.getters['integration/getIntegrations'](this.builder)
+      return this.$store.getters['integration/getUsableIntegrations'](
+        this.builder
+      )
     },
     // We don't use the provided page here because it depends on the data source being
     // edited. Sometimes it's the shared page.
@@ -148,10 +152,21 @@ export default {
   },
   methods: {
     ...mapActions({
-      actionFetchIntegrations: 'integration/fetch',
       actionCreateDataSource: 'dataSource/create',
       actionUpdateDataSource: 'dataSource/update',
     }),
+    /**
+     * The elements using the data source fetch its data again. Also called when
+     * the data source form saves before a test.
+     */
+    emitDataSourceUpdated() {
+      this.$store.dispatch('element/emitElementEvent', {
+        event: ELEMENT_EVENTS.DATA_SOURCE_AFTER_UPDATE,
+        elements: this.elements,
+        dataSourceId: this.dataSource.id,
+        builder: this.builder,
+      })
+    },
     onShow() {
       this.currentDefaultValues = { ...this.dataSource }
     },
@@ -196,13 +211,7 @@ export default {
             values: differences,
           })
           this.$emit('updated', updatedDataSource)
-          // Send data source update element event
-          this.$store.dispatch('element/emitElementEvent', {
-            event: ELEMENT_EVENTS.DATA_SOURCE_AFTER_UPDATE,
-            elements: this.elements,
-            dataSourceId: this.dataSource.id,
-            builder: this.builder,
-          })
+          this.emitDataSourceUpdated()
           saved = true
         }
         this.changed = false

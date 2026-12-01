@@ -3,6 +3,7 @@ from typing import Optional
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 
 from baserow.core.admin.users.exceptions import (
@@ -11,7 +12,8 @@ from baserow.core.admin.users.exceptions import (
     UserDoesNotExistException,
 )
 from baserow.core.exceptions import IsNotAdminError
-from baserow.core.signals import before_user_deleted
+from baserow.core.models import WorkspaceUser
+from baserow.core.signals import before_user_deleted, user_permanently_deleted
 from baserow.core.two_factor_auth.handler import TwoFactorAuthHandler
 from baserow.core.user.exceptions import (
     PasswordDoesNotMatchValidation,
@@ -79,7 +81,8 @@ class UserAdminHandler:
             UserDoesNotExistException.
         :param is_staff: Optional value used to set if the user is an admin or not.
         :param is_active: Optional value to disable or enable login for the user.
-        :param password: Optional new password to securely set for the user.
+        :param password: Optional new password to securely set for the user. Setting
+            it signs the user out of their existing sessions.
         :param name: Optional new name to set on the user.
         :param username: Optional new username/email to set for the user.
         :raises PasswordDoesNotMatchValidation: When the provided password value is not
@@ -111,7 +114,7 @@ class UserAdminHandler:
             user.first_name = name
         if username is not None:
             email = normalize_email_address(username)
-            user_query = User.objects.filter(
+            user_query = User.objects_and_identities.filter(
                 Q(email=email) | Q(username=email), ~Q(id=user.id)
             )
             if email != user.email and user_query.exists():
@@ -123,6 +126,20 @@ class UserAdminHandler:
             user.username = email
 
         user.save()
+
+        if password is not None:
+            # An admin changing their own password keeps the tab they did it from
+            # connected, like a regular password change does.
+            changed_own_password = user.id == requesting_user.id
+            UserHandler().password_changed(
+                user,
+                ignore_web_socket_id=(
+                    getattr(requesting_user, "web_socket_id", None)
+                    if changed_own_password
+                    else None
+                ),
+            )
+
         return user
 
     @staticmethod
@@ -158,14 +175,29 @@ class UserAdminHandler:
         if requesting_user.id == user_id:
             raise CannotDeleteYourselfException()
 
-        try:
-            user = User.objects.get(id=user_id)
+        with transaction.atomic():
+            try:
+                # Locked before the delete gathers its cascade, so that a concurrent
+                # insert referencing the user is either deleted with it or fails.
+                user = User.objects.select_for_update().get(id=user_id)
+            except User.DoesNotExist:
+                raise UserDoesNotExistException()
+
+            workspace_ids = list(
+                WorkspaceUser.objects.filter(user=user).values_list(
+                    "workspace_id", flat=True
+                )
+            )
 
             before_user_deleted.send(self, user=user)
 
             user.delete()
-        except User.DoesNotExist:
-            raise UserDoesNotExistException()
+
+            # Sent in the transaction, so that what still refers to the user, like
+            # the integrations acting as them, is cleared together with the user.
+            user_permanently_deleted.send(
+                self, user_id=user_id, workspace_ids=workspace_ids
+            )
 
     def disable_user_two_factor_auth(self, requesting_user: User, user_id: int):
         """

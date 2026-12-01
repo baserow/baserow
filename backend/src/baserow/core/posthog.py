@@ -4,12 +4,14 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.db import transaction
 from django.dispatch import receiver
 
 from loguru import logger
 
 from baserow.core.action.signals import ActionCommandType, action_done
 from baserow.core.models import Workspace
+from baserow.core.registries import subject_type_registry
 from baserow.core.utils import exception_capturer
 
 _posthog = None
@@ -59,6 +61,21 @@ def capture_event(distinct_id: str, event: str, properties: dict):
             e=str(e),
         )
         exception_capturer(e)
+
+
+def capture_event_without_person(
+    distinct_id: str, event: str, properties: dict
+) -> None:
+    """
+    Capture an event no person did, like a trigger's run, without creating a person
+    profile for its distinct ID.
+
+    :param distinct_id: What the event is about, like `agent_1`.
+    :param event: The event type name.
+    :param properties: The properties of the event.
+    """
+
+    capture_event(distinct_id, event, {**properties, "$process_person_profile": False})
 
 
 def capture_user_event(
@@ -112,6 +129,15 @@ def capture_event_action_done(
     session,
     **kwargs,
 ):
+    if not settings.POSTHOG_ENABLED:
+        return
+
+    subject_type = (
+        subject_type_registry.get_specific_type(user) if user is not None else None
+    )
+    if subject_type is not None and not subject_type.is_interactive_user:
+        return
+
     # Only capture do commands for now because the undo might make it more difficult
     # to do analytics on the data.
     if (
@@ -119,6 +145,9 @@ def capture_event_action_done(
         and action_type.capture_analytics_event
     ):
         properties = action_type.get_analytics_properties(deepcopy(action_params))
-        capture_user_event(
-            user, action_type.type, properties, workspace=workspace, session=session
+        transaction.on_commit(
+            lambda: capture_user_event(
+                user, action_type.type, properties, workspace=workspace, session=session
+            ),
+            robust=True,
         )

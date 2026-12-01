@@ -46,10 +46,28 @@ export class BaserowPlugin extends Registerable {
   }
 
   /**
+   * Return additional items for the Settings or Help menu in the workspace sidebar.
+   */
+  getSidebarWorkspaceMenuComponents(workspace, menu) {
+    return []
+  }
+
+  /**
    * Every registered plugin can display additional items in the sidebar menu that
    * is shown on pages without a workspace context, like the all workspaces page.
    */
   getSidebarAllWorkspacesComponents() {
+    return []
+  }
+
+  /**
+   * Every registered plugin can display components after the "Add filter" links of
+   * a Local Baserow service's filter form. The form's host provides
+   * `serviceFilterTarget` (a computed `{ kind, id }`) identifying the data source or
+   * node, and `serviceFilters` to check for unsaved filter changes. The filter form
+   * provides `serviceFilterForm` to freeze the filters.
+   */
+  getServiceFilterFooterComponents() {
     return []
   }
 
@@ -85,8 +103,9 @@ export class BaserowPlugin extends Registerable {
   }
 
   /*
-   * Every registered plugin can display a component in the `DashboardWorkspace`
-   * component directly after the workspace name.
+   * Every registered plugin can display a plan badge on the workspace homepage,
+   * directly after the "Overview" title. The component receives the `workspace` and
+   * the `componentArguments` fetched by `fetchAsyncDashboardData`.
    */
   getDashboardWorkspacePlanBadge() {
     return null
@@ -167,6 +186,14 @@ export class BaserowPlugin extends Registerable {
   }
 
   /**
+   * Every registered plugin can display multiple additional options in the share
+   * dashboard context, below the public link of the dashboard.
+   */
+  getAdditionalDashboardShareLinkOptions() {
+    return []
+  }
+
+  /**
    * Every registered plugin can display multiple components to the head of the table
    * header. This will be positioned directly next to the name of the view.
    */
@@ -180,6 +207,18 @@ export class BaserowPlugin extends Registerable {
    * views.
    */
   getAdditionalPublicViewMenuItems(view) {
+    return []
+  }
+
+  /**
+   * Every registered plugin can display multiple additional items in the context
+   * menu of a workspace, and in the Settings menu of the workspace in the sidebar.
+   * Like the components of `getSidebarWorkspaceMenuComponents`, they render their
+   * own `<li class="context__menu-item">`, receive the workspace as `workspace`
+   * prop, and emit `hide` to close the menu.
+   * @returns {*[]}
+   */
+  getAdditionalWorkspaceContextComponents(workspace) {
     return []
   }
 
@@ -231,6 +270,16 @@ export class BaserowPlugin extends Registerable {
   }
 
   /**
+   * Components showing the AI usage (e.g. cost) of an agent reply or a job that
+   * generated AI field values. They receive the item's `plugin_data` as
+   * `pluginData` prop.
+   * @returns {*[]}
+   */
+  getAIUsageComponents() {
+    return []
+  }
+
+  /**
    * Every registered plugin can display multiple additional components next to
    * node names in the automation workflow node creation/replacement context.
    * @returns {*[]}
@@ -277,10 +326,28 @@ export class BaserowPlugin extends Registerable {
 
   /**
    * If set, `getExtraSnapshotModalComponents` will allow plugins to decide what kind of
-   * copy is shown in the snapshots modal's Alert box.
+   * copy is shown under the snapshots modal's "Take a snapshot now" title. Every
+   * component receives the `application` prop.
    */
-  getExtraSnapshotModalComponents(workspace) {
+  getExtraSnapshotModalComponents(workspace, application) {
     return null
+  }
+
+  /**
+   * Components shown in the snapshots modal, above the form to create a snapshot.
+   * Every component receives the `application` prop.
+   */
+  getSnapshotModalComponents(workspace, application) {
+    return []
+  }
+
+  /**
+   * Components shown at the bottom of the Snapshots page of the workspace settings.
+   * Every component receives the `workspace` prop and the `snapshotSettings` prop,
+   * which is `null` when the snapshot settings couldn't be loaded.
+   */
+  getWorkspaceSnapshotSettingsComponents(workspace) {
+    return []
   }
 
   /**
@@ -297,6 +364,16 @@ export class BaserowPlugin extends Registerable {
    */
   getExtraImportWorkspaceModalComponents(workspace) {
     return null
+  }
+
+  /**
+   * Whether the user can create, in the workspace, an identity that has access to
+   * only some of its applications, and make an application act as it. A template
+   * install or an import then creates the identities that come with it.
+   * @returns {boolean}
+   */
+  canCreateScopedIdentities(workspace) {
+    return false
   }
 
   /**
@@ -345,5 +422,14 @@ export class BaserowPlugin extends Registerable {
   /* Allow plugins to add scripts in the head section of a builder application */
   getBuilderApplicationHeaderAddition({ builder, mode }) {
     return {}
+  }
+
+  /**
+   * Whether the plugin adds code written by the application's editors to every
+   * page of a builder application, such as custom JavaScript. Preview tells the
+   * editor when that code is restricted there.
+   */
+  hasBuilderAuthorCode({ builder }) {
+    return false
   }
 }

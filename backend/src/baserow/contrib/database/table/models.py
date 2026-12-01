@@ -43,7 +43,9 @@ from baserow.contrib.database.search.handler import (
 )
 from baserow.contrib.database.table.cache import (
     get_cached_model_field_attrs,
+    refreshed_table_version_local_key,
     set_cached_model_field_attrs,
+    table_model_local_key,
 )
 from baserow.contrib.database.table.constants import (
     CREATED_BY_COLUMN_NAME,
@@ -1017,7 +1019,7 @@ class Table(
 
         if are_kwargs_default(self._get_model, **kwargs):
             return local_cache.get(
-                f"database_table_model_{self.id}", lambda: self._get_model(**kwargs)
+                table_model_local_key(self.id), lambda: self._get_model(**kwargs)
             )
         return self._get_model(**kwargs)
 
@@ -1159,7 +1161,7 @@ class Table(
                 return self.version
 
             version = local_cache.get(
-                f"database_table_model_{self.id}_refreshed", _refresh_version
+                refreshed_table_version_local_key(self.id), _refresh_version
             )
             field_attrs = get_cached_model_field_attrs(self, version)
         else:

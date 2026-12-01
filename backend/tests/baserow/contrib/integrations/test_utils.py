@@ -31,13 +31,17 @@ from advocate.connection import UnacceptableAddressException
 from baserow.contrib.integrations.utils import (
     DEADLINE_WATCHDOG_THREAD_NAME,
     MAX_REDIRECTS,
+    _check_redirect_stays_on_host,
     _pending_deadlines,
     _read_body,
     _RequestDeadline,
     _watchdog,
     send_http_request,
 )
-from baserow.core.services.exceptions import ResponseTooLargeDispatchException
+from baserow.core.services.exceptions import (
+    RedirectNotAllowedDispatchException,
+    ResponseTooLargeDispatchException,
+)
 
 
 class _QuietServer(ThreadingHTTPServer):
@@ -410,6 +414,81 @@ def test_a_redirect_is_followed_the_way_requests_follows_it(settings):
     assert seen == [("POST", "/start"), ("GET", "/done")]
 
 
+def test_a_redirect_to_another_host_is_refused_when_redirects_stay_on_host(
+    settings,
+):
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
+    with local_server({"/collect": answer()}) as (other, other_seen):
+        # `localhost` is another host than `127.0.0.1`, as far as a URL goes.
+        elsewhere = other.replace("127.0.0.1", "localhost") + "/collect"
+        routes = {"/start": redirect(elsewhere, status=307), "/here": answer()}
+        with local_server(routes) as (base, seen):
+            with pytest.raises(RedirectNotAllowedDispatchException):
+                send_http_request(
+                    "POST",
+                    base + "/start",
+                    deadline=time.monotonic() + 5,
+                    redirects_stay_on_host=True,
+                    headers={"X-Api-Key": "secret"},
+                    json={"a": "b"},
+                )
+            assert other_seen == []
+
+            routes["/start"] = redirect("/here", status=307)
+            response = send_http_request(
+                "POST",
+                base + "/start",
+                deadline=time.monotonic() + 5,
+                redirects_stay_on_host=True,
+            )
+            assert response.status_code == 200
+
+            # Without it, every redirect is followed as before.
+            routes["/start"] = redirect(elsewhere, status=307)
+            send_http_request("POST", base + "/start", deadline=time.monotonic() + 5)
+    assert other_seen == [("POST", "/collect")]
+
+
+def test_a_redirect_to_another_port_of_the_host_is_refused(settings):
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
+    with local_server({"/collect": answer()}) as (other, other_seen):
+        routes = {"/start": redirect(other + "/collect", status=307)}
+        with local_server(routes) as (base, _):
+            with pytest.raises(RedirectNotAllowedDispatchException):
+                send_http_request(
+                    "POST",
+                    base + "/start",
+                    deadline=time.monotonic() + 5,
+                    redirects_stay_on_host=True,
+                )
+    assert other_seen == []
+
+
+@pytest.mark.parametrize(
+    "url,location,allowed",
+    [
+        ("http://api.example.com/a", "https://api.example.com/a", True),
+        ("https://api.example.com/a", "https://api.example.com:443/b", True),
+        ("https://api.example.com/a", "https://api.example.com:8443/a", False),
+        ("http://api.example.com:8080/a", "https://api.example.com/a", False),
+        ("https://api.example.com/a", "http://api.example.com/a", False),
+    ],
+)
+def test_a_redirect_stays_on_host_when_only_its_path_or_its_https_changes(
+    url, location, allowed
+):
+    response = requests.Response()
+    response.url = url
+    response.headers["location"] = location
+    response.raw = Mock()
+
+    if allowed:
+        _check_redirect_stays_on_host(response)
+    else:
+        with pytest.raises(RedirectNotAllowedDispatchException):
+            _check_redirect_stays_on_host(response)
+
+
 def test_a_redirect_with_no_location_to_follow_keeps_its_body(settings):
     settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
     route = answer(b'{"moved": true}', headers={"Location": ""}, status=302)
@@ -503,6 +582,26 @@ def test_every_hop_is_checked_against_the_address_rules(settings):
 
     assert seen == [("GET", "/start")]
     assert other_seen == []
+
+
+@pytest.mark.parametrize("refuse_private_addresses", [False, True])
+def test_a_model_picked_address_is_checked_even_where_private_ones_are_allowed(
+    settings, refuse_private_addresses
+):
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
+    with local_server({"/": answer()}) as (base, seen):
+        if refuse_private_addresses:
+            with pytest.raises(UnacceptableAddressException):
+                send_http_request(
+                    "GET",
+                    base + "/",
+                    deadline=time.monotonic() + 5,
+                    refuse_private_addresses=True,
+                )
+        else:
+            send_http_request("GET", base + "/", deadline=time.monotonic() + 5)
+
+    assert seen == ([] if refuse_private_addresses else [("GET", "/")])
 
 
 def test_a_response_whose_headers_trickle_is_given_up_on_at_the_deadline(settings):
@@ -835,3 +934,36 @@ def test_the_watchdog_is_cancelled_when_the_request_raises(settings):
             send_http_request("GET", base + "/0", deadline=deadline)
 
     assert deadline not in _pending_deadlines()
+
+
+@pytest.mark.parametrize("send_netrc_credentials", [True, False])
+def test_netrc_credentials_can_be_left_out_redirects_included(
+    settings, tmp_path, monkeypatch, send_netrc_credentials
+):
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
+    netrc = tmp_path / "netrc"
+    netrc.write_text("machine 127.0.0.1 login worker password secret\n")
+    netrc.chmod(0o600)
+    monkeypatch.setenv("NETRC", str(netrc))
+    authorization = []
+
+    def record(then):
+        def handle(handler):
+            authorization.append(handler.headers.get("Authorization"))
+            then(handler)
+
+        return handle
+
+    routes = {"/start": record(redirect("/done")), "/done": record(answer())}
+    with local_server(routes) as (base, _):
+        send_http_request(
+            "GET",
+            base + "/start",
+            deadline=time.monotonic() + 5,
+            send_netrc_credentials=send_netrc_credentials,
+        )
+
+    if send_netrc_credentials:
+        assert all(header.startswith("Basic ") for header in authorization)
+    else:
+        assert authorization == [None, None]

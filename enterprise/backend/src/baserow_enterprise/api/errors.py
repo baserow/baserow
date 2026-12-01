@@ -12,6 +12,12 @@ ERROR_TEAM_DOES_NOT_EXIST = (
     "The requested team does not exist.",
 )
 
+ERROR_TEAM_INVITATION_DOES_NOT_EXIST = (
+    "ERROR_TEAM_INVITATION_DOES_NOT_EXIST",
+    HTTP_404_NOT_FOUND,
+    "The requested team invitation does not exist.",
+)
+
 ERROR_SUBJECT_DOES_NOT_EXIST = (
     "ERROR_SUBJECT_DOES_NOT_EXIST",
     HTTP_404_NOT_FOUND,
@@ -78,8 +84,44 @@ ERROR_CANT_ASSIGN_ROLE_EXCEPTION_TO_ADMIN = (
     "You can't assign a role exception to a scope with ADMIN role.",
 )
 
+ERROR_CANT_ASSIGN_ROLE_TO_SELF = (
+    "ERROR_CANT_ASSIGN_ROLE_TO_SELF",
+    HTTP_400_BAD_REQUEST,
+    "You can't assign a role to yourself. Ask another admin.",
+)
+
 ERROR_LAST_ADMIN_OF_GROUP = (
     "ERROR_LAST_ADMIN_OF_GROUP",
     HTTP_400_BAD_REQUEST,
     "You can't remove the last admin of a workspace.",
+)
+
+ERROR_SCOPED_INVITATION_DOES_NOT_EXIST = (
+    "ERROR_SCOPED_INVITATION_DOES_NOT_EXIST",
+    HTTP_404_NOT_FOUND,
+    "The requested scoped invitation does not exist.",
+)
+
+ERROR_AUTOMATIC_SNAPSHOT_SCHEDULE_DOES_NOT_EXIST = (
+    "ERROR_AUTOMATIC_SNAPSHOT_SCHEDULE_DOES_NOT_EXIST",
+    HTTP_404_NOT_FOUND,
+    "The requested automatic snapshot schedule does not exist.",
+)
+
+ERROR_AUTOMATIC_SNAPSHOT_SCHEDULE_ALREADY_EXISTS = (
+    "ERROR_AUTOMATIC_SNAPSHOT_SCHEDULE_ALREADY_EXISTS",
+    HTTP_400_BAD_REQUEST,
+    "An automatic snapshot schedule already exists.",
+)
+
+ERROR_AUTOMATIC_SNAPSHOT_SCHEDULE_INTERVAL_TOO_SHORT = (
+    "ERROR_AUTOMATIC_SNAPSHOT_SCHEDULE_INTERVAL_TOO_SHORT",
+    HTTP_400_BAD_REQUEST,
+    "{e}",
+)
+
+ERROR_AUTOMATIC_SNAPSHOT_SCHEDULE_INVALID = (
+    "ERROR_AUTOMATIC_SNAPSHOT_SCHEDULE_INVALID",
+    HTTP_400_BAD_REQUEST,
+    "{e}",
 )

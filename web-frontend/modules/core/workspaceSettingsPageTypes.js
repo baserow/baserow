@@ -1,11 +1,29 @@
 import { Registerable } from '@baserow/modules/core/registry'
-import { FF_AGENTS } from '@baserow/modules/core/plugins/featureFlags'
+
+/**
+ * Returns the route to open instead of one that isn't among the pages the user
+ * may see, which would render nothing. Null when the route is one of them.
+ */
+export function getFallbackSettingsRoute(pages, routeName) {
+  if (pages.some((page) => page.to?.name === routeName)) {
+    return null
+  }
+  return pages.find((page) => page.navigable)?.to ?? null
+}
 
 export class WorkspaceSettingsPageType extends Registerable {
   /**
    * The name of the page in the tabs navigation at the top of the page.
    */
   getName() {
+    return null
+  }
+
+  get developmentStage() {
+    return null
+  }
+
+  getBadge() {
     return null
   }
 
@@ -51,6 +69,10 @@ export class WorkspaceSettingsPageType extends Registerable {
 }
 
 export class MembersWorkspaceSettingsPageType extends WorkspaceSettingsPageType {
+  getOrder() {
+    return 10
+  }
+
   static getType() {
     return 'members'
   }
@@ -58,6 +80,19 @@ export class MembersWorkspaceSettingsPageType extends WorkspaceSettingsPageType 
   getName() {
     const { $i18n: i18n } = this.app
     return i18n.t('membersSettings.membersTabTitle')
+  }
+
+  /**
+   * Same check as the sidebar's Members entry. Members who may only list the
+   * workspace integrations reach these settings too, and the member list would
+   * be refused for them.
+   */
+  hasPermission(workspace) {
+    return this.app.$hasPermission(
+      'workspace.list_workspace_users',
+      workspace,
+      workspace.id
+    )
   }
 
   getRoute(workspace) {
@@ -70,23 +105,30 @@ export class MembersWorkspaceSettingsPageType extends WorkspaceSettingsPageType 
   }
 }
 
-export class InvitesWorkspaceSettingsPageType extends WorkspaceSettingsPageType {
+export class IdentitiesWorkspaceSettingsPageType extends WorkspaceSettingsPageType {
+  getOrder() {
+    return 40
+  }
+
   static getType() {
-    return 'invites'
+    return 'identities'
+  }
+
+  getBadge() {
+    return this.app.$i18n.t('identities.new')
   }
 
   getName() {
-    const { $i18n: i18n } = this.app
-    return i18n.t('membersSettings.invitesTabTitle')
+    return this.app.$i18n.t('identities.tabTitle')
   }
 
-  /**
-   * Responsible for returning whether the user has access to the
-   * invitations table by checking their `workspace.list_invitations` permission.
-   */
+  get developmentStage() {
+    return 'beta'
+  }
+
   hasPermission(workspace) {
     return this.app.$hasPermission(
-      'workspace.list_invitations',
+      'workspace.list_identities',
       workspace,
       workspace.id
     )
@@ -94,33 +136,7 @@ export class InvitesWorkspaceSettingsPageType extends WorkspaceSettingsPageType 
 
   getRoute(workspace) {
     return {
-      name: 'settings-invites',
-      params: {
-        workspaceId: workspace.id,
-      },
-    }
-  }
-}
-
-export class AgentsWorkspaceSettingsPageType extends WorkspaceSettingsPageType {
-  static getType() {
-    return 'agents'
-  }
-
-  getName() {
-    return this.app.$i18n.t('agents.tabTitle')
-  }
-
-  hasPermission(workspace) {
-    return (
-      this.app.$featureFlagIsEnabled(FF_AGENTS) &&
-      this.app.$hasPermission('workspace.list_agents', workspace, workspace.id)
-    )
-  }
-
-  getRoute(workspace) {
-    return {
-      name: 'settings-agents',
+      name: 'settings-identities',
       params: { workspaceId: workspace.id },
     }
   }

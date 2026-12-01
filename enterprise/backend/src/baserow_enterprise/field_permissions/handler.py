@@ -5,28 +5,18 @@ from typing import TypedDict
 from django.contrib.auth.models import AbstractUser
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
-from django.db.models import (
-    Case,
-    CharField,
-    Count,
-    F,
-    IntegerField,
-    Q,
-    QuerySet,
-    Value,
-    When,
-)
+from django.db.models import QuerySet
 
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.fields.operations import WriteFieldValuesOperationType
-from baserow.core.agents.subjects import AgentSubjectType
 from baserow.core.cache import local_cache
 from baserow.core.handler import CoreHandler
-from baserow.core.models import Agent, Workspace, WorkspaceUser
+from baserow.core.models import Workspace
 from baserow.core.registries import (
     permission_manager_type_registry,
     subject_type_registry,
 )
+from baserow.core.subject_options import SubjectOptionsHandler
 from baserow.core.subjects import UserSubjectType
 from baserow_enterprise.exceptions import SubjectNotExist, SubjectUnsupported
 from baserow_enterprise.field_permissions.models import (
@@ -75,7 +65,6 @@ class FieldPermissionsHandler:
     allowed_subject_types = {
         UserSubjectType.type,
         TeamSubjectType.type,
-        AgentSubjectType.type,
     }
 
     @classmethod
@@ -85,68 +74,29 @@ class FieldPermissionsHandler:
         search: str = "",
         exclude_user_ids: list[int] | None = None,
         exclude_team_ids: list[int] | None = None,
-        exclude_agent_ids: list[int] | None = None,
     ) -> QuerySet:
-        """Return selectable workspace users, agents, and teams for field permissions.
+        """Return selectable workspace users, identities, and teams for field permissions.
 
         The returned dictionaries share the response shape expected by the field
         permission subject-options API and are ordered consistently across all
         subject types.
 
-        :param workspace: The workspace whose users, agents, and teams can be selected.
+        :param workspace: The workspace whose users, identities, and teams can be selected.
         :param search: An optional case-insensitive name, username, or email search.
         :param exclude_user_ids: User IDs to omit from the result.
         :param exclude_team_ids: Team IDs to omit from the result.
-        :param exclude_agent_ids: Agent IDs to omit from the result.
-        :return: A queryset of user, agent, and team option dictionaries.
+        :return: A queryset of user, identity, and team option dictionaries.
         """
 
-        search = (search or "").strip()
-        users = WorkspaceUser.objects.filter(
+        return SubjectOptionsHandler.get_options(
             workspace=workspace,
-            user__is_active=True,
-            user__profile__to_be_deleted=False,
-        ).exclude(user_id__in=exclude_user_ids or [])
-        teams = Team.objects.filter(workspace=workspace).exclude(
-            id__in=exclude_team_ids or []
-        )
-        agents = Agent.objects.filter(workspace=workspace).exclude(
-            id__in=exclude_agent_ids or []
-        )
-        if search:
-            users = users.filter(
-                Q(user__first_name__icontains=search)
-                | Q(user__username__icontains=search)
-                | Q(user__email__icontains=search)
-            )
-            teams = teams.filter(name__icontains=search)
-            agents = agents.filter(name__icontains=search)
-
-        user_options = users.annotate(
-            subject_id=F("user_id"),
-            subject_type=Value(UserSubjectType.type, output_field=CharField()),
-            name=Case(
-                When(user__first_name="", then=F("user__email")),
-                default=F("user__first_name"),
-                output_field=CharField(),
-            ),
-            email=F("user__email"),
-            subject_count=Value(None, output_field=IntegerField()),
-        ).values("subject_id", "subject_type", "name", "email", "subject_count")
-        team_options = teams.annotate(
-            subject_id=F("id"),
-            subject_type=Value(TeamSubjectType.type, output_field=CharField()),
-            email=Value(None, output_field=CharField()),
-            subject_count=Count("subjects"),
-        ).values("subject_id", "subject_type", "name", "email", "subject_count")
-        agent_options = agents.annotate(
-            subject_id=F("id"),
-            subject_type=Value(AgentSubjectType.type, output_field=CharField()),
-            email=Value(None, output_field=CharField()),
-            subject_count=Value(None, output_field=IntegerField()),
-        ).values("subject_id", "subject_type", "name", "email", "subject_count")
-        return user_options.union(team_options, agent_options, all=True).order_by(
-            "name", "subject_type", "subject_id"
+            search=search,
+            subject_types=cls.allowed_subject_types,
+            exclude_ids={
+                UserSubjectType.type: exclude_user_ids or [],
+                TeamSubjectType.type: exclude_team_ids or [],
+            },
+            order_by=("subject_name", "subject_type", "subject_id"),
         )
 
     @classmethod
@@ -174,11 +124,11 @@ class FieldPermissionsHandler:
         scoped to the base :class:`Field` content type.
 
         :param field: The field whose selected subjects should be returned.
-        :return: Ordered user, agent, and team role assignments for the field.
+        :return: Ordered user, identity, and team role assignments for the field.
         """
 
         field_content_type = ContentType.objects.get_for_model(Field)
-        return list(
+        assignments = list(
             RoleAssignment.objects.filter(
                 workspace=field.table.database.workspace,
                 scope_id=field.id,
@@ -186,9 +136,11 @@ class FieldPermissionsHandler:
                 role__uid=FIELD_PERMISSION_EDITOR_ROLE_UID,
             )
             .select_related("role", "subject_type")
-            .prefetch_related("subject")
             .order_by("subject_type_id", "subject_id")
         )
+        # Teams need their `subject_count` annotation to be serialized.
+        RoleAssignmentHandler().prefetch_role_assignment_subjects(assignments)
+        return assignments
 
     @classmethod
     def _filter_active_field_permission_subjects(
@@ -206,8 +158,8 @@ class FieldPermissionsHandler:
         active_assignment_ids = set()
         workspace = field.table.database.workspace
         for assignments_for_type in assignments_by_type.values():
-            subject_type = subject_type_registry.get_for_class(
-                assignments_for_type[0].subject_type.model_class()
+            subject_type = subject_type_registry.get_by_content_type(
+                assignments_for_type[0].subject_type
             )
             subjects = [assignment.subject for assignment in assignments_for_type]
             active_assignment_ids.update(
@@ -247,8 +199,8 @@ class FieldPermissionsHandler:
         return [
             {
                 "subject_id": assignment.subject_id,
-                "subject_type": subject_type_registry.get_for_class(
-                    assignment.subject_type.model_class()
+                "subject_type": subject_type_registry.get_by_content_type(
+                    assignment.subject_type
                 ).type,
             }
             for assignment in cls._get_field_permission_subjects(field)
@@ -259,14 +211,14 @@ class FieldPermissionsHandler:
         cls,
         workspace: Workspace,
         subject_identifiers: list[FieldPermissionSubjectIdentifier],
-    ) -> list[AbstractUser | Team | Agent]:
+    ) -> list[AbstractUser | Team]:
         """Resolve supported subject identifiers within a workspace.
 
         Missing subjects and subjects outside the workspace intentionally produce
         the same exception so callers cannot use this operation to enumerate them.
 
         :param workspace: The workspace every resolved subject must belong to.
-        :param subject_identifiers: User, agent, and team identifiers to resolve.
+        :param subject_identifiers: User, identity, and team identifiers to resolve.
         :return: Unique subjects in deterministic type-and-ID order.
         :raises SubjectUnsupported: If an identifier uses an unsupported type.
         :raises SubjectNotExist: If a subject is missing or outside the workspace.
@@ -282,7 +234,7 @@ class FieldPermissionsHandler:
         subjects_by_identifier = {}
         for subject_type_name, subject_ids in identifiers_by_type.items():
             subject_type = subject_type_registry.get(subject_type_name)
-            subjects = list(subject_type.model_class.objects.filter(id__in=subject_ids))
+            subjects = list(subject_type.get_queryset().filter(id__in=subject_ids))
             if len(subjects) != len(subject_ids) or not all(
                 subject_type.are_in_workspace(subjects, workspace)
             ):
@@ -308,7 +260,7 @@ class FieldPermissionsHandler:
         reading assignments that will all be removed.
 
         :param field: The field whose marker assignments should be synchronized.
-        :param subject_identifiers: The complete desired user, agent, and team selection.
+        :param subject_identifiers: The complete desired user, identity, and team selection.
         :return: The synchronized marker assignments in deterministic order.
         """
 
@@ -411,7 +363,7 @@ class FieldPermissionsHandler:
         :param field: The field for which the permissions are being updated.
         :param role: The role to set for the field permissions.
         :param allow_in_forms: Whether the field can be updated in forms.
-        :param subjects: The users, agents, and teams allowed to edit when the role is CUSTOM.
+        :param subjects: The users, identities, and teams allowed to edit when the role is CUSTOM.
             If omitted while updating an existing CUSTOM permission, the current list
             is preserved.
         :return: A FieldPermissionUpdated object containing the updated permissions and

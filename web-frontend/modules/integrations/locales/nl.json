@@ -8,7 +8,7 @@
         "noTableChosenForFiltering": "Kies een tabel om te beginnen met het gebruik van gegevensbronfilters.",
         "advancedConfig": "Advanced",
         "defaultResultCount": "Standaard aantal resultaten",
-        "defaultResultCountHelp": "Het standaard aantal rijen dat deze databron zal ophalen op je pagina. Door de waarde op 0 in te stellen en deze op een verzamelelement te gebruiken, worden de prestaties bij het laden van de pagina verbeterd doordat de records alleen worden opgehaald als het element wordt gepagineerd.",
+        "defaultResultCountHelp": "Hoeveel rijen er standaard worden opgehaald.",
         "defaultResultCountPlaceholder": "Standaardwaarde..."
     },
     "localBaserowGetRowForm": {
@@ -56,6 +56,10 @@
         "slackBot": "Slack"
     },
     "serviceType": {
+        "localBaserowRowsCreatedInTable": "Rijen zijn aangemaakt in {tableName}",
+        "localBaserowRowsUpdatedInTable": "Rijen zijn bijgewerkt in {tableName}",
+        "localBaserowRowsDeletedInTable": "Rijen zijn verwijderd in {tableName}",
+        "eventTable": "Tabel",
         "localBaserowGetRow": "Eén rij ophalen",
         "localBaserowListRows": "Rijen ophalen",
         "localBaserowAggregateRows": "Veld samenvatten",
@@ -75,9 +79,13 @@
         "localBaserowRowsDeleted": "Rijen zijn verwijderd",
         "localBaserowRowsDeletedDescription": "Wordt geactiveerd wanneer rijen worden verwijderd in een Baserow-tabel.",
         "coreHTTPRequestDescription": "Stuurt een HTTP-verzoek naar een opgegeven eindpunt.",
+        "coreHTTPDataSource": "HTTP-verzoek",
+        "coreHTTPDataSourceDescription": "Leest het JSON-antwoord van een GET-verzoek naar een eindpunt.",
         "errorUrlMissing": "Ontbrekende Url-eigenschap",
+        "errorHTTPDataSourceNotTested": "Test het verzoek om de velden te zien",
         "errorNoTableSelected": "Geen tabel geselecteerd",
         "errorMisconfiguredIntegration": "De integratie ontbreekt of is naar de prullenbak verplaatst",
+        "errorViewUnusable": "De geselecteerde weergave kan niet worden gebruikt, kies een andere",
         "errorFilterInError": "Ten minste één filter is verkeerd geconfigureerd",
         "errorSortingInError": "Ten minste één sortering is verkeerd geconfigureerd",
         "errorNoFieldSelected": "Geen velden geselecteerd",
@@ -95,17 +103,25 @@
         "coreRouterEdgeConditionRequired": "Een vertakkingsvoorwaarde is vereist.",
         "coreRouterDescription": "Leidt de workflow naar de volgende vertakking op basis van een voorwaarde.",
         "coreGoto": "Ga naar",
-        "coreGotoDescription": "Springt naar een ander punt in de workflow wanneer een voorwaarde waar is.",
+        "coreGotoDescription": "Springt terug naar een eerdere node zolang een voorwaarde waar is, om stappen te herhalen of opnieuw te proberen.",
         "coreGotoDestinationRequired": "Een bestemming is verplicht.",
+        "coreWait": "Wachten",
+        "coreWaitDescription": "Pauzeert de workflow een aantal seconden voordat de volgende node wordt uitgevoerd.",
+        "coreWaitSecondsRequired": "Het aantal seconden om te wachten is vereist.",
         "corePeriodic": "Periodieke trigger",
-        "corePeriodicDescription": "Triggert de workflow op periodieke basis met gespecificeerde intervallen",
+        "corePeriodicDescription": "Wordt periodiek uitgevoerd op opgegeven intervallen.",
         "corePeriodicErrorIntervalMissing": "Een interval is vereist.",
+        "corePeriodicNameMinute": "Elke minuut | Elke {count} minuten",
+        "corePeriodicNameHour": "Elk uur op minuut {minute}",
+        "corePeriodicNameDay": "Elke dag om {time}",
+        "corePeriodicNameWeek": "Elke {day} om {time}",
+        "corePeriodicNameMonth": "Op dag {day} van elke maand om {time}",
         "coreHTTPTrigger": "Een HTTP-verzoek ontvangen",
         "coreHTTPTriggerDescription": "Wordt geactiveerd wanneer een HTTP-verzoek wordt ontvangen.",
         "inboundEmailTrigger": "E-mailtrigger",
         "inboundEmailTriggerDescription": "Wordt geactiveerd wanneer er een e-mail wordt ontvangen op het gegenereerde e-mailadres.",
         "coreIteration": "Iterator",
-        "coreIterationDescription": "Itereren op items.",
+        "coreIterationDescription": "Doorloopt elk item van een lijst en voert de child-nodes één keer per item uit.",
         "errorIterationSourceMissing": "Ontbrekende broneigenschap",
         "aiAgent": "AI prompt",
         "aiAgentDescription": "AI prompt uitvoeren met behulp van geconfigureerde generatieve AI-modellen.",
@@ -134,6 +150,7 @@
         "coreStartWorkflowDescription": "Start een automatiseringsworkflow.",
         "coreResponse": "Antwoord",
         "coreResponseDescription": "Geeft het workflowantwoord alleen terug als de trigger wachten op antwoorden ondersteunt en wachten is ingeschakeld.",
+        "errorResponseBodyMissing": "De JSON-antwoordtekst mag niet leeg zijn.",
         "errorNoRowsSelected": "Geen rijen geselecteerd",
         "errorNoRowIdSelected": "Geen rij-ID geselecteerd",
         "errorCSVFileMissing": "CSV-bestand-eigenschap ontbreekt",
@@ -145,6 +162,13 @@
         "localBaserow": "Baserow tabel authenticatie"
     },
     "localBaserowForm": {
+        "subject": "Authenticeren als",
+        "currentUser": "Mijn gebruikersaccount",
+        "currentUserDescription": "Waarschuwing: als je je eigen account gebruikt, krijgt iedereen met bewerkrechten voor de applicatie volledige toegang tot de gegevens waartoe jij toegang hebt.",
+        "identityRole": "Werkruimterol: {role}",
+        "noIdentities": "Je hebt nog geen identiteiten",
+        "addIdentity": "Identiteit toevoegen",
+        "subjectMessage": "Acties gebruiken de machtigingen van de geselecteerde gebruiker of identiteit. Acties van een identiteit worden als zodanig aangeduid in de audit log.",
         "user": "Gebruiker",
         "userMessage": "Door deze verbinding te maken, geef je de applicatie toestemming om jouw account te gebruiken om wijzigingen aan te brengen in je lokale Baserow werkruimte."
     },
@@ -164,7 +188,17 @@
     "localBaserowIntegrationType": {
         "localBaserowWarning": "Door jouw account te autoriseren krijgt iedereen die bewerkingsrechten heeft voor de applicatie volledige toegang tot de gegevens waar jij toegang tot hebt. Het is mogelijk om een tweede gebruiker aan te maken, de juiste rechten te geven en die te gebruiken.",
         "localBaserowSummary": "Lokaal Baserow - {name}, {username}",
-        "localBaserowNoUser": "Lokale Baserow - Niet geconfigureerd"
+        "localBaserowNoUser": "Niet geconfigureerd",
+        "localBaserowWorkspaceHint": "Wordt uitgevoerd als {name} in alle applicaties in deze werkruimte",
+        "localBaserowWorkspaceSubjectHint": "Wordt uitgevoerd als {name} ({type}) in alle applicaties in deze werkruimte",
+        "localBaserowPromotionHint": "De integratie wordt uitgevoerd als jij in alle applicaties in deze werkruimte.",
+        "localBaserowPromotionReauthorizeHint": "De integratie wordt uitgevoerd als jij in plaats van als {name} in alle applicaties in deze werkruimte. Als je dit ongedaan maakt, wordt de integratie niet opnieuw als {name} uitgevoerd.",
+        "localBaserowPromotionSubjectHint": "De integratie blijft uitgevoerd worden als {name} ({type}) in alle applicaties in deze werkruimte.",
+        "localBaserowPromotionUnauthorizedHint": "Nog niemand heeft de integratie geautoriseerd, dus deze wordt uitgevoerd als jij in alle applicaties in deze werkruimte.",
+        "localBaserowPromotionAccessHint": "Builders van elke applicatie in deze werkruimte kunnen dan als jij rijen lezen en wijzigen, in de tabellen die ze kunnen openen.",
+        "localBaserowPromotionSubjectAccessHint": "Builders van elke applicatie in deze werkruimte kunnen dan als {name} rijen lezen en wijzigen, in de tabellen die ze kunnen openen.",
+        "errorTrashedIdentity": "De geautoriseerde identiteit is naar de prullenbak verplaatst",
+        "errorNoUser": "Geen gebruiker of identiteit heeft deze integratie geautoriseerd."
     },
     "integrationsCommon": {
         "singleRow": "enkele rij",
@@ -201,25 +235,67 @@
         "timeout": "Time-out",
         "name": "Naam"
     },
+    "coreHTTPDataSourceServiceForm": {
+        "test": "Testen",
+        "response": "Antwoord",
+        "settings": "Instellingen",
+        "oneRecord": "Eén record",
+        "oneRecordDescription": "Voor koppen, tekst en andere enkelvoudige elementen.",
+        "listOfRecords": "Een lijst met records",
+        "listOfRecordsDescription": "Voor tabellen, herhalingen en andere collectie-elementen.",
+        "aList": "Een lijst",
+        "queryParamsHelp": "Queryparameters worden aan de URL toegevoegd als ?naam=waarde.",
+        "headersHelp": "Headerwaarden worden weggelaten wanneer de applicatie wordt geëxporteerd.",
+        "timeoutHelper": "Maximaal {max} seconden.",
+        "listPath": "Pad naar de lijst",
+        "listPathPlaceholder": "data.items",
+        "listPathHelper": "Waar de lijst in het antwoord staat, met punten tussen de sleutels. Laat leeg wanneer het antwoord zelf de lijst is.",
+        "responseHelp": "Kies de records in het antwoord van de laatste test: het hele antwoord is één record, een lijst daarin is een lijst met records.",
+        "testToChoose": "Test het verzoek om de records in het antwoord te kiezen, of stel ze hier in zonder te testen.",
+        "listNotInResponse": "De lijst met records staat niet meer in het antwoord van de laatste test. Kies hieronder waar de records erin staan."
+    },
+    "httpResponsePicker": {
+        "response": "Antwoord",
+        "oneRecord": "Eén record",
+        "aList": "Een lijst",
+        "expand": "Uitklappen",
+        "collapse": "Inklappen"
+    },
     "serviceRefinementForms": {
         "filterTabTitle": "Filter | 1 Filter | {count} Filters",
         "groupTabTitle": "Groeperen op | 1 Groep | {count} Groepen",
         "sortTabTitle": "Sorteren | 1 Sortering | {count} Sorteringen",
-        "searchTabTitle": "Zoeken | 1 Zoekopdracht | {aantal} Zoekopdrachten",
+        "searchTabTitle": "Zoeken | 1 Zoekopdracht | {count} Zoekopdrachten",
         "searchFieldPlaceHolder": "Voer een zoekterm in...",
         "noTableChosenForFiltering": "Kies een tabel om te beginnen met het gebruik van gegevensbronfilters.",
         "noTableChosenForGrouping": "Kies een tabel om groepen voor gegevensbronnen te gebruiken.",
         "noTableChosenForSorting": "Kies een tabel om te beginnen met het sorteren van gegevensbronnen.",
-        "refinements": "Verfijningen"
+        "refinements": "Rijen verfijnen",
+        "filterPopoverTitle": "Rijen filteren",
+        "filterPopoverDescription": "Alleen rijen die voldoen, worden gebruikt.",
+        "noFiltersTitle": "Nog geen filters",
+        "noFiltersDescription": "Elke rij in de tabel wordt gebruikt.",
+        "groupPopoverTitle": "Rijen groeperen",
+        "sortPopoverTitle": "Rijen sorteren",
+        "sortPopoverDescription": "Kies de volgorde waarin rijen worden teruggegeven.",
+        "noSortsTitle": "Nog geen sortering",
+        "noSortsDescription": "Rijen worden teruggegeven in de standaardvolgorde van de tabel.",
+        "searchPopoverTitle": "Rijen zoeken",
+        "searchPopoverDescription": "Alleen rijen die deze tekst in een van de velden bevatten, worden gebruikt."
     },
     "smtpIntegrationType": {
-        "smtpSummary": "SMTP - {host}:{port}"
+        "smtpSummary": "{host}:{port}",
+        "errorNoHost": "Er is geen SMTP-host ingesteld."
     },
     "smtpForm": {
         "host": "SMTP Host",
         "hostPlaceholder": "smtp.gmail.com",
         "port": "SMTP-poort",
         "portPlaceholder": "587",
+        "security": "Beveiliging",
+        "securityStartTls": "STARTTLS (meestal poort 587)",
+        "securitySsl": "SSL/TLS (meestal poort 465)",
+        "securityNone": "Geen",
         "useTls": "TLS gebruiken",
         "username": "Gebruikersnaam",
         "usernamePlaceholder": "your-email{'@'}example.com",
@@ -267,7 +343,7 @@
     },
     "periodicForm": {
         "intervalLabel": "Interval",
-        "intervalHelper": "Kies hoe vaak je deze workflow wilt uitvoeren",
+        "intervalHelper": "Kies hoe vaak deze trigger wordt uitgevoerd",
         "everyMinute": "Elke {minute} minuten",
         "everyHour": "Elk uur",
         "everyDay": "Elke dag",
@@ -282,11 +358,11 @@
         "hourPlaceholder": "0-23",
         "minutePlaceholder": "0-59",
         "dayOfMonthPlaceholder": "1-31",
-        "minuteHelper": "Deze workflow wordt om het opgegeven aantal minuten uitgevoerd",
-        "hourHelper": "Deze workflow wordt elk uur uitgevoerd op de opgegeven minuut",
-        "dayHelper": "Deze workflow wordt elke dag uitgevoerd op het opgegeven tijdstip",
-        "weekHelper": "Deze workflow wordt elke week uitgevoerd op de opgegeven dag en tijd",
-        "monthHelper": "Deze workflow wordt elke maand uitgevoerd op de opgegeven dag en tijd",
+        "minuteHelper": "Wordt om het opgegeven aantal minuten uitgevoerd",
+        "hourHelper": "Wordt elk uur uitgevoerd op de opgegeven minuut",
+        "dayHelper": "Wordt elke dag uitgevoerd op het opgegeven tijdstip",
+        "weekHelper": "Wordt elke week uitgevoerd op de opgegeven dag en tijd",
+        "monthHelper": "Wordt elke maand uitgevoerd op de opgegeven dag en tijd",
         "deactivatedTitle": "Periodieke trigger gedeactiveerd",
         "deactivatedText": "Deze periodieke trigger is automatisch gedeactiveerd vanwege opeenvolgende fouten.",
         "everyMinuteDefault": "Elke opgegeven minuut",
@@ -307,7 +383,8 @@
         "workspaceSettingsDescription": "Deze integratie erft standaard de AI-providerinstellingen van je werkruimte. Een overschreven provider staat op zichzelf: voeg de eigen inloggegevens of host toe, omdat verbindingsvelden nooit worden gecombineerd met overgenomen inloggegevens.",
         "overrideWorkspaceSettings": "Werkruimte-instellingen voor deze provider overschrijven",
         "inherited": "Geërfd",
-        "overridden": "Overschreven"
+        "overridden": "Overschreven",
+        "apiKeyKeepPlaceholder": "Laat leeg om de opgeslagen API-sleutel te behouden"
     },
     "aiAgentServiceForm": {
         "integrationLabel": "Integratie",
@@ -334,14 +411,26 @@
         "sourcePlaceholder": "Kies een bron..."
     },
     "slackBotIntegrationType": {
-        "slackBotSummary": "Slack Bot",
-        "slackBotNoToken": "Slack Bot - Niet geconfigureerd",
+        "slackBotSummary": "Bottoken ingesteld",
+        "slackBotNoToken": "Niet geconfigureerd",
+        "errorNoToken": "Er is geen bottoken ingesteld.",
         "slackBotWarning": "Iedereen die in deze applicatie kan bouwen, kan berichten via deze bot versturen en het token ervan vervangen. Gebruik een bot waarvan je de toegang gerust deelt."
     },
     "slackBotForm": {
         "tokenLabel": "Bot gebruiker token",
         "tokenPlaceholder": "xoxb-1234-...",
         "tokenMustStartWith": "Token moet beginnen met \"xoxb-\".",
+        "heading": "Slack verbinden",
+        "intro": "Heb je al een Slack-app die berichten kan schrijven? Ga dan door naar stap 3.",
+        "createApp": "Slack-app maken",
+        "stepCreateTitle": "Maak de Slack-app",
+        "stepCreateDescription": "Kies je workspace, controleer de gegevens en klik op 'Create'. De machtigingen worden voor je ingesteld.",
+        "stepCreateAdmin": "Kun je geen apps maken in je workspace? Vraag een Slack-beheerder om deze stap uit te voeren.",
+        "stepInstallTitle": "Installeer de app in je workspace",
+        "stepInstallDescription": "Open 'Install App' in de zijbalk van de app.",
+        "stepTokenTitle": "Plak het Bot User OAuth Token",
+        "stepTokenDescription": "Slack toont het op de pagina 'Install App' zodra de app is geïnstalleerd.",
+        "privateChannels": "Wil je in een privékanaal posten? Nodig de bot daar eerst uit: {command}",
         "supportHeading": "Hulp nodig?",
         "supportDescription": "Als je hulp nodig hebt bij het koppelen met je Slack-app, raadpleeg dan de onderstaande stappen.",
         "supportSetupHeading": "1. De app instellen",
@@ -353,7 +442,7 @@
         "supportPairingHeading": "2. Koppelen met je Slack-app",
         "supportPairingStep1": "Als je app nieuw is: ga naar 'Settings' > 'Install App'. Klik op de groene knop om de app op je werkruimte te installeren.",
         "supportPairingStep2": "Kopieer uw 'Bot Gebruiker OAuth Token' en sla deze op in het veld 'Bot Gebruiker Token' in dit formulier.",
-        "supportPairingStep3": "Tot slot, als je app nieuw is: nodig in Slack je app uit voor het door jou gekozen kanaal met &lt;pre&gt;/invite {'@'}yourAppName yourChannel&lt;/pre&gt;",
+        "supportPairingStep3": "Tot slot, als je app nieuw is: nodig in Slack je app uit voor het door jou gekozen kanaal met {command}",
         "tokenKeepPlaceholder": "Laat leeg om het opgeslagen token te behouden",
         "tokenConfigured": "Er is een token opgeslagen. Laat leeg om het te behouden.",
         "supportSetupStep1Link": "apps pagina"
@@ -420,6 +509,11 @@
         "destinationDescription": "De node waarnaar wordt gesprongen wanneer de voorwaarde waar is.",
         "destinationPlaceholder": "Kies een bestemmingsnode..."
     },
+    "coreWaitServiceForm": {
+        "secondsLabel": "Seconden",
+        "secondsDescription": "De workflow pauzeert dit aantal hele seconden voordat de volgende node wordt uitgevoerd. Maximaal {max} seconden.",
+        "secondsPlaceholder": "Aantal seconden, bijv. 60"
+    },
     "localBaserowDeleteRowServiceForm": {
         "rowIdLabel": "Rij-ID('s)",
         "rowIdPlaceholder": "Kies een rij-ID of een array van rij-ID's",
@@ -434,5 +528,47 @@
         "rowsLabel": "Rijen",
         "rowsPlaceholder": "Kies een lijst met rij-objecten met ID's",
         "rowsHelper": "De expressie moet een array van rij-objecten teruggeven, of een JSON-string die daarnaar kan worden geparseerd. Elk object moet een id-eigenschap bevatten. Gebruik veldnamen of veld-ID's als objectsleutels. Er kunnen maximaal {limit} rijen tegelijk worden bijgewerkt."
+    },
+    "oauthAccountIntegrationType": {
+        "summary": "{provider} - {email}",
+        "notConnectedSummary": "{provider} - Niet verbonden",
+        "errorNotConnected": "Het {provider}-account moet opnieuw worden verbonden."
+    },
+    "oauthAccountForm": {
+        "intro": "Log in met het {provider}-account dat Baserow moet gebruiken. Je wordt gevraagd om toe te staan wat elke actie nodig heeft wanneer je deze voor het eerst gebruikt.",
+        "signIn": "Inloggen met {provider}",
+        "reconnect": "Opnieuw verbinden",
+        "disconnect": "Verbinding verbreken",
+        "connected": "Verbonden",
+        "disconnected": "Niet verbonden",
+        "connectedBy": "Verbonden door {name} op {date}",
+        "actsAsNote": "Acties die deze integratie gebruiken, handelen als het account waarmee je inlogt, ongeacht wie ze activeert.",
+        "reconnectNote": "Als je opnieuw verbindt met een ander account, handelen acties vanaf nu als dat account.",
+        "reconnectSameAccountNote": "Verbind opnieuw met hetzelfde account. Maak een andere integratie om een ander account te gebruiken.",
+        "publishedNote": "Gepubliceerde applicaties en workflows blijven dit account gebruiken totdat ze opnieuw worden gepubliceerd, ook nadat je de verbinding hebt verbroken.",
+        "reconnectNeeded": "{provider} accepteert de aanmelding van dit account niet meer, of de verbinding is verbroken. Verbind het opnieuw om het weer te gebruiken.",
+        "notConfiguredTitle": "{provider} is niet ingesteld",
+        "notConfigured": "Een beheerder van deze Baserow-installatie moet een app registreren bij {provider} voordat {provider}-accounts kunnen worden verbonden.",
+        "redirectUri": "Te registreren redirect-URI:",
+        "signInFailedTitle": "Het account is niet verbonden",
+        "copyLink": "Link kopiëren",
+        "linkCopied": "Link gekopieerd"
+    },
+    "oauthAccountCallback": {
+        "connecting": "Je {provider}-account wordt verbonden...",
+        "connected": "Je {provider}-account is verbonden. Je kunt dit venster sluiten.",
+        "adminApproved": "Baserow is goedgekeurd voor je organisatie. Sluit dit venster en log opnieuw in."
+    },
+    "oauthAccountErrors": {
+        "notConfigured": "Deze Baserow-installatie is niet ingesteld om {provider}-accounts te verbinden.",
+        "stateInvalid": "Deze aanmelding is verlopen of ergens anders gestart. Probeer het opnieuw.",
+        "cancelled": "De aanmelding is geannuleerd.",
+        "adminConsentRequired": "Je organisatie staat alleen een beheerder toe om Baserow goed te keuren. Stuur deze link naar je {provider}-beheerder en log opnieuw in zodra die het heeft goedgekeurd.",
+        "tenantNotAllowed": "Deze Baserow-installatie accepteert geen accounts van je organisatie.",
+        "clientRejected": "{provider} heeft de app geweigerd waarmee deze integratie inlogt, mogelijk omdat het geheim ervan is verlopen. Neem contact op met je Baserow-beheerder.",
+        "accountMismatch": "Je bent ingelogd met een ander account dan het account dat is verbonden. Maak een andere integratie om het te verbinden.",
+        "serviceTypeNotAllowed": "Het account kan niet worden verbonden voor deze actie.",
+        "failed": "De aanmelding bij {provider} is niet voltooid. Probeer het opnieuw.",
+        "popupBlocked": "Je browser heeft het aanmeldvenster van {provider} geblokkeerd. Sta pop-ups toe voor Baserow en probeer het opnieuw."
     }
 }

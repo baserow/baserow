@@ -6,16 +6,25 @@ from dataclasses import dataclass, replace
 from functools import cache
 from typing import TYPE_CHECKING, Any, Callable, Iterable
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+
 import jsonschema
 from loguru import logger
 from pydantic_ai.toolsets import AbstractToolset
 from pydantic_ai.toolsets.abstract import AgentDepsT, ToolsetTool
+from rest_framework.exceptions import APIException
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from typing_extensions import Self
 
 from baserow.core.exceptions import PermissionException, UserNotInWorkspace
+from baserow.core.tools.errors import tool_error_message
 from baserow_enterprise.assistant.deps import AgentMode
 
-from .shared.errors import ToolInputError, permission_denied_result
+from .shared.errors import (
+    ToolInputError,
+    permission_denied_result,
+    validation_messages,
+)
 from .toolset import LENIENT_ARGS_VALIDATOR
 
 if TYPE_CHECKING:
@@ -71,34 +80,56 @@ def _routes_for(
 
 @cache
 def _tool_routes() -> dict[str, _ToolRoute]:
+    from .agent.tools import TOOL_FUNCTIONS as agent_tools
     from .automation.tools import TOOL_FUNCTIONS as automation_tools
     from .builder.tools import TOOL_FUNCTIONS as application_tools
     from .core.tools import (
         ask_user,
-        create_builders,
+        create_automation,
+        create_builder,
+        create_dashboard,
+        create_database,
+        list_audit_log,
         list_builders,
+        search_workspace,
         switch_mode,
+        update_automation,
         update_builder,
+        update_dashboard,
+        update_database,
     )
-    from .database.tools import TOOL_FUNCTIONS as database_tools
+    from .dashboard.tools import TOOL_FUNCTIONS as dashboard_tools
+    from .database.tools import ROW_COMMENT_FUNCTIONS, TOOL_FUNCTIONS
     from .navigation.tools import navigate
     from .search_user_docs.tools import search_user_docs
+    from .services.tools import TOOL_FUNCTIONS as service_tools
 
     all_modes = frozenset(AgentMode)
     domain_modes = all_modes - {AgentMode.EXPLAIN}
     database_mode = frozenset({AgentMode.DATABASE})
     application_mode = frozenset({AgentMode.APPLICATION})
     automation_mode = frozenset({AgentMode.AUTOMATION})
+    dashboard_mode = frozenset({AgentMode.DASHBOARD})
     explain_mode = frozenset({AgentMode.EXPLAIN})
+    agent_mode = frozenset({AgentMode.AGENT})
 
+    database_tools = [*TOOL_FUNCTIONS, *ROW_COMMENT_FUNCTIONS]
     database_reads = [
-        tool for tool in database_tools if tool.__name__.startswith(("list_", "get_"))
+        tool
+        for tool in database_tools
+        if tool.__name__.startswith(("list_", "get_", "search_"))
     ]
     application_reads = [
         tool for tool in application_tools if tool.__name__.startswith("list_")
     ]
     automation_reads = [
         tool for tool in automation_tools if tool.__name__.startswith("list_")
+    ]
+    service_reads = [
+        tool for tool in service_tools if tool.__name__.startswith("list_")
+    ]
+    dashboard_reads = [
+        tool for tool in dashboard_tools if tool.__name__.startswith(("list_", "get_"))
     ]
 
     return {
@@ -116,14 +147,43 @@ def _tool_routes() -> dict[str, _ToolRoute]:
             AgentMode.AUTOMATION,
             automation_mode | explain_mode,
         ),
+        **_routes_for(dashboard_tools, AgentMode.DASHBOARD, dashboard_mode),
+        **_routes_for(agent_tools, AgentMode.AGENT, agent_mode),
         **_routes_for(
-            (navigate, switch_mode, list_builders, ask_user),
+            dashboard_reads,
+            AgentMode.DASHBOARD,
+            dashboard_mode | explain_mode,
+        ),
+        **_routes_for(
+            (
+                navigate,
+                switch_mode,
+                list_builders,
+                search_workspace,
+                list_audit_log,
+                ask_user,
+            ),
             AgentMode.DATABASE,
             all_modes,
         ),
         **_routes_for(
-            (create_builders, update_builder), AgentMode.DATABASE, domain_modes
+            (create_database, update_database), AgentMode.DATABASE, database_mode
         ),
+        **_routes_for(
+            (create_builder, update_builder), AgentMode.APPLICATION, application_mode
+        ),
+        **_routes_for(
+            (create_automation, update_automation),
+            AgentMode.AUTOMATION,
+            automation_mode,
+        ),
+        **_routes_for(
+            (create_dashboard, update_dashboard), AgentMode.DASHBOARD, dashboard_mode
+        ),
+        # Data sources and nodes reading rows from a table live in every domain:
+        # application and dashboard data sources, and automation nodes.
+        **_routes_for(service_tools, AgentMode.APPLICATION, domain_modes),
+        **_routes_for(service_reads, AgentMode.APPLICATION, all_modes),
         # Docs questions arrive in any mode; a deferred tool needs a tool search first.
         **_routes_for((search_user_docs,), AgentMode.EXPLAIN, all_modes),
     }
@@ -297,7 +357,12 @@ class ModeAwareToolset(AbstractToolset[AgentDepsT]):
         try:
             return await self._inner.call_tool(name, tool_args, ctx, tool)
         except ToolInputError as exc:
+            if exc.hint:
+                return {"error": str(exc), "next_steps": exc.hint}
             return {"error": str(exc)}
+        except DRFValidationError as exc:
+            # A module refused the values the tool was called with.
+            return {"error": validation_messages(exc)}
         except UserNotInWorkspace:
             return {
                 "error": (
@@ -308,6 +373,13 @@ class ModeAwareToolset(AbstractToolset[AgentDepsT]):
             }
         except PermissionException:
             return permission_denied_result(name)
+        except (DjangoValidationError, APIException) as exc:
+            # What the shared tools raise for the model to act on, like a feature
+            # that needs a licence. A server error has no message and is raised.
+            message = tool_error_message(exc)
+            if message is None:
+                raise
+            return {"error": message}
         except Exception as exc:
             if not type(exc).__name__.endswith("DoesNotExist"):
                 raise

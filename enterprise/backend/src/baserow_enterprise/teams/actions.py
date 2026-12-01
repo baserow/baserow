@@ -1,27 +1,31 @@
 import dataclasses
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 from django.contrib.auth.models import AbstractUser
 from django.utils.translation import gettext_lazy as _
 
-from baserow.core.action.models import Action
 from baserow.core.action.registries import (
     ActionScopeStr,
+    ActionType,
     ActionTypeDescription,
-    UndoableActionType,
 )
-from baserow.core.models import Workspace
-from baserow.core.trash.handler import TrashHandler
-from baserow_enterprise.models import Team, TeamSubject
-from baserow_enterprise.role.handler import RoleAssignmentHandler
+from baserow.core.actions import (
+    describe_invitation_link_password_change,
+    get_invitation_link_password_change,
+)
+from baserow.core.models import Workspace, WorkspaceInvitationLink
+from baserow_enterprise.models import Team, TeamSubject, WorkspaceTeamInvitation
 from baserow_enterprise.role.models import Role
 from baserow_enterprise.scopes import TeamsActionScopeType
 from baserow_enterprise.teams.handler import TeamHandler
 
 TEAM_CONTEXT = _('in team "%(team_name)s" (%(team_id)s) ')
 
+# None of the team actions are undoable, like workspace invitations: undoing them
+# would add or remove someone's access without asking.
 
-class CreateTeamActionType(UndoableActionType):
+
+class CreateTeamActionType(ActionType):
     type = "create_team"
     description = ActionTypeDescription(
         _("Create team"),
@@ -51,8 +55,7 @@ class CreateTeamActionType(UndoableActionType):
         """
         Creates a new team for an existing user. See
         baserow_enterprise.teams.handler.TeamHandler.create_team
-        for more details. Undoing this action deletes the created team,
-        redoing it restores it from the trash.
+        for more details.
 
         :param user: The user creating the team.
         :param name: The name to give the team.
@@ -78,28 +81,8 @@ class CreateTeamActionType(UndoableActionType):
     def scope(cls, workspace_id: int) -> ActionScopeStr:
         return TeamsActionScopeType.value(workspace_id)
 
-    @classmethod
-    def undo(
-        cls,
-        user: AbstractUser,
-        params: Params,
-        action_to_undo: Action,
-    ):
-        TeamHandler().delete_team_by_id(user, params.team_id)
 
-    @classmethod
-    def redo(
-        cls,
-        user: AbstractUser,
-        params: Params,
-        action_to_redo: Action,
-    ):
-        TrashHandler.restore_item(
-            user, "team", params.team_id, parent_trash_item_id=None
-        )
-
-
-class UpdateTeamActionType(UndoableActionType):
+class UpdateTeamActionType(ActionType):
     type = "update_team"
     description = ActionTypeDescription(
         _("Update team"),
@@ -118,7 +101,7 @@ class UpdateTeamActionType(UndoableActionType):
         original_name: str
         name: str
         workspace_id: int
-        subjects: List[Dict]
+        subjects: Optional[List[Dict]]
         original_default_role_uid: Union[str, None]
         default_role_uid: Union[str, None]
 
@@ -135,19 +118,16 @@ class UpdateTeamActionType(UndoableActionType):
         Updates an existing team instance.
         See baserow_enterprise.teams.handler.TeamHandler.update_team
             for further details.
-        Undoing this action restore the original_name while redoing set name again.
 
         :param user: The user on whose behalf the team is updated.
         :param team: The team instance that needs to be updated.
         :param name: The new name of the team.
-        :param subjects: An array of subject ID/type objects.
+        :param subjects: An array of subject ID/type objects, or `None` to leave
+            the members of the team as they are.
         :param default_role: The default role to apply to the workspace.
         :raises ValueError: If one of the provided parameters is invalid.
         :return: The updated team instance.
         """
-
-        if subjects is None:
-            subjects = []
 
         # Stash the original name and default role.
         original_name = team.name
@@ -178,26 +158,8 @@ class UpdateTeamActionType(UndoableActionType):
     def scope(cls, workspace_id: int) -> ActionScopeStr:
         return TeamsActionScopeType.value(workspace_id)
 
-    @classmethod
-    def undo(cls, user: AbstractUser, params: Params, action_being_undone: Action):
-        team = TeamHandler().get_team(user, params.team_id)
-        original_role = params.original_default_role_uid
-        if original_role:
-            original_role = RoleAssignmentHandler().get_role_by_uid(original_role)
-        TeamHandler().update_team(
-            user, team, params.original_name, default_role=original_role
-        )
 
-    @classmethod
-    def redo(cls, user: AbstractUser, params: Params, action_being_redone: Action):
-        team = TeamHandler().get_team(user, params.team_id)
-        new_role = params.default_role_uid
-        if new_role:
-            new_role = RoleAssignmentHandler().get_role_by_uid(new_role)
-        TeamHandler().update_team(user, team, params.name, default_role=new_role)
-
-
-class DeleteTeamActionType(UndoableActionType):
+class DeleteTeamActionType(ActionType):
     type = "delete_team"
     description = ActionTypeDescription(
         _("Delete team"),
@@ -218,7 +180,7 @@ class DeleteTeamActionType(UndoableActionType):
         Deletes an existing team instance if the user has access to the
         related workspace. The `team_deleted` signal is also called. See
         baserow_enterprise.teams.handler.TeamHandler.delete_team for further details.
-        Undoing this action restores the team and redoing trashes it.
+        The team can still be restored from the trash.
 
         :param user: The user on whose behalf the team is deleted.
         :param team: The team instance that needs to be deleted.
@@ -237,17 +199,8 @@ class DeleteTeamActionType(UndoableActionType):
     def scope(cls, workspace_id: int) -> ActionScopeStr:
         return TeamsActionScopeType.value(workspace_id)
 
-    @classmethod
-    def undo(cls, user, params: Params, action_being_undone: Action):
-        TeamHandler().restore_team_by_id(user, params.team_id)
 
-    @classmethod
-    def redo(cls, user: AbstractUser, params: Params, action_being_redone: Action):
-        team_for_update = TeamHandler().get_team_for_update(user, params.team_id)
-        TeamHandler().delete_team(user, team_for_update)
-
-
-class CreateTeamSubjectActionType(UndoableActionType):
+class CreateTeamSubjectActionType(ActionType):
     type = "create_team_subject"
     description = ActionTypeDescription(
         _("Create team subject"), _("Subject (%(subject_id)s) created"), TEAM_CONTEXT
@@ -279,8 +232,7 @@ class CreateTeamSubjectActionType(UndoableActionType):
         """
         Creates a new subject for an existing team. See
         baserow_enterprise.teams.handler.TeamHandler.create_subject
-        for more details. Undoing this action deletes the created subject,
-        redoing it restores it from the trash.
+        for more details.
 
         :param user: The user creating the team.
         :param subject_lookup: The subject's identifier. A dictionary pointing to
@@ -305,34 +257,8 @@ class CreateTeamSubjectActionType(UndoableActionType):
     def scope(cls, workspace_id: int) -> ActionScopeStr:
         return TeamsActionScopeType.value(workspace_id)
 
-    @classmethod
-    def undo(
-        cls,
-        user: AbstractUser,
-        params: Params,
-        action_to_undo: Action,
-    ):
-        team = TeamHandler().get_team(user, params.team_id)
-        TeamHandler().delete_subject_by_id(user, params.subject_id, team)
 
-    @classmethod
-    def redo(
-        cls,
-        user: AbstractUser,
-        params: Params,
-        action_to_redo: Action,
-    ):
-        team = TeamHandler().get_team(user, params.team_id)
-        TeamHandler().create_subject(
-            user,
-            params.subject_lookup,
-            params.subject_subject_type_natural_key,
-            team,
-            params.subject_id,
-        )
-
-
-class DeleteTeamSubjectActionType(UndoableActionType):
+class DeleteTeamSubjectActionType(ActionType):
     type = "delete_team_subject"
     description = ActionTypeDescription(
         _("Delete team subject"),
@@ -360,7 +286,7 @@ class DeleteTeamSubjectActionType(UndoableActionType):
         Deletes an existing subject instance if the user has access to the
         related workspace. The `team_subject_deleted` signal is also called. See
         baserow_enterprise.teams.handler.TeamHandler.delete_team_subject for
-        further details. Undoing this action restores the subject and redoing trashes it
+        further details.
 
         :param user: The user on whose behalf the team is deleted.
         :param team: The team instance that needs to be deleted.
@@ -386,18 +312,285 @@ class DeleteTeamSubjectActionType(UndoableActionType):
     def scope(cls, team_id: int) -> ActionScopeStr:
         return TeamsActionScopeType.value(team_id)
 
+
+class CreateTeamInvitationActionType(ActionType):
+    type = "create_team_invitation"
+    description = ActionTypeDescription(
+        _("Create team invitation"),
+        _('Invitation created for "%(email)s" to join the workspace'),
+        TEAM_CONTEXT,
+    )
+    analytics_params = [
+        "team_id",
+        "workspace_id",
+    ]
+
+    @dataclasses.dataclass
+    class Params:
+        team_id: int
+        team_name: str
+        team_invitation_id: int
+        invitation_id: int
+        email: str
+        workspace_id: int
+
     @classmethod
-    def undo(cls, user, params: Params, action_being_undone: Action):
-        team = TeamHandler().get_team(user, params.team_id)
-        TeamHandler().create_subject(
-            user,
-            {"pk": params.subject_subject_id},
-            params.subject_subject_type_natural_key,
-            team,
-            params.subject_id,
+    def do(cls, user: AbstractUser, team: Team, email: str) -> WorkspaceTeamInvitation:
+        """
+        Invites an email address to a team and sends the invitation email. Look into
+        `TeamHandler.create_team_invitation` for further details.
+        """
+
+        team_invitation = TeamHandler().create_team_invitation(user, team, email)
+
+        cls.register_action(
+            user=user,
+            params=cls.Params(
+                team.id,
+                team.name,
+                team_invitation.id,
+                team_invitation.invitation_id,
+                team_invitation.invitation.email,
+                team.workspace_id,
+            ),
+            scope=cls.scope(team.workspace_id),
+            workspace=team.workspace,
+        )
+        return team_invitation
+
+    @classmethod
+    def scope(cls, workspace_id: int) -> ActionScopeStr:
+        return TeamsActionScopeType.value(workspace_id)
+
+
+class DeleteTeamInvitationActionType(ActionType):
+    type = "delete_team_invitation"
+    description = ActionTypeDescription(
+        _("Delete team invitation"),
+        _('Invitation (%(invitation_id)s) for "%(email)s" revoked'),
+        TEAM_CONTEXT,
+    )
+    analytics_params = [
+        "team_id",
+        "workspace_id",
+    ]
+
+    @dataclasses.dataclass
+    class Params:
+        team_id: int
+        team_name: str
+        team_invitation_id: int
+        invitation_id: int
+        email: str
+        workspace_id: int
+
+    @classmethod
+    def do(cls, user: AbstractUser, team_invitation: WorkspaceTeamInvitation):
+        """
+        Revokes the invitation of a person to a team. Look into
+        `TeamHandler.delete_team_invitation` for further details.
+        """
+
+        team = team_invitation.team
+        params = cls.Params(
+            team.id,
+            team.name,
+            team_invitation.id,
+            team_invitation.invitation_id,
+            team_invitation.invitation.email,
+            team.workspace_id,
+        )
+        TeamHandler().delete_team_invitation(user, team_invitation)
+
+        cls.register_action(
+            user=user,
+            params=params,
+            scope=cls.scope(team.workspace_id),
+            workspace=team.workspace,
         )
 
     @classmethod
-    def redo(cls, user: AbstractUser, params: Params, action_being_redone: Action):
-        team = TeamHandler().get_team(user, params.team_id)
-        TeamHandler().delete_subject_by_id(user, params.subject_id, team)
+    def scope(cls, workspace_id: int) -> ActionScopeStr:
+        return TeamsActionScopeType.value(workspace_id)
+
+
+class CreateTeamInvitationLinkActionType(ActionType):
+    type = "create_team_invitation_link"
+    description = ActionTypeDescription(
+        _("Create team invitation link"),
+        _('Invitation link "%(name)s" (%(invitation_link_id)s) created'),
+        TEAM_CONTEXT,
+    )
+    analytics_params = [
+        "invitation_link_id",
+        "team_id",
+        "workspace_id",
+    ]
+
+    @dataclasses.dataclass
+    class Params:
+        invitation_link_id: int
+        name: str
+        team_id: int
+        team_name: str
+        workspace_id: int
+
+    @classmethod
+    def do(
+        cls, user: AbstractUser, team: Team, name: str = ""
+    ) -> WorkspaceInvitationLink:
+        """
+        Creates a permanent link that anyone can use to join a team. Look into
+        `TeamHandler.create_team_invitation_link` for further details.
+        """
+
+        invitation_link = TeamHandler().create_team_invitation_link(user, team, name)
+
+        cls.register_action(
+            user=user,
+            params=cls.Params(
+                invitation_link.id,
+                invitation_link.name,
+                team.id,
+                team.name,
+                team.workspace_id,
+            ),
+            scope=cls.scope(team.workspace_id),
+            workspace=team.workspace,
+        )
+        return invitation_link
+
+    @classmethod
+    def scope(cls, workspace_id: int) -> ActionScopeStr:
+        return TeamsActionScopeType.value(workspace_id)
+
+
+class UpdateTeamInvitationLinkActionType(ActionType):
+    type = "update_team_invitation_link"
+    description = ActionTypeDescription(
+        _("Update team invitation link"),
+        _(
+            'Invitation link (%(invitation_link_id)s) renamed from "%(original_name)s" '
+            'to "%(name)s"'
+        ),
+        TEAM_CONTEXT,
+    )
+    analytics_params = [
+        "invitation_link_id",
+        "team_id",
+        "workspace_id",
+        "password_change",
+    ]
+
+    @dataclasses.dataclass
+    class Params:
+        invitation_link_id: int
+        name: str
+        original_name: str
+        team_id: int
+        team_name: str
+        workspace_id: int
+        password_change: str = ""
+
+    @classmethod
+    def do(
+        cls,
+        user: AbstractUser,
+        team: Team,
+        invitation_link: WorkspaceInvitationLink,
+        name: Optional[str] = None,
+        password: Optional[str] = None,
+    ) -> WorkspaceInvitationLink:
+        """
+        Changes the name of a link to a team or its password. Look into
+        `TeamHandler.update_team_invitation_link` for further details.
+        """
+
+        original_name = invitation_link.name
+        password_change = get_invitation_link_password_change(
+            invitation_link.has_password, password
+        )
+        invitation_link = TeamHandler().update_team_invitation_link(
+            user, team, invitation_link, name=name, password=password
+        )
+
+        cls.register_action(
+            user=user,
+            params=cls.Params(
+                invitation_link.id,
+                invitation_link.name,
+                original_name,
+                team.id,
+                team.name,
+                team.workspace_id,
+                password_change,
+            ),
+            scope=cls.scope(team.workspace_id),
+            workspace=team.workspace,
+        )
+        return invitation_link
+
+    @classmethod
+    def get_long_description(cls, params_dict: Dict[str, Any], *args, **kwargs) -> str:
+        description = super().get_long_description(params_dict, *args, **kwargs)
+        if not params_dict.get("password_change"):
+            return description
+        # The team context ends with a space of its own.
+        return describe_invitation_link_password_change(
+            description.rstrip(), params_dict
+        )
+
+    @classmethod
+    def scope(cls, workspace_id: int) -> ActionScopeStr:
+        return TeamsActionScopeType.value(workspace_id)
+
+
+class DeleteTeamInvitationLinkActionType(ActionType):
+    type = "delete_team_invitation_link"
+    description = ActionTypeDescription(
+        _("Delete team invitation link"),
+        _('Invitation link "%(name)s" (%(invitation_link_id)s) deleted'),
+        TEAM_CONTEXT,
+    )
+    analytics_params = [
+        "invitation_link_id",
+        "team_id",
+        "workspace_id",
+    ]
+
+    @dataclasses.dataclass
+    class Params:
+        invitation_link_id: int
+        name: str
+        team_id: int
+        team_name: str
+        workspace_id: int
+
+    @classmethod
+    def do(
+        cls, user: AbstractUser, team: Team, invitation_link: WorkspaceInvitationLink
+    ):
+        """
+        Deletes a link to a team. Look into `TeamHandler.delete_team_invitation_link`
+        for further details.
+        """
+
+        params = cls.Params(
+            invitation_link.id,
+            invitation_link.name,
+            team.id,
+            team.name,
+            team.workspace_id,
+        )
+        TeamHandler().delete_team_invitation_link(user, team, invitation_link)
+
+        cls.register_action(
+            user=user,
+            params=params,
+            scope=cls.scope(team.workspace_id),
+            workspace=team.workspace,
+        )
+
+    @classmethod
+    def scope(cls, workspace_id: int) -> ActionScopeStr:
+        return TeamsActionScopeType.value(workspace_id)

@@ -11,7 +11,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useStore } from 'vuex'
 import {
   useAsyncData,
@@ -319,8 +319,10 @@ const {
         error.response?.status === 404 &&
         error.response?.data?.error === 'ERROR_PAGE_DOES_NOT_EXIST'
       ) {
-        // This case is when you had a tab open on the site and the site has been
-        // published in the meantime. Page IDs aren't valid anymore
+        // The page id isn't valid anymore because the site was published again.
+        // In the browser the stale published site interceptor normally reloads the
+        // page before we get here, so this only runs during the server render or
+        // when that reload was skipped to avoid a reload loop.
         throw createError({
           statusCode: 404,
           statusMessage: $i18n.t('publicPage.pageNotFound'),
@@ -380,10 +382,27 @@ if (error.value) {
   throw error.value
 }
 
+if (import.meta.server && asyncDataResult.value?.currentPage) {
+  await nuxtApp.callHook('builder:render', {
+    builder: asyncDataResult.value.builder,
+    mode: asyncDataResult.value.mode,
+    requestUrl,
+  })
+}
+
 const workspace = computed(() => asyncDataResult.value?.workspace)
 const builder = computed(() => asyncDataResult.value?.builder)
 const currentPage = computed(() => asyncDataResult.value?.currentPage)
 const path = computed(() => asyncDataResult.value?.path)
 const params = computed(() => asyncDataResult.value?.params)
 const pageMode = computed(() => asyncDataResult.value?.mode)
+
+// Only provided on a published application, where the page views are anonymous.
+// A page is counted once when it opens, and not again when only the query string
+// changes, because the query string isn't part of the page view.
+onMounted(() => {
+  if (currentPage.value) {
+    nuxtApp.$capturePublishedPageView?.(currentPage.value)
+  }
+})
 </script>

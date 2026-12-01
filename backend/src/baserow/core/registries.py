@@ -2,7 +2,17 @@ import abc
 import dataclasses
 from collections import defaultdict
 from functools import cached_property
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, TypeVar, Union
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Set,
+    TypeVar,
+    Union,
+)
 from zipfile import ZipFile
 
 from django.core.files.storage import Storage
@@ -51,12 +61,16 @@ from .types import (
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractUser
+    from django.contrib.contenttypes.models import ContentType
 
+    from baserow.core.identities.import_export import IdentityExport
     from baserow.core.models import (
         Application,
         Template,
         Workspace,
         WorkspaceInvitation,
+        WorkspaceInvitationLink,
+        WorkspaceUser,
     )
 
 
@@ -102,6 +116,15 @@ class ImportExportConfig:
     it that were not remapped are collisions rather than references.
     """
 
+    is_user_template: bool = False
+    """
+    Indicates that a user is creating a template from applications of their
+    workspace. References to applications outside of the selection are cleared
+    instead of kept, because the template is installed without them.
+    """
+
+    user_files_belong_to_workspace: bool = False
+
     is_publishing: bool = False
     """
     Indicates whether or not we are currently publishing. This class is used
@@ -128,6 +151,54 @@ class ImportExportConfig:
     installing a template. What is copied can carry a credential the asker may
     not read, and the serialized import path has no other way to know who to
     check that against.
+    """
+
+    @property
+    def keeps_unmapped_references(self) -> bool:
+        """
+        Whether a reference to something that isn't part of the import, like a
+        table of a database that isn't copied, keeps its id. Only a duplicate
+        keeps it: it stays on this instance, where the id is still the right
+        one. A template is imported as a duplicate, but its ids come from the
+        installation it was written on, so they're cleared like any import's.
+        """
+
+        return self.is_duplicate and not self.is_template
+
+    exported_by: Optional["AbstractUser"] = None
+    """
+    The authenticated person exporting an archive, when there is one. Application
+    types can protect private configuration independently of application.read.
+    System and CLI exports leave this unset; copying retains its existing context.
+    """
+
+    imported_by: Optional["AbstractUser"] = None
+    """
+    Who imports a file or installs a template, on the paths where a person does.
+    The identities the applications refer to are created on their behalf, and an
+    application that acts as one is bound as them. Without one, the applications
+    wait for their identities. Only the import of identities and the application
+    types that refer to one read it.
+    """
+
+    restored_by: Optional["AbstractUser"] = None
+    """
+    Who restores a snapshot. Kept apart from `copied_by` so a restore carries
+    every credential the snapshot holds.
+    """
+
+    is_template_storage: bool = False
+    """
+    The import stores content for a template (a template workspace or a user
+    template copy), not for use. Settings that depend on the destination, like
+    an AI model, are resolved when the template is installed instead.
+    """
+
+    identity_export: Optional["IdentityExport"] = None
+    """
+    Collects the identities the exported applications refer to, when the export
+    carries them beside its applications. An application type gets the key it
+    refers to an identity by from it, see `IdentityExport.key_for`.
     """
 
 
@@ -239,6 +310,18 @@ class Plugin(APIUrlsInstanceMixin, Instance):
         :type user: User
         """
 
+    def get_user_feature_flags(self, user: "AbstractUser") -> set[str]:
+        """
+        The feature flags granted to the signed in user. It's called for many checks
+        per request, so it must answer from data already on the user instance or
+        cached with it.
+
+        :param user: The signed in user.
+        :return: The names of the granted feature flags.
+        """
+
+        return set()
+
     def enhance_workspace_queryset(
         self, queryset: QuerySet["Workspace"]
     ) -> QuerySet["Workspace"]:
@@ -259,6 +342,61 @@ class Plugin(APIUrlsInstanceMixin, Instance):
         """
         Provides plugin-specific data for serialized automation workflow history
         entries. The returned dict must be keyed by workflow history id.
+        """
+
+        return {}
+
+    def get_snapshot_allowance(self, workspace: "Workspace") -> Optional[int]:
+        """
+        Returns the snapshot allowance of the provided workspace: how many snapshots
+        its applications can keep together. A negative value means there is no
+        limit and 0 disables snapshots. `None` leaves it to the other plugins, and
+        then to `BASEROW_MAX_SNAPSHOTS_PER_WORKSPACE`.
+
+        :param workspace: The workspace.
+        :return: The allowance, or `None`.
+        """
+
+        return None
+
+    def allows_max_snapshots_over_allowance(self, workspace: "Workspace") -> bool:
+        """
+        Whether raising a max can take the provided workspace over its snapshot
+        allowance, for example when the plugin gives a grace period before new
+        snapshots are refused. Otherwise a max can only be raised within it.
+
+        :param workspace: The workspace.
+        :return: Whether a max can go over the allowance.
+        """
+
+        return False
+
+    def is_snapshot_creation_blocked(self, workspace: "Workspace") -> bool:
+        """
+        Whether this plugin refuses new snapshots in the provided workspace, for
+        example because it's been over its snapshot allowance for too long. It lets
+        the frontend say so before anyone tries. The plugin still has to refuse them
+        through the `before_snapshot_created` signal.
+
+        :param workspace: The workspace.
+        :return: Whether new snapshots are refused.
+        """
+
+        return False
+
+    def get_ai_usage_plugin_data(
+        self, reference_type: str, reference_ids: list[str]
+    ) -> dict[str, Any]:
+        """
+        Provides plugin-specific data about the AI usage reported with the
+        reference type and ids, like what an agent reply or a job that generated
+        AI field values cost. Called once for all the objects that are serialized
+        together.
+
+        :param reference_type: The reference type of the `AIUsageScope`, like
+            `agent_message`.
+        :param reference_ids: The reference ids of the `AIUsageScope`.
+        :return: The data, keyed by reference id. Ids without data can be left out.
         """
 
         return {}
@@ -327,6 +465,14 @@ class ApplicationType(
 
     """
 
+    def get_formula_examples(self, user, target):
+        """Return formula example context for an application-owned target, if supported.
+
+        The target is interpreted by the application type. Applications without
+        formula examples return None; this hook does not invoke a language model.
+        """
+        return None
+
     instance_serializer_class = None
     """This serializer that is used to serialize the instance model."""
 
@@ -338,6 +484,17 @@ class ApplicationType(
 
     supports_user_sources = False
 
+    # False for an application Baserow keeps for its workspace, like the shared
+    # application that owns the workspace integrations: nobody renames, duplicates
+    # or deletes it.
+    is_user_managed = True
+
+    # False for an application whose services can't choose their integration
+    # because they always use one of its own, like a dashboard, where every new
+    # data source takes the dashboard's integration. Its integrations never move
+    # to the workspace, since that would leave its new services without one.
+    lets_services_choose_integrations = True
+
     # The order in which this application type is imported in
     # `import_applications_to_workspace`. By default, the priority is `0`, the lowest
     # value. If this property is not overridden, then the instance is imported last.
@@ -346,6 +503,25 @@ class ApplicationType(
     # The data provider type registry applicable to this type. Must be set
     # by subclasses for runtime formula validation to work correctly.
     data_provider_type_registry = None
+
+    def get_imported_identity_keys(
+        self,
+        serialized_values: Dict[str, Any],
+        import_export_config: ImportExportConfig,
+    ) -> Set[str]:
+        """
+        The keys of the identities an exported application of this type refers
+        to, see `IdentityExport.key_for`. An import creates those identities
+        before the application, which resolves them with `imported_identity`, or
+        else waits for what `imported_identity_definition` returns. An identity
+        gets no role on an application that refers to one.
+
+        :param serialized_values: The exported application. Untrusted.
+        :param import_export_config: How the application is imported.
+        :return: The keys, or an empty set to have no identity created.
+        """
+
+        return set()
 
     def supports_integration_type(self, integration_type) -> bool:
         """
@@ -358,7 +534,29 @@ class ApplicationType(
         :return: True when it may be created on this application.
         """
 
-        return self.supports_integrations
+        return (
+            self.supports_integrations
+            and integration_type.supports_application_type(self)
+        )
+
+    def can_use_workspace_integration_type(self, integration_type) -> bool:
+        """
+        Whether this application offers its services the workspace integrations
+        of the given type. It does when its services choose their integration and
+        it accepts the type, so a database, which accepts only what its button
+        actions carry, isn't offered a Local Baserow integration, and a dashboard,
+        whose data sources always use its own, isn't offered any. The workspace
+        integrations listed through an application and the realtime events about
+        them follow this, so nobody sees through an application what it can't use.
+
+        :param integration_type: The type in question.
+        :return: True when the application can use workspace integrations of it.
+        """
+
+        return (
+            self.lets_services_choose_integrations
+            and self.supports_integration_type(integration_type)
+        )
 
     def prepare_value_for_db(self, values: dict, instance: "Application | None" = None):
         """
@@ -571,6 +769,12 @@ class ApplicationType(
         if "import_workspace_id" not in id_mapping and workspace is not None:
             id_mapping["import_workspace_id"] = workspace.id
 
+        from baserow.core.integrations.handler import IntegrationHandler
+
+        IntegrationHandler().prepare_integration_id_mapping(
+            id_mapping, id_mapping.get("import_workspace_id"), import_export_config
+        )
+
         if "applications" not in id_mapping:
             id_mapping["applications"] = {}
 
@@ -650,6 +854,37 @@ class ApplicationType(
         """
 
         return queryset
+
+    def get_published_applications(
+        self, workspace: "Workspace"
+    ) -> QuerySet["Application"]:
+        """
+        Return published copies originating from this workspace, including trash.
+
+        Published copies may have no workspace of their own. Each application type
+        owns the relationships linking them to their source workspace. Types without
+        publication return an empty queryset. This hook does not filter permissions.
+
+        :param workspace: The workspace the source applications belong to.
+        :return: Published applications, including copies in the trash.
+        """
+
+        return self.model_class.objects_and_trash.none()
+
+    def get_pending_counts(
+        self, users: list["AbstractUser"], applications: list["Application"]
+    ) -> dict[int, dict[int, int]]:
+        """
+        Counts the things in each application waiting for each user to act, like
+        tool calls to approve. The count shows next to the application.
+
+        :param users: The signed in users to count for.
+        :param applications: The applications to count in, all of this type.
+        :return: The count per application id, per user id. Users and applications
+            with nothing waiting may be left out.
+        """
+
+        return {}
 
     def get_application_urls(self, application: "Application") -> list[str]:
         """
@@ -987,12 +1222,55 @@ class PermissionManagerType(abc.ABC, Instance):
 
         return decisions or None
 
+    def get_workspace_user_role_uid(
+        self, workspace_user: "WorkspaceUser"
+    ) -> Optional[str]:
+        """Resolve a workspace user's role UID, or defer to another manager."""
+
+        return self.get_workspace_role_uid(
+            workspace_user.permissions, workspace_user.workspace
+        )
+
+    def get_workspace_role_uid(
+        self, role_uid: str, workspace: "Workspace"
+    ) -> Optional[str]:
+        """Resolve a role UID for the workspace, or defer to another manager."""
+
+        return None
+
     def get_roles(self) -> List:
         """
         Get all the roles available for your permissions system
         """
 
         return []
+
+    def is_workspace_role_uid_valid(
+        self, role_uid: str, workspace: "Workspace"
+    ) -> Optional[bool]:
+        """
+        Return whether the role uid can be given to a workspace member, or None to
+        defer to the next permission manager.
+
+        :param role_uid: The role uid stored in the `permissions` value.
+        :param workspace: The workspace the role is given in.
+        """
+
+        return None
+
+    def is_workspace_role_upgrade(
+        self, current_role_uid: str, new_role_uid: str, workspace: "Workspace"
+    ) -> Optional[bool]:
+        """
+        Return whether the new role gives a workspace member everything their
+        current role does and more, or None to defer to the next permission manager.
+
+        :param current_role_uid: The role uid the member currently has.
+        :param new_role_uid: The role uid the member would get instead.
+        :param workspace: The workspace the roles are given in.
+        """
+
+        return None
 
 
 class PermissionManagerTypeRegistry(Registry[PermissionManagerType]):
@@ -1006,6 +1284,135 @@ class PermissionManagerTypeRegistry(Registry[PermissionManagerType]):
 
     does_not_exist_exception_class = PermissionManagerTypeDoesNotExist
     already_registered_exception_class = PermissionManagerTypeAlreadyRegistered
+
+
+class InvitationLinkScopeType(Instance, abc.ABC):
+    """
+    Lets a permanent invitation link target one object of the workspace, like a
+    table, instead of the workspace itself. The type is the name of the object scope
+    type of the objects it handles. A link to an object whose scope type isn't
+    registered here can't be used.
+    """
+
+    @abc.abstractmethod
+    def is_usable(self, invitation_link: "WorkspaceInvitationLink") -> bool:
+        """
+        Whether people can join through the link, which they can't anymore once
+        its object is trashed for example.
+
+        :param invitation_link: The link that targets an object of this type.
+        """
+
+    def get_usable_invitation_links(
+        self, invitation_links: List["WorkspaceInvitationLink"]
+    ) -> List["WorkspaceInvitationLink"]:
+        """
+        Returns the links among the given ones that people can join through, like
+        `is_usable` does for one link. Types can override it to check all the links
+        of a workspace at once.
+
+        :param invitation_links: Links of one workspace that target an object of
+            this type, with their `scope` loaded.
+        :return: The usable links, in the same order.
+        """
+
+        return [link for link in invitation_links if self.is_usable(link)]
+
+    @abc.abstractmethod
+    def get_newcomer_permissions(
+        self, invitation_link: "WorkspaceInvitationLink"
+    ) -> str:
+        """
+        Returns the workspace permissions of someone who joins the workspace through
+        the link. They only get the role of the link on its object.
+
+        :param invitation_link: The link that targets an object of this type.
+        """
+
+    @abc.abstractmethod
+    def get_raised_role(
+        self, user: "AbstractUser", invitation_link: "WorkspaceInvitationLink"
+    ) -> Optional[str]:
+        """
+        Returns the role uid a member of the workspace currently has on the object
+        of the link, if the role of the link would raise it.
+
+        :param user: The member who opened the link.
+        :param invitation_link: The link that targets an object of this type.
+        :return: The current role uid on the object, or None if the role of the link
+            doesn't give the member more than they already have there.
+        """
+
+    def adds_member(
+        self, user: "AbstractUser", invitation_link: "WorkspaceInvitationLink"
+    ) -> bool:
+        """
+        Whether joining through the link adds a member of the workspace to the
+        object of the link itself, like a team, instead of giving them a role on
+        it. Such a join can't be compared with the role the member has, so they
+        confirm it without a role upgrade.
+
+        :param user: A member of the workspace of the link.
+        :param invitation_link: The link that targets an object of this type.
+        :return: True if joining would add the member to the object.
+        """
+
+        return False
+
+    @abc.abstractmethod
+    def give_role(
+        self, user: "AbstractUser", invitation_link: "WorkspaceInvitationLink"
+    ):
+        """
+        Gives the member what the link grants on its object: the role of the link
+        on it, or a place in it when the link adds members to the object.
+
+        :param user: The member who joins through the link.
+        :param invitation_link: The link that targets an object of this type.
+        """
+
+    @abc.abstractmethod
+    def get_manage_permission_checks(
+        self, user: "AbstractUser", invitation_link: "WorkspaceInvitationLink"
+    ) -> List[PermissionCheck]:
+        """
+        Returns the permission checks that the user must all pass to manage the
+        link, the same ones that guard changing and deleting it. They let the links
+        of a workspace that the user can manage be listed with one batched check.
+
+        :param user: The user who wants to manage the link.
+        :param invitation_link: The link that targets an object of this type.
+        :return: The checks that must all be allowed.
+        """
+
+    def get_scope_data(
+        self, invitation_links: List["WorkspaceInvitationLink"]
+    ) -> Dict[int, Dict[str, Any]]:
+        """
+        Returns what the frontend needs to show the object of each link, like its
+        name, by link id. The links all target an object of this type and have
+        their `scope` loaded.
+
+        :param invitation_links: The links that target an object of this type.
+        :return: A dict with the data of the object of each link, by link id.
+        """
+
+        return {
+            invitation_link.id: {
+                "id": invitation_link.scope_id,
+                "name": invitation_link.scope.name,
+            }
+            for invitation_link in invitation_links
+        }
+
+
+class InvitationLinkScopeTypeRegistry(Registry[InvitationLinkScopeType]):
+    """
+    Contains the types of objects inside a workspace that permanent invitation links
+    can target.
+    """
+
+    name = "invitation_link_scope"
 
 
 class ObjectScopeType(Instance, ModelInstanceMixin):
@@ -1355,8 +1762,12 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
     can execute an operation.
     """
 
+    # Interactive users can persist undoable actions and emit product analytics.
+    is_interactive_user: bool = False
+
     display_name_field: Optional[str] = None
     lookup_fields = ("id", "pk")
+    options_list_operation_type: Optional[str] = None
 
     def supports_lookup_field(self, field_name: str) -> bool:
         """Return whether this subject type supports lookup by the given field."""
@@ -1367,6 +1778,22 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
     # must implement get_workspace_subjects, get_workspace_role_uids, and
     # set_workspace_role_uid. Other types keep using RoleAssignment records.
     has_direct_workspace_roles: bool = False
+
+    def track_usage(self, subject: Subject) -> None:
+        """Record usage when a subject dispatches a service through an integration."""
+
+        pass
+
+    def get_specific_type(self, subject: Subject) -> "SubjectType":
+        """
+        Returns the subject type that holds the behaviour of the given subject. Only
+        subject types whose stored subjects differ in behaviour override this.
+
+        :param subject: A subject stored under this subject type.
+        :return: The subject type to ask about the subject.
+        """
+
+        return self
 
     def get_workspace_subjects(self, workspace: "Workspace", include_trash=False):
         """Return the subjects whose direct roles belong to a workspace.
@@ -1393,6 +1820,63 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
         :return: The implementation-specific result of persisting the role.
         """
         raise NotImplementedError()
+
+    def get_display_name(self, subject: Subject) -> str:
+        """Return the snapshot-friendly name used to identify a subject."""
+
+        return str(subject)
+
+    def get_type_display_name(self) -> str:
+        """Return the human-readable name of this subject type."""
+
+        return self.type
+
+    def get_queryset(self, include_trash: bool = False) -> Optional[QuerySet]:
+        """
+        Returns the stored subjects of this type, so callers never pick a manager.
+
+        :param include_trash: Whether trashed subjects are returned as well, for
+            subject types that can be trashed.
+        :return: The subjects, or None when this type is not stored in the database.
+        """
+
+        return None
+
+    def get_trashed_subjects_queryset(self) -> Optional[QuerySet]:
+        """
+        Returns the trashed subjects of this type.
+
+        :return: The trashed subjects, or None when this type cannot be trashed.
+        """
+
+        return None
+
+    def get_options_queryset(
+        self,
+        workspace: Optional["Workspace"] = None,
+        search: str = "",
+        exclude_ids: Optional[List[int]] = None,
+    ) -> Optional[QuerySet]:
+        """Return a standardized queryset of selectable subject options."""
+
+        return None
+
+    def get_historical_options_queryset(
+        self,
+        workspace: Optional["Workspace"] = None,
+        search: str = "",
+        exclude_ids: Optional[List[int]] = None,
+    ) -> Optional[QuerySet]:
+        """Return options including subjects retained for historical records."""
+
+        return self.get_options_queryset(
+            workspace=workspace, search=search, exclude_ids=exclude_ids
+        )
+
+    def get_label(self, subject: Subject) -> str:
+        """Return the label shown when this subject is presented as an option."""
+
+        return self.get_display_name(subject)
 
     def get_workspace_role_uids(
         self,
@@ -1500,6 +1984,29 @@ class SubjectTypeRegistry(Registry[SubjectType], ModelRegistryMixin[Any, Subject
     name = "subject"
     does_not_exist_exception_class = SubjectTypeNotExist
 
+    def get_by_content_type(self, content_type: "ContentType") -> SubjectType:
+        """
+        Returns the subject type of the subjects stored under the given content type.
+
+        :param content_type: The content type of a stored subject reference.
+        :raises SubjectTypeNotExist: When no subject type is registered for it.
+        :return: The subject type.
+        """
+
+        return self.get_for_class(content_type.model_class())
+
+    def get_specific_type(self, subject: Subject) -> SubjectType:
+        """
+        Returns the subject type that holds the behaviour of the given subject, for
+        code that needs what differs between the subjects stored under one type.
+
+        :param subject: The subject.
+        :raises SubjectTypeNotExist: When no subject type is registered for it.
+        :return: The specific subject type.
+        """
+
+        return self.get_by_model(subject).get_specific_type(subject)
+
     def get_serializer(self, model_instance, **kwargs) -> Serializer:
         """
         This function is used to get the correct serializer for a given subject model
@@ -1513,20 +2020,39 @@ class SubjectTypeRegistry(Registry[SubjectType], ModelRegistryMixin[Any, Subject
         instance_type = self.get_by_model(model_instance)
         return instance_type.get_serializer(model_instance, **kwargs)
 
-    def get_subject(self, type_name: str, subject_id: int) -> Optional[Subject]:
+    def get_subject(
+        self, type_name: str, subject_id: int, include_trash: bool = False
+    ) -> Optional[Subject]:
         """
         Returns the subject stored as a type and id pair.
 
         :param type_name: The subject type, for example `auth.User`.
         :param subject_id: The id of the subject.
+        :param include_trash: Whether a trashed subject is returned as well, for
+            subject types that can be trashed.
         :return: The subject, or None when it no longer exists or its type is not
             stored in the database.
         """
 
-        manager = getattr(self.get(type_name).model_class, "objects", None)
-        if manager is None:
-            return None
-        return manager.filter(id=subject_id).first()
+        queryset = self.get(type_name).get_queryset(include_trash=include_trash)
+        return None if queryset is None else queryset.filter(id=subject_id).first()
+
+    def get_trashed_subjects_q(self) -> Q:
+        """
+        Matches rows whose `subject_type` and `subject_id` point at a trashed subject.
+
+        :return: The condition, pairing both fields because IDs overlap across types.
+        """
+
+        trashed_subjects = Q()
+        for subject_type in self.get_all():
+            queryset = subject_type.get_trashed_subjects_queryset()
+            if queryset is not None:
+                trashed_subjects |= Q(
+                    subject_type=subject_type.get_content_type(),
+                    subject_id__in=queryset.values("id"),
+                )
+        return trashed_subjects
 
 
 class OperationType(abc.ABC, Instance):
@@ -1823,6 +2349,9 @@ auth_provider_type_registry = AuthenticationProviderTypeRegistry()
 
 permission_manager_type_registry: PermissionManagerTypeRegistry = (
     PermissionManagerTypeRegistry()
+)
+invitation_link_scope_type_registry: InvitationLinkScopeTypeRegistry = (
+    InvitationLinkScopeTypeRegistry()
 )
 object_scope_type_registry: ObjectScopeTypeRegistry = ObjectScopeTypeRegistry()
 last_viewed_item_type_registry: LastViewedItemTypeRegistry = (

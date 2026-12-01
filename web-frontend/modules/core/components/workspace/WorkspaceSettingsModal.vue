@@ -30,6 +30,8 @@
 
 <script>
 import modal from '@baserow/modules/core/mixins/modal'
+import { notifyIf } from '@baserow/modules/core/utils/error'
+import { getEnabledWorkspaceSettings } from '@baserow/modules/core/workspaceSettingsTypes'
 
 export default {
   name: 'WorkspaceSettingsModal',
@@ -47,21 +49,24 @@ export default {
   },
   computed: {
     registeredSettings() {
-      return this.$registry
-        .getOrderedList('workspaceSettings')
-        .filter((settings) => settings.isEnabled() === true)
+      return getEnabledWorkspaceSettings(
+        this.$registry,
+        this.workspace,
+        this.$hasPermission(
+          'workspace.update',
+          this.workspace,
+          this.workspace.id
+        )
+      )
     },
     settingPageComponent() {
-      const active = Object.values(
-        this.$registry.getAll('workspaceSettings')
-      ).find((setting) => setting.type === this.page)
-      return active ? active.getComponent() : null
+      return this.registeredSettings
+        .find((setting) => setting.type === this.page)
+        ?.getComponent()
     },
   },
   mounted() {
-    this.setPage(
-      Object.values(this.$registry.getOrderedList('workspaceSettings'))[0].type
-    )
+    this.setPage(this.registeredSettings[0]?.type)
   },
   methods: {
     setPage(page) {
@@ -71,15 +76,22 @@ export default {
       return this.page === page
     },
     show(page = null, ...args) {
-      if (page === null) {
-        const settings = Object.values(
-          this.$registry.getAll('workspaceSettings')
-        )
-        this.page = settings.length > 0 ? settings[0].type : ''
-      } else {
-        this.page = page
-      }
+      this.setPage(page ?? this.registeredSettings[0]?.type)
+      this.fetchRolesAndPermissions()
       return modal.methods.show.call(this, ...args)
+    },
+    /**
+     * Some pages are only there for people who can use them, which the
+     * permissions of the workspace tell. They aren't loaded yet when the modal is
+     * opened outside the workspace, like from the list of all workspaces.
+     */
+    async fetchRolesAndPermissions() {
+      try {
+        await this.$store.dispatch('workspace/fetchPermissions', this.workspace)
+        await this.$store.dispatch('workspace/fetchRoles', this.workspace)
+      } catch (error) {
+        notifyIf(error, 'workspace')
+      }
     },
   },
 }

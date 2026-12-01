@@ -1,9 +1,13 @@
 from typing import TYPE_CHECKING
 
 from django.conf import settings
+from django.core.validators import MaxLengthValidator
 from django.db import models
 
-from baserow.contrib.automation.constants import WORKFLOW_NAME_MAX_LEN
+from baserow.contrib.automation.constants import (
+    WORKFLOW_DESCRIPTION_MAX_LEN,
+    WORKFLOW_NAME_MAX_LEN,
+)
 from baserow.contrib.automation.workflows.constants import WorkflowState
 from baserow.core.cache import local_cache
 from baserow.core.graph.models import GraphModelMixin
@@ -19,6 +23,7 @@ from baserow.core.mixins import (
     OrderableMixin,
     TrashableModelMixin,
 )
+from baserow.core.services.deferred_deletion import deferred_service_deletion_context
 from baserow.core.subjects import UserSubjectType
 
 if TYPE_CHECKING:
@@ -52,6 +57,17 @@ class AutomationWorkflow(
     OrderableMixin,
     GraphModelMixin,
 ):
+    untrusted_content = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Blocks custom code nodes until explicitly trusted.",
+    )
+    import_report = models.JSONField(
+        default=list,
+        db_default=[],
+        editable=False,
+        help_text="Active content found during import, using the imported object IDs.",
+    )
     supports_edges = True
 
     automation = models.ForeignKey(
@@ -70,6 +86,13 @@ class AutomationWorkflow(
     )
 
     name = models.CharField(max_length=WORKFLOW_NAME_MAX_LEN)
+    description = models.TextField(
+        blank=True,
+        default="",
+        db_default="",
+        validators=[MaxLengthValidator(WORKFLOW_DESCRIPTION_MAX_LEN)],
+        help_text="Markdown text explaining what this workflow is for.",
+    )
     state = models.CharField(
         choices=WorkflowState.choices,
         default=WorkflowState.DRAFT,
@@ -112,6 +135,10 @@ class AutomationWorkflow(
 
     def get_parent(self):
         return self.automation
+
+    def delete(self, *args, **kwargs):
+        with deferred_service_deletion_context():
+            return super().delete(*args, **kwargs)
 
     @classmethod
     def get_last_order(cls, automation: "Automation"):

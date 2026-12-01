@@ -66,6 +66,17 @@ class TrashableItemType(ModelInstanceMixin, Instance, ABC):
 
         return False
 
+    @property
+    def entry_type(self) -> str:
+        """
+        :returns The `trash_item_type` stored on the trash entry of an item of this
+            type. A type that specialises another one for a sub model can return the
+            type of the one it specialises, so that entries are found by that type.
+            Restoring and permanently deleting the entry then use that type too.
+        """
+
+        return self.type
+
     @abstractmethod
     def get_parent(self, trashed_item: Any) -> Optional[Any]:
         """
@@ -102,6 +113,16 @@ class TrashableItemType(ModelInstanceMixin, Instance, ABC):
         """
 
         pass
+
+    def get_type_display_name(self) -> str:
+        """
+        Should return the human readable name of this trashable type, used when
+        describing trash actions, for example in the audit log.
+
+        :return The display name of this type, which defaults to its type.
+        """
+
+        return self.type
 
     def get_names(self, trashed_item: Any) -> str:
         """
@@ -145,6 +166,17 @@ class TrashableItemType(ModelInstanceMixin, Instance, ABC):
         """
 
         pass
+
+    def get_restore_operation_types(self, trashed_item: Any) -> list[str]:
+        """
+        Returns every operation the user needs, on the restore operation context, to
+        restore this item. Override it when some items need more than the others.
+
+        :param trashed_item: The item being restored.
+        :return: The operation type names to check.
+        """
+
+        return [self.get_restore_operation_type()]
 
     def get_restore_operation_context(self, trash_entry, trashed_item) -> str:
         """

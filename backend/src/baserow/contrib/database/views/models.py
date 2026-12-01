@@ -9,7 +9,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.models import Q
-from django.db.models.query import Prefetch
+from django.db.models.query import Prefetch, prefetch_related_objects
 from django.utils.functional import lazy
 
 from baserow.contrib.database.fields.field_filters import (
@@ -25,6 +25,7 @@ from baserow.contrib.database.views.registries import (
     view_filter_type_registry,
     view_type_registry,
 )
+from baserow.contrib.database.views.utils import filter_orderings_by_field_ids
 from baserow.core.db import specific_queryset
 from baserow.core.mixins import (
     CreatedAndUpdatedOnMixin,
@@ -250,20 +251,20 @@ class View(
         """
 
         can_group_by = view_type_registry.get_by_model(self.specific_class).can_group_by
-        viewsorts_qs = self.viewsort_set
-        if restrict_to_field_ids is not None:
-            viewsorts_qs = viewsorts_qs.filter(field_id__in=restrict_to_field_ids)
+        view_sorts = filter_orderings_by_field_ids(
+            self.viewsort_set.all(), restrict_to_field_ids
+        )
 
         if can_group_by:
-            viewgroupbys_qs = self.viewgroupby_set
-            if restrict_to_field_ids is not None:
-                viewgroupbys_qs = viewgroupbys_qs.filter(
-                    field_id__in=restrict_to_field_ids
-                )
-                # GroupBy's have higher priority and must be sorted by first.
-            return itertools.chain(viewgroupbys_qs.all(), viewsorts_qs.all())
+            # GroupBy's have higher priority and must be sorted by first.
+            return itertools.chain(
+                filter_orderings_by_field_ids(
+                    self.viewgroupby_set.all(), restrict_to_field_ids
+                ),
+                view_sorts,
+            )
         else:
-            return viewsorts_qs.all()
+            return view_sorts
 
     @classmethod
     def get_last_order(cls, table):
@@ -338,14 +339,29 @@ class View(
         # in-efficient because this rarely happens. The most important part
         # is that the check is fast.
         existing_field_ids = [options.field_id for options in existing_field_options]
-        new_field_options = through_model.objects.bulk_create(
-            [
-                view_type.prepare_field_options(self, field.id)
-                for field in fields
-                if field.id not in existing_field_ids
-            ],
-            ignore_conflicts=True,
+
+        # `prepare_field_options` reads all the field options of the view for every
+        # missing field. Nothing is created until the end, so fetch them once.
+        related_name = f"{through_model._meta.model_name}_set"
+        already_prefetched = related_name in getattr(
+            self, "_prefetched_objects_cache", {}
         )
+        if not already_prefetched:
+            prefetch_related_objects([self], related_name)
+
+        try:
+            new_field_options = through_model.objects.bulk_create(
+                [
+                    view_type.prepare_field_options(self, field.id)
+                    for field in fields
+                    if field.id not in existing_field_ids
+                ],
+                ignore_conflicts=True,
+            )
+        finally:
+            # The fetched options don't include the new ones anymore.
+            if not already_prefetched:
+                self._prefetched_objects_cache.pop(related_name, None)
         return new_field_options
 
 
@@ -827,22 +843,30 @@ class FormView(View):
         help_text="The users that must be notified when the form is submitted.",
     )
 
-    @property
-    def active_field_options(self):
+    @staticmethod
+    def active_field_options_in(workspace):
+        """
+        The enabled field options of every form view in the workspace, without the
+        fields that can't be used in a form because of permissions.
+        """
+
         from baserow.contrib.database.views.handler import CoreHandler
 
-        # Filter out fields that cannot be used in the form view due to permissions.
         field_qs = CoreHandler().filter_queryset(
             AnonymousUser(),
             SubmitAnonymousFieldValuesOperationType.type,
             Field.objects.all(),
-            self.table.database.workspace,
+            workspace,
+        )
+        return FormViewFieldOptions.objects.filter(
+            enabled=True, field__read_only=False, field__in=field_qs
         )
 
+    @property
+    def active_field_options(self):
         return (
-            FormViewFieldOptions.objects.filter(
-                form_view=self, enabled=True, field__read_only=False, field__in=field_qs
-            )
+            self.active_field_options_in(self.table.database.workspace)
+            .filter(form_view=self)
             .prefetch_related(
                 "conditions",
                 "condition_groups",

@@ -24,8 +24,10 @@ from rest_framework.serializers import Serializer
 from baserow.contrib.database.fields.field_filters import OptionallyAnnotatedQ
 from baserow.core.db import specific_iterator
 from baserow.core.exceptions import PermissionDenied
+from baserow.core.formula.validator import ensure_string
 from baserow.core.handler import CoreHandler
-from baserow.core.models import Workspace, WorkspaceUser
+from baserow.core.identities.import_export import imported_identity_emails
+from baserow.core.models import Workspace
 from baserow.core.registries import (
     ImportExportConfig,
     OperationType,
@@ -360,11 +362,17 @@ class ViewType(
             ]
 
         if self.can_share:
-            serialized["public"] = view.public
+            serialized["public"] = (
+                view.public and not import_export_config.is_user_template
+            )
 
         if self.can_set_default_values and view.table_id is not None:
             default_row_values = self._export_default_row_values(
-                view, cache, files_zip, storage
+                view,
+                cache,
+                files_zip if import_export_config.is_user_template else None,
+                storage,
+                is_user_template=import_export_config.is_user_template,
             )
             if default_row_values:
                 serialized["default_row_values"] = default_row_values
@@ -426,6 +434,7 @@ class ViewType(
             id_mapping["database_views"] = {}
             # Must be kept in sync with
             # `src/baserow/contrib/database/table/handler.py::duplicate_table`
+            # and `SEEDED_ID_MAPPINGS` in `baserow.core.import_export.id_mapping`.
             id_mapping["database_view_filters"] = {}
             id_mapping["database_view_filter_groups"] = {}
             id_mapping["database_view_sortings"] = {}
@@ -446,14 +455,10 @@ class ViewType(
                 )
 
             if owned_by_workspace is not None:
-                workspaceusers_from_workspace = WorkspaceUser.objects.filter(
-                    workspace_id=owned_by_workspace.id
-                ).select_related("user")
-
-                for workspaceuser in workspaceusers_from_workspace:
-                    id_mapping["owned_by"][workspaceuser.user.email] = (
-                        workspaceuser.user
-                    )
+                id_mapping["owned_by"] = {
+                    **CoreHandler.get_user_email_mapping(owned_by_workspace.id, []),
+                    **imported_identity_emails(id_mapping),
+                }
 
         try:
             ownership_type = view_ownership_type_registry.get(
@@ -642,7 +647,9 @@ class ViewType(
             for field_id, field_object in table.get_model()._field_objects.items()
         }
 
-    def _export_default_row_values(self, view, cache, files_zip, storage):
+    def _export_default_row_values(
+        self, view, cache, files_zip, storage, *, is_user_template=False
+    ):
         """
         Exports the default row values for the given view as a serialized dict.
         Uses the prefetched ``view_default_values`` related manager when
@@ -651,6 +658,9 @@ class ViewType(
         ``specific_iterator`` if not already set by the caller. The value is
         passed through the field type's ``export_serialized_default_value``
         hook so that internal IDs can be converted to portable representations.
+        Write-only fields can't have default values, so an entry stored for one,
+        or stored while its field was one, is left out. A user-template copy also
+        passes each value through ``get_user_template_export_value``.
         """
 
         from baserow.contrib.database.fields.models import Field
@@ -669,16 +679,34 @@ class ViewType(
                 for f in specific_iterator(Field.objects.filter(table_id=table_id))
             }
         fields_by_id = cache[cache_key]
+        write_only_types = {
+            t.type for t in field_type_registry.get_all() if t.write_only
+        }
 
         serialized_values = {}
         for default_value in default_values:
             value = default_value.value
             field = fields_by_id.get(default_value.field_id)
-            if field is not None and value is not None:
-                field_type = field_type_registry.get_by_model(field.specific_class)
+            field_type = (
+                field_type_registry.get_by_model(field.specific_class)
+                if field is not None
+                else None
+            )
+            if (
+                field_type is not None and field_type.write_only
+            ) or default_value.field_type in write_only_types:
+                continue
+            if field_type is not None and value is not None:
                 value = field_type.export_serialized_default_value(
-                    value, field, workspace_id, cache
+                    value,
+                    field,
+                    workspace_id,
+                    cache,
+                    files_zip=files_zip,
+                    storage=storage,
                 )
+                if is_user_template:
+                    value = field_type.get_user_template_export_value(field, value)
 
             serialized_values[str(default_value.field_id)] = {
                 "field_id": default_value.field_id,
@@ -708,10 +736,14 @@ class ViewType(
         objects.
         """
 
+        from baserow.contrib.database.fields.registries import field_type_registry
         from baserow.contrib.database.views.models import ViewDefaultValue
 
         workspace_id = table.database.workspace_id
         model = table.get_model()
+        write_only_types = {
+            t.type for t in field_type_registry.get_all() if t.write_only
+        }
         records = []
 
         for _old_field_id, default_value_data in default_row_values.items():
@@ -725,12 +757,22 @@ class ViewType(
 
             field_obj = model._field_objects[new_field_id]
             field_type = field_obj["type"]
+            if (
+                field_type.write_only
+                or default_value_data.get("field_type") in write_only_types
+            ):
+                continue
             field_type_str = field_type.type
 
             value = default_value_data.get("value")
             if value is not None:
                 value = field_type.import_serialized_default_value(
-                    value, id_mapping, workspace_id, cache
+                    value,
+                    id_mapping,
+                    workspace_id,
+                    cache,
+                    files_zip=files_zip,
+                    storage=storage,
                 )
 
             records.append(
@@ -1192,6 +1234,28 @@ class ViewFilterType(Instance):
     allowing field types to alias themselves to another type for filtering purposes.
     """
 
+    deprecated = False
+    """Hidden from new filter choices, but still supported for existing filters."""
+
+    value_type = "text"
+    """Raw value format: text, number, select_option, boolean or date."""
+
+    uses_value = True
+    """Whether this filter compares the field against a supplied value."""
+
+    accepts_multiple_values = False
+    """
+    Whether `prepare_value` combines a list of resolved values into one filter
+    value itself. Otherwise, callers with several values apply the filter once per
+    value.
+    """
+
+    negated = False
+    """
+    Whether the filter excludes the rows matching its value. Callers applying the
+    filter once per value combine negated filters with AND, the others with OR.
+    """
+
     def default_filter_on_exception(self):
         """The default Q to use when the filter value is of an incompatible type."""
 
@@ -1215,6 +1279,10 @@ class ViewFilterType(Instance):
         """
 
         raise NotImplementedError("Each must have his own get_filter method.")
+
+    def prepare_value(self, value: Any) -> str:
+        """Convert a resolved formula value to this filter's input representation."""
+        return ensure_string(value)
 
     def get_preload_values(self, view_filter) -> dict:
         """
@@ -1594,6 +1662,22 @@ class FormViewModeRegistry(Registry):
 class ViewOwnershipType(Instance):
     """
     A `ViewOwnershipType` represents allowed style of view ownership.
+    """
+
+    default_values_authorized_when_configured = False
+    """
+    Whether a link row default value can be applied to a new row without the person
+    creating the row being able to read the linked table. That only holds for views
+    that the people using them don't configure themselves, so the check when saving
+    the default is what counts.
+    """
+
+    can_be_used_by_integrations = True
+    """
+    Whether an integration, such as the Local Baserow one, may offer views of this
+    ownership type and let its services use them. An integration is shared by
+    everyone who works on the application, so views that belong to a single user
+    must set this to `False`.
     """
 
     def can_import_view(self, serialized_data: Dict, id_mapping: Dict) -> bool:

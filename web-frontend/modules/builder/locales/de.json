@@ -1,4 +1,16 @@
 {
+    "previewSecurityNotice": {
+        "untrustedSummary": "Importierter Code und eingebettete Inhalte sind in dieser Vorschau blockiert.",
+        "untrustedDetails": "Verwenden Sie „Prüfen und vertrauen“ im Kopfbereich der Anwendung oder in den allgemeinen Einstellungen, um den Importbericht zu prüfen und diese Inhalte zu aktivieren.",
+        "summary": "JavaScript ist in dieser Vorschau eingeschränkt.",
+        "expand": "Details anzeigen",
+        "collapse": "Details ausblenden",
+        "details": "Diese Vorschau teilt sich ihre Domain mit dem Baserow-Editor. Daher sind benutzerdefiniertes JavaScript, Head-HTML und Skripte in HTML-Elementen deaktiviert, und IFrame-Einbettungen können weder Cookies noch Speicher verwenden. Um sie in Aktion zu sehen, veröffentlichen Sie die Anwendung und öffnen Sie sie dort. Ein Administrator kann Vorschauen außerdem mit BASEROW_BUILDER_PREVIEW_URL eine eigene Domain geben oder BASEROW_BUILDER_DANGEROUS_RELAX_PREVIEW_SECURITY auf true setzen.",
+        "learnMore": "Dokumentation lesen"
+    },
+    "builderUntrustedContent": {
+        "warning": "Benutzerdefinierter Code und eingebettete Inhalte sind blockiert. Prüfen Sie den Importbericht, bevor Sie den Inhalten vertrauen."
+    },
     "common": {
         "dateFormatTitle": "Datumsformat",
         "dateFormatEU": "Europäisch",
@@ -170,6 +182,7 @@
         "errorDataSourceMissing": "Keine Datenquelle ausgewählt",
         "errorSchemaPropertyMissing": "Keine Schema-Eigenschaft ausgewählt",
         "errorWorkflowActionInError": "Mindestens eine Aktion ist falsch konfiguriert",
+        "errorInvalidVisibilityCondition": "Die Sichtbarkeitsbedingung ist ungültig",
         "errorCollectionFieldInError": "Mindestens ein Feld ist falsch konfiguriert",
         "errorNavigateToPageMissing": "Fehlende Eigenschaft \"Navigieren zu\"",
         "errorPageParameterInError": "Mindestens ein Seitenparameter ist falsch konfiguriert",
@@ -218,7 +231,8 @@
         "visibility": "Sichtbarkeit",
         "events": "Ereignisse",
         "eventsTabDeactivatedNoEvents": "Dieses Element unterstützt keinerlei Ereignisse",
-        "eventsTabInError": "Eine oder mehrere Aktionen sind falsch konfiguriert."
+        "eventsTabInError": "Eine oder mehrere Aktionen sind falsch konfiguriert.",
+        "visibilityTabInError": "Die Sichtbarkeitsbedingung enthält eine ungültige Formel."
     },
     "emptySidePanelState": {
         "message": "Klicken Sie auf eines der Elemente, um weitere Details zu sehen"
@@ -351,9 +365,12 @@
         "uploadFileButton": "Datei hochladen"
     },
     "iframeElementForm": {
+        "untrustedContent": "Eingebettete Inhalte sind blockiert. Verwenden Sie „Prüfen und vertrauen“ im Kopfbereich der Anwendung oder in den allgemeinen Einstellungen, um sie zu prüfen und zu aktivieren.",
         "missingValue": "Fehlende IFrame-Quelle...",
         "emptyValue": "Leere IFrame-Quelle...",
         "editorPreviewPlaceholder": "Dieser iframe wird im Editor nicht angezeigt.\nVerwenden Sie die Vorschau, um zu prüfen, wie er in Ihrer Anwendung aussieht.",
+        "editorEmbedHint": "Manche Einbettungen werden nur in der Vorschau vollständig angezeigt.",
+        "editorEmbedHintPublished": "Manche Einbettungen werden nur in Ihrer veröffentlichten Anwendung vollständig angezeigt.",
         "sourceTypeLabel": "Quellen-Typ",
         "urlLabel": "URL",
         "urlPlaceholder": "Link zur externen Ressource, welche eingebettet werden soll",
@@ -421,7 +438,8 @@
         "domainNameLabel": "Domänen-Name"
     },
     "subDomainForm": {
-        "domainNameLabel": "Domänen-Name"
+        "domainNameLabel": "Domänen-Name",
+        "noDotError": "Die Subdomain darf keinen Punkt enthalten"
     },
     "subDomainDetails": {
         "text": "Die DNS-Einstellungen der Domäne sind bereits konfiguriert und überprüft worden. Es funktioniert, ohne dass zusätzliche Änderungen vorgenommen werden müssen."
@@ -544,7 +562,9 @@
         "loginToastMessage": "Sie wurden erfolgreich eingeloggt.",
         "loginErrorToastTitle": "Authentifizierung fehlgeschlagen",
         "authorizedToastTitle": "Authentifizierung erforderlich",
-        "authorizedToastMessage": "Sie müssen angemeldet sein, um auf diese Seite zugreifen zu können. Bitte loggen Sie sich ein, um fortzufahren."
+        "authorizedToastMessage": "Sie müssen angemeldet sein, um auf diese Seite zugreifen zu können. Bitte loggen Sie sich ein, um fortzufahren.",
+        "siteUpdatedToastTitle": "Seite aktualisiert",
+        "siteUpdatedToastMessage": "Diese Seite wurde aktualisiert, während Sie sie verwendet haben, und wurde daher neu geladen. Bitte versuchen Sie es erneut."
     },
     "integrationSettings": {
         "title": "Integrationen",
@@ -561,6 +581,18 @@
         "searchActionPlaceholder": "Aktionen suchen",
         "noActionsFound": "Keine Aktionen gefunden",
         "errorUniqueName": "Der Name der Datenquelle muss eindeutig sein."
+    },
+    "dataSourceTestForm": {
+        "buttonLabelTest": "Datenquelle testen",
+        "buttonLabelTestAgain": "Datenquelle erneut testen",
+        "testDescription": "Testen Sie diese Datenquelle, um zu sehen, welche Daten sie zurückgibt. Ihre Felder können anschließend in Ihren Elementen verwendet werden.",
+        "sampleDataModalTitle": "Nutzlast für {dataSourceName}",
+        "sampleDataModalSubTitle": "JSON-Nutzlast",
+        "unexpectedError": "Die Datenquelle konnte nicht getestet werden.",
+        "lastResponse": "Letzte Antwort",
+        "succeeded": "Erfolgreich",
+        "failed": "Fehlgeschlagen",
+        "openInFull": "Vollständig öffnen"
     },
     "dataSourceContext": {
         "addDataSource": "Neue Datenquelle hinzufügen",
@@ -757,11 +789,13 @@
     },
     "eventTypes": {
         "clickLabel": "Bei Klick",
+        "changeLabel": "Bei Änderung",
         "submitLabel": "Beim Absenden",
         "afterLoginLabel": "Nach dem Login"
     },
     "getExpressionComponent": {
-        "errorTooltip": "Ungültige Referenz"
+        "errorTooltip": "Ungültige Referenz",
+        "remove": "Diese Daten entfernen"
     },
     "getFormulaComponent": {
         "errorTooltip": "Ungültiger Bezug"
@@ -770,8 +804,10 @@
         "label": "Schriftfarbe"
     },
     "choiceElementForm": {
+        "extraSettings": "Zusätzliche Einstellungen",
         "multiple": "Mehrere Werte zulassen",
         "display": "Anzeige",
+        "enableSearch": "Suche aktivieren",
         "dropdown": "Drop-Down",
         "checkbox": "Kontrollfeld",
         "radio": "Option"
@@ -780,6 +816,7 @@
         "empty": "Keine Optionen verfügbar"
     },
     "tableElementForm": {
+        "styleColumn": "Gestaltung",
         "dataSource": "Datenquelle",
         "fields": "Felder",
         "fieldValueLabel": "Wert",
@@ -855,6 +892,7 @@
     },
     "currentRecordDataProviderType": {
         "index": "Index",
+        "chipSourceName": "Aktueller Datensatz",
         "firstPartName": "Datenquelle: {name}",
         "schemaProperty": "{prefixName}: {schemaProperty}"
     },

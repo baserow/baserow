@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from django.contrib.auth.models import AbstractUser
 
@@ -25,6 +25,7 @@ from baserow.core.user_sources.signals import (
     user_source_updated,
 )
 from baserow.core.user_sources.types import UpdatedUserSource, UserSourceForUpdate
+from baserow.core.user_sources.user_source_user import UserSourceUser
 from baserow.core.utils import extract_undo_redo_values
 
 
@@ -121,6 +122,41 @@ class UserSourceService:
             application=application, base_queryset=user_user_sources
         )
 
+    def list_users_per_user_source(
+        self, user: AbstractUser, application: Application, count: int, search: str
+    ) -> Dict[int, List[UserSourceUser]]:
+        """
+        Lists the first users of each user source of the given application. Reading
+        the users of a user source requires to be allowed to read the user source
+        and to log in as its users.
+
+        :param user: The user trying to list the users.
+        :param application: The application that holds the user_sources.
+        :param count: The maximum number of users to return per user source.
+        :param search: A search term to filter the users.
+        :return: A dict of user source id to the list of its users.
+        """
+
+        user_sources = self.get_user_sources(user, application)
+
+        users_per_user_sources = {}
+        for user_source in user_sources:
+            for operation_type in [
+                ReadUserSourceOperationType,
+                LoginUserSourceOperationType,
+            ]:
+                CoreHandler().check_permissions(
+                    user,
+                    operation_type.type,
+                    workspace=application.workspace,
+                    context=user_source,
+                )
+            users_per_user_sources[user_source.id] = user_source.get_type().list_users(
+                user_source, count=count, search=search
+            )
+
+        return users_per_user_sources
+
     def create_user_source(
         self,
         user: AbstractUser,
@@ -147,6 +183,8 @@ class UserSourceService:
             context=application,
         )
 
+        kwargs = user_source_type.with_default_integration(kwargs, user, application)
+        kwargs = user_source_type.resolve_integration(application, kwargs)
         prepared_values = user_source_type.prepare_values(kwargs, user)
 
         try:
@@ -214,6 +252,7 @@ class UserSourceService:
             )
             new_values["auth_providers"] = kwargs["auth_providers"]
 
+        kwargs = user_source_type.resolve_integration(user_source.application, kwargs)
         prepared_values = user_source_type.prepare_values(kwargs, user, user_source)
 
         # Detect if a user re-count is required. Per user source type

@@ -52,6 +52,10 @@ export class KanbanViewType extends PremiumViewType {
     return 'kanban'
   }
 
+  getAlwaysVisibleFieldIds(view) {
+    return [view.single_select_field, view.card_cover_image_field]
+  }
+
   getDeactivatedClickModal() {
     return [
       PaidFeaturesModal,
@@ -295,6 +299,10 @@ export class KanbanViewType extends PremiumViewType {
 export class CalendarViewType extends PremiumViewType {
   static getType() {
     return 'calendar'
+  }
+
+  getAlwaysVisibleFieldIds(view) {
+    return [view.date_field]
   }
 
   getDeactivatedClickModal() {
@@ -580,6 +588,10 @@ export class TimelineViewType extends BaseBufferedRowViewTypeMixin(
 ) {
   static getType() {
     return 'timeline'
+  }
+
+  getAlwaysVisibleFieldIds(view) {
+    return [view.start_date_field, view.end_date_field]
   }
 
   getDeactivatedClickModal() {

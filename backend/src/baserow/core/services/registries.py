@@ -1,7 +1,18 @@
 from abc import ABC, abstractmethod
 from dataclasses import fields
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional, Tuple, Type, TypeVar
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Set,
+    Tuple,
+    Type,
+    TypeVar,
+)
 
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
@@ -16,13 +27,17 @@ from baserow.core.formula.exceptions import (
     InvalidFormulaContext,
     InvalidFormulaContextContent,
 )
+from baserow.core.formula.literals import get_direct_reference_path
 from baserow.core.formula.parser.exceptions import BaserowFormulaException
-from baserow.core.formula.registries import formula_runtime_function_registry
+from baserow.core.formula.registries import (
+    DataProviderTypeRegistry,
+    formula_runtime_function_registry,
+)
+from baserow.core.formula.types import BASEROW_FORMULA_MODE_RAW
 from baserow.core.formula.validator import ensure_integer
-from baserow.core.integrations.exceptions import IntegrationDoesNotExist
-from baserow.core.integrations.handler import IntegrationHandler
-from baserow.core.integrations.models import Integration
+from baserow.core.integrations.mixins import IntegrationConsumerMixin
 from baserow.core.models import Workspace
+from baserow.core.registries import ImportExportConfig
 from baserow.core.registry import (
     APIUrlsInstanceMixin,
     APIUrlsRegistryMixin,
@@ -38,6 +53,9 @@ from baserow.core.registry import (
 )
 from baserow.core.services.dispatch_context import DispatchContext
 from baserow.core.services.types import DispatchResult, FormulaToResolve
+from baserow.core.services.utils import sanitize_sample_data
+from baserow.core.types import Subject
+from baserow.core.utils import get_value_at_path
 
 from .exceptions import (
     DispatchException,
@@ -61,7 +79,21 @@ class DispatchTypes(str, Enum):
     EVENT = "event"
 
 
+def _only_references_data(value: Any) -> bool:
+    """
+    Whether a formula value is one get call on a known data provider, like
+    ``get('tool_input.<id>')``. Anything with literal text, or a get on a path
+    that isn't data, could hold something private.
+    """
+
+    if not isinstance(value, dict) or value.get("mode") == BASEROW_FORMULA_MODE_RAW:
+        return False
+    path = get_direct_reference_path(value.get("formula") or "")
+    return bool(path) and path[0] in DataProviderTypeRegistry.all_types
+
+
 class ServiceType(
+    IntegrationConsumerMixin,
     APIUrlsInstanceMixin,
     InstanceWithFormulaMixin,
     EasyImportExportMixin[ServiceSubClass],
@@ -75,16 +107,71 @@ class ServiceType(
     A service type describe a specific service of an external integration.
     """
 
-    integration_type = None
-
     SerializedDict: Type[ServiceDictSubClass]
     parent_property_name = "integration"
     id_mapping_name = "services"
 
     default_serializer_field_names = ["sample_data"]
 
-    # Does this service return a list of record?
-    returns_list = False
+    def export_serialized(
+        self,
+        instance: ServiceSubClass,
+        import_export_config: Optional[ImportExportConfig] = None,
+        files_zip=None,
+        storage=None,
+        cache=None,
+    ) -> Dict[str, Any]:
+        """Redact sensitive settings and sanitize samples for external exports."""
+
+        serialized = {
+            key: self.serialize_property(
+                instance,
+                key,
+                import_export_config=import_export_config,
+                files_zip=files_zip,
+                storage=storage,
+                cache=cache,
+            )
+            for key in self.get_property_names()
+        }
+        if serialized.get("sample_data_table_ids") is None:
+            # Left out when unknown, which is what services outside the
+            # automations always have.
+            serialized.pop("sample_data_table_ids", None)
+        if getattr(import_export_config, "exclude_sensitive_data", False):
+            for prop_name in self.sensitive_fields:
+                if prop_name not in serialized:
+                    continue
+                # A value that only points at data, like an action input or an
+                # earlier step, holds nothing of its own and is kept, so the copy
+                # still works.
+                value = serialized[prop_name]
+                if isinstance(value, list):
+                    serialized[prop_name] = [
+                        (
+                            {**row, "value": None}
+                            if isinstance(row, dict)
+                            and not _only_references_data(row.get("value"))
+                            else row
+                        )
+                        for row in value
+                    ]
+                elif not _only_references_data(value):
+                    serialized[prop_name] = None
+        if getattr(import_export_config, "is_user_template", False) or getattr(
+            import_export_config, "exclude_sensitive_data", False
+        ):
+            sample_data = serialized.get("sample_data")
+            serialized["sample_data"] = (
+                None
+                if isinstance(sample_data, dict) and "_error" in sample_data
+                else sanitize_sample_data(sample_data)
+            )
+        return serialized
+
+    # Whether this type's services return a list of records. A type whose services
+    # can return either says so per service in `returns_list`.
+    _returns_list = False
 
     # Whether dispatching this service sends to an endpoint it is configured
     # with, such as HTTP, email, Slack or an AI provider. A file reader that
@@ -100,14 +187,27 @@ class ServiceType(
     # used across modules.
     dispatch_types: List[DispatchTypes] = []
 
-    # By default all service data should be hidden
+    # By default all service data should be hidden. The serializer mixins are
+    # excluded as well because the filterable and sortable mixins add the service
+    # `filters`, `filter_groups` and `sortings` in `to_representation`, regardless
+    # of the field names.
     public_serializer_field_names = []
     public_serializer_field_overrides = {}
+    public_serializer_mixins = []
 
     def is_deactivated(self, workspace: Workspace) -> bool:
         """Return whether this service type is unavailable in the workspace."""
 
         return False
+
+    def get_configuration_errors(self, service: ServiceSubClass) -> dict[str, str]:
+        """Return statically detectable errors, without resolving or dispatching.
+
+        Consumers can keep incomplete drafts and omit them from execution. Formula
+        context references and integration ownership are checked by their caller.
+        """
+
+        return {}
 
     def raise_if_deactivated(self, workspace: Workspace) -> None:
         """Reject use of a deactivated service type when called by its consumer."""
@@ -158,6 +258,21 @@ class ServiceType(
         # Sane default
         return "id"
 
+    def extract_collection_properties(
+        self, service: Service, schema_property: str
+    ) -> List[str]:
+        """
+        Returns the properties of the service's result that a collection element
+        repeating over the items of `schema_property` needs, besides the ones its
+        formulas use.
+
+        :param service: the instance of the service.
+        :param schema_property: the property holding the items.
+        :return: the property names.
+        """
+
+        return [schema_property]
+
     def get_name_property(self, service: Service) -> Optional[str]:
         """
         We need the name of the records for some elements (like the record selector).
@@ -188,48 +303,7 @@ class ServiceType(
         :return: The updated values.
         """
 
-        # We load the actual integration object
-        if "integration_id" in values:
-            integration_id = values.pop("integration_id")
-            if integration_id is not None:
-                try:
-                    integration = IntegrationHandler().get_integration(integration_id)
-                except IntegrationDoesNotExist:
-                    # The integration may be trashed rather than truly gone: undoing
-                    # a data source update can restore an integration_id whose
-                    # integration is still trashed (a later undo step un-trashes it).
-                    # Resolve it from the full set so the FK can still be set; the
-                    # data source stays misconfigured until the integration is
-                    # restored. A genuinely non-existent id still raises.
-                    try:
-                        integration = IntegrationHandler().get_integration(
-                            integration_id,
-                            base_queryset=Integration.objects_and_trash.all(),
-                            specific=False,
-                        )
-                    except IntegrationDoesNotExist:
-                        raise DRFValidationError(
-                            f"The integration with ID {integration_id} does not exist."
-                        )
-
-                # `integration` cannot belong to a different application than the one
-                # that `instance.integration` points to. Skipped when the current
-                # integration has been trashed (it can no longer be resolved, so
-                # `instance.integration` is None).
-                if instance and instance.integration_id and instance.integration:
-                    current_integration_id = instance.integration.application_id
-                    if integration.application_id != current_integration_id:
-                        raise DRFValidationError(
-                            detail=f"The integration with ID {integration_id} is not "
-                            f"related to the given application {current_integration_id}.",
-                            code="invalid_integration",
-                        )
-
-                values["integration"] = integration
-            else:
-                values["integration"] = None
-
-        return values
+        return self.prepare_integration_values(values)
 
     def export_prepared_values(self, instance: Service):
         """
@@ -254,6 +328,59 @@ class ServiceType(
             metadata.
         """
 
+    def get_table_ids(self, service: ServiceSubClass) -> Set[int]:
+        """
+        The IDs of the database tables whose data the service reads or writes, and
+        so whose fields its schema and sample data show. A type that works on
+        tables overrides it, so what shows a table's data can ask which tables a
+        service uses without knowing the type.
+
+        :param service: The specific service.
+        """
+
+        return set()
+
+    def deserialize_property(
+        self,
+        prop_name: str,
+        value: Any,
+        id_mapping: Dict[str, Dict[int, int]],
+        files_zip=None,
+        storage=None,
+        cache=None,
+        **kwargs,
+    ) -> Any:
+        if prop_name == "sample_data_table_ids" and value is not None:
+            # The tables the sample was built from, as they are after the import.
+            # A table the import doesn't hold keeps its ID: the sample stays
+            # hidden from whoever may not see that table.
+            tables = id_mapping.get("database_tables", {})
+            return [tables.get(table_id, table_id) for table_id in value]
+
+        return super().deserialize_property(
+            prop_name,
+            value,
+            id_mapping,
+            files_zip=files_zip,
+            storage=storage,
+            cache=cache,
+            **kwargs,
+        )
+
+    def outdates_sample_data(self, changes: Dict[str, Tuple]) -> bool:
+        """
+        Whether an update making the given changes leaves the service's sample
+        data describing something else than what the service now returns. The
+        sample data of such a service is cleared, so the service has to be
+        tested again before its sample data is used.
+
+        :param changes: The changes made to the service, as passed to
+            `after_update`.
+        :return: True when the sample data must be cleared.
+        """
+
+        return False
+
     def after_update(
         self,
         instance: ServiceSubClass,
@@ -277,15 +404,49 @@ class ServiceType(
         :param instance: The to be deleted service instance.
         """
 
-    def get_context_data(self, service: ServiceSubClass):
+    def get_context_data(
+        self, service: ServiceSubClass, allowed_fields: Optional[List[str]] = None
+    ):
         """
         Return the context data for this service.
 
         This can be overridden by child classes to provide extra context data,
         to complement this service results.
+
+        :param service: The service we want the context data for.
+        :param allowed_fields: The properties which are allowed to be included.
         """
 
         return None
+
+    def get_context_option_names(self, service: ServiceSubClass) -> set[str]:
+        """
+        Return the context data entries that list selectable values of the
+        service's source, like the select options of table fields, rather than
+        describe the service's own result. Surfaces that publish context data can
+        then expose only the entries something explicitly references.
+
+        :param service: The service we want the option entry names for.
+        :return: The names of the context data entries holding options.
+        """
+
+        return set()
+
+    def get_public_context_data(
+        self, service: ServiceSubClass, allowed_fields: Optional[List[str]] = None
+    ):
+        """
+        Return the context data of this service for anonymous visitors, for
+        example of a publicly shared dashboard or a published application. It
+        defaults to the regular context data, service types whose context data
+        includes something visitors must not see, like the configuration of a
+        field, override it.
+
+        :param service: The service we want the public context data for.
+        :param allowed_fields: The properties which are allowed to be included.
+        """
+
+        return self.get_context_data(service, allowed_fields=allowed_fields)
 
     def get_sample_data(
         self, service: ServiceSubClass, dispatch_context: DispatchContext
@@ -408,6 +569,30 @@ class ServiceType(
 
         return path
 
+    def get_result_value(self, service: Service, result: Any, path: List[str]) -> Any:
+        """
+        Read a value from a result of the service, a dispatch result or an event
+        payload. A list service keeps its rows under `results`, so the first path
+        part is the row index and `prepare_value_path` maps the rest.
+
+        :param service: The service that produced the result.
+        :param result: The result to read from.
+        :param path: The path inside the result.
+        :return: The value at the path, or None when there is none.
+        """
+
+        if self.returns_list(service):
+            result = result["results"]
+            if len(path) >= 2:
+                path = [path[0], *self.prepare_value_path(service, path[1:])]
+        else:
+            path = self.prepare_value_path(service, path)
+        return get_value_at_path(result, path)
+
+    def is_filtered(self, service: Service, dispatch_context: DispatchContext) -> bool:
+        """Report whether this service's dispatched result is restricted by filters."""
+        return False
+
     def dispatch_transform(
         self,
         data: Any,
@@ -450,6 +635,13 @@ class ServiceType(
 
         data = self.dispatch_data(service, resolved_values, dispatch_context)
         return self.dispatch_transform(data)
+
+    def before_dispatch(
+        self,
+        service: ServiceSubClass,
+        dispatch_context: DispatchContext,
+    ) -> None:
+        """Hook called immediately before a service executes."""
 
     def after_dispatch(
         self,
@@ -497,6 +689,8 @@ class ServiceType(
         ):
             return DispatchResult(**sample_data)
 
+        self.before_dispatch(service, dispatch_context)
+
         # Formula resolution always runs inside this savepoint. `dispatch_data`
         # and `dispatch_transform` run inside it too, unless the service is
         # external and the dispatch context says its caller sends outside a
@@ -517,9 +711,13 @@ class ServiceType(
         )
         try:
             with transaction.atomic():
-                resolved_values = self.resolve_service_formulas(
-                    service, dispatch_context
+                resolved_values = (dispatch_context.resolved_values or {}).get(
+                    service.id
                 )
+                if resolved_values is None:
+                    resolved_values = self.resolve_service_formulas(
+                        service, dispatch_context
+                    )
                 if not sends_outside:
                     serialized_data = self._dispatch_and_transform(
                         service, resolved_values, dispatch_context
@@ -529,11 +727,18 @@ class ServiceType(
                     service, resolved_values, dispatch_context
                 )
         except Exception as e:
-            if dispatch_context.use_sample_data and (
-                dispatch_context.update_sample_data_for is None
-                or service in dispatch_context.update_sample_data_for
+            if (
+                dispatch_context.use_sample_data
+                and not dispatch_context.keep_sample_data_on_error
+                and (
+                    dispatch_context.update_sample_data_for is None
+                    or service in dispatch_context.update_sample_data_for
+                )
             ):
                 service.sample_data = {"_error": str(e)}
+                service.sample_data_table_ids = (
+                    dispatch_context.get_sample_data_table_ids(service)
+                )
                 service.save()
             raise
         else:
@@ -556,16 +761,50 @@ class ServiceType(
                 # data (PostgreSQL refuses a NUL character in a json column,
                 # for one), the caller's transaction must stay usable so it can
                 # record the failure, and the sentinel is stored the same way
-                # it is for a failed dispatch.
+                # it is for a failed dispatch, unless the context asks to keep
+                # the sample data the service already had.
+                previous_sample_data = service.sample_data
+                previous_table_ids = service.sample_data_table_ids
                 service.sample_data = sample_data
+                service.sample_data_table_ids = (
+                    dispatch_context.get_sample_data_table_ids(service)
+                )
                 try:
                     with transaction.atomic():
                         service.save()
                 except Exception as e:
-                    service.sample_data = {"_error": str(e)}
-                    service.save()
+                    if dispatch_context.keep_sample_data_on_error:
+                        service.sample_data = previous_sample_data
+                        service.sample_data_table_ids = previous_table_ids
+                    else:
+                        service.sample_data = {"_error": str(e)}
+                        service.save()
                     raise
             return serialized_data
+
+    def resume_dispatch(
+        self,
+        service: ServiceSubClass,
+        state: dict,
+        dispatch_context: DispatchContext,
+    ) -> DispatchResult:
+        """
+        Finishes a dispatch that returned a `PendingDispatch`. The consumer that
+        suspended the dispatch calls this once the wait is over, with the `state`
+        the service stored on the pending result. Returns the final result,
+        exactly as `dispatch()` would have.
+
+        :param service: The service instance whose dispatch is resumed.
+        :param state: The state the service stored when it suspended.
+        :param dispatch_context: The context used for the dispatch.
+        :raises NotImplementedError: If the service type never suspends.
+        :return: The final dispatch result.
+        """
+
+        raise NotImplementedError(
+            f"The {self.type} service type returned a pending dispatch but does "
+            "not implement resume_dispatch()."
+        )
 
     def remove_unused_field_names(
         self,
@@ -588,7 +827,7 @@ class ServiceType(
         if result is None:
             return None
 
-        if self.returns_list:
+        if self.returns_list(service):
             return {
                 **result,
                 "results": [
@@ -598,6 +837,17 @@ class ServiceType(
             }
         else:
             return self.remove_unused_field_names(result, allowed_field_names)
+
+    def returns_list(self, service: Service) -> bool:
+        """
+        Whether the given service returns a list of records. By default it's the
+        same for all the services of this type.
+
+        :param service: The specific service.
+        :return: True if the service returns a list of records.
+        """
+
+        return self._returns_list
 
     def get_schema_name(self, service: Service) -> str:
         """
@@ -624,6 +874,23 @@ class ServiceType(
         """
 
         return None
+
+    def generate_public_schema(
+        self, service: Service, allowed_fields: Optional[List[str]] = None
+    ) -> Optional[Dict[str, Any]]:
+        """
+        The JSON Schema of this service for anonymous visitors, for example of a
+        publicly shared dashboard or a published application. It defaults to the
+        regular schema, service types whose schema embeds something visitors must
+        not see override it.
+
+        :param service: The service we want to generate the public schema for.
+        :param allowed_fields: A list of fields that are allowed to be included in the
+            schema.
+        :return: None, or a dictionary representing the schema.
+        """
+
+        return self.generate_schema(service, allowed_fields=allowed_fields)
 
     def enhance_queryset(self, queryset):
         """
@@ -707,7 +974,7 @@ ServiceTypeSubClass = TypeVar("ServiceTypeSubClass", bound=ServiceType)
 class ListServiceTypeMixin:
     """A mixin for services that return lists."""
 
-    returns_list = True
+    _returns_list = True
 
     def prepare_record_ids(self, record_ids: List[Any]) -> List[int]:
         """
@@ -763,11 +1030,23 @@ class ListServiceTypeMixin:
 
 
 class TriggerServiceTypeMixin(ABC):
-    # The callable function which should be called when the event occurs.
-    on_event: Callable = lambda *args: None
-
     # The service is always dispatched by an event.
     dispatch_types = [DispatchTypes.EVENT]
+    # A busy consumer may skip an event unless a type says each of its events counts.
+    events_can_be_skipped = True
+
+    @property
+    def listeners(self) -> List[Callable]:
+        """
+        The callables notified when this trigger type's event occurs, in
+        subscription order. One list per service type instance.
+
+        :return: The listeners subscribed through `start_listening`.
+        """
+
+        if not hasattr(self, "_listeners"):
+            self._listeners: List[Callable] = []
+        return self._listeners
 
     def can_be_immediately_dispatched(self, service: Service):
         """
@@ -780,6 +1059,106 @@ class TriggerServiceTypeMixin(ABC):
         """
 
         return False
+
+    def get_timezone_name(self, service: Service) -> Optional[str]:
+        """
+        The timezone the service is configured in, for consumers that show the
+        moment it fired in the user's local time.
+
+        :param service: The specific trigger service.
+        :return: The IANA timezone name, or `None` when the type has none.
+        """
+
+        return None
+
+    def can_subject_read(
+        self, service: Service, subject: Subject | None, workspace: Workspace
+    ) -> bool:
+        """
+        Whether a subject may read what the service's events carry, for consumers
+        that receive them on its behalf. The default suits events that carry no
+        workspace data, like a schedule's tick.
+
+        :param service: The specific trigger service.
+        :param subject: The subject the consumer acts as, or None for none.
+        :param workspace: The workspace the consumer acts in.
+        :return: Whether the subject may receive the service's events.
+        """
+
+        return True
+
+    def get_form_choices(
+        self, subject: Subject | None, workspace: Workspace
+    ) -> dict | None:
+        """
+        What the service's form may choose from when a consumer configures it for
+        a subject, such as the tables the subject can read. Only data the server
+        must decide belongs here, named like the API; values a host already knows
+        reach the form through the host.
+
+        :param subject: The subject the consumer acts as, or None for none.
+        :param workspace: The workspace the consumer acts in.
+        :return: The choices by name, which hosts pass to the form as the props of
+            the same name, or None when it needs nothing.
+        """
+
+        return None
+
+    def get_event_source_id(self, service: Service) -> int | None:
+        """
+        :param service: The specific trigger service.
+        :return: The id of what the service watches, so a queued event can tell
+            whether its service still watches the same source, or None.
+        """
+
+        return None
+
+    def matches_event(
+        self, service: Service, subject: Subject | None, payload: dict
+    ) -> bool:
+        """Whether the event matches the trigger's settings for its acting subject."""
+        return True
+
+    def split_event_payload(
+        self, service: Service, event_payload: dict[str, Any], size: int
+    ) -> list[dict[str, Any]]:
+        """
+        Split one event's payload into payloads of at most ``size`` records, for
+        consumers that handle a list event in parts. A payload that isn't a list
+        stays whole, and the given payload is never changed, so every listener
+        still receives the event as it happened.
+
+        :param service: The specific trigger service the event fired.
+        :param event_payload: The payload the service produced for the event.
+        :param size: The most records one part holds, raised to 1 when smaller.
+        :return: The parts in order, or the payload alone when it isn't a list or
+            holds no record.
+        """
+
+        if not self.returns_list(service):
+            return [event_payload]
+        records = event_payload["results"]
+        size = max(size, 1)
+        return [
+            {**event_payload, "results": records[start : start + size]}
+            for start in range(0, len(records), size)
+        ] or [event_payload]
+
+    def get_event_context(
+        self, service: Service, event_payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        """
+        The values that describe one event next to its payload, for consumers
+        that show them with it: how many records a list payload holds.
+
+        :param service: The specific trigger service the event fired.
+        :param event_payload: The payload, or one part of it.
+        :return: The values by name: ``count`` for a list payload, none otherwise.
+        """
+
+        if not self.returns_list(service):
+            return {}
+        return {"count": len(event_payload["results"])}
 
     def dispatch_data(
         self,
@@ -796,25 +1175,104 @@ class TriggerServiceTypeMixin(ABC):
     def dispatch_transform(self, data):
         return DispatchResult(data=data)
 
-    def start_listening(self, on_event: Callable) -> None:
+    def start_listening(self, listener: Callable) -> None:
         """
-        Triggers, a type of service which respond to internal and external events and
-        trigger their own dispatch, need the ability to "start" listening to their
-        events. This method ensure that we only begin listening when we need to.
+        Subscribes a listener to this trigger type's events. The type connects to
+        its event source (a Django signal, the Celery beat, ...) only when the
+        first listener subscribes, so nothing is received while nobody consumes.
 
-        :param on_event: A callable function which should be called when
-            the internal or external event occurs.
+        :param listener: Called as `listener(services, event_payload, user=...,
+            isolate_failures=...)` when the event occurs. It may return a list of
+            results, which `TriggerServiceTypeMixin.on_event` concatenates across
+            listeners.
         """
 
-        self.on_event = on_event
+        if listener in self.listeners:
+            return
 
-    def stop_listening(self) -> None:
+        self.listeners.append(listener)
+        if len(self.listeners) == 1:
+            self.connect()
+
+    def stop_listening(self, listener: Callable) -> None:
         """
-        Triggers, a type of service which respond to internal and external events and
-        trigger their own dispatch, need the ability to "stop" listening to their
-        events. This method ensure that we can stop listening when we need to.
-        :return:
+        Unsubscribes a listener. The type disconnects from its event source when
+        the last listener leaves. Unknown listeners are ignored.
+
+        :param listener: The callable given to `start_listening`.
         """
+
+        if listener not in self.listeners:
+            return
+
+        self.listeners.remove(listener)
+        if not self.listeners:
+            self.disconnect()
+
+    def connect(self) -> None:
+        """
+        Starts receiving the events this trigger type reacts to. Called when the
+        first listener subscribes. Types without an event source of their own
+        (e.g. the HTTP trigger, called by its view) keep this no-op.
+        """
+
+    def disconnect(self) -> None:
+        """
+        Stops receiving events. Called when the last listener unsubscribes.
+        """
+
+    def arm(self, service: Service) -> None:
+        """
+        Makes the service receive real events from now on. Types whose services
+        are always live keep this no-op.
+
+        :param service: The specific trigger service to arm.
+        """
+
+    def on_event(
+        self,
+        services: Iterable[Service],
+        event_payload: Dict | Callable | None = None,
+        user: Optional[AbstractUser] = None,
+        isolate_failures: bool = False,
+    ) -> List:
+        """
+        Notifies every listener that an event occurred for the given services.
+
+        :param services: The services the event applies to. Iterated once, so a
+            queryset or iterator is safe to pass.
+        :param event_payload: The event payload, or a callable returning the
+            payload for a given service.
+        :param user: The user who caused the event, if any.
+        :param isolate_failures: Whether a listener should roll back and skip a
+            consumer that fails to start instead of raising.
+        :return: The concatenated results of every listener; `[]` when none has
+            anything to report.
+        """
+
+        services = list(services)
+        if not services:
+            return []
+        results: List = []
+        for listener in self.listeners:
+            result = listener(
+                services, event_payload, user=user, isolate_failures=isolate_failures
+            )
+            if result is not None:
+                results.extend(result)
+        return results
+
+    def after_register(self) -> None:
+        """
+        Subscribes the listeners already added to `service_type_registry`, so a
+        trigger type registered after a consumer (a plugin, a later app) still
+        notifies it. `Registry.register` calls this hook, which is the one place
+        every registration passes through.
+        """
+
+        super().after_register()
+        for listener in service_type_registry.trigger_listeners:
+            self.start_listening(listener)
 
 
 class ServiceTypeRegistry(
@@ -829,6 +1287,49 @@ class ServiceTypeRegistry(
 
     name = "integration_service"
     does_not_exist_exception_class = ServiceTypeDoesNotExist
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.trigger_listeners: list[Callable] = []
+
+    def _trigger_service_types(self) -> list[TriggerServiceTypeMixin]:
+        """
+        :return: The registered service types that respond to events.
+        """
+
+        return [
+            service_type
+            for service_type in self.get_all()
+            if isinstance(service_type, TriggerServiceTypeMixin)
+        ]
+
+    def add_trigger_listener(self, listener: Callable) -> None:
+        """
+        Subscribes `listener` to every trigger service type, the ones registered
+        now and the ones registered later, so a consumer without node types can
+        react to every trigger event.
+
+        :param listener: Called like the listeners of
+            `TriggerServiceTypeMixin.start_listening`; must return a list.
+        """
+
+        if listener not in self.trigger_listeners:
+            self.trigger_listeners.append(listener)
+        for service_type in self._trigger_service_types():
+            service_type.start_listening(listener)
+
+    def remove_trigger_listener(self, listener: Callable) -> None:
+        """
+        Unsubscribes `listener` from every trigger service type and stops
+        subscribing it to the ones registered later.
+
+        :param listener: The listener given to `add_trigger_listener`.
+        """
+
+        if listener in self.trigger_listeners:
+            self.trigger_listeners.remove(listener)
+        for service_type in self._trigger_service_types():
+            service_type.stop_listening(listener)
 
 
 service_type_registry: ServiceTypeRegistry = ServiceTypeRegistry()

@@ -64,6 +64,7 @@ def test_create_workflow(api_client, data_fixture):
         "automation_id": AnyInt(),
         "id": AnyInt(),
         "name": name,
+        "description": "",
         "notification_recipient_ids": [user.id],
         "order": AnyInt(),
         "state": "draft",
@@ -71,6 +72,8 @@ def test_create_workflow(api_client, data_fixture):
         "simulate_until_node_id": None,
         "graph": {},
         "immediate_dispatch": False,
+        "import_report": [],
+        "untrusted_content": False,
     }
 
     workflow = automation.workflows.get(id=response_json["id"])
@@ -152,6 +155,7 @@ def test_read_workflow(api_client, data_fixture):
         "id": workflow.id,
         "order": AnyInt(),
         "name": workflow.name,
+        "description": "",
         "automation_id": automation.id,
         "allow_test_run_until": None,
         "simulate_until_node_id": None,
@@ -160,6 +164,8 @@ def test_read_workflow(api_client, data_fixture):
         "graph": {"0": trigger.id, str(trigger.id): {}},
         "notification_recipient_ids": [],
         "immediate_dispatch": False,
+        "import_report": [],
+        "untrusted_content": False,
     }
 
 
@@ -443,6 +449,7 @@ def test_duplicate_workflow(api_client, data_fixture):
             "automation_id": automation.id,
             "id": workflow.id,
             "name": "test",
+            "description": "",
             "notification_recipient_ids": [],
             "order": AnyInt(),
             "state": "draft",
@@ -450,6 +457,8 @@ def test_duplicate_workflow(api_client, data_fixture):
             "simulate_until_node_id": None,
             "graph": {"0": trigger.id, str(trigger.id): {}},
             "immediate_dispatch": False,
+            "import_report": [],
+            "untrusted_content": False,
         },
         "progress_percentage": 0,
         "state": "pending",
@@ -529,17 +538,29 @@ def test_run_workflow_in_test_mode(api_client, data_fixture):
 
     original_workflow = data_fixture.create_automation_workflow(user=user)
     table_1, fields_1, _ = data_fixture.build_table(
+        database=data_fixture.create_database_application(
+            workspace=original_workflow.automation.workspace
+        ),
         user=user,
         columns=[("Name", "text"), ("Color", "text")],
         rows=[["BMW", "Blue"]],
     )
-    workflow = data_fixture.create_automation_workflow(user=user, create_trigger=False)
+    workflow = data_fixture.create_automation_workflow(
+        user=user,
+        create_trigger=False,
+        automation=data_fixture.create_automation_application(
+            workspace=original_workflow.automation.workspace
+        ),
+    )
     workflow.automation.published_from = original_workflow
     workflow.automation.save()
 
     trigger_service = data_fixture.create_local_baserow_rows_created_service(
         table=table_1,
-        integration=data_fixture.create_local_baserow_integration(user=user),
+        integration=data_fixture.create_local_baserow_integration(
+            application=workflow.automation,
+            user=user,
+        ),
     )
     trigger_node = data_fixture.create_automation_node(
         user=user,
@@ -550,13 +571,17 @@ def test_run_workflow_in_test_mode(api_client, data_fixture):
 
     # Next create an action node
     table_2, fields_2, _ = data_fixture.build_table(
+        database=table_1.database,
         user=user,
         columns=[("Name", "text")],
         rows=[],
     )
     action_service = data_fixture.create_local_baserow_upsert_row_service(
         table=table_2,
-        integration=data_fixture.create_local_baserow_integration(user=user),
+        integration=data_fixture.create_local_baserow_integration(
+            application=workflow.automation,
+            user=user,
+        ),
     )
     action_service.field_mappings.create(
         field=fields_2[0],
@@ -727,6 +752,7 @@ def test_get_workflow_histories_names_who_triggered_the_run(api_client, data_fix
         "id": user.id,
         "type": "auth.User",
         "name": "Ada",
+        "user_type": "human",
     }
 
 
@@ -863,3 +889,77 @@ def test_get_workflow_histories_has_success_and_fail_counts(api_client, data_fix
     assert data["count"] == 3
     assert data["success_count"] == 2
     assert data["fail_count"] == 1
+
+
+@pytest.mark.django_db
+def test_trust_is_scoped_to_one_workflow(api_client, data_fixture):
+    """Trusting one workflow neither trusts a sibling nor bypasses update permissions."""
+
+    user, token = data_fixture.create_user_and_token()
+    automation = data_fixture.create_automation_application(user=user)
+    workflow = data_fixture.create_automation_workflow(
+        automation=automation,
+        untrusted_content=True,
+        import_report=[{"type": "automation_code_node", "id": 123}],
+    )
+    sibling = data_fixture.create_automation_workflow(
+        automation=automation, untrusted_content=True
+    )
+    url = reverse(API_URL_WORKFLOW_ITEM, kwargs={"workflow_id": workflow.id})
+    assert (
+        api_client.patch(url, {"untrusted_content": False}, format="json").status_code
+        == 401
+    )
+    workflow.refresh_from_db()
+    assert workflow.untrusted_content is True
+
+    response = api_client.patch(
+        url,
+        {"untrusted_content": False, "import_report": []},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == 200
+    assert response.json()["untrusted_content"] is False
+    workflow.refresh_from_db()
+    sibling.refresh_from_db()
+    assert workflow.untrusted_content is False
+    assert sibling.untrusted_content is True
+
+    assert workflow.import_report == [{"type": "automation_code_node", "id": 123}]
+
+
+@pytest.mark.django_db
+def test_update_workflow_description(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    workflow = data_fixture.create_automation_workflow(user, name="test")
+
+    url = reverse(API_URL_WORKFLOW_ITEM, kwargs={"workflow_id": workflow.id})
+    response = api_client.patch(
+        url,
+        {"description": "Sends the **weekly** report"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["description"] == "Sends the **weekly** report"
+
+
+@pytest.mark.django_db
+def test_update_workflow_description_too_long(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    workflow = data_fixture.create_automation_workflow(user, name="test")
+
+    url = reverse(API_URL_WORKFLOW_ITEM, kwargs={"workflow_id": workflow.id})
+    response = api_client.patch(
+        url,
+        {"description": "a" * 2001},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    response_json = response.json()
+    assert response_json["error"] == "ERROR_REQUEST_BODY_VALIDATION"
+    assert response_json["detail"]["description"][0]["code"] == "max_length"

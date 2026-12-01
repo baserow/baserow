@@ -1,5 +1,10 @@
 import { Registerable } from '@baserow/modules/core/registry'
 import { ensureInteger } from '@baserow/modules/core/utils/validator'
+import { getValueAtPath } from '@baserow/modules/core/utils/object'
+import { isPlaceholderSampleData } from '@baserow/modules/core/utils/samplePreview'
+
+// Tells a path a result doesn't hold apart from one holding `null`.
+const NO_RESULT_VALUE = Symbol('noResultValue')
 
 export const getCoreGroup = (app) => ({
   id: 'core',
@@ -39,6 +44,15 @@ export class ServiceType extends Registerable {
    */
   get integrationType() {
     return null
+  }
+
+  /**
+   * Extra terms a search for this service matches, besides its name and
+   * description, e.g. "loop" for the iterator.
+   * @returns {string[]}
+   */
+  get aliases() {
+    return []
   }
 
   get group() {
@@ -82,15 +96,42 @@ export class ServiceType extends Registerable {
   }
 
   /**
+   * The name a service goes by until it is given one, worded from how it is
+   * configured, like "Every day at 09:00" or "Rows are created in Orders".
+   * @param {object|null} service The service to name.
+   * @param {object} formChoices What its form chooses from, like `databases`.
+   * @returns {string} The name, the type's name when nothing more fits.
+   */
+  getDefaultName(service, formChoices = {}) {
+    return this.name
+  }
+
+  /**
    * Whether the service is valid.
    * @param service - The service object.
    * @returns {String} - The error message
    */
-  getErrorMessage({ service, workspace = null }) {
+  getErrorMessage({ service, workspace = null, application = null }) {
     const deactivatedReason =
       workspace && this.isDeactivatedReason({ workspace })
     if (deactivatedReason) {
       return deactivatedReason
+    }
+
+    if (application && service?.integration_id) {
+      const integration = this.app.$store.getters[
+        'integration/getIntegrationById'
+      ](application, service.integration_id)
+      if (integration) {
+        const integrationType = this.app.$registry.get(
+          'integration',
+          integration.type
+        )
+        const integrationError = integrationType.getErrorMessage(integration)
+        if (integrationError) {
+          return integrationError
+        }
+      }
     }
 
     return null
@@ -115,10 +156,81 @@ export class ServiceType extends Registerable {
   }
 
   /**
+   * The schema of the context data of the service, like the options of a
+   * single select field. Null when the service has no context data.
+   */
+  getContextDataSchema(service) {
+    return null
+  }
+
+  /**
    * Returns sample data for the given service.
    */
   getSampleData(service) {
     return service.sample_data || null
+  }
+
+  /**
+   * Returns the value found at `path` in a result of the service, a dispatch
+   * result or a sample of one. Mirrors the backend `get_result_value`: a list
+   * service keeps its rows under `results`, so the first path part is the row
+   * index and `prepareValuePath` maps the rest.
+   *
+   * @param {Object} service the service that produced the result.
+   * @param {any} result the result to read from.
+   * @param {Array<String>} path the path inside the result.
+   * @returns the value, or `undefined` when the result holds nothing at that
+   *  path. A path holding `null` returns `null`.
+   */
+  getResultValue(service, result, path) {
+    let valuePath = path
+    if (this.returnsList(service)) {
+      result = result?.results
+      if (path.length >= 2) {
+        valuePath = [path[0], ...this.prepareValuePath(service, path.slice(1))]
+      }
+    } else {
+      valuePath = this.prepareValuePath(service, path)
+    }
+    try {
+      const value = getValueAtPath(result, valuePath, NO_RESULT_VALUE)
+      return value === NO_RESULT_VALUE ? undefined : value
+    } catch {
+      // The result can be older than the schema, so the path may run through
+      // a value that is no longer an object or a list.
+      return undefined
+    }
+  }
+
+  /**
+   * Returns the value found at `path` in the service's sample data, i.e. the
+   * result of its last test.
+   *
+   * @param {Object} service the service to read the sample data of.
+   * @param {Array<String>} path the path inside the result.
+   * @returns the value, or `undefined` when the service has no usable sample
+   *  data or the sample holds nothing at that path.
+   */
+  getSampleValue(service, path) {
+    if (!this.hasSampleValues(service)) {
+      return undefined
+    }
+    return this.getResultValue(service, this.getSampleData(service).data, path)
+  }
+
+  /**
+   * Whether the service has sample data whose values can be shown: it was
+   * tested, its last test didn't fail, and the values are the ones the test
+   * returned. The sample data of an imported workspace or template only holds
+   * placeholders, which would be shown as if they were real.
+   */
+  hasSampleValues(service) {
+    const sample = this.getSampleData(service)
+    return (
+      Boolean(sample) &&
+      sample._error === undefined &&
+      !isPlaceholderSampleData(sample.data)
+    )
   }
 
   /**
@@ -161,9 +273,10 @@ export class ServiceType extends Registerable {
   }
 
   /**
-   * Whether the service returns a collection of records.
+   * Whether the given service returns a collection of records. By default it's
+   * the same for all the services of this type.
    */
-  get returnsList() {
+  returnsList(service) {
     return false
   }
 
@@ -187,6 +300,53 @@ export class ServiceType extends Registerable {
 export const DataSourceServiceTypeMixin = (Base) =>
   class extends Base {
     isDataSource = true
+
+    /** Return optional metadata available alongside the source records. */
+    getContextDataSchema(service) {
+      return service.context_data_schema || null
+    }
+
+    /**
+     * Whether this data source type is left out of the builder's data source
+     * type picker, for types that can be dispatched as data but aren't offered
+     * as builder data sources.
+     */
+    get hiddenInDataSourcePicker() {
+      return false
+    }
+
+    /**
+     * Whether the form of this data source type shows a Test button of its
+     * own, using the `dataSourceTest` the data source form provides.
+     */
+    get hasOwnTestButton() {
+      return false
+    }
+
+    /**
+     * Whether a data source of this type can be tested from its form, to fill
+     * the sample data its schema is built from.
+     */
+    get canBeTested() {
+      return false
+    }
+
+    /**
+     * The image a data source of this type is shown with when it has no
+     * integration, whose image it would otherwise be shown with. Without one,
+     * the type's icon is shown.
+     */
+    get image() {
+      return null
+    }
+
+    /**
+     * Why the last test of the data source found no data, when the test still
+     * stored what it received: an error the test shows although it succeeded.
+     */
+    getTestError(service) {
+      return null
+    }
 
     /**
      * In a service which returns a list, this method is used to
@@ -227,6 +387,14 @@ export const DataSourceServiceTypeMixin = (Base) =>
     }
 
     /**
+     * In a service which returns a list, the fields a collection element, like
+     * a table, starts with when this data source is chosen.
+     */
+    getDefaultCollectionFields(service) {
+      return []
+    }
+
+    /**
      * The maximum number of records that can be returned by this service
      */
     getMaxResultLimit(service) {
@@ -236,8 +404,8 @@ export const DataSourceServiceTypeMixin = (Base) =>
     /**
      * Whether this list data source supports frontend paging controls.
      */
-    get supportsPagination() {
-      return this.returnsList
+    supportsPagination(service) {
+      return this.returnsList(service)
     }
 
     /**
@@ -261,5 +429,24 @@ export const TriggerServiceTypeMixin = (Base) =>
 
     canBeImmediatelyDispatched(service) {
       return false
+    }
+
+    /**
+     * The values that describe one event next to its payload, mirroring the
+     * backend `get_event_context`: how many records a list payload holds.
+     *
+     * @param {object} service The trigger service.
+     * @returns {object} JSON schema properties, by value name.
+     */
+    getEventContextSchema(service) {
+      if (!this.returnsList(service)) {
+        return {}
+      }
+      return {
+        count: {
+          type: 'number',
+          title: this.app.$i18n.t('serviceType.eventCount'),
+        },
+      }
     }
   }

@@ -14,7 +14,7 @@ from baserow.core.exceptions import ApplicationOperationNotSupported
 from baserow.core.integrations.exceptions import IntegrationDoesNotExist
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.models import Application
-from baserow.core.registries import application_type_registry
+from baserow.core.registries import ImportExportConfig, application_type_registry
 from baserow.core.storage import ExportZipFile
 from baserow.core.user_sources.exceptions import UserSourceDoesNotExist
 from baserow.core.user_sources.models import UserSource
@@ -311,16 +311,23 @@ class UserSourceHandler:
     def export_user_source(
         self,
         user_source,
+        import_export_config: Optional[ImportExportConfig] = None,
         files_zip: Optional[ExportZipFile] = None,
         storage: Optional[Storage] = None,
         cache: Optional[Dict] = None,
     ):
-        return user_source.get_type().export_serialized(
+        """Serialize the consumer and register its typed integration reference."""
+        serialized = user_source.get_type().export_serialized(
             user_source,
+            import_export_config=import_export_config,
             files_zip=files_zip,
             storage=storage,
             cache=cache,
         )
+        IntegrationHandler.register_exported_integration(
+            serialized.get("integration_id")
+        )
+        return serialized
 
     def import_user_source(
         self,
@@ -330,6 +337,7 @@ class UserSourceHandler:
         files_zip: Optional[ZipFile] = None,
         storage: Optional[Storage] = None,
         cache: Optional[Dict] = None,
+        import_export_config: Optional[ImportExportConfig] = None,
     ):
         if "user_sources" not in id_mapping:
             id_mapping["user_sources"] = {}
@@ -342,6 +350,7 @@ class UserSourceHandler:
             files_zip=files_zip,
             storage=storage,
             cache=cache,
+            import_export_config=import_export_config,
         )
 
         # Generates the user source uid from user source type once the instance is

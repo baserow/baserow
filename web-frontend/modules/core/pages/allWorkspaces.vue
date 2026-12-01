@@ -17,6 +17,7 @@
         v-model:selected-types="selectedTypes"
         v-model:view-mode="viewMode"
         v-model:sort-by="sortBy"
+        :application-types="filterableApplicationTypes"
         @collapse-all="collapseAll"
         @expand-all="expandAll"
       ></AllWorkspacesHeader>
@@ -98,13 +99,18 @@
         </div>
       </template>
     </div>
+    <TemplateModal
+      v-if="linkedTemplateSlug || linkedOwnTemplates"
+      ref="templateModal"
+      source="link"
+    />
   </div>
 </template>
 
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useStore } from 'vuex'
-import { useRouter, useNuxtApp, useAsyncData } from '#app'
+import { useRoute, useRouter, useNuxtApp, useAsyncData } from '#app'
 import { useHead } from '#imports'
 
 import DashboardVerifyEmail from '@baserow/modules/core/components/dashboard/DashboardVerifyEmail'
@@ -112,6 +118,7 @@ import WorkspaceInvitation from '@baserow/modules/core/components/workspace/Work
 import AllWorkspacesHeader from '@baserow/modules/core/components/allWorkspaces/AllWorkspacesHeader'
 import AllWorkspacesWorkspaceBox from '@baserow/modules/core/components/allWorkspaces/AllWorkspacesWorkspaceBox'
 import AllWorkspacesApplicationCard from '@baserow/modules/core/components/allWorkspaces/AllWorkspacesApplicationCard'
+import TemplateModal from '@baserow/modules/core/components/template/TemplateModal'
 import { getRoleTranslations } from '@baserow/modules/core/store/workspace'
 import { SIDEBAR_TYPES } from '@baserow/modules/core/utils/constants'
 import { CORE_ACTION_SCOPES } from '@baserow/modules/core/utils/undoRedoConstants'
@@ -146,6 +153,7 @@ definePageMeta({
 
 const store = useStore()
 const router = useRouter()
+const route = useRoute()
 const nuxtApp = useNuxtApp()
 const { $registry, $i18n } = nuxtApp
 
@@ -211,12 +219,15 @@ const search = ref('')
 const query = computed(() => search.value.trim())
 const searchActive = computed(() => query.value !== '')
 
-const applicationTypeCount = $registry.getOrderedList('application').length
+// A type that can't be created, like one behind a disabled flag, isn't offered.
+const filterableApplicationTypes = $registry
+  .getOrderedList('application')
+  .filter((applicationType) => applicationType.canBeCreated())
 // Starting with nothing selected means "no filtering", which makes toggling
 // the first type on feel nicer than having to deselect all the others.
 const selectedTypes = ref([])
 const typeFilterActive = computed(() =>
-  isTypeFilterActive(selectedTypes.value, applicationTypeCount)
+  isTypeFilterActive(selectedTypes.value, filterableApplicationTypes.length)
 )
 
 const collapsedIds = ref(new Set())
@@ -367,8 +378,23 @@ function keydownCapture(event) {
 // The cards show relative dates that must keep ageing while the page is open.
 provideNow()
 
+const linkedTemplateSlug =
+  typeof route.query.template === 'string' ? route.query.template : null
+const linkedOwnTemplates = route.query.templates === 'own'
+const templateModal = ref(null)
+
 onMounted(() => {
   document.addEventListener('keydown', keydownCapture, true)
+  if (linkedTemplateSlug || linkedOwnTemplates) {
+    router.replace({
+      query: { ...route.query, template: undefined, templates: undefined },
+    })
+  }
+  if (linkedTemplateSlug) {
+    templateModal.value.show(linkedTemplateSlug)
+  } else if (linkedOwnTemplates) {
+    templateModal.value.showOwn()
+  }
 })
 
 onBeforeUnmount(() => {

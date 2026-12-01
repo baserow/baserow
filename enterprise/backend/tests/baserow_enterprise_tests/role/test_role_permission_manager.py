@@ -1,10 +1,14 @@
 from django.db import IntegrityError, connection, reset_queries
+from django.db.models import Q
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
 import pytest
 from tqdm import tqdm
 
+from baserow.contrib.agent.operations import (
+    ContinueAgentTriggeredConversationOperationType,
+)
 from baserow.contrib.database.fields.operations import (
     ReadFieldOperationType,
     SubmitAnonymousFieldValuesOperationType,
@@ -29,11 +33,15 @@ from baserow.contrib.database.table.operations import (
     ReadDatabaseTableOperationType,
     UpdateDatabaseTableOperationType,
 )
+from baserow.contrib.database.views.operations import (
+    ReadViewOperationType,
+    UpdateViewOperationType,
+)
 from baserow.core.ai_provider.operations import ManageAIProvidersOperationType
 from baserow.core.cache import local_cache
 from baserow.core.exceptions import PermissionException
 from baserow.core.handler import CoreHandler
-from baserow.core.models import Application
+from baserow.core.models import Application, User
 from baserow.core.notifications.operations import (
     ClearNotificationsOperationType,
     ListNotificationsOperationType,
@@ -51,10 +59,11 @@ from baserow.core.operations import (
     UpdateSettingsOperationType,
     UpdateWorkspaceOperationType,
 )
-from baserow.core.registries import operation_type_registry
+from baserow.core.registries import WorkspaceFilterDecision, operation_type_registry
 from baserow.core.snapshots.handler import SnapshotHandler
 from baserow.core.types import PermissionCheck
 from baserow.core.utils import Progress
+from baserow_enterprise.role.constants import BUILDER_ROLE_UID, VIEWER_ROLE_UID
 from baserow_enterprise.role.default_roles import default_roles
 from baserow_enterprise.role.handler import RoleAssignmentHandler
 from baserow_enterprise.role.models import Role
@@ -948,6 +957,71 @@ def test_check_multiple_permissions(data_fixture, enterprise_data_fixture):
     ]
 
 
+def _batched_check_query_count(data_fixture, actor_count: int) -> int:
+    members = [data_fixture.create_user() for _ in range(actor_count)]
+    workspace = data_fixture.create_workspace(
+        custom_permissions=[(member, BUILDER_ROLE_UID) for member in members]
+    )
+    identities = [
+        data_fixture.create_identity(workspace=workspace, role_uid=BUILDER_ROLE_UID)
+        for _ in range(actor_count)
+    ]
+    database = data_fixture.create_database_application(workspace=workspace)
+    actors = list(
+        User.objects_and_identities.filter(
+            id__in=[actor.id for actor in members + identities]
+        )
+    )
+    with local_cache.context(), CaptureQueriesContext(connection) as queries:
+        allowed = CoreHandler().check_permission_for_multiple_actors(
+            actors, ListTablesDatabaseTableOperationType.type, workspace, database
+        )
+    assert len(allowed) == len(actors)
+    return len(queries)
+
+
+@pytest.mark.django_db
+def test_batched_role_check_queries_do_not_grow_with_actors(data_fixture):
+    few = _batched_check_query_count(data_fixture, 2)
+    many = _batched_check_query_count(data_fixture, 20)
+
+    assert many <= few
+
+
+@pytest.mark.django_db
+def test_check_multiple_permissions_reuses_operations_only_within_batch(
+    data_fixture, mocker
+):
+    owner = data_fixture.create_user()
+    users = [data_fixture.create_user() for _ in range(2)]
+    workspace = data_fixture.create_workspace(
+        user=owner, custom_permissions=[(user, VIEWER_ROLE_UID) for user in users]
+    )
+    applications = [
+        data_fixture.create_database_application(workspace=workspace) for _ in range(2)
+    ]
+    checks = [
+        PermissionCheck(user, UpdateApplicationOperationType.type, application)
+        for user in users
+        for application in applications
+    ]
+    manager = RolePermissionManagerType()
+    operations = mocker.spy(manager, "get_role_operations")
+
+    result = manager.check_multiple_permissions(checks, workspace=workspace)
+    assert all(isinstance(result[check], PermissionException) for check in checks)
+    operations.assert_called_once()
+
+    handler = RoleAssignmentHandler()
+    handler.assign_role(users[0], workspace, handler.get_role_by_uid(BUILDER_ROLE_UID))
+    operations.reset_mock()
+    result = manager.check_multiple_permissions(checks, workspace=workspace)
+    assert all(result[check] is True for check in checks[:2])
+    assert all(isinstance(result[check], PermissionException) for check in checks[2:])
+    # A new batch resolves current roles, while each role is expanded only once.
+    assert operations.call_count == 2
+
+
 @pytest.mark.django_db(transaction=True)
 @override_settings(
     PERMISSION_MANAGERS=["core", "staff", "member", "role", "basic"],
@@ -1442,6 +1516,8 @@ def test_all_operations_are_in_at_least_one_default_role(data_fixture):
         MarkNotificationAsReadOperationType.type,
         WriteFieldValuesOperationType.type,
         SubmitAnonymousFieldValuesOperationType.type,
+        # Roles never see it: participation rules or the core manager decide it
+        ContinueAgentTriggeredConversationOperationType.type,
     ]
 
     all_ops_in_roles = set()
@@ -1821,6 +1897,8 @@ def test_fetching_permissions_does_not_extra_queries_per_snapshot(
         CoreHandler().get_permissions(viewer, workspace=workspace)
 
     # Let's create a snapshot of the database
+    database.max_snapshots = 2
+    database.save()
     handler = SnapshotHandler()
     snapshot = handler.create(database.id, admin, "Test snapshot")
     handler.perform_create(snapshot, Progress(100))
@@ -1848,6 +1926,8 @@ def test_fetching_permissions_does_not_extra_queries_per_snapshot(
         CoreHandler().get_permissions(viewer, workspace=workspace)
 
     # Let's create a snapshot of the builder app
+    builder.max_snapshots = 1
+    builder.save()
     handler = SnapshotHandler()
     snapshot = handler.create(builder.id, admin, "Test snapshot")
     handler.perform_create(snapshot, Progress(100))
@@ -2057,3 +2137,325 @@ def test_the_dispatch_operation_reaches_the_roles_of_an_existing_instance(
 
     created = table.get_model().objects.exclude(id=row.id).get()
     assert getattr(created, f"field_{name_field.id}") == "Ada"
+
+
+@pytest.mark.django_db
+def test_workspace_admin_is_never_locked_out(data_fixture, enterprise_data_fixture):
+    admin = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin)
+    database = data_fixture.create_database_application(user=admin, workspace=workspace)
+    table = data_fixture.create_database_table(user=admin, database=database)
+    team = enterprise_data_fixture.create_team(workspace=workspace, members=[admin])
+
+    no_access_role = Role.objects.get(uid="NO_ACCESS")
+    handler = RoleAssignmentHandler()
+    handler.assign_role(admin, workspace, role=no_access_role, scope=table)
+    handler.assign_role(
+        team, workspace, role=no_access_role, scope=database.application_ptr
+    )
+
+    perm_manager = RolePermissionManagerType()
+
+    checks = [
+        PermissionCheck(admin, ReadDatabaseTableOperationType.type, table),
+        PermissionCheck(admin, DeleteDatabaseTableOperationType.type, table),
+        PermissionCheck(
+            admin, ReadApplicationOperationType.type, database.application_ptr
+        ),
+        PermissionCheck(admin, DeleteWorkspaceOperationType.type, workspace),
+    ]
+    result = perm_manager.check_multiple_permissions(checks, workspace)
+    assert [result[check] for check in checks] == [True, True, True, True]
+
+    assert CoreHandler().check_permissions(
+        admin, DeleteDatabaseTableOperationType.type, workspace=workspace, context=table
+    )
+
+    permissions = perm_manager.get_permissions_object(admin, workspace)
+    assert len(permissions) == len(operation_type_registry.get_all())
+    assert all(policy["exceptions"] == [] for policy in permissions.values())
+    for operation_type in [
+        ReadDatabaseTableOperationType,
+        DeleteDatabaseTableOperationType,
+        ListTablesDatabaseTableOperationType,
+        ReadApplicationOperationType,
+        DeleteWorkspaceOperationType,
+    ]:
+        assert permissions[operation_type.type] == {
+            "default": True,
+            "exceptions": [],
+        }
+    # Operations the admin role itself doesn't hold stay denied.
+    assert permissions[UpdateSettingsOperationType.type]["default"] is False
+
+    tables = perm_manager.filter_queryset(
+        admin,
+        ListTablesDatabaseTableOperationType.type,
+        Table.objects.filter(database__workspace=workspace),
+        workspace=workspace,
+    )
+    assert list(tables) == [table]
+
+    applications = perm_manager.filter_queryset(
+        admin,
+        ListApplicationsWorkspaceOperationType.type,
+        Application.objects.filter(workspace=workspace),
+        workspace=workspace,
+    )
+    assert list(applications) == [database.application_ptr]
+
+
+@pytest.mark.django_db
+def test_team_admin_on_a_database_does_not_protect_its_tables(
+    data_fixture, enterprise_data_fixture
+):
+    # Only the admin role a member holds themselves is kept on everything inside.
+    # The admin role of a team applies on the database, and a lower role on a
+    # table inside still wins there.
+    owner = data_fixture.create_user()
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(
+        user=owner, custom_permissions=[(user, "EDITOR")]
+    )
+    database = data_fixture.create_database_application(user=owner, workspace=workspace)
+    table = data_fixture.create_database_table(user=owner, database=database)
+    other_table = data_fixture.create_database_table(user=owner, database=database)
+    team = enterprise_data_fixture.create_team(workspace=workspace, members=[user])
+
+    admin_role = Role.objects.get(uid="ADMIN")
+    no_access_role = Role.objects.get(uid="NO_ACCESS")
+    handler = RoleAssignmentHandler()
+    handler.assign_role(
+        team, workspace, role=admin_role, scope=database.application_ptr
+    )
+    handler.assign_role(user, workspace, role=no_access_role, scope=table)
+
+    perm_manager = RolePermissionManagerType()
+
+    checks = [
+        PermissionCheck(user, DeleteDatabaseTableOperationType.type, other_table),
+        PermissionCheck(user, ReadDatabaseTableOperationType.type, table),
+    ]
+    result = perm_manager.check_multiple_permissions(checks, workspace)
+    assert result[checks[0]] is True
+    assert isinstance(result[checks[1]], PermissionException)
+
+    permissions = perm_manager.get_permissions_object(user, workspace)
+    assert permissions[ReadDatabaseTableOperationType.type] == {
+        "default": True,
+        "exceptions": [table.id],
+    }
+
+    tables = perm_manager.filter_queryset(
+        user,
+        ListTablesDatabaseTableOperationType.type,
+        Table.objects.filter(database__workspace=workspace),
+        workspace=workspace,
+    )
+    assert list(tables) == [other_table]
+
+
+@pytest.mark.django_db
+def test_admin_of_an_application_keeps_access_to_everything_inside_it(
+    data_fixture, enterprise_data_fixture
+):
+    owner = data_fixture.create_user()
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(
+        user=owner, custom_permissions=[(user, "EDITOR")]
+    )
+    database_1 = data_fixture.create_database_application(
+        user=owner, workspace=workspace
+    )
+    table_1_1 = data_fixture.create_database_table(user=owner, database=database_1)
+    table_1_2 = data_fixture.create_database_table(user=owner, database=database_1)
+    view_1_1 = data_fixture.create_grid_view(user=owner, table=table_1_1)
+    database_2 = data_fixture.create_database_application(
+        user=owner, workspace=workspace
+    )
+    table_2_1 = data_fixture.create_database_table(user=owner, database=database_2)
+    team = enterprise_data_fixture.create_team(workspace=workspace, members=[user])
+
+    admin_role = Role.objects.get(uid="ADMIN")
+    no_access_role = Role.objects.get(uid="NO_ACCESS")
+    handler = RoleAssignmentHandler()
+    handler.assign_role(
+        user, workspace, role=admin_role, scope=database_1.application_ptr
+    )
+    handler.assign_role(user, workspace, role=no_access_role, scope=table_1_1)
+    handler.assign_role(team, workspace, role=no_access_role, scope=view_1_1.view_ptr)
+    handler.assign_role(user, workspace, role=no_access_role, scope=table_2_1)
+
+    def allowed(operation_name, context):
+        return CoreHandler().check_permissions(
+            user,
+            operation_name,
+            workspace=workspace,
+            context=context,
+            raise_permission_exceptions=False,
+        )
+
+    assert allowed(DeleteDatabaseTableOperationType.type, table_1_1)
+    assert allowed(UpdateViewOperationType.type, view_1_1)
+    assert allowed(ReadViewOperationType.type, view_1_1)
+    assert allowed(UpdateDatabaseTableOperationType.type, table_1_2)
+    assert not allowed(ReadDatabaseTableOperationType.type, table_2_1)
+    # Still an editor elsewhere.
+    assert not allowed(DeleteApplicationOperationType.type, database_2.application_ptr)
+
+    perm_manager = RolePermissionManagerType()
+    permissions = perm_manager.get_permissions_object(user, workspace)
+    assert permissions[ReadDatabaseTableOperationType.type] == {
+        "default": True,
+        "exceptions": [table_2_1.id],
+    }
+    delete_policy = permissions[DeleteDatabaseTableOperationType.type]
+    assert delete_policy["default"] is False
+    # The exception ids come from a set, so their order isn't guaranteed.
+    assert sorted(delete_policy["exceptions"]) == sorted([table_1_1.id, table_1_2.id])
+
+    tables = perm_manager.filter_queryset(
+        user,
+        ListTablesDatabaseTableOperationType.type,
+        Table.objects.filter(database__workspace=workspace).order_by("id"),
+        workspace=workspace,
+    )
+    assert list(tables) == [table_1_1, table_1_2]
+
+
+@pytest.mark.django_db
+def test_filter_queryset_for_workspaces_applies_admin_precedence(data_fixture):
+    user = data_fixture.create_user()
+    owner = data_fixture.create_user()
+    workspace_1 = data_fixture.create_workspace(user=user)
+    workspace_2 = data_fixture.create_workspace(
+        user=owner, custom_permissions=[(user, "EDITOR")]
+    )
+    database_1 = data_fixture.create_database_application(
+        user=user, workspace=workspace_1
+    )
+    table_1 = data_fixture.create_database_table(user=user, database=database_1)
+    database_2 = data_fixture.create_database_application(
+        user=owner, workspace=workspace_2
+    )
+    table_2 = data_fixture.create_database_table(user=owner, database=database_2)
+    database_3 = data_fixture.create_database_application(
+        user=owner, workspace=workspace_2
+    )
+    table_3 = data_fixture.create_database_table(user=owner, database=database_3)
+
+    admin_role = Role.objects.get(uid="ADMIN")
+    no_access_role = Role.objects.get(uid="NO_ACCESS")
+    handler = RoleAssignmentHandler()
+    handler.assign_role(user, workspace_1, role=no_access_role, scope=table_1)
+    handler.assign_role(
+        user, workspace_2, role=admin_role, scope=database_2.application_ptr
+    )
+    handler.assign_role(user, workspace_2, role=no_access_role, scope=table_2)
+    handler.assign_role(user, workspace_2, role=no_access_role, scope=table_3)
+
+    perm_manager = RolePermissionManagerType()
+    decisions = perm_manager.filter_queryset_for_workspaces(
+        user,
+        ListTablesDatabaseTableOperationType.type,
+        Table.objects.filter(database__workspace__in=[workspace_1, workspace_2]),
+        [workspace_1, workspace_2],
+    )
+
+    # The admin of workspace 1 sees every table in it, the editor of workspace 2
+    # only loses the table outside the database they administer.
+    assert decisions == {
+        workspace_2.id: WorkspaceFilterDecision(q=~Q(id__in=[table_3.id]))
+    }
+
+
+@pytest.mark.django_db
+def test_workspace_admin_is_not_an_admin_of_another_workspaces_objects(data_fixture):
+    """A permission check pairs a workspace with a context. When a client pairs
+    the workspace they administer with an object of another workspace, the
+    role manager must still deny, as it did before admins took a shortcut."""
+
+    admin = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin)
+    other_workspace = data_fixture.create_workspace()
+    other_database = data_fixture.create_database_application(workspace=other_workspace)
+    other_table = data_fixture.create_database_table(database=other_database)
+
+    perm_manager = RolePermissionManagerType()
+    checks = [
+        PermissionCheck(admin, ReadDatabaseTableOperationType.type, other_table),
+        PermissionCheck(
+            admin, ReadApplicationOperationType.type, other_database.application_ptr
+        ),
+    ]
+    result = perm_manager.check_multiple_permissions(checks, workspace)
+
+    assert all(isinstance(result[check], PermissionException) for check in checks)
+
+
+@pytest.mark.django_db
+def test_roles_resolved_for_workspaces_keep_checks_query_count_constant(
+    data_fixture, enterprise_data_fixture
+):
+    enterprise_data_fixture.enable_enterprise()
+    admin_role = Role.objects.get(uid="ADMIN")
+    viewer_role = Role.objects.get(uid="VIEWER")
+
+    def check_in_workspaces(num_workspaces, prefetch):
+        user = data_fixture.create_user()
+        for index in range(num_workspaces):
+            workspace = data_fixture.create_workspace()
+            if index % 3 == 0:
+                data_fixture.create_user_workspace(
+                    user=user, workspace=workspace, permissions="ADMIN"
+                )
+            elif index % 3 == 1:
+                # Only an admin through the role of a team.
+                data_fixture.create_user_workspace(
+                    user=user, workspace=workspace, permissions="NO_ROLE_LOW_PRIORITY"
+                )
+                team = enterprise_data_fixture.create_team(
+                    workspace=workspace, members=[user]
+                )
+                RoleAssignmentHandler().assign_role(team, workspace, role=admin_role)
+            else:
+                data_fixture.create_user_workspace(
+                    user=user, workspace=workspace, permissions="BUILDER"
+                )
+                database = data_fixture.create_database_application(workspace=workspace)
+                RoleAssignmentHandler().assign_role(
+                    user, workspace, role=viewer_role, scope=database.application_ptr
+                )
+
+        with local_cache.context(), CaptureQueriesContext(connection) as queries:
+            workspaces = list(
+                CoreHandler().get_enhanced_workspace_queryset(
+                    user.workspace_set.order_by("id")
+                )
+            )
+            if prefetch:
+                RoleAssignmentHandler().get_roles_per_scope_for_workspaces(
+                    workspaces, user
+                )
+            results = [
+                CoreHandler().check_permissions(
+                    user,
+                    UpdateWorkspaceOperationType.type,
+                    workspace=workspace,
+                    context=workspace,
+                    raise_permission_exceptions=False,
+                )
+                for workspace in workspaces
+            ]
+        return results, len(queries.captured_queries)
+
+    # Warms up the caches that are only filled once per process.
+    check_in_workspaces(3, prefetch=True)
+
+    results_3, num_queries_3 = check_in_workspaces(3, prefetch=True)
+    results_9, num_queries_9 = check_in_workspaces(9, prefetch=True)
+    results_9_without_prefetch, _ = check_in_workspaces(9, prefetch=False)
+
+    assert num_queries_3 == num_queries_9
+    assert results_9 == results_9_without_prefetch == [True, True, False] * 3
+    assert results_3 == [True, True, False]

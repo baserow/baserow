@@ -50,6 +50,19 @@ class AutomationApplicationType(ApplicationType):
     # Automation applications are imported third (after database, builder)
     import_application_priority = 0
 
+    def get_published_applications(self, workspace: Workspace) -> QuerySet[Automation]:
+        """Find published automations through workflows in the source workspace."""
+
+        return Automation.objects_and_trash.filter(
+            published_from__automation__workspace_id=workspace.id
+        )
+
+    def get_formula_examples(self, user, target):
+        """Build examples for a automation filter target without invoking a model."""
+        from baserow.contrib.automation.tools.formula_examples import WorkflowExamples
+
+        return WorkflowExamples(user).context_for(target)
+
     def get_api_urls(self):
         from .api import urls as api_urls
 
@@ -74,6 +87,7 @@ class AutomationApplicationType(ApplicationType):
         automation_init.create_workflow(automation_init.workflow_name)
         automation_init.create_local_baserow_integration()
 
+    @IntegrationHandler.with_referenced_integrations
     def export_serialized(
         self,
         automation: Automation,
@@ -82,13 +96,15 @@ class AutomationApplicationType(ApplicationType):
         storage: Optional[Storage] = None,
         progress_builder: ChildProgressBuilder | None = None,
         workflows: Optional[List[AutomationWorkflow]] = None,
+        cache: Optional[Dict[str, Any]] = None,
     ) -> AutomationDict:
         """
         Exports the automation application type to a serialized format that can later
         be imported via the `import_serialized`.
         """
 
-        self.cache = {}
+        if cache is None:
+            cache = {}
 
         handler = AutomationWorkflowHandler()
         workflows = (
@@ -101,7 +117,7 @@ class AutomationApplicationType(ApplicationType):
                 import_export_config,
                 files_zip=files_zip,
                 storage=storage,
-                cache=self.cache,
+                cache=cache,
             )
             for i in IntegrationHandler().get_integrations(automation)
         ]
@@ -112,7 +128,7 @@ class AutomationApplicationType(ApplicationType):
                 import_export_config=import_export_config,
                 files_zip=files_zip,
                 storage=storage,
-                cache=self.cache,
+                cache=cache,
             )
             for w in workflows
         ]
@@ -137,6 +153,8 @@ class AutomationApplicationType(ApplicationType):
         files_zip: Optional[ZipFile] = None,
         storage: Optional[Storage] = None,
         progress_builder: Optional[ChildProgressBuilder] = None,
+        import_export_config: Optional[ImportExportConfig] = None,
+        cache: Optional[Dict[str, Any]] = None,
     ) -> List[Integration]:
         """
         Import integrations to builder. This method has to be compatible with the output
@@ -152,6 +170,9 @@ class AutomationApplicationType(ApplicationType):
         :return: The created integration instances.
         """
 
+        if cache is None:
+            cache = {}
+
         progress = ChildProgressBuilder.build(
             progress_builder, child_total=len(serialized_integrations)
         )
@@ -163,7 +184,8 @@ class AutomationApplicationType(ApplicationType):
                 automation,
                 serialized_integration,
                 id_mapping,
-                cache=self.cache,
+                import_export_config=import_export_config,
+                cache=cache,
                 files_zip=files_zip,
                 storage=storage,
             )
@@ -182,12 +204,14 @@ class AutomationApplicationType(ApplicationType):
         files_zip: Optional[ZipFile] = None,
         storage: Optional[Storage] = None,
         progress_builder: Optional[ChildProgressBuilder] = None,
+        cache: Optional[Dict[str, Any]] = None,
     ) -> Application:
         """
         Imports an automation application exported by the `export_serialized` method.
         """
 
-        self.cache = {}
+        if cache is None:
+            cache = {}
 
         serialized_workflows = serialized_values.pop("workflows")
         serialized_integrations = serialized_values.pop("integrations")
@@ -217,7 +241,6 @@ class AutomationApplicationType(ApplicationType):
             progress.increment(
                 state=IMPORT_SERIALIZED_IMPORTING, by=integration_progress
             )
-            id_mapping.setdefault("integrations", {})  # Just in case
         else:
             self.import_integrations_serialized(
                 automation,
@@ -226,6 +249,8 @@ class AutomationApplicationType(ApplicationType):
                 files_zip,
                 storage,
                 progress.create_child_builder(represents_progress=integration_progress),
+                import_export_config=import_export_config,
+                cache=cache,
             )
 
         if not serialized_workflows:
@@ -239,6 +264,7 @@ class AutomationApplicationType(ApplicationType):
                 storage,
                 progress.create_child_builder(represents_progress=workflow_progress),
                 import_export_config=import_export_config,
+                cache=cache,
             )
 
         return automation

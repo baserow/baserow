@@ -117,6 +117,41 @@ def test_admin_can_see_admin_users_endpoint(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_admin_user_endpoints_exclude_identity_accounts(api_client, data_fixture):
+    admin, token = data_fixture.create_user_and_token(is_staff=True)
+    workspace = data_fixture.create_workspace(user=admin)
+    identity = data_fixture.create_identity(workspace=workspace, name="Automation")
+    headers = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+
+    response = api_client.get(reverse("api:admin:users:list"), **headers)
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["count"] == 1
+    assert [user["id"] for user in response.json()["results"]] == [admin.id]
+
+    response = api_client.post(
+        reverse("api:admin:users:impersonate"),
+        {"user": identity.id},
+        format="json",
+        **headers,
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["user"][0].startswith("Invalid pk")
+
+    url = reverse("api:admin:users:edit", kwargs={"user_id": identity.id})
+    response = api_client.patch(url, {"name": "Changed"}, format="json", **headers)
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "USER_ADMIN_UNKNOWN_USER"
+    response = api_client.delete(url, **headers)
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "USER_ADMIN_UNKNOWN_USER"
+
+    identity.refresh_from_db()
+    assert identity.first_name == "Automation"
+    assert not identity.profile.to_be_deleted
+    assert not identity.profile.trashed
+
+
+@pytest.mark.django_db
 @override_settings(DEBUG=True)
 def test_admin_with_invalid_token_cannot_see_admin_users(api_client, data_fixture):
     data_fixture.create_user_and_token(
@@ -695,6 +730,55 @@ def test_admin_can_patch_user_without_providing_password(api_client, data_fixtur
 
 
 @pytest.mark.django_db
+def test_admin_password_change_invalidates_the_users_existing_tokens(
+    api_client, data_fixture
+):
+    admin, _ = data_fixture.create_user_and_token(is_staff=True)
+    user = data_fixture.create_user()
+
+    with freeze_time("2026-11-05 12:00:00"):
+        refresh_token = RefreshToken.for_user(user)
+        access_token = str(refresh_token.access_token)
+        refresh_token = str(refresh_token)
+
+    with freeze_time("2026-11-05 12:01:00"):
+        response = api_client.get(
+            reverse("api:workspaces:list"), HTTP_AUTHORIZATION=f"JWT {access_token}"
+        )
+        assert response.status_code == HTTP_200_OK
+
+    with freeze_time("2026-11-05 12:02:00"):
+        admin_token = str(AccessToken.for_user(admin))
+        response = api_client.patch(
+            reverse("api:admin:users:edit", kwargs={"user_id": user.id}),
+            {"password": "a-brand-new-password"},
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {admin_token}",
+        )
+        assert response.status_code == HTTP_200_OK
+
+    with freeze_time("2026-11-05 12:03:00"):
+        response = api_client.get(
+            reverse("api:workspaces:list"), HTTP_AUTHORIZATION=f"JWT {access_token}"
+        )
+        assert response.status_code == HTTP_401_UNAUTHORIZED
+
+        response = api_client.post(
+            reverse("api:user:token_refresh"),
+            {"refresh_token": refresh_token},
+            format="json",
+        )
+        assert response.status_code == HTTP_401_UNAUTHORIZED
+
+        response = api_client.post(
+            reverse("api:user:token_auth"),
+            {"email": user.email, "password": "a-brand-new-password"},
+            format="json",
+        )
+        assert response.status_code == HTTP_200_OK
+
+
+@pytest.mark.django_db
 @override_settings(DEBUG=True)
 def test_admin_update_to_existing_user(api_client, data_fixture):
     user_to_change = data_fixture.create_user()
@@ -850,7 +934,7 @@ def test_admin_getting_view_users_only_runs_two_queries_instead_of_n(
         first_name="Test1",
         is_staff=True,
     )
-    fixed_num_of_queries_unrelated_to_number_of_rows = 8
+    fixed_num_of_queries_unrelated_to_number_of_rows = 6
 
     for i in range(10):
         data_fixture.create_user_workspace()

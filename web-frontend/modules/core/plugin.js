@@ -5,6 +5,8 @@ import { Registry } from '@baserow/modules/core/registry'
 import { PasswordAuthProviderType } from '@baserow/modules/core/authProviderTypes'
 import {
   CreateSnapshotJobType,
+  CreateUserTemplateJobType,
+  DownloadUserTemplateJobType,
   DuplicateApplicationJobType,
   ExportApplicationsJobType,
   ImportApplicationsJobType,
@@ -21,7 +23,13 @@ import {
   DeleteAccountSettingsType,
   TwoFactorAuthSettingsType,
 } from '@baserow/modules/core/settingsTypes'
-import { GenerativeAIWorkspaceSettingsType } from '@baserow/modules/core/workspaceSettingsTypes'
+import {
+  GenerativeAIWorkspaceSettingsType,
+  SnapshotsWorkspaceSettingsType,
+  IntegrationsWorkspaceSettingsType,
+  InvitationLinksWorkspaceSettingsType,
+} from '@baserow/modules/core/workspaceSettingsTypes'
+import { SharedApplicationType } from '@baserow/modules/core/applicationTypes'
 import {
   OpenAIModelType,
   OllamaModelType,
@@ -43,6 +51,7 @@ import {
   DashboardAdminType,
   UsersAdminType,
   WorkspacesAdminType,
+  TemplatesAdminType,
   HealthCheckAdminType,
   SettingsAdminType,
 } from '@baserow/modules/core/adminTypes'
@@ -58,8 +67,7 @@ import {
 
 import {
   MembersWorkspaceSettingsPageType,
-  InvitesWorkspaceSettingsPageType,
-  AgentsWorkspaceSettingsPageType,
+  IdentitiesWorkspaceSettingsPageType,
 } from '@baserow/modules/core/workspaceSettingsPageTypes'
 import {
   WorkspaceInvitationCreatedNotificationType,
@@ -67,6 +75,14 @@ import {
   WorkspaceInvitationRejectedNotificationType,
   BaserowVersionUpgradeNotificationType,
   AbuseReportCreatedNotificationType,
+  UserTemplateInReviewNotificationType,
+  BlockedUserTemplateChangedNotificationType,
+  UserTemplateApprovedNotificationType,
+  UserTemplateRejectedNotificationType,
+  UserTemplateChangeRejectedNotificationType,
+  UserTemplateUnlistedNotificationType,
+  UserTemplateBlockedNotificationType,
+  UserTemplateUnblockedNotificationType,
 } from '@baserow/modules/core/notificationTypes'
 import { MoreOnboardingType } from '@baserow/modules/core/onboardingTypes'
 import { SidebarGuidedTourType } from '@baserow/modules/core/guidedTourTypes'
@@ -75,17 +91,18 @@ import { CloudflareTurnstileCaptchaProviderType } from '@baserow/modules/core/ca
 
 import { DefaultErrorPageType } from '@baserow/modules/core/errorPageTypes'
 import {
-  GeneralAgentSettingsType,
-  McpServerAgentSettingsType,
-} from '@baserow/modules/core/agentSettingsTypes'
+  GeneralIdentitySettingsType,
+  McpServerIdentitySettingsType,
+} from '@baserow/modules/core/identitySettingsTypes'
 import {
-  AgentSubjectType,
+  AnonymousUserSubjectType,
   UserSubjectType,
-} from '@baserow/modules/core/subjectTypes'
+} from '@baserow/modules/core/subjectTypes.jsx'
 import {
   EmailInvitationRouteType,
   LinkInvitationRouteType,
 } from '@baserow/modules/core/invitationRouteTypes'
+import { WorkspaceInvitationTargetType } from '@baserow/modules/core/invitationTargetTypes'
 
 import {
   RuntimeAdd,
@@ -138,6 +155,7 @@ import {
   RuntimeStrip,
   RuntimeEncodeUri,
   RuntimeEncodeUriComponent,
+  RuntimeMarkdownToHtml,
   RuntimeSum,
   RuntimeAvg,
   RuntimeAt,
@@ -148,10 +166,7 @@ import {
   RuntimeToDatetime,
 } from '@baserow/modules/core/runtimeFormulaTypes'
 
-import {
-  AdminRoleType,
-  MemberRoleType,
-} from '@baserow/modules/database/roleTypes'
+import { AdminRoleType, MemberRoleType } from '@baserow/modules/core/roleTypes'
 
 export default defineNuxtPlugin({
   name: 'core',
@@ -160,6 +175,8 @@ export default defineNuxtPlugin({
     const registry = nuxtApp.$registry
 
     registry.registerNamespace('plugin')
+    registry.registerNamespace('chatRunType')
+    registry.registerNamespace('toolPresentation')
     registry.registerNamespace('permissionManager')
     registry.registerNamespace('application')
     registry.registerNamespace('authProvider')
@@ -185,24 +202,38 @@ export default defineNuxtPlugin({
     registry.registerNamespace('guidedTour')
     registry.registerNamespace('admin')
     registry.registerNamespace('workspaceSettingsPage')
-    registry.registerNamespace('agentExtension')
-    registry.registerNamespace('agentSettings')
+    registry.registerNamespace('identityExtension')
+    registry.registerNamespace('identitySettings')
     registry.registerNamespace('subject')
     registry.registerNamespace('errorPage')
     registry.registerNamespace('twoFactorAuth')
     registry.registerNamespace('captchaProvider')
     registry.registerNamespace('invitationRoute')
+    registry.registerNamespace('invitationTarget')
+    registry.registerNamespace('invitationData')
 
     const context = { app: nuxtApp }
 
+    registry.register('application', new SharedApplicationType(context))
+
     registry.register('subject', new UserSubjectType(context))
-    registry.register('subject', new AgentSubjectType(context))
+    registry.register('subject', new AnonymousUserSubjectType(context))
 
     registry.register('invitationRoute', new EmailInvitationRouteType(context))
     registry.register('invitationRoute', new LinkInvitationRouteType(context))
+    registry.register(
+      'invitationTarget',
+      new WorkspaceInvitationTargetType(context)
+    )
 
-    registry.register('agentSettings', new GeneralAgentSettingsType(context))
-    registry.register('agentSettings', new McpServerAgentSettingsType(context))
+    registry.register(
+      'identitySettings',
+      new GeneralIdentitySettingsType(context)
+    )
+    registry.register(
+      'identitySettings',
+      new McpServerIdentitySettingsType(context)
+    )
 
     registry.register('settings', new AccountSettingsType(context))
     registry.register('settings', new PasswordSettingsType(context))
@@ -215,6 +246,18 @@ export default defineNuxtPlugin({
     registry.register(
       'workspaceSettings',
       new GenerativeAIWorkspaceSettingsType(context)
+    )
+    registry.register(
+      'workspaceSettings',
+      new SnapshotsWorkspaceSettingsType(context)
+    )
+    registry.register(
+      'workspaceSettings',
+      new IntegrationsWorkspaceSettingsType(context)
+    )
+    registry.register(
+      'workspaceSettings',
+      new InvitationLinksWorkspaceSettingsType(context)
     )
 
     registry.register('generativeAIModel', new OpenAIModelType(context))
@@ -265,6 +308,7 @@ export default defineNuxtPlugin({
     registry.register('admin', new DashboardAdminType(context))
     registry.register('admin', new UsersAdminType(context))
     registry.register('admin', new WorkspacesAdminType(context))
+    registry.register('admin', new TemplatesAdminType(context))
     registry.register('admin', new AIProvidersAdminType(context))
     registry.register('admin', new SettingsAdminType(context))
     registry.register('admin', new HealthCheckAdminType(context))
@@ -273,6 +317,8 @@ export default defineNuxtPlugin({
 
     registry.register('job', new DuplicateApplicationJobType(context))
     registry.register('job', new InstallTemplateJobType(context))
+    registry.register('job', new CreateUserTemplateJobType(context))
+    registry.register('job', new DownloadUserTemplateJobType(context))
     registry.register('job', new CreateSnapshotJobType(context))
     registry.register('job', new RestoreSnapshotJobType(context))
     registry.register('job', new ExportApplicationsJobType(context))
@@ -284,11 +330,7 @@ export default defineNuxtPlugin({
     )
     registry.register(
       'workspaceSettingsPage',
-      new InvitesWorkspaceSettingsPageType(context)
-    )
-    registry.register(
-      'workspaceSettingsPage',
-      new AgentsWorkspaceSettingsPageType(context)
+      new IdentitiesWorkspaceSettingsPageType(context)
     )
 
     registry.register('runtimeFormulaFunction', new RuntimeConcat(context))
@@ -351,6 +393,10 @@ export default defineNuxtPlugin({
     registry.register(
       'runtimeFormulaFunction',
       new RuntimeEncodeUriComponent(context)
+    )
+    registry.register(
+      'runtimeFormulaFunction',
+      new RuntimeMarkdownToHtml(context)
     )
     registry.register('runtimeFormulaFunction', new RuntimeSum(context))
     registry.register('runtimeFormulaFunction', new RuntimeAvg(context))
@@ -436,6 +482,19 @@ export default defineNuxtPlugin({
     registry.register(
       'notification',
       new AbuseReportCreatedNotificationType(context)
+    )
+    const userTemplateNotificationTypes = [
+      UserTemplateInReviewNotificationType,
+      BlockedUserTemplateChangedNotificationType,
+      UserTemplateApprovedNotificationType,
+      UserTemplateRejectedNotificationType,
+      UserTemplateChangeRejectedNotificationType,
+      UserTemplateUnlistedNotificationType,
+      UserTemplateBlockedNotificationType,
+      UserTemplateUnblockedNotificationType,
+    ]
+    userTemplateNotificationTypes.forEach((Type) =>
+      registry.register('notification', new Type(context))
     )
 
     registry.register('twoFactorAuth', new TOTPAuthType(context))

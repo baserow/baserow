@@ -1,4 +1,4 @@
-from typing import cast
+from typing import Any, cast
 
 from django.db import IntegrityError
 from django.db.models import QuerySet
@@ -9,6 +9,7 @@ from baserow.contrib.dashboard.data_sources.handler import DashboardDataSourceHa
 from baserow.contrib.dashboard.data_sources.models import DashboardDataSource
 from baserow.contrib.dashboard.types import WidgetDict
 from baserow.contrib.dashboard.widgets.exceptions import WidgetImproperlyConfigured
+from baserow.contrib.dashboard.widgets.mixins import DisplayWidgetTypeMixin
 from baserow.contrib.dashboard.widgets.models import Widget
 from baserow.contrib.dashboard.widgets.registries import WidgetType
 from baserow.contrib.dashboard.widgets.types import UpdatedWidget, WidgetGridLayout
@@ -31,7 +32,45 @@ from baserow_premium.license.features import PREMIUM
 from baserow_premium.license.handler import LicenseHandler
 
 
-class ChartWidgetType(WidgetType):
+class SeriesConfigMixin:
+    """Keeps the configuration of a chart's series in step with its series."""
+
+    def series_config_for(
+        self, widget: Widget, restyle: bool = False
+    ) -> list[dict[str, Any]]:
+        """
+        One entry for each series of the chart's data source. The chart only
+        draws a series in its own type when the series has an entry. A series
+        that has one keeps its type and color, unless ``restyle`` draws every
+        series as the chart's type. Pass the result as ``series_config`` to an
+        update of the widget.
+
+        :param widget: The chart, with its data source already updated.
+        :param restyle: Whether every series takes the chart's type.
+        :return: The chart's ``series_config``.
+        """
+
+        widget.data_source.refresh_from_db()
+        service = widget.data_source.service.specific
+        existing = {
+            config.series_id: config.series_chart_type
+            for config in widget.series_config.all()
+        }
+        # Without series_color, so the update keeps the color a series has.
+        return [
+            {
+                "series_id": series.id,
+                "series_chart_type": (
+                    existing[series.id]
+                    if series.id in existing and not restyle
+                    else widget.default_series_chart_type
+                ),
+            }
+            for series in service.service_aggregation_series.all()
+        ]
+
+
+class ChartWidgetType(SeriesConfigMixin, DisplayWidgetTypeMixin, WidgetType):
     type = "chart"
     model_class = ChartWidget
     grid_layout = WidgetGridLayout(
@@ -117,7 +156,12 @@ class ChartWidgetType(WidgetType):
                     to_update = existing_series_configs_by_series_id.pop(
                         series_conf["series_id"]
                     )
-                    to_update.series_chart_type = series_conf["series_chart_type"]
+                    to_update.series_chart_type = series_conf.get(
+                        "series_chart_type", to_update.series_chart_type
+                    )
+                    to_update.series_color = series_conf.get(
+                        "series_color", to_update.series_color
+                    )
                     configs_to_update.append(to_update)
                     used_series_ids.add(series_conf["series_id"])
                 else:
@@ -125,12 +169,16 @@ class ChartWidgetType(WidgetType):
                         ChartSeriesConfig(
                             widget=updated_widget.widget,
                             series_id=series_conf["series_id"],
-                            series_chart_type=series_conf["series_chart_type"],
+                            series_chart_type=series_conf.get(
+                                "series_chart_type",
+                                updated_widget.widget.default_series_chart_type,
+                            ),
+                            series_color=series_conf.get("series_color"),
                         )
                     )
 
             ChartSeriesConfig.objects.bulk_update(
-                configs_to_update, fields=["series_chart_type"]
+                configs_to_update, fields=["series_chart_type", "series_color"]
             )
             try:
                 ChartSeriesConfig.objects.bulk_create(configs_to_create)
@@ -144,7 +192,7 @@ class ChartWidgetType(WidgetType):
             ).delete()
 
             updated_widget.new_values["series_config"] = series_config
-        return updated_widget
+        return super().after_update(updated_widget, **kwargs)
 
     def prepare_value_for_db(self, values: dict, instance: Widget | None = None):
         if instance is None:
@@ -162,14 +210,6 @@ class ChartWidgetType(WidgetType):
             )
             values["data_source"] = data_source
         return values
-
-    def before_trashed(self, instance: Widget):
-        instance.data_source.trashed = True
-        instance.data_source.save()
-
-    def before_restore(self, instance: Widget):
-        instance.data_source.trashed = False
-        instance.data_source.save()
 
     def after_delete(self, instance: Widget):
         DashboardDataSourceHandler().delete_data_source(instance.data_source)
@@ -225,6 +265,7 @@ class ChartWidgetType(WidgetType):
         self,
         instance: Widget,
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -237,6 +278,9 @@ class ChartWidgetType(WidgetType):
                 {
                     "series_id": conf.series_id,
                     "series_chart_type": conf.series_chart_type,
+                    **(
+                        {"series_color": conf.series_color} if conf.series_color else {}
+                    ),
                 }
                 for conf in instance.series_config.all()
             ]
@@ -244,13 +288,14 @@ class ChartWidgetType(WidgetType):
         return super().serialize_property(
             instance,
             prop_name,
+            import_export_config=import_export_config,
             files_zip=files_zip,
             storage=storage,
             cache=cache,
         )
 
 
-class PieChartWidgetType(WidgetType):
+class PieChartWidgetType(SeriesConfigMixin, DisplayWidgetTypeMixin, WidgetType):
     type = "pie_chart"
     model_class = PieChartWidget
     grid_layout = WidgetGridLayout(
@@ -336,7 +381,12 @@ class PieChartWidgetType(WidgetType):
                     to_update = existing_series_configs_by_series_id.pop(
                         series_conf["series_id"]
                     )
-                    to_update.series_chart_type = series_conf["series_chart_type"]
+                    to_update.series_chart_type = series_conf.get(
+                        "series_chart_type", to_update.series_chart_type
+                    )
+                    to_update.series_color = series_conf.get(
+                        "series_color", to_update.series_color
+                    )
                     configs_to_update.append(to_update)
                     used_series_ids.add(series_conf["series_id"])
                 else:
@@ -344,12 +394,16 @@ class PieChartWidgetType(WidgetType):
                         PieChartSeriesConfig(
                             widget=updated_widget.widget,
                             series_id=series_conf["series_id"],
-                            series_chart_type=series_conf["series_chart_type"],
+                            series_chart_type=series_conf.get(
+                                "series_chart_type",
+                                updated_widget.widget.default_series_chart_type,
+                            ),
+                            series_color=series_conf.get("series_color"),
                         )
                     )
 
             PieChartSeriesConfig.objects.bulk_update(
-                configs_to_update, fields=["series_chart_type"]
+                configs_to_update, fields=["series_chart_type", "series_color"]
             )
             try:
                 PieChartSeriesConfig.objects.bulk_create(configs_to_create)
@@ -363,7 +417,7 @@ class PieChartWidgetType(WidgetType):
             ).delete()
 
             updated_widget.new_values["series_config"] = series_config
-        return updated_widget
+        return super().after_update(updated_widget, **kwargs)
 
     def prepare_value_for_db(self, values: dict, instance: Widget | None = None):
         if instance is None:
@@ -381,14 +435,6 @@ class PieChartWidgetType(WidgetType):
             )
             values["data_source"] = data_source
         return values
-
-    def before_trashed(self, instance: Widget):
-        instance.data_source.trashed = True
-        instance.data_source.save()
-
-    def before_restore(self, instance: Widget):
-        instance.data_source.trashed = False
-        instance.data_source.save()
 
     def after_delete(self, instance: Widget):
         DashboardDataSourceHandler().delete_data_source(instance.data_source)
@@ -444,6 +490,7 @@ class PieChartWidgetType(WidgetType):
         self,
         instance: Widget,
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -456,6 +503,9 @@ class PieChartWidgetType(WidgetType):
                 {
                     "series_id": conf.series_id,
                     "series_chart_type": conf.series_chart_type,
+                    **(
+                        {"series_color": conf.series_color} if conf.series_color else {}
+                    ),
                 }
                 for conf in instance.series_config.all()
             ]
@@ -463,6 +513,7 @@ class PieChartWidgetType(WidgetType):
         return super().serialize_property(
             instance,
             prop_name,
+            import_export_config=import_export_config,
             files_zip=files_zip,
             storage=storage,
             cache=cache,

@@ -20,11 +20,12 @@
     >
       <IntegrationDropdown
         v-if="application"
-        v-model="values.integration_id"
+        :model-value="values.integration_id"
         :application="application"
         :integrations="integrations"
         :integration-type="integrationType"
         :allow-editing="editableFromHere"
+        @update:model-value="selectIntegration"
       />
     </FormGroup>
 
@@ -116,7 +117,6 @@
     >
       <InjectedFormulaInput
         v-model="values.body"
-        :enabled-modes="bodyFormulaMode"
         :placeholder="$t('smtpEmailForm.bodyPlaceholder')"
         textarea
       />
@@ -130,7 +130,6 @@ import InjectedFormulaInput from '@baserow/modules/core/components/formula/Injec
 import IntegrationDropdown from '@baserow/modules/core/components/integrations/IntegrationDropdown'
 import Checkbox from '@baserow/modules/core/components/Checkbox'
 import { SMTPIntegrationType } from '@baserow/modules/integrations/core/integrationTypes'
-import { BASEROW_FORMULA_MODES } from '@baserow/modules/core/formula/constants'
 
 export default {
   name: 'CoreSMTPEmailServiceForm',
@@ -141,6 +140,11 @@ export default {
   },
   mixins: [form],
   props: {
+    // Hosts without an integrations page can offer editing in the dropdown.
+    allowIntegrationEditing: {
+      type: Boolean,
+      default: false,
+    },
     application: {
       type: Object,
       required: false,
@@ -202,11 +206,6 @@ export default {
     }
   },
   computed: {
-    bodyFormulaMode() {
-      return this.values.body_type !== 'html'
-        ? BASEROW_FORMULA_MODES
-        : ['raw', 'simple']
-    },
     showInstanceSmtpOption() {
       if (this.instanceSmtpAvailable !== null) {
         return this.allowIntegration && this.instanceSmtpAvailable
@@ -225,7 +224,10 @@ export default {
     // Where the instance is not offered, an integration is what sends, even
     // if the stored choice still names the instance.
     sendsThroughInstance() {
-      if (this.instanceSmtpAvailable === false) {
+      if (
+        this.instanceSmtpAvailable === false ||
+        (this.allowIntegration && !this.showInstanceSmtpOption)
+      ) {
         return false
       }
       return this.values.use_instance_smtp_settings
@@ -233,14 +235,16 @@ export default {
     // A database has no integrations page of its own, so the dropdown is the
     // only place to edit one, as with the Slack action.
     editableFromHere() {
-      return this.application?.type === 'database'
+      return (
+        this.allowIntegrationEditing || this.application?.type === 'database'
+      )
     },
     integrations() {
       if (!this.application) {
         return []
       }
       const allIntegrations = this.$store.getters[
-        'integration/getIntegrations'
+        'integration/getUsableIntegrations'
       ](this.application)
       return allIntegrations.filter(
         (integration) => integration.type === SMTPIntegrationType.getType()
@@ -248,6 +252,12 @@ export default {
     },
     integrationType() {
       return this.$registry.get('integration', SMTPIntegrationType.getType())
+    },
+  },
+  methods: {
+    selectIntegration(integrationId) {
+      this.values.integration_id = integrationId
+      this.values.use_instance_smtp_settings = false
     },
   },
 }

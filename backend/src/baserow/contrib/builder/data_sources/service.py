@@ -30,7 +30,10 @@ from baserow.contrib.builder.data_sources.types import (
 )
 from baserow.contrib.builder.pages.exceptions import PageNotInBuilder
 from baserow.contrib.builder.pages.models import Page
-from baserow.core.exceptions import CannotCalculateIntermediateOrder
+from baserow.core.exceptions import (
+    CannotCalculateIntermediateOrder,
+    PermissionException,
+)
 from baserow.core.handler import CoreHandler
 from baserow.core.services.exceptions import InvalidServiceTypeDispatchSource
 from baserow.core.services.registries import DispatchTypes, ServiceType
@@ -160,6 +163,8 @@ class DataSourceService:
             if not service_type.can_be_dispatched_as(DispatchTypes.DATA):
                 raise InvalidServiceTypeDispatchSource()
             service_type.raise_if_deactivated(page.builder.workspace)
+            kwargs = service_type.with_default_integration(kwargs, user, page.builder)
+            kwargs = service_type.resolve_integration(page.builder, kwargs)
             prepared_values = service_type.prepare_values(kwargs, user)
         else:
             prepared_values = kwargs
@@ -252,6 +257,24 @@ class DataSourceService:
                 (page or data_source.page).builder.workspace
             )
             service = data_source.service.specific if data_source.service_id else None
+            if service is None or (
+                new_service_type and new_service_type != service_type
+            ):
+                if (
+                    service is not None
+                    and service.integration_id is not None
+                    and "integration_id" not in kwargs
+                    and "integration" not in kwargs
+                    and service.integration.get_type().type
+                    == service_type_for_preparation.integration_type
+                ):
+                    kwargs["integration"] = service.integration
+                kwargs = service_type_for_preparation.with_default_integration(
+                    kwargs, user, (page or data_source.page).builder
+                )
+            kwargs = service_type_for_preparation.resolve_integration(
+                data_source.page.builder, kwargs
+            )
             prepared_values = service_type_for_preparation.prepare_values(
                 kwargs, user, instance=service
             )
@@ -397,6 +420,44 @@ class DataSourceService:
             raise result
 
         return result
+
+    def simulate_dispatch_data_source(
+        self,
+        user,
+        data_source: DataSource,
+        dispatch_context: BuilderDispatchContext,
+    ) -> DataSource:
+        """
+        Dispatch the service of the data source and store the result as the
+        service's sample data, so that service types building their schema from
+        it can offer its properties. A failed dispatch raises and keeps the
+        sample data the service had.
+
+        :param user: The user testing the data source.
+        :param data_source: The data source to test.
+        :param dispatch_context: The context used for the dispatch.
+        :raises PermissionException: If the builder is published, as published
+            copies must not change their sample data.
+        :return: The data source with its updated service.
+        """
+
+        CoreHandler().check_permissions(
+            user,
+            UpdateDataSourceOperationType.type,
+            workspace=data_source.page.builder.workspace,
+            context=data_source,
+        )
+
+        if data_source.page.builder.is_published:
+            raise PermissionException()
+
+        self.handler.dispatch_data_source(
+            data_source, dispatch_context, update_sample_data=True
+        )
+
+        data_source_updated.send(self, data_source=data_source, user=user)
+
+        return data_source
 
     def move_data_source(
         self,

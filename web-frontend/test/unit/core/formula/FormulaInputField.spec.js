@@ -1,3 +1,4 @@
+import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { RuntimeFunctionCollection } from '@baserow/modules/core/functionCollection'
 import { ToTipTapVisitor } from '@baserow/modules/core/formula/tiptap/toTipTapVisitor'
@@ -413,6 +414,38 @@ describe('FormulaInputField mode changes', () => {
     expect(wrapper.emitted('input').at(-1)).toEqual([''])
   })
 
+  it.each([
+    ['mounted in raw mode', [{ value: 'Draft', mode: 'raw' }]],
+    [
+      'switched to raw mode by the parent',
+      [
+        { value: "'Done'", mode: 'simple' },
+        { value: 'Draft', mode: 'raw' },
+      ],
+    ],
+  ])(
+    'shows the formula when a parent reuses an input %s for a formula',
+    async (_, [initial, ...changes]) => {
+      const wrapper = await mountField(initial)
+      for (const change of changes) {
+        await wrapper.setProps(change)
+      }
+
+      await wrapper.setProps({ value: "'Archived'", mode: 'simple' })
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.vm.editor).not.toBeNull()
+      expect(wrapper.find('.formula-input-field__editor').text()).toContain(
+        'Archived'
+      )
+      await wrapper.find('.formula-input-field__editor').trigger('click')
+      await flushPromises()
+      expect(
+        wrapper.findComponent({ name: 'FormulaInputExplorerContext' }).exists()
+      ).toBe(true)
+    }
+  )
+
   it('switches an empty simple formula to raw mode without confirmation', async () => {
     const wrapper = await mountField()
 
@@ -631,5 +664,430 @@ describe('FormulaInputField formats', () => {
       .vm.$emit('format-changed', 'markdown')
 
     expect(wrapper.emitted('update:format')).toEqual([['markdown']])
+  })
+})
+
+// ── Enabled modes ───────────────────────────────────────────────────
+// A parent restricts the modes through `enabledModes`. A given mode outside
+// that list falls back to expert mode, the only mode that renders any formula
+// unchanged, and the parent is told so the next edit is saved in that mode.
+
+describe('FormulaInputField enabled modes', () => {
+  let testApp = null
+
+  beforeEach(() => {
+    testApp = new TestApp()
+  })
+
+  afterEach(async () => {
+    await testApp.afterEach()
+  })
+
+  /** Only expert mode renders function tokens, so one tells the modes apart. */
+  const functionNode = (wrapper) => wrapper.find('.function-formula-component')
+
+  async function mountField(props) {
+    const wrapper = await testApp.mount(FormulaInputField, {
+      props: { value: "upper('hello')", ...props },
+    })
+    await wrapper.vm.$nextTick()
+    return wrapper
+  }
+
+  it('falls back to expert mode when the given mode is not enabled', async () => {
+    const wrapper = await mountField({
+      mode: 'simple',
+      enabledModes: ['advanced'],
+    })
+
+    expect(wrapper.emitted('update:mode')).toEqual([['advanced']])
+    expect(functionNode(wrapper).exists()).toBe(true)
+  })
+
+  it('keeps a mode that is enabled', async () => {
+    const wrapper = await mountField({
+      mode: 'simple',
+      enabledModes: ['simple', 'advanced'],
+    })
+
+    expect(wrapper.emitted('update:mode')).toBeUndefined()
+    expect(functionNode(wrapper).exists()).toBe(false)
+  })
+
+  it('never falls back to basic or raw mode', async () => {
+    // Those modes would turn the formula into a literal, so an expert formula
+    // stays in expert mode even when only the other modes are enabled.
+    const wrapper = await mountField({
+      mode: 'advanced',
+      enabledModes: ['raw', 'simple'],
+    })
+
+    expect(wrapper.emitted('update:mode')).toBeUndefined()
+    expect(functionNode(wrapper).exists()).toBe(true)
+  })
+
+  it('follows a later change of the enabled modes', async () => {
+    const wrapper = await mountField({ mode: 'simple' })
+    expect(functionNode(wrapper).exists()).toBe(false)
+
+    await wrapper.setProps({ enabledModes: ['advanced'] })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.emitted('update:mode')).toEqual([['advanced']])
+    expect(functionNode(wrapper).exists()).toBe(true)
+  })
+})
+
+describe('FormulaInputField reveals clicked nodes in the explorer', () => {
+  let testApp = null
+
+  beforeEach(() => {
+    testApp = new TestApp()
+  })
+
+  afterEach(async () => {
+    await testApp.afterEach()
+  })
+
+  async function mountField(value) {
+    const wrapper = await testApp.mount(FormulaInputField, {
+      props: { value, mode: 'advanced' },
+    })
+    await wrapper.vm.$nextTick()
+    return wrapper
+  }
+
+  it('reveals a clicked function', async () => {
+    const wrapper = await mountField("concat('a', 'b')")
+
+    await wrapper.find('.function-formula-component').trigger('click')
+
+    expect(wrapper.vm.revealNode).toEqual({ type: 'function', name: 'concat' })
+  })
+
+  it('reveals a clicked operator', async () => {
+    const wrapper = await mountField('1 < 2')
+
+    await wrapper.find('.operator-formula-component').trigger('click')
+
+    expect(wrapper.vm.revealNode).toEqual({ type: 'operator', name: '<' })
+  })
+
+  it('reveals a clicked data node', async () => {
+    const wrapper = await mountField("get('data_source.projects')")
+
+    await wrapper.find('.get-formula-component__content').trigger('click')
+
+    expect(wrapper.vm.revealNode).toEqual({
+      type: 'data',
+      path: 'data_source.projects',
+    })
+  })
+
+  it('shows a data path as its source, its steps and the data', async () => {
+    const nodesHierarchy = [
+      {
+        name: 'Data',
+        nodes: [
+          {
+            name: 'Previous node',
+            identifier: 'previous_node',
+            icon: 'iconoir-flash',
+            nodes: [
+              {
+                name: 'List rows',
+                identifier: '65',
+                icon: 'iconoir-question-mark',
+                sourceIcon: 'iconoir-list',
+                type: 'array',
+                nodes: [
+                  {
+                    name: 'Customer',
+                    identifier: 'field_1',
+                    type: 'array',
+                    nodes: [{ name: 'Email', identifier: 'field_2' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ]
+    const wrapper = await testApp.mount(FormulaInputField, {
+      props: {
+        value: "get('previous_node.65.0.field_1.*.field_2')",
+        mode: 'advanced',
+        nodesHierarchy,
+      },
+    })
+    await wrapper.vm.$nextTick()
+
+    const chip = wrapper.find('.get-formula-component')
+    const source = chip.find('.get-formula-component__source')
+    expect(source.text()).toBe('List rows')
+    expect(source.find('.iconoir-list').exists()).toBe(true)
+    expect(
+      chip.findAll('.get-formula-component__index').map((i) => i.text())
+    ).toEqual(['#1', 'common.all'])
+    expect(chip.find('.get-formula-component__step').text()).toBe('Customer')
+    expect(chip.find('.get-formula-component__leaf').text()).toBe('Email')
+    expect(chip.text()).not.toContain('Previous node')
+  })
+
+  it('shows a provider that is its own source by its short name', async () => {
+    const nodesHierarchy = [
+      {
+        name: 'Data',
+        nodes: [
+          {
+            name: 'Data source: Products',
+            identifier: 'current_record',
+            chipSourceName: 'Current record',
+            sourceIcon: 'iconoir-repeat',
+            nodes: [{ name: 'Name', identifier: 'field_1' }],
+          },
+        ],
+      },
+    ]
+    const wrapper = await testApp.mount(FormulaInputField, {
+      props: {
+        value: "get('current_record.field_1')",
+        mode: 'advanced',
+        nodesHierarchy,
+      },
+    })
+    await wrapper.vm.$nextTick()
+
+    const chip = wrapper.find('.get-formula-component')
+    const source = chip.find('.get-formula-component__source')
+    expect(source.text()).toBe('Current record')
+    expect(source.find('.iconoir-repeat').exists()).toBe(true)
+    expect(chip.find('.get-formula-component__leaf').text()).toBe('Name')
+    expect(chip.text()).not.toContain('Data source')
+  })
+
+  it('shortens a data chip that does not fit on one line', async () => {
+    const nodesHierarchy = [
+      {
+        name: 'Data',
+        nodes: [
+          {
+            name: 'Data source: Products',
+            identifier: 'current_record',
+            chipSourceName: 'Current record',
+            sourceIcon: 'iconoir-repeat',
+            nodes: [
+              {
+                name: 'Category',
+                identifier: 'field_1',
+                nodes: [{ name: 'value', identifier: 'value' }],
+              },
+            ],
+          },
+        ],
+      },
+    ]
+    // Every chip overflows its field, whatever it shows.
+    const scrollWidth = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockReturnValue(300)
+    const clientWidth = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(100)
+    try {
+      const wrapper = await testApp.mount(FormulaInputField, {
+        props: {
+          value: "get('current_record.field_1.value')",
+          mode: 'advanced',
+          nodesHierarchy,
+        },
+      })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      await flushPromises()
+
+      const chip = wrapper.find('.get-formula-component')
+      expect(chip.classes()).toContain('get-formula-component--compact-3')
+      // The source keeps its name, which the styles cut off, so every chip
+      // has the same shape.
+      const source = chip.find('.get-formula-component__source')
+      expect(source.find('.iconoir-repeat').exists()).toBe(true)
+      expect(source.find('.get-formula-component__source-name').text()).toBe(
+        'Current record'
+      )
+      const step = chip.find('.get-formula-component__step')
+      expect(step.text()).toBe('…')
+      expect(step.attributes('aria-label')).toBe('Category')
+      expect(chip.find('.get-formula-component__leaf').text()).toBe('value')
+    } finally {
+      scrollWidth.mockRestore()
+      clientWidth.mockRestore()
+    }
+  })
+
+  it('reveals the function of a clicked closing parenthesis', async () => {
+    const wrapper = await mountField("concat(upper('a'), 'b')")
+    const closers = wrapper.findAll('[data-formula-closing-paren]')
+
+    await closers[0].trigger('click')
+    expect(wrapper.vm.revealNode).toEqual({ type: 'function', name: 'upper' })
+
+    await closers[1].trigger('click')
+    expect(wrapper.vm.revealNode).toEqual({ type: 'function', name: 'concat' })
+  })
+
+  it('reveals the function of a clicked argument comma', async () => {
+    const wrapper = await mountField("concat(upper('a'), 'b')")
+
+    await wrapper.find('[data-formula-comma]').trigger('click')
+
+    expect(wrapper.vm.revealNode).toEqual({ type: 'function', name: 'concat' })
+  })
+
+  it('does not reveal anything for a grouping parenthesis', async () => {
+    const wrapper = await mountField('(1 + 2)')
+
+    await wrapper.find('[data-group-closing-paren]').trigger('click')
+
+    expect(wrapper.vm.revealNode).toBe(null)
+  })
+
+  it('forgets the revealed node when the field loses focus', async () => {
+    // The explorer reveals `revealNode` whenever it mounts on focus, so a kept
+    // value would reveal it again on every focus, even once deleted.
+    const wrapper = await mountField("concat('a', 'b')")
+    wrapper.vm.isFocused = true
+    await wrapper.find('.function-formula-component').trigger('click')
+    expect(wrapper.vm.revealNode).not.toBe(null)
+
+    wrapper.vm.isFocused = false
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.revealNode).toBe(null)
+
+    wrapper.vm.isFocused = true
+    await wrapper.vm.$nextTick()
+    const explorer = wrapper.findComponent({
+      name: 'FormulaInputExplorerContext',
+    })
+    expect(explorer.props('revealNode')).toBe(null)
+  })
+
+  it('reveals the same node again when clicked twice', async () => {
+    const wrapper = await mountField("concat('a', 'b')")
+    const functionNode = wrapper.find('.function-formula-component')
+
+    await functionNode.trigger('click')
+    const firstReveal = wrapper.vm.revealNode
+    await functionNode.trigger('click')
+
+    expect(wrapper.vm.revealNode).toEqual(firstReveal)
+    expect(wrapper.vm.revealNode).not.toBe(firstReveal)
+  })
+
+  it('hands the revealed node to the explorer context', async () => {
+    const wrapper = await mountField("concat('a', 'b')")
+    wrapper.vm.isFocused = true
+    await wrapper.find('.function-formula-component').trigger('click')
+
+    const explorer = wrapper.findComponent({
+      name: 'FormulaInputExplorerContext',
+    })
+    expect(explorer.props('revealNode')).toEqual({
+      type: 'function',
+      name: 'concat',
+    })
+  })
+})
+
+describe('FormulaInputField function help tooltip', () => {
+  let testApp = null
+
+  beforeEach(() => {
+    testApp = new TestApp()
+  })
+
+  afterEach(async () => {
+    vi.useRealTimers()
+    await testApp.afterEach()
+  })
+
+  async function mountField() {
+    const wrapper = await testApp.mount(FormulaInputField, {
+      props: { value: "upper('a')", mode: 'advanced' },
+    })
+    await wrapper.vm.$nextTick()
+    // Only the hide timers must be fake; mounting itself runs on real ones.
+    vi.useFakeTimers()
+    return wrapper
+  }
+
+  /**
+   * Shows the tooltip the way the hover extension does, and returns its
+   * `onHideTooltip` callback, which the extension calls once the mouse has
+   * left the function for a moment.
+   */
+  function showTooltip(wrapper) {
+    const { onShowTooltip, onHideTooltip } =
+      wrapper.vm.editor.extensionManager.extensions.find(
+        (extension) => extension.name === 'functionHelpTooltip'
+      ).options
+    onShowTooltip(wrapper.find('.function-formula-component').element, {
+      name: 'upper',
+      type: 'function',
+    })
+    return onHideTooltip
+  }
+
+  function tooltip(wrapper) {
+    return wrapper.findComponent({ name: 'NodeHelpTooltip' })
+  }
+
+  it('stays open while the mouse is over the tooltip', async () => {
+    const wrapper = await mountField()
+    const onHideTooltip = showTooltip(wrapper)
+
+    tooltip(wrapper).vm.$emit('mouseenter')
+    onHideTooltip()
+    vi.advanceTimersByTime(1000)
+
+    expect(wrapper.vm.hoveredFunctionNode).toEqual({
+      name: 'upper',
+      type: 'function',
+    })
+  })
+
+  it('hides a moment after the mouse leaves the tooltip', async () => {
+    const wrapper = await mountField()
+    const onHideTooltip = showTooltip(wrapper)
+    tooltip(wrapper).vm.$emit('mouseenter')
+    onHideTooltip()
+
+    tooltip(wrapper).vm.$emit('mouseleave')
+    vi.advanceTimersByTime(249)
+    expect(wrapper.vm.hoveredFunctionNode).not.toBe(null)
+
+    vi.advanceTimersByTime(1)
+    expect(wrapper.vm.hoveredFunctionNode).toBe(null)
+  })
+
+  it('stays open when the mouse moves from the tooltip back to a function', async () => {
+    const wrapper = await mountField()
+    showTooltip(wrapper)
+    tooltip(wrapper).vm.$emit('mouseenter')
+
+    tooltip(wrapper).vm.$emit('mouseleave')
+    showTooltip(wrapper)
+    vi.advanceTimersByTime(1000)
+
+    expect(wrapper.vm.hoveredFunctionNode).not.toBe(null)
+  })
+
+  it('hides when the mouse leaves the function without entering the tooltip', async () => {
+    const wrapper = await mountField()
+    const onHideTooltip = showTooltip(wrapper)
+
+    onHideTooltip()
+
+    expect(wrapper.vm.hoveredFunctionNode).toBe(null)
   })
 })

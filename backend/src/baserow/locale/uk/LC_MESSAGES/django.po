@@ -1,0 +1,541 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-09 10:46+0000\n"
+"Language-Team: Ukrainian\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: src/baserow/api/authentication.py:28
+msgid "Token contained no recognizable user identification"
+msgstr "Токен не містить розпізнаваної ідентифікації користувача"
+
+#: src/baserow/api/authentication.py:43
+msgid "User not found"
+msgstr "Користувача не знайдено"
+
+#: src/baserow/contrib/automation/action_scopes.py:10
+#: src/baserow/contrib/automation/actions.py:4
+#, python-format
+msgid "in automation \"%(automation_name)s\" (%(automation_id)s)."
+msgstr "в автоматизації \"%(automation_name)s\" (%(automation_id)s)."
+
+#: src/baserow/contrib/automation/action_scopes.py:14
+#, python-format
+msgid ""
+"of type (%(node_type)s) in automation \"%(automation_name)s\" "
+"(%(automation_id)s)."
+msgstr ""
+"типу (%(node_type)s) в автоматизації \"%(automation_name)s\" "
+"(%(automation_id)s)."
+
+#: src/baserow/contrib/automation/actions.py:8
+#, python-format
+msgid ""
+"in workflow (%(workflow_id)s) in automation \"%(automation_name)s\" "
+"(%(automation_id)s)."
+msgstr ""
+"у робочому процесі (%(workflow_id)s) в автоматизації \"%(automation_name)s\" "
+"(%(automation_id)s)."
+
+#: src/baserow/contrib/automation/automation_init_application.py:29
+msgid "Workflow"
+msgstr "Робочий процес"
+
+#: src/baserow/contrib/automation/automation_init_application.py:30
+msgid "Local Baserow"
+msgstr "Локальний Baserow"
+
+#: src/baserow/contrib/automation/nodes/actions.py:26
+msgid "Create automation node"
+msgstr "Створити вузол автоматизації"
+
+#: src/baserow/contrib/automation/nodes/actions.py:27
+#, python-format
+msgid "Node (%(node_id)s) created"
+msgstr "Вузол (%(node_id)s) створено"
+
+#: src/baserow/contrib/automation/nodes/actions.py:91
+msgid "Update automation node"
+msgstr "Оновити вузол автоматизації"
+
+#: src/baserow/contrib/automation/nodes/actions.py:92
+#, python-format
+msgid "Node (%(node_id)s) updated"
+msgstr "Вузол (%(node_id)s) оновлено"
+
+#: src/baserow/contrib/automation/nodes/actions.py:160
+msgid "Delete automation node"
+msgstr "Видалити вузол автоматизації"
+
+#: src/baserow/contrib/automation/nodes/actions.py:161
+#, python-format
+msgid "Node (%(node_id)s) deleted"
+msgstr "Вузол (%(node_id)s) видалено"
+
+#: src/baserow/contrib/automation/nodes/actions.py:218
+msgid "Duplicate automation node"
+msgstr "Дублювати вузол автоматизації"
+
+#: src/baserow/contrib/automation/nodes/actions.py:219
+#, python-format
+msgid "Node (%(node_id)s) duplicated"
+msgstr "Вузол (%(node_id)s) дубльовано"
+
+#: src/baserow/contrib/automation/nodes/actions.py:290
+msgid "Replace automation node"
+msgstr "Замінити вузол автоматизації"
+
+#: src/baserow/contrib/automation/nodes/actions.py:292
+#, python-format
+msgid ""
+"Node (%(node_id)s) changed from a type of %(original_node_type)s to "
+"%(node_type)s"
+msgstr ""
+"Тип вузла (%(node_id)s) змінено з %(original_node_type)s на %(node_type)s"
+
+#: src/baserow/contrib/automation/nodes/actions.py:378
+msgid "Moved automation node"
+msgstr "Переміщено вузол автоматизації"
+
+#: src/baserow/contrib/automation/nodes/actions.py:379
+#, python-format
+msgid "Node (%(node_id)s) moved"
+msgstr "Вузол (%(node_id)s) переміщено"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:182
+msgid "Local Baserow create row"
+msgstr "Локальний Baserow: створити рядок"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:201
+msgid "Local Baserow update row"
+msgstr "Локальний Baserow: оновити рядок"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:218
+msgid "Local Baserow delete row"
+msgstr "Локальний Baserow: видалити рядок"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:226
+msgid "Local Baserow get row"
+msgstr "Локальний Baserow: отримати рядок"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:234
+msgid "Local Baserow list rows"
+msgstr "Локальний Baserow: отримати декілька рядків"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:242
+msgid "Local Baserow aggregate rows"
+msgstr "Локальний Baserow: агрегувати рядки"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:250
+msgid "HTTP request"
+msgstr "HTTP-запит"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:257
+msgid "Iterator"
+msgstr "Ітератор"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:270
+msgid "Send email"
+msgstr "Надіслати електронного листа"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:301
+msgid "Response"
+msgstr "Відповідь"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:329
+msgid "AI agent"
+msgstr "AI-агент"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:336
+msgid "Router"
+msgstr "Маршрутизатор"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:402
+msgid "Branch"
+msgstr "Гілка"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:892
+msgid "Local Baserow rows created"
+msgstr "Локальний Baserow: рядки створено"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:900
+msgid "Local Baserow rows updated"
+msgstr "Локальний Baserow: рядки оновлено"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:908
+msgid "Local Baserow rows deleted"
+msgstr "Локальний Baserow: рядки видалено"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:924
+msgid "Periodic trigger"
+msgstr "Періодичний тригер"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:931
+msgid "HTTP trigger"
+msgstr "HTTP-тригер"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:938
+msgid "Email trigger"
+msgstr "Тригер електронного листа"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:957
+msgid "Slack write message"
+msgstr "Slack: написати повідомлення"
+
+#: src/baserow/contrib/automation/nodes/registries.py:51
+msgid "Unnamed node"
+msgstr "Вузол без назви"
+
+#: src/baserow/contrib/automation/notification_types.py:57
+#, python-format
+msgid "%(name)s workflow was disabled."
+msgstr "Робочий процес %(name)s вимкнено."
+
+#: src/baserow/contrib/automation/tools/nodes.py:374
+#, python-format
+msgid "Creating node %(label)s..."
+msgstr "Створення вузла %(label)s..."
+
+#: src/baserow/contrib/automation/tools/nodes.py:581
+#, python-format
+msgid "Updating node %(node_id)s..."
+msgstr "Оновлення вузла %(node_id)s..."
+
+#: src/baserow/contrib/automation/tools/nodes.py:633
+#, python-format
+msgid "Deleting node %(node_id)s..."
+msgstr "Видалення вузла %(node_id)s..."
+
+#: src/baserow/contrib/automation/tools/workflows.py:287
+#, python-format
+msgid "Creating workflow %(name)s..."
+msgstr "Створення робочого процесу %(name)s..."
+
+#: src/baserow/contrib/automation/workflows/actions.py:28
+msgid "Create automation workflow"
+msgstr "Створити робочий процес автоматизації"
+
+#: src/baserow/contrib/automation/workflows/actions.py:29
+#, python-format
+msgid "Workflow \"%(workflow_name)s\" (%(workflow_id)s) created"
+msgstr "Робочий процес \"%(workflow_name)s\" (%(workflow_id)s) створено"
+
+#: src/baserow/contrib/automation/workflows/actions.py:90
+msgid "Update automation workflow"
+msgstr "Оновити робочий процес автоматизації"
+
+#: src/baserow/contrib/automation/workflows/actions.py:91
+#, python-format
+msgid "Workflow \"%(workflow_name)s\" (%(workflow_id)s) updated"
+msgstr "Робочий процес \"%(workflow_name)s\" (%(workflow_id)s) оновлено"
+
+#: src/baserow/contrib/automation/workflows/actions.py:170
+msgid "Delete workflow"
+msgstr "Видалити робочий процес"
+
+#: src/baserow/contrib/automation/workflows/actions.py:171
+#, python-format
+msgid "Workflow \"%(workflow_name)s\" (%(workflow_id)s) deleted"
+msgstr "Робочий процес \"%(workflow_name)s\" (%(workflow_id)s) видалено"
+
+#: src/baserow/contrib/automation/workflows/actions.py:227
+msgid "Duplicate automation workflow"
+msgstr "Дублювати робочий процес автоматизації"
+
+#: src/baserow/contrib/automation/workflows/actions.py:229
+#, python-format
+msgid ""
+"Workflow \"%(workflow_name)s\" (%(workflow_id)s) duplicated "
+"from\"%(original_workflow_name)s\" (%(original_workflow_id)s) "
+msgstr ""
+"Робочий процес \"%(workflow_name)s\" (%(workflow_id)s) дубльовано з "
+"\"%(original_workflow_name)s\" (%(original_workflow_id)s) "
+
+#: src/baserow/contrib/automation/workflows/actions.py:299
+msgid "Order workflows"
+msgstr "Упорядкувати робочі процеси"
+
+#: src/baserow/contrib/automation/workflows/actions.py:300
+msgid "Workflow order changed"
+msgstr "Порядок робочих процесів змінено"
+
+#: src/baserow/contrib/dashboard/actions.py:20
+#, python-format
+msgid "in dashboard \"%(dashboard_name)s\" (%(dashboard_id)s)."
+msgstr "у дашборді \"%(dashboard_name)s\" (%(dashboard_id)s)."
+
+#: src/baserow/contrib/dashboard/actions.py:26
+msgid "Rotate dashboard slug"
+msgstr "Оновити slug дашборда"
+
+#: src/baserow/contrib/dashboard/actions.py:27
+msgid "Dashboard public URL slug rotated"
+msgstr "Slug публічної URL-адреси дашборда оновлено"
+
+#: src/baserow/contrib/dashboard/actions.py:82
+msgid "Update dashboard sharing"
+msgstr "Оновити спільний доступ до дашборда"
+
+#: src/baserow/contrib/dashboard/actions.py:83
+msgid "Sharing settings updated"
+msgstr "Налаштування спільного доступу оновлено"
+
+#: src/baserow/contrib/dashboard/actions.py:151
+#, python-format
+msgid "Sharing settings updated (%(changes)s)"
+msgstr "Налаштування спільного доступу оновлено (%(changes)s)"
+
+#: src/baserow/contrib/dashboard/actions.py:175
+msgid "made public"
+msgstr "зроблено публічним"
+
+#: src/baserow/contrib/dashboard/actions.py:175
+msgid "made private"
+msgstr "зроблено приватним"
+
+#: src/baserow/contrib/dashboard/actions.py:181
+msgid "password set"
+msgstr "пароль встановлено"
+
+#: src/baserow/contrib/dashboard/actions.py:183
+msgid "password removed"
+msgstr "пароль видалено"
+
+#: src/baserow/contrib/dashboard/actions.py:188
+msgid "password changed"
+msgstr "пароль змінено"
+
+#: src/baserow/contrib/dashboard/actions.py:192
+msgid "Baserow logo shown"
+msgstr "логотип Baserow показано"
+
+#: src/baserow/contrib/dashboard/actions.py:194
+msgid "Baserow logo hidden"
+msgstr "логотип Baserow приховано"
+
+#: src/baserow/contrib/dashboard/actions.py:198
+msgid "nothing changed"
+msgstr "нічого не змінено"
+
+#: src/baserow/contrib/dashboard/data_sources/actions.py:19
+msgid "Update dashboard data source"
+msgstr "Оновити джерело даних дашборда"
+
+#: src/baserow/contrib/dashboard/data_sources/actions.py:20
+#, python-format
+msgid "Data source \"%(data_source_name)s\" (%(data_source_id)s) updated"
+msgstr "Джерело даних \"%(data_source_name)s\" (%(data_source_id)s) оновлено"
+
+#: src/baserow/contrib/dashboard/data_sources/service.py:148
+msgid "Data source"
+msgstr "Джерело даних"
+
+#: src/baserow/contrib/dashboard/tools/dashboards.py:104
+#, python-format
+msgid "Creating dashboard %(name)s..."
+msgstr "Створення дашборда %(name)s..."
+
+#: src/baserow/contrib/dashboard/tools/widgets.py:468
+#, python-format
+msgid "Creating widget %(title)s..."
+msgstr "Створення віджета %(title)s..."
+
+#: src/baserow/contrib/dashboard/tools/widgets.py:571
+#, python-format
+msgid "Updating widget %(id)s..."
+msgstr "Оновлення віджета %(id)s..."
+
+#: src/baserow/contrib/dashboard/widgets/actions.py:20
+msgid "Create widget"
+msgstr "Створити віджет"
+
+#: src/baserow/contrib/dashboard/widgets/actions.py:21
+#, python-format
+msgid "Widget \"%(widget_title)s\" (%(widget_id)s) created"
+msgstr "Віджет \"%(widget_title)s\" (%(widget_id)s) створено"
+
+#: src/baserow/contrib/dashboard/widgets/actions.py:121
+msgid "Update widget"
+msgstr "Оновити віджет"
+
+#: src/baserow/contrib/dashboard/widgets/actions.py:122
+#, python-format
+msgid "Widget \"%(widget_title)s\" (%(widget_id)s) updated"
+msgstr "Віджет \"%(widget_title)s\" (%(widget_id)s) оновлено"
+
+#: src/baserow/contrib/dashboard/widgets/actions.py:192
+msgid "Update widget layout"
+msgstr "Оновити розташування віджетів"
+
+#: src/baserow/contrib/dashboard/widgets/actions.py:193
+msgid "Dashboard widget layout updated"
+msgstr "Розташування віджетів дашборда оновлено"
+
+#: src/baserow/contrib/dashboard/widgets/actions.py:274
+msgid "Delete widget"
+msgstr "Видалити віджет"
+
+#: src/baserow/contrib/dashboard/widgets/actions.py:275
+#, python-format
+msgid "Widget \"%(widget_title)s\" (%(widget_id)s) deleted"
+msgstr "Віджет \"%(widget_title)s\" (%(widget_id)s) видалено"
+
+#: src/baserow/contrib/integrations/core/service_types.py:1468
+msgid "Branch taken"
+msgstr "Вибрана гілка"
+
+#: src/baserow/contrib/integrations/core/service_types.py:1473
+msgid "Label"
+msgstr "Мітка"
+
+#: src/baserow/contrib/integrations/core/service_types.py:1475
+msgid "The label of the branch that matched the condition."
+msgstr "Мітка гілки, що відповідала умові."
+
+#: src/baserow/contrib/integrations/core/service_types.py:1668
+msgid "Condition"
+msgstr "Умова"
+
+#: src/baserow/contrib/integrations/core/service_types.py:1670
+msgid "Whether the condition evaluated to true and the jump was followed."
+msgstr "Чи була умова істинною і чи було виконано перехід."
+
+#: src/baserow/contrib/integrations/core/service_types.py:2120
+msgid "Previous scheduled run"
+msgstr "Попередній запланований запуск"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2124
+msgid "Next scheduled run"
+msgstr "Наступний запланований запуск"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2816
+msgid "Name"
+msgstr "Назва"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2817
+msgid "Address"
+msgstr "Адреса"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2822
+msgid "From"
+msgstr "Від"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2825
+msgid "To"
+msgstr "Кому"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2830
+msgid "Cc"
+msgstr "Копія"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2835
+msgid "Reply to"
+msgstr "Відповісти на"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2838
+msgid "Recipient"
+msgstr "Одержувач"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2839
+msgid "Recipient tag"
+msgstr "Тег одержувача"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2840
+msgid "Subject"
+msgstr "Тема"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2841
+msgid "Body (text)"
+msgstr "Тіло (текст)"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2842
+msgid "Body (HTML)"
+msgstr "Тіло (HTML)"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2845
+msgid "Body (text) truncated"
+msgstr "Тіло (текст) скорочено"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2849
+msgid "Body (HTML) truncated"
+msgstr "Тіло (HTML) скорочено"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2851
+msgid "Message ID"
+msgstr "ID повідомлення"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2852
+msgid "In reply to"
+msgstr "У відповідь на"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2853
+msgid "Received at"
+msgstr "Отримано о"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2856
+msgid "Attachments"
+msgstr "Вкладення"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2860
+msgid "Filename"
+msgstr "Назва файлу"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2863
+msgid "Content type"
+msgstr "Тип вмісту"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2865
+msgid "Size"
+msgstr "Розмір"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2871
+msgid "Sender validated"
+msgstr "Відправника перевірено"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2875
+msgid "DKIM verified domains"
+msgstr "Домени, перевірені DKIM"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2878
+msgid "Remote IP"
+msgstr "Віддалена IP-адреса"
+
+#: src/baserow/contrib/integrations/local_baserow/service_types.py:2021
+msgid "No rows found"
+msgstr "Рядків не знайдено"
+
+#: src/baserow/contrib/integrations/local_baserow/service_types.py:2707
+#, python-format
+msgid "The %(operation)s action can process at most %(limit)s rows at once."
+msgstr ""
+"Дія %(operation)s може обробити не більше ніж %(limit)s рядків за один раз."
+
+#: src/baserow/contrib/integrations/local_baserow/service_types.py:3073
+#, python-format
+msgid ""
+"The batch delete rows action can process at most %(limit)s rows at once."
+msgstr ""
+"Дія масового видалення рядків може обробити не більше ніж %(limit)s рядків "
+"за один раз."
+
+#: src/baserow/contrib/integrations/slack/service_types.py:260
+msgid "OK"
+msgstr "OK"
+
+#: src/baserow/contrib/integrations/slack/service_types.py:261
+msgid "Channel"
+msgstr "Канал"
+
+#: src/baserow/contrib/integrations/slack/service_types.py:262
+msgid "Message timestamp"
+msgstr "Час надсилання повідомлення"
+
+#: src/baserow/contrib/integrations/slack/service_types.py:272
+msgid "Data"
+msgstr "Дані"

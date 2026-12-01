@@ -5,33 +5,29 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import threading
 import time
-from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Coroutine, Iterator
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
 from types import ModuleType
-from typing import Any
+from typing import Any, TypeVar
+
+from django.conf import settings
+from django.test import override_settings
 
 from pydantic_ai import Agent
-from pydantic_ai._utils import (  # noqa: PLC2701
-    run_until_complete,
-    using_thread_executor,
-)
+from pydantic_ai._utils import run_until_complete  # noqa: PLC2701
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
 from pydantic_ai.messages import ModelRequest, ModelResponse, RetryPromptPart
 from pydantic_ai.models import Model
 from pydantic_ai.tool_manager import ToolManager
-from pydantic_ai.toolsets import WrapperToolset
 from pydantic_ai.usage import UsageLimits
 
 from baserow.core.generative_ai.lifecycle import run_agent_with_model
 from baserow_enterprise.assistant.agents import main_agent
 from baserow_enterprise.assistant.assistant import build_agent_run_context
-from baserow_enterprise.assistant.deps import ToolHelpers
+from baserow_enterprise.assistant.deps import ToolHelpers, bind_tool_helpers
 from baserow_enterprise.assistant.evals.registry import get_scenario, load_all
-from baserow_enterprise.assistant.evals.scenarios import make_fixtures
+from baserow_enterprise.assistant.evals.scenarios import EvalFixtures, make_fixtures
 from baserow_enterprise.assistant.evals.types import (
     CheckResult,
     EvalCase,
@@ -42,6 +38,7 @@ from baserow_enterprise.assistant.model_profiles import (
     resolve_assistant_model,
 )
 from baserow_enterprise.assistant.onboarding import onboarding_suggestions_agent
+from baserow_enterprise.assistant.tool_executor import ShieldedToolset, ToolExecutor
 from baserow_enterprise.assistant.tools.automation import agents as automation_agents
 from baserow_enterprise.assistant.tools.builder import agents as builder_agents
 from baserow_enterprise.assistant.tools.database import agents as database_agents
@@ -312,53 +309,15 @@ def ensure_worker_safe() -> None:
         raise EvalCaseCleanupError(_cleanup_error)
 
 
-class _CaseExecutor(ThreadPoolExecutor):
-    """Track actual sync work, even after its asyncio waiter is cancelled."""
-
-    def __init__(self):
-        super().__init__(thread_name_prefix="eval-tool")
-        self._futures = []
-        self._futures_lock = threading.Lock()
-        self.tool_tasks: list[asyncio.Task] = []
-
-    def submit(self, *args, **kwargs):
-        with self._futures_lock:
-            future = super().submit(*args, **kwargs)
-            self._futures.append(future)
-            return future
-
-    async def drain(self, timeout_s: float) -> None:
-        self.shutdown(wait=False, cancel_futures=True)
-        with self._futures_lock:
-            futures = list(self._futures)
-        # Keep the loop alive: synchronous tools can await async sub-agents.
-        await asyncio.wait_for(
-            asyncio.shield(
-                asyncio.gather(
-                    *(asyncio.wrap_future(future) for future in futures),
-                    *self.tool_tasks,
-                    return_exceptions=True,
-                )
-            ),
-            timeout_s,
-        )
-
-
-@dataclass
-class _CaseToolset(WrapperToolset):
-    tasks: list[asyncio.Task]
-
-    async def call_tool(self, name, tool_args, ctx, tool):
-        # Async tools can also spawn threads (e.g. sync_to_async search). Keep
-        # their coroutines alive so cancellation cannot detach that work.
-        task = asyncio.create_task(self.wrapped.call_tool(name, tool_args, ctx, tool))
-        self.tasks.append(task)
-        return await asyncio.shield(task)
+_Result = TypeVar("_Result")
 
 
 async def _run_with_timeout(
-    coro, timeout_s: float, helpers: ToolHelpers, executor: _CaseExecutor
-):
+    coro: Coroutine[Any, Any, _Result],
+    timeout_s: float,
+    helpers: ToolHelpers,
+    executor: ToolExecutor,
+) -> _Result:
     task = asyncio.create_task(coro)
     cleanup_deadline = None
     try:
@@ -386,7 +345,7 @@ async def _run_with_timeout(
             else TOOL_CLEANUP_TIMEOUT_S
         )
         try:
-            await executor.drain(remaining)
+            await asyncio.wait_for(executor.drain(), remaining)
         except TimeoutError as exc:
             raise EvalCaseCleanupError("Synchronous tools did not finish") from exc
 
@@ -396,17 +355,30 @@ def run_case(
 ) -> tuple[EvalRunOutput, list[CheckResult]]:
     """Build the scenario, run ``main_agent``, and execute the case's checks.
 
-    Performs no teardown and no chat persistence — the eval DB is disposable.
+    Keeps the scenario's data and persists no chat — the eval DB is disposable.
+    Only an instance-wide licence the scenario added is removed again.
     Raises ``EvalCaseTimeout`` after cancellation and bounded tool cleanup.
     If a tool cannot finish, ``EvalCaseCleanupError`` blocks further cases
     until the eval process is restarted, preserving shared prompt state.
     """
 
-    global _cleanup_error
-
     ensure_worker_safe()
     load_all()
-    scenario = get_scenario(case.scenario)(make_fixtures())
+    fixtures = make_fixtures()
+    flags = [*settings.FEATURE_FLAGS, *case.feature_flags]
+    try:
+        with override_settings(FEATURE_FLAGS=flags):
+            return _run_scenario(case, model, fixtures)
+    finally:
+        fixtures.remove_added_licence()
+
+
+def _run_scenario(
+    case: EvalCase, model: str | Model, fixtures: EvalFixtures
+) -> tuple[EvalRunOutput, list[CheckResult]]:
+    global _cleanup_error
+
+    scenario = get_scenario(case.scenario)(fixtures)
     model_profile = resolve_assistant_model(
         workspace=scenario.workspace,
         model=model if isinstance(model, str) else model.model_name,
@@ -425,11 +397,12 @@ def run_case(
 
     timeout_s = get_case_timeout_s()
     start = time.monotonic()
-    executor = _CaseExecutor()
+    executor = ToolExecutor()
     try:
         # Match production when a model batches dependent tool calls.
         with (
-            using_thread_executor(executor),
+            bind_tool_helpers(tool_helpers),
+            Agent.using_thread_executor(executor),
             ToolManager.parallel_execution_mode("sequential"),
         ):
             result = run_until_complete(
@@ -441,7 +414,7 @@ def run_case(
                         model=ctx.model,
                         model_settings=model_profile.get_settings(ORCHESTRATOR),
                         usage_limits=UsageLimits(request_limit=case.max_iters),
-                        toolsets=[_CaseToolset(ctx.toolset, executor.tool_tasks)],
+                        toolsets=[ShieldedToolset(ctx.toolset, executor)],
                     ),
                     timeout_s,
                     tool_helpers,

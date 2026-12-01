@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import transaction
 
 from drf_spectacular.openapi import OpenApiParameter, OpenApiTypes
@@ -48,6 +49,7 @@ from baserow.contrib.database.api.views.serializers import FieldOptionsField
 from baserow.contrib.database.api.views.utils import (
     get_hidden_field_ids_for_view_user,
     get_public_view_authorization_token,
+    get_view_filtered_queryset,
     parse_limit_linked_items_params,
 )
 from baserow.contrib.database.fields.exceptions import (
@@ -166,6 +168,7 @@ class GalleryViewView(APIView):
                     "ERROR_VIEW_FILTER_TYPE_DOES_NOT_EXIST",
                     "ERROR_VIEW_FILTER_TYPE_UNSUPPORTED_FIELD",
                     "ERROR_FILTERS_PARAM_VALIDATION_ERROR",
+                    "ERROR_PAGE_SIZE_LIMIT",
                     "ERROR_ORDER_BY_FIELD_NOT_FOUND",
                     "ERROR_ORDER_BY_FIELD_NOT_POSSIBLE",
                 ]
@@ -216,40 +219,24 @@ class GalleryViewView(APIView):
             view,
         )
 
-        search = query_params.get("search")
-        search_mode = query_params.get("search_mode")
-
         model = view.table.get_model()
         hidden_field_ids = get_hidden_field_ids_for_view_user(request.user, view)
-
-        only_search_by_field_ids = None
-        if hidden_field_ids:
-            only_search_by_field_ids = [
-                field_id
-                for field_id in model._field_objects.keys()
-                if field_id not in hidden_field_ids
-            ]
-
-        queryset = view_handler.get_queryset(
+        queryset = get_view_filtered_queryset(
             request.user,
             view,
-            search,
-            model,
-            search_mode=search_mode,
-            apply_sorts=order_by is None,
-            apply_filters=not adhoc_filters.has_any_filters,
-            only_search_by_field_ids=only_search_by_field_ids,
+            adhoc_filters,
+            order_by,
+            query_params,
+            model=model,
+            hidden_field_ids=hidden_field_ids,
         )
-
-        if adhoc_filters.has_any_filters:
-            queryset = adhoc_filters.apply_to_queryset(model, queryset)
-        if order_by is not None:
-            queryset = queryset.order_by_fields_string(order_by, False)
 
         if ONLY_COUNT_API_PARAM.name in request.GET:
             return Response({"count": queryset.count()})
 
-        paginator = GalleryLimitOffsetPagination()
+        paginator = GalleryLimitOffsetPagination(
+            limit_page_size=settings.ROW_PAGE_SIZE_LIMIT
+        )
         page = paginator.paginate_queryset(queryset, request, self)
 
         limit_linked_items = parse_limit_linked_items_params(request)
@@ -431,6 +418,7 @@ class PublicGalleryViewRowsView(APIView):
                     "ERROR_VIEW_FILTER_TYPE_DOES_NOT_EXIST",
                     "ERROR_VIEW_FILTER_TYPE_UNSUPPORTED_FIELD",
                     "ERROR_FILTERS_PARAM_VALIDATION_ERROR",
+                    "ERROR_PAGE_SIZE_LIMIT",
                 ]
             ),
             401: get_error_schema(["ERROR_NO_AUTHORIZATION_TO_PUBLICLY_SHARED_VIEW"]),
@@ -504,7 +492,9 @@ class PublicGalleryViewRowsView(APIView):
         if count:
             return Response({"count": queryset.count()})
 
-        paginator = GalleryLimitOffsetPagination()
+        paginator = GalleryLimitOffsetPagination(
+            limit_page_size=settings.ROW_PAGE_SIZE_LIMIT
+        )
         page = paginator.paginate_queryset(queryset, request, self)
 
         limit_linked_items = parse_limit_linked_items_params(request)

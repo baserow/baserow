@@ -118,6 +118,21 @@ export class DataProviderType extends Registerable {
   }
 
   /**
+   * Returns an example of the data at the given path, for instance the value
+   * a step returned the last time it was tested. Unlike `getDataChunk` it is
+   * never used to resolve a formula: it's shown next to the data in the data
+   * explorer so that the user can see what they are picking.
+   *
+   * @param {object} applicationContext the application context.
+   * @param {Array<str>} path the path of the data we want an example of.
+   * @returns the example, or `undefined` when there is none. A data provider
+   *  has none by default.
+   */
+  getSampleValue(applicationContext, path) {
+    return undefined
+  }
+
+  /**
    * Return the data content for this data provider.
    * @param {Object} applicationContext the application context.
    * @returns {{$schema: string}}
@@ -161,7 +176,58 @@ export class DataProviderType extends Registerable {
     if (schema === null) {
       return {}
     }
-    return this._toNode(applicationContext, [this.type], schema)
+    let providerNode = this._toNode(applicationContext, [this.type], schema)
+    if (this.chipSourceName) {
+      providerNode = {
+        ...providerNode,
+        chipSourceName: this.chipSourceName,
+        sourceIcon: this.chipSourceIcon,
+      }
+    }
+    if (!providerNode.nodes) {
+      return providerNode
+    }
+    return {
+      ...providerNode,
+      nodes: providerNode.nodes.map((node) => {
+        const sourceIcon = this.getSourceIcon(
+          applicationContext,
+          node.identifier
+        )
+        return sourceIcon ? { ...node, sourceIcon } : node
+      }),
+    }
+  }
+
+  /**
+   * When the provider itself is the source of its data, like the record a
+   * repeat or a table is iterating on, the short name a data chip shows for it
+   * instead of the provider's first part. `null` when the provider's first
+   * level holds the sources, like data sources or automation nodes.
+   * @returns {String|null}
+   */
+  get chipSourceName() {
+    return null
+  }
+
+  /**
+   * The icon a data chip shows next to `chipSourceName`.
+   * @returns {String|null} an icon class.
+   */
+  get chipSourceIcon() {
+    return null
+  }
+
+  /**
+   * The icon of the source a first-level node stands for, like the automation
+   * node or the data source it's the data of. A data chip shows it next to the
+   * source's name. `null` when the provider's first level isn't a source.
+   * @param {Object} applicationContext the application context.
+   * @param {String} identifier the identifier of the first-level node.
+   * @returns {String|null} an icon class.
+   */
+  getSourceIcon(applicationContext, identifier) {
+    return null
   }
 
   /**

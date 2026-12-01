@@ -3,7 +3,10 @@ from unittest.mock import patch
 from django.db import DEFAULT_DB_ALIAS
 from django.shortcuts import reverse
 
+import httpx2
 import pytest
+import sentry_sdk
+from google.genai import errors as google_errors
 from rest_framework.status import (
     HTTP_200_OK,
     HTTP_201_CREATED,
@@ -25,6 +28,7 @@ from baserow.core.ai_provider.models import (
     AIProviderModel,
     AIProviderWorkspaceOverride,
 )
+from baserow.test_utils.sentry import make_openai_connection_error
 
 AI_PROVIDER_API_CASES = (
     ("get", "list"),
@@ -47,6 +51,233 @@ AI_PROVIDER_API_CASES = (
 def staff_headers(data_fixture):
     _, token = data_fixture.create_user_and_token(is_staff=True)
     return {"HTTP_AUTHORIZATION": f"JWT {token}"}
+
+
+@pytest.mark.django_db
+def test_instance_provider_exclusions_can_be_created_replaced_and_removed(
+    api_client, data_fixture, staff_headers
+):
+    first = data_fixture.create_workspace(name="Excluded workspace")
+    second = data_fixture.create_workspace(name="Another workspace")
+    response = api_client.post(
+        reverse("api:ai_provider:list"),
+        {
+            "provider_type": "openai",
+            "api_key": "instance-secret",
+            "excluded_workspace_ids": [first.id, first.id],
+        },
+        format="json",
+        **staff_headers,
+    )
+    assert response.status_code == HTTP_201_CREATED
+    assert response.json()["excluded_workspaces"] == [
+        {"id": first.id, "name": first.name}
+    ]
+    provider_id = response.json()["id"]
+    url = reverse("api:ai_provider:item", kwargs={"provider_id": provider_id})
+    with patch("baserow.core.ai_provider.service.ai_provider_updated.send") as updated:
+        response = api_client.patch(
+            url,
+            {"excluded_workspace_ids": [second.id]},
+            format="json",
+            **staff_headers,
+        )
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["excluded_workspaces"] == [
+        {"id": second.id, "name": second.name}
+    ]
+    assert updated.call_args.kwargs["model_availability_updated"] is True
+    assert updated.call_args.kwargs["workspace"] is None
+    response = api_client.get(reverse("api:ai_provider:list"), **staff_headers)
+    assert response.json()[0]["excluded_workspaces"] == [
+        {"id": second.id, "name": second.name}
+    ]
+    with patch("baserow.core.ai_provider.service.ai_provider_updated.send") as updated:
+        response = api_client.patch(
+            url,
+            {"api_key": "replacement", "excluded_workspace_ids": [second.id]},
+            format="json",
+            **staff_headers,
+        )
+    assert response.status_code == HTTP_200_OK
+    assert updated.call_args.kwargs["model_availability_updated"] is False
+    with patch("baserow.core.ai_provider.service.ai_provider_updated.send") as updated:
+        response = api_client.patch(
+            url,
+            {"api_key": "another-replacement"},
+            format="json",
+            **staff_headers,
+        )
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["excluded_workspaces"] == [
+        {"id": second.id, "name": second.name}
+    ]
+    assert list(
+        AIProviderConfig.objects.get(id=provider_id).excluded_workspaces.all()
+    ) == [second]
+    assert updated.call_args.kwargs["model_availability_updated"] is False
+
+    response = api_client.patch(
+        url,
+        {"excluded_workspace_ids": []},
+        format="json",
+        **staff_headers,
+    )
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["excluded_workspaces"] == []
+    assert not AIProviderConfig.objects.get(id=provider_id).excluded_workspaces.exists()
+
+
+@pytest.mark.django_db
+def test_instance_provider_exclusions_reject_unknown_workspaces_without_changes(
+    api_client, data_fixture, staff_headers
+):
+    workspace = data_fixture.create_workspace()
+    provider = AIProviderConfig.objects.create(provider_type="openai", api_key="secret")
+    provider.excluded_workspaces.add(workspace)
+    for invalid, status in [
+        ([0], HTTP_400_BAD_REQUEST),
+        (["invalid"], HTTP_400_BAD_REQUEST),
+        ([workspace.id + 1000], HTTP_404_NOT_FOUND),
+    ]:
+        response = api_client.patch(
+            reverse("api:ai_provider:item", kwargs={"provider_id": provider.id}),
+            {"excluded_workspace_ids": invalid, "is_active": False},
+            format="json",
+            **staff_headers,
+        )
+        assert response.status_code == status
+        provider.refresh_from_db()
+        assert provider.is_active is True
+        assert list(provider.excluded_workspaces.all()) == [workspace]
+
+
+@pytest.mark.django_db
+def test_excluded_workspace_cannot_see_enable_test_or_select_instance_provider(
+    api_client, data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    other = data_fixture.create_workspace()
+    provider = AIProviderConfig.objects.create(provider_type="openai", api_key="secret")
+    provider.excluded_workspaces.add(workspace, other)
+    model = AIProviderModel.objects.create(
+        provider_config=provider, model_identifier="gpt-5", feature_types=["kuma"]
+    )
+    headers = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+    query = f"?workspace_id={workspace.id}"
+    response = api_client.get(reverse("api:ai_provider:list") + query, **headers)
+    assert response.status_code == HTTP_200_OK
+    assert response.json() == []
+    response = api_client.patch(
+        reverse("api:ai_provider:item", kwargs={"provider_id": provider.id}) + query,
+        {"is_active": True},
+        format="json",
+        **headers,
+    )
+    assert response.status_code == HTTP_404_NOT_FOUND
+    response = api_client.post(
+        reverse("api:ai_provider:test_models") + query,
+        {"model_ids": [model.id]},
+        format="json",
+        **headers,
+    )
+    assert response.status_code == HTTP_404_NOT_FOUND
+    response = api_client.put(
+        reverse("api:ai_provider:feature_item", kwargs={"feature_type": "kuma"})
+        + query,
+        {"mode": "model", "model_id": model.id},
+        format="json",
+        **headers,
+    )
+    assert response.status_code == HTTP_404_NOT_FOUND
+    assert set(provider.excluded_workspaces.all()) == {workspace, other}
+
+
+@pytest.mark.django_db
+def test_workspace_admin_cannot_configure_exclusions_or_see_other_workspace_names(
+    api_client, data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    other = data_fixture.create_workspace()
+    provider = AIProviderConfig.objects.create(provider_type="openai", api_key="secret")
+    provider.excluded_workspaces.add(other)
+    headers = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+    query = f"?workspace_id={workspace.id}"
+    response = api_client.get(reverse("api:ai_provider:list") + query, **headers)
+    assert response.status_code == HTTP_200_OK
+    assert "excluded_workspaces" not in response.json()[0]
+    response = api_client.post(
+        reverse("api:ai_provider:list") + query,
+        {
+            "provider_type": "openai",
+            "api_key": "own-secret",
+            "excluded_workspace_ids": [],
+        },
+        format="json",
+        **headers,
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_AI_PROVIDER_IS_READ_ONLY"
+    own_provider = AIProviderConfig.objects.create(
+        provider_type="openai", workspace=workspace, api_key="own-secret"
+    )
+    for target in [provider, own_provider]:
+        url = reverse("api:ai_provider:item", kwargs={"provider_id": target.id}) + query
+        for workspace_id in [other.id, 999999999]:
+            response = api_client.patch(
+                url,
+                {"excluded_workspace_ids": [workspace_id]},
+                format="json",
+                **headers,
+            )
+            assert response.status_code == HTTP_400_BAD_REQUEST
+            assert response.json()["error"] == "ERROR_AI_PROVIDER_IS_READ_ONLY"
+
+
+@pytest.mark.django_db
+def test_exclusions_survive_editing_a_provider_while_the_workspace_is_trashed(
+    api_client, data_fixture, staff_headers
+):
+    workspace = data_fixture.create_workspace(name="Temporarily trashed")
+    provider = AIProviderConfig.objects.create(provider_type="openai", api_key="secret")
+    provider.excluded_workspaces.add(workspace)
+    workspace.trashed = True
+    workspace.save(update_fields=["trashed"])
+
+    response = api_client.get(reverse("api:ai_provider:list"), **staff_headers)
+    assert response.json()[0]["excluded_workspaces"] == [
+        {"id": workspace.id, "name": workspace.name}
+    ]
+    response = api_client.patch(
+        reverse("api:ai_provider:item", kwargs={"provider_id": provider.id}),
+        {"api_key": "replacement", "excluded_workspace_ids": [workspace.id]},
+        format="json",
+        **staff_headers,
+    )
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["excluded_workspaces"] == [
+        {"id": workspace.id, "name": workspace.name}
+    ]
+
+    workspace.trashed = False
+    workspace.save(update_fields=["trashed"])
+    assert provider.excluded_workspaces.filter(id=workspace.id).exists()
+
+    workspace.trashed = True
+    workspace.save(update_fields=["trashed"])
+    response = api_client.patch(
+        reverse("api:ai_provider:item", kwargs={"provider_id": provider.id}),
+        {"excluded_workspace_ids": []},
+        format="json",
+        **staff_headers,
+    )
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["excluded_workspaces"] == []
+    workspace.trashed = False
+    workspace.save(update_fields=["trashed"])
+    assert not provider.excluded_workspaces.filter(id=workspace.id).exists()
 
 
 def _request_ai_provider_api(api_client, case, headers):
@@ -505,6 +736,7 @@ def test_provider_crud_never_returns_api_key(api_client, staff_headers):
         "provider_type": "openai",
         "extra_settings": {"organization": "org-1"},
         "is_active": True,
+        "excluded_workspaces": [],
         "models": [
             {
                 "id": response.json()["models"][0]["id"],
@@ -637,6 +869,75 @@ def test_kuma_feature_setting_api_supports_workspace_inherit_override_and_disabl
     assert response.json()["mode"] == "legacy"
     assert response.json()["state"] == "unconfigured"
     assert not AIProviderFeatureSetting.objects.filter(workspace__isnull=True).exists()
+
+
+@pytest.mark.django_db
+def test_reset_workspace_override_while_instance_provider_is_excluded(
+    api_client, data_fixture, settings
+):
+    settings.BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL = "openai:legacy-model"
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    instance_provider = AIProviderConfig.objects.create(provider_type="openai")
+    instance_model = AIProviderModel.objects.create(
+        provider_config=instance_provider,
+        model_identifier="shared",
+        feature_types=["kuma"],
+    )
+    AIProviderFeatureSetting.objects.create(feature_type="kuma", model=instance_model)
+    local_provider = AIProviderConfig.objects.create(
+        provider_type="openai", workspace=workspace
+    )
+    local_model = AIProviderModel.objects.create(
+        provider_config=local_provider, model_identifier="local", feature_types=["kuma"]
+    )
+    override = AIProviderFeatureSetting.objects.create(
+        feature_type="kuma", workspace=workspace, model=local_model
+    )
+    instance_provider.excluded_workspaces.add(workspace)
+    headers = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+    query = f"?workspace_id={workspace.id}"
+    list_url = reverse("api:ai_provider:features") + query
+    reset_url = (
+        reverse("api:ai_provider:feature_item", kwargs={"feature_type": "kuma"}) + query
+    )
+
+    # A broken instance selection still blocks a reset, even with an exclusion.
+    instance_model.is_enabled = False
+    instance_model.save(update_fields=["is_enabled"])
+    assert api_client.get(list_url, **headers).json()[0]["can_inherit"] is False
+    rejected = api_client.put(reset_url, {"mode": "inherit"}, format="json", **headers)
+    assert rejected.status_code == HTTP_400_BAD_REQUEST
+    assert rejected.json()["error"] == "ERROR_AI_PROVIDER_FEATURE_MODEL_NOT_AVAILABLE"
+    override.refresh_from_db()
+    assert override.model_id == local_model.id
+
+    instance_model.is_enabled = True
+    instance_model.save(update_fields=["is_enabled"])
+    current = api_client.get(list_url, **headers).json()[0]
+    assert current["can_inherit"] is True
+    assert current["model"]["id"] == local_model.id
+    assert current["inherited_model"] is None
+    assert current["inherited_state"] == "invalid"
+
+    reset = api_client.put(reset_url, {"mode": "inherit"}, format="json", **headers)
+    assert reset.status_code == HTTP_200_OK
+    assert reset.json()["mode"] == "inherit"
+    assert reset.json()["state"] == "invalid"
+    assert reset.json()["model"] is None
+    assert not AIProviderFeatureSetting.objects.filter(pk=override.pk).exists()
+    workspace_url = reverse("api:workspaces:list")
+    assert api_client.get(workspace_url, **headers).json()[0]["ai_features"][
+        "kuma"
+    ] == {
+        "is_enabled": False,
+        "state": "invalid",
+    }
+
+    instance_provider.excluded_workspaces.remove(workspace)
+    restored = api_client.get(list_url, **headers).json()[0]
+    assert restored["state"] == "inherited"
+    assert restored["model"]["id"] == instance_model.id
 
 
 @pytest.mark.django_db
@@ -1099,6 +1400,70 @@ def test_saved_models_are_tested_in_one_request_and_results_are_persisted(
     assert saved_models[0]["last_test_feature_results"] == [
         {"feature_type": "ai_fields", "status": "success", "error": ""}
     ]
+
+
+def _google_server_error():
+    return google_errors.ServerError(
+        504, {"error": {"message": "Deadline expired before operation could complete."}}
+    )
+
+
+def _google_connect_error():
+    # google-genai doesn't wrap transport failures in its own errors.
+    return httpx2.ConnectError("[Errno 8] nodename nor servname provided")
+
+
+def _google_read_timeout():
+    return httpx2.ReadTimeout("The read operation timed out")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "make_error,reported",
+    [
+        (make_openai_connection_error, False),
+        (_google_server_error, False),
+        (_google_connect_error, False),
+        (_google_read_timeout, False),
+        # An error that doesn't come from the provider is still reported.
+        (lambda: TypeError("unexpected keyword argument 'timeout'"), True),
+    ],
+)
+def test_failing_model_test_reports_only_non_provider_errors_to_sentry(
+    api_client, staff_headers, sentry_events, make_error, reported
+):
+    provider = AIProviderConfig.objects.create(provider_type="mistral", api_key="key")
+    model = AIProviderModel.objects.create(
+        provider_config=provider,
+        model_identifier="mistral-large",
+        feature_types=[AI_PROVIDER_FEATURE_AI_FIELDS],
+    )
+    error = make_error()
+
+    def prompt_failing_provider(*args, **kwargs):
+        # Like the Sentry AI client integrations, which capture the client error
+        # before re-raising it to the caller.
+        sentry_sdk.capture_exception(error)
+        raise error
+
+    with patch(
+        "baserow.core.generative_ai.generative_ai_model_types."
+        "MistralGenerativeAIModelType.prompt",
+        side_effect=prompt_failing_provider,
+    ):
+        response = api_client.post(
+            reverse("api:ai_provider:test_models"),
+            {"model_ids": [model.id]},
+            format="json",
+            **staff_headers,
+        )
+
+    assert response.status_code == HTTP_200_OK
+    [result] = response.json()["results"]
+    assert result["status"] == "failure"
+    assert [event["exception"]["values"][-1]["type"] for event in sentry_events] == (
+        [type(error).__name__] if reported else []
+    )
 
 
 @pytest.mark.django_db

@@ -2,8 +2,6 @@
 @import 'theme/all';
 @import 'page_builder';
 @import 'elements_context';
-@import 'add_element_card';
-@import 'add_element_modal';
 @import 'page_preview';
 @import 'element';
 @import 'element_preview';
@@ -22,8 +20,10 @@
 @import 'last_published_domain_date';
 @import 'publish_action_modal';
 @import 'public_page';
+@import 'preview_security_notice';
 @import 'data_source_context';
 @import 'data_source_form';
+@import 'data_source_test_form';
 @import 'preview_navigation_bar';
 @import 'preview_navigation_bar_input';
 @import 'add_element_zone';
@@ -43,4 +43,3 @@
 @import 'side_bar';
 @import 'custom_color_input';
 @import 'text_decoration_selector';
-@import 'sidebar_expandable';

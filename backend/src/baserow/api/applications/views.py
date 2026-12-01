@@ -11,12 +11,14 @@ from rest_framework.views import APIView
 from baserow.api.applications.errors import (
     ERROR_APPLICATION_DOES_NOT_EXIST,
     ERROR_APPLICATION_NOT_IN_GROUP,
+    ERROR_APPLICATION_OPERATION_NOT_SUPPORTED,
     ERROR_APPLICATION_TYPE_DOES_NOT_EXIST,
 )
 from baserow.api.decorators import map_exceptions, validate_body
 from baserow.api.errors import ERROR_GROUP_DOES_NOT_EXIST, ERROR_USER_NOT_IN_GROUP
 from baserow.api.jobs.errors import ERROR_MAX_JOB_COUNT_EXCEEDED
 from baserow.api.jobs.serializers import JobSerializer
+from baserow.api.mixins import RealtimeRecoveryPrimaryReadMixin
 from baserow.api.schemas import (
     CLIENT_SESSION_ID_SCHEMA_PARAMETER,
     CLIENT_UNDO_REDO_ACTION_GROUP_ID_SCHEMA_PARAMETER,
@@ -35,6 +37,7 @@ from baserow.core.ai_provider.resolution import load_ai_provider_state
 from baserow.core.exceptions import (
     ApplicationDoesNotExist,
     ApplicationNotInWorkspace,
+    ApplicationOperationNotSupported,
     ApplicationTypeDoesNotExist,
     UserNotInWorkspace,
     WorkspaceDoesNotExist,
@@ -80,6 +83,11 @@ def _get_application_serializer_context(request: Request, applications: list) ->
             LastViewedHandler.get_last_viewed_per_application(
                 request.user, [application.id for application in applications]
             )
+        ),
+        "pending_count_per_application": (
+            CoreHandler()
+            .get_pending_counts_per_user_and_application([request.user], applications)
+            .get(request.user.id, {})
         ),
     }
 
@@ -249,7 +257,7 @@ class ApplicationsView(APIView):
         )
 
 
-class ApplicationView(APIView):
+class ApplicationView(RealtimeRecoveryPrimaryReadMixin, APIView):
     permission_classes = (IsAuthenticated,)
 
     @extend_schema(
@@ -318,7 +326,11 @@ class ApplicationView(APIView):
         responses={
             200: PolymorphicApplicationResponseSerializer,
             400: get_error_schema(
-                ["ERROR_USER_NOT_IN_GROUP", "ERROR_REQUEST_BODY_VALIDATION"]
+                [
+                    "ERROR_USER_NOT_IN_GROUP",
+                    "ERROR_REQUEST_BODY_VALIDATION",
+                    "ERROR_APPLICATION_OPERATION_NOT_SUPPORTED",
+                ]
             ),
             404: get_error_schema(["ERROR_APPLICATION_DOES_NOT_EXIST"]),
         },
@@ -329,6 +341,7 @@ class ApplicationView(APIView):
             ApplicationDoesNotExist: ERROR_APPLICATION_DOES_NOT_EXIST,
             UserNotInWorkspace: ERROR_USER_NOT_IN_GROUP,
             ApplicationTypeDoesNotExist: ERROR_APPLICATION_TYPE_DOES_NOT_EXIST,
+            ApplicationOperationNotSupported: ERROR_APPLICATION_OPERATION_NOT_SUPPORTED,
         }
     )
     def patch(self, request, application_id):
@@ -389,7 +402,11 @@ class ApplicationView(APIView):
         responses={
             204: None,
             400: get_error_schema(
-                ["ERROR_USER_NOT_IN_GROUP", "ERROR_CANNOT_DELETE_ALREADY_DELETED_ITEM"]
+                [
+                    "ERROR_USER_NOT_IN_GROUP",
+                    "ERROR_CANNOT_DELETE_ALREADY_DELETED_ITEM",
+                    "ERROR_APPLICATION_OPERATION_NOT_SUPPORTED",
+                ]
             ),
             404: get_error_schema(["ERROR_APPLICATION_DOES_NOT_EXIST"]),
         },
@@ -400,6 +417,7 @@ class ApplicationView(APIView):
             ApplicationDoesNotExist: ERROR_APPLICATION_DOES_NOT_EXIST,
             UserNotInWorkspace: ERROR_USER_NOT_IN_GROUP,
             CannotDeleteAlreadyDeletedItem: ERROR_CANNOT_DELETE_ALREADY_DELETED_ITEM,
+            ApplicationOperationNotSupported: ERROR_APPLICATION_OPERATION_NOT_SUPPORTED,
         }
     )
     def delete(self, request, application_id):
@@ -498,6 +516,7 @@ class AsyncDuplicateApplicationView(APIView):
                     "ERROR_USER_NOT_IN_GROUP",
                     "ERROR_APPLICATION_NOT_IN_GROUP",
                     "ERROR_MAX_JOB_COUNT_EXCEEDED",
+                    "ERROR_APPLICATION_OPERATION_NOT_SUPPORTED",
                 ]
             ),
             404: get_error_schema(["ERROR_APPLICATION_DOES_NOT_EXIST"]),
@@ -509,6 +528,7 @@ class AsyncDuplicateApplicationView(APIView):
             ApplicationDoesNotExist: ERROR_APPLICATION_DOES_NOT_EXIST,
             UserNotInWorkspace: ERROR_USER_NOT_IN_GROUP,
             MaxJobCountExceeded: ERROR_MAX_JOB_COUNT_EXCEEDED,
+            ApplicationOperationNotSupported: ERROR_APPLICATION_OPERATION_NOT_SUPPORTED,
         }
     )
     def post(self, request: Request, application_id: int) -> Response:

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from functools import cached_property
 from typing import Optional, Protocol
 
+from django.core.paginator import Page
 from django.core.paginator import Paginator as DjangoPaginator
 
 from rest_framework import serializers
@@ -50,9 +51,11 @@ class KeysetCursorField(serializers.CharField):
         microseconds, id = match.groups()
         try:
             value = _KEYSET_CURSOR_EPOCH + timedelta(microseconds=int(microseconds))
-        except OverflowError:
+            id = int(id)
+        # `int` refuses more than 4300 digits with a `ValueError`.
+        except (OverflowError, ValueError):
             raise serializers.ValidationError("Invalid cursor.")
-        return KeysetCursor(value=value, id=int(id))
+        return KeysetCursor(value=value, id=id)
 
 
 class Pageable(Protocol):
@@ -96,6 +99,17 @@ class Paginator(DjangoPaginator):
         return max(number, 1)
 
 
+def raise_page_size_limit_exceeded(limit_page_size: int):
+    exception = APIException(
+        {
+            "error": "ERROR_PAGE_SIZE_LIMIT",
+            "detail": f"The page size is limited to {limit_page_size}.",
+        }
+    )
+    exception.status_code = HTTP_400_BAD_REQUEST
+    raise exception
+
+
 class PageNumberPagination(RestFrameworkPageNumberPagination):
     # Please keep the default page size in sync with the default prop pageSize in
     # web-frontend/modules/core/components/helpers/InfiniteScroll.vue
@@ -105,20 +119,15 @@ class PageNumberPagination(RestFrameworkPageNumberPagination):
 
     def __init__(self, limit_page_size=None, *args, **kwargs):
         self.limit_page_size = limit_page_size
+        if limit_page_size:
+            self.page_size = min(self.page_size, limit_page_size)
         super().__init__(*args, **kwargs)
 
     def get_page_size(self, request):
         page_size = super().get_page_size(request)
 
         if self.limit_page_size and page_size > self.limit_page_size:
-            exception = APIException(
-                {
-                    "error": "ERROR_PAGE_SIZE_LIMIT",
-                    "detail": f"The page size is limited to {self.limit_page_size}.",
-                }
-            )
-            exception.status_code = HTTP_400_BAD_REQUEST
-            raise exception
+            raise_page_size_limit_exceeded(self.limit_page_size)
 
         return page_size
 
@@ -162,6 +171,20 @@ class PageNumberPaginationWithoutCount(PageNumberPagination):
 class LimitOffsetPagination(RestFrameworkLimitOffsetPagination):
     default_limit = 100
 
+    def __init__(self, limit_page_size=None, *args, **kwargs):
+        self.limit_page_size = limit_page_size
+        if limit_page_size:
+            self.default_limit = min(self.default_limit, limit_page_size)
+        super().__init__(*args, **kwargs)
+
+    def get_limit(self, request):
+        limit = super().get_limit(request)
+
+        if self.limit_page_size and limit and limit > self.limit_page_size:
+            raise_page_size_limit_exceeded(self.limit_page_size)
+
+        return limit
+
     def paginate_queryset(self, queryset, request, view=None):
         return super().paginate_queryset(queryset, request, view)
 
@@ -203,6 +226,31 @@ class ApproximateCountPaginator(Paginator):
     @cached_property
     def count(self):
         return get_approximate_row_count(self.object_list)
+
+    def page(self, number: int | str) -> Page:
+        """
+        Returns the requested page and corrects the estimated count with the rows
+        actually fetched, because clients derive the reachable pages from the count
+        and a wrong estimate would hide existing pages or show empty ones.
+
+        :param number: The 1-based page number to return.
+        :return: The requested page.
+        """
+
+        number = self.validate_number(number)
+        start = (number - 1) * self.per_page
+        # One extra row tells whether a next page exists without counting.
+        rows = list(self.object_list[start : start + self.per_page + 1])
+        if len(rows) > self.per_page:
+            self.count = max(self.count, start + len(rows))
+        elif rows or number == 1:
+            self.count = start + len(rows)
+        else:
+            # An empty page past the end doesn't prove every earlier page was full.
+            self.count = min(self.count, start)
+        # DRF resolves "last" from the raw estimate before fetching the page.
+        self.__dict__.pop("num_pages", None)
+        return self._get_page(rows[: self.per_page], number, self)
 
 
 class PageNumberPaginationWithApproximateCount(PageNumberPagination):

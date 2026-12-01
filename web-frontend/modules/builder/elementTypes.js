@@ -37,7 +37,11 @@ import ColumnElementForm from '@baserow/modules/builder/components/elements/comp
 import DefaultStyleForm from '@baserow/modules/builder/components/elements/components/forms/style/DefaultStyleForm'
 import ButtonElement from '@baserow/modules/builder/components/elements/components/ButtonElement'
 import ButtonElementForm from '@baserow/modules/builder/components/elements/components/forms/general/ButtonElementForm'
-import { ClickEvent, SubmitEvent } from '@baserow/modules/builder/eventTypes'
+import {
+  ChangeEvent,
+  ClickEvent,
+  SubmitEvent,
+} from '@baserow/modules/builder/eventTypes'
 import RuntimeFormulaContext from '@baserow/modules/core/runtimeFormulaContext'
 import { isFormulaValid, resolveFormula } from '@baserow/modules/core/formula'
 import FormContainerElement from '@baserow/modules/builder/components/elements/components/FormContainerElement.vue'
@@ -66,7 +70,10 @@ import {
   CollectionElementTypeMixin,
   MultiPageElementTypeMixin,
 } from '@baserow/modules/builder/elementTypeMixins'
-import { isValidEmail } from '@baserow/modules/core/utils/string'
+import {
+  isValidEmail,
+  isValidStrictEmail,
+} from '@baserow/modules/core/utils/string'
 import { getBuilderBreakpoints } from '@baserow/modules/builder/utils/breakpoints'
 
 import {
@@ -274,6 +281,15 @@ export class ElementType extends Registerable {
     return null
   }
 
+  /**
+   * Whether the element holds code written by the application's editors, such
+   * as an HTML snippet. That code is kept from acting as the logged-in user
+   * where `$isAuthorCodeRestricted` says so, and Preview tells the editor.
+   */
+  hasAuthorCode(element) {
+    return false
+  }
+
   isDeactivatedReason({ workspace }) {
     return null
   }
@@ -313,9 +329,51 @@ export class ElementType extends Registerable {
    * Should return whether this element is visible.
    * @param {Object} element the element to check
    * @param {Object} applicationContext the applicationContext
-   * @returns
+   * @param {boolean} checkAncestors include ancestor visibility and configuration errors
+   * @returns {boolean}
    */
-  isVisible({ element, applicationContext }) {
+  isVisible({ element, applicationContext, checkAncestors = false }) {
+    if (checkAncestors) {
+      const elements = this.app.$store.getters['element/getAncestors'](
+        applicationContext.page,
+        element,
+        { includeSelf: true }
+      )
+      return elements.every((currentElement) => {
+        const elementType = this.app.$registry.get(
+          'element',
+          currentElement.type
+        )
+        const context = {
+          ...applicationContext,
+          element: currentElement,
+          dataScope: DATA_SCOPES.EXCLUDE_TARGET_SUBTREE,
+        }
+        if (context.recordIndexPath) {
+          // An ancestor's condition runs outside its own repeated rows.
+          const collectionDepth = elementType.getCollectionAncestry({
+            page: context.page,
+            element: currentElement,
+            dataScope: context.dataScope,
+          }).length
+          context.recordIndexPath = context.recordIndexPath.slice(
+            0,
+            collectionDepth
+          )
+        }
+        if (
+          context.mode !== 'editing' &&
+          elementType.isInError(currentElement, context)
+        ) {
+          return false
+        }
+        return elementType.isVisible({
+          element: currentElement,
+          applicationContext: context,
+        })
+      })
+    }
+
     const { builder } = applicationContext
 
     const user = this.app.$store.getters['userSourceUser/getUser'](builder)
@@ -513,7 +571,6 @@ export class ElementType extends Registerable {
     return this.getCollectionAncestry({
       page,
       element,
-      allowSameElement: false,
     }).map(({ id }) => id)
   }
 
@@ -862,12 +919,7 @@ export class ElementType extends Registerable {
    *
    */
   uniqueElementId({ element, applicationContext }) {
-    const {
-      recordIndexPath,
-      builder,
-      page,
-      allowSameElement = false,
-    } = applicationContext
+    const { recordIndexPath, builder, page, dataScope } = applicationContext
 
     const elementPage =
       element.page_id === page.id
@@ -877,7 +929,7 @@ export class ElementType extends Registerable {
     const collectionAncestorLength = this.getCollectionAncestry({
       page: elementPage,
       element,
-      allowSameElement,
+      dataScope,
     }).length
 
     // We might be asking the uniqueID for an outside element so we don't
@@ -915,22 +967,26 @@ export class ElementType extends Registerable {
   }
 
   /**
-   * Returns all collection ancestors of the given element. If allowSameElement is true,
-   * also return the element itself if it's a collection element.
+   * Returns all collection ancestors of the given element. A data scope can include
+   * the element itself when it is a collection element.
    * We get the right most chain of collection element starting from the first one
    * that has a data source.
    */
-  getCollectionAncestry({ page, element, allowSameElement }) {
+  getCollectionAncestry({
+    page,
+    element,
+    dataScope = DATA_SCOPES.EXCLUDE_TARGET_SUBTREE,
+  }) {
     const allCollectionAncestry = this.app.$store.getters[
       'element/getAncestors'
     ](page, element, {
       predicate: (ancestor) =>
         this.app.$registry.get('element', ancestor.type).isCollectionElement,
-      includeSelf: allowSameElement,
+      includeSelf: dataScope.includeTargetElement,
     })
 
     // Choose the right-most index of the ancestry which points
-    // to a data source. If `allowSameElement` is `true`, this could
+    // to a data source. If the data scope includes the target element, this could
     // result in `element`'s `data_source_id`, rather than its parent
     // element's `data_source_id`.
     const lastIndex = _.findLastIndex(
@@ -952,7 +1008,7 @@ export class ElementType extends Registerable {
       builder,
       page,
       element,
-      allowSameElement = true,
+      dataScope = DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
       // The default value is used when we try to resolve the name in element menu for
       // instance.
       recordIndexPath = [0],
@@ -966,7 +1022,7 @@ export class ElementType extends Registerable {
     const collectionAncestry = this.getCollectionAncestry({
       element,
       page: elementPage,
-      allowSameElement,
+      dataScope,
     })
 
     const mainElement = collectionAncestry[0] // The element with the data source
@@ -1012,7 +1068,7 @@ export class ElementType extends Registerable {
 
     if (fullDataPath.length) {
       let preparedPath
-      if (mainDataSourceType.returnsList) {
+      if (mainDataSourceType.returnsList(mainDataSource)) {
         if (fullDataPath.length >= 2) {
           // not include the first path item as it's the row index
           // and the prepareValuePath is only able to support property level.
@@ -1114,7 +1170,15 @@ export class FormContainerElementType extends ContainerElementTypeMixin(
   }
 
   getEvents(element) {
-    return [new SubmitEvent({ app: this.app })]
+    return [
+      new SubmitEvent({
+        app: this.app,
+        applicationContextAdditions: {
+          // The submit event needs the inputs contained in this form.
+          dataScope: DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
+        },
+      }),
+    ]
   }
 
   getErrorMessage(element, applicationContext) {
@@ -1168,6 +1232,10 @@ export class ColumnElementType extends ContainerElementTypeMixin(ElementType) {
 
   get generalFormComponent() {
     return ColumnElementForm
+  }
+
+  getEvents(element) {
+    return [new ClickEvent({ app: this.app })]
   }
 
   getPublicResponsiveStyles(builder) {
@@ -1278,6 +1346,10 @@ export class SimpleContainerElementType extends ContainerElementTypeMixin(
     return SimpleContainerElementForm
   }
 
+  getEvents(element) {
+    return [new ClickEvent({ app: this.app })]
+  }
+
   getDefaultValues(page, values, parentElement = null) {
     const superValues = super.getDefaultValues(page, values, parentElement)
     return {
@@ -1345,7 +1417,11 @@ export class TableElementType extends CollectionElementTypeMixin(ElementType) {
             app: this.app,
             namePrefix: uid,
             labelSuffix: `- ${name}`,
-            applicationContextAdditions: { allowSameElement: true },
+            // A field event runs for a table row, so its action formulas need
+            // the same table data source as the field's own formulas.
+            applicationContextAdditions: {
+              dataScope: DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
+            },
           })
         })
       })
@@ -1523,7 +1599,13 @@ export class InputTextElementType extends FormElementType {
         // Failed parsing leaves raw text in form data for display.
         return Number.isFinite(value)
       case 'email':
-        return isValidEmail(value)
+        // The backend validates with Django's `validate_email`, which
+        // `isValidStrictEmail` mirrors. The value is usually written into a
+        // database email field, whose regex rejects some addresses Django
+        // accepts, such as `'` or `%` in the local part, so the permissive
+        // `isValidEmail` must pass too or the submit fails on the row write
+        // instead of inline.
+        return isValidStrictEmail(value) && isValidEmail(value)
       default:
         return true
     }
@@ -1610,6 +1692,10 @@ export class HeadingElementType extends ElementType {
     return HeadingElementForm
   }
 
+  getEvents(element) {
+    return [new ClickEvent({ app: this.app })]
+  }
+
   /**
    * A value is mandatory for the Heading element. Return true if the value
    * is empty to indicate an error, otherwise return false.
@@ -1656,6 +1742,10 @@ export class TextElementType extends ElementType {
 
   get generalFormComponent() {
     return TextElementForm
+  }
+
+  getEvents(element) {
+    return [new ClickEvent({ app: this.app })]
   }
 
   /**
@@ -1803,6 +1893,10 @@ export class ImageElementType extends ElementType {
     return ImageElementForm
   }
 
+  getEvents(element) {
+    return [new ClickEvent({ app: this.app })]
+  }
+
   /**
    * Image element must have an image file or a URL as its source. Return true
    * to indicate an error when an image source doesn't exist, otherwise
@@ -1901,6 +1995,10 @@ export class ButtonElementType extends ElementType {
 export class ChoiceElementType extends FormElementType {
   static getType() {
     return 'choice'
+  }
+
+  getEvents(element) {
+    return [new ChangeEvent({ app: this.app })]
   }
 
   get name() {
@@ -2084,6 +2182,10 @@ export class CheckboxElementType extends FormElementType {
     return 'checkbox'
   }
 
+  getEvents(element) {
+    return [new ChangeEvent({ app: this.app })]
+  }
+
   get name() {
     return this.app.$i18n.t('elementType.checkbox')
   }
@@ -2155,12 +2257,19 @@ export class IFrameElementType extends ElementType {
     return IFrameElementForm
   }
 
+  hasAuthorCode(element) {
+    return element.source_type === IFRAME_SOURCE_TYPES.EMBED
+  }
+
   /**
    * IFrame element must have a URL or an embedded value, depending on the
    * source_type. If the value doesn't exist, return true to indicate an error,
    * otherwise return false.
    */
   getErrorMessage(element, applicationContext) {
+    if (applicationContext.builder?.untrusted_content) {
+      return this.app.$i18n.t('builderUntrustedContent.warning')
+    }
     if (
       element.source_type === IFRAME_SOURCE_TYPES.URL &&
       !element.url.formula
@@ -2188,6 +2297,10 @@ export class RecordSelectorElementType extends CollectionElementTypeMixin(
 ) {
   static getType() {
     return 'record_selector'
+  }
+
+  getEvents(element) {
+    return [new ChangeEvent({ app: this.app })]
   }
 
   get fetchAtLoad() {
@@ -2286,10 +2399,12 @@ export class RecordSelectorElementType extends CollectionElementTypeMixin(
     }
 
     if (element.required) {
-      if (element.multiple && value.length === 0) {
+      // The value is `undefined` while the element has no form data, e.g. once
+      // the form data of the page has been reset.
+      if (element.multiple && (!Array.isArray(value) || value.length === 0)) {
         return false
       }
-      if (!element.multiple && value === null) {
+      if (!element.multiple && (value === null || value === undefined)) {
         return false
       }
     }
@@ -2665,6 +2780,10 @@ export class RatingInputElementType extends FormElementType {
     return 'rating_input'
   }
 
+  getEvents(element) {
+    return [new ChangeEvent({ app: this.app })]
+  }
+
   get name() {
     return this.app.$i18n.t('elementType.ratingInput')
   }
@@ -2787,7 +2906,6 @@ export class MenuElementType extends ElementType {
               app: this.app,
               namePrefix: uid,
               labelSuffix: `- ${name}`,
-              applicationContextAdditions: { allowSameElement: true },
             }),
           ]
         }

@@ -2,22 +2,50 @@
   <div>
     <CrudTable
       ref="crudTable"
+      class="management-table"
+      v-bind="tableLayout"
       :service="service"
       :columns="columns"
       row-id-key="id"
+      :search-placeholder="$t('teamsTable.search')"
+      :row-expandable="rowExpansion.isExpandable"
+      :expand-column-key="rowExpansion.columnKey"
       @row-context="onRowContext"
-      @rows-update="teamCount = $event.length"
       @edit-role-context="onEditRoleContext"
+      @manage-members="showMembersModal"
     >
-      <template #title>
+      <template #row-expansion-toggle="{ row }">
+        {{ rowExpansion.getToggleLabel(row) }}
+      </template>
+      <template #expanded-row="slotProps">
+        <component
+          :is="rowExpansion.component"
+          v-bind="{ ...slotProps, ...rowExpansion.getProps(slotProps.row) }"
+          :workspace="workspace"
+        />
+      </template>
+      <template #title="{ count }">
         {{
           $t('teamsTable.title', {
-            teamCount: teamCount,
+            teamCount: count,
             workspaceName: workspace.name,
           })
         }}
       </template>
-      <template #header-right-side>
+      <template #empty>
+        <div class="placeholder">
+          <div class="placeholder__icon">
+            <i class="baserow-icon-team" aria-hidden="true"></i>
+          </div>
+          <h2 class="placeholder__header">
+            {{ $t('teamsTable.emptyTitle') }}
+          </h2>
+          <p class="placeholder__content">
+            {{ $t('teamsTable.emptyDescription') }}
+          </p>
+        </div>
+      </template>
+      <template #primary-action>
         <Button
           v-if="
             $hasPermission(
@@ -28,7 +56,7 @@
           "
           type="primary"
           size="large"
-          class="margin-left-2"
+          icon="iconoir-plus"
           @click="$refs.createModal.show()"
         >
           {{ $t('teamsTable.createNew') }}
@@ -40,6 +68,7 @@
           :workspace="workspace"
           :team="focusedTeam"
           @edit="handleEditTeam"
+          @manage-members="showMembersModal"
           @deleted="slotProps.deleteRow"
         ></EditTeamContext>
       </template>
@@ -55,11 +84,21 @@
       :workspace="workspace"
       :team="focusedTeam"
       @updated="teamUpdated"
+      @manage-members="showMembersModal"
     ></UpdateTeamModal>
+    <InviteModal
+      v-if="membersTeam"
+      ref="membersModal"
+      :workspace="workspace"
+      :target="membersTarget"
+    ></InviteModal>
   </div>
 </template>
 
 <script>
+import { getManagementTableLayout } from '@baserow/modules/core/utils/managementTable'
+import InviteModal from '@baserow/modules/core/components/invitation/InviteModal'
+import { notifyIf } from '@baserow/modules/core/utils/error'
 import CreateTeamModal from '@baserow_enterprise/components/teams/CreateTeamModal'
 import UpdateTeamModal from '@baserow_enterprise/components/teams/UpdateTeamModal'
 import TeamRoleField from '@baserow_enterprise/components/crudTable/fields/TeamRoleField'
@@ -67,10 +106,11 @@ import SubjectSampleField from '@baserow_enterprise/components/crudTable/fields/
 import CrudTable from '@baserow/modules/core/components/crudTable/CrudTable'
 import TeamService from '@baserow_enterprise/services/team'
 import { mapGetters } from 'vuex'
+import ManagementNameField from '@baserow/modules/core/components/settings/ManagementNameField'
 import CrudTableColumn from '@baserow/modules/core/crudTable/crudTableColumn'
-import SimpleField from '@baserow/modules/core/components/crudTable/fields/SimpleField'
 import MoreField from '@baserow/modules/core/components/crudTable/fields/MoreField'
 import EditTeamContext from '@baserow_enterprise/components/teams/EditTeamContext'
+import { getSubjectRoleAssignmentsRowExpansion } from '@baserow_enterprise/utils/subjectRoleAssignments'
 
 export default {
   name: 'TeamsTable',
@@ -79,6 +119,7 @@ export default {
     EditTeamContext,
     CreateTeamModal,
     UpdateTeamModal,
+    InviteModal,
   },
   props: {
     workspace: {
@@ -89,11 +130,34 @@ export default {
   data() {
     return {
       focusedTeam: {},
-      teamCount: 0,
       editRoleTeam: {},
+      membersTeam: null,
     }
   },
   computed: {
+    membersTarget() {
+      return { type: 'team', team: this.membersTeam }
+    },
+    canListTeamMembers() {
+      return this.$hasPermission(
+        'enterprise.teams.list_subjects',
+        this.workspace,
+        this.workspace.id
+      )
+    },
+    tableLayout() {
+      const layout = getManagementTableLayout(this.columns, 'default_role')
+      layout.minTableWidth = '850px'
+      layout.columnWidths.name = 'auto'
+      layout.columnWidths.subject_sample = '280px'
+      return layout
+    },
+    rowExpansion() {
+      return getSubjectRoleAssignmentsRowExpansion({
+        subjectType: 'baserow_enterprise.Team',
+        columnKey: 'default_role',
+      })
+    },
     ...mapGetters({ userId: 'auth/getUserId' }),
     service() {
       const service = TeamService(this.$client)
@@ -111,6 +175,7 @@ export default {
     },
     canViewEditTeamContext() {
       return (
+        this.canListTeamMembers ||
         this.$hasPermission(
           'enterprise.teams.team.update',
           this.workspace,
@@ -124,13 +189,21 @@ export default {
       )
     },
     columns() {
+      const teamSubjectType = this.$registry.get(
+        'subject',
+        'baserow_enterprise.Team'
+      )
       const columns = [
         new CrudTableColumn(
           'name',
           this.$t('teamsTable.nameColumn'),
-          SimpleField,
+          ManagementNameField,
           true,
-          true
+          true,
+          false,
+          {
+            avatarComponent: teamSubjectType.avatarComponent,
+          }
         ),
         new CrudTableColumn(
           'default_role',
@@ -144,17 +217,22 @@ export default {
             workspaceId: this.workspace.id,
             scopeType: 'workspace',
           },
+          '',
           this.$t('teamsTable.roleHelpText')
         ),
         new CrudTableColumn(
           'subject_sample',
           this.$t('teamsTable.subjectsColumn'),
           SubjectSampleField,
-          true
+          true,
+          false,
+          false,
+          { canManageMembers: this.canListTeamMembers }
         ),
       ]
 
-      // If the user can update or delete teams, then they get an extra column for the context.
+      // If the user can manage members, update or delete teams, then they get an
+      // extra column for the context.
       const canUpdate = this.$hasPermission(
         'enterprise.teams.team.update',
         this.workspace,
@@ -165,7 +243,7 @@ export default {
         this.workspace,
         this.workspace.id
       )
-      if (canUpdate || canDelete) {
+      if (this.canListTeamMembers || canUpdate || canDelete) {
         columns.push(
           new CrudTableColumn(null, null, MoreField, false, false, true)
         )
@@ -174,14 +252,40 @@ export default {
       return columns
     },
   },
+  mounted() {
+    this.$bus.$on('team-members-updated', this.refreshTeam)
+  },
+  beforeUnmount() {
+    this.$bus.$off('team-members-updated', this.refreshTeam)
+  },
   methods: {
+    async showMembersModal(team) {
+      this.membersTeam = team
+      await this.$nextTick()
+      this.$refs.membersModal.show()
+    },
+    /**
+     * Fetches a team again after its members changed, so that its member count
+     * and sample stay correct.
+     */
+    async refreshTeam(teamId) {
+      if (!this.$refs.crudTable.rows.some(({ id }) => id === teamId)) {
+        return
+      }
+      try {
+        const { data } = await TeamService(this.$client).get(teamId)
+        this.$refs.crudTable.updateRow(data)
+      } catch (error) {
+        notifyIf(error, 'team')
+      }
+    },
     handleEditTeam(team) {
       this.focusedTeam = team
       this.$refs.updateModal.show()
     },
     onRowContext({ row, event, target }) {
       if (!this.canViewEditTeamContext) {
-        // The user needs to have update or delete team
+        // The user needs to have list members, update or delete team
         // permissions to launch the row context.
         return
       }
@@ -206,6 +310,7 @@ export default {
     },
     teamCreated(data) {
       this.$refs.crudTable.rows.push(data)
+      this.showMembersModal(data)
     },
     teamUpdated(data) {
       this.$refs.crudTable.updateRow(data)

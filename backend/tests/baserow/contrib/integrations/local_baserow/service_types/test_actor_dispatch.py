@@ -5,7 +5,7 @@ from baserow.contrib.database.table.handler import TableHandler
 from baserow.contrib.integrations.local_baserow.service_types import (
     LocalBaserowUpsertRowServiceType,
 )
-from baserow.core.exceptions import UserNotInWorkspace
+from baserow.core.exceptions import PermissionException, UserNotInWorkspace
 from baserow.core.services.exceptions import (
     ServiceImproperlyConfiguredDispatchException,
 )
@@ -55,13 +55,12 @@ def test_get_acting_user_raises_without_an_integration_or_an_actor(data_fixture)
 
 
 @pytest.mark.django_db
-def test_get_acting_user_raises_when_the_integration_has_no_authorized_user(
+def test_get_acting_user_raises_when_the_integration_has_no_authorized_subject(
     data_fixture,
 ):
     """
-    An import leaves `authorized_user` null when the exported username is not in
-    the target workspace. The actor must not stand in for it, and a `None` must
-    not reach a permission check as an anonymous user.
+    The actor must not stand in for missing integration authorization, and a
+    `None` must not reach a permission check as an anonymous user.
     """
 
     clicker = data_fixture.create_user()
@@ -70,7 +69,8 @@ def test_get_acting_user_raises_when_the_integration_has_no_authorized_user(
     integration = data_fixture.create_local_baserow_integration(
         application=page.builder, user=user
     )
-    integration.authorized_user = None
+    integration.authorized_subject_type = None
+    integration.authorized_subject_id = None
     integration.save()
     service = data_fixture.create_local_baserow_upsert_row_service(
         integration=integration
@@ -80,6 +80,76 @@ def test_get_acting_user_raises_when_the_integration_has_no_authorized_user(
         LocalBaserowUpsertRowServiceType().get_acting_user(
             service, FakeDispatchContext(actor=clicker)
         )
+
+
+@pytest.mark.django_db
+def test_dispatch_rejects_a_trashed_authorized_identity(data_fixture):
+    user = data_fixture.create_user()
+    page = data_fixture.create_builder_page(user=user)
+    identity = data_fixture.create_identity(
+        workspace=page.builder.workspace,
+        name="Row writer",
+        role_uid="ADMIN",
+        trashed=True,
+    )
+    integration = data_fixture.create_local_baserow_integration(
+        application=page.builder,
+        user=user,
+        authorized_identity=identity,
+    )
+    table, name_field = _table_with_name_field(
+        data_fixture, user, workspace=page.builder.workspace
+    )
+    service = data_fixture.create_local_baserow_upsert_row_service(
+        integration=integration,
+        table=table,
+    )
+    service.field_mappings.create(field=name_field, value="'Ada'", enabled=True)
+
+    with pytest.raises(
+        ServiceImproperlyConfiguredDispatchException,
+        match="authorized identity is trashed",
+    ):
+        ServiceHandler().dispatch_service(service, FakeDispatchContext())
+
+    assert table.get_model().objects.count() == 0
+    # Only the trash-inclusive lookup returns the identity, so it can never act.
+    integration.refresh_from_db()
+    assert integration.authorized_subject is None
+    assert integration.authorized_subject_including_trash == identity
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("state", ["disabled", "other_workspace"])
+def test_dispatch_denies_an_unavailable_authorized_identity(data_fixture, state):
+    """Identity users test plan 12.1.2."""
+
+    user = data_fixture.create_user()
+    page = data_fixture.create_builder_page(user=user)
+    identity = data_fixture.create_identity(
+        workspace=(
+            page.builder.workspace
+            if state == "disabled"
+            else data_fixture.create_workspace(user=user)
+        ),
+        role_uid="ADMIN",
+        is_active=state != "disabled",
+    )
+    integration = data_fixture.create_local_baserow_integration(
+        application=page.builder, user=user, authorized_identity=identity
+    )
+    table, name_field = _table_with_name_field(
+        data_fixture, user, workspace=page.builder.workspace
+    )
+    service = data_fixture.create_local_baserow_upsert_row_service(
+        integration=integration, table=table
+    )
+    service.field_mappings.create(field=name_field, value="'Ada'", enabled=True)
+
+    with pytest.raises(PermissionException):
+        ServiceHandler().dispatch_service(service, FakeDispatchContext())
+
+    assert table.get_model().objects.count() == 0
 
 
 @pytest.mark.django_db
@@ -115,8 +185,12 @@ def test_get_permission_workspace_falls_back_to_the_table(data_fixture):
     assert workspace == table.database.workspace
 
 
-def _table_with_name_field(data_fixture, user):
-    database = data_fixture.create_database_application(user=user)
+def _table_with_name_field(data_fixture, user, workspace=None):
+    database = (
+        data_fixture.create_database_application(user=user)
+        if workspace is None
+        else data_fixture.create_database_application(workspace=workspace)
+    )
     table = TableHandler().create_table_and_fields(
         user=user,
         database=database,

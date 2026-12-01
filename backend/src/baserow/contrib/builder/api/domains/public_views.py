@@ -1,7 +1,6 @@
 from typing import Any, Dict, List
 
 from django.contrib.auth.models import AbstractUser, AnonymousUser
-from django.db import transaction
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -14,7 +13,7 @@ from baserow.api.applications.errors import ERROR_APPLICATION_DOES_NOT_EXIST
 from baserow.api.applications.serializers import (
     PublicPolymorphicApplicationResponseSerializer,
 )
-from baserow.api.decorators import map_exceptions
+from baserow.api.decorators import map_exceptions, require_request_data_type
 from baserow.api.errors import ERROR_PERMISSION_DENIED
 from baserow.api.schemas import CLIENT_SESSION_ID_SCHEMA_PARAMETER, get_error_schema
 from baserow.api.services.errors import (
@@ -55,10 +54,14 @@ from baserow.contrib.builder.data_sources.exceptions import (
     DataSourceRefinementForbidden,
 )
 from baserow.contrib.builder.data_sources.handler import DataSourceHandler
+from baserow.contrib.builder.data_sources.operations import (
+    ListDataSourcesPageOperationType,
+)
 from baserow.contrib.builder.data_sources.service import DataSourceService
 from baserow.contrib.builder.domains.handler import DomainHandler
 from baserow.contrib.builder.domains.service import DomainService
 from baserow.contrib.builder.elements.exceptions import ElementDoesNotExist
+from baserow.contrib.builder.elements.operations import ListElementsPageOperationType
 from baserow.contrib.builder.elements.registries import element_type_registry
 from baserow.contrib.builder.elements.service import ElementService
 from baserow.contrib.builder.errors import ERROR_BUILDER_DOES_NOT_EXIST
@@ -67,6 +70,9 @@ from baserow.contrib.builder.handler import BuilderHandler
 from baserow.contrib.builder.pages.exceptions import PageDoesNotExist
 from baserow.contrib.builder.pages.handler import PageHandler
 from baserow.contrib.builder.service import BuilderService
+from baserow.contrib.builder.workflow_actions.operations import (
+    ListBuilderWorkflowActionsPageOperationType,
+)
 from baserow.contrib.builder.workflow_actions.registries import (
     builder_workflow_action_type_registry,
 )
@@ -75,6 +81,7 @@ from baserow.contrib.builder.workflow_actions.service import (
 )
 from baserow.core.cache import global_cache
 from baserow.core.exceptions import ApplicationDoesNotExist, PermissionException
+from baserow.core.handler import CoreHandler
 from baserow.core.services.exceptions import (
     DoesNotExist,
     InvalidContextContentDispatchException,
@@ -239,9 +246,23 @@ class PublicElementsView(APIView):
         """
 
         if PageHandler().is_published_page(page_id):
+            # Authorize app users on every request, including requests served
+            # from the cache. Anonymous visitors only get the anonymous records
+            # of a published page, so they skip the extra queries.
+            if not request.user_source_user.is_anonymous:
+                page = PageHandler().get_page(page_id)
+                CoreHandler().check_permissions(
+                    request.user_source_user,
+                    ListElementsPageOperationType.type,
+                    workspace=page.builder.workspace,
+                    context=page,
+                )
             data = global_cache.get(
                 PageHandler.get_page_public_records_cache_key(
                     page_id, request.user_source_user, "elements"
+                ),
+                invalidate_key=PageHandler.get_page_public_cache_invalidate_key(
+                    page_id
                 ),
                 default=lambda: self._get_public_page_elements(
                     request.user_source_user, page_id
@@ -317,9 +338,23 @@ class PublicDataSourcesView(APIView):
         """
 
         if PageHandler().is_published_page(page_id):
+            # Authorize app users on every request, including requests served
+            # from the cache. Anonymous visitors only get the anonymous records
+            # of a published page, so they skip the extra queries.
+            if not request.user_source_user.is_anonymous:
+                page = PageHandler().get_page(page_id)
+                CoreHandler().check_permissions(
+                    request.user_source_user,
+                    ListDataSourcesPageOperationType.type,
+                    workspace=page.builder.workspace,
+                    context=page,
+                )
             data = global_cache.get(
                 PageHandler.get_page_public_records_cache_key(
                     page_id, request.user_source_user, "data_sources"
+                ),
+                invalidate_key=PageHandler.get_page_public_cache_invalidate_key(
+                    page_id
                 ),
                 default=lambda: self._get_public_page_data_sources(
                     request.user_source_user, request.user_source_user, page_id
@@ -363,9 +398,21 @@ class PublicDataSourcesView(APIView):
                 data_source.service,
                 PublicDataSourceSerializer,
                 context={"data_source": data_source, "allowed_fields": allowed_fields},
+                # A type without an integration, like an HTTP request, holds what
+                # an integration would, like the author's headers: visitors only
+                # get its public fields.
+                extra_params={
+                    "public": data_source.service.get_type().integration_type is None
+                },
             ).data
             for data_source in data_sources
-            if data_source.service and data_source.service.integration_id
+            if data_source.service
+            # A data source of a type which needs an integration isn't set up
+            # until it has one. Other types, like an HTTP request, never do.
+            and (
+                data_source.service.integration_id
+                or data_source.service.get_type().integration_type is None
+            )
         ]
 
 
@@ -413,9 +460,23 @@ class PublicBuilderWorkflowActionsView(APIView):
         """
 
         if PageHandler().is_published_page(page_id):
+            # Authorize app users on every request, including requests served
+            # from the cache. Anonymous visitors only get the anonymous records
+            # of a published page, so they skip the extra queries.
+            if not request.user_source_user.is_anonymous:
+                page = PageHandler().get_page(page_id)
+                CoreHandler().check_permissions(
+                    request.user_source_user,
+                    ListBuilderWorkflowActionsPageOperationType.type,
+                    workspace=page.builder.workspace,
+                    context=page,
+                )
             data = global_cache.get(
                 PageHandler.get_page_public_records_cache_key(
                     page_id, request.user_source_user, "workflow_actions"
+                ),
+                invalidate_key=PageHandler.get_page_public_cache_invalidate_key(
+                    page_id
                 ),
                 default=lambda: self._get_public_page_workflow_actions(
                     request.user_source_user, page_id
@@ -492,7 +553,6 @@ class PublicDispatchDataSourceView(APIView):
             ),
         },
     )
-    @transaction.atomic
     @map_exceptions(
         {
             DoesNotExist: ERROR_DATA_DOES_NOT_EXIST,
@@ -507,6 +567,7 @@ class PublicDispatchDataSourceView(APIView):
             UnexpectedDispatchException: ERROR_SERVICE_UNEXPECTED_DISPATCH_ERROR,
         }
     )
+    @require_request_data_type(dict)
     def post(self, request, data_source_id: int, builder_id: int | None = None):
         """
         Call the given data_source related service dispatch method.
@@ -552,13 +613,13 @@ class PublicDispatchDataSourcesView(APIView):
             ),
         },
     )
-    @transaction.atomic
     @map_exceptions(
         {
             PageDoesNotExist: ERROR_PAGE_DOES_NOT_EXIST,
             DoesNotExist: ERROR_DATA_DOES_NOT_EXIST,
         }
     )
+    @require_request_data_type(dict)
     def post(self, request, page_id: str, builder_id: int | None = None):
         """
         Call the given data_source related service dispatch method.

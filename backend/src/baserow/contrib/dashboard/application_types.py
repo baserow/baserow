@@ -5,6 +5,11 @@ from django.db import transaction
 from django.db.transaction import Atomic
 from django.urls import include, path
 
+from rest_framework import serializers
+
+from baserow.contrib.dashboard.data_providers import (
+    dashboard_data_provider_type_registry,
+)
 from baserow.contrib.dashboard.data_sources.handler import DashboardDataSourceHandler
 from baserow.contrib.dashboard.models import Dashboard
 from baserow.contrib.dashboard.types import DashboardDict
@@ -12,7 +17,7 @@ from baserow.contrib.dashboard.widgets.handler import WidgetHandler
 from baserow.contrib.integrations.local_baserow.integration_types import (
     LocalBaserowIntegrationType,
 )
-from baserow.core.formula.registries import DataProviderTypeRegistry
+from baserow.core.deferred_callbacks import deferred_callback_context
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.registries import integration_type_registry
 from baserow.core.models import Application, Workspace
@@ -25,11 +30,34 @@ from baserow.core.utils import ChildProgressBuilder
 class DashboardApplicationType(ApplicationType):
     type = "dashboard"
     model_class = Dashboard
-    serializer_field_names = ["name", "description"]
+    serializer_field_names = [
+        "name",
+        "description",
+        "public",
+        "slug",
+        "public_has_password",
+        "show_logo",
+    ]
+    # The sharing state (`public`, `public_password`, `show_logo`) is left out on
+    # purpose: it is changed through the dedicated sharing endpoints and
+    # `UpdateDashboardSharingActionType`, so the audit log describes what changed
+    # instead of reporting a rename.
+    request_serializer_field_names = ["description"]
+    serializer_field_overrides = {
+        "public_has_password": serializers.BooleanField(
+            read_only=True,
+            help_text="Indicates whether the public dashboard is password protected.",
+        ),
+    }
+    # Without this the request serializer inherits `serializer_field_overrides`,
+    # declaring `public_has_password` on a serializer that doesn't list it.
+    request_serializer_field_overrides = {}
     allowed_fields = ["description"]
     supports_integrations = True
-    # Dashboard supports runtime functions, but no data provider references.
-    data_provider_type_registry = DataProviderTypeRegistry()
+    # Every new data source takes the dashboard's own integration, see
+    # `DashboardDataSourceHandler.create_data_source`.
+    lets_services_choose_integrations = False
+    data_provider_type_registry = dashboard_data_provider_type_registry
 
     def get_api_urls(self):
         from .api import urls as api_urls
@@ -47,7 +75,8 @@ class DashboardApplicationType(ApplicationType):
                 LocalBaserowIntegrationType.type
             ),
             application=application,
-            authorized_user=user,
+            authorized_subject_type="auth.User",
+            authorized_subject_id=user.id,
         )
 
     def pre_delete(self, dashboard):
@@ -61,6 +90,7 @@ class DashboardApplicationType(ApplicationType):
         for widget in widgets:
             TrashHandler.permanently_delete(widget)
 
+    @IntegrationHandler.with_referenced_integrations
     def export_serialized(
         self,
         dashboard: Dashboard,
@@ -79,6 +109,7 @@ class DashboardApplicationType(ApplicationType):
         serialized_integrations = [
             IntegrationHandler().export_integration(
                 i,
+                import_export_config=import_export_config,
                 files_zip=files_zip,
                 storage=storage,
                 cache=self.cache,
@@ -90,7 +121,11 @@ class DashboardApplicationType(ApplicationType):
 
         serialized_widgets = [
             WidgetHandler().export_widget(
-                widget, files_zip=files_zip, storage=storage, cache=self.cache
+                widget,
+                import_export_config=import_export_config,
+                files_zip=files_zip,
+                storage=storage,
+                cache=self.cache,
             )
             for widget in widgets
         ]
@@ -99,7 +134,11 @@ class DashboardApplicationType(ApplicationType):
 
         serialized_data_sources = [
             DashboardDataSourceHandler().export_data_source(
-                data_source, files_zip=files_zip, storage=storage, cache=self.cache
+                data_source,
+                import_export_config=import_export_config,
+                files_zip=files_zip,
+                storage=storage,
+                cache=self.cache,
             )
             for data_source in data_sources
         ]
@@ -120,6 +159,7 @@ class DashboardApplicationType(ApplicationType):
             **serialized_dashboard,
         )
 
+    @deferred_callback_context()
     def import_serialized(
         self,
         workspace: Workspace,
@@ -139,6 +179,8 @@ class DashboardApplicationType(ApplicationType):
         serialized_integrations = serialized_values.pop("integrations")
         serialized_data_sources = serialized_values.pop("data_sources")
         serialized_widgets = serialized_values.pop("widgets")
+
+        id_mapping.setdefault("dashboard_data_sources", {})
 
         progress = ChildProgressBuilder.build(progress_builder, child_total=100)
         application_progress = progress.create_child_builder(represents_progress=20)
@@ -174,6 +216,7 @@ class DashboardApplicationType(ApplicationType):
                 cache=self.cache,
                 files_zip=files_zip,
                 storage=storage,
+                import_export_config=import_export_config,
             )
             integrations_progress.increment()
 
@@ -185,11 +228,13 @@ class DashboardApplicationType(ApplicationType):
                 files_zip,
                 storage,
                 self.cache,
+                import_export_config=import_export_config,
             )
             data_source_progress.increment()
 
+        imported_widgets = []
         for serialized_widget in serialized_widgets:
-            WidgetHandler().import_widget(
+            imported_widget = WidgetHandler().import_widget(
                 cast(Dashboard, application),
                 serialized_widget,
                 id_mapping,
@@ -197,6 +242,20 @@ class DashboardApplicationType(ApplicationType):
                 storage,
                 self.cache,
             )
+            imported_widgets.append(imported_widget)
             widgets_progress.increment()
+
+        def finalize_imported_widgets():
+            """Let every widget type finish importing once all mappings are available."""
+            for widget in imported_widgets:
+                widget_type = widget.get_type()
+                for updated in widget_type.after_import(
+                    widget,
+                    id_mapping,
+                    import_export_config=import_export_config,
+                ):
+                    updated.save()
+
+        deferred_callback_context.register(finalize_imported_widgets)
 
         return application

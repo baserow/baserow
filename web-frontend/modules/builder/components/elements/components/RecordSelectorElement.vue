@@ -8,7 +8,7 @@
   >
     <ABDropdown
       ref="recordSelectorDropdown"
-      v-model="inputValue"
+      :model-value="inputValue"
       :show-search="adhocSearchEnabled"
       :emit-search="adhocSearchEnabled"
       class="choice-element"
@@ -17,7 +17,7 @@
       :clearable="!element.multiple && !element.required"
       :before-show="beforeShow"
       @hide="onFormElementTouch"
-      @update:model-value="handleFormElementChange"
+      @update:model-value="onSelectionChange"
       @query-change="adhocSearch = $event"
       @scroll="$refs.infiniteScroll.handleScroll($event)"
     >
@@ -61,6 +61,7 @@
             :key="value"
             :name="`${name}${nameSuffix ? ` - ${nameSuffix}` : ''}`"
             :value="value"
+            :disabled="workflowActionsInProgress"
           />
         </template>
       </InfiniteScroll>
@@ -71,17 +72,17 @@
 <script>
 import _ from 'lodash'
 import { ensureString } from '@baserow/modules/core/utils/validator'
-import formElement from '@baserow/modules/builder/mixins/formElement'
+import changeableFormElement from '@baserow/modules/builder/mixins/changeableFormElement'
 import collectionElement from '@baserow/modules/builder/mixins/collectionElement'
-import RuntimeFormulaContext from '@baserow/modules/core/runtimeFormulaContext'
 import InfiniteScroll from '@baserow/modules/core/components/helpers/InfiniteScroll.vue'
 import DataSourceService from '@baserow/modules/builder/services/dataSource'
 import { handleDispatchError } from '@baserow/modules/builder/utils/error'
+import { DATA_SCOPES } from '@baserow/modules/builder/constants'
 
 export default {
   name: 'RecordSelectorElement',
   components: { InfiniteScroll },
-  mixins: [formElement, collectionElement],
+  mixins: [changeableFormElement, collectionElement],
   props: {
     /**
      * @type {Object}
@@ -151,28 +152,12 @@ export default {
       const options = this.elementContent.map((record, recordIndex) => ({
         value: this.getId(record),
         nameSuffix: ensureString(
-          this.resolveFormula(
-            this.element.option_name_suffix,
-            // Formula context to resolve `current record` to the current index
-            new Proxy(
-              new RuntimeFormulaContext(
-                this.$registry.getAll('builderDataProvider'),
-                {
-                  ...this.applicationContext,
-                  // We don't want the full recordIndex path here as we always want a
-                  // data source as source for this component and we don't want nested
-                  // data selection.
-                  recordIndexPath: [recordIndex],
-                  allowSameElement: true,
-                }
-              ),
-              {
-                get(target, prop) {
-                  return target.get(prop)
-                },
-              }
-            )
-          )
+          this.resolveFormula(this.element.option_name_suffix, (context) => ({
+            ...context,
+            dataScope: DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
+            // Options use their own data source rather than a nested row.
+            recordIndexPath: [recordIndex],
+          }))
         ),
         name:
           this.dataSourceType.getRecordName(this.dataSource, record || {}) ||
@@ -273,7 +258,10 @@ export default {
     },
     async updateDefaultRecordNames(recordIdsToFetch) {
       // There is no need to resolve the default value when there is no data source
-      if (!this.element.data_source_id) {
+      if (
+        !this.element.data_source_id ||
+        this.applicationContext.withoutLiveData
+      ) {
         this.defaultValueOptions = []
         return
       }
@@ -317,9 +305,15 @@ export default {
 
       this.loading = true
       try {
+        // Use the page mode from the application context rather than the
+        // injected `mode`: inside a repeat element the editor renders the
+        // non-editable repetitions with a forced `public` display mode while
+        // the page is still being edited with the editor credentials.
         const data = await DataSourceService(this.$client).getRecordNames(
           this.element.data_source_id,
-          unresolvedRecordIds
+          unresolvedRecordIds,
+          this.applicationContext.mode,
+          this.builder.id
         )
         this.defaultValueOptions = [
           ...locallyResolvedOptions,

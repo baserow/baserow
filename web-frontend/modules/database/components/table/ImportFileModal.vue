@@ -76,7 +76,7 @@
               <label class="control__label control__label--small">
                 {{ $t('importFileModal.useUpsertField') }}
                 <HelpIcon
-                  :icon="'info-empty'"
+                  :icon="'iconoir-info-empty'"
                   :tooltip="$t('importFileModal.upsertTooltip')"
                 />
               </label>
@@ -253,6 +253,10 @@ export default {
       type: Array,
       required: false,
       default: () => [],
+    },
+    undoInApplication: {
+      type: Boolean,
+      default: false,
     },
   },
   emits: ['table-refresh'],
@@ -549,6 +553,9 @@ export default {
       const upsertField = this.useUpsertField ? this.upsertField : undefined
       const importConfiguration = {
         import_fields: writableFields.map(({ id }) => id),
+      }
+      if (this.undoInApplication) {
+        importConfiguration.undo_in_application = true
       }
 
       if (upsertField) {

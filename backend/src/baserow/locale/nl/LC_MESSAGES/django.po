@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 10:12+0000\n"
+"POT-Creation-Date: 2026-11-09 10:46+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -116,87 +116,87 @@ msgstr "Automatiseringsknooppunt verplaatst"
 msgid "Node (%(node_id)s) moved"
 msgstr "Knooppunt (%(node_id)s) verplaatst"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:167
+#: src/baserow/contrib/automation/nodes/node_types.py:182
 msgid "Local Baserow create row"
 msgstr "Lokaal Baserow rij aanmaken"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:186
+#: src/baserow/contrib/automation/nodes/node_types.py:201
 msgid "Local Baserow update row"
 msgstr "Lokaal Baserow rij bijwerken"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:203
+#: src/baserow/contrib/automation/nodes/node_types.py:218
 msgid "Local Baserow delete row"
 msgstr "Lokaal Baserow rij verwijderen"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:211
+#: src/baserow/contrib/automation/nodes/node_types.py:226
 msgid "Local Baserow get row"
 msgstr "Lokaal Baserow rij ophalen"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:219
+#: src/baserow/contrib/automation/nodes/node_types.py:234
 msgid "Local Baserow list rows"
 msgstr "Lokaal Baserow rijen ophalen"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:227
+#: src/baserow/contrib/automation/nodes/node_types.py:242
 msgid "Local Baserow aggregate rows"
 msgstr "Lokaal Baserow rijen samenvatten"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:235
+#: src/baserow/contrib/automation/nodes/node_types.py:250
 msgid "HTTP request"
 msgstr "HTTP-verzoek"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:242
+#: src/baserow/contrib/automation/nodes/node_types.py:257
 msgid "Iterator"
 msgstr "Iterator"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:255
+#: src/baserow/contrib/automation/nodes/node_types.py:270
 msgid "Send email"
 msgstr "E-mail versturen"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:286
+#: src/baserow/contrib/automation/nodes/node_types.py:301
 msgid "Response"
 msgstr "Antwoord"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:314
+#: src/baserow/contrib/automation/nodes/node_types.py:329
 msgid "AI agent"
 msgstr "AI-agent"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:321
+#: src/baserow/contrib/automation/nodes/node_types.py:336
 msgid "Router"
 msgstr "Router"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:387
+#: src/baserow/contrib/automation/nodes/node_types.py:402
 msgid "Branch"
 msgstr "Vertakking"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:783
+#: src/baserow/contrib/automation/nodes/node_types.py:892
 msgid "Local Baserow rows created"
 msgstr "Lokaal Baserow rijen aangemaakt"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:791
+#: src/baserow/contrib/automation/nodes/node_types.py:900
 msgid "Local Baserow rows updated"
 msgstr "Lokaal Baserow rijen bijgewerkt"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:799
+#: src/baserow/contrib/automation/nodes/node_types.py:908
 msgid "Local Baserow rows deleted"
 msgstr "Lokaal Baserow rijen verwijderd"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:815
+#: src/baserow/contrib/automation/nodes/node_types.py:924
 msgid "Periodic trigger"
 msgstr "Periodieke activering"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:822
+#: src/baserow/contrib/automation/nodes/node_types.py:931
 msgid "HTTP trigger"
 msgstr "HTTP-activering"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:829
+#: src/baserow/contrib/automation/nodes/node_types.py:938
 msgid "Email trigger"
 msgstr "E-mailtrigger"
 
-#: src/baserow/contrib/automation/nodes/node_types.py:848
+#: src/baserow/contrib/automation/nodes/node_types.py:957
 msgid "Slack write message"
 msgstr "Slack-bericht schrijven"
 
-#: src/baserow/contrib/automation/nodes/registries.py:50
+#: src/baserow/contrib/automation/nodes/registries.py:51
 msgid "Unnamed node"
 msgstr "Naamloos knooppunt"
 
@@ -204,6 +204,26 @@ msgstr "Naamloos knooppunt"
 #, python-format
 msgid "%(name)s workflow was disabled."
 msgstr "De workflow %(name)s is uitgeschakeld."
+
+#: src/baserow/contrib/automation/tools/nodes.py:374
+#, python-format
+msgid "Creating node %(label)s..."
+msgstr "Node %(label)s wordt aangemaakt..."
+
+#: src/baserow/contrib/automation/tools/nodes.py:581
+#, python-format
+msgid "Updating node %(node_id)s..."
+msgstr "Node %(node_id)s wordt bijgewerkt..."
+
+#: src/baserow/contrib/automation/tools/nodes.py:633
+#, python-format
+msgid "Deleting node %(node_id)s..."
+msgstr "Node %(node_id)s wordt verwijderd..."
+
+#: src/baserow/contrib/automation/tools/workflows.py:287
+#, python-format
+msgid "Creating workflow %(name)s..."
+msgstr "Workflow %(name)s wordt aangemaakt..."
 
 #: src/baserow/contrib/automation/workflows/actions.py:28
 msgid "Create automation workflow"
@@ -253,10 +273,63 @@ msgstr "Workflows ordenen"
 msgid "Workflow order changed"
 msgstr "Workflowvolgorde gewijzigd"
 
-#: src/baserow/contrib/dashboard/actions.py:3
+#: src/baserow/contrib/dashboard/actions.py:20
 #, python-format
 msgid "in dashboard \"%(dashboard_name)s\" (%(dashboard_id)s)."
 msgstr "in dashboard \"%(dashboard_name)s\" (%(dashboard_id)s)."
+
+#: src/baserow/contrib/dashboard/actions.py:26
+msgid "Rotate dashboard slug"
+msgstr "Dashboard-slug vernieuwen"
+
+#: src/baserow/contrib/dashboard/actions.py:27
+msgid "Dashboard public URL slug rotated"
+msgstr "Slug van de openbare dashboard-URL vernieuwd"
+
+#: src/baserow/contrib/dashboard/actions.py:82
+msgid "Update dashboard sharing"
+msgstr "Delen van dashboard bijwerken"
+
+#: src/baserow/contrib/dashboard/actions.py:83
+msgid "Sharing settings updated"
+msgstr "Deelinstellingen bijgewerkt"
+
+#: src/baserow/contrib/dashboard/actions.py:151
+#, python-format
+msgid "Sharing settings updated (%(changes)s)"
+msgstr "Deelinstellingen bijgewerkt (%(changes)s)"
+
+#: src/baserow/contrib/dashboard/actions.py:175
+msgid "made public"
+msgstr "openbaar gemaakt"
+
+#: src/baserow/contrib/dashboard/actions.py:175
+msgid "made private"
+msgstr "privé gemaakt"
+
+#: src/baserow/contrib/dashboard/actions.py:181
+msgid "password set"
+msgstr "wachtwoord ingesteld"
+
+#: src/baserow/contrib/dashboard/actions.py:183
+msgid "password removed"
+msgstr "wachtwoord verwijderd"
+
+#: src/baserow/contrib/dashboard/actions.py:188
+msgid "password changed"
+msgstr "wachtwoord gewijzigd"
+
+#: src/baserow/contrib/dashboard/actions.py:192
+msgid "Baserow logo shown"
+msgstr "Baserow-logo getoond"
+
+#: src/baserow/contrib/dashboard/actions.py:194
+msgid "Baserow logo hidden"
+msgstr "Baserow-logo verborgen"
+
+#: src/baserow/contrib/dashboard/actions.py:198
+msgid "nothing changed"
+msgstr "niets gewijzigd"
 
 #: src/baserow/contrib/dashboard/data_sources/actions.py:19
 msgid "Update dashboard data source"
@@ -270,6 +343,21 @@ msgstr "Gegevensbron \"%(data_source_name)s\" (%(data_source_id)s) bijgewerkt"
 #: src/baserow/contrib/dashboard/data_sources/service.py:148
 msgid "Data source"
 msgstr "Gegevensbron"
+
+#: src/baserow/contrib/dashboard/tools/dashboards.py:104
+#, python-format
+msgid "Creating dashboard %(name)s..."
+msgstr "Dashboard %(name)s wordt aangemaakt..."
+
+#: src/baserow/contrib/dashboard/tools/widgets.py:468
+#, python-format
+msgid "Creating widget %(title)s..."
+msgstr "Widget %(title)s wordt aangemaakt..."
+
+#: src/baserow/contrib/dashboard/tools/widgets.py:571
+#, python-format
+msgid "Updating widget %(id)s..."
+msgstr "Widget %(id)s wordt bijgewerkt..."
 
 #: src/baserow/contrib/dashboard/widgets/actions.py:20
 msgid "Create widget"
@@ -306,137 +394,137 @@ msgstr "Widget verwijderen"
 msgid "Widget \"%(widget_title)s\" (%(widget_id)s) deleted"
 msgstr "Widget \"%(widget_title)s\" (%(widget_id)s) verwijderd"
 
-#: src/baserow/contrib/integrations/core/service_types.py:1413
+#: src/baserow/contrib/integrations/core/service_types.py:1468
 msgid "Branch taken"
 msgstr "Genomen vertakking"
 
-#: src/baserow/contrib/integrations/core/service_types.py:1418
+#: src/baserow/contrib/integrations/core/service_types.py:1473
 msgid "Label"
 msgstr "Label"
 
-#: src/baserow/contrib/integrations/core/service_types.py:1420
+#: src/baserow/contrib/integrations/core/service_types.py:1475
 msgid "The label of the branch that matched the condition."
 msgstr "Het label van de vertakking die aan de voorwaarde voldeed."
 
-#: src/baserow/contrib/integrations/core/service_types.py:1613
+#: src/baserow/contrib/integrations/core/service_types.py:1668
 msgid "Condition"
 msgstr "Voorwaarde"
 
-#: src/baserow/contrib/integrations/core/service_types.py:1615
+#: src/baserow/contrib/integrations/core/service_types.py:1670
 msgid "Whether the condition evaluated to true and the jump was followed."
 msgstr "Of de voorwaarde als waar werd geëvalueerd en de sprong werd gevolgd."
 
-#: src/baserow/contrib/integrations/core/service_types.py:2061
+#: src/baserow/contrib/integrations/core/service_types.py:2120
 msgid "Previous scheduled run"
 msgstr "Vorige geplande uitvoering"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2065
+#: src/baserow/contrib/integrations/core/service_types.py:2124
 msgid "Next scheduled run"
 msgstr "Volgende geplande uitvoering"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2742
+#: src/baserow/contrib/integrations/core/service_types.py:2816
 msgid "Name"
 msgstr "Naam"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2743
+#: src/baserow/contrib/integrations/core/service_types.py:2817
 msgid "Address"
 msgstr "Adres"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2748
+#: src/baserow/contrib/integrations/core/service_types.py:2822
 msgid "From"
 msgstr "Van"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2751
+#: src/baserow/contrib/integrations/core/service_types.py:2825
 msgid "To"
 msgstr "Aan"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2756
+#: src/baserow/contrib/integrations/core/service_types.py:2830
 msgid "Cc"
 msgstr "Cc"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2761
+#: src/baserow/contrib/integrations/core/service_types.py:2835
 msgid "Reply to"
 msgstr "Antwoord aan"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2764
+#: src/baserow/contrib/integrations/core/service_types.py:2838
 msgid "Recipient"
 msgstr "Ontvanger"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2765
+#: src/baserow/contrib/integrations/core/service_types.py:2839
 msgid "Recipient tag"
 msgstr "Ontvangerstag"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2766
+#: src/baserow/contrib/integrations/core/service_types.py:2840
 msgid "Subject"
 msgstr "Onderwerp"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2767
+#: src/baserow/contrib/integrations/core/service_types.py:2841
 msgid "Body (text)"
 msgstr "Inhoud (tekst)"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2768
+#: src/baserow/contrib/integrations/core/service_types.py:2842
 msgid "Body (HTML)"
 msgstr "Inhoud (HTML)"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2771
+#: src/baserow/contrib/integrations/core/service_types.py:2845
 msgid "Body (text) truncated"
 msgstr "Inhoud (tekst) afgekapt"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2775
+#: src/baserow/contrib/integrations/core/service_types.py:2849
 msgid "Body (HTML) truncated"
 msgstr "Inhoud (HTML) afgekapt"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2777
+#: src/baserow/contrib/integrations/core/service_types.py:2851
 msgid "Message ID"
 msgstr "Bericht-ID"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2778
+#: src/baserow/contrib/integrations/core/service_types.py:2852
 msgid "In reply to"
 msgstr "Antwoord op"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2779
+#: src/baserow/contrib/integrations/core/service_types.py:2853
 msgid "Received at"
 msgstr "Ontvangen op"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2782
+#: src/baserow/contrib/integrations/core/service_types.py:2856
 msgid "Attachments"
 msgstr "Bijlagen"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2786
+#: src/baserow/contrib/integrations/core/service_types.py:2860
 msgid "Filename"
 msgstr "Bestandsnaam"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2789
+#: src/baserow/contrib/integrations/core/service_types.py:2863
 msgid "Content type"
 msgstr "Inhoudstype"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2791
+#: src/baserow/contrib/integrations/core/service_types.py:2865
 msgid "Size"
 msgstr "Grootte"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2797
+#: src/baserow/contrib/integrations/core/service_types.py:2871
 msgid "Sender validated"
 msgstr "Afzender gevalideerd"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2801
+#: src/baserow/contrib/integrations/core/service_types.py:2875
 msgid "DKIM verified domains"
 msgstr "DKIM-geverifieerde domeinen"
 
-#: src/baserow/contrib/integrations/core/service_types.py:2804
+#: src/baserow/contrib/integrations/core/service_types.py:2878
 msgid "Remote IP"
 msgstr "Extern IP-adres"
 
-#: src/baserow/contrib/integrations/local_baserow/service_types.py:1841
+#: src/baserow/contrib/integrations/local_baserow/service_types.py:2021
 msgid "No rows found"
 msgstr "Geen rijen gevonden"
 
-#: src/baserow/contrib/integrations/local_baserow/service_types.py:2521
+#: src/baserow/contrib/integrations/local_baserow/service_types.py:2707
 #, python-format
 msgid "The %(operation)s action can process at most %(limit)s rows at once."
 msgstr ""
 "De actie %(operation)s kan maximaal %(limit)s rijen tegelijk verwerken."
 
-#: src/baserow/contrib/integrations/local_baserow/service_types.py:2887
+#: src/baserow/contrib/integrations/local_baserow/service_types.py:3073
 #, python-format
 msgid ""
 "The batch delete rows action can process at most %(limit)s rows at once."
@@ -444,18 +532,18 @@ msgstr ""
 "De actie voor het in bulk verwijderen van rijen kan maximaal %(limit)s rijen "
 "tegelijk verwerken."
 
-#: src/baserow/contrib/integrations/slack/service_types.py:252
+#: src/baserow/contrib/integrations/slack/service_types.py:260
 msgid "OK"
 msgstr "OK"
 
-#: src/baserow/contrib/integrations/slack/service_types.py:253
+#: src/baserow/contrib/integrations/slack/service_types.py:261
 msgid "Channel"
 msgstr "Kanaal"
 
-#: src/baserow/contrib/integrations/slack/service_types.py:254
+#: src/baserow/contrib/integrations/slack/service_types.py:262
 msgid "Message timestamp"
 msgstr "Tijdstempel van bericht"
 
-#: src/baserow/contrib/integrations/slack/service_types.py:264
+#: src/baserow/contrib/integrations/slack/service_types.py:272
 msgid "Data"
 msgstr "Data"

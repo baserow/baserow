@@ -1,6 +1,16 @@
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
+from baserow.contrib.agent.operations import (
+    ApproveAgentToolCallsOperationType,
+    CreateAgentConversationOperationType,
+    CreateAgentMessageOperationType,
+    DeleteAgentConversationOperationType,
+    ReadAgentConfigurationOperationType,
+    ReadAgentConversationsOperationType,
+    RestoreAgentConversationOperationType,
+    UpdateAgentConversationOperationType,
+)
 from baserow.contrib.automation.nodes.operations import (
     CreateAutomationNodeOperationType,
     DeleteAutomationNodeOperationType,
@@ -84,6 +94,7 @@ from baserow.contrib.dashboard.data_sources.operations import (
     ReadDashboardDataSourceOperationType,
     UpdateDashboardDataSourceOperationType,
 )
+from baserow.contrib.dashboard.operations import UpdateDashboardSlugOperationType
 from baserow.contrib.dashboard.widgets.operations import (
     CreateWidgetOperationType,
     DeleteWidgetOperationType,
@@ -223,20 +234,28 @@ from baserow.contrib.database.webhooks.operations import (
 from baserow.contrib.database.workflow_actions.operations import (
     DispatchDatabaseWorkflowActionOperationType,
 )
-from baserow.core.agents.operations import (
-    CreateAgentOperationType,
-    DeleteAgentOperationType,
-    ListAgentsWorkspaceOperationType,
-    UpdateAgentOperationType,
+from baserow.core.identities.operations import (
+    BindIdentityOperationType,
+    CreateIdentityOperationType,
+    CreateScopedIdentityOperationType,
+    DeleteIdentityOperationType,
+    ListIdentitiesWorkspaceOperationType,
+    UpdateIdentityOperationType,
 )
 from baserow.core.integrations.operations import (
     CreateIntegrationOperationType,
+    CreateIntegrationWorkspaceOperationType,
     DeleteIntegrationOperationType,
+    DeleteWorkspaceIntegrationOperationType,
     ListIntegrationsApplicationOperationType,
+    ListIntegrationsWorkspaceOperationType,
     OrderIntegrationsOperationType,
+    OrderIntegrationsWorkspaceOperationType,
     ReadIntegrationOperationType,
     RestoreIntegrationOperationType,
+    RestoreWorkspaceIntegrationOperationType,
     UpdateIntegrationOperationType,
+    UpdateWorkspaceIntegrationOperationType,
 )
 from baserow.core.mcp.operations import (
     CreateMCPEndpointOperationType,
@@ -246,14 +265,17 @@ from baserow.core.mcp.operations import (
 )
 from baserow.core.operations import (
     CreateApplicationsWorkspaceOperationType,
+    CreateInvitationLinkWorkspaceOperationType,
     CreateInvitationsWorkspaceOperationType,
     DeleteApplicationOperationType,
+    DeleteWorkspaceInvitationLinkOperationType,
     DeleteWorkspaceInvitationOperationType,
     DeleteWorkspaceOperationType,
     DeleteWorkspaceUserOperationType,
     DuplicateApplicationOperationType,
     ExportWorkspaceOperationType,
     ListApplicationsWorkspaceOperationType,
+    ListInvitationLinksWorkspaceOperationType,
     ListInvitationsWorkspaceOperationType,
     ListWorkspaceUsersWorkspaceOperationType,
     OrderApplicationsOperationType,
@@ -263,6 +285,7 @@ from baserow.core.operations import (
     RestoreApplicationOperationType,
     RestoreWorkspaceOperationType,
     UpdateApplicationOperationType,
+    UpdateWorkspaceInvitationLinkOperationType,
     UpdateWorkspaceInvitationType,
     UpdateWorkspaceOperationType,
     UpdateWorkspaceUserOperationType,
@@ -271,7 +294,10 @@ from baserow.core.snapshots.operations import (
     CreateSnapshotApplicationOperationType,
     DeleteApplicationSnapshotOperationType,
     ListSnapshotsApplicationOperationType,
+    ReadWorkspaceSnapshotSettingsOperationType,
     RestoreApplicationSnapshotOperationType,
+    UpdateApplicationMaxSnapshotsOperationType,
+    UpdateWorkspaceSnapshotSettingsOperationType,
 )
 from baserow.core.trash.operations import (
     EmptyApplicationTrashOperationType,
@@ -293,6 +319,12 @@ from baserow.core.user_sources.operations import (
 from baserow_enterprise.assistant.operations import ChatAssistantChatOperationType
 from baserow_enterprise.audit_log.operations import (
     ListWorkspaceAuditLogEntriesOperationType,
+)
+from baserow_enterprise.automatic_snapshots.operations import (
+    ReadApplicationAutomaticSnapshotScheduleOperationType,
+    ReadWorkspaceAutomaticSnapshotScheduleOperationType,
+    UpdateApplicationAutomaticSnapshotScheduleOperationType,
+    UpdateWorkspaceAutomaticSnapshotScheduleOperationType,
 )
 from baserow_enterprise.field_permissions.operations import (
     ReadFieldPermissionsOperationType,
@@ -390,6 +422,10 @@ default_roles[READ_ONLY_ROLE_UID].extend(
         ReadWorkspaceOperationType,
         ReadApplicationOperationType,
         ReadDatabaseTableOperationType,
+        ReadMCPEndpointOperationType,
+        CreateMCPEndpointOperationType,
+        UpdateMCPEndpointOperationType,
+        DeleteMCPEndpointOperationType,
     ]
 )
 default_roles[VIEWER_ROLE_UID].extend(
@@ -399,11 +435,10 @@ default_roles[VIEWER_ROLE_UID].extend(
         ReadFieldOperationType,
         ListenToAllRestrictedViewEventsOperationType,
         ListenToAllDatabaseTableEventsOperationType,
-        ReadMCPEndpointOperationType,
-        CreateMCPEndpointOperationType,
-        UpdateMCPEndpointOperationType,
-        DeleteMCPEndpointOperationType,
         ChatAssistantChatOperationType,
+        ReadAgentConversationsOperationType,
+        DeleteAgentConversationOperationType,
+        RestoreAgentConversationOperationType,
         ReadFieldRuleOperationType,
         ExportTableOperationType,
         DispatchDashboardDataSourceOperationType,
@@ -457,6 +492,10 @@ default_roles[COMMENTER_ROLE_UID].extend(
 default_roles[EDITOR_ROLE_UID].extend(
     default_roles[COMMENTER_ROLE_UID]
     + [
+        CreateAgentConversationOperationType,
+        CreateAgentMessageOperationType,
+        ApproveAgentToolCallsOperationType,
+        UpdateAgentConversationOperationType,
         CreateRowDatabaseTableOperationType,
         UpdateDatabaseRowOperationType,
         DeleteDatabaseRowOperationType,
@@ -479,7 +518,11 @@ default_roles[EDITOR_ROLE_UID].extend(
 default_roles[BUILDER_ROLE_UID].extend(
     default_roles[EDITOR_ROLE_UID]
     + [
-        ListAgentsWorkspaceOperationType,
+        ReadAgentConfigurationOperationType,
+        ListIdentitiesWorkspaceOperationType,
+        BindIdentityOperationType,
+        CreateScopedIdentityOperationType,
+        ListIntegrationsWorkspaceOperationType,
         CreatePageOperationType,
         DeletePageOperationType,
         UpdatePageOperationType,
@@ -607,6 +650,7 @@ default_roles[BUILDER_ROLE_UID].extend(
         CreateDashboardDataSourceOperationType,
         DeleteDashboardDataSourceOperationType,
         UpdateDashboardDataSourceOperationType,
+        UpdateDashboardSlugOperationType,
         ListAutomationWorkflowsOperationType,
         OrderAutomationWorkflowsOperationType,
         CreateAutomationWorkflowOperationType,
@@ -632,9 +676,14 @@ default_roles[BUILDER_ROLE_UID].extend(
 default_roles[ADMIN_ROLE_UID].extend(
     default_roles[BUILDER_ROLE_UID]
     + [
-        CreateAgentOperationType,
-        UpdateAgentOperationType,
-        DeleteAgentOperationType,
+        CreateIdentityOperationType,
+        UpdateIdentityOperationType,
+        DeleteIdentityOperationType,
+        CreateIntegrationWorkspaceOperationType,
+        OrderIntegrationsWorkspaceOperationType,
+        UpdateWorkspaceIntegrationOperationType,
+        DeleteWorkspaceIntegrationOperationType,
+        RestoreWorkspaceIntegrationOperationType,
         UpdateWorkspaceOperationType,
         DeleteWorkspaceOperationType,
         DeleteDatabaseRowOperationType,
@@ -647,6 +696,10 @@ default_roles[ADMIN_ROLE_UID].extend(
         CreateInvitationsWorkspaceOperationType,
         ListInvitationsWorkspaceOperationType,
         UpdateWorkspaceInvitationType,
+        ListInvitationLinksWorkspaceOperationType,
+        CreateInvitationLinkWorkspaceOperationType,
+        UpdateWorkspaceInvitationLinkOperationType,
+        DeleteWorkspaceInvitationLinkOperationType,
         CreateTeamOperationType,
         UpdateTeamOperationType,
         DeleteTeamOperationType,
@@ -664,6 +717,13 @@ default_roles[ADMIN_ROLE_UID].extend(
         RestoreApplicationSnapshotOperationType,
         ListSnapshotsApplicationOperationType,
         DeleteApplicationSnapshotOperationType,
+        UpdateApplicationMaxSnapshotsOperationType,
+        ReadWorkspaceSnapshotSettingsOperationType,
+        UpdateWorkspaceSnapshotSettingsOperationType,
+        ReadWorkspaceAutomaticSnapshotScheduleOperationType,
+        UpdateWorkspaceAutomaticSnapshotScheduleOperationType,
+        ReadApplicationAutomaticSnapshotScheduleOperationType,
+        UpdateApplicationAutomaticSnapshotScheduleOperationType,
         RestoreDomainOperationType,
         ListWorkspaceAuditLogEntriesOperationType,
         ReadRoleViewOperationType,

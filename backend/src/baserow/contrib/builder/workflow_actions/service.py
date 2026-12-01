@@ -7,6 +7,9 @@ from baserow.contrib.builder.data_sources.builder_dispatch_context import (
     BuilderDispatchContext,
 )
 from baserow.contrib.builder.elements.models import Element
+from baserow.contrib.builder.elements.permission_manager import (
+    ElementVisibilityPermissionManager,
+)
 from baserow.contrib.builder.pages.models import Page
 from baserow.contrib.builder.preview import BuilderPreviewActor
 from baserow.contrib.builder.workflow_actions.exceptions import (
@@ -43,7 +46,7 @@ from baserow.contrib.builder.workflow_actions.types import (
 from baserow.contrib.builder.workflow_actions.workflow_action_types import (
     BuilderWorkflowActionType,
 )
-from baserow.core.exceptions import PermissionException
+from baserow.core.exceptions import PermissionDenied, PermissionException
 from baserow.core.handler import CoreHandler
 from baserow.core.services.types import DispatchResult
 from baserow.core.trash.handler import TrashHandler
@@ -198,6 +201,10 @@ class BuilderWorkflowActionService:
             context=workflow_action,
         )
 
+        # A concurrent change to the same service waits for this one. The field
+        # mappings sent still replace the stored list as a whole.
+        self.handler.lock_service_for_update(workflow_action)
+
         has_type_changed = (
             "type" in kwargs and kwargs["type"] != workflow_action.get_type().type
         )
@@ -326,7 +333,7 @@ class BuilderWorkflowActionService:
     def dispatch_action(
         self,
         user,
-        workflow_action: BuilderWorkflowServiceAction,
+        workflow_action: BuilderWorkflowAction,
         dispatch_context: BuilderDispatchContext,
     ) -> Any:
         """
@@ -341,17 +348,30 @@ class BuilderWorkflowActionService:
             provided that does not implement `BuilderWorkflowServiceAction`.
         """
 
-        if not issubclass(workflow_action.__class__, BuilderWorkflowServiceAction):
-            raise BuilderWorkflowActionCannotBeDispatched(
-                f"WorkflowAction {workflow_action.id} is not meant to be dispatched."
-            )
-
         CoreHandler().check_permissions(
             user,
             DispatchBuilderWorkflowActionOperationType.type,
             workspace=workflow_action.page.builder.workspace,
             context=workflow_action,
         )
+
+        # The permission managers already enforce this, but only as long as
+        # `element_visibility` runs before `allow_public_builder`. Check it here
+        # too so a hidden element's action can never be dispatched.
+        visibility_manager = ElementVisibilityPermissionManager()
+        if visibility_manager.actor_is_supported(
+            user
+        ) and not visibility_manager.actor_can_dispatch_workflow_action(
+            user, workflow_action
+        ):
+            raise PermissionDenied(user)
+
+        # Runs after the permission checks so that a caller without access
+        # learns nothing about the action type.
+        if not issubclass(workflow_action.__class__, BuilderWorkflowServiceAction):
+            raise BuilderWorkflowActionCannotBeDispatched(
+                f"WorkflowAction {workflow_action.id} is not meant to be dispatched."
+            )
 
         # A published builder has no workspace of its own; the licence that
         # decides whether the action type may run is the one of the workspace

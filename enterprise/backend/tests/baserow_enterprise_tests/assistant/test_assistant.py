@@ -2,28 +2,42 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 from django.test.utils import override_settings
 
+import httpx2
 import pytest
+import sentry_sdk
 from asgiref.sync import async_to_sync
+from google.genai import errors as google_errors
 from pydantic_ai import ModelRetry
+from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError, UsageLimitExceeded
 from pydantic_ai.messages import (
     ModelMessage,
     ModelMessagesTypeAdapter,
     ModelRequest,
     ModelResponse,
+    PartDeltaEvent,
     PartStartEvent,
     RetryPromptPart,
     TextPart,
+    TextPartDelta,
+    ThinkingPart,
+    ThinkingPartDelta,
     ToolCallPart,
     ToolReturnPart,
     UserPromptPart,
 )
-from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
+from pydantic_ai.models.function import (
+    AgentInfo,
+    DeltaThinkingPart,
+    DeltaToolCall,
+    FunctionModel,
+)
 from pydantic_ai.run import AgentRunResultEvent
 from pydantic_ai.toolsets import FunctionToolset
 
@@ -34,6 +48,13 @@ from baserow.core.ai_provider.constants import (
 )
 from baserow.core.ai_provider.handler import AIProviderHandler
 from baserow.core.ai_provider.models import AIProviderConfig, AIProviderModel
+from baserow.core.chat_runs.handler import ChatRunHandler
+from baserow.core.chat_runs.models import ChatRunStatus
+from baserow.test_utils.sentry import (
+    make_openai_error,
+    raised_from,
+    sent_exception_types,
+)
 from baserow_enterprise.assistant.action_memory import (
     MAX_VERIFIED_TOOL_OUTCOMES_CHARS,
     get_mutation_evidence,
@@ -45,10 +66,13 @@ from baserow_enterprise.assistant.agents import (
     main_agent,
 )
 from baserow_enterprise.assistant.assistant import (
+    AgentAnswer,
     Assistant,
+    BackgroundAssistant,
     _get_workspace_license_type,
 )
-from baserow_enterprise.assistant.deps import AssistantDeps, QueueEventKind
+from baserow_enterprise.assistant.chat_run_type import AssistantChatRunType
+from baserow_enterprise.assistant.deps import AssistantDeps
 from baserow_enterprise.assistant.exceptions import (
     AssistantConfiguredModelNotAvailableError,
     AssistantModelDisabledError,
@@ -69,16 +93,12 @@ from baserow_enterprise.assistant.output_validation import validate_final_answer
 from baserow_enterprise.assistant.prompts import (
     AGENT_SYSTEM_PROMPT,
 )
+from baserow_enterprise.assistant.runs import ASSISTANT_RUN_TYPE
 from baserow_enterprise.assistant.tools.registries import assistant_tool_registry
 from baserow_enterprise.assistant.types import (
-    AiMessage,
     AiMessageChunk,
     AiReasoningChunk,
-    AiStartedMessage,
-    AiThinkingMessage,
     ApplicationUIContext,
-    ChatTitleMessage,
-    HumanMessage,
     TableUIContext,
     UIContext,
     UserUIContext,
@@ -142,69 +162,6 @@ def scoped_assistant_model(mocker):
     return model
 
 
-def assert_model_scope_closed(model):
-    model.__aenter__.assert_awaited_once_with()
-    model.__aexit__.assert_awaited_once()
-
-
-@pytest.mark.django_db
-def test_assistant_propagates_request_model_profile_to_tool_helpers(
-    enterprise_data_fixture,
-    scoped_assistant_model,
-):
-    user = enterprise_data_fixture.create_user()
-    workspace = enterprise_data_fixture.create_workspace(user=user)
-    chat = AssistantChat.objects.create(user=user, workspace=workspace)
-    model_profile = resolve_assistant_model(
-        workspace=workspace,
-        model="groq:request-model",
-    )
-
-    assistant = Assistant(chat, model_profile=model_profile)
-
-    assert assistant._tool_helpers.model_profile is model_profile
-
-
-@pytest.mark.asyncio
-async def test_astream_messages_closes_inner_stream_before_model_scope():
-    lifecycle_events = []
-
-    @asynccontextmanager
-    async def model_scope():
-        lifecycle_events.append("model-enter")
-        try:
-            yield
-        finally:
-            lifecycle_events.append("model-exit")
-
-    async def inner_stream(_message):
-        lifecycle_events.append("stream-enter")
-        try:
-            yield AiStartedMessage(message_id="1")
-        finally:
-            lifecycle_events.append("stream-exit")
-
-    assistant = Assistant.__new__(Assistant)
-    assistant._model = model_scope()
-    assistant._astream_messages_in_model_context = inner_stream
-    stream = assistant.astream_messages(HumanMessage(content="Hello"))
-
-    await anext(stream)
-    await stream.aclose()
-
-    assert lifecycle_events == [
-        "model-enter",
-        "stream-enter",
-        "stream-exit",
-        "model-exit",
-    ]
-
-
-# ---------------------------------------------------------------------------
-# Mock helpers for pydantic-ai's run_stream_events async generator
-# ---------------------------------------------------------------------------
-
-
 async def _mock_run_stream_events(
     answer: str, messages_json: bytes = b"[]"
 ) -> AsyncIterator[Any]:
@@ -245,6 +202,23 @@ def make_mock_run_stream_events_side_effect(
         )
 
     return side_effect
+
+
+@pytest.mark.django_db
+def test_assistant_propagates_request_model_profile_to_tool_helpers(
+    enterprise_data_fixture,
+):
+    user = enterprise_data_fixture.create_user()
+    workspace = enterprise_data_fixture.create_workspace(user=user)
+    chat = AssistantChat.objects.create(user=user, workspace=workspace)
+    model_profile = resolve_assistant_model(
+        workspace=workspace,
+        model="groq:request-model",
+    )
+
+    assistant = Assistant(chat, model_profile=model_profile)
+
+    assert assistant._tool_helpers.model_profile is model_profile
 
 
 # ---------------------------------------------------------------------------
@@ -539,8 +513,8 @@ class TestCompactMessageHistory:
             ModelResponse(
                 parts=[
                     ToolCallPart(
-                        tool_name="create_builders",
-                        args={"builders": [{"name": "Restaurant"}]},
+                        tool_name="create_database",
+                        args={"name": "Restaurant"},
                         tool_call_id="failed-1",
                     )
                 ]
@@ -548,7 +522,7 @@ class TestCompactMessageHistory:
             ModelRequest(
                 parts=[
                     ToolReturnPart(
-                        tool_name="create_builders",
+                        tool_name="create_database",
                         content={
                             "created_builders": [],
                             "error": "Permission denied",
@@ -664,7 +638,7 @@ class TestCompactMessageHistory:
         """list_elements reads the columns again, but removed ones are gone."""
 
         removed = [
-            {"uid": "c2", "name": "Go", "type": "button", "deleted_click_actions": 1}
+            {"uid": "c2", "name": "Go", "type": "button", "trashed_click_actions": 1}
         ]
         result = {
             "status": "ok",
@@ -721,7 +695,7 @@ class TestCompactMessageHistory:
         """list_elements reads the menu items again, but removed ones are gone."""
 
         removed = [
-            {"uid": "m2", "name": "Help", "type": "button", "deleted_click_actions": 1}
+            {"uid": "m2", "name": "Help", "type": "button", "trashed_click_actions": 1}
         ]
         result = {
             "status": "ok",
@@ -817,8 +791,8 @@ class TestCompactMessageHistory:
                     ModelResponse(
                         parts=[
                             ToolCallPart(
-                                tool_name="create_builders",
-                                args={"builders": [{"name": f"DB {index}"}]},
+                                tool_name="create_database",
+                                args={"name": f"DB {index}"},
                                 tool_call_id=call_id,
                             )
                         ]
@@ -826,7 +800,7 @@ class TestCompactMessageHistory:
                     ModelRequest(
                         parts=[
                             ToolReturnPart(
-                                tool_name="create_builders",
+                                tool_name="create_database",
                                 content={"created_builders": [{"id": index + 1}]},
                                 tool_call_id=call_id,
                             )
@@ -843,7 +817,6 @@ class TestCompactMessageHistory:
         assert outcomes[-1]["result"] == {"created_builders": [{"id": 20}]}
 
     def test_action_fingerprints_use_complete_arguments(self):
-        shared = [{"name": f"Shared {index}"} for index in range(12)]
         messages = []
         for index, final_name in enumerate(("First", "Second")):
             call_id = f"large-{index}"
@@ -853,8 +826,8 @@ class TestCompactMessageHistory:
                     ModelResponse(
                         parts=[
                             ToolCallPart(
-                                tool_name="create_builders",
-                                args={"builders": [*shared, {"name": final_name}]},
+                                tool_name="create_database",
+                                args={"name": "x" * 5000 + final_name},
                                 tool_call_id=call_id,
                             )
                         ]
@@ -862,7 +835,7 @@ class TestCompactMessageHistory:
                     ModelRequest(
                         parts=[
                             ToolReturnPart(
-                                tool_name="create_builders",
+                                tool_name="create_database",
                                 content={"created_builders": [{"id": index + 1}]},
                                 tool_call_id=call_id,
                             )
@@ -991,11 +964,11 @@ class TestCompactMessageHistory:
         assert evidence == []
 
     def test_identical_reused_retry_keeps_created_outcome(self):
-        arguments = {"builders": [{"name": "Restaurant", "type": "database"}]}
+        arguments = {"name": "Restaurant"}
         created = [
             ModelRequest(parts=[UserPromptPart(content="create Restaurant")]),
             *_mutation_messages(
-                "create_builders",
+                "create_database",
                 arguments,
                 {
                     "created_builders": [
@@ -1008,8 +981,8 @@ class TestCompactMessageHistory:
             ModelResponse(parts=[TextPart(content="Done")]),
             ModelRequest(parts=[UserPromptPart(content="create Inventory")]),
             *_mutation_messages(
-                "create_builders",
-                {"builders": [{"name": "Inventory", "type": "database"}]},
+                "create_database",
+                {"name": "Inventory"},
                 {
                     "created_builders": [
                         {"id": 2, "name": "Inventory", "type": "database"}
@@ -1027,7 +1000,7 @@ class TestCompactMessageHistory:
             ModelResponse(
                 parts=[
                     ToolCallPart(
-                        tool_name="create_builders",
+                        tool_name="create_database",
                         args=arguments,
                         tool_call_id="reused-builder",
                     )
@@ -1036,7 +1009,7 @@ class TestCompactMessageHistory:
             ModelRequest(
                 parts=[
                     ToolReturnPart(
-                        tool_name="create_builders",
+                        tool_name="create_database",
                         content={
                             "created_builders": [],
                             "reused_builders": [
@@ -1221,7 +1194,7 @@ class TestAssistantLicenseTier:
     def test_verified_outcomes_are_injected_as_facts_not_completion(self):
         ctx = MagicMock()
         ctx.deps.verified_tool_outcomes = [
-            {"tool": "create_builders", "result": {"id": 42}}
+            {"tool": "create_database", "result": {"id": 42}}
         ]
 
         rendered = dynamic_verified_tool_outcomes(ctx)
@@ -1312,309 +1285,10 @@ class TestGetWorkspaceLicenseType:
 
 
 @pytest.mark.django_db
-class TestAssistantMessagePersistence:
-    """Test that messages are persisted correctly during streaming."""
-
-    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
-    def test_astream_messages_persists_human_message(
-        self,
-        mock_run_stream_events,
-        enterprise_data_fixture,
-        scoped_assistant_model,
-    ):
-        user = enterprise_data_fixture.create_user()
-        workspace = enterprise_data_fixture.create_workspace(user=user)
-        chat = AssistantChat.objects.create(
-            user=user, workspace=workspace, title="Test Chat"
-        )
-
-        mock_run_stream_events.side_effect = make_mock_run_stream_events_side_effect(
-            "Hello"
-        )
-
-        assistant = Assistant(chat)
-        ui_context = UIContext(
-            workspace=WorkspaceUIContext(id=workspace.id, name=workspace.name),
-            user=UserUIContext(id=user.id, name=user.first_name, email=user.email),
-        )
-
-        async def consume_stream():
-            human_message = HumanMessage(content="Test message", ui_context=ui_context)
-            async for _ in assistant.astream_messages(human_message):
-                pass
-
-        async_to_sync(consume_stream)()
-
-        human_messages = AssistantChatMessage.objects.filter(
-            chat=chat, role=AssistantChatMessage.Role.HUMAN
-        ).count()
-        assert human_messages == 1
-
-        saved_message = AssistantChatMessage.objects.filter(
-            chat=chat, role=AssistantChatMessage.Role.HUMAN
-        ).first()
-        assert saved_message.content == "Test message"
-        assert_model_scope_closed(scoped_assistant_model)
-
-    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
-    def test_astream_messages_persists_ai_message(
-        self,
-        mock_run_stream_events,
-        enterprise_data_fixture,
-        scoped_assistant_model,
-    ):
-        user = enterprise_data_fixture.create_user()
-        workspace = enterprise_data_fixture.create_workspace(user=user)
-        chat = AssistantChat.objects.create(
-            user=user, workspace=workspace, title="Test Chat"
-        )
-
-        mock_run_stream_events.side_effect = make_mock_run_stream_events_side_effect(
-            "Based on docs"
-        )
-
-        assistant = Assistant(chat)
-        ui_context = UIContext(
-            workspace=WorkspaceUIContext(id=workspace.id, name=workspace.name),
-            user=UserUIContext(id=user.id, name=user.first_name, email=user.email),
-        )
-
-        async def consume_stream():
-            human_message = HumanMessage(content="Question", ui_context=ui_context)
-            async for _ in assistant.astream_messages(human_message):
-                pass
-
-        async_to_sync(consume_stream)()
-
-        ai_messages = AssistantChatMessage.objects.filter(
-            chat=chat, role=AssistantChatMessage.Role.AI
-        ).count()
-        assert ai_messages == 1
-        saved_message = AssistantChatMessage.objects.get(
-            chat=chat, role=AssistantChatMessage.Role.AI
-        )
-        assert assistant._telemetry.trace_id
-        assert saved_message.prediction.prediction == {
-            "answer": "Based on docs",
-            "posthog_trace_id": assistant._telemetry.trace_id,
-        }
-        assert_model_scope_closed(scoped_assistant_model)
-
-    @patch("baserow_enterprise.assistant.agents.title_agent.run")
-    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
-    def test_astream_messages_persists_chat_title(
-        self,
-        mock_run_stream_events,
-        mock_title_run,
-        enterprise_data_fixture,
-        scoped_assistant_model,
-    ):
-        user = enterprise_data_fixture.create_user()
-        workspace = enterprise_data_fixture.create_workspace(user=user)
-        chat = AssistantChat.objects.create(user=user, workspace=workspace, title="")
-
-        mock_run_stream_events.side_effect = make_mock_run_stream_events_side_effect(
-            "Hello"
-        )
-
-        mock_title_result = MagicMock()
-        mock_title_result.output = "Greeting"
-        mock_title_run.return_value = mock_title_result
-
-        assistant = Assistant(chat)
-        ui_context = UIContext(
-            workspace=WorkspaceUIContext(id=workspace.id, name=workspace.name),
-            user=UserUIContext(id=user.id, name=user.first_name, email=user.email),
-        )
-
-        async def consume_stream():
-            human_message = HumanMessage(content="Hello", ui_context=ui_context)
-            async for _ in assistant.astream_messages(human_message):
-                pass
-
-        async_to_sync(consume_stream)()
-
-        chat.refresh_from_db()
-        assert chat.title == "Greeting"
-        assert_model_scope_closed(scoped_assistant_model)
-
-
-@pytest.mark.django_db
-class TestAssistantStreaming:
-    """Test streaming behavior of the Assistant."""
-
-    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
-    def test_astream_messages_yields_answer_chunks(
-        self,
-        mock_run_stream_events,
-        enterprise_data_fixture,
-        scoped_assistant_model,
-    ):
-        user = enterprise_data_fixture.create_user()
-        workspace = enterprise_data_fixture.create_workspace(user=user)
-        chat = AssistantChat.objects.create(
-            user=user, workspace=workspace, title="Test Chat"
-        )
-
-        mock_run_stream_events.side_effect = make_mock_run_stream_events_side_effect(
-            "Hello world"
-        )
-
-        assistant = Assistant(chat)
-
-        async def consume_stream():
-            messages = []
-            human_message = HumanMessage(content="Test")
-            async for msg in assistant.astream_messages(human_message):
-                messages.append(msg)
-            return messages
-
-        messages = async_to_sync(consume_stream)()
-
-        # Filter for final AiMessage
-        ai_messages = [m for m in messages if isinstance(m, AiMessage)]
-        assert len(ai_messages) == 1
-        assert ai_messages[0].content == "Hello world"
-        assert ai_messages[0].id is not None
-
-        # Should also have AiMessageChunk(s)
-        chunks = [
-            m
-            for m in messages
-            if isinstance(m, AiMessageChunk) and not isinstance(m, AiMessage)
-        ]
-        assert len(chunks) >= 1
-        assert_model_scope_closed(scoped_assistant_model)
-
-    @patch("baserow_enterprise.assistant.agents.title_agent.run")
-    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
-    def test_astream_messages_yields_title_for_new_chat(
-        self,
-        mock_run_stream_events,
-        mock_title_run,
-        enterprise_data_fixture,
-        scoped_assistant_model,
-    ):
-        user = enterprise_data_fixture.create_user()
-        workspace = enterprise_data_fixture.create_workspace(user=user)
-        chat = AssistantChat.objects.create(user=user, workspace=workspace, title="")
-
-        mock_run_stream_events.side_effect = make_mock_run_stream_events_side_effect(
-            "Answer"
-        )
-
-        mock_title_result = MagicMock()
-        mock_title_result.output = "Title"
-        mock_title_run.return_value = mock_title_result
-
-        assistant = Assistant(chat)
-
-        async def consume_stream():
-            msgs = []
-            human_message = HumanMessage(content="Test")
-            async for msg in assistant.astream_messages(human_message):
-                msgs.append(msg)
-            return msgs
-
-        messages = async_to_sync(consume_stream)()
-
-        title_messages = [m for m in messages if isinstance(m, ChatTitleMessage)]
-        assert len(title_messages) == 1
-        assert title_messages[0].content == "Title"
-        assert_model_scope_closed(scoped_assistant_model)
-
-    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
-    def test_astream_messages_yields_thinking_messages(
-        self,
-        mock_run_stream_events,
-        enterprise_data_fixture,
-        scoped_assistant_model,
-    ):
-        user = enterprise_data_fixture.create_user()
-        workspace = enterprise_data_fixture.create_workspace(user=user)
-        chat = AssistantChat.objects.create(
-            user=user, workspace=workspace, title="Test Chat"
-        )
-
-        assistant = Assistant(chat)
-
-        async def mock_stream_with_thinking(*args, **kwargs):
-            # Emit thinking message via the event bus during streaming
-            assistant._event_bus.emit(AiThinkingMessage(content="still thinking..."))
-
-            # Yield text part then result
-            yield PartStartEvent(index=0, part=TextPart(content="Answer"))
-
-            mock_result = MagicMock()
-            mock_result.output = "Answer"
-            mock_result.all_messages_json.return_value = b"[]"
-            yield AgentRunResultEvent(result=mock_result)
-
-        mock_run_stream_events.side_effect = lambda *args, **kwargs: (
-            _mock_run_stream_events_cm(mock_stream_with_thinking(*args, **kwargs))
-        )
-
-        ui_context = UIContext(
-            workspace=WorkspaceUIContext(id=workspace.id, name=workspace.name),
-            user=UserUIContext(id=user.id, name=user.first_name, email=user.email),
-        )
-
-        async def consume_stream():
-            thinking = []
-            human_message = HumanMessage(content="Test", ui_context=ui_context)
-            async for msg in assistant.astream_messages(human_message):
-                if isinstance(msg, AiThinkingMessage):
-                    thinking.append(msg)
-            return thinking
-
-        thinking_messages = async_to_sync(consume_stream)()
-
-        assert len(thinking_messages) == 1
-        assert thinking_messages[0].content == "still thinking..."
-        assert_model_scope_closed(scoped_assistant_model)
-
-    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
-    def test_astream_messages_yields_ai_started_message(
-        self,
-        mock_run_stream_events,
-        enterprise_data_fixture,
-        scoped_assistant_model,
-    ):
-        user = enterprise_data_fixture.create_user()
-        workspace = enterprise_data_fixture.create_workspace(user=user)
-        chat = AssistantChat.objects.create(
-            user=user, workspace=workspace, title="Test"
-        )
-
-        mock_run_stream_events.side_effect = make_mock_run_stream_events_side_effect(
-            "Hello"
-        )
-
-        assistant = Assistant(chat)
-        human_message = HumanMessage(content="Hello")
-
-        async def collect_messages():
-            messages = []
-            async for msg in assistant.astream_messages(human_message):
-                messages.append(msg)
-            return messages
-
-        messages = async_to_sync(collect_messages)()
-
-        assert len(messages) > 0
-        assert isinstance(messages[0], AiStartedMessage)
-        assert messages[0].message_id is not None
-        assert_model_scope_closed(scoped_assistant_model)
-
-
-@pytest.mark.django_db
 def test_stream_agent_run_drives_the_real_pydantic_ai_stream(enterprise_data_fixture):
     """
-    Exercises main_agent.run_stream_events for real, unmocked.
-
-    The other streaming tests patch run_stream_events with an async generator,
-    which cannot detect a change in how that call must be invoked. This one
-    fails if the call shape is wrong.
+    Exercises main_agent.run_stream_events for real, unmocked, so it fails if the
+    call shape is wrong.
     """
 
     from pydantic_ai.models.test import TestModel
@@ -1642,8 +1316,130 @@ def test_stream_agent_run_drives_the_real_pydantic_ai_stream(enterprise_data_fix
     assert run_result.all_messages_json()
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("include_thinking", [False, True])
+async def test_answer_candidates_stream_separately_from_native_thinking(
+    include_thinking,
+):
+    assistant = Assistant.__new__(Assistant)
+    assistant._deps = SimpleNamespace(sources=[])
+    queue = asyncio.Queue()
+    result = MagicMock(output="Final answer")
+
+    async def events():
+        if include_thinking:
+            yield PartStartEvent(index=0, part=ThinkingPart(content="Plan "))
+            yield PartDeltaEvent(
+                index=0, delta=ThinkingPartDelta(content_delta="first")
+            )
+        text_index = int(include_thinking)
+        yield PartStartEvent(index=text_index, part=TextPart(content="Final "))
+        yield PartDeltaEvent(
+            index=text_index, delta=TextPartDelta(content_delta="answer")
+        )
+        # Candidates must reach the UI before the accepted result arrives.
+        assert queue.qsize() == (4 if include_thinking else 2)
+        yield AgentRunResultEvent(result=result)
+
+    assert await assistant._consume_agent_events(events(), queue) == (
+        "Final answer",
+        result,
+    )
+    messages = [queue.get_nowait() for _ in range(queue.qsize())]
+    expected = [("ai/message", "Final "), ("ai/message", "Final answer")]
+    if include_thinking:
+        expected = [
+            ("ai/reasoning", "Plan "),
+            ("ai/reasoning", "Plan first"),
+            *expected,
+        ]
+    assert [(message.type, message.content) for message in messages] == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "next_part",
+    [
+        pytest.param(ThinkingPart(content=""), id="empty-thinking"),
+        pytest.param(
+            ToolCallPart(tool_name="list_builders", args={}, tool_call_id="next"),
+            id="tool-call",
+        ),
+    ],
+)
+async def test_new_model_responses_clear_the_previous_answer_candidate(next_part):
+    assistant = Assistant.__new__(Assistant)
+    assistant._deps = SimpleNamespace(sources=[])
+    queue = asyncio.Queue()
+
+    async def events():
+        yield PartStartEvent(index=0, part=TextPart(content="Rejected candidate"))
+        # A validator retry can begin without any text to replace the old answer.
+        yield PartStartEvent(index=0, part=next_part)
+
+    assert await assistant._consume_agent_events(events(), queue) is None
+    messages = [queue.get_nowait() for _ in range(queue.qsize())]
+    assert [(message.type, message.content) for message in messages] == [
+        ("ai/message", "Rejected candidate"),
+        ("ai/reasoning", ""),
+    ]
+
+
 @pytest.mark.django_db
-def test_rejected_answer_is_cleared_from_the_reasoning_bubble(enterprise_data_fixture):
+def test_tool_prefaces_become_reasoning_without_entering_the_final_answer(
+    enterprise_data_fixture,
+):
+    user = enterprise_data_fixture.create_user()
+    workspace = enterprise_data_fixture.create_workspace(user=user)
+    chat = AssistantChat.objects.create(user=user, workspace=workspace, title="Chat")
+    assistant = Assistant(chat)
+    queue = asyncio.Queue()
+    preface = "I will inspect the builders."
+    answer = "Here are the builders."
+
+    async def stream(messages, info):
+        if not any(
+            isinstance(part, ToolReturnPart)
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+        ):
+            yield preface
+            # Tool events in a batch all arrive before any of their results. The
+            # preface is reclassified once, including when the first thought is empty.
+            yield {
+                index: DeltaToolCall(
+                    name="list_builders",
+                    json_args=json.dumps({"builder_types": None, "thought": thought}),
+                    tool_call_id=f"call-{index}",
+                )
+                for index, thought in enumerate(["", "Check available builders"])
+            }
+        else:
+            yield "Here are "
+            yield "the builders."
+
+    with patch.object(assistant, "_model", FunctionModel(stream_function=stream)):
+        result = async_to_sync(assistant._stream_agent_run)(
+            "list builders", None, queue
+        )
+
+    assert result[0] == answer
+    messages = [queue.get_nowait() for _ in range(queue.qsize())]
+    assert (messages[0].type, messages[0].content) == ("ai/message", preface)
+    reasoning = [m.content for m in messages if isinstance(m, AiReasoningChunk)]
+    assert preface in reasoning
+    assert any("Check available builders" in content for content in reasoning)
+    assert all(content.count(preface) <= 1 for content in reasoning)
+    assert not any(answer in content for content in reasoning)
+    assert isinstance(messages[-1], AiMessageChunk)
+    assert messages[-1].content == answer
+
+
+@pytest.mark.django_db
+def test_rejected_answer_candidate_is_cleared_before_retry_thinking(
+    enterprise_data_fixture,
+):
     user = enterprise_data_fixture.create_user()
     workspace = enterprise_data_fixture.create_workspace(user=user)
     chat = AssistantChat.objects.create(user=user, workspace=workspace, title="Chat")
@@ -1658,7 +1454,11 @@ def test_rejected_answer_is_cleared_from_the_reasoning_bubble(enterprise_data_fi
             if isinstance(message, ModelRequest)
             for part in message.parts
         )
-        yield "Which table should I add the rows to?" if retried else rejected
+        if retried:
+            yield {0: DeltaThinkingPart(content="Try again")}
+            yield "Which table should I add the rows to?"
+        else:
+            yield rejected
 
     async def run():
         return await assistant._stream_agent_run("add rows", None, queue)
@@ -1666,13 +1466,13 @@ def test_rejected_answer_is_cleared_from_the_reasoning_bubble(enterprise_data_fi
     with patch.object(assistant, "_model", FunctionModel(stream_function=stream)):
         async_to_sync(run)()
 
-    reasoning = []
-    while not queue.empty():
-        message = queue.get_nowait().message
-        if isinstance(message, AiReasoningChunk):
-            reasoning.append(message.content)
-    assert "" in reasoning
-    assert not any(rejected in chunk and "Which table" in chunk for chunk in reasoning)
+    messages = [queue.get_nowait() for _ in range(queue.qsize())]
+    assert [(message.type, message.content) for message in messages] == [
+        ("ai/message", rejected),
+        ("ai/reasoning", ""),
+        ("ai/reasoning", "Try again"),
+        ("ai/message", "Which table should I add the rows to?"),
+    ]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -1705,10 +1505,9 @@ def test_exhausted_output_retries_still_answer_and_keep_the_run(
     events = []
     while not queue.empty():
         events.append(queue.get_nowait())
-    kinds = [event.kind for event in events]
-    result = next(event for event in events if event.kind == QueueEventKind.RESULT)
+    result = next(event for event in events if isinstance(event, AgentAnswer))
     history = ModelMessagesTypeAdapter.validate_json(result.messages_json)
-    assert QueueEventKind.ERROR not in kinds
+    assert not any(isinstance(event, Exception) for event in events)
     assert "may already have been made" in result.answer
     assert any(
         isinstance(part, ToolCallPart) and part.tool_name == "list_builders"
@@ -1866,40 +1665,6 @@ class TestUIContext:
         assert user_context.id == user.id
         assert user_context.name == "John Doe"
         assert user_context.email == "john@example.com"
-
-    def test_human_message_with_ui_context(self):
-        ui_context = UIContext(
-            workspace=WorkspaceUIContext(id=1, name="Test Workspace"),
-            database=ApplicationUIContext(id="db-123", name="My Database"),
-            user=UserUIContext(id=1, name="Test", email="test@test.com"),
-        )
-
-        human_message = HumanMessage(
-            content="How do I create a field?", ui_context=ui_context
-        )
-
-        assert human_message.content == "How do I create a field?"
-        assert human_message.ui_context.workspace.id == 1
-        assert human_message.ui_context.database.id == "db-123"
-
-
-@pytest.mark.django_db
-class TestAssistantCancellation:
-    """Test cancellation functionality in Assistant."""
-
-    def test_get_cancellation_cache_key(self, enterprise_data_fixture):
-        user = enterprise_data_fixture.create_user()
-        workspace = enterprise_data_fixture.create_workspace(user=user)
-        chat = AssistantChat.objects.create(
-            user=user, workspace=workspace, title="Test"
-        )
-
-        from baserow_enterprise.assistant.assistant import (
-            get_assistant_cancellation_key,
-        )
-
-        cache_key = get_assistant_cancellation_key(str(chat.uuid))
-        assert cache_key == f"assistant:chat:{chat.uuid}:cancelled"
 
 
 @pytest.mark.django_db
@@ -2188,7 +1953,7 @@ class TestFinalAnswerValidation:
             ("update_builder", {"id": 3, "name": "Storefront", "changed": False}),
             ("update_builder", {"error": "Permission denied"}),
             (
-                "create_builders",
+                "create_database",
                 {"created_builders": [], "reused_builders": [{"id": 3}]},
             ),
         ],
@@ -2255,14 +2020,14 @@ class TestFinalAnswerValidation:
         model_calls = []
         mutations = []
 
-        def create_builders():
+        def create_builder():
             mutations.append("Customer Portal")
             return {"created_builders": [{"id": 3, "name": "Customer Portal"}]}
 
         def model(messages, info):
             model_calls.append(messages)
             if len(model_calls) == 2:
-                return ModelResponse(parts=[ToolCallPart("create_builders", {})])
+                return ModelResponse(parts=[ToolCallPart("create_builder", {})])
             return ModelResponse(parts=[TextPart(content=claim)])
 
         deps = AssistantDeps(
@@ -2275,7 +2040,7 @@ class TestFinalAnswerValidation:
             deps=deps,
             model=FunctionModel(model),
             message_history=history,
-            toolsets=[FunctionToolset(tools=[create_builders])],
+            toolsets=[FunctionToolset(tools=[create_builder])],
         )
 
         assert len(model_calls) == 3
@@ -2355,6 +2120,24 @@ class TestFinalAnswerValidation:
             "thought": "Add a button column named Editar to the table on the "
             "Students page.",
         }
+
+    def test_tool_call_name_after_long_arguments_is_still_sent_back(self) -> None:
+        arguments = {
+            "page_id": 2196,
+            "element": {"element_id": 1555, "value": "x" * 300},
+            "thought": "Update the element.",
+        }
+        retries, _ = self._run_with_first_answer(
+            json.dumps({"arguments": arguments, "name": "update_element"})
+        )
+
+        (retry,) = retries
+        prefix = (
+            "That answer is a tool call printed as text, so nothing was executed. "
+            "Call the update_element tool with exactly these arguments: "
+        )
+        assert retry.startswith(prefix)
+        assert json.loads(retry.removeprefix(prefix)) == arguments
 
     @pytest.mark.parametrize(
         "answer",
@@ -2659,8 +2442,8 @@ class TestFinalAnswerValidation:
         ctx = MagicMock()
         ctx.messages = [
             *_mutation_messages(
-                "create_builders",
-                {"builders": [{"name": "Restaurant", "type": "database"}]},
+                "create_database",
+                {"name": "Restaurant"},
                 {"created_builders": [{"id": 1, "type": "database"}]},
                 "database",
             ),
@@ -2688,7 +2471,7 @@ class TestFinalAnswerValidation:
                 parts=[
                     ToolCallPart(
                         tool_name="update_builder",
-                        args={"builder_id": 1, "update": {}},
+                        args={"builder_id": 1},
                         tool_call_id="update",
                     )
                 ]
@@ -2727,8 +2510,8 @@ class TestFinalAnswerValidation:
             ModelResponse(
                 parts=[
                     ToolCallPart(
-                        tool_name="create_builders",
-                        args={"builders": [{"name": "Restaurant", "type": "database"}]},
+                        tool_name="create_database",
+                        args={"name": "Restaurant"},
                         tool_call_id="reuse-builder",
                     )
                 ]
@@ -2736,7 +2519,7 @@ class TestFinalAnswerValidation:
             ModelRequest(
                 parts=[
                     ToolReturnPart(
-                        tool_name="create_builders",
+                        tool_name="create_database",
                         content={
                             "created_builders": [],
                             "reused_builders": [
@@ -3027,3 +2810,377 @@ class TestFinalAnswerValidation:
         confirmation = "Would you like me to delete the old field? It cannot be undone."
 
         assert validate_final_answer(ctx, confirmation) == confirmation
+
+
+def _run_chat(chat, workspace, user, content="Question"):
+    human_message = AssistantChatMessage.objects.create(
+        chat=chat, role=AssistantChatMessage.Role.HUMAN, content=content
+    )
+    run = ChatRunHandler().create_run(
+        ASSISTANT_RUN_TYPE,
+        chat.id,
+        workspace,
+        user,
+        {"human_message_id": human_message.id, "action_group_id": str(uuid4())},
+    )
+    journal = MagicMock(run=run, stop_reason=None)
+    journal.wait_for_stop = AsyncMock(side_effect=asyncio.Event().wait)
+    assistant = BackgroundAssistant(
+        chat, resolve_assistant_model(workspace=workspace), journal, "test-tab"
+    )
+    ui_context = UIContext(
+        workspace=WorkspaceUIContext(id=workspace.id, name=workspace.name),
+        user=UserUIContext(id=user.id, name=user.first_name, email=user.email),
+    )
+    outcome = async_to_sync(assistant.answer)(content, ui_context, not chat.title)
+    AssistantChatRunType().persist_outcome(run, outcome)
+    return outcome
+
+
+def _anthropic_error(status_code: int):
+    import anthropic
+    import httpx2
+
+    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    return anthropic.APIStatusError(
+        "Provider error",
+        response=httpx2.Response(status_code, request=request),
+        body=None,
+    )
+
+
+def _captured_trace(mock_get_client):
+    return next(
+        call.kwargs["properties"]
+        for call in mock_get_client.return_value.capture.call_args_list
+        if call.kwargs["event"] == "$ai_trace"
+    )
+
+
+@pytest.mark.django_db
+class TestAssistantRunFailures:
+    @patch("baserow_enterprise.assistant.assistant.exception_capturer")
+    @patch("baserow_enterprise.assistant.telemetry.get_posthog_client")
+    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
+    def test_failed_run_is_reported_to_sentry_and_posthog(
+        self,
+        mock_run_stream_events,
+        mock_get_client,
+        mock_exception_capturer,
+        enterprise_data_fixture,
+        scoped_assistant_model,
+    ):
+        user = enterprise_data_fixture.create_user()
+        workspace = enterprise_data_fixture.create_workspace(user=user)
+        chat = AssistantChat.objects.create(
+            user=user, workspace=workspace, title="Chat"
+        )
+        error = RuntimeError("connection already closed")
+        mock_run_stream_events.side_effect = error
+
+        outcome = _run_chat(chat, workspace, user)
+        assert outcome.status == ChatRunStatus.FAILED
+
+        mock_exception_capturer.assert_called_once_with(error)
+        trace = _captured_trace(mock_get_client)
+        assert trace["assistant_outcome"] == "error"
+        assert trace["$ai_error"] == "connection already closed"
+        assert trace["$ai_error_type"] == "RuntimeError"
+
+    @pytest.mark.parametrize(
+        "error, reported",
+        [
+            (ModelHTTPError(status_code=400, model_name="m", body="bad"), True),
+            (ModelHTTPError(status_code=429, model_name="m", body="slow"), False),
+            (ModelHTTPError(status_code=503, model_name="m", body="down"), False),
+            (ModelHTTPError(status_code=529, model_name="m", body="busy"), False),
+            (
+                raised_from(
+                    ModelAPIError(model_name="m", message="read timed out"),
+                    httpx2.ReadTimeout("read timed out"),
+                ),
+                False,
+            ),
+            # An error in a stream has no status: only an outage or a rate limit
+            # is the provider's fault.
+            (ModelAPIError(model_name="m", message="server_error: Retry."), False),
+            (ModelAPIError(model_name="m", message="invalid_prompt: flagged"), True),
+            (UsageLimitExceeded("request_limit of 200"), True),
+        ],
+    )
+    @patch("baserow_enterprise.assistant.assistant.exception_capturer")
+    @patch("baserow_enterprise.assistant.telemetry.get_posthog_client")
+    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
+    def test_provider_outages_are_not_reported_to_sentry(
+        self,
+        mock_run_stream_events,
+        mock_get_client,
+        mock_exception_capturer,
+        error,
+        reported,
+        enterprise_data_fixture,
+        scoped_assistant_model,
+    ):
+        user = enterprise_data_fixture.create_user()
+        workspace = enterprise_data_fixture.create_workspace(user=user)
+        chat = AssistantChat.objects.create(
+            user=user, workspace=workspace, title="Chat"
+        )
+        mock_run_stream_events.side_effect = error
+
+        outcome = _run_chat(chat, workspace, user)
+        assert outcome.status == ChatRunStatus.FAILED
+
+        assert mock_exception_capturer.called is reported
+        assert (
+            _captured_trace(mock_get_client)["$ai_error_type"] == type(error).__name__
+        )
+
+    @pytest.mark.parametrize(
+        "cause, captured_by_sentry, raised_from_cause, status_code, sent",
+        [
+            # The provider's fault isn't reported at all.
+            (google_errors.ClientError(429, {"error": {}}), True, True, 429, []),
+            # A request the provider rejects is reported once, by its integration.
+            (
+                google_errors.ClientError(400, {"error": {}}),
+                True,
+                True,
+                400,
+                ["ClientError"],
+            ),
+            # Or once by the assistant, when no integration captured it, like for
+            # Anthropic, whose client pydantic-ai calls isn't patched by Sentry.
+            (_anthropic_error(400), False, True, 400, ["ModelHTTPError"]),
+            # A sub-agent's rejected request is reported even if the run goes on,
+            # here to fail for the provider's fault.
+            (make_openai_error(400), True, False, 429, ["BadRequestError"]),
+            # A Baserow bug during the run is still reported where it happens.
+            (TypeError("unexpected keyword"), True, False, 429, ["TypeError"]),
+        ],
+    )
+    @patch("baserow_enterprise.assistant.telemetry.get_posthog_client")
+    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
+    def test_provider_errors_are_reported_to_sentry_once(
+        self,
+        mock_run_stream_events,
+        mock_get_client,
+        cause,
+        captured_by_sentry,
+        raised_from_cause,
+        status_code,
+        sent,
+        sentry_events,
+        enterprise_data_fixture,
+        scoped_assistant_model,
+    ):
+        user = enterprise_data_fixture.create_user()
+        workspace = enterprise_data_fixture.create_workspace(user=user)
+        chat = AssistantChat.objects.create(
+            user=user, workspace=workspace, title="Chat"
+        )
+
+        error = ModelHTTPError(status_code=status_code, model_name="m", body="")
+
+        def fail_like_an_ai_client(*args, **kwargs):
+            if captured_by_sentry:
+                # Like the Sentry AI client integrations, which capture the client
+                # error before pydantic-ai turns it into a ModelHTTPError.
+                sentry_sdk.capture_exception(cause)
+            raise error from (cause if raised_from_cause else None)
+
+        mock_run_stream_events.side_effect = fail_like_an_ai_client
+
+        outcome = _run_chat(chat, workspace, user)
+        assert outcome.status == ChatRunStatus.FAILED
+
+        assert sent_exception_types(sentry_events) == sent
+
+    @patch("baserow_enterprise.assistant.telemetry.get_posthog_client")
+    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
+    def test_provider_error_body_is_not_recorded(
+        self,
+        mock_run_stream_events,
+        mock_get_client,
+        enterprise_data_fixture,
+        scoped_assistant_model,
+    ):
+        user = enterprise_data_fixture.create_user()
+        workspace = enterprise_data_fixture.create_workspace(user=user)
+        chat = AssistantChat.objects.create(
+            user=user, workspace=workspace, title="Chat"
+        )
+        mock_run_stream_events.side_effect = ModelHTTPError(
+            status_code=400,
+            model_name="m",
+            body={"error": {"failed_generation": "private user data"}},
+        )
+
+        outcome = _run_chat(chat, workspace, user)
+        assert outcome.status == ChatRunStatus.FAILED
+
+        trace = _captured_trace(mock_get_client)
+        assert trace["$ai_error"] == "status_code: 400, model_name: m"
+        assert "private user data" not in json.dumps(trace["$ai_output_state"])
+
+    @patch("baserow_enterprise.assistant.assistant.exception_capturer")
+    @patch("baserow_enterprise.assistant.telemetry.get_posthog_client")
+    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
+    def test_run_without_an_accepted_answer_keeps_the_model_output_out(
+        self,
+        mock_run_stream_events,
+        mock_get_client,
+        mock_exception_capturer,
+        enterprise_data_fixture,
+        scoped_assistant_model,
+    ):
+        from pydantic_ai.exceptions import UnexpectedModelBehavior
+
+        user = enterprise_data_fixture.create_user()
+        workspace = enterprise_data_fixture.create_workspace(user=user)
+        chat = AssistantChat.objects.create(
+            user=user, workspace=workspace, title="Chat"
+        )
+        mock_run_stream_events.side_effect = UnexpectedModelBehavior(
+            "Model token limit (16384) exceeded before any response was generated.",
+            body='{"content": "private user data"}',
+        )
+
+        outcome = _run_chat(chat, workspace, user)
+
+        assert outcome.status == ChatRunStatus.COMPLETED
+        assert chat.messages.filter(role=AssistantChatMessage.Role.AI).exists()
+        mock_exception_capturer.assert_not_called()
+        trace = _captured_trace(mock_get_client)
+        assert trace["assistant_outcome"] == "error"
+        assert trace["$ai_error_type"] == "UnexpectedModelBehavior"
+        assert "token limit" in trace["$ai_error"]
+        assert "private user data" not in trace["$ai_error"]
+        assert "private user data" not in json.dumps(trace["$ai_output_state"])
+
+    @patch("baserow_enterprise.assistant.assistant.exception_capturer")
+    @patch("baserow_enterprise.assistant.telemetry.get_posthog_client")
+    @patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
+    def test_content_filter_refusal_is_not_recorded(
+        self,
+        mock_run_stream_events,
+        mock_get_client,
+        mock_exception_capturer,
+        enterprise_data_fixture,
+        scoped_assistant_model,
+    ):
+        from pydantic_ai.exceptions import ContentFilterError
+
+        user = enterprise_data_fixture.create_user()
+        workspace = enterprise_data_fixture.create_workspace(user=user)
+        chat = AssistantChat.objects.create(
+            user=user, workspace=workspace, title="Chat"
+        )
+        mock_run_stream_events.side_effect = ContentFilterError(
+            "Content filter triggered. Refusal: 'private user data'"
+        )
+
+        _run_chat(chat, workspace, user)
+
+        trace = _captured_trace(mock_get_client)
+        assert trace["$ai_error"] == "Content filter triggered"
+        assert "private user data" not in json.dumps(trace["$ai_output_state"])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "error, sent",
+    [
+        # The title stays provisional, so the provider's fault isn't sent.
+        (make_openai_error(429), []),
+        (make_openai_error(400), ["BadRequestError"]),
+    ],
+)
+@patch("baserow_enterprise.assistant.agents.title_agent.run")
+@patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
+def test_a_failed_chat_title_reports_only_errors_not_caused_by_the_provider(
+    mock_run_stream_events,
+    mock_title_run,
+    error,
+    sent,
+    sentry_events,
+    enterprise_data_fixture,
+    scoped_assistant_model,
+):
+    user = enterprise_data_fixture.create_user()
+    workspace = enterprise_data_fixture.create_workspace(user=user)
+    chat = AssistantChat.objects.create(user=user, workspace=workspace, title="")
+    mock_run_stream_events.side_effect = make_mock_run_stream_events_side_effect("Hi")
+
+    async def fail_like_an_ai_client(*args, **kwargs):
+        # Like the Sentry AI client integrations, which capture the client error
+        # before re-raising it.
+        sentry_sdk.capture_exception(error)
+        raise error
+
+    mock_title_run.side_effect = fail_like_an_ai_client
+
+    _run_chat(chat, workspace, user)
+
+    assert sent_exception_types(sentry_events) == sent
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "generated, expected",
+    [
+        ("Greeting", "Greeting"),
+        ('"Quarterly sales report"\n', "Quarterly sales report"),
+        (
+            "# Inventory cleanup\n\nI'll start by listing the tables in your "
+            "workspace and then remove the duplicate rows.",
+            "Inventory cleanup",
+        ),
+        (
+            "Plan the migration of every customer record from the legacy CRM "
+            "into the new database",
+            "Plan the migration of every customer record from…",
+        ),
+        (
+            "<think>\nThe user wants a title.\n</think>\nInventory cleanup",
+            "Inventory cleanup",
+        ),
+        ("Title:\nQuarterly report", "Quarterly report"),
+        ("Title: Quarterly report", "Quarterly report"),
+        ('Title: "Quarterly report"', "Quarterly report"),
+        ("**Title:** Quarterly report", "Quarterly report"),
+        ("**Title**: Quarterly report", "Quarterly report"),
+        ("Title:", "Question"),
+        ('""', "Question"),
+        ("**Quarterly report**", "Quarterly report"),
+        ("Learn C#", "Learn C#"),
+        ("#1 priority tasks", "#1 priority tasks"),
+        ('"Quarterly" report', '"Quarterly" report'),
+        ('"Sales" and "Marketing"', '"Sales" and "Marketing"'),
+        ("'Q3' vs 'Q4'", "'Q3' vs 'Q4'"),
+        ("**kwargs explained", "**kwargs explained"),
+        ("**Title:** **Plan**", "Plan"),
+        ("#\nQuarterly report", "Quarterly report"),
+        ('"\nQuarterly report', "Quarterly report"),
+    ],
+)
+@patch("baserow_enterprise.assistant.agents.title_agent.run")
+@patch("baserow_enterprise.assistant.agents.main_agent.run_stream_events")
+def test_chat_title_is_one_short_line(
+    mock_run_stream_events,
+    mock_title_run,
+    generated,
+    expected,
+    enterprise_data_fixture,
+    scoped_assistant_model,
+):
+    user = enterprise_data_fixture.create_user()
+    workspace = enterprise_data_fixture.create_workspace(user=user)
+    chat = AssistantChat.objects.create(user=user, workspace=workspace, title="")
+    mock_run_stream_events.side_effect = make_mock_run_stream_events_side_effect("Hi")
+    mock_title_run.return_value = MagicMock(output=generated)
+
+    _run_chat(chat, workspace, user)
+
+    chat.refresh_from_db()
+    assert chat.title == expected

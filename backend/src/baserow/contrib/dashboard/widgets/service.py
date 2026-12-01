@@ -14,6 +14,7 @@ from baserow.contrib.dashboard.widgets.operations import (
 )
 from baserow.contrib.dashboard.widgets.registries import widget_type_registry
 from baserow.core.handler import CoreHandler
+from baserow.core.integrations.service import IntegrationService
 from baserow.core.trash.handler import TrashHandler
 
 from .handler import WidgetHandler
@@ -258,6 +259,18 @@ class WidgetService:
             **kwargs,
         )
 
+        # Some widget types create their data source internally, bypassing the
+        # data-source service. Apply the same default before broadcasting it.
+        data_source = widget_type_from_registry.get_data_source(new_widget)
+        if data_source is not None:
+            service = data_source.service.specific
+            service_type = service.get_type()
+            if service.integration_id is None:
+                service.integration = IntegrationService().get_default_integration(
+                    user, dashboard, service_type.integration_type
+                )
+                service.save(update_fields=["integration"])
+
         new_layout = [*original_layout, WidgetLayoutHandler.from_widget(new_widget)]
         widget_created.send(self, user=user, widget=new_widget)
         # The creation event already refreshes remote widget/data-source lists.
@@ -272,13 +285,14 @@ class WidgetService:
         )
 
     def update_widget(
-        self, user: AbstractUser, widget_id: int, **kwargs
+        self, user: AbstractUser, widget_id: int, replay: bool = False, **kwargs
     ) -> UpdatedWidget:
         """
         Updates a widget given the user permissions.
 
         :param user: The user trying to update the widget.
         :param widget_id: The ID of the widget to update.
+        :param replay: Whether undo or redo is replaying saved values.
         :param kwargs: Attributes of the widget.
         :raises WidgetDoesNotExist: If the widget can't be found.
         :raises PermissionException: Raised when user doesn't have the
@@ -298,7 +312,7 @@ class WidgetService:
             context=widget,
         )
 
-        updated_widget = self.handler.update_widget(widget, **kwargs)
+        updated_widget = self.handler.update_widget(widget, replay=replay, **kwargs)
         updated_widget = updated_widget.widget.get_type().after_update(
             updated_widget, **kwargs
         )

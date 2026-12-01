@@ -9,7 +9,11 @@
       </div>
       <div class="trash__title-right">
         <Button
-          v-show="totalServerSideTrashContentsCount > 0 && !parentIsTrashed"
+          v-show="
+            totalServerSideTrashContentsCount > 0 &&
+            !parentIsTrashed &&
+            canEmpty
+          "
           type="danger"
           :loading="loadingContents"
           :disabled="loadingContents"
@@ -41,6 +45,7 @@
             v-for="item in trashContents"
             :key="'trash-item-' + item.id"
             :trash-entry="item"
+            :trash-item-type-name="getTrashItemTypeName(item)"
             :disabled="loadingContents || shouldTrashEntryBeDisabled(item)"
             @restore="$emit('restore', $event)"
           ></TrashEntry>
@@ -124,6 +129,24 @@ export default {
         ? 'workspace'
         : 'application'
     },
+    canEmpty() {
+      if (this.selectedTrashApplication !== null) {
+        return true
+      }
+      // A trashed workspace is not in the store, so its permissions are unknown
+      // and the backend decides.
+      const workspace = this.$store.getters['workspace/get'](
+        this.selectedTrashWorkspace.id
+      )
+      if (!workspace?._.permissionsLoaded) {
+        return true
+      }
+      return this.$hasPermission(
+        'workspace.empty_trash',
+        workspace,
+        workspace.id
+      )
+    },
     title() {
       const title = this.selectedItem.name
       return title === ''
@@ -154,6 +177,24 @@ export default {
       if (!this.loadingContents) {
         this.$refs.emptyModal.show()
       }
+    },
+    /**
+     * Every application is trashed as an `application` entry, so its type is
+     * named after the application's own type, like "automation".
+     */
+    getTrashItemTypeName(entry) {
+      if (entry.trash_item_type !== 'application') {
+        return null
+      }
+      const application = this.selectedTrashWorkspace.applications.find(
+        (app) => app.id === entry.trash_item_id
+      )
+      if (!application) {
+        return null
+      }
+      return this.$registry
+        .get('application', application.type)
+        .getTrashItemTypeName()
     },
     shouldTrashEntryBeDisabled(entry) {
       const entryIsForSelectedItem =

@@ -4,50 +4,49 @@
       ref="sidebarApplication"
       :workspace="workspace"
       :application="application"
-      @selected="selected"
     >
       <template #body>
         <client-only>
-          <template v-if="isAppSelected(application)">
-            <ul class="tree__subs">
-              <SidebarItemAutomation
-                v-for="workflow in orderedWorkflows"
-                :key="workflow.id"
-                v-sortable="{
-                  id: workflow.id,
-                  update: orderWorkflows,
-                  marginTop: -1.5,
-                  enabled: $hasPermission(
-                    'automation.order_workflows',
-                    application,
-                    application.workspace.id
-                  ),
-                }"
-                :automation="application"
-                :workflow="workflow"
-              ></SidebarItemAutomation>
-            </ul>
-
-            <a
-              v-if="
-                $hasPermission(
-                  'automation.create_workflow',
+          <ul class="tree__subs">
+            <SidebarItemAutomation
+              v-for="workflow in orderedWorkflows"
+              :key="workflow.id"
+              v-sortable="{
+                id: workflow.id,
+                update: orderWorkflows,
+                marginTop: -1.5,
+                enabled: $hasPermission(
+                  'automation.order_workflows',
                   application,
                   application.workspace.id
-                )
-              "
-              class="tree__sub-add"
-              @click="$refs.createAutomationWorkflowModal.show()"
-            >
-              <i class="tree__sub-add-icon iconoir-plus"></i>
-              {{ $t('sidebarComponentAutomation.createAutomationWorkflow') }}
-            </a>
-            <CreateAutomationWorkflowModal
-              ref="createAutomationWorkflowModal"
+                ),
+              }"
               :automation="application"
-              :workspace="application.workspace"
-            ></CreateAutomationWorkflowModal>
-          </template>
+              :workflow="workflow"
+            ></SidebarItemAutomation>
+          </ul>
+
+          <a
+            v-if="
+              $hasPermission(
+                'automation.create_workflow',
+                application,
+                application.workspace.id
+              )
+            "
+            class="tree__sub-add"
+            @click="
+              whenMounted(() => $refs.createAutomationWorkflowModal.show())
+            "
+          >
+            <i class="tree__sub-add-icon iconoir-plus"></i>
+            {{ $t('sidebarComponentAutomation.createAutomationWorkflow') }}
+          </a>
+          <CreateAutomationWorkflowModal
+            ref="createAutomationWorkflowModal"
+            :automation="application"
+            :workspace="application.workspace"
+          ></CreateAutomationWorkflowModal>
         </client-only>
       </template>
     </SidebarApplication>
@@ -61,6 +60,7 @@ import CreateAutomationWorkflowModal from '@baserow/modules/automation/component
 
 import { mapGetters } from 'vuex'
 import { notifyIf } from '@baserow/modules/core/utils/error'
+import whenMounted from '@baserow/modules/core/mixins/whenMounted'
 
 export default {
   name: 'SidebarComponentAutomation',
@@ -69,6 +69,7 @@ export default {
     SidebarItemAutomation,
     CreateAutomationWorkflowModal,
   },
+  mixins: [whenMounted],
   props: {
     application: {
       type: Object,
@@ -81,7 +82,6 @@ export default {
   },
   computed: {
     ...mapGetters({
-      isAppSelected: 'application/isSelected',
       getOrderedWorkflows: 'automationWorkflow/getOrderedWorkflows',
     }),
     orderedWorkflows() {
@@ -89,15 +89,6 @@ export default {
     },
   },
   methods: {
-    selected(application) {
-      try {
-        this.$store.dispatch('application/select', application)
-      } catch (error) {
-        if (error.name !== 'NavigationDuplicated') {
-          notifyIf(error, 'workspace')
-        }
-      }
-    },
     orderWorkflows(order, oldOrder) {
       try {
         this.$store.dispatch('automationWorkflow/order', {

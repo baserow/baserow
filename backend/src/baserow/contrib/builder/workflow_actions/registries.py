@@ -61,6 +61,13 @@ class BuilderWorkflowActionType(
         instance: BuilderWorkflowAction = None,
     ):
         from baserow.contrib.builder.elements.handler import ElementHandler
+        from baserow.contrib.builder.pages.handler import PageHandler
+
+        page = values.get("page") or (instance.page if instance else None)
+        if page is not None:
+            PageHandler().raise_if_page_links_outside_builder(
+                page.builder, values, instance=instance
+            )
 
         if "element_id" in values:
             values["element"] = ElementHandler().get_element(values["element_id"])
@@ -208,7 +215,9 @@ class BuilderWorkflowActionType(
         if element_id:
             imported_element_id = id_mapping["builder_page_elements"][element_id]
             import_context = ElementHandler().get_import_context_addition(
-                imported_element_id, cache.get("imported_element_map", None)
+                imported_element_id,
+                cache.get("imported_element_map", None),
+                include_target=serialized_values["event"] != EventTypes.CHANGE,
             )
 
         # `parent` is the target page; expose its builder so `deserialize_property`

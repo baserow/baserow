@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import subprocess
@@ -5,13 +6,24 @@ import sys
 from unittest.mock import patch
 
 import pytest
+import sentry_sdk
+from asgiref.sync import async_to_sync
 from sentry_sdk.envelope import Envelope
 
 from baserow.core.sentry import (
+    before_send,
     drop_expected_asyncio_disconnect_events,
+    ignore_sentry_exceptions,
+    ignore_sentry_exceptions_if,
     log_sentry_event_to_console,
+    was_sent_to_sentry,
 )
 from baserow.core.sentry_transport import ConsoleSentryTransport
+from baserow.test_utils.sentry import (
+    TEST_SENTRY_DSN,
+    collect_sentry_events,
+    raised_from,
+)
 
 
 def test_sentry_sdk_is_not_loaded_when_sentry_is_disabled():
@@ -23,9 +35,14 @@ from django.conf import settings
 
 settings.configure(SENTRY_DSN="")
 
-from baserow.core.sentry import setup_user_in_sentry
+from baserow.core.sentry import ignore_sentry_exceptions, setup_user_in_sentry
+
+def get_exception_types():
+    raise AssertionError("Only called when Sentry is enabled.")
 
 setup_user_in_sentry(SimpleNamespace(id=1))
+with ignore_sentry_exceptions(get_exception_types):
+    pass
 assert not any(
     module == "sentry_sdk" or module.startswith("sentry_sdk.")
     for module in sys.modules
@@ -216,3 +233,134 @@ def test_console_sentry_transport_logs_envelope_payload(mock_logger):
     mock_logger.error.assert_called_once_with(
         "[SENTRY] [ERROR] [event-123] Envelope event"
     )
+
+
+def test_sentry_hooks_redact_private_link_tokens():
+    token = "0123456789abcdef" * 4
+    encoded = "%30%2531" + token[2:]
+    link = f"http://localhost:3000/template/slug/private-link/{encoded}"
+    event = {
+        "request": {
+            "url": f"http://localhost:8000/api/private-link/{token}/",
+            "query_string": f"original=%2Ftemplate%2Fslug%2Fprivate-link%2F{token}",
+            "headers": {
+                "Referer": link,
+                "X-Link": f"next=%2Flogin%3Foriginal%3D%252Fprivate-link%252F{token}",
+            },
+        },
+        "breadcrumbs": {"values": [{"data": {"url": link}}]},
+    }
+
+    redacted = before_send(event, {})
+    sent = json.dumps(redacted)
+
+    assert token[2:] not in sent
+    assert redacted["request"]["headers"] == {
+        "Referer": "http://localhost:3000/template/slug/private-link/[Filtered]",
+        "X-Link": "next=%2Flogin%3Foriginal%3D%252Fprivate-link%252F[Filtered]",
+    }
+
+
+class _ProviderError(Exception):
+    pass
+
+
+class _ProviderConnectionError(_ProviderError):
+    pass
+
+
+def _sent(events):
+    return [
+        event.get("message") or event["exception"]["values"][-1]["value"]
+        for event in events
+    ]
+
+
+def test_ignore_sentry_exceptions_drops_only_the_given_types_inside_the_block(
+    sentry_events,
+):
+    with ignore_sentry_exceptions((_ProviderError,)):
+        sentry_sdk.capture_exception(_ProviderConnectionError("dropped subclass"))
+        sentry_sdk.capture_exception(ValueError("kept other type"))
+        sentry_sdk.capture_message("kept message")
+
+    sentry_sdk.capture_exception(_ProviderError("kept outside"))
+
+    assert _sent(sentry_events) == ["kept other type", "kept message", "kept outside"]
+
+
+def test_ignore_sentry_exceptions_drops_logged_exceptions_of_the_given_types(
+    settings,
+):
+    from sentry_sdk.integrations.logging import LoggingIntegration
+
+    settings.SENTRY_DSN = TEST_SENTRY_DSN
+    log = logging.getLogger("baserow.test_ignore_sentry_exceptions")
+    with collect_sentry_events(
+        [LoggingIntegration(event_level=logging.ERROR)]
+    ) as events:
+        with ignore_sentry_exceptions((_ProviderError,)):
+            for error in (_ProviderError("dropped"), ValueError("kept")):
+                try:
+                    raise error
+                except Exception:
+                    log.exception("Probe failed")
+
+    assert _sent(events) == ["kept"]
+
+
+def test_ignore_sentry_exceptions_reaches_async_to_sync_probes(sentry_events):
+    async def probe():
+        # The AI provider probes run their client calls through async_to_sync,
+        # in another thread.
+        sentry_sdk.capture_exception(_ProviderError("dropped"))
+        sentry_sdk.capture_exception(ValueError("kept"))
+
+    with ignore_sentry_exceptions((_ProviderError,)):
+        async_to_sync(probe)()
+
+    assert _sent(sentry_events) == ["kept"]
+
+
+def test_ignore_sentry_exceptions_resolves_lazy_types_only_with_sentry(
+    sentry_events,
+):
+    with ignore_sentry_exceptions(lambda: (_ProviderError,)):
+        sentry_sdk.capture_exception(_ProviderError("dropped"))
+        sentry_sdk.capture_exception(ValueError("kept"))
+
+    assert _sent(sentry_events) == ["kept"]
+
+
+def test_ignore_sentry_exceptions_if_drops_only_the_matching_exceptions(
+    sentry_events,
+):
+    def is_dropped(exc: BaseException) -> bool:
+        return str(exc).startswith("dropped")
+
+    with ignore_sentry_exceptions_if(is_dropped):
+        sentry_sdk.capture_exception(ValueError("dropped"))
+        sentry_sdk.capture_exception(ValueError("kept"))
+        sentry_sdk.capture_message("kept message")
+
+    sentry_sdk.capture_exception(ValueError("dropped, but outside"))
+
+    assert _sent(sentry_events) == ["kept", "kept message", "dropped, but outside"]
+
+
+def test_was_sent_to_sentry_tells_the_exceptions_kept_inside_the_block(
+    sentry_events,
+):
+    kept = ValueError("kept")
+    dropped = ValueError("dropped")
+    outside = ValueError("outside")
+
+    with ignore_sentry_exceptions_if(lambda exc: exc is dropped):
+        sentry_sdk.capture_exception(kept)
+        sentry_sdk.capture_exception(dropped)
+    sentry_sdk.capture_exception(outside)
+
+    assert was_sent_to_sentry(kept)
+    assert was_sent_to_sentry(raised_from(RuntimeError("wrapper"), kept))
+    assert not was_sent_to_sentry(dropped)
+    assert not was_sent_to_sentry(outside)

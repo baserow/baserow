@@ -1,3 +1,4 @@
+import { useNuxtApp } from '#app'
 import {
   CheckboxElementType,
   ChoiceElementType,
@@ -14,12 +15,14 @@ import {
   ROLE_TYPE_DISALLOW_EXCEPT,
   VISIBILITY_ALL,
   ROLE_TYPE_ALLOW_ALL,
+  DATA_SCOPES,
 } from '@baserow/modules/builder/constants'
 import {
   CHOICE_OPTION_TYPES,
   IFRAME_SOURCE_TYPES,
   IMAGE_SOURCE_TYPES,
   PAGE_ELEMENT_BEHAVIOURS,
+  SHARE_TYPES,
 } from '@baserow/modules/builder/enums'
 import { LocalBaserowListRowsServiceType } from '@baserow/modules/integrations/localBaserow/serviceTypes'
 
@@ -82,6 +85,119 @@ describe('elementTypes tests', () => {
       expect(tableElementType.hasCollectionAncestor(page, tableElement)).toBe(
         true
       )
+    })
+
+    test('uses the data scope to include a repeat in its record index path', () => {
+      const page = { id: 123 }
+      const repeat = { id: 111, type: 'repeat', page_id: page.id }
+      page.graph = { 0: 111, 111: {} }
+      page.elementMap = { 111: repeat }
+      const elementType = testApp.$registry.get('element', repeat.type)
+      const applicationContext = {
+        builder: { id: 1 },
+        page,
+        recordIndexPath: [3],
+      }
+
+      expect(
+        elementType.uniqueElementId({ element: repeat, applicationContext })
+      ).toBe('111')
+      expect(
+        elementType.uniqueElementId({
+          element: repeat,
+          applicationContext: {
+            ...applicationContext,
+            dataScope: DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
+          },
+        })
+      ).toBe('111.3')
+    })
+
+    test('table and menu events resolve formulas against their selected records', async () => {
+      const tableElementType = testApp.$registry.get('element', 'table')
+      const menuElementType = testApp.$registry.get('element', 'menu')
+      const table = {
+        id: 11,
+        type: 'table',
+        page_id: 1,
+        data_source_id: 1,
+        fields: [{ type: 'button', uid: 'table-button', name: 'Table button' }],
+        _: { content: [{ name: 'First cell' }, { name: 'Second cell' }] },
+      }
+      const repeat = {
+        id: 12,
+        type: 'repeat',
+        page_id: 1,
+        data_source_id: 2,
+        _: { content: [{ name: 'First row' }, { name: 'Second row' }] },
+      }
+      const menu = {
+        id: 13,
+        type: 'menu',
+        page_id: 1,
+        menu_items: [
+          { type: 'button', uid: 'menu-button', name: 'Menu button' },
+        ],
+      }
+      const page = {
+        id: 1,
+        dataSources: [
+          { id: 1, type: 'csv_file_reader' },
+          { id: 2, type: 'csv_file_reader' },
+        ],
+        elementMap: { 11: table, 12: repeat, 13: menu },
+        graph: {
+          0: 11,
+          11: { next: { '': [12] } },
+          12: { children: { '': [13] } },
+          13: {},
+        },
+      }
+      const builder = { id: 1, pages: [page, { id: 2, shared: true }] }
+      const resolvedValues = []
+      const workflowAction = { id: 1, type: 'test' }
+      const workflowActionType = {
+        execute: ({ resolveFormula }) => {
+          resolvedValues.push(
+            resolveFormula({
+              formula: "get('current_record.name')",
+              mode: 'advanced',
+            })
+          )
+        },
+      }
+      const app = {
+        $registry: {
+          get: (registryName, type) =>
+            registryName === 'workflowAction'
+              ? workflowActionType
+              : testApp.$registry.get(registryName, type),
+          getAll: (...args) => testApp.$registry.getAll(...args),
+        },
+        $store: {
+          getters: { 'page/getSharedPage': () => builder.pages[1] },
+          dispatch: vi.fn(),
+        },
+        $i18n: testApp.$i18n,
+      }
+
+      for (const [event, element, expected] of [
+        [tableElementType.getEvents(table)[0], table, 'Second cell'],
+        [menuElementType.getEvents(menu)[0], menu, 'Second row'],
+      ]) {
+        event.app = app
+        await event.fire({
+          workflowActions: [workflowAction],
+          applicationContext: {
+            builder,
+            page,
+            element,
+            recordIndexPath: [1],
+            dataScope: DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
+          },
+        })
+        expect(resolvedValues.at(-1)).toBe(expected)
+      }
     })
 
     test('hasSourceOfData', () => {
@@ -363,6 +479,79 @@ describe('elementTypes tests', () => {
     })
   })
   describe('elementType isVisible', () => {
+    test.each(['heading', 'header'])(
+      '%s checks ancestors only when requested, including shared element overrides',
+      (type) => {
+        const parent = {
+          id: 1,
+          page_id: 1,
+          type: 'column',
+          visibility_condition: { formula: 'false' },
+        }
+        const element = {
+          id: 2,
+          page_id: 1,
+          type,
+          value: { formula: "'Heading'" },
+          share_type: SHARE_TYPES.ONLY,
+          pages: [1],
+        }
+        const child = {
+          id: 3,
+          page_id: 1,
+          type: 'heading',
+          value: { formula: "'Child'" },
+        }
+        const page = {
+          id: 1,
+          workflowActions: [],
+          elementMap: { 1: parent, 2: element, 3: child },
+          graph: {
+            0: 1,
+            1: { children: { '': [2] } },
+            2: type === 'header' ? { children: { '': [3] } } : {},
+            3: {},
+          },
+        }
+        const applicationContext = {
+          page,
+          builder: { id: 1, pages: [page] },
+          workspace: {},
+          mode: 'public',
+          element,
+        }
+        const elementType = testApp.$registry.get('element', type)
+        expect(elementType.isVisible({ element, applicationContext })).toBe(
+          true
+        )
+        expect(
+          elementType.isVisible({
+            element,
+            applicationContext,
+            checkAncestors: true,
+          })
+        ).toBe(false)
+        parent.visibility_condition.formula = 'true'
+        expect(
+          elementType.isVisible({
+            element,
+            applicationContext,
+            checkAncestors: true,
+          })
+        ).toBe(true)
+        if (type === 'header') {
+          element.pages = []
+          expect(
+            elementType.isVisible({
+              element,
+              applicationContext,
+              checkAncestors: true,
+            })
+          ).toBe(false)
+        }
+      }
+    )
+
     test('HeadingElementType isVisible', () => {
       const elementType = testApp.$registry.get('element', 'heading')
 
@@ -625,6 +814,46 @@ describe('elementTypes tests', () => {
         elementType.isValid({ required: false, validation_type: 'email' }, '')
       ).toBe(true)
     })
+    // The backend validates with Django's `validate_email`, so the values it
+    // rejects must be rejected here too, not only on submit.
+    test.each(['aaa@aa', 'dzd@vz', 'a@b', 'Dörte@Sörensen.example.com'])(
+      'InputTextElementType | required | email | backend-rejected value %s.',
+      (value) => {
+        const elementType = new InputTextElementType()
+        expect(
+          elementType.isValid(
+            { required: true, validation_type: 'email' },
+            value
+          )
+        ).toBe(false)
+      }
+    )
+    test.each(['foo@bar.com', 'user@localhost', 'user@пример.рф'])(
+      'InputTextElementType | required | email | backend-accepted value %s.',
+      (value) => {
+        const elementType = new InputTextElementType()
+        expect(
+          elementType.isValid(
+            { required: true, validation_type: 'email' },
+            value
+          )
+        ).toBe(true)
+      }
+    )
+    // Django accepts these, but the database email field a form usually writes
+    // into does not, so the element rejects them inline instead of on submit.
+    test.each(["o'brien@example.com", '100%@example.com'])(
+      'InputTextElementType | required | email | email-field value %s.',
+      (value) => {
+        const elementType = new InputTextElementType()
+        expect(
+          elementType.isValid(
+            { required: true, validation_type: 'email' },
+            value
+          )
+        ).toBe(false)
+      }
+    )
     test('InputTextElementType with any value.', () => {
       const elementType = new InputTextElementType()
       expect(elementType.isValid({ validation_type: 'any' }, 42)).toBe(true)
@@ -765,6 +994,22 @@ describe('elementTypes tests', () => {
       const element = { required: false, multiple: false, data_source_id: 1 }
       expect(elementType.isValid(element, 1, {})).toBe(true)
     })
+    test.each([
+      [true, undefined, false],
+      [true, null, false],
+      [true, [], false],
+      [true, [1], true],
+      [false, undefined, false],
+      [false, null, false],
+      [false, 1, true],
+    ])(
+      'RecordSelectorElementType | required | multiple=%s, value=%j',
+      (multiple, value, expected) => {
+        const elementType = new RecordSelectorElementType()
+        const element = { required: true, multiple, data_source_id: 1 }
+        expect(elementType.isValid(element, value, {})).toBe(expected)
+      }
+    )
     test.each([
       [false, '', null],
       [false, null, null],
@@ -1188,6 +1433,8 @@ describe('elementTypes tests', () => {
   describe('HeadingElementType isInError tests', () => {
     test('Returns true if Heading Element has errors, false otherwise', () => {
       const elementType = testApp.$registry.get('element', 'heading')
+      const page = { id: 1, workflowActions: [] }
+      const builder = { pages: [page] }
 
       // Heading with missing value is invalid
       expect(
@@ -1198,21 +1445,22 @@ describe('elementTypes tests', () => {
       ).toBe(true)
 
       // Heading with value is valid
-      expect(
-        elementType.isInError(
-          { value: { formula: "'Foo Heading'" } },
-          {
-            page: {},
-            element: { value: { formula: "'Foo Heading'" } },
-          }
-        )
-      ).toBe(false)
+      const element = {
+        id: 1,
+        page_id: page.id,
+        value: { formula: "'Foo Heading'" },
+      }
+      expect(elementType.isInError(element, { page, builder, element })).toBe(
+        false
+      )
     })
   })
 
   describe('TextElementType isInError tests', () => {
     test('Returns true if Text Element has errors, false otherwise', () => {
       const elementType = testApp.$registry.get('element', 'text')
+      const page = { id: 1, workflowActions: [] }
+      const builder = { pages: [page] }
 
       // Text with missing value is invalid
       expect(
@@ -1223,15 +1471,14 @@ describe('elementTypes tests', () => {
       ).toBe(true)
 
       // Text with value is valid
-      expect(
-        elementType.isInError(
-          { value: { formula: "'Foo Text'" } },
-          {
-            page: {},
-            element: { value: { formula: "'Foo Text'" } },
-          }
-        )
-      ).toBe(false)
+      const element = {
+        id: 1,
+        page_id: page.id,
+        value: { formula: "'Foo Text'" },
+      }
+      expect(elementType.isInError(element, { page, builder, element })).toBe(
+        false
+      )
     })
   })
 
@@ -1284,48 +1531,60 @@ describe('elementTypes tests', () => {
   describe('ImageElementType isInError tests', () => {
     test('Returns true if Image Element has errors, false otherwise', () => {
       const elementType = testApp.$registry.get('element', 'image')
+      const page = { id: 1, workflowActions: [] }
+      const builder = { pages: [page] }
 
       // Image with image_source_type of 'upload' must have an image_file url
-      const element = { image_source_type: IMAGE_SOURCE_TYPES.UPLOAD }
-      expect(elementType.isInError(element, { element })).toBe(true)
+      const element = {
+        id: 1,
+        page_id: page.id,
+        image_source_type: IMAGE_SOURCE_TYPES.UPLOAD,
+      }
+      const context = { page, builder, element }
+      expect(elementType.isInError(element, context)).toBe(true)
 
       // Otherwise it is valid
       element.image_file = { url: 'http://localhost' }
-      expect(elementType.isInError(element, { element })).toBe(false)
+      expect(elementType.isInError(element, context)).toBe(false)
 
       // Image with image_source_type of 'url' must have an image_url
       delete element.image_file
       element.image_source_type = IMAGE_SOURCE_TYPES.URL
-      expect(elementType.isInError(element, { element })).toBe(true)
+      expect(elementType.isInError(element, context)).toBe(true)
 
       // Otherwise it is valid
       element.image_url = { formula: "'http://localhost'" }
-      expect(elementType.isInError(element, { element })).toBe(false)
+      expect(elementType.isInError(element, context)).toBe(false)
     })
   })
 
   describe('ChoiceElementType getErrorMessage tests', () => {
     test('is in error when a manual option has an empty name', () => {
       const elementType = testApp.$registry.get('element', 'choice')
+      const page = { id: 1, workflowActions: [] }
+      const builder = { pages: [page] }
       const element = {
+        id: 1,
+        page_id: page.id,
         option_type: CHOICE_OPTION_TYPES.MANUAL,
         options: [
           { id: 1, name: '', value: null },
           { id: 2, name: 'Blank value', value: '' },
         ],
       }
+      const context = { page, builder, element }
 
-      expect(elementType.getErrorMessage(element, {})).toBe(
+      expect(elementType.getErrorMessage(element, context)).toBe(
         'elementType.errorOptionNameMissing'
       )
 
       element.options[0].name = '   '
-      expect(elementType.getErrorMessage(element, {})).toBe(
+      expect(elementType.getErrorMessage(element, context)).toBe(
         'elementType.errorOptionNameMissing'
       )
 
       element.options[0].name = 'Named option'
-      expect(elementType.getErrorMessage(element, {})).toBeNull()
+      expect(elementType.getErrorMessage(element, context)).toBeNull()
     })
   })
 
@@ -2547,4 +2806,32 @@ describe('elementTypes tests', () => {
       ).not.toBeNull()
     })
   })
+})
+
+test('blocked iframes show a trust error before their configuration is evaluated', () => {
+  const type = useNuxtApp().$registry.get('element', 'iframe')
+  const context = { builder: { untrusted_content: true } }
+  expect(type.getErrorMessage({}, context)).toBe(
+    'builderUntrustedContent.warning'
+  )
+  context.builder.untrusted_content = false
+  expect(
+    type.getErrorMessage(
+      { source_type: IFRAME_SOURCE_TYPES.URL, url: { formula: '' } },
+      context
+    )
+  ).toBe('elementType.errorIframeUrlMissing')
+})
+
+test('only elements holding author code say so', () => {
+  const registry = useNuxtApp().$registry
+  const iframe = registry.get('element', 'iframe')
+
+  expect(iframe.hasAuthorCode({ source_type: IFRAME_SOURCE_TYPES.EMBED })).toBe(
+    true
+  )
+  expect(iframe.hasAuthorCode({ source_type: IFRAME_SOURCE_TYPES.URL })).toBe(
+    false
+  )
+  expect(registry.get('element', 'heading').hasAuthorCode({})).toBe(false)
 })

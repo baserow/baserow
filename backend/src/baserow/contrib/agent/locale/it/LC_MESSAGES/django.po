@@ -1,0 +1,196 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Baserow\n"
+"PO-Revision-Date: 2026-12-01 00:00+0100\n"
+"Last-Translator: Codex\n"
+"Language-Team: Italian\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:24
+msgid "Create agent action"
+msgstr "Crea azione dell'agente"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:26
+#, python-format
+msgid ""
+"Action (%(action_id)s) of type %(action_type)s created in agent "
+"(%(agent_id)s)."
+msgstr ""
+"Azione (%(action_id)s) di tipo %(action_type)s creata nell'agente "
+"(%(agent_id)s)."
+
+#: src/baserow/contrib/agent/action_tools/actions.py:85
+msgid "Update agent action"
+msgstr "Aggiorna azione dell'agente"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:86
+#, python-format
+msgid "Action (%(action_id)s) updated in agent (%(agent_id)s)."
+msgstr "Azione (%(action_id)s) aggiornata nell'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/action_tools/actions.py:152
+msgid "Delete agent action"
+msgstr "Elimina azione dell'agente"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:153
+#, python-format
+msgid "Action (%(action_id)s) deleted in agent (%(agent_id)s)."
+msgstr "Azione (%(action_id)s) eliminata dall'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:32
+msgid "Create agent conversation"
+msgstr "Crea conversazione con l'agente"
+
+#: src/baserow/contrib/agent/actions.py:33
+#, python-format
+msgid "Conversation (%(conversation_id)s) created in agent (%(agent_id)s)."
+msgstr "Conversazione (%(conversation_id)s) creata nell'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:88
+msgid "Create agent message"
+msgstr "Crea messaggio dell'agente"
+
+#: src/baserow/contrib/agent/actions.py:89
+#, python-format
+msgid "Message (%(message_id)s) created in agent (%(agent_id)s)."
+msgstr "Messaggio (%(message_id)s) creato nell'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:140
+msgid "Decide agent tool approvals"
+msgstr "Approva o rifiuta le chiamate agli strumenti dell'agente"
+
+#: src/baserow/contrib/agent/actions.py:141
+#, python-format
+msgid "Held steps of reply (%(reply_id)s) decided in agent (%(agent_id)s)."
+msgstr ""
+"Registrata la decisione sui passaggi in attesa di approvazione nella "
+"risposta (%(reply_id)s) dell'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:207
+msgid "Update agent conversation"
+msgstr "Aggiorna conversazione con l'agente"
+
+#: src/baserow/contrib/agent/actions.py:208
+#, python-format
+msgid "Conversation (%(conversation_id)s) updated in agent (%(agent_id)s)."
+msgstr ""
+"Conversazione (%(conversation_id)s) aggiornata nell'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:419
+msgid "Delete agent conversation"
+msgstr "Elimina conversazione con l'agente"
+
+#: src/baserow/contrib/agent/actions.py:420
+#, python-format
+msgid "Conversation (%(conversation_id)s) deleted in agent (%(agent_id)s)."
+msgstr ""
+"Conversazione (%(conversation_id)s) eliminata dall'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:474
+msgid "Update agent configuration"
+msgstr "Aggiorna configurazione dell'agente"
+
+#: src/baserow/contrib/agent/actions.py:475
+#, python-format
+msgid "Configuration updated for agent (%(agent_id)s)."
+msgstr "Configurazione dell'agente (%(agent_id)s) aggiornata."
+
+#: src/baserow/contrib/agent/triggers/actions.py:25
+msgid "Create agent trigger"
+msgstr "Crea trigger dell'agente"
+
+#: src/baserow/contrib/agent/triggers/actions.py:27
+#, python-format
+msgid ""
+"Trigger (%(trigger_id)s) of type %(trigger_type)s created in agent "
+"(%(agent_id)s)."
+msgstr ""
+"Trigger (%(trigger_id)s) di tipo %(trigger_type)s creato nell'agente "
+"(%(agent_id)s)."
+
+#: src/baserow/contrib/agent/triggers/actions.py:118
+msgid "Update agent trigger"
+msgstr "Aggiorna trigger dell'agente"
+
+#: src/baserow/contrib/agent/triggers/actions.py:119
+#, python-format
+msgid "Trigger (%(trigger_id)s) updated in agent (%(agent_id)s)."
+msgstr "Trigger (%(trigger_id)s) aggiornato nell'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/triggers/actions.py:226
+msgid "Delete agent trigger"
+msgstr "Elimina trigger dell'agente"
+
+#: src/baserow/contrib/agent/triggers/actions.py:227
+#, python-format
+msgid "Trigger (%(trigger_id)s) deleted in agent (%(agent_id)s)."
+msgstr "Trigger (%(trigger_id)s) eliminato dall'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:281
+msgid "Share agent conversation"
+msgstr "Condividi conversazione con l'agente"
+
+#: src/baserow/contrib/agent/actions.py:282
+#, python-format
+msgid "Conversation (%(conversation_id)s) shared in agent (%(agent_id)s)."
+msgstr ""
+"Conversazione (%(conversation_id)s) condivisa nell'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:323
+msgid "Ask to approve agent tool calls"
+msgstr "Richiedi l'approvazione delle chiamate agli strumenti dell'agente"
+
+#: src/baserow/contrib/agent/actions.py:325
+#, python-format
+msgid ""
+"Users (%(user_ids)s) asked to approve tool calls in conversation "
+"(%(conversation_id)s) of agent (%(agent_id)s)."
+msgstr ""
+"È stato chiesto agli utenti (%(user_ids)s) di approvare le chiamate agli "
+"strumenti nella conversazione (%(conversation_id)s) dell'agente "
+"(%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:375
+msgid "Leave agent conversation"
+msgstr "Abbandona conversazione con l'agente"
+
+#: src/baserow/contrib/agent/actions.py:376
+#, python-format
+msgid "Conversation (%(conversation_id)s) left in agent (%(agent_id)s)."
+msgstr ""
+"Conversazione (%(conversation_id)s) abbandonata nell'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/channels/actions.py:36
+msgid "Create agent channel"
+msgstr "Crea canale dell'agente"
+
+#: src/baserow/contrib/agent/channels/actions.py:38
+#, python-format
+msgid ""
+"Channel (%(channel_id)s) of type %(channel_type)s created in agent "
+"(%(agent_id)s)."
+msgstr ""
+"Canale (%(channel_id)s) di tipo %(channel_type)s creato nell'agente "
+"(%(agent_id)s)."
+
+#: src/baserow/contrib/agent/channels/actions.py:80
+msgid "Update agent channel"
+msgstr "Aggiorna canale dell'agente"
+
+#: src/baserow/contrib/agent/channels/actions.py:81
+#, python-format
+msgid "Channel (%(channel_id)s) updated in agent (%(agent_id)s)."
+msgstr "Canale (%(channel_id)s) aggiornato nell'agente (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/channels/actions.py:131
+msgid "Delete agent channel"
+msgstr "Elimina canale dell'agente"
+
+#: src/baserow/contrib/agent/channels/actions.py:132
+#, python-format
+msgid "Channel (%(channel_id)s) deleted in agent (%(agent_id)s)."
+msgstr "Canale (%(channel_id)s) eliminato dall'agente (%(agent_id)s)."

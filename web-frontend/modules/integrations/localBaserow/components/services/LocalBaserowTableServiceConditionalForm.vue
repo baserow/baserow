@@ -1,6 +1,10 @@
 <template>
   <div v-if="modelValue">
-    <div v-if="modelValue.length === 0 && filterGroups.length === 0">
+    <div
+      v-if="
+        showEmptyState && modelValue.length === 0 && filterGroups.length === 0
+      "
+    >
       <div class="filters__none">
         <div class="filters__none-title">
           {{ $t('localBaserowTableServiceConditionalForm.noFilterTitle') }}
@@ -14,12 +18,15 @@
       :filters="getDataSourceFilters()"
       :filter-groups="filterGroups"
       :disable-filter="false"
+      :filter-read-only="readOnly"
       :filter-type="filterType"
       :fields="fields"
-      :read-only="false"
+      :read-only="readOnly"
       full-width
       sorted
       class="filters__items"
+      :class="{ 'filters__items--frozen': frozen }"
+      :inert="frozen ? '' : null"
       :prepare-value="prepareValue"
       :add-condition-string="
         $t('localBaserowTableServiceConditionalForm.addFilter')
@@ -49,6 +56,8 @@
           :model-value="getFormulaObject(filter)"
           class="filters__value--formula-input"
           allow-raw-values
+          :read-only="readOnly"
+          :disabled="readOnly"
           :placeholder="
             $t(
               'localBaserowTableServiceConditionalForm.expressionFilterInputPlaceholder'
@@ -66,8 +75,8 @@
               :is="propFilterType.getInputComponent(field)"
               :filter="{ ...filter, value }"
               :fields="fields"
-              :disabled="false"
-              :read-only="false"
+              :disabled="readOnly"
+              :read-only="readOnly"
               :placeholder="
                 $t(
                   'localBaserowTableServiceConditionalForm.textFilterInputPlaceholder'
@@ -80,25 +89,36 @@
         </InjectedFormulaInput>
       </template>
     </ViewFieldConditionsForm>
-    <div class="filters_footer">
-      <ButtonText
-        type="secondary"
-        size="small"
-        icon="iconoir-plus"
-        class="filters__add"
-        @click.prevent="addFilter()"
-      >
-        {{ $t('localBaserowTableServiceConditionalForm.addFilter') }}
-      </ButtonText>
-      <ButtonText
-        type="secondary"
-        size="small"
-        icon="iconoir-plus"
-        class="filters__add"
-        @click.prevent="addFilterGroup()"
-      >
-        {{ $t('localBaserowTableServiceConditionalForm.addFilterGroup') }}
-      </ButtonText>
+    <!-- Shown under the conditions, above the add buttons. -->
+    <slot name="before-footer" />
+    <div v-if="!readOnly" class="filters_footer">
+      <slot name="actions" v-bind="{ addFilter, addFilterGroup }">
+        <ButtonText
+          type="secondary"
+          size="small"
+          icon="iconoir-plus"
+          class="filters__add"
+          :disabled="frozen"
+          @click.prevent="addFilter()"
+        >
+          {{ $t('localBaserowTableServiceConditionalForm.addFilter') }}
+        </ButtonText>
+        <ButtonText
+          type="secondary"
+          size="small"
+          icon="iconoir-plus"
+          class="filters__add"
+          :disabled="frozen"
+          @click.prevent="addFilterGroup()"
+        >
+          {{ $t('localBaserowTableServiceConditionalForm.addFilterGroup') }}
+        </ButtonText>
+      </slot>
+      <component
+        :is="component"
+        v-for="(component, index) in footerComponents"
+        :key="index"
+      />
     </div>
   </div>
 </template>
@@ -116,7 +136,32 @@ export default {
     InjectedFormulaInput,
     ViewFieldConditionsForm,
   },
+  inject: {
+    dataProvidersAllowed: { default: null },
+    /** What filter values may read, when a host allows less than elsewhere. */
+    filterDataProvidersAllowed: { default: null },
+  },
+  provide() {
+    return {
+      dataProvidersAllowed:
+        this.filterDataProvidersAllowed ?? this.dataProvidersAllowed,
+      // Lets a footer component, like Kuma's prompt, work with the filters.
+      serviceFilterForm: {
+        // Freezes the filters, e.g. while Kuma is asked to change them, so
+        // they can't change underneath the request.
+        setFrozen: (frozen) => {
+          this.frozen = frozen
+        },
+      },
+    }
+  },
   props: {
+    defaultFilterValue: {
+      type: Object,
+      default: () => ({ formula: '', mode: 'raw' }),
+    },
+    showEmptyState: { type: Boolean, default: true },
+    readOnly: { type: Boolean, default: false },
     modelValue: {
       type: Array,
       required: true,
@@ -136,9 +181,19 @@ export default {
     },
   },
   emits: ['update:modelValue', 'update:filterGroups', 'update:filterType'],
+  data() {
+    return {
+      frozen: false,
+    }
+  },
   computed: {
     filterTypes() {
       return this.$registry.getAll('viewFilter')
+    },
+    footerComponents() {
+      return Object.values(this.$registry.getAll('plugin'))
+        .flatMap((plugin) => plugin.getServiceFilterFooterComponents())
+        .filter((component) => component)
     },
     databaseSelected() {
       return this.databases.find(
@@ -185,7 +240,7 @@ export default {
     /*
      * Responsible for asynchronously adding a new data source filter.
      * By default it'll be for the first compatible field, of type equal,
-     * and value blank. If a `filterGroupId` is provided, the filter is added
+     * and the provided default value. If a `filterGroupId` is provided, it is added
      * to that group, otherwise it applies directly to the service.
      */
     async addFilter({ filterGroupId = null } = {}) {
@@ -209,7 +264,7 @@ export default {
             id: ulid(),
             field: field.id,
             type: 'equal',
-            value: { formula: '', mode: 'raw' },
+            value: { ...this.defaultFilterValue },
             group: filterGroupId,
           })
           this.$emit('update:modelValue', newFilters)

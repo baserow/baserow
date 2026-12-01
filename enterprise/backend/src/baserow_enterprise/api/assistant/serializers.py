@@ -1,9 +1,14 @@
 from enum import StrEnum
+from typing import Any
 
 from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.plumbing import force_instance
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
+from baserow.contrib.integrations.local_baserow.service_filters.registries import (
+    service_filter_target_type_registry,
+)
 from baserow_enterprise.assistant.models import AssistantChat, AssistantChatPrediction
 from baserow_enterprise.assistant.types import (
     AssistantMessageType,
@@ -43,6 +48,17 @@ class UIContextPageSerializer(serializers.Serializer):
     name = serializers.CharField(help_text="The name of the page.")
 
 
+class UIContextElementSerializer(serializers.Serializer):
+    id = serializers.IntegerField(help_text="The ID of the element.")
+    type = serializers.CharField(help_text="The type of the element.")
+    data_source_id = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        help_text="The data source the element reads from: its own, or the one of "
+        "the collection element containing it.",
+    )
+
+
 class UIContextWorkflowSerializer(serializers.Serializer):
     id = serializers.CharField(help_text="The unique ID of the workflow.")
     name = serializers.CharField(help_text="The name of the workflow.")
@@ -72,6 +88,10 @@ class UIContextSerializer(serializers.Serializer):
         required=False,
         help_text="The page the user is currently viewing, if any.",
     )
+    element = UIContextElementSerializer(
+        required=False,
+        help_text="The element selected in the page editor, if any.",
+    )
     # automation builder context
     automation = UIContextApplicationSerializer(
         required=False,
@@ -86,6 +106,11 @@ class UIContextSerializer(serializers.Serializer):
         required=False,
         help_text="The application the user is currently in, e.g. 'dashboard'.",
     )
+    # agent builder context
+    agent = UIContextApplicationSerializer(
+        required=False,
+        help_text="The Agent the user is currently in, if any.",
+    )
     # user context
     timezone = serializers.CharField(
         required=False,
@@ -95,19 +120,39 @@ class UIContextSerializer(serializers.Serializer):
 
 
 class AssistantMessageRequestSerializer(serializers.Serializer):
-    content = serializers.CharField(help_text="The content of the message.")
+    content = serializers.CharField(
+        help_text="The content of the message.",
+    )
     ui_context = UIContextSerializer(
         help_text=(
-            "The UI context related to what the user was looking at when the message was sent."
-        )
+            "The UI context related to what the user was looking at when the "
+            "message was sent."
+        ),
+    )
+    tab_id = serializers.CharField(
+        default="",
+        allow_blank=True,
+        max_length=64,
+        help_text=(
+            "This tab's id; only the tab that sent the message receives Kuma's "
+            "navigation."
+        ),
     )
 
 
+@extend_schema_serializer(deprecate_fields=["status"])
 class AssistantChatSerializer(serializers.ModelSerializer):
+    chat_id = serializers.IntegerField(
+        source="id",
+        read_only=True,
+        help_text="The id of the chat, the `chat_id` of its `chat_runs` page.",
+    )
+
     class Meta:
         model = AssistantChat
         fields = (
             "uuid",
+            "chat_id",
             "user_id",
             "workspace_id",
             "title",
@@ -115,6 +160,11 @@ class AssistantChatSerializer(serializers.ModelSerializer):
             "created_on",
             "updated_on",
         )
+        extra_kwargs = {
+            "status": {
+                "help_text": "Deprecated: always `idle`, removed in the next version."
+            }
+        }
 
 
 class AssistantMessageRole(StrEnum):
@@ -138,6 +188,11 @@ class AiMessageSerializer(serializers.Serializer):
             "The list of relevant source URLs referenced in the knowledge. Can be empty or null."
         ),
     )
+    onboarding_target = serializers.JSONField(
+        required=False,
+        allow_null=True,
+        help_text="The table created during onboarding, opened when the run ends.",
+    )
     can_submit_feedback = serializers.BooleanField(
         default=False,
         help_text=(
@@ -150,6 +205,23 @@ class AiMessageSerializer(serializers.Serializer):
         allow_null=True,
         choices=["LIKE", "DISLIKE"],
         help_text="The sentiment for the message, if it has been rated.",
+    )
+    run_status = serializers.CharField(
+        required=False,
+        allow_null=True,
+        help_text=(
+            "How the run that wrote this message ended when it didn't complete: "
+            "`cancelled` or `failed`. Null for a complete answer."
+        ),
+    )
+    error_code = serializers.CharField(
+        required=False,
+        allow_null=True,
+        allow_blank=True,
+        help_text=(
+            "Why that run failed or stopped: `interrupted`, `not_started`, "
+            "`timeout`, `failed`, `model_unavailable` or `access_lost`."
+        ),
     )
 
 
@@ -274,27 +346,27 @@ class AssistantMessageSerializer(serializers.Serializer):
 
 
 class AssistantChatMessagesSerializer(serializers.Serializer):
+    chat_title = serializers.CharField(
+        allow_blank=True, help_text="The chat's current title."
+    )
+    chat_id = serializers.IntegerField(help_text="The id of the chat.")
     messages = AssistantMessageSerializer(many=True)
+    active_run = serializers.JSONField(allow_null=True)
+    latest_run = serializers.JSONField(allow_null=True)
 
-    def to_representation(self, instance):
-        """Convert the instance to the proper representation."""
-
-        if isinstance(instance, dict) and "messages" in instance:
-            messages = instance["messages"]
-        else:
-            messages = getattr(instance, "messages", [])
-
-        # Filter out messages that can't be serialized
-        serializable_messages = [
-            msg
-            for msg in messages
-            if hasattr(msg, "type") and AssistantMessageSerializer.can_serialize(msg)
+    def to_representation(self, instance: dict[str, Any]) -> dict[str, Any]:
+        messages = [
+            message
+            for message in instance["messages"]
+            if hasattr(message, "type")
+            and AssistantMessageSerializer.can_serialize(message)
         ]
-
         return {
-            "messages": AssistantMessageSerializer(
-                serializable_messages, many=True
-            ).data
+            "chat_id": instance["chat_id"],
+            "chat_title": instance["chat_title"],
+            "messages": AssistantMessageSerializer(messages, many=True).data,
+            "active_run": instance["active_run"],
+            "latest_run": instance["latest_run"],
         }
 
 
@@ -395,3 +467,54 @@ class OnboardingPromptSuggestionSerializer(serializers.Serializer):
 
 class OnboardingPromptSuggestionsSerializer(serializers.Serializer):
     suggestions = OnboardingPromptSuggestionSerializer(many=True)
+
+
+class ServiceFiltersRequestSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(
+        choices=[],
+        help_text="What owns the service whose filters must change.",
+    )
+    id = serializers.IntegerField(
+        help_text="The id of the data source or automation node."
+    )
+    prompt = serializers.CharField(
+        max_length=2000,
+        help_text="What to change in the filters, in the user's words.",
+    )
+    table_id = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        help_text="The table picked in the editor when the data source or node has "
+        "no table saved yet. The filters are made for it, and it's saved with them.",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The kinds are registered by the applications when they're ready.
+        self.fields["kind"].choices = service_filter_target_type_registry.get_types()
+
+
+class AssistantActionRequestSerializer(serializers.Serializer):
+    """Validate the common envelope and the selected action's parameters."""
+
+    action = serializers.ChoiceField(choices=["update_service_filters"])
+    prompt = serializers.CharField(max_length=2000)
+    parameters = serializers.DictField()
+
+    def validate(self, attrs):
+        # Explicit dispatch keeps this small without introducing another registry.
+        if attrs["action"] == "update_service_filters":
+            serializer = ServiceFiltersRequestSerializer(
+                data={**attrs["parameters"], "prompt": attrs["prompt"]}
+            )
+            serializer.is_valid(raise_exception=True)
+            attrs["parameters"] = serializer.validated_data
+        return attrs
+
+
+class AssistantActionResponseSerializer(serializers.Serializer):
+    """Common outcome with optional action-specific data."""
+
+    changed = serializers.BooleanField()
+    summary = serializers.CharField()
+    result = serializers.DictField()

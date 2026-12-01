@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from asgiref.sync import async_to_sync
 from pydantic import ValidationError
@@ -5,6 +7,7 @@ from pydantic_ai import RunContext
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.usage import RunUsage
 
+from baserow.contrib.automation.nodes.access import ALLOW_ALL
 from baserow.contrib.automation.nodes.models import AutomationNode
 from baserow.contrib.automation.nodes.operations import (
     DeleteAutomationNodeOperationType,
@@ -19,9 +22,6 @@ from baserow.core.formula.registries import formula_runtime_function_registry
 from baserow.test_utils.pytest_conftest import FakeDispatchContext
 from baserow_enterprise.assistant.deps import AgentMode
 from baserow_enterprise.assistant.tools.automation import agents as automation_agents
-from baserow_enterprise.assistant.tools.automation.agents import (
-    update_single_node_formulas,
-)
 from baserow_enterprise.assistant.tools.automation.tools import (
     add_nodes,
     automation_toolset,
@@ -50,15 +50,6 @@ def _fail_formula_generation(*args):
     raise RuntimeError("Formula generation unavailable")
 
 
-def test_missing_required_formulas_allows_optional_fields():
-    requested = {
-        "row_id": "the row id",
-        "note": "[optional] a note",
-    }
-
-    assert automation_agents._missing_required_formulas(requested, {}) == ["row_id"]
-
-
 @pytest.fixture
 def real_formula_pass():
     """Requesting this fixture opts a test out of mock_formula_generator."""
@@ -71,12 +62,10 @@ def mock_formula_generator(request, monkeypatch):
     if "real_formula_pass" in request.fixturenames:
         return
     monkeypatch.setattr(
-        "baserow_enterprise.assistant.tools.automation.agents.update_workflow_formulas",
-        lambda workflow, node_mapping, tool_helpers: [],
-    )
-    monkeypatch.setattr(
-        "baserow_enterprise.assistant.tools.automation.agents.update_single_node_formulas",
-        lambda node_update, orm_node, tool_helpers: [],
+        "baserow_enterprise.assistant.tools.automation.agents.repair_formula_errors",
+        lambda tool_context, tool_helpers, formula_errors, refs=None: (
+            automation_agents.RepairResult([], [])
+        ),
     )
 
 
@@ -145,23 +134,21 @@ def test_list_nodes(data_fixture):
 
 @pytest.mark.django_db(transaction=True)
 def test_add_node_after_existing(data_fixture):
-    """Add a router node between the trigger and existing email node."""
+    """
+    Add a router between the trigger and the existing email node, asking for the
+    default branch. The email moves there with its settings and is reported as
+    shifted.
+    """
+
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
     automation, workflow_id = _create_test_workflow(data_fixture, user, workspace)
 
-    # Get existing nodes
     ctx = make_test_ctx(user, workspace)
     existing = list_nodes(ctx, workflow_id=workflow_id, thought="check")
     trigger_id = existing["nodes"][0]["id"]
     email_id = existing["nodes"][1]["id"]
 
-    # Delete the existing email node first (we'll re-add it after the router)
-    delete_nodes(
-        ctx, node_ids=[email_id], thought="remove email to re-add after router"
-    )
-
-    # Add a router after the trigger, then a new email after the router
     result = add_nodes(
         ctx,
         workflow_id=workflow_id,
@@ -172,34 +159,78 @@ def test_add_node_after_existing(data_fixture):
                 type="router",
                 previous_node_ref=str(trigger_id),
                 edges=[
-                    {"label": "always", "condition": "true"},
+                    {"label": "Skip", "condition": "false"},
                 ],
-            ),
-            ActionNodeCreate(
-                ref="slack1",
-                label="Send Slack After Router",
-                type="smtp_email",
-                previous_node_ref="router1",
-                router_edge_label="always",
-                to_emails="test@example.com",
-                subject="Hello",
-                body="Routed message",
+                shifted_node_edge_label="default",
             ),
         ],
         thought="insert router between trigger and email",
     )
 
-    assert len(result["created_nodes"]) == 2
-    assert result["created_nodes"][0]["type"] == "router"
-    assert result["created_nodes"][0]["label"] == "My Router"
-    assert result["created_nodes"][1]["label"] == "Send Slack After Router"
+    (router,) = result["created_nodes"]
+    assert (router["type"], router["label"]) == ("router", "My Router")
+    assert result["shifted_nodes"] == [
+        {
+            "id": email_id,
+            "label": "Send Email",
+            "type": "smtp_email",
+            "previous_node_ref": str(router["id"]),
+        }
+    ]
 
-    # Verify final workflow order
     final = list_nodes(ctx, workflow_id=workflow_id, thought="verify")
-    assert len(final["nodes"]) == 3
-    assert final["nodes"][0]["type"] == "periodic"
-    assert final["nodes"][1]["type"] == "router"
-    assert final["nodes"][2]["type"] == "smtp_email"
+    assert [node["id"] for node in final["nodes"]] == [
+        trigger_id,
+        router["id"],
+        email_id,
+    ]
+    email = AutomationNode.objects.get(id=email_id).service.specific
+    assert email.subject["formula"] == "'Hello'"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_add_node_before_existing_by_id(data_fixture):
+    """
+    Insert a router before the existing email node by its ID, with the email on
+    the router's branch.
+    """
+
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation, workflow_id = _create_test_workflow(data_fixture, user, workspace)
+    ctx = make_test_ctx(user, workspace)
+    trigger_id, email_id = [
+        node["id"]
+        for node in list_nodes(ctx, workflow_id=workflow_id, thought="x")["nodes"]
+    ]
+
+    result = add_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[
+            ActionNodeCreate(
+                ref="router1",
+                label="Only VIPs",
+                type="router",
+                before_node_id=email_id,
+                edges=[{"label": "VIP", "condition": "true"}],
+                shifted_node_edge_label="VIP",
+            )
+        ],
+        thought="put the email behind a condition",
+    )
+
+    (router,) = result["created_nodes"]
+    (shifted,) = result["shifted_nodes"]
+    assert (shifted["id"], shifted["router_edge_label"]) == (email_id, "VIP")
+    final = list_nodes(ctx, workflow_id=workflow_id, thought="verify")["nodes"]
+    assert [node["id"] for node in final] == [trigger_id, router["id"], email_id]
+
+
+def test_add_nodes_prompt_inserts_before_a_node_by_id():
+    doc = add_nodes.__doc__
+    assert "To add a node before an existing node X, set before_node_id" in doc
+    assert "use X's previous_node_ref" not in doc
 
 
 @pytest.mark.django_db(transaction=True)
@@ -281,7 +312,9 @@ def test_add_nodes_returns_formula_errors_without_losing_nodes(
     assert result["formula_errors"] == [
         {
             "node_id": created_node["id"],
-            "label": "Formula Email",
+            "node_label": "Formula Email",
+            "field": "subject",
+            "formula": "$formula: the trigger name",
             "error": "Formula generation unavailable",
         }
     ]
@@ -381,7 +414,9 @@ def test_update_nodes_returns_formula_errors_without_losing_updates(
     assert result["formula_errors"] == [
         {
             "node_id": action_node["id"],
-            "label": "Updated Email",
+            "node_label": "Updated Email",
+            "field": "subject",
+            "formula": "$formula: the trigger name",
             "error": "Formula generation unavailable",
         }
     ]
@@ -451,7 +486,7 @@ def test_literal_values_with_apostrophes_stay_valid_formulas(data_fixture):
 
     from baserow.contrib.automation.workflows.service import AutomationWorkflowService
     from baserow.core.formula import BaserowFormulaObject
-    from baserow_enterprise.assistant.tools.shared.formula_utils import is_valid_formula
+    from baserow.core.formula.literals import is_valid_formula
 
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
@@ -496,13 +531,13 @@ def test_literal_values_with_apostrophes_stay_valid_formulas(data_fixture):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_router_edge_conditions_stay_valid_formulas(data_fixture):
+def test_router_edge_conditions_stay_valid_formulas(
+    data_fixture, monkeypatch, real_formula_pass
+):
     """
-    Generated router edge conditions are written into the edge's JSON
-    ``condition`` instead of a service field, so they must go through
-    ``ensure_valid_formula`` like every other assistant-written formula. An
-    unparsable condition falls back to a string literal so the workflow stays
-    duplicable, exportable and importable.
+    Generated router conditions are written in advanced mode. One that doesn't
+    parse is not stored: the branch keeps an empty condition and the error is
+    returned, so the workflow stays duplicable.
     """
 
     from baserow.contrib.automation.workflows.service import AutomationWorkflowService
@@ -510,48 +545,56 @@ def test_router_edge_conditions_stay_valid_formulas(data_fixture):
     from baserow_enterprise.assistant.tools.automation.types.node import (
         RouterEdgeCreate,
     )
-    from baserow_enterprise.assistant.tools.shared.formula_utils import is_valid_formula
 
     user = data_fixture.create_user()
-    router_node = data_fixture.create_core_router_action_node_with_edges(
-        user=user
-    ).router
+    workspace = data_fixture.create_workspace(user=user)
+    automation, workflow_id = _create_test_workflow(data_fixture, user, workspace)
+    ctx = make_test_ctx(user, workspace)
+    trigger = list_nodes(ctx, workflow_id=workflow_id, thought="inspect")["nodes"][0]
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda model_profile: (
+            lambda formulas, context: {
+                "Do this": f"get('previous_node.{trigger['id']}.triggered_at')",
+                "Do that": "Managers' pick",  # unparsable: unterminated string literal
+            }
+        ),
+    )
 
-    node_create = ActionNodeCreate(
-        ref="router1",
-        label="Router",
-        previous_node_ref="trigger1",
-        type="router",
-        edges=[
-            RouterEdgeCreate(label="Do this", condition="High priority"),
-            RouterEdgeCreate(label="Do that", condition="Low priority"),
+    result = add_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[
+            ActionNodeCreate(
+                ref="router1",
+                label="Router",
+                previous_node_ref=str(trigger["id"]),
+                type="router",
+                edges=[
+                    RouterEdgeCreate(label="Do this", condition="High priority"),
+                    RouterEdgeCreate(label="Do that", condition="Low priority"),
+                ],
+                shifted_node_edge_label="default",
+            )
         ],
-    )
-    node_create.update_service_with_formulas(
-        router_node.service,
-        {
-            "Do this": "get('previous_node.1.field')",
-            "Do that": "Managers' pick",  # unparsable: unterminated string literal
-        },
+        thought="add router",
     )
 
-    edges = router_node.service.specific.edges
+    router = AutomationNode.objects.get(id=result["created_nodes"][0]["id"])
+    edges = router.service.specific.edges
     valid_edge = edges.get(label="Do this")
-    assert valid_edge.condition["formula"] == "get('previous_node.1.field')"
-    assert valid_edge.condition["mode"] == BASEROW_FORMULA_MODE_ADVANCED
-
-    fallback_edge = edges.get(label="Do that")
-    assert fallback_edge.condition["formula"] == "'Managers\\' pick'"
-    assert is_valid_formula(fallback_edge.condition["formula"])
-    assert fallback_edge.condition["mode"] == BASEROW_FORMULA_MODE_ADVANCED
-
-    # The workflow must remain duplicable, which is where an unparsable
-    # condition would surface in the formula importer.
-    duplicated = AutomationWorkflowService().duplicate_workflow(
-        user, router_node.workflow
+    assert valid_edge.condition["formula"] == (
+        f"get('previous_node.{trigger['id']}.triggered_at')"
     )
+    assert valid_edge.condition["mode"] == BASEROW_FORMULA_MODE_ADVANCED
+    assert edges.get(label="Do that").condition["formula"] == ""
+    (error,) = result["formula_errors"]
+    assert (error["edge_label"], error["formula"]) == ("Do that", "Managers' pick")
 
-    assert duplicated.id != router_node.workflow.id
+    duplicated = AutomationWorkflowService().duplicate_workflow(user, router.workflow)
+
+    assert duplicated.id != router.workflow.id
 
 
 def test_node_create_types_fold_registered_names():
@@ -767,41 +810,49 @@ def test_update_nodes_reports_an_omitted_required_row_id(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_single_node_formula_pass_accepts_a_create_payload(data_fixture, monkeypatch):
+def test_add_nodes_generates_formulas_after_the_nodes_are_written(
+    data_fixture, monkeypatch, real_formula_pass
+):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
     automation, workflow_id = _create_test_workflow(data_fixture, user, workspace)
-
     ctx = make_test_ctx(user, workspace)
     nodes = list_nodes(ctx, workflow_id=workflow_id, thought="inspect")["nodes"]
-    orm_node = AutomationNode.objects.get(id=int(nodes[1]["id"])).specific
 
     monkeypatch.setattr(
         automation_agents,
         "get_generate_formulas_tool",
         lambda model_profile: (
-            lambda formulas, context: {k: "concat('gen')" for k in formulas}
+            lambda formulas, context: {k: "concat('a', 'gen')" for k in formulas}
         ),
     )
 
-    node_create = ActionNodeCreate(
-        ref="email2",
-        label="Send Email",
-        previous_node_ref=str(nodes[0]["id"]),
-        type="smtp_email",
-        to_emails="$formula: the recipients from the trigger",
-        subject="Hello",
-        body="World",
+    result = add_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[
+            ActionNodeCreate(
+                ref="email2",
+                label="Send Email",
+                previous_node_ref=str(nodes[-1]["id"]),
+                type="smtp_email",
+                to_emails="$formula: the recipients from the trigger",
+                subject="Hello",
+                body="World",
+            )
+        ],
+        thought="add email",
     )
-    update_single_node_formulas(node_create, orm_node, ctx.deps.tool_helpers)
 
-    service = AutomationNode.objects.get(id=orm_node.id).specific.service.specific
-    assert "gen" in str(service.to_emails)
+    assert "formula_errors" not in result
+    node_id = result["created_nodes"][0]["id"]
+    service = AutomationNode.objects.get(id=node_id).specific.service.specific
+    assert service.to_emails["formula"] == "concat('a', 'gen')"
 
 
 @pytest.mark.django_db(transaction=True)
 def test_inline_formula_marker_is_generated_not_stored_literally(
-    data_fixture, monkeypatch
+    data_fixture, monkeypatch, real_formula_pass
 ):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
@@ -809,7 +860,6 @@ def test_inline_formula_marker_is_generated_not_stored_literally(
 
     ctx = make_test_ctx(user, workspace)
     nodes = list_nodes(ctx, workflow_id=workflow_id, thought="inspect")["nodes"]
-    orm_node = AutomationNode.objects.get(id=int(nodes[1]["id"])).specific
 
     requested = {}
 
@@ -823,20 +873,25 @@ def test_inline_formula_marker_is_generated_not_stored_literally(
         lambda model_profile: generate,
     )
 
-    node_create = ActionNodeCreate(
-        ref="email2",
-        label="Send Email",
-        previous_node_ref=str(nodes[0]["id"]),
-        type="smtp_email",
-        to_emails="sales@example.com",
-        subject="New deal: $formula: the deal name from the trigger",
-        body="Hello",
+    result = update_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[
+            NodeUpdate(
+                node_id=nodes[1]["id"],
+                subject="New deal: $formula: the deal name from the trigger",
+            )
+        ],
+        thought="update subject",
     )
-    update_single_node_formulas(node_create, orm_node, ctx.deps.tool_helpers)
 
+    # Only the repair wrote the subject, and the node is still reported.
+    assert result["updated_nodes"] == [
+        {"node_id": nodes[1]["id"], "label": "Send Email"}
+    ]
     assert set(requested) == {"subject"}
     assert "New deal: $formula: the deal name from the trigger" in requested["subject"]
-    service = AutomationNode.objects.get(id=orm_node.id).specific.service.specific
+    service = AutomationNode.objects.get(id=nodes[1]["id"]).specific.service.specific
     assert "$formula" not in str(service.subject)
     assert "gen" in str(service.subject)
 
@@ -1046,3 +1101,887 @@ def test_partial_delete_is_reported_when_a_later_node_is_forbidden(
     assert result["errors"] == [
         f"Permission denied for node {forbidden_node.id}; it was not deleted."
     ]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_formulas_are_never_generated_inside_a_transaction(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    from django.db import connection
+
+    calls = []
+
+    def generate(formulas, context):
+        calls.append(connection.in_atomic_block)
+        return {key: "'generated'" for key in formulas}
+
+    monkeypatch.setattr(
+        automation_agents, "get_generate_formulas_tool", lambda profile: generate
+    )
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation = data_fixture.create_automation_application(workspace=workspace)
+    ctx = make_test_ctx(user, workspace)
+
+    def email(ref, previous):
+        return ActionNodeCreate(
+            ref=ref,
+            label=ref,
+            previous_node_ref=previous,
+            type="smtp_email",
+            to_emails="team@example.com",
+            subject="$formula: the trigger name",
+            body="Hello",
+        )
+
+    created = create_workflows(
+        ctx,
+        automation_id=automation.id,
+        workflows=[
+            WorkflowCreate(
+                name="Flow",
+                trigger=TriggerNodeCreate(
+                    ref="trigger",
+                    type="periodic",
+                    periodic_interval={"interval": "DAY"},
+                ),
+                nodes=[email("first", "trigger")],
+            )
+        ],
+        thought="create",
+    )
+    workflow_id = created["created_workflows"][0]["id"]
+    first = list_nodes(ctx, workflow_id=workflow_id, thought="inspect")["nodes"][1]
+    added = add_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[email("second", str(first["id"]))],
+        thought="add",
+    )
+    updated = update_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[NodeUpdate(node_id=first["id"], body="$formula: the trigger name")],
+        thought="update",
+    )
+
+    assert calls == [False, False, False]
+    for result in (created, added, updated):
+        assert "formula_errors" not in result
+    service = AutomationNode.objects.get(id=first["id"]).specific.service.specific
+    assert service.subject["formula"] == "'generated'"
+    assert service.body["formula"] == "'generated'"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_failed_repair_keeps_the_created_nodes(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation, workflow_id = _create_test_workflow(data_fixture, user, workspace)
+    ctx = make_test_ctx(user, workspace)
+    previous = list_nodes(ctx, workflow_id=workflow_id, thought="inspect")["nodes"][-1]
+
+    def delete_then_generate(formulas, context):
+        # The node disappears between the write and the repair.
+        AutomationNode.objects.filter(label="Formula Email").update(trashed=True)
+        return {key: "'x'" for key in formulas}
+
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda _model_profile: delete_then_generate,
+    )
+
+    result = add_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[
+            ActionNodeCreate(
+                ref="email2",
+                label="Formula Email",
+                previous_node_ref=str(previous["id"]),
+                type="smtp_email",
+                to_emails="test@example.com",
+                subject="$formula: the trigger name",
+                body="Hello",
+            )
+        ],
+        thought="add",
+    )
+
+    assert result["created_nodes"][0]["label"] == "Formula Email"
+    (error,) = result["formula_errors"]
+    assert error["field"] == "subject"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_formulas_only_see_the_nodes_before_them(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation = data_fixture.create_automation_application(workspace=workspace)
+    ctx = make_test_ctx(user, workspace)
+    seen = []
+
+    def generate(formulas, context):
+        seen.append(set(context.context))
+        return {key: "'x'" for key in formulas}
+
+    monkeypatch.setattr(
+        automation_agents, "get_generate_formulas_tool", lambda profile: generate
+    )
+
+    def email(ref, previous):
+        return ActionNodeCreate(
+            ref=ref,
+            label=ref,
+            previous_node_ref=previous,
+            type="smtp_email",
+            to_emails="a@example.com",
+            subject="$formula: the trigger" if ref == "first" else "Hi",
+            body="Hello",
+        )
+
+    result = create_workflows(
+        ctx,
+        automation_id=automation.id,
+        workflows=[
+            WorkflowCreate(
+                name="Flow",
+                trigger=TriggerNodeCreate(
+                    ref="trigger",
+                    type="periodic",
+                    periodic_interval={"interval": "DAY"},
+                ),
+                nodes=[email("first", "trigger"), email("second", "first")],
+            )
+        ],
+        thought="create",
+    )
+
+    workflow = AutomationWorkflowHandler().get_workflow(
+        result["created_workflows"][0]["id"]
+    )
+    trigger = workflow.get_trigger()
+    assert seen == [{str(trigger.id)}]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_repair_the_update_refuses_stays_in_formula_errors(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    from uuid import uuid4
+
+    from baserow.contrib.automation.nodes.registries import (
+        automation_node_type_registry,
+    )
+    from baserow.contrib.automation.nodes.service import AutomationNodeService
+
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation, workflow_id = _create_test_workflow(data_fixture, user, workspace)
+    ctx = make_test_ctx(user, workspace)
+    workflow = AutomationWorkflowHandler().get_workflow(workflow_id)
+    router = AutomationNodeService().create_node(
+        user,
+        automation_node_type_registry.get("router"),
+        workflow,
+        reference_node_id=workflow.get_trigger().id,
+        service={"edges": [{"uid": str(uuid4()), "label": "Yes"}]},
+    )
+
+    def rename_then_generate(formulas, context):
+        # Someone renames the branch between the update and the repair.
+        router.service.specific.edges.update(label="No")
+        return {key: "true" for key in formulas}
+
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda profile: rename_then_generate,
+    )
+
+    result = update_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[
+            NodeUpdate(
+                node_id=router.id,
+                edges=[{"label": "Yes", "condition": "$formula: always"}],
+            )
+        ],
+        thought="update",
+    )
+
+    (error,) = result["formula_errors"]
+    assert error["edge_label"] == "Yes"
+    assert "'Yes' is not a branch" in error["error"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_repaired_formula_can_name_a_node_by_its_ref(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation = data_fixture.create_automation_application(workspace=workspace)
+    ctx = make_test_ctx(user, workspace)
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda profile: (
+            lambda formulas, context: {
+                key: "get('previous_node.trigger.triggered_at')" for key in formulas
+            }
+        ),
+    )
+
+    result = create_workflows(
+        ctx,
+        automation_id=automation.id,
+        workflows=[
+            WorkflowCreate(
+                name="Flow",
+                trigger=TriggerNodeCreate(
+                    ref="trigger",
+                    type="periodic",
+                    periodic_interval={"interval": "DAY"},
+                ),
+                nodes=[
+                    ActionNodeCreate(
+                        ref="mail",
+                        label="Mail",
+                        previous_node_ref="trigger",
+                        type="smtp_email",
+                        to_emails="a@example.com",
+                        subject="$formula: the trigger id",
+                        body="Hello",
+                    )
+                ],
+            )
+        ],
+        thought="create",
+    )
+
+    assert "formula_errors" not in result
+    workflow = AutomationWorkflowHandler().get_workflow(
+        result["created_workflows"][0]["id"]
+    )
+    mail = workflow.automation_workflow_nodes.get(label="Mail").specific
+    trigger_id = workflow.get_trigger().id
+    assert mail.service.specific.subject["formula"] == (
+        f"get('previous_node.{trigger_id}.triggered_at')"
+    )
+
+
+@pytest.mark.django_db
+def test_formula_repair_stops_when_cancelled(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation = data_fixture.create_automation_application(workspace=workspace)
+    ctx = make_test_ctx(user, workspace)
+    calls = []
+
+    def cancel_then_generate(formulas, context):
+        # The user cancels while the model is generating this node's formulas.
+        calls.append(formulas)
+        ctx.deps.tool_helpers.cancel()
+        return {key: "'fixed'" for key in formulas}
+
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda profile: cancel_then_generate,
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        create_workflows(
+            ctx,
+            automation_id=automation.id,
+            workflows=[
+                WorkflowCreate(
+                    name="Flow",
+                    trigger=TriggerNodeCreate(
+                        ref="trigger",
+                        type="periodic",
+                        periodic_interval={"interval": "DAY"},
+                    ),
+                    nodes=[
+                        ActionNodeCreate(
+                            ref=ref,
+                            label=ref,
+                            previous_node_ref=previous,
+                            type="smtp_email",
+                            to_emails="a@example.com",
+                            subject="$formula: the trigger id",
+                            body="Hello",
+                        )
+                        for ref, previous in [("one", "trigger"), ("two", "one")]
+                    ],
+                )
+            ],
+            thought="create",
+        )
+
+    assert len(calls) == 1
+    nodes = AutomationNode.objects.filter(workflow__automation=automation)
+    for label in ("one", "two"):
+        node = nodes.get(label=label).specific
+        assert node.service.specific.subject["formula"] == ""
+
+
+@pytest.mark.django_db
+def test_formula_repair_stops_when_the_generator_fails_after_a_cancel(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation, workflow_id = _create_test_workflow(data_fixture, user, workspace)
+    ctx = make_test_ctx(user, workspace)
+    previous = list_nodes(ctx, workflow_id=workflow_id, thought="inspect")["nodes"][-1]
+
+    def cancel_then_fail(formulas, context):
+        ctx.deps.tool_helpers.cancel()
+        raise ValueError("Failed to generate any valid formulas")
+
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda profile: cancel_then_fail,
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        add_nodes(
+            ctx,
+            workflow_id=workflow_id,
+            nodes=[
+                ActionNodeCreate(
+                    ref="mail",
+                    label="Mail",
+                    previous_node_ref=str(previous["id"]),
+                    type="smtp_email",
+                    to_emails="a@example.com",
+                    subject="$formula: the trigger name",
+                    body="Hello",
+                )
+            ],
+            thought="add",
+        )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_missing_field_only_keeps_its_own_value_in_formula_errors(
+    data_fixture, row_action_node, monkeypatch, real_formula_pass
+):
+    user, node, kept = row_action_node
+    deleted = data_fixture.create_text_field(table=kept.table, name="Gone")
+
+    def delete_then_generate(formulas, context):
+        # Someone deletes a field between the update and the repair.
+        deleted.delete()
+        return {key: "'fixed'" for key in formulas}
+
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda profile: delete_then_generate,
+    )
+
+    result = update_nodes(
+        make_test_ctx(user, node.workflow.automation.workspace),
+        workflow_id=node.workflow.id,
+        nodes=[
+            NodeUpdate(
+                node_id=node.id,
+                values=[
+                    AutomationFieldValue(field_id=kept.id, value="$formula: a name"),
+                    AutomationFieldValue(field_id=deleted.id, value="$formula: a name"),
+                ],
+            )
+        ],
+        thought="update",
+    )
+
+    (error,) = result["formula_errors"]
+    assert error["field_id"] == deleted.id
+    mapping = AutomationNode.objects.get(id=node.id).service.specific.field_mappings
+    assert mapping.get(field=kept).value["formula"] == "'fixed'"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_refused_branch_leaves_the_other_branches_repaired(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    from uuid import uuid4
+
+    from baserow.contrib.automation.nodes.registries import (
+        automation_node_type_registry,
+    )
+    from baserow.contrib.automation.nodes.service import AutomationNodeService
+
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation, workflow_id = _create_test_workflow(data_fixture, user, workspace)
+    ctx = make_test_ctx(user, workspace)
+    workflow = AutomationWorkflowHandler().get_workflow(workflow_id)
+    router = AutomationNodeService().create_node(
+        user,
+        automation_node_type_registry.get("router"),
+        workflow,
+        reference_node_id=workflow.get_trigger().id,
+        service={
+            "edges": [
+                {"uid": str(uuid4()), "label": "A"},
+                {"uid": str(uuid4()), "label": "B"},
+            ]
+        },
+    )
+
+    def rename_then_generate(formulas, context):
+        # Someone renames branch A between the update and the repair.
+        router.service.specific.edges.filter(label="A").update(label="C")
+        return {key: "true" for key in formulas}
+
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda profile: rename_then_generate,
+    )
+
+    result = update_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[
+            NodeUpdate(
+                node_id=router.id,
+                edges=[
+                    {"label": "A", "condition": "$formula: always"},
+                    {"label": "B", "condition": "$formula: always"},
+                ],
+            )
+        ],
+        thought="update",
+    )
+
+    (error,) = result["formula_errors"]
+    assert error["edge_label"] == "A"
+    assert router.service.specific.edges.get(label="B").condition["formula"] == "true"
+
+
+def _editor_save(user, node_id, service):
+    """Save a node's service the way the editor does."""
+
+    AutomationNodeService().update_node(user, node_id, service=service)
+
+
+def _generate_after(edit, generated):
+    """A generator that lets an edit land while it runs, then answers."""
+
+    def generate(formulas, context):
+        edit()
+        return {key: value for key, value in generated.items() if key in formulas}
+
+    return generate
+
+
+def _resolved(formula):
+    return resolve_formula(formula, formula_runtime_function_registry, {})
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("edit", ["row_id", "mapping_value", "mapping_disabled"])
+def test_formula_repair_keeps_a_row_value_edited_while_it_was_generated(
+    data_fixture, monkeypatch, real_formula_pass, row_action_node, edit
+):
+    user, node, field = row_action_node
+    workflow = node.workflow
+    edits = {
+        "row_id": {"row_id": "'7'"},
+        "mapping_value": {
+            "field_mappings": [
+                {"field_id": field.id, "value": "'Edited'", "enabled": True}
+            ]
+        },
+        # The editor disables a field by leaving its mapping out.
+        "mapping_disabled": {"field_mappings": []},
+    }
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda _profile: _generate_after(
+            lambda: _editor_save(user, node.id, edits[edit]),
+            {"row_id": "'99'", field.id: "'Generated'"},
+        ),
+    )
+
+    result = update_nodes(
+        make_test_ctx(user, workflow.automation.workspace),
+        workflow_id=workflow.id,
+        nodes=[
+            NodeUpdate(
+                node_id=node.id,
+                row_id="$formula: the trigger row" if edit == "row_id" else None,
+                values=(
+                    None
+                    if edit == "row_id"
+                    else [AutomationFieldValue(field_id=field.id, value="$formula: x")]
+                ),
+            )
+        ],
+        thought="generate a formula",
+    )
+
+    service = AutomationNode.objects.get(id=node.id).service.specific
+    if edit == "row_id":
+        assert _resolved(service.row_id) == "7"
+    elif edit == "mapping_value":
+        assert _resolved(service.field_mappings.get(field=field).value) == "Edited"
+    else:
+        assert not service.field_mappings.filter(field=field).exists()
+    # Reported apart from formula_errors, so Kuma doesn't retry and overwrite it.
+    assert "formula_errors" not in result
+    [kept] = result["kept_user_edits"]
+    assert kept["node_id"] == node.id
+    assert "kept" in kept["note"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_formula_repair_keeps_an_email_subject_edited_while_it_was_generated(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    _automation, workflow_id = _create_test_workflow(data_fixture, user, workspace)
+    ctx = make_test_ctx(user, workspace)
+    email = list_nodes(ctx, workflow_id=workflow_id, thought="inspect")["nodes"][-1]
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda _profile: _generate_after(
+            lambda: _editor_save(user, email["id"], {"subject": "'Edited'"}),
+            {"subject": "'Generated'", "body": "'Generated body'"},
+        ),
+    )
+
+    result = update_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[
+            NodeUpdate(
+                node_id=email["id"],
+                subject="$formula: the date",
+                body="$formula: the time",
+            )
+        ],
+        thought="generate formulas",
+    )
+
+    service = AutomationNode.objects.get(id=email["id"]).service.specific
+    # Only the edited value is kept; the other one is still written.
+    assert _resolved(service.subject) == "Edited"
+    assert _resolved(service.body) == "Generated body"
+    assert [kept["field"] for kept in result["kept_user_edits"]] == ["subject"]
+    assert "formula_errors" not in result
+    assert result["updated_nodes"] == [{"node_id": email["id"], "label": "Send Email"}]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_formula_repair_keeps_a_condition_edited_on_a_branch_renamed_in_case(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    from uuid import uuid4
+
+    from baserow.contrib.automation.nodes.registries import (
+        automation_node_type_registry,
+    )
+
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    _automation, workflow_id = _create_test_workflow(data_fixture, user, workspace)
+    ctx = make_test_ctx(user, workspace)
+    workflow = AutomationWorkflowHandler().get_workflow(workflow_id)
+    uid = str(uuid4())
+    router = AutomationNodeService().create_node(
+        user,
+        automation_node_type_registry.get("router"),
+        workflow,
+        reference_node_id=workflow.get_trigger().id,
+        service={"edges": [{"uid": uid, "label": "Yes", "condition": "false"}]},
+    )
+
+    def rename_and_edit():
+        _editor_save(
+            user,
+            router.id,
+            {"edges": [{"uid": uid, "label": "yes", "condition": "'edited'"}]},
+        )
+
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda _profile: _generate_after(rename_and_edit, {"Yes": "true"}),
+    )
+
+    result = update_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[
+            NodeUpdate(
+                node_id=router.id,
+                edges=[{"label": "Yes", "condition": "$formula: always"}],
+            )
+        ],
+        thought="update",
+    )
+
+    edge = router.service.specific.edges.get()
+    assert edge.condition["formula"] == "'edited'"
+    assert [kept["edge_label"] for kept in result["kept_user_edits"]] == ["Yes"]
+
+
+@pytest.mark.django_db
+def test_a_kept_value_stays_kept_when_the_write_fails(
+    data_fixture, monkeypatch, real_formula_pass, row_action_node
+):
+    user, node, field = row_action_node
+    workflow = node.workflow
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda _profile: _generate_after(
+            lambda: _editor_save(user, node.id, {"row_id": "'7'"}),
+            {"row_id": "'99'", field.id: "'Generated'"},
+        ),
+    )
+
+    update_node = automation_agents.shared_nodes.update_node
+
+    def fail_repair_write(*args, as_formulas=False, **kwargs):
+        # Only the repair writes as formulas; the tool's own update goes through.
+        if as_formulas:
+            raise RuntimeError("write failed")
+        return update_node(*args, as_formulas=as_formulas, **kwargs)
+
+    monkeypatch.setattr(
+        automation_agents.shared_nodes, "update_node", fail_repair_write
+    )
+
+    result = update_nodes(
+        make_test_ctx(user, workflow.automation.workspace),
+        workflow_id=workflow.id,
+        nodes=[
+            NodeUpdate(
+                node_id=node.id,
+                row_id="$formula: the trigger row",
+                values=[AutomationFieldValue(field_id=field.id, value="$formula: x")],
+            )
+        ],
+        thought="generate formulas",
+    )
+
+    # The mapping wasn't edited, so its failed write is an error to retry; the
+    # edited row ID is still reported as kept, so a retry doesn't overwrite it.
+    assert [error.get("field_id") for error in result["formula_errors"]] == [field.id]
+    assert result["formula_errors"][0]["error"] == "write failed"
+    assert [kept["field"] for kept in result["kept_user_edits"]] == ["row_id"]
+
+
+@pytest.mark.django_db
+def test_a_failed_read_before_generation_leaves_the_formula_error(
+    data_fixture, monkeypatch, real_formula_pass, row_action_node
+):
+    user, node, field = row_action_node
+    workflow = node.workflow
+    calls = []
+
+    def fail(*args):
+        raise RuntimeError("read failed")
+
+    monkeypatch.setattr(automation_agents, "_stored_values", fail)
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda _profile: lambda formulas, context: calls.append(formulas) or {},
+    )
+
+    result = update_nodes(
+        make_test_ctx(user, workflow.automation.workspace),
+        workflow_id=workflow.id,
+        nodes=[NodeUpdate(node_id=node.id, row_id="$formula: the trigger row")],
+        thought="generate a formula",
+    )
+
+    assert calls == []
+    [error] = result["formula_errors"]
+    assert error["error"] == "read failed"
+
+
+@pytest.mark.django_db
+def test_formula_examples_leave_out_tables_the_user_cannot_see(
+    enterprise_data_fixture, enable_enterprise, synced_roles
+):
+    fixture = enterprise_data_fixture
+    admin = fixture.create_user()
+    workspace = fixture.create_workspace(user=admin)
+    table = fixture.create_database_table(
+        database=fixture.create_database_application(workspace=workspace)
+    )
+    fixture.create_text_field(table=table, name="Salary")
+    workflow = fixture.create_automation_workflow(
+        automation=fixture.create_automation_application(workspace=workspace),
+        trigger_type="local_baserow_rows_created",
+        trigger_service_kwargs={"table": table},
+    )
+    action = fixture.create_core_router_action_node(workflow=workflow)
+    restricted = fixture.create_user()
+    fixture.create_user_workspace(
+        user=restricted, workspace=workspace, permissions="NO_ACCESS"
+    )
+    RoleAssignmentHandler().assign_role(
+        restricted,
+        workspace,
+        role=Role.objects.get(uid="BUILDER"),
+        scope=workflow.automation.application_ptr,
+    )
+
+    seen = automation_agents.WorkflowExamples(admin).context_for(action)
+    assert "Salary" in str(seen.get_context_metadata())
+
+    hidden = automation_agents.WorkflowExamples(restricted).context_for(action)
+    assert "Salary" not in str(hidden.context) + str(hidden.get_context_metadata())
+
+
+@pytest.mark.django_db
+def test_formula_requests_leave_out_fields_the_user_cannot_see(
+    enterprise_data_fixture, enable_enterprise, synced_roles, row_action_node
+):
+    admin, node, field = row_action_node
+    workspace = node.workflow.automation.workspace
+    field.name = "Salary"
+    field.save()
+    restricted = enterprise_data_fixture.create_user()
+    enterprise_data_fixture.create_user_workspace(
+        user=restricted, workspace=workspace, permissions="NO_ACCESS"
+    )
+    RoleAssignmentHandler().assign_role(
+        restricted,
+        workspace,
+        role=Role.objects.get(uid="BUILDER"),
+        scope=node.workflow.automation.application_ptr,
+    )
+    errors = [{"field_id": field.id, "field": "values", "formula": "", "error": ""}]
+
+    def requests_for(user):
+        access = automation_agents.AutomationNodeAccess(user).add_nodes([node])
+        return automation_agents.formula_requests(node, errors, access)
+
+    assert requests_for(admin)[field.id]["name"] == "Salary"
+    assert "Salary" not in str(requests_for(restricted))
+
+
+@pytest.mark.django_db(transaction=True)
+def test_add_nodes_tells_the_generator_which_node_wrote_the_previous_row(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation = data_fixture.create_automation_application(
+        user=user, workspace=workspace
+    )
+    database = data_fixture.create_database_application(workspace=workspace)
+    contacts = data_fixture.create_database_table(database=database)
+    log = data_fixture.create_database_table(database=database)
+    source = data_fixture.create_text_field(table=log, name="Source")
+    ctx = make_test_ctx(user, workspace)
+
+    created = create_workflows(
+        ctx,
+        automation_id=automation.id,
+        workflows=[
+            WorkflowCreate(
+                name="Log contacts",
+                trigger=TriggerNodeCreate(
+                    ref="trigger",
+                    label="Contact created",
+                    type="rows_created",
+                    rows_triggers_settings={"table_id": contacts.id},
+                ),
+                nodes=[
+                    ActionNodeCreate(
+                        ref="log",
+                        label="Add log entry",
+                        previous_node_ref="trigger",
+                        type="create_row",
+                        table_id=log.id,
+                        values=[AutomationFieldValue(field_id=source.id, value="new")],
+                    )
+                ],
+            )
+        ],
+        thought="create workflow",
+    )
+    workflow_id = created["created_workflows"][0]["id"]
+    trigger, create = list_nodes(ctx, workflow_id=workflow_id, thought="inspect")[
+        "nodes"
+    ]
+    generator_calls = []
+
+    def generate(formulas, context):
+        generator_calls.append((formulas, context.get_context_metadata()))
+        return {"row_id": f"get('previous_node.{create['id']}.id')"}
+
+    monkeypatch.setattr(
+        automation_agents, "get_generate_formulas_tool", lambda _profile: generate
+    )
+
+    result = add_nodes(
+        ctx,
+        workflow_id=workflow_id,
+        nodes=[
+            ActionNodeCreate(
+                ref="update",
+                label="Set source",
+                previous_node_ref=str(create["id"]),
+                type="update_row",
+                table_id=log.id,
+                row_id="$formula: ID of the row created by the previous step",
+                values=[AutomationFieldValue(field_id=source.id, value="automation")],
+            )
+        ],
+        thought="update the created row",
+    )
+
+    assert "formula_errors" not in result
+    [(formulas, metadata)] = generator_calls
+    # "The previous step" names the create_row node, and each node says how its
+    # data is read: the trigger's rows by index, the created row without one.
+    assert f"follows node {create['id']} ('Add log entry')" in formulas["row_id"]
+    created, fired = metadata[str(create["id"])], metadata[str(trigger["id"])]
+    assert created["node_type"] == "local_baserow_create_row"
+    assert created["formula_path"] == f"previous_node.{create['id']}"
+    assert fired["node_type"] == "local_baserow_rows_created"
+    assert fired["formula_path"] == f"previous_node.{trigger['id']}.0"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("label", ["Add log entry", ""])
+def test_formula_requests_name_the_node_this_one_follows(data_fixture, label):
+    node = data_fixture.create_local_baserow_update_row_action_node()
+    previous = data_fixture.create_local_baserow_create_row_action_node(
+        workflow=node.workflow, label=label
+    )
+    error = {"field": "row_id", "formula": "$formula: the created row"}
+
+    [request] = automation_agents.formula_requests(
+        node, [error], ALLOW_ALL, previous
+    ).values()
+    [without] = automation_agents.formula_requests(node, [error], ALLOW_ALL).values()
+
+    named = f"node {previous.id} ('{label}')" if label else f"node {previous.id}:"
+    assert f"This node follows {named}" in request
+    assert "follows" not in without

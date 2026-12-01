@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, AnonymousUser
 from django.db.models import Q, QuerySet
 
 from baserow.contrib.builder.elements.operations import (
@@ -7,6 +7,7 @@ from baserow.contrib.builder.elements.operations import (
     ReadElementOperationType,
 )
 from baserow.contrib.builder.pages.models import Page
+from baserow.contrib.builder.workflow_actions.models import EventTypes
 from baserow.contrib.builder.workflow_actions.operations import (
     DispatchBuilderWorkflowActionOperationType,
     ListBuilderWorkflowActionsPageOperationType,
@@ -14,6 +15,7 @@ from baserow.contrib.builder.workflow_actions.operations import (
 from baserow.core.cache import global_cache
 from baserow.core.registries import PermissionManagerType
 from baserow.core.subjects import AnonymousUserSubjectType
+from baserow.core.user.identity import is_human
 from baserow.core.user_sources.subjects import UserSourceUserSubjectType
 
 from .models import Element
@@ -59,7 +61,7 @@ class ElementVisibilityPermissionManager(PermissionManagerType):
         # or role_type. In which case, return True by default so that the
         # elements can be viewed in the editor.
         if isinstance(user, User):
-            return True
+            return is_human(user)
 
         if element.role_type == Element.ROLE_TYPES.ALLOW_ALL:
             return True
@@ -79,7 +81,7 @@ class ElementVisibilityPermissionManager(PermissionManagerType):
         """
 
         if isinstance(actor, User):
-            return True
+            return is_human(actor)
 
         if page.visibility != Page.VISIBILITY_TYPES.LOGGED_IN:
             return True
@@ -120,6 +122,32 @@ class ElementVisibilityPermissionManager(PermissionManagerType):
 
         return True
 
+    def actor_can_dispatch_workflow_action(self, actor, workflow_action):
+        """
+        Return True if the actor is allowed to dispatch the workflow action. An
+        action bound to an element follows the element visibility, an action
+        bound to the page itself follows the page visibility.
+
+        An after-login action is dispatched by the user who has just logged in,
+        but its login form was submitted before that login, typically by a
+        logged-out visitor who can no longer see a `not-logged` form. Such an
+        action is therefore also allowed when a logged-out visitor can see the
+        element.
+        """
+
+        if workflow_action.element_id is None:
+            return self.actor_can_view_page(actor, workflow_action.page)
+
+        element = workflow_action.element
+        if self.actor_can_view_element(actor, element):
+            return True
+
+        return (
+            workflow_action.event == EventTypes.AFTER_LOGIN
+            and getattr(actor, "is_authenticated", False)
+            and self.actor_can_view_element(AnonymousUser(), element)
+        )
+
     def check_multiple_permissions(
         self,
         checks,
@@ -135,7 +163,9 @@ class ElementVisibilityPermissionManager(PermissionManagerType):
 
         for check in checks:
             if check.operation_name == DispatchBuilderWorkflowActionOperationType.type:
-                if not self.actor_can_view_element(check.actor, check.context.element):
+                if not self.actor_can_dispatch_workflow_action(
+                    check.actor, check.context
+                ):
                     result[check] = False
             elif check.operation_name == ReadElementOperationType.type:
                 result[check] = self.actor_can_view_element(check.actor, check.context)

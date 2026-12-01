@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 from baserow.contrib.automation.history.constants import HistoryStatusChoices
 from baserow.core.subjects import UserSubjectType
@@ -52,10 +53,7 @@ class AutomationWorkflowHistory(AutomationHistory):
         help_text="Event payload received by the workflow.",
     )
 
-    # Who started the run, as a subject rather than a user foreign key so an
-    # agent can be recorded too. The id is only meaningful together with the
-    # type, since user and agent ids can overlap. The name is kept so the entry
-    # still reads after the subject is deleted.
+    # IDs overlap across subject types; the name survives the subject's deletion.
     triggered_by_id = models.PositiveIntegerField(
         null=True,
         help_text="The id of the subject who started this run. Null when an "
@@ -66,6 +64,7 @@ class AutomationWorkflowHistory(AutomationHistory):
         db_default=UserSubjectType.type,
         help_text="The subject type of who started this run.",
     )
+    triggered_by_user_type = models.CharField(max_length=8, null=True)
     triggered_by_name = models.CharField(
         max_length=160,
         blank=True,
@@ -135,10 +134,51 @@ class AutomationNodeHistory(AutomationHistory):
         on_delete=models.CASCADE,
         related_name="node_histories",
     )
+    attempt = models.PositiveSmallIntegerField(
+        default=1,
+        db_default=1,
+        help_text="Which attempt of the node this entry records, starting at 1.",
+    )
+    iteration_path = models.CharField(
+        default="",
+        db_default="",
+        blank=True,
+        help_text="The iteration path the node was dispatched in, set when the entry "
+        "is created so a node without a result yet (waiting, cancelled while "
+        "waiting) can still be placed under its iteration.",
+    )
+    resume_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_default=None,
+        help_text="When a waiting node is due to resume.",
+    )
+    resume_state = models.JSONField(
+        null=True,
+        blank=True,
+        db_default=None,
+        help_text="What the runner needs to resume a waiting node: the state its "
+        "service stored and the iterator positions of the dispatch. Cleared once "
+        "the node resumed.",
+    )
+    read_table_ids = models.JSONField(
+        null=True,
+        blank=True,
+        default=None,
+        help_text="The IDs of the database tables the node and the nodes it read "
+        "used when it was dispatched, so who may see its message and result is "
+        "decided from them later. Null for entries written before it was kept.",
+    )
 
     class Meta(AutomationHistory.Meta):
         indexes = [
             models.Index(fields=["workflow_history", "node"]),
+            # The recovery sweep looks for waiting nodes whose resume is overdue.
+            models.Index(
+                fields=["resume_at"],
+                condition=Q(status=HistoryStatusChoices.WAITING),
+                name="wa_node_hist_waiting_idx",
+            ),
         ]
 
 

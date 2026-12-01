@@ -17,6 +17,7 @@ from baserow.api.decorators import (
     validate_body,
     validate_body_custom_fields,
 )
+from baserow.api.errors import ERROR_UNTRUSTED_CONTENT_CANNOT_BE_PUBLISHED
 from baserow.api.jobs.errors import ERROR_MAX_JOB_COUNT_EXCEEDED
 from baserow.api.jobs.serializers import JobSerializer
 from baserow.api.schemas import CLIENT_SESSION_ID_SCHEMA_PARAMETER, get_error_schema
@@ -30,6 +31,7 @@ from baserow.contrib.builder.api.domains.errors import (
     ERROR_DOMAIN_NAME_NOT_UNIQUE,
     ERROR_DOMAIN_NOT_IN_BUILDER,
     ERROR_SUB_DOMAIN_HAS_INVALID_DOMAIN_NAME,
+    ERROR_SUB_DOMAIN_NAME_CONTAINS_DOT,
 )
 from baserow.contrib.builder.api.domains.serializers import (
     CreateDomainSerializer,
@@ -42,6 +44,7 @@ from baserow.contrib.builder.domains.exceptions import (
     DomainNameNotUniqueError,
     DomainNotInBuilder,
     SubDomainHasInvalidDomainName,
+    SubDomainNameContainsDot,
 )
 from baserow.contrib.builder.domains.handler import DomainHandler
 from baserow.contrib.builder.domains.models import Domain
@@ -49,7 +52,10 @@ from baserow.contrib.builder.domains.registries import domain_type_registry
 from baserow.contrib.builder.domains.service import DomainService
 from baserow.contrib.builder.exceptions import BuilderDoesNotExist
 from baserow.contrib.builder.handler import BuilderHandler
-from baserow.core.exceptions import ApplicationDoesNotExist
+from baserow.core.exceptions import (
+    ApplicationDoesNotExist,
+    UntrustedContentCannotBePublished,
+)
 from baserow.core.jobs.exceptions import MaxJobCountExceeded
 from baserow.core.jobs.registries import job_type_registry
 
@@ -82,6 +88,8 @@ class DomainsView(APIView):
                 [
                     "ERROR_USER_NOT_IN_GROUP",
                     "ERROR_REQUEST_BODY_VALIDATION",
+                    "ERROR_SUB_DOMAIN_HAS_INVALID_DOMAIN_NAME",
+                    "ERROR_SUB_DOMAIN_NAME_CONTAINS_DOT",
                 ]
             ),
             404: get_error_schema(["ERROR_APPLICATION_DOES_NOT_EXIST"]),
@@ -92,6 +100,7 @@ class DomainsView(APIView):
         {
             ApplicationDoesNotExist: ERROR_APPLICATION_DOES_NOT_EXIST,
             SubDomainHasInvalidDomainName: ERROR_SUB_DOMAIN_HAS_INVALID_DOMAIN_NAME,
+            SubDomainNameContainsDot: ERROR_SUB_DOMAIN_NAME_CONTAINS_DOT,
         }
     )
     @validate_body_custom_fields(
@@ -179,6 +188,8 @@ class DomainView(APIView):
                 [
                     "ERROR_USER_NOT_IN_GROUP",
                     "ERROR_REQUEST_BODY_VALIDATION",
+                    "ERROR_SUB_DOMAIN_HAS_INVALID_DOMAIN_NAME",
+                    "ERROR_SUB_DOMAIN_NAME_CONTAINS_DOT",
                 ]
             ),
             404: get_error_schema(["ERROR_DOMAIN_DOES_NOT_EXIST"]),
@@ -190,6 +201,7 @@ class DomainView(APIView):
             DomainDoesNotExist: ERROR_DOMAIN_DOES_NOT_EXIST,
             DomainNameNotUniqueError: ERROR_DOMAIN_NAME_NOT_UNIQUE,
             SubDomainHasInvalidDomainName: ERROR_SUB_DOMAIN_HAS_INVALID_DOMAIN_NAME,
+            SubDomainNameContainsDot: ERROR_SUB_DOMAIN_NAME_CONTAINS_DOT,
         }
     )
     @require_request_data_type(dict)
@@ -334,6 +346,7 @@ class AsyncPublishDomainView(APIView):
                 [
                     "ERROR_REQUEST_BODY_VALIDATION",
                     "ERROR_MAX_JOB_COUNT_EXCEEDED",
+                    "ERROR_UNTRUSTED_CONTENT_CANNOT_BE_PUBLISHED",
                 ]
             ),
             404: get_error_schema(["ERROR_APPLICATION_DOES_NOT_EXIST"]),
@@ -342,6 +355,7 @@ class AsyncPublishDomainView(APIView):
     @transaction.atomic
     @map_exceptions(
         {
+            UntrustedContentCannotBePublished: ERROR_UNTRUSTED_CONTENT_CANNOT_BE_PUBLISHED,
             ApplicationDoesNotExist: ERROR_APPLICATION_DOES_NOT_EXIST,
             DomainDoesNotExist: ERROR_DOMAIN_DOES_NOT_EXIST,
             MaxJobCountExceeded: ERROR_MAX_JOB_COUNT_EXCEEDED,

@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test.utils import override_settings
 
@@ -54,6 +56,29 @@ def test_admin_can_delete_user(data_fixture):
     )
     handler.delete_user(admin_user, user_to_delete.id)
     assert not User.objects.filter(id=user_to_delete.id).exists()
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_admin_deleting_user_sends_user_permanently_deleted(data_fixture):
+    admin_user = data_fixture.create_user(is_staff=True)
+    user_to_delete = data_fixture.create_user()
+    workspace_1 = data_fixture.create_workspace(user=user_to_delete)
+    workspace_2 = data_fixture.create_workspace(user=user_to_delete)
+    data_fixture.create_workspace(user=admin_user)
+    user_id = user_to_delete.id
+
+    with patch(
+        "baserow.core.admin.users.handler.user_permanently_deleted.send"
+    ) as mock_send:
+        UserAdminHandler().delete_user(admin_user, user_id)
+
+    mock_send.assert_called_once()
+    assert mock_send.call_args.kwargs["user_id"] == user_id
+    assert sorted(mock_send.call_args.kwargs["workspace_ids"]) == [
+        workspace_1.id,
+        workspace_2.id,
+    ]
 
 
 @pytest.mark.django_db
@@ -222,6 +247,20 @@ def test_create_user_that_already_exists(data_fixture):
 
 
 @pytest.mark.django_db
+def test_admin_cannot_update_user_to_identity_username(data_fixture):
+    admin = data_fixture.create_user(is_staff=True)
+    user = data_fixture.create_user()
+    identity = data_fixture.create_identity()
+
+    with pytest.raises(UserAlreadyExist):
+        UserAdminHandler().update_user(admin, user.id, username=identity.username)
+
+    user.refresh_from_db()
+    identity.refresh_from_db()
+    assert user.username != identity.username
+
+
+@pytest.mark.django_db
 @override_settings(DEBUG=True)
 def test_create_user_with_invalid_password(data_fixture):
     handler = UserAdminHandler()
@@ -272,6 +311,75 @@ def test_updating_a_users_password_uses_djangos_built_in_smart_set_password(
     assert updated_user.password != "new_password"
     assert updated_user.password != old_password_hash
     assert set_password_spy.call_count == 1
+
+
+@pytest.mark.django_db
+def test_updating_a_users_password_ends_their_sessions(
+    data_fixture, mailoutbox, django_capture_on_commit_callbacks
+):
+    admin_user = data_fixture.create_user(is_staff=True)
+    admin_user.web_socket_id = "admin-tab"
+    user_to_modify = data_fixture.create_user(email="user@test.nl")
+    assert user_to_modify.profile.last_password_change is None
+
+    with (
+        patch(
+            "baserow.core.user.handler.user_password_changed.send"
+        ) as password_changed_signal,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        UserAdminHandler().update_user(
+            admin_user, user_to_modify.id, password="new_password"
+        )
+
+    user_to_modify.profile.refresh_from_db()
+    assert user_to_modify.profile.last_password_change is not None
+    password_changed_signal.assert_called_once()
+    assert password_changed_signal.call_args.kwargs["user"].id == user_to_modify.id
+    # Only the changed user's connections are closed, and all of them.
+    assert password_changed_signal.call_args.kwargs["ignore_web_socket_id"] is None
+    assert [email.to for email in mailoutbox] == [["user@test.nl"]]
+    assert mailoutbox[0].subject == "Password changed - Baserow"
+
+
+@pytest.mark.django_db
+def test_admin_changing_their_own_password_keeps_their_current_tab_connected(
+    data_fixture,
+):
+    admin_user = data_fixture.create_user(is_staff=True)
+    admin_user.web_socket_id = "admin-tab"
+
+    with patch(
+        "baserow.core.user.handler.user_password_changed.send"
+    ) as password_changed_signal:
+        UserAdminHandler().update_user(
+            admin_user, admin_user.id, password="new_password"
+        )
+
+    assert (
+        password_changed_signal.call_args.kwargs["ignore_web_socket_id"] == "admin-tab"
+    )
+
+
+@pytest.mark.django_db
+def test_updating_a_user_without_a_password_keeps_their_sessions(
+    data_fixture, mailoutbox, django_capture_on_commit_callbacks
+):
+    admin_user = data_fixture.create_user(is_staff=True)
+    user_to_modify = data_fixture.create_user()
+
+    with (
+        patch(
+            "baserow.core.user.handler.user_password_changed.send"
+        ) as password_changed_signal,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        UserAdminHandler().update_user(admin_user, user_to_modify.id, name="New name")
+
+    user_to_modify.profile.refresh_from_db()
+    assert user_to_modify.profile.last_password_change is None
+    password_changed_signal.assert_not_called()
+    assert mailoutbox == []
 
 
 @pytest.mark.django_db

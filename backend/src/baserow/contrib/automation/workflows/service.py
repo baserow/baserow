@@ -26,9 +26,11 @@ from baserow.contrib.automation.workflows.signals import (
     automation_workflows_reordered,
 )
 from baserow.contrib.automation.workflows.types import UpdatedAutomationWorkflow
+from baserow.core.exceptions import UntrustedContentCannotBePublished
 from baserow.core.handler import CoreHandler
 from baserow.core.jobs.handler import JobHandler
 from baserow.core.models import Job
+from baserow.core.user.identity import is_human
 from baserow.core.utils import ChildProgressBuilder, Progress
 
 
@@ -137,7 +139,7 @@ class AutomationWorkflowService:
         workflow = self.handler.create_workflow(automation, name)
         recipients = self._validate_notification_recipients(
             automation.workspace,
-            [user.id]
+            ([user.id] if is_human(user) else [])
             if notification_recipient_ids is None
             else notification_recipient_ids,
         )
@@ -300,6 +302,9 @@ class AutomationWorkflowService:
             context=workflow.automation,
         )
 
+        if workflow.untrusted_content:
+            raise UntrustedContentCannotBePublished()
+
         job = JobHandler().create_and_start_job(
             user,
             PublishAutomationWorkflowJobType.type,
@@ -309,14 +314,19 @@ class AutomationWorkflowService:
         return job
 
     def publish(
-        self, user: AbstractUser, workflow: AutomationWorkflow, progress: Progress
-    ) -> None:
+        self,
+        user: AbstractUser,
+        workflow: AutomationWorkflow,
+        progress: Progress | None = None,
+    ) -> AutomationWorkflow:
         """
         Publish the automation for the given automation workflow if the
         user has the right permission.
 
         :param user: The user publishing the workflow.
         :param workflow: The workflow the user wants to publish.
+        :param progress: An object to track the publishing progress.
+        :return: The published workflow.
         """
 
         CoreHandler().check_permissions(

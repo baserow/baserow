@@ -237,6 +237,7 @@ def test_calendar_view_convert_date_field_to_another(premium_data_fixture):
             from_timestamp=datetime.now(tz=timezone.utc),
             to_timestamp=datetime.now(tz=timezone.utc) + timedelta(days=1),
             user_timezone="UTC",
+            hidden_field_ids=None,
         )
 
 
@@ -663,12 +664,46 @@ def test_calendar_timezone_test_cases(
         to_timestamp=test_case["to_timestamp"],
         user_timezone=test_case["user_timezone"],
         model=type(rows[0]),
+        hidden_field_ids=None,
     )
     for date_bucket_key, result in test_case["expected_result"].items():
         test_case["expected_result"][date_bucket_key]["results"] = [
             rows[i] for i in test_case["expected_result"][date_bucket_key]["results"]
         ]
     assert dict(grouped_rows) == test_case["expected_result"]
+
+
+@pytest.mark.django_db
+@pytest.mark.view_calendar
+def test_get_rows_grouped_by_date_field_with_empty_range(premium_data_fixture):
+    user = premium_data_fixture.create_user()
+    table, fields, rows = premium_data_fixture.build_table(
+        columns=[
+            ("Name", "text"),
+            ("Date", {"type": "date", "date_include_time": True}),
+        ],
+        rows=[["Visible", "2023-02-01 10:00"], ["Hidden", "2023-02-01 10:00"]],
+    )
+    name_field, date_field = fields
+    calendar_view = premium_data_fixture.create_calendar_view(
+        table=table, date_field=date_field
+    )
+    premium_data_fixture.create_view_filter(
+        view=calendar_view, field=name_field, type="equal", value="Visible"
+    )
+
+    timestamp = datetime(2023, 1, 1, 12, 0, tzinfo=timezone.utc)
+    grouped_rows = get_rows_grouped_by_date_field(
+        user,
+        calendar_view,
+        date_field,
+        from_timestamp=timestamp,
+        to_timestamp=timestamp,
+        user_timezone="UTC",
+        hidden_field_ids=None,
+    )
+
+    assert dict(grouped_rows) == {}
 
 
 @pytest.mark.view_calendar

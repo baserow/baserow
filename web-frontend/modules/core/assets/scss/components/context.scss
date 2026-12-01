@@ -35,6 +35,14 @@
   }
 }
 
+.context--error-message {
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: $palette-neutral-1200;
+}
+
 .context--loading {
   display: flex;
   justify-content: center;
@@ -116,6 +124,14 @@
 
     .context__menu-item-icon {
       color: $palette-neutral-600;
+    }
+  }
+
+  &.context__menu-item-link--error {
+    background: $palette-red-50;
+
+    &:hover:not(.disabled) {
+      background: $palette-red-100;
     }
   }
 
@@ -281,4 +297,9 @@
   flex-shrink: 0;
 
   @include flex-align-items(8px);
+}
+
+.context__menu-item-error-icon {
+  margin-left: auto;
+  color: $palette-red-700;
 }

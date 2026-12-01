@@ -2,7 +2,6 @@ import {
   WORKSPACE_EXPORT_MANIFEST_CANDIDATES,
   WORKSPACE_EXPORT_MANIFEST_FILENAME,
 } from '@baserow/modules/core/constants'
-import { ZipReader, BlobReader, TextWriter, configure } from '@zip.js/zip.js'
 
 /**
  * Extracts the manifest from a ZIP using zip.js that does not load whole ZIP into memory.
@@ -16,6 +15,8 @@ import { ZipReader, BlobReader, TextWriter, configure } from '@zip.js/zip.js'
 export async function extractManifestFromZip(zipFile) {
   if (import.meta.server)
     throw new Error('zip.js library not available on client')
+  const { ZipReader, BlobReader, TextWriter, configure } =
+    await import('@zip.js/zip.js')
   configure({ useWebWorkers: false })
   const reader = new ZipReader(new BlobReader(zipFile))
   try {
@@ -67,4 +68,14 @@ export function convertManifestToApplicationGroups(manifest) {
       })),
     }))
     .filter((group) => group.applications.length > 0)
+}
+
+/**
+ * Whether an export file holds identities beside its applications.
+ * @param {Object} manifest - The manifest object from the ZIP file
+ * @returns {boolean}
+ */
+export function manifestHasIdentities(manifest) {
+  const identities = manifest?.workspace_objects?.identities
+  return Array.isArray(identities) && identities.length > 0
 }

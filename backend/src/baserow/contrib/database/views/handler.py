@@ -7,15 +7,11 @@ from copy import deepcopy
 from hashlib import shake_128
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Type, Union
 
-from django.conf import settings
 from django.contrib.auth.models import AbstractUser, AnonymousUser
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
-from django.core.exceptions import (
-    EmptyResultSet,
-    FieldDoesNotExist,
-    ValidationError,
-)
+from django.core.exceptions import EmptyResultSet, ValidationError
+from django.core.exceptions import FieldDoesNotExist as DjangoFieldDoesNotExist
 from django.db import OperationalError, connection, transaction
 from django.db import models as django_models
 from django.db.models import (
@@ -33,7 +29,7 @@ from django.db.models import (
 from django.db.models.expressions import OrderBy
 from django.db.models.query import QuerySet
 
-import jwt
+from celery.exceptions import SoftTimeLimitExceeded
 from loguru import logger
 from opentelemetry import trace
 from redis.exceptions import LockNotOwnedError
@@ -41,6 +37,7 @@ from redis.exceptions import LockNotOwnedError
 from baserow.contrib.database.api.utils import get_include_exclude_field_ids
 from baserow.contrib.database.db.schema import safe_django_schema_editor
 from baserow.contrib.database.fields.exceptions import (
+    FieldDoesNotExist,
     FieldNotInTable,
     InvalidDefaultValueFunction,
 )
@@ -116,11 +113,20 @@ from baserow.contrib.database.views.registries import (
     ViewType,
     view_ownership_type_registry,
 )
+from baserow.contrib.database.views.utils import (
+    get_user_visible_aggregations,
+    get_visible_field_ids,
+)
 from baserow.contrib.database.views.view_filter_groups import ViewGroupedFiltersAdapter
+from baserow.core.cache import local_cache
 from baserow.core.db import specific_iterator, sql, transaction_atomic
 from baserow.core.exceptions import PermissionDenied
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Workspace
+from baserow.core.public_sharing import (
+    encode_public_access_token,
+    is_public_access_token_valid,
+)
 from baserow.core.registries import ImportExportConfig
 from baserow.core.telemetry.utils import baserow_trace, baserow_trace_handler
 from baserow.core.trash.handler import TrashHandler
@@ -183,6 +189,7 @@ from .models import (
     ViewSubscription,
 )
 from .registries import (
+    ViewFilterType,
     decorator_type_registry,
     decorator_value_provider_type_registry,
     view_aggregation_type_registry,
@@ -198,6 +205,7 @@ from .signals import (
     view_decoration_created,
     view_decoration_deleted,
     view_decoration_updated,
+    view_default_values_changed,
     view_deleted,
     view_field_options_updated,
     view_filter_created,
@@ -284,39 +292,33 @@ class ViewIndexingHandler:
         return f"i{table_id}:"
 
     @classmethod
-    def before_field_type_change(cls, field: Field, model=None):
+    def before_field_type_change(
+        cls, field: Field, model: Optional[GeneratedTableModel] = None
+    ):
         """
-        Remove all the indexes for the views that have a sort on the field
-        that is being changed.
+        Remove saved view indexes before a table column changes its type.
+        The caller must retain the transaction through the schema change.
 
         :param field: The field that is being changed.
-        :param model: The model to use for the table. If not provided it will be
-            taken from the field.
+        :param model: The model to use for the table, if already generated.
         """
 
-        views = View.objects.filter(
-            id__in=ViewSort.objects.filter(field=field).values("view_id"),
-            db_index_name__isnull=False,
+        # Hold the same lock needed by ALTER TABLE before reading index metadata.
+        # Otherwise an index worker can replace an index after the snapshot and
+        # leave an incompatible expression behind during the column conversion.
+        table_name = (
+            model._meta.db_table if model else field.table.get_database_table_name()
         )
-        if not views:
-            return
-
-        if model is None:
-            model = field.table.get_model()
-
-        dropped_indexes = set()
-        for view in views:
-            if view.db_index_name in dropped_indexes:
-                continue
-
-            cls.drop_index(
-                view=view,
-                db_index=django_models.Index("id", name=view.db_index_name),
-                model=model,
+        with connection.cursor() as cursor:
+            cursor.execute(
+                sql.SQL("LOCK TABLE {} IN ACCESS EXCLUSIVE MODE").format(
+                    sql.Identifier(table_name)
+                )
             )
-            dropped_indexes.add(view.db_index_name)
 
-        View.objects.filter(id__in=[v.id for v in views]).update(db_index_name=None)
+        # Lazy indexes can still reflect deleted or changed ordering rules, so
+        # current sort/group metadata cannot identify every dependent index.
+        cls.drop_all_indexes_for_table(field.table_id)
 
     @classmethod
     def _get_index_hash(
@@ -410,7 +412,13 @@ class ViewIndexingHandler:
 
         for view_sort_or_group_by in view.get_all_ordering():
             field_object = model._field_objects[view_sort_or_group_by.field_id]
-            annotated_order_by = field_object["type"].get_order(
+            field_type = field_object["type"]
+            get_order = (
+                field_type.get_group_by_sort_order
+                if isinstance(view_sort_or_group_by, ViewGroupBy)
+                else field_type.get_order
+            )
+            annotated_order_by = get_order(
                 field_object["field"],
                 field_object["name"],
                 view_sort_or_group_by.order,
@@ -491,8 +499,9 @@ class ViewIndexingHandler:
             be dropped.
         """
 
+        # Trashed views retain their physical indexes until permanent deletion.
         views_with_index = list(
-            View.objects.filter(
+            View.objects_and_trash.filter(
                 table_id=table_id,
                 db_index_name__isnull=False,
             )
@@ -511,9 +520,9 @@ class ViewIndexingHandler:
                 cursor.execute(drop_index_sql)
 
         if views_with_index:
-            View.objects.filter(id__in=[v.id for v in views_with_index]).update(
-                db_index_name=None
-            )
+            View.objects_and_trash.filter(
+                id__in=[v.id for v in views_with_index]
+            ).update(db_index_name=None)
 
     @classmethod
     def handle_index_row_size_error(cls, table_id: int):
@@ -696,8 +705,6 @@ class ViewIndexingHandler:
 
 @baserow_trace_handler
 class ViewHandler:
-    PUBLIC_VIEW_TOKEN_ALGORITHM = "HS256"  # nosec
-
     def list_views(
         self,
         user: AbstractUser,
@@ -1046,7 +1053,10 @@ class ViewHandler:
         last_order = model_class.get_last_order(table)
 
         instance = model_class.objects.create(
-            table=table, order=last_order, owned_by=user, **view_values
+            table=table,
+            order=last_order,
+            owned_by=user if isinstance(user, AbstractUser) else None,
+            **view_values,
         )
 
         if instance.public:
@@ -1174,29 +1184,41 @@ class ViewHandler:
         return duplicated_view
 
     def _check_view_configuration_permissions(
-        self, user: AbstractUser, view: View, categories: Iterable[str]
+        self,
+        user: AbstractUser,
+        view: View,
+        categories: Iterable[str],
+        is_source: bool = False,
     ):
         """
         Checks in one batch that the user is allowed to configure all the requested
         categories on the given view. The same check is applied to the source and
         the destination of a copy because the ownership managers hide configuration
         from users that lack these write operations, so a read check alone would
-        leak configuration that the interface hides.
+        leak configuration that the interface hides, except for a source whose
+        configuration is visible to everyone who can read it, see
+        `get_source_operation_types`.
 
         :param user: The user on whose behalf the permissions are checked.
         :param view: The view that the categories are configured on.
         :param categories: The category types that must be checked.
+        :param is_source: Whether the view is the source of the copy.
         :raises PermissionException: When the user is not allowed to configure one
             of the categories on the view.
         """
 
-        checks = [
-            PermissionCheck(user, operation_type.type, view)
-            for category in categories
-            for operation_type in view_configuration_copy_category_type_registry.get(
-                category
-            ).operation_types
-        ]
+        checks = []
+        for category in categories:
+            category_type = view_configuration_copy_category_type_registry.get(category)
+            operation_types = (
+                category_type.get_source_operation_types(view)
+                if is_source
+                else category_type.operation_types
+            )
+            checks.extend(
+                PermissionCheck(user, operation_type.type, view)
+                for operation_type in operation_types
+            )
         CoreHandler().check_multiple_permissions(
             checks,
             workspace=view.table.database.workspace,
@@ -1366,7 +1388,9 @@ class ViewHandler:
             workspace=dest_view.table.database.workspace,
             context=source_view,
         )
-        self._check_view_configuration_permissions(user, source_view, categories)
+        self._check_view_configuration_permissions(
+            user, source_view, categories, is_source=True
+        )
 
         configuration = self.export_view_configuration(source_view, categories)
         self.apply_view_configuration(user, dest_view, configuration)
@@ -1423,6 +1447,8 @@ class ViewHandler:
                 raise PermissionDenied()
 
             view = ownership_type.change_ownership_type(user, view)
+            if ownership_type.default_values_authorized_when_configured:
+                self.check_can_read_linked_tables_of_default_values(user, view)
 
             # Add the change of ownership type to the tracked changes for undo/redo
             original_view_values[ownership_type_key] = original_ownership_type
@@ -1645,7 +1671,7 @@ class ViewHandler:
 
         try:
             model = view._meta.get_field("field_options").remote_field.through
-        except FieldDoesNotExist as exc:
+        except DjangoFieldDoesNotExist as exc:
             raise ViewDoesNotSupportFieldOptions(
                 "This view does not support field options."
             ) from exc
@@ -2072,6 +2098,10 @@ class ViewHandler:
         if filter_group_id is not None:
             self.get_filter_group(user, filter_group_id)
 
+        self._check_can_read_linked_table_of_filter(
+            user, view_filter_type, field, value
+        )
+
         view_filter = ViewFilter.objects.create(
             pk=primary_key,
             view=view,
@@ -2087,6 +2117,35 @@ class ViewHandler:
         view_filter_created.send(self, view_filter=view_filter, user=user)
 
         return view_filter
+
+    def _check_can_read_linked_table_of_filter(
+        self,
+        user: AbstractUser,
+        view_filter_type: ViewFilterType,
+        field: Field,
+        value: Optional[str],
+    ):
+        """
+        Verifies that the user can read the linked table when the filter value is a
+        row of it. The filter is returned with the name of that row, so setting the
+        value is a read of the linked table.
+
+        :param user: The user that sets the filter value.
+        :param view_filter_type: The type of the filter.
+        :param field: The field that is filtered on.
+        :param value: The value of the filter.
+        :raises CannotReadLinkedTable: If the user can't read the linked table.
+        """
+
+        from baserow.contrib.database.views.view_filters import (
+            LinkRowHasViewFilterType,
+        )
+
+        if not value or not isinstance(view_filter_type, LinkRowHasViewFilterType):
+            return
+
+        linked_table = field.specific.link_row_table
+        RowHandler().check_can_list_rows_of_tables(user, [linked_table])
 
     def update_filter(
         self,
@@ -2138,6 +2197,15 @@ class ViewHandler:
             raise FieldNotInTable(
                 f"The field {field.pk} does not belong to table "
                 f"{view_filter.view.table.id}."
+            )
+
+        if (
+            value != view_filter.value
+            or field.id != view_filter.field_id
+            or type_name != view_filter.type
+        ):
+            self._check_can_read_linked_table_of_filter(
+                user, view_filter_type, field, value
             )
 
         view_filter.field = field
@@ -2501,6 +2569,16 @@ class ViewHandler:
             instance.refresh_from_db(fields=["priority"])
             return instance
 
+    def lock_view_sorts(self, view: View) -> None:
+        """
+        Makes the changes to the list of sorts of a view wait for each other, until
+        the transaction ends. Take it before locking or changing any sort: a new sort
+        checks its view when it commits, so a lock that blocks that check, or sorts
+        locked before the view, can deadlock.
+        """
+
+        View.objects.select_for_update(of=("self",), no_key=True).get(id=view.id)
+
     def create_sort(
         self,
         user: AbstractUser,
@@ -2560,20 +2638,23 @@ class ViewHandler:
                 f"The field {field.pk} does not belong to table {view.table.id}."
             )
 
-        # Check if the field already exists as sort
-        if view.viewsort_set.filter(field_id=field.pk).exists():
-            raise ViewSortFieldAlreadyExist(
-                f"A sort with the field {field.pk} already exists."
-            )
+        with transaction.atomic():
+            self.lock_view_sorts(view)
 
-        view_sort = self._append_to_priority_chain(
-            ViewSort,
-            view,
-            pk=primary_key,
-            field=field,
-            order=order,
-            type=sort_type,
-        )
+            # Check if the field already exists as sort
+            if view.viewsort_set.filter(field_id=field.pk).exists():
+                raise ViewSortFieldAlreadyExist(
+                    f"A sort with the field {field.pk} already exists."
+                )
+
+            view_sort = self._append_to_priority_chain(
+                ViewSort,
+                view,
+                pk=primary_key,
+                field=field,
+                order=order,
+                type=sort_type,
+            )
 
         view_sort_created.send(self, view_sort=view_sort, user=user)
 
@@ -2712,6 +2793,7 @@ class ViewHandler:
             context=view,
         )
 
+        self.lock_view_sorts(view)
         queryset = ViewSort.objects.select_for_update(of=("self",)).filter(view=view)
         sort_ids = set(queryset.values_list("id", flat=True))
 
@@ -3350,6 +3432,10 @@ class ViewHandler:
             )
         return queryset
 
+    def _get_hidden_field_ids(self, user: AbstractUser, view: View) -> Set[int]:
+        view_ownership_type = view_ownership_type_registry.get(view.ownership_type)
+        return view_ownership_type.get_hidden_field_ids_for_user(user, view)
+
     def _get_aggregation_lock_cache_key(self, view: View):
         """
         Returns the aggregation lock cache key for the specified view.
@@ -3482,14 +3568,16 @@ class ViewHandler:
         :param with_total: Whether the total row count should be returned in the
             result.
         :param adhoc_filters: The filters that can be optionally applied.
-        :param combine_filters: If set to True, the adhoc filters will be used
-            together with the view filters. Otherwise ad hoc filters will be
-            used if provided.
+        :param combine_filters: If set to True, or when the view ownership type
+            enforces the view filters for the user, the adhoc filters are used
+            together with the view filters. Otherwise ad hoc filters are used if
+            provided.
         :param search: the search string to considerate. If the search parameter is
             defined, we don't use the cache so we recompute aggregation on the fly.
         :param search_mode: the search mode that the search is using.
         :param skip_perm_check: If permission checks should be skipped,
-            e.g. for public aggregations.
+            e.g. for public aggregations. Otherwise the fields the view ownership
+            type hides from the user are left out even when the view shows them.
         :raises FieldAggregationNotSupported: When the view type doesn't support
             field aggregation.
         :return: A dict of aggregation value
@@ -3504,6 +3592,10 @@ class ViewHandler:
                 raise_permission_exceptions=True,
             )
 
+        hidden_field_ids = (
+            None if skip_perm_check else self._get_hidden_field_ids(user, view)
+        )
+
         view_type = view_type_registry.get_by_model(view.specific_class)
         # Check if view supports field aggregation
         if not view_type.can_aggregate_field:
@@ -3511,19 +3603,14 @@ class ViewHandler:
                 f"Field aggregation is not supported for {view_type.type} views."
             )
 
-        # figure out which fields are visible
-        visible_field_options = view_type.get_visible_field_options_in_order(view)
-        visible_field_ids = {o.field_id for o in visible_field_options}
+        visible_field_ids, aggregations = get_user_visible_aggregations(
+            view, view_type, hidden_field_ids
+        )
 
         if not adhoc_filters:
             adhoc_filters = AdHocFilters()
 
         adhoc_filters.only_filter_by_field_ids = visible_field_ids
-
-        aggregations = view_type.get_aggregations(view)
-
-        # filter out aggregations for hidden fields
-        aggregations = [agg for agg in aggregations if agg[0].id in visible_field_ids]
 
         (
             values,
@@ -3629,18 +3716,23 @@ class ViewHandler:
         :param with_total: Whether the total row count should be returned in the
             result.
         :param adhoc_filters: The filters that can be optionally applied.
-        :param combine_filters: If set to True, the adhoc filters will be used
-            together with the view filters. Otherwise ad hoc filters will be
-            used if provided.
+        :param combine_filters: If set to True, or when the view ownership type
+            enforces the view filters for the user, the adhoc filters are used
+            together with the view filters. Otherwise ad hoc filters are used if
+            provided.
         :param search: the search string to consider.
         :param search: the mode that the search is in.
         :param skip_perm_check: Skips the permission check if not necessary.
         :param restrict_to_field_ids: Restrict the aggregations only to certain
             fields, for example if the aggregation is requested for public views.
+            When None and the permission check runs, the fields the view
+            ownership type hides from the user are refused instead.
         :raises FieldAggregationNotSupported: When the view type doesn't support
             field aggregation.
         :raises FieldNotInTable: When one of the field doesn't belong to the specified
             view.
+        :raises FieldDoesNotExist: When one of the fields is not in
+            `restrict_to_field_ids`.
         :return: A dict of aggregation values
         """
 
@@ -3655,6 +3747,11 @@ class ViewHandler:
         if model is None:
             model = view.table.get_model()
 
+        if not skip_perm_check and restrict_to_field_ids is None:
+            restrict_to_field_ids = get_visible_field_ids(
+                model, self._get_hidden_field_ids(user, view)
+            )
+
         if adhoc_filters is None:
             adhoc_filters = AdHocFilters()
 
@@ -3667,6 +3764,10 @@ class ViewHandler:
             raise FieldAggregationNotSupported(
                 f"Field aggregation is not supported for {view_type.type} views."
             )
+
+        if not combine_filters:
+            view_ownership_type = view_ownership_type_registry.get(view.ownership_type)
+            combine_filters = view_ownership_type.enforce_apply_filters(user, view)
 
         # Apply filters and search to have accurate aggregations
         if view_type.can_filter:
@@ -3696,6 +3797,13 @@ class ViewHandler:
                 raise FieldNotInTable(
                     f"The field {field_instance.pk} does not belong to table "
                     f"{view.table.id}."
+                )
+            if (
+                restrict_to_field_ids is not None
+                and field_instance.id not in restrict_to_field_ids
+            ):
+                raise FieldDoesNotExist(
+                    f"The field {field_instance.pk} does not exist."
                 )
 
             field = model._field_objects[field_instance.id]["field"]
@@ -3821,8 +3929,12 @@ class ViewHandler:
             view_model = View
 
         try:
-            view = view_model.objects.select_related("table__database__workspace").get(
-                slug=slug
+            # Views of a template are only shown in the template preview, never as
+            # shared views or forms of their own.
+            view = (
+                view_model.objects.select_related("table__database__workspace")
+                .filter(table__database__workspace__template__isnull=True)
+                .get(slug=slug)
             )
         except (view_model.DoesNotExist, ValidationError) as exc:
             raise ViewDoesNotExist("The view does not exist.") from exc
@@ -4025,59 +4137,29 @@ class ViewHandler:
                 restricted_rows.append(row_copy)
         return restricted_rows
 
-    def _get_public_view_jwt_secret(self, view: View) -> str:
-        """
-        This method provides the secret to encode and decode the (non-expiring) JWT
-        token used in password protected public views.
-        By changing the `slug` or the `public_view_password`, previous tokens cannot
-        be decoded anymore so the user will be forced to the password input page.
-        Server's SECRET_KEY is used to be sure that the JWT cannot be guessed.
-        :param view: The public view to restrict access to.
-        :return: A string to use as secret to encode/decode JWT for the view.
-        """
-
-        return f"{view.slug}-{view.public_view_password}-{settings.SECRET_KEY}"
-
     def encode_public_view_token(self, view: View) -> str:
         """
-        Create a non-expiring JWT token that authorize public requests for this view.
-        :param view: The public view to restrict access to.
-        :return: A string to use as JWT token to authorize the access for the view.
+        Creates the non-expiring token that grants access to the password
+        protected public view. Rotating the slug or changing the password
+        invalidates it.
+
+        :param view: The password protected public view.
+        :return: The encoded token.
         """
 
-        secret = self._get_public_view_jwt_secret(view)
-        return jwt.encode(
-            {"slug_id": view.slug},
-            key=secret,
-            algorithm=self.PUBLIC_VIEW_TOKEN_ALGORITHM,
-        )
-
-    def decode_public_view_token(self, view: View, token: str) -> Dict[str, Any]:
-        """
-        Decode the token using the view's secret.
-        :param view: The public view to restrict access to.
-        :param token: The JWT token to decode.
-        :return: The payload decoded or, if invalid, a jwt.InvalidTokenError is raised.
-        """
-
-        secret = self._get_public_view_jwt_secret(view)
-        return jwt.decode(
-            token, key=secret, algorithms=[self.PUBLIC_VIEW_TOKEN_ALGORITHM]
-        )
+        return encode_public_access_token(view.slug, view.public_view_password)
 
     def is_public_view_token_valid(self, view: View, token: str) -> bool:
         """
-        Verify if the token provided is valid for the public view or not.
-        :param view: The public view to restrict access to.
-        :param token: The JWT token to decode.
+        Checks whether the token grants access to the password protected public
+        view.
+
+        :param view: The password protected public view.
+        :param token: The token to check.
         :return: True if the token is valid for the view, False otherwise.
         """
 
-        try:
-            self.decode_public_view_token(view, token)
-            return True
-        except jwt.InvalidTokenError:
-            return False
+        return is_public_access_token_valid(view.slug, view.public_view_password, token)
 
     @baserow_trace(tracer, allow_nested=True)
     def get_public_rows_queryset_and_field_ids(
@@ -4163,7 +4245,12 @@ class ViewHandler:
                 )
 
             if not has_adhoc_sorting:
-                effective_order_by = serialize_sorts_to_string(view.viewsort_set.all())
+                # The public view info leaves out sorts on hidden fields too.
+                effective_order_by = serialize_sorts_to_string(
+                    sort
+                    for sort in view.viewsort_set.all()
+                    if sort.field_id in visible_field_ids
+                )
 
             queryset = queryset.order_by_fields_string(
                 effective_order_by,
@@ -5503,11 +5590,62 @@ class ViewHandler:
 
         return ViewDefaultValue.objects.filter(view_id=view.id)
 
+    def send_default_values_changed(self, view_ids: Iterable[int]):
+        """
+        Lets the clients know that the default values of the views changed because of
+        a change outside of the views, so they can fetch them again.
+
+        :param view_ids: The ids of the views whose default values changed.
+        """
+
+        if not view_ids:
+            return
+
+        for view in View.objects.filter(id__in=view_ids):
+            view_default_values_changed.send(self, view=view)
+
+    def check_can_read_linked_tables_of_default_values(
+        self,
+        user: AbstractUser,
+        view: View,
+        default_values: Optional[Dict[int, Any]] = None,
+    ):
+        """
+        Verifies that the user can read the tables that the view's default values link
+        rows from, because a view whose defaults are trusted applies them for people
+        who can't.
+
+        :param user: The user that makes the view's defaults trusted.
+        :param view: The view whose default values are checked.
+        :param default_values: The default values by field id that the view is going
+            to have. The saved ones are checked if not provided.
+        :raises CannotReadLinkedTable: If the user can't read a linked table.
+        """
+
+        if default_values is None:
+            default_values = dict(
+                ViewDefaultValue.objects.filter(view_id=view.id).values_list(
+                    "field_id", "value"
+                )
+            )
+        default_values = {
+            f"field_{field_id}": value
+            for field_id, value in default_values.items()
+            if value is not None
+        }
+        if default_values:
+            model = view.table.get_model()
+            RowHandler().check_can_read_linked_tables(
+                user, model, [default_values], view=view
+            )
+
     def update_view_default_values(self, user, view, items, model=None):
         """
         Updates the default values for the given view from a list of item
         dicts. Each item should contain ``field`` (field ID) and optionally
-        ``enabled``, ``value``, ``function``.
+        ``enabled``, ``value``, ``function``. Defaults are applied for people who
+        can't read the linked table, so whoever sets a new link default must be able
+        to read it.
 
         :param user: The user performing the update.
         :param view: The view to update default values for.
@@ -5547,13 +5685,27 @@ class ViewHandler:
             field_id = item.get("field")
             if field_id and item.get("value") is not None:
                 raw_values[f"field_{field_id}"] = item["value"]
-        if raw_values:
-            RowHandler().prepare_values(model._field_objects, raw_values)
 
         existing_by_field = {
             default_value.field_id: default_value
             for default_value in ViewDefaultValue.objects.filter(view_id=view.id)
         }
+
+        if raw_values:
+            # Checked first, because preparing errors reveal which link names exist.
+            new_values = {
+                f"field_{item['field']}": item["value"]
+                for item in items
+                if item.get("field")
+                and item.get("value") is not None
+                and not self._is_saved_default_value(
+                    model, existing_by_field.get(int(item["field"])), item["value"]
+                )
+            }
+            RowHandler().check_can_read_linked_tables(
+                user, model, [new_values], view=view
+            )
+            RowHandler().prepare_values(model._field_objects, raw_values)
 
         to_create = []
         to_update = []
@@ -5573,8 +5725,14 @@ class ViewHandler:
             value = item.get("value")
             func_name = item.get("function")
 
-            # Validate function against field type.
             field_obj = model._field_objects[field_id]
+            if field_obj["type"].write_only:
+                raise ValidationError(
+                    f"Field of type {field_obj['type'].type} can't have a default "
+                    "value."
+                )
+
+            # Validate function against field type.
             if func_name:
                 supported = field_obj["type"].get_supported_default_value_functions()
                 if func_name not in supported:
@@ -5621,6 +5779,32 @@ class ViewHandler:
 
         return ViewDefaultValue.objects.filter(view_id=view.id)
 
+    def _is_saved_default_value(
+        self,
+        model: GeneratedTableModel,
+        default_value: Optional[ViewDefaultValue],
+        value: Any,
+    ) -> bool:
+        """
+        Returns whether the value is the one already saved as default for the field's
+        current type. A default saved for another field type isn't used, so saving it
+        again makes it a new default.
+
+        :param model: The model of the view's table.
+        :param default_value: The saved default of the field, if any.
+        :param value: The value that is being saved.
+        :return: Whether the value is already the field's default.
+        """
+
+        if default_value is None or default_value.value != value:
+            return False
+
+        field_object = model._field_objects.get(default_value.field_id)
+        return (
+            field_object is not None
+            and default_value.field_type == field_object["type"].type
+        )
+
     def get_view_default_values_for_row_creation(self, view, model=None):
         """
         Lightweight method for the row creation path. Returns a dict of
@@ -5655,6 +5839,8 @@ class ViewHandler:
             field_obj = model._field_objects[field_id]
             field = field_obj["field"]
             field_type = field_obj["type"]
+            if field_type.write_only:
+                continue
             field_name = field_obj["name"]
             supported_functions = field_type.get_supported_default_value_functions()
 
@@ -5767,6 +5953,12 @@ class ViewSubscriptionHandler:
         Checks for views that have time-sensitive filters. If a view has a
         time-sensitive filter, calling this method periodically ensure proper signals
         are emitted to notify subscribers that the view results have changed.
+
+        Each table is checked in its own atomic block with its own local cache, so
+        when called outside a transaction every table commits on its own. A table
+        that fails before its commit is logged and rolled back alone and is checked
+        again on the next call; the other tables are not affected. A soft time limit
+        stops the whole check.
         """
 
         views = View.objects.filter(
@@ -5774,11 +5966,19 @@ class ViewSubscriptionHandler:
                 type__in=view_filter_type_registry.get_time_sensitive_filter_types(),
                 view__in=ViewSubscription.objects.values("view"),
             ).values("view_id")
-        ).order_by("table", "id")
-        for _, view_group in itertools.groupby(views, key=lambda f: f.table):
+        ).order_by("table_id", "id")
+        for table_id, view_group in itertools.groupby(views, key=lambda v: v.table_id):
             view_ids = [v.id for v in view_group]
-            if view_ids:
-                cls.notify_table_views(view_ids)
+            try:
+                with local_cache.context(), transaction.atomic():
+                    cls.notify_table_views(view_ids)
+            except SoftTimeLimitExceeded:
+                raise
+            except Exception:
+                logger.exception(
+                    "Checking the time-sensitive views of table {table_id} failed.",
+                    table_id=table_id,
+                )
 
     @classmethod
     def notify_table_views_updates(

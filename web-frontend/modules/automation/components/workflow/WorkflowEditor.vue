@@ -25,6 +25,7 @@
           :read-only="readOnly"
           :selected-node-id="selectedNodeId"
           @add-node="emit('add-node', $event)"
+          @add-recipe="emit('add-recipe', $event)"
           @remove-node="emit('remove-node', $event)"
           @replace-node="emit('replace-node', $event)"
           @select-node="emit('update:modelValue', $event.id)"
@@ -33,7 +34,9 @@
         />
       </div>
       <template v-else>
-        <div class="workflow-editor__trigger-selector" @scroll.stop>
+        <!-- `nowheel` stops Vue Flow from panning the graph on wheel events,
+        so the trigger list scrolls instead. -->
+        <div class="workflow-editor__trigger-selector nowheel">
           <WorkflowAddNodeMenu
             :only-trigger="true"
             @change="emit('add-node', { type: $event })"
@@ -78,6 +81,7 @@ const props = defineProps({
 const emit = defineEmits([
   'update:modelValue',
   'add-node',
+  'add-recipe',
   'remove-node',
   'replace-node',
   'move-node',

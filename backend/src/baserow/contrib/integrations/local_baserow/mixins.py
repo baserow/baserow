@@ -1,6 +1,18 @@
-from typing import TYPE_CHECKING, Dict, Generator, List, Optional, Tuple, Type, Union
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Dict,
+    Generator,
+    List,
+    Optional,
+    Tuple,
+    Type,
+    Union,
+)
 
 from django.db.models import OrderBy, Prefetch, QuerySet
+
+from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from baserow.contrib.database.api.utils import extract_field_ids_from_list
 from baserow.contrib.database.fields.field_filters import AdvancedFilterBuilder
@@ -22,8 +34,11 @@ from baserow.contrib.integrations.local_baserow.models import (
 )
 from baserow.contrib.integrations.local_baserow.service_filter_groups import (
     LocalBaserowServiceGroupedFiltersAdapter,
+    RuntimeFilterGroupAdapter,
+    has_applicable_conditions,
 )
 from baserow.core.formula import BaserowFormulaObject, resolve_formula
+from baserow.core.formula.literals import is_direct_variable_reference
 from baserow.core.formula.registries import formula_runtime_function_registry
 from baserow.core.formula.serializers import FormulaSerializerField
 from baserow.core.formula.types import BASEROW_FORMULA_MODE_RAW
@@ -34,6 +49,12 @@ from baserow.core.services.exceptions import (
     ServiceFilterPropertyDoesNotExist,
     ServiceImproperlyConfiguredDispatchException,
     ServiceSortPropertyDoesNotExist,
+)
+from baserow.core.services.filter_groups import (
+    replace_filters,
+    serialize_filter,
+    serialize_filter_group,
+    sync_filter_groups,
 )
 from baserow.core.services.types import (
     DispatchResult,
@@ -55,6 +76,62 @@ if TYPE_CHECKING:
     from baserow.core.workflow_actions.models import WorkflowAction
 
 
+def import_refinement_field_id(
+    field_id: int, id_mapping: Dict[str, Any], import_export_config=None
+) -> Optional[int]:
+    """
+    The id the field of an imported filter or sort should point at.
+
+    A field outside the imported databases is only kept for a duplicate or a snapshot,
+    see `ImportExportConfig.keeps_unmapped_references`. Otherwise the import, a
+    template install included, can land in another workspace, where a kept id would
+    reach a field the importer can't see. Without a config, nothing is kept.
+
+    :param field_id: The field id the filter or sort was exported with.
+    :param id_mapping: The id mapping dict.
+    :param import_export_config: The config of the import.
+    :return: The field id to point at, or None to drop the filter or sort.
+    """
+
+    if "database_fields" not in id_mapping:
+        return field_id
+
+    keeps_unmapped = getattr(import_export_config, "keeps_unmapped_references", False)
+    return id_mapping["database_fields"].get(
+        field_id, field_id if keeps_unmapped else None
+    )
+
+
+MEMBER_FILTER_TYPES = frozenset(
+    {
+        "user_is",
+        "user_is_not",
+        "multiple_collaborators_has",
+        "multiple_collaborators_has_not",
+    }
+)
+
+
+def names_a_member(filter_type: str, value) -> bool:
+    """
+    Whether the value of a filter condition names a member of the workspace it was
+    made in. A raw value, a constant or a composed formula of a member filter does;
+    a direct reference to data doesn't.
+
+    :param filter_type: The type of the filter condition.
+    :param value: The value of the condition, a formula object or a string.
+    :return: True if the value must be left out of an export without sensitive
+        data.
+    """
+
+    if filter_type not in MEMBER_FILTER_TYPES:
+        return False
+    formula = BaserowFormulaObject.to_formula(value)
+    return formula["mode"] == BASEROW_FORMULA_MODE_RAW or (
+        not is_direct_variable_reference(formula["formula"])
+    )
+
+
 class LocalBaserowTableServiceFilterableMixin:
     """
     A mixin for LocalBaserow{Table,View}Service services so that when they dispatch,
@@ -71,6 +148,17 @@ class LocalBaserowTableServiceFilterableMixin:
         filter_type: str
         filters: List[Dict]
         filter_groups: List[Dict]
+
+    def is_filtered(self, service, dispatch_context):
+        """Include both stored conditions and additional runtime groups."""
+        return (
+            bool(service.service_filters_with_untrashed_fields)
+            or any(
+                has_applicable_conditions(group, service)
+                for group in dispatch_context.get_runtime_filters(service)
+            )
+            or super().is_filtered(service, dispatch_context)
+        )
 
     def enhance_queryset(self, queryset):
         return (
@@ -90,7 +178,7 @@ class LocalBaserowTableServiceFilterableMixin:
             )
         )
 
-    def serialize_filters(self, service: ServiceSubClass):
+    def serialize_filters(self, service: ServiceSubClass, import_export_config=None):
         """
         Responsible for serializing the service `filters`.
 
@@ -98,31 +186,25 @@ class LocalBaserowTableServiceFilterableMixin:
         :return: A list of serialized filter dictionaries.
         """
 
-        return [
-            {
-                "field_id": f.field_id,
-                "type": f.type,
-                "value": f.value,
-                "group": f.group_id,
-            }
-            for f in service.service_filters_with_untrashed_fields
-        ]
+        filters = []
+        for condition in service.service_filters_with_untrashed_fields:
+            serialized = serialize_filter(condition, group_id=condition.group_id)
+            if getattr(
+                import_export_config, "exclude_sensitive_data", False
+            ) and names_a_member(condition.type, condition.value):
+                serialized["value"] = BaserowFormulaObject.create(
+                    "", mode=BASEROW_FORMULA_MODE_RAW
+                )
+            filters.append(serialized)
+        return filters
 
     def serialize_filter_groups(self, service: ServiceSubClass):
-        """
-        Responsible for serializing the service `filter_groups`.
-
-        :param service: the service instance.
-        :return: A list of serialized filter group dictionaries.
-        """
-
+        """Serialize service groups using their persisted IDs as references."""
         return [
-            {
-                "id": g.id,
-                "filter_type": g.filter_type,
-                "parent_group": g.parent_group_id,
-            }
-            for g in service.service_filter_groups.all()
+            serialize_filter_group(
+                group, reference=group.id, parent_reference=group.parent_group_id
+            )
+            for group in service.service_filter_groups.all()
         ]
 
     def export_prepared_values(self, instance):
@@ -159,6 +241,7 @@ class LocalBaserowTableServiceFilterableMixin:
         self,
         service: ServiceSubClass,
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -172,38 +255,48 @@ class LocalBaserowTableServiceFilterableMixin:
         """
 
         if prop_name == "filters":
-            return self.serialize_filters(service)
+            return self.serialize_filters(service, import_export_config)
 
         if prop_name == "filter_groups":
             return self.serialize_filter_groups(service)
 
         return super().serialize_property(
-            service, prop_name, files_zip=files_zip, storage=storage, cache=cache
+            service,
+            prop_name,
+            import_export_config=import_export_config,
+            files_zip=files_zip,
+            storage=storage,
+            cache=cache,
         )
 
-    def deserialize_filters(self, value, id_mapping):
+    def deserialize_filters(self, value, id_mapping, import_export_config=None):
         """
         Deserializes the filters by mapping the field_id to the new field_id if it
         exists in the id_mapping. If the value is a digit, try and map the value to
-        the new field select option id.
+        the new field select option id. A filter on a field that can't be mapped is
+        dropped, see `import_refinement_field_id`.
 
         :param value: the value of this property.
         :param id_mapping: the id mapping dict.
+        :param import_export_config: The config of the import.
         :return: the deserialized version for the filter.
         """
 
         result = []
 
         for f in value:
+            field_id = import_refinement_field_id(
+                f["field_id"], id_mapping, import_export_config
+            )
+            if field_id is None:
+                continue
+
             formula = BaserowFormulaObject.to_formula(f["value"])
             value_is_formula = f.get(
                 "value_is_formula", formula["mode"] != BASEROW_FORMULA_MODE_RAW
             )
             if not value_is_formula:
                 formula["mode"] = BASEROW_FORMULA_MODE_RAW
-            field_id = id_mapping.get("database_fields", {}).get(
-                f["field_id"], f["field_id"]
-            )
 
             if (
                 value_is_formula
@@ -291,7 +384,9 @@ class LocalBaserowTableServiceFilterableMixin:
                     service=service,
                 )
                 for index, service_filter in enumerate(
-                    self.deserialize_filters(filters, id_mapping)
+                    self.deserialize_filters(
+                        filters, id_mapping, kwargs.get("import_export_config")
+                    )
                 )
             ]
         )
@@ -336,6 +431,9 @@ class LocalBaserowTableServiceFilterableMixin:
         If we also have a `view`, then we will query for, and apply, any `ViewFilter`
         found for this view.
 
+        Additional runtime groups are applied separately with AND, preserving the
+        operators inside both the stored filters and each contributed group.
+
         :param service: The `LocalBaserow` service we're dispatching.
         :param queryset: The queryset we want to filter upon.
         :param model: The `service.table`'s `GeneratedTableModel`.
@@ -355,17 +453,18 @@ class LocalBaserowTableServiceFilterableMixin:
                 "One or more filtered properties no longer exist.",
             )
 
-        # Build the service filters, nesting them into their filter groups (if any)
-        # using the same machinery the database views use. Filters without a group
-        # are combined under the service's top-level `filter_type`, preserving the
-        # behaviour of services which don't use groups.
-        adapter = LocalBaserowServiceGroupedFiltersAdapter(
-            service, model, dispatch_context
+        adapters = [
+            LocalBaserowServiceGroupedFiltersAdapter(service, model, dispatch_context)
+        ]
+        adapters.extend(
+            RuntimeFilterGroupAdapter(group, service, model, dispatch_context)
+            for group in dispatch_context.get_runtime_filters(service)
+            if group.get("filters")
         )
-        service_filter_builder = AdvancedFilterBuilder(
-            adapter
-        ).construct_filter_builder()
-        return service_filter_builder.apply_to_queryset(queryset)
+        for adapter in adapters:
+            filter_builder = AdvancedFilterBuilder(adapter).construct_filter_builder()
+            queryset = filter_builder.apply_to_queryset(queryset)
+        return queryset
 
     def formula_generator(
         self, service: "LocalBaserowTableServiceFilterableMixin"
@@ -418,8 +517,10 @@ class LocalBaserowTableServiceFilterableMixin:
             deserialized_filters = AdHocFilters.deserialize_dispatch_filters(
                 dispatch_filters
             )
-            # Next we pluck out the field IDs which the filters point to.
-            field_ids = list(set([f["field"] for f in deserialized_filters["filters"]]))
+            adhoc_filters = AdHocFilters.from_dict(deserialized_filters)
+            # Next we pluck out the field IDs which the filters point to,
+            # including the filters nested in groups.
+            field_ids = adhoc_filters.get_api_filters_field_ids()
             # In bulk fetch the field records.
             fields = Field.objects.filter(pk__in=field_ids).only("id")
             # Extract the field db columns names.
@@ -428,7 +529,8 @@ class LocalBaserowTableServiceFilterableMixin:
             dispatch_context.validate_filter_search_sort_fields(
                 field_names, ServiceAdhocRefinements.FILTER
             )
-            adhoc_filters = AdHocFilters.from_dict(deserialized_filters)
+            # Only the validated fields can be filtered on.
+            adhoc_filters.only_filter_by_field_ids = [field.id for field in fields]
             queryset = adhoc_filters.apply_to_queryset(model, queryset)
         return queryset
 
@@ -457,65 +559,12 @@ class LocalBaserowTableServiceFilterableMixin:
         :return: A mapping of client group id to the persisted group instance.
         """
 
-        existing_by_id = {
-            str(group.id): group for group in service.service_filter_groups.all()
-        }
-        incoming_ids = {str(group["id"]) for group in service_filter_groups}
-
-        # Delete groups which are no longer present in the payload. This cascades to
-        # their filters, which is correct: removing a group removes its filters.
-        for group_id, group in list(existing_by_id.items()):
-            if group_id not in incoming_ids:
-                group.delete()
-                del existing_by_id[group_id]
-
-        client_id_to_group: Dict[str, LocalBaserowTableServiceFilterGroup] = {}
-        pending = list(service_filter_groups)
-
-        def upsert(group, parent):
-            group_id = str(group["id"])
-            existing = existing_by_id.get(group_id)
-            if existing is not None:
-                existing.filter_type = group["filter_type"]
-                existing.parent_group = parent
-                existing.save()
-                return existing
-            return LocalBaserowTableServiceFilterGroup.objects.create(
-                service=service,
-                filter_type=group["filter_type"],
-                parent_group=parent,
-            )
-
-        # Resolve parent references iteratively so that a parent group is always
-        # persisted before its children, regardless of the order in the payload.
-        while pending:
-            still_pending = []
-            for group in pending:
-                parent_client_id = group.get("parent_group_id")
-                parent_resolved = (
-                    parent_client_id is None
-                    or str(parent_client_id) in client_id_to_group
-                )
-                if not parent_resolved:
-                    still_pending.append(group)
-                    continue
-                parent = (
-                    client_id_to_group[str(parent_client_id)]
-                    if parent_client_id is not None
-                    else None
-                )
-                client_id_to_group[str(group["id"])] = upsert(group, parent)
-
-            if len(still_pending) == len(pending):
-                # No progress: the remaining groups reference missing parents. Persist
-                # them as top-level groups so we never loop forever or lose data.
-                for group in still_pending:
-                    client_id_to_group[str(group["id"])] = upsert(group, None)
-                break
-
-            pending = still_pending
-
-        return client_id_to_group
+        return sync_filter_groups(
+            service.service_filter_groups.all(),
+            service_filter_groups,
+            owner_values={"service": service},
+            allow_unresolved_parents=True,
+        )
 
     def update_service_filters(
         self,
@@ -550,25 +599,11 @@ class LocalBaserowTableServiceFilterableMixin:
             if service_filters is None:
                 return
 
-            service.service_filters.all().delete()
-
-            def build_filter(index, service_filter):
-                service_filter = {**service_filter}
-                group_client_id = service_filter.pop("group_id", None)
-                group = (
-                    client_id_to_group.get(str(group_client_id))
-                    if group_client_id is not None
-                    else None
-                )
-                return LocalBaserowTableServiceFilter(
-                    **service_filter, service=service, order=index, group=group
-                )
-
-            LocalBaserowTableServiceFilter.objects.bulk_create(
-                [
-                    build_filter(index, service_filter)
-                    for index, service_filter in enumerate(service_filters)
-                ]
+            replace_filters(
+                service.service_filters.all(),
+                service_filters,
+                groups=client_id_to_group,
+                owner_values={"service": service},
             )
 
     def _invalidate_refinement_prefetch_cache(self, service):
@@ -692,6 +727,7 @@ class LocalBaserowTableServiceSortableMixin:
         self,
         service: ServiceSubClass,
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -708,30 +744,34 @@ class LocalBaserowTableServiceSortableMixin:
             return self.serialize_sortings(service)
 
         return super().serialize_property(
-            service, prop_name, files_zip=files_zip, storage=storage, cache=cache
+            service,
+            prop_name,
+            import_export_config=import_export_config,
+            files_zip=files_zip,
+            storage=storage,
+            cache=cache,
         )
 
-    def deserialize_sorts(self, value, id_mapping):
+    def deserialize_sorts(self, value, id_mapping, import_export_config=None):
         """
         Deserializes the sorts by mapping the field_id to the new field_id if it
-        exists in the id_mapping.
+        exists in the id_mapping. A sort on a field that can't be mapped is dropped,
+        see `import_refinement_field_id`.
 
         :param value: the value of this property.
         :param id_mapping: the id mapping dict.
+        :param import_export_config: The config of the import.
         :return: the deserialized version for the sort.
         """
 
-        return [
-            {
-                **f,
-                "field_id": (
-                    id_mapping["database_fields"][f["field_id"]]
-                    if "database_fields" in id_mapping
-                    else f["field_id"]
-                ),
-            }
-            for f in value
-        ]
+        result = []
+        for f in value:
+            field_id = import_refinement_field_id(
+                f["field_id"], id_mapping, import_export_config
+            )
+            if field_id is not None:
+                result.append({**f, "field_id": field_id})
+        return result
 
     def create_instance_from_serialized(
         self,
@@ -770,7 +810,9 @@ class LocalBaserowTableServiceSortableMixin:
                     service=service,
                 )
                 for index, service_sorting in enumerate(
-                    self.deserialize_sorts(sortings, id_mapping)
+                    self.deserialize_sorts(
+                        sortings, id_mapping, kwargs.get("import_export_config")
+                    )
                 )
             ]
         )
@@ -882,6 +924,24 @@ class LocalBaserowTableServiceSortableMixin:
         service: Union[LocalBaserowGetRow, LocalBaserowListRows],
         service_sorts: Optional[List[ServiceSortDictSubClass]] = None,
     ):
+        # A sort orders by a field of the service's table. The editor sends sorts on
+        # trashed fields back, so those are accepted.
+        field_ids = {
+            sort["field"].id if "field" in sort else sort["field_id"]
+            for sort in service_sorts
+        }
+        table_field_ids = set(
+            Field.objects_and_trash.filter(
+                table_id=service.table_id, id__in=field_ids
+            ).values_list("id", flat=True)
+        )
+        if field_ids - table_field_ids:
+            raise DRFValidationError(
+                f"The field with id {min(field_ids - table_field_ids)} is not a field "
+                "of the service's table.",
+                code="invalid_sort_field",
+            )
+
         with atomic_if_not_already():
             service.service_sorts.all().delete()
             LocalBaserowTableServiceSort.objects.bulk_create(

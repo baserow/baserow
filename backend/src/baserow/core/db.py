@@ -26,6 +26,7 @@ from django.db import (
     DEFAULT_DB_ALIAS,
     OperationalError,
     connection,
+    connections,
     transaction,
 )
 from django.db.models import ForeignKey, ManyToManyField, Max, Model, Prefetch, QuerySet
@@ -49,6 +50,50 @@ EXACT_COUNT_MAX_COST = 200_000
 
 # Where the Postgres `integer` behind Django's `AutoField` and `IntegerField` stops.
 MAX_INT_FIELD_VALUE = 2**31 - 1
+
+
+def with_usable_db_connection(function: Callable[..., Any]) -> Callable[..., Any]:
+    """
+    Gives the function a working database connection, the way Django does at the
+    start and end of every HTTP request and Celery task.
+
+    Django never replaces a dead connection by itself: once Postgres closes it
+    (restart, failover, PgBouncer or idle timeout), every later query on that
+    thread fails. Use this for database work inside a long task that waits
+    between queries, e.g. a Kuma run: its connection sits idle for minutes during
+    model calls, so a tool call or docs search could otherwise fail on it.
+    Requests and short tasks don't need it.
+
+    Before and after the function, a connection that had errors or is older than
+    `CONN_MAX_AGE` is closed, so the next query opens a new one; a kept one is
+    health checked on its next query. With the default `CONN_MAX_AGE` of 0 that
+    means one new connection per call, with a longer one an extra `SELECT 1`:
+    fine per tool call, too slow per row. Connections inside an open transaction
+    are left alone. Nothing is retried: a write may have run before the failure.
+
+    :param function: Synchronous database work on the connection's owning thread.
+    :return: The wrapped function.
+    """
+
+    def close_old_connections_outside_transactions() -> None:
+        for db_connection in connections.all(initialized_only=True):
+            if db_connection.in_atomic_block or (
+                db_connection.connection is not None
+                and not db_connection.get_autocommit()
+            ):
+                continue
+            db_connection.close_if_unusable_or_obsolete()
+
+    @wraps(function)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        close_old_connections_outside_transactions()
+        try:
+            return function(*args, **kwargs)
+        finally:
+            close_old_connections_outside_transactions()
+
+    wrapper._uses_usable_db_connection = True
+    return wrapper
 
 
 def parse_int_field_value(value: Optional[str]) -> Optional[int]:
@@ -273,6 +318,10 @@ def specific_iterator(
                         select_related_key,
                         getattr(item, select_related_key),
                     )
+                elif select_related_key in item._state.fields_cache:
+                    # A reverse one-to-one relation without an object is cached as
+                    # None, but `hasattr` is False for it.
+                    specific_object._state.fields_cache[select_related_key] = None
 
         # If the original item has the `_prefetched_objects_cache` object, it means that
         # the `prefetch_related` was used and fetched on the base queryset. By

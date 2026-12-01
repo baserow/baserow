@@ -4,10 +4,12 @@ from baserow.core.models import Workspace
 from baserow_enterprise.features import (
     ADVANCED_WEBHOOKS,
     AUDIT_LOG,
+    AUTOMATIC_SNAPSHOTS,
     BUILDER_CUSTOM_CODE,
     BUILDER_FILE_INPUT,
     BUILDER_GRAPH_ELEMENT,
     BUILDER_GROUPED_AGGREGATE_ROWS,
+    BUILDER_HTML_ELEMENT,
     BUILDER_NO_BRANDING,
     BUILDER_SSO,
     CODE_RUNNER,
@@ -18,6 +20,7 @@ from baserow_enterprise.features import (
     FIELD_LEVEL_PERMISSIONS,
     RBAC,
     SECURE_FILE_SERVE,
+    SEMANTIC_SEARCH,
     SSO,
     SUPPORT,
     TEAMS,
@@ -36,11 +39,13 @@ COMMON_ADVANCED_FEATURES = [
     RBAC,
     TEAMS,
     AUDIT_LOG,
+    AUTOMATIC_SNAPSHOTS,
     # database
     DATA_SYNC,
     ADVANCED_WEBHOOKS,
     FIELD_LEVEL_PERMISSIONS,
     DATE_DEPENDENCY,
+    SEMANTIC_SEARCH,
     # WAB
     BUILDER_SSO,
     BUILDER_NO_BRANDING,
@@ -102,6 +107,7 @@ class EnterpriseWithoutSupportLicenseType(AdvancedLicenseType):
     order = 100
     features = [
         *COMMON_ADVANCED_FEATURES,
+        BUILDER_HTML_ELEMENT,
         ENTERPRISE_SETTINGS,
         SECURE_FILE_SERVE,
         DATA_SCANNER,

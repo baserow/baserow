@@ -1,5 +1,5 @@
 <template>
-  <Modal ref="modal">
+  <Modal ref="modal" @show="shown">
     <h2 class="box__title">
       {{
         create
@@ -20,12 +20,17 @@
         :application="application"
         :default-values="create ? getDefaultIntegrationValues() : integration"
         :integration-type="actualIntegrationType"
+        :service-types="serviceTypes"
         @submitted="submit"
+        @created="createdBySelf"
       />
 
       <Error :error="error"></Error>
 
-      <div class="actions actions--right">
+      <div
+        v-if="!create || !actualIntegrationType.createsItself"
+        class="actions actions--right"
+      >
         <Button
           size="large"
           :loading="loading"
@@ -70,10 +75,19 @@ export default {
       required: false,
       default: false,
     },
+    /**
+     * The service types the integration is used for. See
+     * `IntegrationEditForm`.
+     */
+    serviceTypes: {
+      type: Array,
+      required: false,
+      default: () => [],
+    },
   },
   emits: ['created'],
   data() {
-    return { loading: false }
+    return { loading: false, initialValues: null }
   },
   computed: {
     actualIntegrationType() {
@@ -94,8 +108,10 @@ export default {
       actionCreateIntegration: 'integration/create',
     }),
 
-    shown() {
+    async shown() {
       this.hideError()
+      await this.$nextTick()
+      this.initialValues = this.$refs.form.getFormValues()
     },
     getDefaultIntegrationValues() {
       const name = getNextAvailableNameInSequence(
@@ -104,6 +120,14 @@ export default {
       )
 
       return { name, ...this.actualIntegrationType.getDefaultValues() }
+    },
+    /**
+     * The integration's own form created it, e.g. after a sign-in, and stored
+     * it already.
+     */
+    createdBySelf(integration) {
+      this.$emit('created', integration)
+      this.hide()
     },
     async submit(values) {
       this.loading = true
@@ -117,11 +141,17 @@ export default {
           })
           this.$emit('created', newIntegration)
         } else {
-          await this.actionUpdateIntegration({
-            application: this.application,
-            integrationId: this.integration.id,
+          const differences = this.actualIntegrationType.getUpdatedValues(
             values,
-          })
+            this.initialValues
+          )
+          if (Object.keys(differences).length > 0) {
+            await this.actionUpdateIntegration({
+              application: this.application,
+              integrationId: this.integration.id,
+              values: differences,
+            })
+          }
         }
         this.hide()
       } catch (error) {

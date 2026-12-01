@@ -10,6 +10,8 @@ from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 
 from baserow.config.asgi import application
+from baserow.config.db_routers import clear_db_state, get_db_alias, set_db_alias
+from baserow.contrib.dashboard.application_types import DashboardApplicationType
 from baserow.core.ai_provider.handler import AIProviderHandler
 from baserow.core.ai_provider.models import (
     AIProviderConfig,
@@ -20,16 +22,21 @@ from baserow.core.ai_provider.models import (
 from baserow.core.ai_provider.registries import (
     ai_provider_model_feature_type_registry,
 )
+from baserow.core.cache import local_cache
 from baserow.core.db import IsolationLevel
 from baserow.core.models import WORKSPACE_USER_PERMISSION_MEMBER
+from baserow.core.operations import ReadWorkspaceOperationType
 from baserow.ws.tasks import (
     AI_PROVIDER_UPDATE_RENDER_LOCK_TIMEOUT,
     _ai_provider_renderer_lock,
     _ai_provider_renderer_lock_key,
     broadcast_ai_provider_update,
+    broadcast_application_created,
+    broadcast_application_pending_counts,
     broadcast_to_channel_group,
     broadcast_to_group,
     broadcast_to_groups,
+    broadcast_to_permitted_users,
     broadcast_to_users,
     broadcast_to_users_individual_payloads,
     force_disconnect_users,
@@ -45,6 +52,7 @@ def test_workspace_ai_provider_update_payloads_are_complete_permission_scoped_an
     member = data_fixture.create_user()
     outsider = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=admin)
+    identity = data_fixture.create_identity(workspace=workspace, role_uid="ADMIN")
     data_fixture.create_user_workspace(
         user=member,
         workspace=workspace,
@@ -76,6 +84,7 @@ def test_workspace_ai_provider_update_payloads_are_complete_permission_scoped_an
 
     assert outsider.id not in payloads_by_user
     assert staff.id not in payloads_by_user
+    assert identity.id not in payloads_by_user
     assert all(len(call.args[0]) <= 1 for call in mock_broadcast.call_args_list)
     assert payloads_by_user[member.id] == {
         "type": "ai_provider_updated",
@@ -251,7 +260,9 @@ def _run_instance_ai_provider_update() -> tuple[list[str], list]:
 
 
 @pytest.mark.django_db
-def test_instance_ai_provider_update_never_touches_workspaces(data_fixture, settings):
+def test_instance_ai_provider_update_only_reads_excluded_workspaces(
+    data_fixture, settings
+):
     settings.BASEROW_USE_LOCAL_CACHE = False
     staff_ids = {data_fixture.create_user(is_staff=True).id for _ in range(2)}
     AIProviderHandler.create_provider(
@@ -273,7 +284,8 @@ def test_instance_ai_provider_update_never_touches_workspaces(data_fixture, sett
         for sql in one_workspace_sql + five_workspaces_sql
         if '"core_workspace"' in sql or '"core_workspaceuser"' in sql
     ]
-    assert workspace_sql == []
+    exclusions_table = AIProviderConfig.excluded_workspaces.through._meta.db_table
+    assert all(exclusions_table in sql for sql in workspace_sql)
     assert len(one_workspace_sql) == len(five_workspaces_sql)
 
 
@@ -846,11 +858,57 @@ async def test_broadcast_to_users_individual_payloads(data_fixture):
 
 
 @pytest.mark.django_db
+def test_permission_broadcast_queries_do_not_grow_with_workspace_members(data_fixture):
+    query_counts = []
+    for member_count in (1, 25):
+        workspace = data_fixture.create_workspace()
+        member_ids = {
+            data_fixture.create_user_workspace(
+                workspace=workspace, permissions=WORKSPACE_USER_PERMISSION_MEMBER
+            ).user_id
+            for _ in range(member_count)
+        }
+        data_fixture.create_identity(workspace=workspace, role_uid="ADMIN")
+
+        with (
+            local_cache.context(),
+            patch("baserow.ws.tasks.broadcast_to_users") as broadcast,
+            CaptureQueriesContext(connection) as queries,
+        ):
+            broadcast_to_permitted_users(
+                workspace.id,
+                ReadWorkspaceOperationType.type,
+                "workspace",
+                workspace.id,
+                {"type": "test_event"},
+            )
+
+        assert set(broadcast.call_args.args[0]) == member_ids
+        query_counts.append(len(queries))
+
+    assert query_counts[1] <= query_counts[0]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("multiple_workspaces", [False, True])
+def test_workspace_broadcasts_only_target_users(data_fixture, multiple_workspaces):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    data_fixture.create_identity(workspace=workspace)
+
+    with patch("baserow.ws.tasks.broadcast_to_users") as broadcast:
+        if multiple_workspaces:
+            broadcast_to_groups([workspace.id], {"type": "test_event"})
+        else:
+            broadcast_to_group(workspace.id, {"type": "test_event"})
+
+    assert broadcast.call_args.args[0] == [user.id]
+
+
+@pytest.mark.django_db
 def test_broadcast_application_created_does_not_fail_for_trashed_applications(
     data_fixture,
 ):
-    from baserow.ws.tasks import broadcast_application_created
-
     application = data_fixture.create_database_application()
     application.trashed = True
     application.save()
@@ -859,6 +917,115 @@ def test_broadcast_application_created_does_not_fail_for_trashed_applications(
         broadcast_application_created(application.id)
     except Exception as e:
         pytest.fail(f"broadcast_application_created raised an exception: {e}")
+
+
+@pytest.mark.django_db
+@patch("baserow.ws.tasks.broadcast_to_users_individual_payloads")
+def test_broadcast_application_created_carries_each_users_pending_count(
+    mock_broadcast, data_fixture
+):
+    user = data_fixture.create_user()
+    other_user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(users=[user, other_user])
+    dashboard = data_fixture.create_dashboard_application(workspace=workspace)
+
+    with patch.object(
+        DashboardApplicationType,
+        "get_pending_counts",
+        return_value={user.id: {dashboard.id: 2}},
+    ):
+        broadcast_application_created(dashboard.id)
+
+    payload_map = mock_broadcast.call_args[0][0]
+    assert {
+        user_id: payload["application"]["pending_count"]
+        for user_id, payload in payload_map.items()
+    } == {str(user.id): 2, str(other_user.id): 0}
+
+
+@pytest.mark.django_db
+@patch("baserow.ws.tasks.broadcast_to_users_individual_payloads")
+def test_broadcast_application_pending_counts_sends_each_user_their_count(
+    mock_broadcast, data_fixture
+):
+    user = data_fixture.create_user()
+    other_user = data_fixture.create_user()
+    dashboard = data_fixture.create_dashboard_application(user=user)
+
+    with patch.object(
+        DashboardApplicationType,
+        "get_pending_counts",
+        return_value={user.id: {dashboard.id: 2}},
+    ) as counts:
+        broadcast_application_pending_counts(dashboard.id, [user.id, other_user.id])
+
+    assert counts.call_count == 1
+    mock_broadcast.assert_called_once_with(
+        {
+            str(counted_user.id): {
+                "type": "application_pending_count_updated",
+                "application_id": dashboard.id,
+                "pending_count": count,
+            }
+            for counted_user, count in ((user, 2), (other_user, 0))
+        }
+    )
+
+
+@pytest.mark.django_db
+def test_broadcast_application_created_counts_once_for_all_members(data_fixture):
+    def queries_for(member_count: int) -> int:
+        workspace = data_fixture.create_workspace(
+            users=[data_fixture.create_user() for _ in range(member_count)]
+        )
+        agent = data_fixture.create_agent_application(workspace=workspace)
+        with (
+            patch("baserow.ws.tasks.broadcast_to_users_individual_payloads"),
+            CaptureQueriesContext(connection) as captured,
+        ):
+            broadcast_application_created(agent.id)
+        return len(captured.captured_queries)
+
+    queries_for(1)  # warms the caches of the first broadcast
+    assert queries_for(2) == queries_for(5)
+
+
+@pytest.mark.django_db
+@patch("baserow.ws.tasks.broadcast_to_users_individual_payloads")
+def test_broadcast_application_pending_counts_skips_a_gone_application(
+    mock_broadcast, data_fixture
+):
+    user = data_fixture.create_user()
+
+    broadcast_application_pending_counts(0, [user.id])
+
+    mock_broadcast.assert_not_called()
+
+
+@pytest.mark.django_db(transaction=True)
+@patch("baserow.ws.tasks.broadcast_to_users_individual_payloads")
+def test_broadcast_application_pending_counts_counts_on_the_primary(
+    mock_broadcast, data_fixture
+):
+    user = data_fixture.create_user()
+    dashboard = data_fixture.create_dashboard_application(user=user)
+    counted_on = []
+
+    def record_alias(users, applications):
+        counted_on.append(get_db_alias())
+        return {}
+
+    # Stands in for the replica the router would pick for the task's first read.
+    set_db_alias("lagging_replica")
+    try:
+        with patch.object(
+            DashboardApplicationType, "get_pending_counts", side_effect=record_alias
+        ):
+            broadcast_application_pending_counts(dashboard.id, [user.id])
+    finally:
+        clear_db_state()
+
+    assert counted_on == [DEFAULT_DB_ALIAS]
 
 
 @pytest.mark.django_db
@@ -961,7 +1128,7 @@ def test_workspace_ai_provider_broadcast_reuses_the_loaded_provider_state(
         for query in queries.captured_queries
         if any(table in query["sql"] for table in provider_tables)
     ]
-    assert len(provider_queries) == 4, provider_queries
+    assert len(provider_queries) == 5, provider_queries
 
 
 @pytest.mark.django_db

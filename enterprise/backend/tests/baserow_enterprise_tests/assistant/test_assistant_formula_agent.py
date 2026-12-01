@@ -19,6 +19,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.function import FunctionModel
 
 from baserow_enterprise.assistant import model_profiles
+from baserow_enterprise.assistant.tools.database import agents
 from baserow_enterprise.assistant.tools.database import agents as database_agents
 from baserow_enterprise.assistant.tools.database.agents import (
     GET_FORMULA_TYPE_TOOL_NAME,
@@ -27,6 +28,8 @@ from baserow_enterprise.assistant.tools.database.agents import (
     _verdict_must_be_backed_by_validation,
     get_formula_type_tool,
 )
+from baserow_enterprise.role.handler import RoleAssignmentHandler
+from baserow_enterprise.role.models import Role
 
 from .utils import create_fake_tool_helpers
 
@@ -94,6 +97,16 @@ def test_unknown_table_asks_the_model_to_retry_with_valid_ids(formula_env):
 
 
 @pytest.mark.django_db
+def test_formula_referencing_its_own_field_asks_the_model_to_retry(formula_env):
+    validate, table = formula_env
+
+    with pytest.raises(ModelRetry) as exc_info:
+        validate(table.id, "Label", "field('Label')")
+
+    assert "its own field" in str(exc_info.value)
+
+
+@pytest.mark.django_db
 def test_table_outside_the_workspace_is_not_leaked(data_fixture):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
@@ -103,6 +116,112 @@ def test_table_outside_the_workspace_is_not_leaked(data_fixture):
 
     with pytest.raises(ModelRetry):
         validate(other_table.id, "Broken", "field('Customer')")
+
+
+@pytest.fixture
+def hidden_table_env(enable_enterprise, enterprise_data_fixture):
+    """
+    A member who may use `table` but not `hidden`, which `table` links to through
+    `Link`, and `readable`, which links to `hidden` through `Hidden link`.
+    """
+
+    admin = enterprise_data_fixture.create_user()
+    member = enterprise_data_fixture.create_user()
+    workspace = enterprise_data_fixture.create_workspace(user=admin, members=[member])
+    database = enterprise_data_fixture.create_database_application(workspace=workspace)
+    table = enterprise_data_fixture.create_database_table(database=database)
+    readable = enterprise_data_fixture.create_database_table(database=database)
+    hidden = enterprise_data_fixture.create_database_table(database=database)
+    enterprise_data_fixture.create_text_field(table=table, name="Title", primary=True)
+    enterprise_data_fixture.create_text_field(table=readable, name="Code", primary=True)
+    enterprise_data_fixture.create_text_field(
+        table=hidden, name="Secret name", primary=True
+    )
+    enterprise_data_fixture.create_number_field(table=hidden, name="Salary")
+    enterprise_data_fixture.create_link_row_field(
+        table=table, name="Link", link_row_table=hidden
+    )
+    enterprise_data_fixture.create_link_row_field(
+        table=table, name="Readable link", link_row_table=readable
+    )
+    enterprise_data_fixture.create_link_row_field(
+        table=readable, name="Hidden link", link_row_table=hidden
+    )
+    roles = RoleAssignmentHandler()
+    roles.assign_role(
+        member, workspace, role=Role.objects.get(uid="BUILDER"), scope=workspace
+    )
+    roles.assign_role(
+        member, workspace, role=Role.objects.get(uid="NO_ACCESS"), scope=hidden
+    )
+
+    def message(user, formula):
+        with pytest.raises(ModelRetry) as exc_info:
+            get_formula_type_tool(user, workspace)(table.id, "Check", formula)
+        return str(exc_info.value)
+
+    def formula_type(user, formula):
+        return get_formula_type_tool(user, workspace)(table.id, "Check", formula)
+
+    return admin, member, message, formula_type
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "lookup('Link', 'Salary')",
+        # A type error would tell the field's type before the permission check.
+        "upper(lookup('Link', 'Salary'))",
+        # Errors elsewhere in the formula are reported as for a missing field.
+        "concat(lookup('Link', 'Salary'), field('Missing'))",
+    ],
+)
+def test_lookup_into_a_table_the_user_cannot_read_looks_unknown(
+    hidden_table_env, formula
+):
+    admin, member, message, formula_type = hidden_table_env
+
+    # The hidden field answers as a field that doesn't exist, but for its name.
+    unknown = formula.replace("Salary", "Nonexistent")
+    assert "unknown field" in message(member, formula)
+    assert message(member, formula).replace("Salary", "Nonexistent") == message(
+        member, unknown
+    )
+    assert formula_type(admin, "lookup('Link', 'Salary')") == "array"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,link",
+    [
+        # The link's own values are the hidden table's primary field.
+        ("field('Link')", "Link"),
+        # Looking up a link reads the primary field of the table it links to.
+        ("lookup('Readable link', 'Hidden link')", "Hidden link"),
+    ],
+)
+def test_link_into_a_table_the_user_cannot_read_names_only_the_link(
+    hidden_table_env, formula, link
+):
+    admin, member, message, formula_type = hidden_table_env
+
+    error = message(member, formula)
+    assert f"the field {link} links to a table you cannot read" in error
+    assert "Secret name" not in error
+    assert formula_type(admin, formula) == "array"
+    assert formula_type(member, "lookup('Readable link', 'Code')") == "array"
+
+
+@pytest.mark.django_db
+def test_linked_table_permissions_are_checked_once_per_table(hidden_table_env, mocker):
+    admin, member, message, formula_type = hidden_table_env
+    spy = mocker.spy(agents, "permitted_tables")
+
+    formula = "concat(" + ", ".join(["join(lookup('Readable link', 'Code'), ',')"] * 3)
+    formula_type(member, formula + ", totext(count(field('Readable link'))))")
+
+    assert spy.call_count == 1
 
 
 @pytest.mark.django_db
@@ -422,6 +541,27 @@ def test_an_unrecognised_field_id_is_reported_instead_of_silently_dropped(monkey
         generate({892: {"name": "Entry"}}, _StubContext())
 
     assert "999" in str(exc_info.value)
+
+
+def test_a_field_the_model_returned_no_formula_for_is_reported_on_retry(monkeypatch):
+    """Without it, every retry read "None (first attempt)" and failed alike."""
+
+    generate = _generation_env(monkeypatch, {}, [])
+    from baserow_enterprise.assistant.tools.shared import agents as shared_agents
+
+    run = shared_agents.run_agent_sync_with_model
+    prompts = []
+    monkeypatch.setattr(
+        shared_agents,
+        "run_agent_sync_with_model",
+        lambda agent, prompt, **kw: prompts.append(prompt) or run(agent, prompt),
+    )
+
+    with pytest.raises(ValueError) as exc_info:
+        generate({892: {"name": "Entry"}}, _StubContext())
+
+    assert "No formula was returned for 892" in prompts[1]
+    assert "No formula was returned for 892" in str(exc_info.value)
 
 
 def test_generated_formulas_apply_when_the_model_keys_them_by_field_name(monkeypatch):

@@ -7,16 +7,10 @@
       height="12px"
     ></SkeletonBlock>
     <ul
-      v-else-if="
-        $hasPermission(
-          'application.update',
-          automation,
-          automation.workspace.id
-        )
-      "
+      v-else-if="canUpdateApplication || workflow?.description"
       class="header__filter"
     >
-      <li class="header__filter-item">
+      <li v-if="canUpdateApplication" class="header__filter-item">
         <a
           data-item-type="settings"
           class="header__filter-link"
@@ -27,7 +21,7 @@
           </span>
         </a>
       </li>
-      <li class="header__filter-item">
+      <li v-if="canUpdateApplication" class="header__filter-item">
         <a
           data-item-type="history"
           data-highlight="automation-history"
@@ -40,7 +34,24 @@
           }}</span>
         </a>
       </li>
-      <li class="header__filter-item">
+      <li v-if="workflow?.description" class="header__filter-item">
+        <a
+          ref="descriptionContextToggle"
+          data-item-type="description"
+          class="header__filter-link"
+          @click="toggleDescription()"
+          ><i class="header__filter-icon iconoir-info-empty"></i>
+          <span class="header__filter-name">{{
+            $t('automationHeader.descriptionBtn')
+          }}</span>
+        </a>
+        <MarkdownContext
+          ref="descriptionContext"
+          :title="$t('automationHeader.descriptionBtn')"
+          :content="workflow.description"
+        />
+      </li>
+      <li v-if="canUpdateApplication" class="header__filter-item">
         <a
           data-highlight="automation-docs"
           class="header__filter-link"
@@ -52,7 +63,7 @@
           }}</span>
         </a>
       </li>
-      <li v-if="isDev" class="header__filter-item">
+      <li v-if="canUpdateApplication && isDev" class="header__filter-item">
         <a
           data-item-type="debug"
           class="header__filter-link"
@@ -66,26 +77,36 @@
           }}</span>
         </a>
       </li>
-      <li
-        v-for="(component, index) in automationHeaderComponents"
-        :key="index"
-        class="header__filter-item"
-      >
-        <component :is="component" :workspace="automation.workspace" />
-      </li>
+      <template v-if="canUpdateApplication">
+        <li
+          v-for="(component, index) in automationHeaderComponents"
+          :key="index"
+          class="header__filter-item"
+        >
+          <component :is="component" :workspace="automation.workspace" />
+        </li>
+      </template>
     </ul>
 
-    <div
-      v-if="
-        !loading &&
-        $hasPermission(
-          'application.update',
-          automation,
-          automation.workspace.id
+    <ApplicationUntrustedContentAlert
+      v-if="!loading"
+      :key="workflow?.id"
+      :content-owner="workflow"
+      :can-trust="
+        Boolean(
+          workflow &&
+          $hasPermission(
+            'automation.workflow.update',
+            workflow,
+            automation.workspace.id
+          )
         )
       "
-      class="header__right"
-    >
+      :trust-content="trustContent"
+      :message="$t('automationHeader.untrustedContentWarning')"
+    />
+
+    <div v-if="!loading && canUpdateApplication" class="header__right">
       <span class="header__switch-container">
         <template v-if="!publishedOn">
           <Badge color="cyan" rounded size="small">{{
@@ -131,6 +152,12 @@
           }}
         </Button>
         <Button
+          v-tooltip:[publishTooltipOptions]="
+            workflow?.untrusted_content
+              ? $t('untrustedContentReviewModal.publishBlocked')
+              : null
+          "
+          tooltip-position="bottom-left"
           data-highlight="automation-publish"
           :loading="isPublishing"
           :disabled="isPublishing || !canPublishWorkflow"
@@ -150,6 +177,7 @@
 
 <script>
 import { useStore } from 'vuex'
+import ApplicationUntrustedContentAlert from '@baserow/modules/core/components/application/ApplicationUntrustedContentAlert'
 import moment from '@baserow/modules/core/moment'
 import { getUserTimeZone } from '@baserow/modules/core/utils/date'
 import { defineComponent, ref, computed, inject } from 'vue'
@@ -159,10 +187,15 @@ import { WORKFLOW_STATES } from '@baserow/modules/automation/components/enums'
 
 import NodeGraphHandler from '@baserow/modules/automation/utils/nodeGraphHandler'
 import WorkflowSettingsModal from '@baserow/modules/automation/components/settings/WorkflowSettingsModal'
+import MarkdownContext from '@baserow/modules/core/components/MarkdownContext'
 
 export default defineComponent({
   name: 'AutomationHeader',
-  components: { WorkflowSettingsModal },
+  components: {
+    WorkflowSettingsModal,
+    MarkdownContext,
+    ApplicationUntrustedContentAlert,
+  },
   props: {
     automation: {
       type: Object,
@@ -207,6 +240,7 @@ export default defineComponent({
       const _nodes = workflow.value.nodes.filter((node) => {
         const nodeType = app.$registry.get('node', node.type)
         const isInError = nodeType.isInError({
+          workflow: workflow.value,
           service: node.service,
           workspace: workspace.value,
           application: props.automation,
@@ -218,7 +252,11 @@ export default defineComponent({
     })
 
     const canPublishWorkflow = computed(() => {
-      return hasActionNode.value && !isPublishing.value
+      return (
+        hasActionNode.value &&
+        !isPublishing.value &&
+        !workflow.value?.untrusted_content
+      )
     })
 
     const publishedOn = computed(() => {
@@ -318,12 +356,44 @@ export default defineComponent({
       isPublishing.value = false
     }
 
+    const trustContent = () =>
+      store.dispatch('automationWorkflow/update', {
+        automation: props.automation,
+        workflow: workflow.value,
+        values: { untrusted_content: false },
+      })
+
     const workflowSettingsModal = ref(null)
     const openSettingsModal = () => {
       workflowSettingsModal.value.show()
     }
 
+    const canUpdateApplication = computed(() =>
+      app.$hasPermission(
+        'application.update',
+        props.automation,
+        props.automation.workspace.id
+      )
+    )
+
+    const descriptionContext = ref(null)
+    const descriptionContextToggle = ref(null)
+    const toggleDescription = () => {
+      descriptionContext.value?.toggle(
+        descriptionContextToggle.value,
+        'bottom',
+        'left',
+        4
+      )
+    }
+
     return {
+      canUpdateApplication,
+      descriptionContext,
+      descriptionContextToggle,
+      toggleDescription,
+      publishTooltipOptions: { contentClasses: 'tooltip__content--expandable' },
+      trustContent,
       isDev,
       debug,
       workflow,

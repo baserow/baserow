@@ -15,6 +15,10 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
       <!--v-if-->
       
       
+      
+      
+      
+      
     </div>
     <div
       class="toasts__container-bottom"
@@ -45,15 +49,15 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
               class="header__filter-logo"
               href="https://baserow.io"
               target="_blank"
-              title="Baserow - open source no-code database tool and Airtable alternative"
+              title="Baserow - open source no-code platform and Airtable alternative"
             >
               <div
-                alt="Baserow - open source no-code database tool and Airtable alternative"
+                alt="Baserow - open source no-code platform and Airtable alternative"
                 class="logo"
                 height="14"
               >
                 <img
-                  alt="Baserow - open source no-code database tool and Airtable alternative"
+                  alt="Baserow - open source no-code platform and Airtable alternative"
                   class=""
                   height="14"
                   src="/modules/core/static/img/logo.svg"

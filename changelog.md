@@ -1,5 +1,274 @@
 # Changelog
 
+## Released 3.0.0
+
+### New features
+* [Builder] Checkbox and Rating input elements can trigger actions when their value changes in the Application Builder. [#2748](https://github.com/baserow/baserow/issues/2748)
+* [Builder] Images, text, headings, columns and containers can trigger actions when clicked in the Application Builder. Choice and Record selector elements can trigger actions when their selection changes. [#2748](https://github.com/baserow/baserow/issues/2748)
+* [Builder] Add an Enterprise HTML element with formula support for custom layouts and widgets in Application Builder [#3241](https://github.com/baserow/baserow/issues/3241)
+* [Builder] Choice dropdowns can optionally search their available options in the Application Builder. [#3257](https://github.com/baserow/baserow/issues/3257)
+* [Dashboard] Add dashboard filters to control the data shown in widgets [#3305](https://github.com/baserow/baserow/issues/3305)
+* [Database] Single and multiple select view filters now also match option names, so a filter value that isn't an option ID can match an option with that name [#3305](https://github.com/baserow/baserow/issues/3305)
+* [Dashboard] Added public sharing for Dashboard apps. [#3307](https://github.com/baserow/baserow/issues/3307)
+* [Core] Added the markdown_to_html() formula expression to convert markdown to HTML. [#4663](https://github.com/baserow/baserow/issues/4663)
+* [Automation] Add a Wait node that pauses a workflow for a number of seconds. [#5579](https://github.com/baserow/baserow/issues/5579)
+* [Automation] Added search aliases and Automation recipes to the node picker. [#5589](https://github.com/baserow/baserow/issues/5589)
+* [Automation] Allow retrying an Automation node execution on failure. [#5615](https://github.com/baserow/baserow/issues/5615)
+* [Builder] Add custom HTML to the document head of Application Builder apps. [#5890](https://github.com/baserow/baserow/issues/5890)
+* [Integration] Lets workspace admins share an integration with every application in the workspace [#6015](https://github.com/baserow/baserow/issues/6015)
+* [Core] Invite new people to a team by email [#6142](https://github.com/baserow/baserow/issues/6142)
+* [Core] Redesign the teams management modal [#6142](https://github.com/baserow/baserow/issues/6142)
+* [Automation] Describe workflows and add notes to nodes, with Markdown support [#6145](https://github.com/baserow/baserow/issues/6145)
+* [Core] Refreshes management tables and adds support for expandable row details [#6219](https://github.com/baserow/baserow/issues/6219)
+* [Core] Agents can search table rows by meaning. [#6259](https://github.com/baserow/baserow/issues/6259)
+* [Core] Agents can use the row and Slack actions and the email trigger of automations. [#6259](https://github.com/baserow/baserow/issues/6259)
+* [Automation] Trigger automations and agents on row comments [#6259](https://github.com/baserow/baserow/issues/6259)
+* [Core] MCP clients like Claude, ChatGPT and Cursor can sign in with OAuth and get access to the workspace and tools you pick [#6260](https://github.com/baserow/baserow/issues/6260)
+* [Builder] Block imported custom code and embedded content until trusted in apps and workflows [#6330](https://github.com/baserow/baserow/issues/6330)
+* [Core] MCP apps can use Kuma's tools, and you choose which tools each connected app may use [#6345](https://github.com/baserow/baserow/issues/6345)
+  * Tools for tables, fields, rows and views
+  * Tools for automations, applications and dashboards
+  * Workspace search, row comments, view settings and the audit log
+  * Change a connected app's tools in My settings without reconnecting
+* [Core] Kuma keeps replying after you refresh or leave [#6346](https://github.com/baserow/baserow/issues/6346)
+  * The export worker also consumes chat_run
+  * Custom worker commands must add chat_run to -Q
+  * Export worker gets 120s to stop in Compose/Helm
+  * New Helm value for that grace period
+  * New BASEROW_ASGI_HTTP_MAX_CONCURRENT_STREAMS
+  * Stop waits for active tools to finish
+* [Core] Pending invitations show the applications, tables, views and teams they are for. [#6358](https://github.com/baserow/baserow/issues/6358)
+* [Dashboard] Adapts dashboard layouts to smaller screens in view mode [#6364](https://github.com/baserow/baserow/issues/6364)
+* [Core] Kuma can now create, change and remove data source filters from the filter form, the chat and MCP [#6545](https://github.com/baserow/baserow/issues/6545)
+* [Builder] Let visitors report published applications for abuse from the 'Made with Baserow' badge [#6579](https://github.com/baserow/baserow/issues/6579)
+* [Core] Advanced and Enterprise workspaces can take snapshots of their applications automatically, on a schedule. [#6607](https://github.com/baserow/baserow/issues/6607)
+* [Core] Snapshots now use a per-workspace allowance: each application has a max number of snapshots, a new snapshot replaces the oldest unprotected one, and snapshots can be protected so they're never replaced. [#6607](https://github.com/baserow/baserow/issues/6607)
+* [Core] Create workspace identities and use them to authorize local Baserow integrations [#6747](https://github.com/baserow/baserow/issues/6747)
+* [Core] Share permanent invitation links to workspaces, applications, tables, views and teams [#6747](https://github.com/baserow/baserow/issues/6747)
+* [Integration] Show integration errors in the application sidebar and settings [#6747](https://github.com/baserow/baserow/issues/6747)
+* [Builder] Published applications no longer store analytics or monitoring identifiers in the browser of their visitors, and only collect anonymous page views [#6839](https://github.com/baserow/baserow/issues/6839)
+* [Core] Add the cleanup_dead_channel_subscriptions management command
+* [Database] Added semantic search to fields and search actions
+* [Core] Added the Lab Operations template
+* [Core] Added the Supplier Quality template
+* [Builder] Adds an HTTP request data source that reads JSON from an API, as one record or a list [#5564](https://github.com/baserow/baserow/issues/5564)
+* [Core] Agent replies say when the AI provider account has no credits left
+* [Core] Agent tools bring along the tools they need [#6259](https://github.com/baserow/baserow/issues/6259)
+* [Core] Allow instance admins to exclude workspaces from instance AI providers
+* [Database] Assign identities to rows and mention them in row comments [#6259](https://github.com/baserow/baserow/issues/6259)
+* [Core] Clicking a function, operator or data reference in an expression now shows it in the data explorer
+* [Core] Improve initial page load performance
+* [Core] Keeps Baserow working through short Redis restarts and failovers
+* [Core] Kuma can build, edit and test Agents. Triggers it adds start turned off
+* [Core] MCP tools tell clients whether they can reach outside the workspace, and BASEROW_MCP_OPENAI_APPS_CHALLENGE serves OpenAI's domain verification token for ChatGPT app submission
+* [Core] Only include the used icons to reduce the initial CSS size
+* [Core] Optionally compress large realtime messages in Redis
+* [Core] Redesigned how data looks in expressions, making it easier to see where each value comes from
+* [Core] Redesigned the workspace sidebar header with a breadcrumb and a dedicated workspace switcher.
+* [Integration] Redesigns the filter, sort and search controls in the automation and dashboard sidebars
+* [Core] Refresh member, invitation, team and identity management pages [#6143](https://github.com/baserow/baserow/issues/6143)
+* [Dashboard] Remove the beta label from the Dashboard Builder.
+* [Dashboard] Show new dashboard widgets in place while they are being created and scroll them into view.
+* [Automation] Show the values of previous steps in the automation data explorer [#6146](https://github.com/baserow/baserow/issues/6146)
+* [Integration] Simplify the Slack integration setup with a link that creates a preconfigured Slack app [#6587](https://github.com/baserow/baserow/issues/6587)
+* [Core] Tracks AI token usage so plugins can limit AI requests and show their cost per message or run
+
+### Bug fixes
+* [Core] Admins can no longer be locked out of databases, tables or views by a lower role [#1532](https://github.com/baserow/baserow/issues/1532)
+* [Integration] Personal views are no longer offered by the Local Baserow integration and can't be set on its services. [#3364](https://github.com/baserow/baserow/issues/3364)
+* [Builder] Ensure Builder's Input text element's email validator matches the strict validation in the backend. [#4608](https://github.com/baserow/baserow/issues/4608)
+* [Builder] Prevent adding a dot to the name of an application builder subdomain, because the resulting domain can't be served securely. [#6085](https://github.com/baserow/baserow/issues/6085)
+* [Builder] Apply sensitive data export settings consistently across applications [#6115](https://github.com/baserow/baserow/issues/6115)
+* [Core] Fix backend plugins installing outside the venv [#6127](https://github.com/baserow/baserow/issues/6127)
+* [Core] Removes private sample values from exports and templates while preserving their data structure [#6330](https://github.com/baserow/baserow/issues/6330)
+* [Builder] Explain HTML embed rendering limitations with an information hint in the application editor. [#6333](https://github.com/baserow/baserow/issues/6333)
+* [Builder] Fixes the data source form closing and the page editor reloading when a data source is created [#6375](https://github.com/baserow/baserow/issues/6375)
+* [Builder] Shows selected record names when Builder Preview loads [#6381](https://github.com/baserow/baserow/issues/6381)
+* [Database] Fix importing, duplicating or snapshotting a database when a formula looks up through a deleted link field. [#6418](https://github.com/baserow/baserow/issues/6418)
+* [Database] Shared view and form pages no longer open for views inside a template [#6439](https://github.com/baserow/baserow/issues/6439)
+* [Database] Copies of a data sync keep their key and can be synced again [#6443](https://github.com/baserow/baserow/issues/6443)
+* [Database] Fixes for copied Baserow table data syncs: a copy stays synced whatever the database order and keeps its select options [#6444](https://github.com/baserow/baserow/issues/6444)
+* [Core] Jobs no longer stay running when their workspace is permanently deleted while they run. [#6445](https://github.com/baserow/baserow/issues/6445)
+* [Core] Imports that run out of time while making image thumbnails now stop with a timeout error [#6447](https://github.com/baserow/baserow/issues/6447)
+* [Automation] Automation nodes no longer show the fields of a table the user has no access to [#6508](https://github.com/baserow/baserow/issues/6508)
+  * Test run data and run history stored before the upgrade get the tables they were built from in a background task. A workflow that still can't be filled after three tries is logged and can be filled with the fill_automation_table_ids management command once the cause is fixed.
+* [Core] Changes made over MCP can be undone with the new undo and redo tools [#6508](https://github.com/baserow/baserow/issues/6508)
+* [Automation] Kuma keeps an existing automation node when adding a new one before it [#6508](https://github.com/baserow/baserow/issues/6508)
+* [Automation] Kuma no longer overwrites an automation value the user edited while Kuma was generating its formula [#6508](https://github.com/baserow/baserow/issues/6508)
+* [Automation] Kuma now updates the row an earlier automation step created instead of the row that triggered the workflow [#6508](https://github.com/baserow/baserow/issues/6508)
+* [Builder] Undo and redo now restore table columns, menu items, choice options and property options of application builder elements [#6508](https://github.com/baserow/baserow/issues/6508)
+* [Core] Role changes in the share dialog, members page and teams page can no longer be undone [#6532](https://github.com/baserow/baserow/issues/6532)
+* [Core] Team changes can no longer be undone [#6538](https://github.com/baserow/baserow/issues/6538)
+* [Builder] Fix required field validation for conditional form inputs [#6576](https://github.com/baserow/baserow/issues/6576)
+* [Automation] Fixes restoring and emptying the trash for deleted automations [#6601](https://github.com/baserow/baserow/issues/6601)
+* [Core] Signed-out template previews show their applications and dashboards instead of loading forever [#6646](https://github.com/baserow/baserow/issues/6646)
+* [Core] Don't keep form values Firefox restores after a page reload [#6697](https://github.com/baserow/baserow/issues/6697)
+* [Dashboard] Keeps dashboard widgets visible while refreshing, with smooth chart transitions [#6796](https://github.com/baserow/baserow/issues/6796)
+* [Builder] Fixes scripts inside an HTML element not running in published applications and in Preview [#6855](https://github.com/baserow/baserow/issues/6855)
+* [Core] Realtime no longer fails with many MCP clients [#6935](https://github.com/baserow/baserow/issues/6935)
+* [Database] Faster row API for tables with many links [#6937](https://github.com/baserow/baserow/issues/6937)
+* [Database] Keep realtime changes on tables without a view [#6943](https://github.com/baserow/baserow/issues/6943)
+* [Database] Allow copying the configuration of a collaborative view into your personal view
+* [Core] Background workers recover on their own when a task leaves a database transaction open, instead of failing every later task
+* [Core] Building the web-frontend without Sentry source map upload needs about a third less memory: server source maps are now only built when Sentry uploads them
+* [Core] Changing a user's password from the admin panel now signs them out of their other sessions
+* [Dashboard] Fix chart widgets and their data sources failing to save when a series is sent without its chart type or aggregation.
+* [Builder] Clicking an option's checkbox in a multi-select Choice or Record selector dropdown now selects it
+* [Database] Fix copies failing on collaborator view defaults
+  * Only defaults saved through the API as plain ids
+* [Builder] Fix an error when creating a table element with fields through the API.
+* [Dashboard] Fix dashboards failing to load in older browsers such as Firefox 114.
+* [Builder] Fix an error in the application editor when the page preview is scrolled above the viewport.
+* [Database] Fix id based view filters matching every row for an invalid value
+* [Core] Fix real-time updates failing with "Connection closed by server" when Redis closes idle connections or fails over
+* [Builder] Fix an error when validating a required record selector element without a value.
+* [Core] Fix restoring a snapshot whose creator was deleted
+* [Database] Fix slow parsing of long duration values
+* [Builder] Fix the untranslated description of disabled image constraint options in the Application builder theme settings.
+* [Builder] Fix an error when changing the page background image of an application theme.
+* [Builder] Fixes a server error when a builder dispatch request body is not a JSON object
+* [Builder] Fixes actions in nested tables failing to access the clicked row
+* [Builder] Fixes an error when dispatching a workflow action that has no service through the API
+* [Database] Fixes errors when a grid cell or context menu is removed before it finished opening
+* [Builder] Fixes form submission blocked by fields inside hidden containers [#6462](https://github.com/baserow/baserow/issues/6462)
+* [Core] Fixes Kuma stopping mid-answer on dropped connections, some linked tables and taken page paths
+* [Database] Fixes row history growing too large when linked rows have long names
+* [Automation] Fixes sensitive data filtering in Automation exports [#6330](https://github.com/baserow/baserow/issues/6330)
+* [Builder] Fixes sensitive data filtering in Builder application exports [#6330](https://github.com/baserow/baserow/issues/6330)
+* [Dashboard] Fixes sensitive data filtering in Dashboard exports and missing integrations during imports [#6330](https://github.com/baserow/baserow/issues/6330)
+* [Automation] Fixes the trigger list in a new workflow not scrolling with the mouse wheel
+* [Core] Fixes variable names in translations so values show up correctly
+* [Integration] Hardens integration checks
+* [Core] Importing apps without their databases no longer fails.
+* [Integration] Improve integration validation
+* [Builder] Kuma's application builder tools now reject changes to pages, elements, data sources or actions that belong to another workspace.
+* [Core] Formula and lookup fields can no longer read a table the user can't see through a second link, and Kuma's formula checks no longer reveal its fields [#6259](https://github.com/baserow/baserow/issues/6259)
+* [Builder] Limit the number of decimal places in the number_format formula
+* [Core] Signing in to MCP with an old endpoint URL now shows only that endpoint's tools, and the ChatGPT setup steps are back in the MCP settings
+* [Core] Other open tabs now go to the login page after a password change instead of showing an error
+* [Database] PostgreSQL data sync no longer crashes the export worker when the remote server returns a malformed array value
+* [Core] Protected file downloads now require signing in again after a password change
+* [Builder] Published sites now reload to the new version instead of showing an error when a visitor keeps using a tab opened before the site was published again.
+* [Automation] Redo restores an automation after undoing its creation, and undoing an automation's deletion or redoing its duplication no longer fails
+* [Database] Respect hidden fields of restricted views in ad hoc filters, sorts, search and field aggregations [#6912](https://github.com/baserow/baserow/issues/6912)
+* [Builder] Restricts custom JavaScript, HTML element scripts and iframe embeds on the editor hostname
+* [Database] Rich text no longer treats @<number> in email addresses or words as a user mention [#5512](https://github.com/baserow/baserow/issues/5512)
+* [Database] Shared views update after linked-table changes [#6339](https://github.com/baserow/baserow/issues/6339)
+  * Rows leave or enter public and restricted views
+  * Creating a linked row works in restricted views
+* [Core] Show an ellipsis for long application names in the workspace sidebar
+* [Database] Speeds up listing fields on tables with many formula fields
+* [Automation] Speeds up loading workflows in the automation editor.
+* [Database] Speeds up opening a view for the first time after fields were added
+* [Core] Stop copying realtime messages to connections of stopped backend processes
+* [Core] Stop reporting AI provider errors like an invalid key, no credits left or a rate limit as server errors in AI fields, AI formulas, AI prompt actions, agents and the assistant
+* [Core] Stop reporting failed AI provider model tests as server errors
+* [Core] The API reference now loads on air-gapped installations.
+* [Core] Upgrade certifi to 2026.10.23
+* [Automation] Workflow runs that stop unexpectedly are now marked as interrupted after about an hour, not a day.
+* [Builder] Workspace exports no longer include the client secret of application OpenID Connect login providers
+
+### Refactors
+* [Builder] Improves application context data scope management for Builder elements
+* [Builder] Speed up republishing Application Builder applications with many data sources and workflow actions.
+* [Core] Update Docker base images to Python 3.14.8
+* [Core] Update and speed up the embeddings server
+  * Helm and Cloudron now use embeddings 1.1.0
+  * Inference threads follow the CPU limit
+  * Health checks answer during long requests
+  * Large requests no longer run out of memory
+* [Core] Update Node.js to 24.22.1 for the October 2026 security release
+
+### Breaking API changes
+* [Core] Replaces the audit log users endpoint with the new actors endpoint [#5781](https://github.com/baserow/baserow/issues/5781)
+* [Database] MCP database tools return errors in one format [#6259](https://github.com/baserow/baserow/issues/6259)
+  * Failed items are listed in errors with a code
+  * error is set when nothing was changed
+  * Row tools reject empty lists
+* [Database] Password fields can no longer have view default values [#6321](https://github.com/baserow/baserow/issues/6321)
+  * PATCH /api/database/views/{view_id}/default-values/ responds with ERROR_REQUEST_BODY_VALIDATION for a password field.
+  * Existing default values of password fields are deleted, and new rows leave password fields empty unless a value is given.
+* [Core] Applications have a max of 0 snapshots until an admin raises it, in the snapshots modal or the workspace's Snapshots settings. Applications that already have snapshots get a max of that many. [#6607](https://github.com/baserow/baserow/issues/6607)
+  * API: creating a snapshot of an application with a max of 0 returns ERROR_MAX_SNAPSHOTS_IS_ZERO, and of an application at its max whose snapshots are all protected returns ERROR_MAX_SNAPSHOTS_FULL_OF_PROTECTED. Pass raise_max_snapshots to raise the max by one first.
+  * API: snapshots are created protected. Pass protected false to let a later snapshot replace it once the application is at its max.
+* [Core] Boolean environment variables only read true, 1, yes, y, t and on as true, case-insensitive; any other value, including false, 0 and no, now means false
+  * BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS
+  * BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS
+* [Database] View row listings now return a 400 error when more rows are requested than BASEROW_ROW_PAGE_SIZE_LIMIT (200 by default), and the workspace agents listing when more than 200 agents are requested. Set the same BASEROW_ROW_PAGE_SIZE_LIMIT on the backend and the web-frontend.
+* [Database] Linking rows now needs read access to the linked table
+  * Database tokens and roles without read access to the linked table get a 401 when they set link row values, including resending existing links or removing one of several. Clearing the field still works.
+  * The same applies to `__join`, file imports, Application Builder and automation actions, and default values of personal views.
+  * Saving a link row default value on a view, copying one into a collaborative view, or making a personal view with one collaborative, needs read access to the linked table. Collaborative and restricted views then apply it to every new row. Link row defaults saved before this release are not re-checked, and are removed when the field links to another table.
+  * Setting the row of a `link_row_has` or `link_row_has_not` view filter needs read access to the linked table.
+* [Core] Remove pip and requests from the embeddings image
+  * transformers is replaced by tokenizers
+  * Health checks can't import requests anymore
+  * Use python -m ensurepip --default-pip for pip
+  * The image moves to Python 3.14 and Debian 13
+* [Core] Remove pip from the backend and all-in-one images
+  * RUN pip install fails in custom images
+  * Run /baserow/venv/bin/python -m ensurepip first
+* [Core] Upgrade Caddy to 2.11.7 and supervisor to 4.3.0
+  * Request headers are capped at 128 KiB
+  * Header names containing dots are dropped
+  * Stalled uploads and downloads abort after 1 min
+  * supervisord moved to /usr/local/bin
+
+
+## Released 2.4.3
+
+### Bug fixes
+* [Database] Fix select option values containing dollar signs not being converted correctly when changing the field type.
+
+
+## Released 2.4.2
+
+### New features
+* [Dashboard] Choose custom colors for dashboard chart series
+* [Dashboard] Set bucket limits for grouped dashboard data sources
+* [Dashboard] Support more field types when grouping dashboard data sources
+
+### Bug fixes
+* [Core] Keep what users type or tick in forms and on the login page before the page finishes loading [#3185](https://github.com/baserow/baserow/issues/3185)
+* [Core] Allow OpenID Connect sign-in for users identified by a claim other than their email (e.g. the AWS Cognito user id) when the provider reports their email as unverified. [#6534](https://github.com/baserow/baserow/issues/6534)
+* [Database] Fix grouped public views sorted by hidden fields [#6615](https://github.com/baserow/baserow/issues/6615)
+* [Database] Fix grouping and sorting of date-only created and modified fields, and row placement in timed date groups [#6616](https://github.com/baserow/baserow/issues/6616)
+* [Database] Fix the periodic check of views with date filters failing on large instances, so their webhooks are sent again. The first check after upgrading can send late "Rows enter view" webhooks for rows missed earlier [#6655](https://github.com/baserow/baserow/issues/6655)
+* [Database] A search table that fails to be created no longer stops background tasks, such as exports and search updates, from running.
+* [Automation] A scheduled workflow that fails to start no longer stops other scheduled workflows from running.
+* [Core] Build password reset, email change, invitation and notification links from BASEROW_EMBEDDED_SHARE_URL. The base_url request field of these endpoints is now ignored.
+* [Core] Don't sign in users with two-factor authentication when they verify their email
+* [Builder] Enforce element and page visibility when running actions in published applications
+* [Core] Fix Celery workers that stop picking up tasks after losing the Redis connection
+* [Core] Limit how often password reset and verification emails can be requested.
+* [Core] Only the owner of an invited email address can accept a workspace invitation
+* [Core] Only workspace admins can restore a trashed workspace or empty its trash
+* [Core] Prevents SSO logins from sending the session token to a crafted redirect address
+* [Automation] Published workflows now stop when their workspace is moved to the trash, instead of continuing to run and preventing other scheduled workflows from running.
+* [Database] Search now works in workspaces whose search data could not be stored because of a name clash with another workspace.
+* [Integration] Stop returning AI integration API keys in API responses
+
+### Breaking API changes
+* [Core] Accepting a workspace invitation requires the emailed token or a verified email address
+  * POST /api/workspaces/invitations/{id}/accept/ takes an optional token
+  * Without it, unverified users get ERROR_GROUP_INVITATION_EMAIL_NOT_VERIFIED, unless the instance has no SMTP server configured
+* [Automation] HTTP triggers keep the caller's Authorization, Cookie and Proxy-Authorization headers out of the workflow, and imported applications get their own HTTP trigger URLs.
+  * Formulas reading these headers get no value
+  * Send caller secrets in another header or a query parameter
+  * Update callers of imported HTTP triggers to the new URL
+* [Core] Refreshing a token returns a new refresh token and revokes the one that was used
+  * POST /api/user/token-refresh/ now also returns refresh_token and user_session. Use the new refresh token for the next refresh.
+  * The previous refresh token stops working after 30 seconds, and using it after that signs the whole session off.
+  * Set BASEROW_ROTATE_REFRESH_TOKENS=false to keep the previous behaviour.
+* [Core] Secure file serve downloads files opened directly unless they are images, PDFs or plain text
+  * HTML, SVG, BMP, CSV, JSON, Markdown, audio, video and files with no extension now download when opened directly
+  * Images, audio and video shown inside Baserow are not affected
+  * Every file is served with a sandbox Content-Security-Policy
+* [Core] SSO logins check the state on callbacks, so custom OpenID Connect providers must return it
+  * OAuth2 and OpenID Connect callbacks are rejected unless the state matches the login started by the same browser with the same provider.
+  * A custom OpenID Connect identity provider that doesn't return the state sent to it can no longer be used to log in.
+
+
 ## Released 2.4.1
 
 ### New features

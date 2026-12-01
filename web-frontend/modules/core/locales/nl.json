@@ -1,4 +1,101 @@
 {
+    "applicationSnapshotPermissions": {
+        "description": "Inclusief de machtigingen die zijn ingesteld op de {applicationTypeName}."
+    },
+    "untrustedContentReviewModal": {
+        "title": "Geïmporteerde inhoud controleren",
+        "publishBlocked": "Controleer en vertrouw de geïmporteerde inhoud voordat je publiceert.",
+        "description": "Geïmporteerde inhoud is geblokkeerd om je gegevens en bezoekers te beschermen. Schakel deze alleen in als je de bron vertrouwt en hebt gecontroleerd wat de inhoud doet.",
+        "contents": "Inhoud gevonden tijdens het importeren",
+        "typeHtml": "HTML-element",
+        "riskHtml": "Voegt opmaakcode rechtstreeks in de pagina in. Dit kan externe bronnen laden of informatie van bezoekers verzamelen.",
+        "riskHeadHtml": "Voegt HTML toe aan de head van elke pagina. Dit kan scripts uitvoeren of externe bronnen laden in de browser van bezoekers.",
+        "riskIframe": "Sluit een andere pagina of HTML in die misleidende inhoud kan tonen of informatie kan verzamelen die bezoekers invoeren.",
+        "riskCode": "Voert code uit die gegevens kan lezen, wijzigen of naar externe diensten kan sturen met de toegang die voor de workflow is geconfigureerd.",
+        "riskScript": "Voert JavaScript uit in de browser van bezoekers dat toegang kan krijgen tot paginagegevens of informatie naar externe diensten kan sturen.",
+        "riskStyles": "Wijzigt het uiterlijk van de pagina en kan inhoud verbergen of vermommen. Externe stylesheets maken bovendien verbinding met een server van een derde partij.",
+        "riskUnknown": "Kan code uitvoeren of externe bronnen laden. Controleer de configuratie voordat je dit inschakelt.",
+        "confirmation": "Deze lijst is een momentopname van het importeren en kan inmiddels zijn gewijzigd. Door te vertrouwen wordt alle huidige aangepaste inhoud ingeschakeld. Publiceer opnieuw om deze ook in de gepubliceerde versie in te schakelen.",
+        "trust": "Inhoud vertrouwen",
+        "empty": "Bij het importeren is geen actieve inhoud vastgelegd. Controleer de huidige inhoud in de editor voordat je deze vertrouwt.",
+        "page": "Pagina: {name}",
+        "typeIframe": "Iframe",
+        "typeCodeAction": "Code-actie",
+        "typeCodeNode": "Code-node",
+        "typeCss": "Aangepaste CSS",
+        "typeJs": "Aangepaste JavaScript",
+        "typeHeadHtml": "Aangepaste HTML in head",
+        "typeScript": "Extern script",
+        "typeStylesheet": "Externe stylesheet",
+        "typeUnknown": "Actieve inhoud",
+        "errorTitle": "Inhoud kon niet worden vertrouwd",
+        "errorMessage": "De inhoud is nog steeds geblokkeerd. Controleer je machtigingen en probeer het opnieuw."
+    },
+    "applicationUntrustedContentAlert": {
+        "title": "Niet-vertrouwde inhoud geblokkeerd",
+        "review": "Controleren en vertrouwen"
+    },
+    "mcpAuthorize": {
+        "title": "{client} verbinden",
+        "titleFrom": "{client} verbinden vanaf {host}",
+        "subtitle": "De app handelt als jij in de werkruimte die je kiest.",
+        "unverified": "Niet geverifieerd · stuurt je terug naar {host}",
+        "returns": "Keert terug naar {host}",
+        "workspace": "Werkruimte",
+        "databases": "{count} database | {count} databases",
+        "noWorkspaces": "Je kunt in geen van je werkruimtes apps verbinden. Vraag een werkruimtebeheerder om toegang.",
+        "loopbackWarning": "Deze app logt in via je eigen computer. Elk programma daarop zou deze naam kunnen gebruiken, dus ga alleen verder als je het inloggen zojuist zelf hebt gestart.",
+        "signedIn": "Ingelogd als {email}",
+        "allow": "Toestaan",
+        "deny": "Weigeren",
+        "invalid": "Dit autorisatieverzoek is niet geldig.",
+        "invalidMessage": "Probeer opnieuw te verbinden vanuit de app. Als het blijft gebeuren, verwijder dan de Baserow-server uit de app en voeg deze opnieuw toe.",
+        "unknownClient": "De aanmeldregistratie van deze app is onbekend of verlopen. Verwijder de Baserow-server uit de app en voeg deze opnieuw toe.",
+        "clientRejected": "Deze app kan niet inloggen op deze Baserow-server. Een Baserow-beheerder kan de reden vinden in de serverlog.",
+        "invalidTarget": "Deze server-URL kan niet worden gebruikt om in te loggen. Kopieer de URL van het tabblad OAuth in je Baserow MCP-instellingen en voeg de server opnieuw toe aan de app.",
+        "legacyWarning": "Je hebt verbinding gemaakt via het oude MCP-eindpunt, dus alleen deze tools zijn beschikbaar. Gebruik de URL van het tabblad OAuth in je Baserow MCP-instellingen om toegang te krijgen tot alle tools.",
+        "legacyTools": "Tools",
+        "legacySubtitle": "De app handelt als jij in de werkruimte van het oude MCP-eindpunt.",
+        "legacyNoTools": "Het oude MCP-eindpunt heeft geen tools beschikbaar. Gebruik in plaats daarvan de URL van het tabblad OAuth in je Baserow MCP-instellingen.",
+        "legacyEndpointNotFound": "Deze URL van het oude MCP-eindpunt bestaat niet of is niet van jou. Gebruik in plaats daarvan de URL van het tabblad OAuth in je Baserow MCP-instellingen.",
+        "loadFailed": "Dit aanmeldverzoek kon niet worden geladen.",
+        "loadFailedMessage": "Controleer je verbinding en laad de pagina opnieuw om het nog eens te proberen.",
+        "failed": "De verbinding kon niet worden voltooid.",
+        "framed": "Voor je veiligheid kan deze pagina niet binnen een andere site worden getoond. Open de pagina in een eigen browservenster om door te gaan."
+    },
+    "mcpToolPicker": {
+        "tools": "Wat de app kan doen",
+        "readOnly": "Alleen-lezen",
+        "fullAccess": "Volledige toegang",
+        "none": "Geen",
+        "noTools": "Er zijn geen tools beschikbaar.",
+        "deletes": "Verwijdert",
+        "overwrites": "Overschrijft",
+        "areaWorkspace": "Werkruimte",
+        "workspaceRead": "De werkruimte doorzoeken",
+        "workspaceUndo": "Wijzigingen ongedaan maken en opnieuw uitvoeren",
+        "areaDatabase": "Databases",
+        "databaseRead": "Tabellen en rijen lezen",
+        "databaseEdit": "Maken en wijzigen",
+        "databaseDelete": "Verwijderen",
+        "areaAutomation": "Automatiseringen",
+        "automationRead": "Workflows en nodes lezen",
+        "automationEdit": "Maken en wijzigen",
+        "automationDelete": "Verwijderen",
+        "areaDashboard": "Dashboards",
+        "dashboardRead": "Dashboards en widgets lezen",
+        "dashboardEdit": "Maken en wijzigen",
+        "dashboardDelete": "Verwijderen",
+        "areaDataSources": "Gegevensbronnen",
+        "dataSourcesRead": "Filters lezen",
+        "dataSourcesEdit": "Filters wijzigen",
+        "areaAuditLog": "Audit log",
+        "auditLogRead": "De audit log lezen",
+        "areaBuilder": "Applicatie bouwer",
+        "builderRead": "Applicaties lezen",
+        "builderEdit": "Maken en wijzigen",
+        "builderDelete": "Verwijderen"
+    },
     "paginator": {
         "page": "pagina",
         "of": "van {pages}"
@@ -49,7 +146,9 @@
         "goToWorkspaces": "Ga naar je werkruimtes"
     },
     "copied": {
-        "label": "Gekopieerd!"
+        "label": "Gekopieerd!",
+        "linkFailedTitle": "Link niet gekopieerd",
+        "linkFailedMessage": "Je browser stond kopiëren naar het klembord niet toe. Sta dit toe en probeer het opnieuw."
     },
     "sidebarApplication": {
         "renameApplication": "Hernoem {type}",
@@ -70,6 +169,10 @@
         "dashboard": "Dashboard",
         "trash": "Prullenbak",
         "settings": "Instellingen",
+        "workspaceSettings": "Instellingen",
+        "help": "Help",
+        "knowledgeBase": "Kennisbank",
+        "apiDocumentation": "API-documentatie",
         "replayGuidedTour": "Rondleiding opnieuw afspelen",
         "members": "Leden",
         "notifications": "Meldingen",
@@ -77,14 +180,18 @@
         "home": "Home",
         "people": "Gebruikers",
         "addNewWorkspace": "Nieuwe werkruimte toevoegen",
+        "noWorkspacesFound": "Geen overeenkomende werkruimtes",
+        "workspaceActions": "Acties voor {workspace}",
         "adminTools": "Beheerprogramma's",
         "recents": "Recent",
+        "overview": "Overzicht",
         "allWorkspaces": "Alle werkruimtes",
         "recentlyViewed": "Recent bekeken",
         "backToHome": "Terug naar home",
         "templates": "Sjablonen",
         "adminSettings": "Beheerdersinstellingen",
-        "licenses": "Licenties"
+        "licenses": "Licenties",
+        "adminContentCategory": "Inhoud"
     },
     "accountForm": {
         "nameLabel": "Je naam",
@@ -136,6 +243,24 @@
     },
     "invitationTitle": "Uitnodiging",
     "invitationMessage": "{invitedBy} heeft je uitgenodigd om lid te worden van {workspace}.",
+    "invitationLinkMessage": "Je bent uitgenodigd om lid te worden van {workspace}.",
+    "invitationLinkJoin": {
+        "title": "Lid worden van {workspace}",
+        "joinAs": "Je wordt lid als {email}. De leden van de werkruimte kunnen je naam en e-mailadres zien.",
+        "join": "Lid worden van werkruimte",
+        "upgradeTitle": "Je rol in {workspace} wijzigen",
+        "upgradeRole": "Je bent al lid van deze werkruimte. Je rol verandert van {from} naar {to}.",
+        "upgrade": "Mijn rol wijzigen",
+        "scopeIn": "{name} in {workspace}",
+        "upgradeScopeTitle": "Je rol op {name} wijzigen",
+        "upgradeScopeRole": "Je bent al lid van {workspace}. Je rol op {name} verandert van {from} naar {to}.",
+        "failed": "Kon geen lid worden van de werkruimte",
+        "failedMessage": "Er is iets misgegaan bij het lid worden van de werkruimte. Probeer het opnieuw.",
+        "invalidLinkMessage": "Deze uitnodigingslink is niet meer geldig. Vraag de persoon die de link heeft gedeeld om een nieuwe.",
+        "addMemberTitle": "Lid worden van {name}",
+        "addMember": "Je bent al lid van {workspace}. Je wordt toegevoegd aan {name}.",
+        "addMemberButton": "Lid worden"
+    },
     "workspaceForm": {
         "nameLabel": "Naam"
     },
@@ -152,7 +277,79 @@
         "title": "Uitnodiging",
         "message": "{by} heeft je uitgenodigd om lid te worden van {workspace}.",
         "reject": "Weigeren",
-        "accept": "Accepteren"
+        "accept": "Accepteren",
+        "emailNotVerified": "Verifieer je e-mailadres om deze uitnodiging te accepteren, of open de link in de uitnodigingsmail.",
+        "sendVerificationEmail": "Verificatiemail versturen"
+    },
+    "inviteModal": {
+        "backTo": "Terug naar {level}: {title}",
+        "emailRoute": "Uitnodigen per e-mail",
+        "linkRoute": "Uitnodigingslinks",
+        "emailTitle": "Leden uitnodigen per e-mail",
+        "linkTitle": "Leden uitnodigen met een link",
+        "linkEmptyTitle": "Je hebt nog geen uitnodigingslink gemaakt",
+        "linkEmptyDescription": "Je kunt meerdere links met verschillende rollen maken.",
+        "linkEmptyDescriptionNoRole": "Iedereen met wie je een link deelt, kan lid worden. Je kunt zoveel links maken als je nodig hebt.",
+        "linkColumn": "Link",
+        "linkName": "Naam",
+        "linkNamePlaceholder": "Bijv. Salesteam",
+        "linkAdd": "Link toevoegen",
+        "linkInviteAs": "Uitnodigen als",
+        "linkNoRole": "Geen rol",
+        "linkCopy": "Link kopiëren",
+        "linkDelete": "Link verwijderen",
+        "linkAddPassword": "Beveiligen met een wachtwoord",
+        "linkPasswordProtected": "Beveiligd met een wachtwoord",
+        "pendingTitle": "Openstaande uitnodigingen",
+        "pendingEmptyTitle": "Er staan geen uitnodigingen open.",
+        "pendingEmptyDescription": "Uitnodigingen staan hier totdat ze zijn geaccepteerd.",
+        "pendingRoleHeading": "Werkruimterol",
+        "pendingInvitedTo": "Uitgenodigd voor: {targets}",
+        "pendingWorkspace": "Werkruimte",
+        "pendingMoreTargets": "+{count} meer"
+    },
+    "invitationLinkPasswordModal": {
+        "newTitle": "Link beveiligen met een wachtwoord",
+        "changeTitle": "Wachtwoord van link wijzigen",
+        "description": "Personen die de link openen, moeten dit wachtwoord invoeren voordat ze de uitnodiging kunnen zien of lid kunnen worden. Als je het wijzigt, wordt iedereen buitengesloten die alleen het vorige wachtwoord kent.",
+        "save": "Wachtwoord opslaan",
+        "remove": "Wachtwoord verwijderen"
+    },
+    "invitationLinkPassword": {
+        "title": "Deze uitnodigingslink is beveiligd met een wachtwoord",
+        "description": "Voer het wachtwoord in dat je hebt gekregen om door te gaan.",
+        "passwordLabel": "Wachtwoord",
+        "continue": "Doorgaan",
+        "incorrectTitle": "Onjuist wachtwoord",
+        "incorrectMessage": "Het wachtwoord is niet juist. Vraag de persoon die de link heeft gedeeld om het juiste wachtwoord."
+    },
+    "invitationLinkDeleteModal": {
+        "title": "Link verwijderen",
+        "deleteWarning": "Weet je zeker dat je deze uitnodigingslink voor {workspaceName} wilt verwijderen? Na het verwijderen is het niet meer mogelijk om via deze link lid te worden van de werkruimte. Iedereen met wie je de link hebt gedeeld, kan deze niet meer gebruiken. Personen die er al via zijn toegetreden, behouden hun toegang.",
+        "delete": "Link verwijderen"
+    },
+    "invitationLinkAdminConfirmModal": {
+        "title": "Uitnodigen als beheerder via een link?",
+        "message": "Iedereen met deze link kan als beheerder lid worden van de werkruimte, en beheerders kunnen alles daarin beheren, inclusief de leden en uitnodigingslinks. Deel de link alleen met mensen die je vertrouwt.",
+        "confirm": "Uitnodigen als beheerder"
+    },
+    "scopeAccessList": {
+        "remove": "Verwijderen"
+    },
+    "inviteInput": {
+        "batchLimitExceeded": "Je kunt maximaal {limit} e-mailadressen tegelijk uitnodigen. Verwijder de extra adressen om door te gaan.",
+        "placeholder": "Typ of plak e-mailadressen",
+        "invite": "Uitnodigen",
+        "inviteAs": "{count} uitnodigen als {role}",
+        "tabAll": "Alle",
+        "inviteEmail": "{email} uitnodigen",
+        "inviteEmailDescription": "Wordt lid van de werkruimte als {role}",
+        "alreadyInvited": "Er staat al een uitnodiging open.\nJe kunt de rol wijzigen op de pagina Uitnodigingen in plaats van opnieuw uit te nodigen.",
+        "alreadyMember": "Is al lid van deze werkruimte",
+        "invitedHint": "Uitgenodigd",
+        "memberHint": "Lid",
+        "roleNotForEmails": "Een nieuw persoon kan niet worden uitgenodigd met de rol {role}",
+        "noResults": "Typ een volledig e-mailadres om iemand uit te nodigen."
     },
     "workspaceMemberModal": {
         "membersModalTitle": "Leden van {workspace}",
@@ -195,11 +392,246 @@
     },
     "templateCategories": {
         "search": "Zoek sjablonen",
-        "title": "Sjablonen"
+        "title": "Sjablonen",
+        "allTemplates": "Alle sjablonen",
+        "noResults": "Geen sjablonen gevonden"
+    },
+    "templateCategoryNames": {
+        "Application Themes": "Applicatiethema's",
+        "Baserow": "Baserow",
+        "Business Continuity": "Bedrijfscontinuïteit",
+        "Business Operations": "Bedrijfsvoering",
+        "Business Strategy": "Bedrijfsstrategie",
+        "Finance and Accounting": "Financiën en boekhouding",
+        "Food and Restaurants": "Eten en restaurants",
+        "Governance": "Governance",
+        "HR and Recruiting": "HR en werving",
+        "Health and Wellness": "Gezondheid en welzijn",
+        "Legal": "Juridisch",
+        "Marketing": "Marketing",
+        "Nonprofits": "Non-profitorganisaties",
+        "Personal and Hobbies": "Persoonlijk en hobby's",
+        "Product Management": "Productmanagement",
+        "Project Management": "Projectmanagement",
+        "Public Sector": "Publieke sector",
+        "Real Estate": "Vastgoed",
+        "Sales and CRM": "Sales en CRM",
+        "Software Development": "Softwareontwikkeling",
+        "Students": "Studenten",
+        "Teachers": "Docenten",
+        "Travel and Outdoors": "Reizen en buitenleven",
+        "🔥 Most Popular": "🔥 Populairst"
+    },
+    "templateEmptyState": {
+        "noResultsTitle": "Geen sjablonen gevonden",
+        "noResultsDescription": "Geen sjablonen komen overeen met “{query}”. Probeer een andere zoekopdracht."
     },
     "templateHeader": {
         "use": "Gebruik deze sjabloon",
         "selectWorkspace": "Kies werkruimte"
+    },
+    "templateInstall": {
+        "use": "Gebruik dit sjabloon",
+        "selectWorkspace": "Werkruimte kiezen",
+        "workspaceNoPermission": "Je hebt geen toestemming om applicaties aan deze werkruimte toe te voegen.",
+        "more": "Meer",
+        "copyLink": "Deellink kopiëren",
+        "copyPrivateLink": "Privé-link kopiëren",
+        "download": "Downloaden",
+        "noWorkspace": "Een sjabloon wordt in een werkruimte geïnstalleerd. Maak eerst een werkruimte en installeer het sjabloon daarna daarin.",
+        "noWorkspaceAskInvite": "Je bent van geen enkele werkruimte lid. Een sjabloon wordt in een werkruimte geïnstalleerd, dus je moet eerst door een beheerder voor een werkruimte worden uitgenodigd.",
+        "createWorkspace": "Werkruimte maken",
+        "createsIdentities": "Maakt ook de identiteiten aan die bij dit sjabloon horen, met toegang tot alleen de applicaties ervan."
+    },
+    "templateDetails": {
+        "back": "Terug naar Sjablonen",
+        "contents": "Wat erin zit",
+        "editDetails": "Details bewerken",
+        "updateContent": "Sjablooninhoud bijwerken",
+        "delete": "Verwijderen",
+        "you": "Jij",
+        "private": "Alleen jij, instantiebeheerders en personen met de privé-link kunnen dit sjabloon zien.",
+        "makePublic": "Openbaar maken",
+        "submitForReviewAgain": "Opnieuw ter beoordeling indienen",
+        "makePrivate": "Privé maken",
+        "blockedTitle": "“{name}” is geblokkeerd",
+        "blockedDescription": "Het staat op het tabblad Geblokkeerd van de beheerpagina Sjablonen.",
+        "blockReasonChangedTitle": "Reden van blokkering van “{name}” gewijzigd",
+        "blockReasonChangedDescription": "Het blijft geblokkeerd en de auteur ziet de nieuwe reden.",
+        "changeBlockReason": "Reden van blokkering wijzigen"
+    },
+    "templateModal": {
+        "officialTemplates": "Officiële sjablonen",
+        "publicTemplates": "Gedeelde sjablonen",
+        "yourTemplates": "Jouw sjablonen",
+        "unavailableTitle": "Sjabloon niet beschikbaar",
+        "unavailableDescription": "Dit sjabloon wordt niet meer gedeeld. De lijst toont de gedeelde sjablonen zoals ze nu zijn.",
+        "linkUnavailableDescription": "De link verwijst naar een sjabloon dat niet bestaat of niet meer wordt gedeeld."
+    },
+    "createUserTemplateModal": {
+        "detailsTitle": "Nieuw sjabloon",
+        "detailsDescription": "Publiceer een herbruikbare kopie van je werk voor andere mensen op deze instantie.",
+        "continue": "Doorgaan",
+        "contentTitle": "Sjablooninhoud kiezen",
+        "contentDescription": "Kies de werkruimte waaruit de inhoud wordt gehaald en kies daarna wat het sjabloon moet bevatten.",
+        "create": "Sjabloon maken",
+        "cannotBeCancelled": "Annuleren is niet mogelijk, omdat het sjabloon al is gemaakt.",
+        "failedAfterCreatedTitle": "Sjabloon gemaakt met een fout",
+        "failedAfterCreatedMessage": "Er is iets misgegaan nadat het was gemaakt.",
+        "failedPublicAfterCreatedTitle": "Sjabloon gemaakt, maar nog privé",
+        "failedPublicAfterCreatedMessage": "Het kon niet openbaar worden gemaakt. Je kunt het openbaar maken via “Jouw sjablonen”."
+    },
+    "userTemplateVisibilityForm": {
+        "visibility": "Zichtbaarheid",
+        "private": "Privé",
+        "privateDescription": "Verborgen in de sjabloonbrowser. Alleen jij, instantiebeheerders en personen met de privé-link kunnen het zien en installeren.",
+        "public": "Openbaar",
+        "publicDescription": "Deze instantie beoordeelt sjablonen niet, dus het verschijnt direct in de browser.",
+        "publicReviewDescription": "Een openbaar sjabloon wordt door een beheerder beoordeeld voordat het in de browser verschijnt.",
+        "listedDescription": "Staat in de sjabloonbrowser. Je kunt het later weer privé maken.",
+        "consent": "Staat in de sjabloonbrowser voor iedereen op deze instantie. Je gaat er ook mee akkoord dat je accountnaam {author} als auteur wordt gedeeld."
+    },
+    "updateUserTemplateModal": {
+        "detailsTitle": "Sjabloon bewerken",
+        "detailsDescription": "Wijzig hoe je sjabloon wordt gepresenteerd. De sjablooninhoud blijft zoals die is.",
+        "contentTitle": "Inhoud bijwerken",
+        "save": "Wijzigingen opslaan",
+        "update": "Sjabloon bijwerken",
+        "updated": "Sjabloon bijgewerkt",
+        "updatedMessage": "Je wijzigingen in “{name}” zijn opgeslagen.",
+        "failedAfterUpdatedTitle": "Sjabloon bijgewerkt met een fout",
+        "failedAfterUpdatedMessage": "Er is iets misgegaan nadat het was bijgewerkt.",
+        "failedPublicAfterUpdatedTitle": "Sjabloon bijgewerkt, maar nog privé",
+        "failedPublicAfterUpdatedMessage": "Het kon niet openbaar worden gemaakt. Je kunt het openbaar maken via “Jouw sjablonen”.",
+        "blockedAfterUpdatedTitle": "Sjabloon bijgewerkt, maar geblokkeerd",
+        "blockedAfterUpdatedMessage": "Een beheerder heeft het geblokkeerd, dus het kan pas openbaar worden gemaakt als de blokkering is opgeheven.",
+        "cannotBeCancelled": "Annuleren is niet mogelijk, omdat het sjabloon al is bijgewerkt.",
+        "invalidKeptDetails": "Het pictogram of een categorie van het sjabloon kan niet meer worden gebruikt. Wijzig deze eerst via “Details bewerken” en werk daarna de inhoud bij.",
+        "reviewTitle": "Door op te slaan gaat dit sjabloon terug naar beoordeling",
+        "reviewText": "De goedgekeurde versie blijft in de sjabloonbrowser staan totdat een beheerder de wijzigingen goedkeurt.",
+        "inReviewTitle": "Dit sjabloon wordt beoordeeld",
+        "inReviewText": "Door op te slaan wordt de versie die wordt beoordeeld vervangen, zodat een beheerder in plaats daarvan je wijzigingen beoordeelt.",
+        "rejectedTitle": "Door op te slaan gaat dit sjabloon niet terug naar beoordeling",
+        "rejectedText": "Het blijft afgewezen. Maak het openbaar zodra je wijzigingen klaar zijn.",
+        "blockedTitle": "Een beheerder krijgt een melding van je wijzigingen",
+        "blockedText": "Dit sjabloon is geblokkeerd, dus alleen een beheerder kan het terugzetten.",
+        "privateTitle": "Door op te slaan wordt dit sjabloon uit de sjabloonbrowser verwijderd",
+        "publicAgainNeedsApproval": "Om het opnieuw openbaar te maken is goedkeuring van een beheerder nodig.",
+        "publicAgainAnyTime": "Je kunt het op elk moment weer openbaar maken."
+    },
+    "deleteUserTemplateModal": {
+        "title": "Weet je zeker dat je “{name}” wilt verwijderen?",
+        "description": "Het sjabloon wordt verwijderd voor iedereen op deze instantie. Kopieën die mensen al in hun werkruimtes hebben geïnstalleerd, blijven ongewijzigd.",
+        "delete": "Sjabloon verwijderen"
+    },
+    "makeTemplatePrivateModal": {
+        "title": "“{name}” privé maken?",
+        "description": "“{name}” verdwijnt uit Gedeelde sjablonen. Kopieën die mensen al hebben geïnstalleerd, blijven in hun werkruimtes staan.",
+        "reviewDescription": "“{name}” komt niet in Gedeelde sjablonen te staan en de beoordeling wordt ingetrokken. Kopieën die mensen al hebben geïnstalleerd, blijven in hun werkruimtes staan.",
+        "makePrivate": "Privé maken"
+    },
+    "makeTemplatePublicModal": {
+        "title": "“{name}” openbaar maken?",
+        "description": "“{name}” komt in de sjabloonbrowser te staan voor iedereen op deze instantie, en je accountnaam, {author}, wordt als auteur gedeeld. Je kunt het later weer privé maken.",
+        "makePublic": "Openbaar maken",
+        "reviewDescription": "“{name}” komt in de sjabloonbrowser te staan voor iedereen op deze instantie zodra een instantiebeheerder het goedkeurt, en je accountnaam, {author}, wordt als auteur gedeeld. Je kunt het later weer privé maken.",
+        "resubmitListedDescription": "De goedgekeurde versie van “{name}” blijft in de sjabloonbrowser staan totdat een instantiebeheerder deze versie goedkeurt, die haar dan vervangt.",
+        "resubmitTitle": "“{name}” opnieuw ter beoordeling indienen?",
+        "submitForReviewAgain": "Opnieuw ter beoordeling indienen"
+    },
+    "userTemplatePrivateLink": {
+        "emptyTitle": "Dit sjabloon heeft geen privé-link",
+        "emptyDescription": "Iedereen met de link kan een voorbeeld van dit sjabloon bekijken. Om het te installeren of te downloaden, moet je inloggen.",
+        "create": "Een privé-link maken",
+        "sharedTitle": "Dit sjabloon wordt gedeeld via een privé-link",
+        "sharedDescription": "Iedereen met de link kan een voorbeeld van dit sjabloon bekijken. Om het te installeren of te downloaden, moet je inloggen.",
+        "copy": "Link kopiëren",
+        "regenerate": "Een nieuwe link genereren",
+        "regenerateHint": "Opnieuw genereren maakt een nieuwe link en maakt de oude onbruikbaar.",
+        "remove": "Privé-link uitschakelen",
+        "createdTitle": "Privé-link gemaakt",
+        "createdDescription": "Iedereen met de link kan een voorbeeld van dit sjabloon bekijken. Om het te installeren of te downloaden, moet je inloggen.",
+        "regeneratedTitle": "Nieuwe privé-link gegenereerd",
+        "regeneratedDescription": "De oude link werkt niet meer.",
+        "removedTitle": "Privé-link uitgeschakeld",
+        "removedDescription": "De link werkt niet meer. Als het sjabloon openbaar is, blijft het openbaar.",
+        "blocked": "Dit sjabloon is geblokkeerd, dus de privé-link kan niet worden gewijzigd.",
+        "confirmTitle": "Een nieuwe privé-link genereren?",
+        "confirmText": "De oude link werkt dan niet meer voor iedereen die hem heeft.",
+        "confirmButton": "Nieuwe link genereren"
+    },
+    "userTemplateDetailsForm": {
+        "name": "Naam",
+        "namePlaceholder": "Naam van het sjabloon",
+        "nameRequired": "Een naam is vereist.",
+        "chooseIcon": "Kies een pictogram",
+        "description": "Beschrijving",
+        "descriptionPlaceholder": "Waar is dit sjabloon voor?",
+        "categories": "Categorieën",
+        "categoriesRequired": "Kies minstens één categorie."
+    },
+    "userTemplateContentForm": {
+        "workspace": "Werkruimte",
+        "workspaceEmpty": "Er is niets om te kopiëren in deze werkruimte.",
+        "workspaceNoPermission": "Je hebt geen toestemming om deze werkruimte te kopiëren.",
+        "applications": "Inhoud",
+        "noticeTitle": "Wat niet wordt gekopieerd",
+        "noticeSecrets": "De meeste wachtwoorden, tokens en API-sleutels van integraties en data syncs.",
+        "noticePasswords": "Waarden van wachtwoordvelden in je tabellen, inclusief de wachtwoorden van je applicatiegebruikers.",
+        "noticePeople": "Personen: waarden van medewerkervelden, de gebruiker als wie automatische AI-veldupdates worden uitgevoerd, en roltoewijzingen, behalve de toewijzingen die de identiteiten van de gekopieerde applicaties daarop hebben.",
+        "noticePersonalViews": "Persoonlijke weergaven.",
+        "noticeReferences": "Verbindingen met databases die niet zijn opgenomen. Gegevensbronnen, filters en triggers die deze gebruiken, moeten opnieuw worden ingesteld.",
+        "noticeRest": "Al het andere wordt gedeeld zoals het is.",
+        "selectedApplications": "Nog niets geselecteerd | 1 applicatie geselecteerd | {count} applicaties geselecteerd"
+    },
+    "templateIconSelectContext": {
+        "search": "Zoek pictogrammen",
+        "noResults": "Geen pictogrammen gevonden"
+    },
+    "userTemplateList": {
+        "title": "Jouw sjablonen",
+        "count": "0 sjablonen | 1 sjabloon | {count} sjablonen",
+        "search": "Zoek sjablonen",
+        "newTemplate": "Nieuw sjabloon",
+        "name": "Naam",
+        "visibility": "Zichtbaarheid",
+        "lastUpdated": "Laatst bijgewerkt",
+        "used": "Gebruikt",
+        "usedTimes": "{count} keer | {count} keer",
+        "emptyTitle": "Je hebt nog geen sjabloon gedeeld",
+        "emptyDescription": "Maak van je werk een sjabloon dat iedereen op deze instantie met één klik kan installeren.",
+        "noWorkspace": "Een sjabloon wordt gemaakt van een werkruimte. Maak eerst een werkruimte of word er lid van.",
+        "noContent": "Een sjabloon wordt gemaakt van de inhoud van een werkruimte. Voeg eerst een database, een applicatie of een automatisering toe.",
+        "statePrivate": "Privé",
+        "stateInReview": "In beoordeling",
+        "stateRejected": "Afgewezen",
+        "stateBlocked": "Geblokkeerd",
+        "statePublic": "Openbaar",
+        "stateListed": "Vermeld",
+        "errorTitle": "Je sjablonen konden niet worden geladen",
+        "errorDescription": "Er is iets misgegaan bij het laden van je sjablonen.",
+        "retry": "Opnieuw proberen",
+        "actions": "Acties",
+        "editDetails": "Details bewerken",
+        "updateContent": "Sjablooninhoud bijwerken",
+        "download": "Downloaden",
+        "makePublic": "Openbaar maken",
+        "submitForReviewAgain": "Opnieuw ter beoordeling indienen",
+        "makePrivate": "Privé maken",
+        "privateLink": "Privé-link",
+        "delete": "Verwijderen",
+        "turnedOff": "Gebruikerssjablonen zijn uitgeschakeld op deze instantie. Je kunt sjablonen die je hebt gemaakt nog wel downloaden en verwijderen."
+    },
+    "publicTemplateList": {
+        "title": "Gedeelde sjablonen",
+        "you": "Jij",
+        "updated": "Bijgewerkt {ago}",
+        "emptyTitle": "Nog geen gedeelde sjablonen",
+        "emptyCategoryTitle": "Geen gedeelde sjablonen in deze categorie",
+        "emptyDescription": "Sjablonen die mensen op deze instantie openbaar maken, staan hier.",
+        "errorTitle": "Gedeelde sjablonen konden niet worden geladen",
+        "errorDescription": "Er is iets misgegaan bij het laden van de gedeelde sjablonen.",
+        "retry": "Opnieuw proberen"
     },
     "trashSidebar": {
         "title": "Prullenbak",
@@ -368,7 +800,7 @@
         "title": "Wachtwoord vergeten",
         "message": "Vul je e-mailadres in op het formulier. Als we een account vinden, sturen we een e-mail met een link om je wachtwoord te resetten.",
         "submit": "Stuur link",
-        "confirmation": "Als je e-mailadres in onze database voorkomt, ontvangt je binnen enkele minuten op je e-mailadres een link om je wachtwoord opnieuw in te stellen.",
+        "confirmation": "We hebben een e-mail gestuurd naar {email} met een link om je Baserow-wachtwoord opnieuw in te stellen.",
         "disabled": "Wachtwoord resetten is uitgeschakeld",
         "disabledMessage": "Het is niet mogelijk om een wachtwoord opnieuw in te stellen omdat het is uitgeschakeld.",
         "loginText": "Heb je al een account en wachtwoord?",
@@ -388,6 +820,7 @@
         "enabled": "ingeschakeld",
         "settingAllowSignupsViaWorkspaceInvitationsName": "Aanmeldingen via werkruimte uitnodigingen toestaan",
         "settingAllowSignupsViaWorkspaceInvitationDescription": "Zelfs als het aanmaken van nieuwe accounts is uitgeschakeld, kunnen direct uitgenodigde gebruikers met deze optie toch een account aanmaken.",
+        "settingAllowSignupsViaWorkspaceInvitationOrLinkDescription": "Zelfs als het aanmaken van nieuwe accounts is uitgeschakeld, kunnen rechtstreeks uitgenodigde gebruikers, en iedereen die een uitnodigingslink van een werkruimte opent, met deze optie nog steeds een account aanmaken.",
         "userDeletionGraceDelay": "Gebruiker verwijderen",
         "settingUserDeletionGraceDelay": "Respijtperiode",
         "settingUserDeletionGraceDelayDescription": "Dit is het aantal dagen zonder login waarna een voor verwijdering geplande account permanent wordt verwijderd.",
@@ -408,7 +841,18 @@
         "baserowVersion": "Baserow versie",
         "settingsVerifyImportSignatureDescription": "Indien ingeschakeld, wordt de handtekening van de geïmporteerde gegevens geverifieerd om er zeker van te zijn dat er niet met de gegevens geknoeid is.",
         "settingAllowReportingAbuseName": "Misbruik melden toestaan",
-        "settingAllowReportingAbuseDescription": "Wanneer ingeschakeld kunnen bezoekers van openbaar gedeelde weergaven en formulieren deze melden wegens misbruik, en worden alle beheerders van de instantie op de hoogte gebracht van de melding.",
+        "settingAllowReportingAbuseDescription": "Wanneer ingeschakeld kunnen bezoekers van openbaar gedeelde weergaven, formulieren, dashboards en gepubliceerde applicaties deze melden wegens misbruik, en worden alle beheerders van de instantie op de hoogte gebracht van de melding.",
+        "userTemplates": "Gebruikerssjablonen",
+        "settingAllowUserTemplatesName": "Gebruikerssjablonen toestaan",
+        "settingAllowUserTemplatesDescription": "Indien ingeschakeld kunnen mensen gebruikerssjablonen maken, delen en installeren. Indien uitgeschakeld zijn gebruikerssjablonen verborgen en kunnen alleen instantiebeheerders ze openen. Er wordt niets verwijderd.",
+        "settingAllowUserTemplatesOffTitle": "Gebruikerssjablonen uitschakelen?",
+        "settingAllowUserTemplatesOffMessage": "Niemand behalve instantiebeheerders kan gebruikerssjablonen openen, installeren of downloaden, en niemand kan ze maken of delen. Auteurs kunnen hun eigen sjablonen nog wel downloaden en verwijderen. Als je het weer inschakelt, wordt alles hersteld.",
+        "settingAllowUserTemplatesOff": "Uitschakelen",
+        "settingUserTemplatesRequireApprovalName": "Sjablonen moeten worden goedgekeurd",
+        "settingUserTemplatesRequireApprovalDescription": "Indien ingeschakeld komt een sjabloon dat openbaar is gemaakt pas in de sjabloonbrowser te staan nadat een instantiebeheerder het heeft goedgekeurd. Dat geldt ook voor elke wijziging in een vermeld sjabloon.",
+        "settingUserTemplatesRequireApprovalOffTitle": "Goedkeuring van sjablonen uitschakelen?",
+        "settingUserTemplatesRequireApprovalOffMessage": "Sjablonen die op beoordeling wachten, worden direct vermeld, behalve de sjablonen die sinds hun laatste goedkeuring zijn afgewezen. Vanaf dat moment worden sjablonen die openbaar worden gemaakt en wijzigingen in vermelde sjablonen vermeld zonder goedkeuring van een beheerder.",
+        "settingUserTemplatesRequireApprovalOff": "Uitschakelen",
         "settingsVerifyImportSignature": "Verifieer import handtekening"
     },
     "copyingNotification": {
@@ -548,6 +992,7 @@
         "errorJobAlreadyRunningDescription": "Er loopt al een andere importjob. U moet wachten tot die klaar is voordat u een andere start.",
         "errorJobCannotBeCancelledTitle": "Kan niet annuleren",
         "errorJobCannotBeCancelledDescription": "Het is niet mogelijk om de taak te annuleren omdat deze al is voltooid.\nVerwijder de eerste snapshot in de onderstaande lijst om deze te verwijderen.",
+        "errorJobCannotBeCancelledGenericDescription": "Het is niet mogelijk om de taak te annuleren, omdat deze al is voltooid.",
         "stateCanceled": "Geannuleerd"
     },
     "pastingNotification": {
@@ -564,13 +1009,37 @@
         "lessThanMinuteAgo": "minder dan een minuut geleden",
         "justNow": "zojuist"
     },
+    "crudTable": {
+        "empty": "Nog geen items",
+        "emptyPage": "Geen resultaten op deze pagina.",
+        "noResults": "Geen resultaten gevonden. Probeer je zoekopdracht of filters aan te passen.",
+        "rowActions": "Rijacties",
+        "expandRow": "Rijdetails uitklappen",
+        "collapseRow": "Rijdetails inklappen"
+    },
     "duplicateApplicationJobType": {
         "duplicatedTitle": "Applicatie gedupliceerd",
         "duplicating": "Dupliceren"
     },
+    "createUserTemplateJobType": {
+        "name": "Sjabloon maken"
+    },
     "InstallTemplateJobType": {
         "installedTitle": "Template geïnstalleerd",
+        "installingTitle": "“{name}” installeren",
+        "installedMessage": "“{name}” is geïnstalleerd",
+        "failedTitle": "“{name}” kon niet worden geïnstalleerd",
+        "dismiss": "Sluiten",
         "installing": "Installeren"
+    },
+    "downloadTemplateToast": {
+        "preparingTitle": "Download voorbereiden…",
+        "preparingMessage": "“{name}” exporteren als werkruimtebestand",
+        "readyTitle": "Download gereed",
+        "readyMessage": "“{name}” is klaar om te downloaden. Open “Nieuwe toevoegen…” → “Data importeren” in de zijbalk van een werkruimte om het te importeren.",
+        "failedTitle": "Download mislukt",
+        "download": "Downloaden",
+        "dismiss": "Sluiten"
     },
     "membersSettings": {
         "membersTable": {
@@ -588,8 +1057,12 @@
                 "copyEmail": "E-mail kopiëren",
                 "remove": "Verwijderen uit werkruimte"
             },
-            "title": "{userAmount} Leden in {groupName}",
-            "inviteMember": "Lid uitnodigen"
+            "search": "Zoek leden",
+            "title": "{userAmount} Leden in {workspaceName}",
+            "inviteMember": "Leden uitnodigen",
+            "pendingInvitations": "Openstaande uitnodigingen ({count})",
+            "emptyTitle": "Nog geen leden",
+            "emptyDescription": "Nodig mensen uit om samen te werken in deze werkruimte. Kies voor elke persoon een rol om te bepalen wat deze kan bekijken en bewerken."
         },
         "membersTabTitle": "Leden",
         "invitesTable": {
@@ -598,7 +1071,7 @@
                 "message": "Bericht",
                 "role": "Role"
             },
-            "title": "{invitesAmount} Uitnodigingen in behandeling in {groupName}",
+            "title": "{invitesAmount} Uitnodigingen in behandeling in {workspaceName}",
             "actions": {
                 "copyEmail": "E-mail kopiëren",
                 "remove": "Uitnodiging annuleren"
@@ -627,7 +1100,7 @@
     "removeFromWorkspaceModal": {
         "title": "Bevestig verwijdering uit de werkruimte",
         "remove": "Verwijderen",
-        "confirmation": "Weet u zeker dat u {naam} wilt verwijderen uit {workspaceName}? Deze actie kan niet ongedaan worden gemaakt."
+        "confirmation": "Weet u zeker dat u {name} wilt verwijderen uit {workspaceName}? Deze actie kan niet ongedaan worden gemaakt."
     },
     "UserSessionExpiredNotification": {
         "title": "Sessie verlopen",
@@ -728,6 +1201,23 @@
         "credentialRequiredMessage": "Voer de inloggegevens opnieuw in om te wijzigen waarmee deze integratie verbinding maakt.",
         "createTitle": "Nieuwe integratie"
     },
+    "promoteIntegration": {
+        "action": "Beschikbaar maken voor de hele werkruimte",
+        "title": "{name} beschikbaar maken voor de hele werkruimte",
+        "description": "Elke applicatie in {workspace} kan de integratie dan gebruiken. Vanaf dat moment kunnen alleen werkruimtebeheerders deze wijzigen of verwijderen, in de werkruimte-instellingen.",
+        "keepsWorking": "Deze applicatie blijft de integratie gebruiken. Gepubliceerde versies behouden hun huidige kopie totdat ze opnieuw worden gepubliceerd.",
+        "confirm": "Beschikbaar maken",
+        "successTitle": "Integratie beschikbaar voor de hele werkruimte",
+        "successMessage": "{name} staat nu in de werkruimte-instellingen, onder Integraties."
+    },
+    "applicationIntegrationSettings": {
+        "description": "De integraties die deze applicatie kan gebruiken. Nieuwe worden toegevoegd wanneer je een gegevensbron, actie of gebruikerslogin instelt.",
+        "workspaceIntegrations": "Werkruimte",
+        "manageInWorkspace": "Beheren in werkruimte-instellingen",
+        "applicationIntegrations": "Deze applicatie",
+        "shareHint": "Gebruik een integratie in andere applicaties door deze via het menu te delen met de {workspace}.",
+        "shareHintWorkspace": "werkruimte"
+    },
     "integrationEditForm": {
         "name": "Naam integratie",
         "namePlaceholder": "Voer de integratie naam in..."
@@ -781,6 +1271,18 @@
         "detailsTitle": "Misbruikmelding",
         "reportedBy": "Gemeld door {reporterName} ({reporterEmail})."
     },
+    "userTemplateNotification": {
+        "inReview": "{author} heeft het sjabloon {name} ter beoordeling ingediend",
+        "blockedChanged": "{author} heeft het geblokkeerde sjabloon {name} gewijzigd. Controleer of de blokkering kan worden opgeheven.",
+        "approved": "Je sjabloon {name} is goedgekeurd",
+        "rejected": "Je sjabloon {name} is afgewezen",
+        "changeRejected": "Je wijzigingen in {name} zijn afgewezen. De vorige versie blijft in Gedeelde sjablonen staan.",
+        "unlisted": "Je sjabloon {name} is uit Gedeelde sjablonen verwijderd.",
+        "blocked": "Je sjabloon {name} is geblokkeerd",
+        "unblocked": "De blokkering van je sjabloon {name} is opgeheven",
+        "showMore": "Meer tonen",
+        "reasonTitle": "Reden"
+    },
     "reportAbuseModal": {
         "title": "Misbruik melden",
         "description": "Denk je dat deze pagina wordt gebruikt voor phishing, imitatie, oplichting of andere kwaadaardige doeleinden? Laat het de beheerders van deze Baserow-instantie weten door onderstaand formulier in te dienen.",
@@ -819,7 +1321,10 @@
         "invalidFormulaTitle": "Ongeldige formule",
         "invalidSyntax": "Dit is geen geldige formule, controleer de syntax.",
         "useFormulaMode": "Formulemodus gebruiken",
-        "useRawMode": "Ruwe modus gebruiken"
+        "useRawMode": "Ruwe modus gebruiken",
+        "formatPlain": "Platte tekst",
+        "formatMarkdown": "Markdown",
+        "formatBadgeTitle": "Opmaak: {format}. Klik om te wijzigen."
     },
     "userPasswordChangedToast": {
         "title": "Wachtwoord veranderd",
@@ -830,6 +1335,8 @@
         "addIntegration": "Nieuwe integratie toevoegen",
         "integrationPlaceholder": "Selecteer een integratie",
         "editIntegration": "Integratie bewerken",
+        "applicationIntegrations": "Deze applicatie",
+        "workspaceIntegrations": "Werkruimte",
         "selectTypeFirst": "Kies het type eerst"
     },
     "richTextEditorBubbleMenu": {
@@ -855,7 +1362,49 @@
     },
     "workspaceSettingType": {
         "generativeAI": "Generatieve AI",
-        "aiProviders": "AI-providers"
+        "aiProviders": "AI-providers",
+        "snapshots": "Snapshots"
+    },
+    "snapshotsWorkspaceSettings": {
+        "title": "Snapshots",
+        "intro": "Elke applicatie heeft een maximum aantal snapshots, dat wordt gereserveerd uit het tegoed van deze werkruimte. Zodra een applicatie dat bereikt, vervangt een nieuwe snapshot de oudste onbeschermde.",
+        "adminsOnly": "Alleen werkruimtebeheerders kunnen de snapshotinstellingen bekijken en wijzigen.",
+        "loadFailed": "Het snapshottegoed en het maximum aantal snapshots konden niet worden geladen.",
+        "allowance": "Snapshottegoed",
+        "disabled": "Snapshots zijn uitgeschakeld",
+        "usage": "{used} van {limit} gereserveerd",
+        "usageWithoutLimit": "{used} gereserveerd, geen limiet",
+        "held": "Bewaarde snapshots: {count}",
+        "overAllowance": "Deze werkruimte reserveert meer snapshots dan het tegoed toelaat. Verlaag het maximum aantal snapshots van een paar applicaties, of upgrade, om snapshots te kunnen blijven maken.",
+        "defaultMaxSnapshots": "Standaard maximum aantal snapshots",
+        "defaultMaxSnapshotsDescription": "Het maximum aantal snapshots van applicaties die geen eigen maximum hebben. Applicaties die het volgen: {count}.",
+        "applications": "Maximum aantal snapshots per applicatie",
+        "columnApplication": "Applicatie",
+        "columnMaxSnapshots": "Maximum aantal snapshots",
+        "columnSnapshots": "Snapshots",
+        "maxSnapshotsDefault": "{count} (standaard)",
+        "snapshotsProtected": "{count} ({protected} beschermd)"
+    },
+    "maxSnapshots": {
+        "title": "Maximum aantal snapshots",
+        "sourceWorkspace": "Overgenomen van de werkruimte (standaard: {count}).",
+        "change": "Wijzigen",
+        "descriptionNone": "Er kunnen geen snapshots worden gemaakt zolang het 0 is.",
+        "descriptionDefault": "Maximaal {count} snapshots (werkruimtestandaard). Zodra dat is bereikt, vervangt een nieuwe snapshot de oudste onbeschermde.",
+        "descriptionOwn": "Maximaal {count} snapshots. Zodra dat is bereikt, vervangt een nieuwe snapshot de oudste onbeschermde.",
+        "upTo": "Maximaal {count}",
+        "save": "Opslaan",
+        "useDefault": "Werkruimtestandaard gebruiken ({count})",
+        "confirmDelete": "Met een maximum van {maxSnapshots} wordt {count} snapshot verwijderd: de oudste onbeschermde. | Met een maximum van {maxSnapshots} worden {count} snapshots verwijderd: de oudste onbeschermde.",
+        "deleteAndSave": "Verwijderen en opslaan",
+        "errorInvalid": "Voer een geheel getal in, 0 of hoger.",
+        "errorAboveMaximum": "Een applicatie kan maximaal {count} snapshots hebben.",
+        "errorExceedsAllowance": "Er is niet genoeg van het werkruimtetegoed over. Maximaal {count}.",
+        "errorBelowProtected": "Er is {count} beschermde snapshot, dus het maximum kan niet lager. | Er zijn {count} beschermde snapshots, dus het maximum kan niet lager.",
+        "overAllowance": "Hierdoor komt de werkruimte boven het snapshottegoed uit ({used} van {limit} gereserveerd). Als dat na de respijtperiode nog steeds zo is, worden nieuwe snapshots gepauzeerd totdat het maximum aantal snapshots van een paar applicaties is verlaagd of het plan is geüpgraded."
+    },
+    "snapshotAllowanceWarning": {
+        "overAllowance": "Een nieuwe applicatie heeft standaard een maximum van {maxSnapshots} snapshots, waardoor deze werkruimte boven het snapshottegoed uitkomt ({used} van {limit} gereserveerd). Verlaag het maximum aantal snapshots van een paar applicaties, of de standaard, om binnen het tegoed te blijven."
     },
     "generativeAIModelType": {
         "openai": "OpenAI",
@@ -879,6 +1428,18 @@
         "anthropicModelsLabel": "Ingeschakelde modellen",
         "anthropicModelsDescription": "Geef een door komma's gescheiden lijst van [Anthropic-model-identifiers](https://platform.claude.com/docs/en/about-claude/models/overview) die in Baserow kunnen worden gebruikt. Bijvoorbeeld: `claude-sonnet-5,claude-opus-4-8,claude-haiku-4-5`.",
         "anthropicModelIdentifierDescription": "Voer een [Anthropic-model-identifier](https://platform.claude.com/docs/en/about-claude/models/overview) in. Bijvoorbeeld: `claude-sonnet-5`, `claude-opus-4-8` of `claude-haiku-4-5`.",
+        "bedrock": "Amazon Bedrock",
+        "bedrockSecretLabel": "API-sleutel of geheime toegangssleutel",
+        "bedrockSecretDescription": "Voer een [Amazon Bedrock API-sleutel](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) in, of de geheime toegangssleutel die bij de toegangssleutel-ID hoort.",
+        "bedrockChangeSecret": "API-sleutel of geheime toegangssleutel wijzigen",
+        "bedrockSecretUpdateHint": "Voer een nieuwe API-sleutel of geheime toegangssleutel in. Voer deze opnieuw in telkens wanneer je de toegangssleutel-ID toevoegt of verwijdert.",
+        "bedrockAccessKeyIdLabel": "Toegangssleutel-ID",
+        "bedrockAccessKeyIdDescription": "De [IAM-toegangssleutel-ID](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html) die bij de geheime toegangssleutel hoort. Laat leeg om een Bedrock API-sleutel te gebruiken.",
+        "bedrockRegionLabel": "Regio",
+        "bedrockRegionDescription": "De AWS-regio waarin Bedrock wordt aangeroepen, bijvoorbeeld `eu-central-1`.",
+        "bedrockModelsLabel": "Ingeschakelde modellen",
+        "bedrockModelsDescription": "Geef een door komma's gescheiden lijst op van [Bedrock inference profile- of model-ID's](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html) die in Baserow kunnen worden gebruikt. Bijvoorbeeld: `eu.anthropic.claude-sonnet-4-5-20250929-v1:0,eu.amazon.nova-pro-v1:0`.",
+        "bedrockModelIdentifierDescription": "Voer een [Bedrock inference profile-ID](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html) in, zoals `eu.anthropic.claude-sonnet-4-5-20250929-v1:0`. Nieuwere modellen weigeren hun basismodel-ID.",
         "mistralApiKeyLabel": "API-sleutel",
         "mistralModelsDescription": "Geef een door komma's gescheiden lijst van [Mistral-model-identifiers](https://docs.mistral.ai/models/) die in Baserow kunnen worden gebruikt. Bijvoorbeeld: `mistral-large-latest,mistral-medium-latest,mistral-small-latest`.",
         "mistralModelIdentifierDescription": "Voer een [Mistral-model-identifier](https://docs.mistral.ai/models/) in. Bijvoorbeeld: `mistral-large-latest`, `mistral-medium-latest` of `mistral-small-latest`.",
@@ -901,6 +1462,18 @@
         "groqModelsLabel": "Ingeschakelde modellen",
         "groqModelsDescription": "Geef een door komma's gescheiden lijst van [Groq-model-identifiers](https://console.groq.com/docs/models) die in Baserow kunnen worden gebruikt. Bijvoorbeeld: `openai/gpt-oss-120b,openai/gpt-oss-20b`.",
         "groqModelIdentifierDescription": "Voer een [Groq-model-identifier](https://console.groq.com/docs/models) in. Bijvoorbeeld: `openai/gpt-oss-120b` of `openai/gpt-oss-20b`.",
+        "xai": "xAI",
+        "xaiApiKeyLabel": "API-sleutel",
+        "xaiApiKeyDescription": "Voer een xAI API-sleutel in. [Maak of bekijk een API-sleutel](https://console.x.ai).",
+        "xaiModelsLabel": "Ingeschakelde modellen",
+        "xaiModelsDescription": "Geef een door komma's gescheiden lijst op van [xAI-modelidentifiers](https://docs.x.ai/developers/models) die in Baserow kunnen worden gebruikt. Bijvoorbeeld: `grok-4.3,grok-4.20-non-reasoning`.",
+        "xaiModelIdentifierDescription": "Voer een [xAI-modelidentifier](https://docs.x.ai/developers/models) in. Bijvoorbeeld: `grok-4.3` of `grok-4.20-non-reasoning`.",
+        "zai": "Z.ai",
+        "zaiApiKeyLabel": "API-sleutel",
+        "zaiApiKeyDescription": "Voer een Z.ai API-sleutel in. [Maak of bekijk een API-sleutel](https://z.ai/manage-apikey/apikey-list).",
+        "zaiModelsLabel": "Ingeschakelde modellen",
+        "zaiModelsDescription": "Geef een door komma's gescheiden lijst op van [Z.ai-modelidentifiers](https://docs.z.ai/guides/overview/pricing) die in Baserow kunnen worden gebruikt. Bijvoorbeeld: `glm-5.2,glm-4.6v`.",
+        "zaiModelIdentifierDescription": "Voer een [Z.ai-modelidentifier](https://docs.z.ai/guides/overview/pricing) in. Bijvoorbeeld: `glm-5.2` of `glm-4.6v`.",
         "openRouterApiKeyDescription": "Voer een OpenRouter API-sleutel in. [Een API-sleutel verkrijgen](https://openrouter.ai/settings/keys).",
         "openaiBaseUrl": "Basis URL",
         "openaiBaseUrlDescription": "Gebruikt standaard de OpenAI basis URL als deze leeg is. Kan optioneel worden gewijzigd in https://eu.api.openai.com/v1, https://&lt;uw-bronnaam&gt;.openai.azure.com, of een andere OpenAI-compatibele API."
@@ -1024,7 +1597,10 @@
     },
     "dataExplorerNode": {
         "showMore": "Meer herhalingen tonen",
-        "selectNode": "Selecteer"
+        "selectNode": "Selecteer",
+        "emptyValue": "leeg",
+        "itemCount": "{count} item | {count} items",
+        "fieldCount": "{count} veld | {count} velden"
     },
     "exportWorkspaceModal": {
         "exportSettings": "Export instellingen",
@@ -1050,6 +1626,7 @@
         "deselectAll": "Deselecteer alles"
     },
     "importWorkspaceModal": {
+        "createsIdentities": "Maakt ook de identiteiten aan die bij de geselecteerde applicaties horen, met toegang tot alleen die applicaties.",
         "title": "Baserow data importeren",
         "description": "Je kunt bestaand Baserow data importeren door het .zip-bestand van een andere Baserow instantie te uploaden.",
         "upload": "Uploaden",
@@ -1074,7 +1651,7 @@
         "untrustedPublicKeyMessage": "Het geleverde bestand is ondertekend met een onbetrouwbare openbare sleutel. Vraag je beheerder om de openbare sleutel toe te voegen aan de lijst van vertrouwde sleutels of de handtekeningverificatie uit te schakelen om dit bestand te kunnen importeren.",
         "importingState": "Importeren",
         "importingTableStructure": "Aanmaken: {table}",
-        "importingTableData": "Gegevens importeren: {tabel}",
+        "importingTableData": "Gegevens importeren: {table}",
         "uploadAndImport": "Uploaden en importeren"
     },
     "user": {
@@ -1087,6 +1664,7 @@
         "dashboard": "Dashboard",
         "users": "Gebruikers",
         "workspaces": "Werkruimtes",
+        "templates": "Sjablonen",
         "aiProviders": "AI-providers",
         "licenses": "Licenties"
     },
@@ -1096,12 +1674,18 @@
         "addProvider": "Provider toevoegen",
         "editProvider": "Provider bewerken",
         "providerType": "Providertype",
+        "excludedWorkspaces": "Uitgesloten werkruimtes",
+        "excludedWorkspacesHelp": "Deze werkruimtes kunnen deze instantieprovider niet gebruiken. Werkruimteproviders worden niet beïnvloed.",
+        "addExcludedWorkspace": "Een werkruimte uitsluiten",
+        "removeExcludedWorkspace": "{name} verwijderen uit uitgesloten werkruimtes",
         "apiKey": "API-sleutel",
         "changeApiKey": "API-sleutel wijzigen",
         "apiKeyUpdateHint": "Voer een nieuwe API-sleutel in om de bestaande sleutel te vervangen.",
         "extraField_organization": "Organisatie",
         "extraField_base_url": "Basis-URL",
         "extraField_host": "Host",
+        "extraField_region": "Regio",
+        "extraField_access_key_id": "Toegangssleutel-ID",
         "models": "Modellen",
         "addModel": "Model toevoegen",
         "removeModel": "Model verwijderen",
@@ -1116,6 +1700,7 @@
         "kumaDisabled": "Uitgeschakeld",
         "kumaInvalidFallback": "Geselecteerd model niet beschikbaar — verouderd omgevingsmodel wordt gebruikt: {model}",
         "kumaInvalidNoFallback": "Geselecteerd model niet beschikbaar — geen omgevingsmodel geconfigureerd",
+        "modelUnavailableInWorkspace": "Geselecteerd model niet beschikbaar in deze werkruimte",
         "kumaDisabledInWorkspace": "Uitgeschakeld in deze werkruimte",
         "kumaUseInstance": "Installatie-instelling gebruiken — {model}",
         "kumaInheritedUnavailable": "geselecteerd installatiemodel niet beschikbaar",
@@ -1127,6 +1712,7 @@
         "modelScopeInstance": "Installatie",
         "modelScopeWorkspace": "Werkruimte",
         "noFeatureModels": "Er zijn geen geschikte modellen beschikbaar. Bewerk een model en kies welke functies het mogen gebruiken.",
+        "noFeatureModelsWithoutProviders": "Voeg een provider toe om een model voor deze functies te kiezen.",
         "featureSettingError": "De instelling voor de AI-functie kon niet worden opgeslagen.",
         "featureSettingErrorDescription": "Vernieuw de pagina en kies een beschikbaar model.",
         "modelDiscoveryHelp": "Kies een model uit de lijst of voer een eigen identifier in.",
@@ -1212,6 +1798,72 @@
         "active": "Ingeschakeld",
         "twoFactorAuth": "2FA"
     },
+    "templatesAdmin": {
+        "title": "Sjablonen",
+        "subtitle": "Elk gebruikerssjabloon op deze instantie: openbaar, in beoordeling, afgewezen, geblokkeerd en privé.",
+        "inReview": "In beoordeling",
+        "public": "Openbaar",
+        "rejectedTab": "Afgewezen",
+        "tabCount": "{name} · {count}",
+        "inReviewEmpty": "Geen sjablonen in beoordeling.",
+        "publicEmpty": "Geen openbare sjablonen.",
+        "rejectedEmpty": "Geen afgewezen sjablonen.",
+        "blockedTab": "Geblokkeerd",
+        "blockedEmpty": "Geen geblokkeerde sjablonen.",
+        "privateTab": "Privé",
+        "privateEmpty": "Geen privésjablonen.",
+        "privateLink": "Privé-link",
+        "hasPrivateLink": "Heeft een privé-link",
+        "noPrivateLink": "Geen privé-link",
+        "template": "Sjabloon",
+        "author": "Auteur",
+        "reason": "Reden",
+        "submitted": "Ingediend",
+        "used": "Gebruikt",
+        "usedTimes": "{count} keer | {count} keer",
+        "searchPlaceholder": "Zoek op naam of auteur",
+        "viewInTemplates": "Bekijken in Sjablonen",
+        "preview": "Voorbeeld",
+        "unlistFromBrowser": "Uit de browser halen",
+        "approveAfterAll": "Toch goedkeuren",
+        "block": "Blokkeren",
+        "unblock": "Blokkering opheffen",
+        "updatedSinceBlocked": "Bijgewerkt sinds de blokkering",
+        "delete": "Verwijderen",
+        "deletedAuthor": "Een verwijderde gebruiker",
+        "review": "Beoordelen",
+        "approve": "Goedkeuren",
+        "editedSinceSubmitted": "De auteur heeft het bewerkt sinds het is ingediend. Het kan worden goedgekeurd zodra de auteur het opnieuw openbaar maakt.",
+        "noContent": "De inhoud is niet meer beschikbaar, dus het kan niet worden goedgekeurd.",
+        "reject": "Afwijzen",
+        "unlist": "Uit de lijst halen",
+        "changedTitle": "Het sjabloon is gewijzigd",
+        "changedDescription": "Het sjabloon is gewijzigd sinds de pagina is geladen. De lijst toont het zoals het nu is.",
+        "alreadyApprovedTitle": "“{name}” is al goedgekeurd",
+        "alreadyApprovedDescription": "Het is goedgekeurd sinds de pagina is geladen, waarschijnlijk door een andere beheerder. De lijst toont het zoals het nu is.",
+        "alreadyRejectedTitle": "“{name}” is al afgewezen",
+        "alreadyRejectedDescription": "Het is afgewezen sinds de pagina is geladen, waarschijnlijk door een andere beheerder. De lijst toont het zoals het nu is.",
+        "alreadyUnlistedTitle": "“{name}” is al uit de lijst gehaald",
+        "alreadyUnlistedDescription": "Het is uit de lijst gehaald sinds de pagina is geladen, waarschijnlijk door een andere beheerder. De lijst toont het zoals het nu is."
+    },
+    "rejectTemplateModal": {
+        "title": "“{name}” afwijzen?",
+        "description": "De auteur ziet deze reden bij het sjabloon. Het blijft buiten de browser totdat je het goedkeurt.",
+        "editDescription": "Alleen de laatste wijziging wordt afgewezen. De goedgekeurde versie blijft in de sjabloonbrowser staan en de auteur ziet de reden.",
+        "reasonLabel": "Reden",
+        "reasonPlaceholder": "Waarom deze versie niet kan worden vermeld",
+        "reject": "Sjabloon afwijzen",
+        "unlistTitle": "“{name}” uit de lijst halen?",
+        "unlistDescription": "De auteur ziet deze reden bij het sjabloon. Het verdwijnt uit de browser totdat je het opnieuw goedkeurt.",
+        "unlist": "Sjabloon uit de lijst halen",
+        "blockTitle": "“{name}” blokkeren?",
+        "blockDescription": "Het wordt verborgen voor iedereen behalve de auteur en instantiebeheerders, en de privé-link werkt niet meer. De auteur ziet deze reden.",
+        "blockPlaceholder": "Waarom het sjabloon is geblokkeerd",
+        "block": "Sjabloon blokkeren",
+        "changeBlockReasonTitle": "Wijzigen waarom “{name}” is geblokkeerd",
+        "changeBlockReasonDescription": "Het blijft geblokkeerd. De auteur ziet de nieuwe reden.",
+        "changeBlockReason": "Reden wijzigen"
+    },
     "editUserContext": {
         "changePassword": "Wachtwoord wijzigen",
         "delete": "Permanent verwijderen",
@@ -1242,18 +1894,18 @@
         "removeTwoFactorAuth": "Tweefactorauthenticatie verwijderen"
     },
     "changeUserPasswordModal": {
-        "changePassword": "Wijzig wachtwoord voor {gebruikersnaam}"
+        "changePassword": "Wijzig wachtwoord voor {username}"
     },
     "deleteUserModal": {
-        "title": "Verwijder {gebruikersnaam}",
+        "title": "Verwijder {username}",
         "confirmation": "Weet je zeker dat je de gebruiker: {name} wilt verwijderen?",
         "comment1": "De gebruikersaccount wordt verwijderd, maar de werkruimtes waar die gebruiker lid van is blijven bestaan. De gebruikers werkruimte wordt niet verwijderd, zelfs als deze gebruiker de laatste gebruiker in de werkruimtes is. Door de laatste gebruiker in een werkruimte te verwijderen kan niemand meer toegang krijgen tot die werkruimte.",
         "comment2": "Na het verwijderen van een gebruiker is het mogelijk dat een nieuwe gebruiker zich opnieuw aanmeldt met het e-mailadres van de verwijderde gebruiker. Om ervoor te zorgen dat ze zich niet opnieuw kunnen aanmelden, deactiveer de gebruiker in plaats van deze te verwijderen.",
-        "delete": "Verwijder gebruiker {gebruikersnaam}"
+        "delete": "Verwijder gebruiker {username}"
     },
     "editUserModal": {
         "delete": "Gebruiker verwijderen",
-        "edit": "Bewerk { gebruikersnaam }"
+        "edit": "Bewerk { username }"
     },
     "adminDashboard": {
         "title": "Dashboard",
@@ -1307,15 +1959,51 @@
         "title": "Een nieuwe database of applicatie maken"
     },
     "controlCenterGuidedTourStep": {
-        "content": "In de linkerzijbalk kun je je werkruimte beheren:\n\n- Home - Toegang tot je hoofddashboard.\n- Meldingen - Blijf op de hoogte van wijzigingen en vermeldingen.\n- Nodig anderen uit - Werk samen door teamleden toe te voegen.\n- Prullenbak - Al je verwijderde items weergeven en herstellen.",
+        "content": "In de linkerzijbalk kun je je werkruimte beheren:\n\n- Overzicht – Ga naar de startpagina van je werkruimte.\n- Meldingen – Blijf op de hoogte van wijzigingen en vermeldingen.\n- Instellingen – Nodig mensen uit, beheer leden en herstel verwijderde items.\n- Help – Vind documentatie en ondersteuning.",
         "title": "Jouw Baserow Controle Centrum"
     },
     "mcpEndpointSettings": {
         "title": "MCP server",
         "backToOverview": "Terug",
         "noEndpointsMessage": "Er zijn geen MCP (Model Context Protocol) server eindpunten toegevoegd. Deze kunnen worden gebruikt om direct te integreren met een LLM zoals Claude, en de LLM direct acties te laten uitvoeren in Baserow. Maak een server eindpunt om te beginnen.",
+        "oauthTab": "OAuth",
+        "endpointTab": "Eindpunt",
+        "configOnlyTitle": "Alleen voor configuratiebestanden",
+        "configOnlyMessage": "Deze eindpunt-URL's werken alleen in configuratiebestanden, zoals in Claude Desktop, Cursor of Windsurf. Apps die je vragen om in te loggen, zoals ChatGPT en claude.ai, krijgen alleen alle tools met de URL van het tabblad OAuth.",
         "createEndpoint": "Eindpunt maken",
         "createNewTitle": "MCP-server eindpunt maken"
+    },
+    "mcpOAuthConnections": {
+        "title": "Een AI-tool verbinden",
+        "description": "Eén URL voor elke tool. Je logt in en kiest de werkruimte en tools wanneer je verbinding maakt.",
+        "copyURL": "URL kopiëren",
+        "setupSteps": "Stappen voor Claude, ChatGPT en andere apps, en wat de agent kan doen, staan in de {link}.",
+        "setupStepsLink": "Baserow-documentatie",
+        "claudeCodePluginInstructions": "Installeer de Baserow-plugin. Die voegt de server toe en de skills die Claude leren hoe Baserow te gebruiken. Plak de bovenstaande URL wanneer erom wordt gevraagd. Voer daarna `/mcp` uit om in te loggen.",
+        "claudeCodeServerInstructions": "Of voeg alleen de server toe:",
+        "chatGptInstructions": "1. Open in ChatGPT **Plugins**, klik rechtsboven op **Add** en kies **Add custom MCP server**.\n1. Geef de server een naam en plak de bovenstaande URL als server-URL.\n1. Kies **OAuth** als authenticatie, vink het vakje aan om te bevestigen en klik op **Create as a plugin**.\n1. Log in bij Baserow en kies de werkruimte wanneer ChatGPT daarom vraagt.",
+        "addToCursor": "Toevoegen aan Cursor",
+        "cursorInstructions": "Of voeg dit toe aan `~/.cursor/mcp.json`. Cursor vraagt je om in te loggen wanneer het verbinding maakt.",
+        "addToVsCode": "Toevoegen aan VS Code",
+        "vsCodeInstructions": "Of voeg dit toe aan `.vscode/mcp.json`. VS Code vraagt je om in te loggen wanneer het de server start.",
+        "otherApps": "Andere apps",
+        "codexInstructions": "**Codex**. Met het tweede commando log je in.",
+        "geminiInstructions": "**Gemini CLI**, voer daarna `/mcp auth baserow` uit om in te loggen.",
+        "otherAppsInstructions": "**Elke andere agent.** `add-mcp` vraagt aan welke van je geïnstalleerde agents Baserow moet worden toegevoegd, en `skills add` kopieert de skills die ze leren hoe ze het moeten gebruiken.",
+        "connectedApps": "Verbonden apps",
+        "noConnections": "Nog geen apps verbonden.",
+        "publishedBy": "{host}",
+        "expired": "Uitgelogd",
+        "expiredTooltip": "De aanmelding van deze app is beëindigd. Log opnieuw in vanuit de app om deze te gebruiken.",
+        "tools": "{count} tool | {count} tools",
+        "connectedOn": "Verbonden op {date}",
+        "toolsOff": "{count} tool uitgeschakeld | {count} tools uitgeschakeld",
+        "editTools": "Tools bewerken",
+        "editToolsTitle": "Tools voor {client}",
+        "editToolsDescription": "Kies wat de app kan doen in {workspace}. De app krijgt de wijziging bij het volgende verzoek, zonder opnieuw in te loggen.",
+        "saveTools": "Opslaan",
+        "disconnect": "Verbinding verbreken",
+        "confirmDisconnect": "Klik opnieuw om de verbinding te verbreken"
     },
     "mcpEndpointForm": {
         "workspaceLabel": "Werkruimte",
@@ -1426,7 +2114,7 @@
         "urlVersionTest": "Test",
         "copyUrl": "URL webhook kopiëren",
         "urlCopied": "Webhook URL gekopieerd naar klembord",
-        "description": "Deze webhook zal HTP verzoeken ontvangen en de workflow starten met de verzoekgegevens als de lading.",
+        "description": "Deze webhook ontvangt HTTP-verzoeken en start een uitvoering met de verzoekgegevens.",
         "methodsOptionLabel": "Toegestane HTTP-methoden",
         "methodsOptionDescription": "Bepaalt welke HTTP-methodes zijn toegestaan voor deze webhook. Het uitsluiten van GET vermindert de kans dat de webhook per ongeluk wordt geactiveerd.",
         "methodsOptionAll": "Alle",
@@ -1478,11 +2166,12 @@
         "addressVersionTest": "Test",
         "addressVersionPublished": "Gepubliceerd",
         "copyAddress": "E-mailadres kopiëren",
-        "description": "Elke e-mail die naar dit adres wordt gestuurd, start de workflow met de afzender, het onderwerp, de inhoud en de bijlagegegevens van de e-mail als payload.",
+        "description": "Elke e-mail die naar dit adres wordt gestuurd, start een uitvoering met de afzender, het onderwerp, de inhoud en de bijlagegegevens van de e-mail als payload.",
         "limits": "E-mails tot {size} MB worden geaccepteerd, en de tekst- en HTML-inhoud wordt elk tot 1 MB doorgegeven. Bijlagen worden niet opgeslagen: alleen hun naam, type en grootte worden in de payload opgenomen.",
-        "autoForwardTip": "Tip: je kunt dit adres ook als automatische doorstuurregel in je eigen inbox toevoegen, zodat de workflow wordt uitgevoerd wanneer je een e-mail ontvangt.",
-        "secretWarning": "Behandel dit adres als een geheim: iedereen die het kent, kan deze workflow starten.",
+        "autoForwardTip": "Tip: je kunt dit adres ook als automatische doorstuurregel in je eigen inbox toevoegen, zodat er een uitvoering start wanneer je een e-mail ontvangt.",
+        "secretWarning": "Behandel dit adres als een geheim: iedereen die het kent, kan een uitvoering starten.",
         "regenerate": "Adres opnieuw genereren",
+        "infoDescription": "Nadat je een e-mail hebt verzonden, kan het afhankelijk van de provider enkele minuten duren voordat deze is ontvangen.",
         "notConfigured": "Deze Baserow instantie is niet geconfigureerd om inkomende e-mail te ontvangen. Stel de omgevingsvariabele BASEROW_INBOUND_EMAIL_DOMAIN in om deze trigger in te schakelen."
     },
     "twoFactorAuthEmpty": {
@@ -1552,8 +2241,111 @@
     "subjectType": {
         "user": "Gebruiker",
         "users": "Gebruikers",
+        "anonymousUser": "Anonieme gebruiker",
+        "identity": "Identiteit",
+        "identities": "Identiteiten",
+        "members": "Leden",
         "agent": "Agent",
         "agents": "Agents"
+    },
+    "identities": {
+        "saved": "Wijzigingen opgeslagen",
+        "tabTitle": "Identiteiten",
+        "title": "{count} identiteiten in {workspace}",
+        "create": "Identiteit maken",
+        "createTitle": "Identiteit maken",
+        "updateTitle": "Identiteit bewerken",
+        "save": "Wijzigingen opslaan",
+        "edit": "Identiteit bewerken",
+        "delete": "Identiteit verwijderen",
+        "general": "Algemeen",
+        "mcpServerPlaceholder": "De instellingen van de MCP-server komen hier beschikbaar.",
+        "name": "Naam",
+        "invalidNameTitle": "Naam van identiteit niet toegestaan",
+        "lastActive": "Laatst actief",
+        "workspaceRole": "Werkruimterol",
+        "search": "Zoek identiteiten",
+        "emptyTitle": "Nog geen identiteiten",
+        "emptyDescription": "Maak een identiteit om AI-tools met je werkruimte te verbinden. Kies de rol en teams om te bepalen waartoe de identiteit toegang heeft.",
+        "new": "Nieuw",
+        "roleHelpText": "Begin met Geen toegang en geef daarna waar nodig toegang tot specifieke databases, tabellen of weergaven."
+    },
+    "workspaceIntegrations": {
+        "tabTitle": "Integraties",
+        "title": "Werkruimte-integraties",
+        "loading": "Integraties laden",
+        "loadError": "De werkruimte-integraties konden niet worden geladen.",
+        "retry": "Opnieuw proberen",
+        "actions": "Integratie-acties",
+        "subtitle": "Elke applicatie in deze werkruimte kan deze integraties gebruiken. Wijzigingen komen in gepubliceerde Builder-applicaties en Automation-workflows terecht wanneer ze opnieuw worden gepubliceerd.",
+        "search": "Zoek integraties",
+        "create": "Integratie maken",
+        "name": "Naam",
+        "type": "Type",
+        "details": "Details",
+        "edit": "Integratie bewerken",
+        "delete": "Integratie verwijderen",
+        "emptyTitle": "Nog geen integraties",
+        "emptyDescription": "Maak hier een integratie om deze één keer in te stellen en in elke applicatie in deze werkruimte te gebruiken.",
+        "emptyReadOnlyDescription": "Werkruimtebeheerders kunnen hier integraties toevoegen die de applicaties in deze werkruimte kunnen gebruiken.",
+        "deleteTitle": "Integratie verwijderen",
+        "deleteMessage": "Elke applicatie in deze werkruimte die {name} gebruikt, verliest deze integratie totdat deze uit de prullenbak is hersteld. Gepubliceerde Builder-applicaties en Automation-workflows behouden hun eigen kopie totdat ze opnieuw worden gepubliceerd."
+    },
+    "managementPages": {
+        "you": "Jij"
+    },
+    "toolPresentation": {
+        "tool": "Tool",
+        "running": "Een tool gebruiken",
+        "waiting": "Tool wacht op goedkeuring",
+        "done": "Tool voltooid",
+        "failed": "Tool mislukt",
+        "rejected": "Tool afgewezen",
+        "stopped": "Tool onderbroken",
+        "statusRunning": "Bezig",
+        "statusWaiting": "Wacht op goedkeuring",
+        "statusDone": "Voltooid",
+        "statusPartial": "Voltooid met fouten",
+        "statusFailed": "Mislukt",
+        "statusRejected": "Afgewezen",
+        "statusStopped": "Onderbroken; wijzigingen zijn mogelijk doorgevoerd",
+        "statusInterrupted": "Onderbroken",
+        "stepAnnouncement": "{title}: {status}",
+        "failureNotFound": "Niet gevonden of niet toegankelijk voor de agent.",
+        "failurePermissionDenied": "Toestemming geweigerd voor deze bewerking.",
+        "failureInvalidInput": "De tool heeft ongeldige invoer ontvangen.",
+        "failureInvalidFormula": "De formule is niet geldig.",
+        "failureConflict": "Het botst met iets dat al bestaat.",
+        "failureFailed": "Deze toolaanroep is mislukt.",
+        "failureNotRun": "Het is niet uitgevoerd.",
+        "input": "Invoer",
+        "inputTruncated": "Dit is een ingekort voorbeeld van de invoer.",
+        "inputOmittedValues": "{count} waarde is te groot om te tonen en is weggelaten. | {count} waarden zijn te groot om te tonen en zijn weggelaten.",
+        "inputOmittedCharacters": "{count} teken van lange tekst is weggelaten. | {count} tekens van lange tekst zijn weggelaten.",
+        "itemErrors": "Niet uitgevoerd",
+        "workspaceRunning": "Je werkruimte bekijken",
+        "workspaceDone": "Je werkruimte bekeken",
+        "workspace": "Werkruimteactiviteit"
+    },
+    "serviceType": {
+        "eventCount": "Aantal"
+    },
+    "itemPickerModal": {
+        "noResults": "Geen resultaten gevonden"
+    },
+    "invitationLinksSettings": {
+        "tabTitle": "Uitnodigingslinks",
+        "title": "{count} uitnodigingslinks in {workspace}",
+        "search": "Zoek uitnodigingslinks",
+        "description": "Beheer de uitnodigingslinks voor deze werkruimte en voor de applicaties, tabellen, weergaven en teams ervan.",
+        "name": "Naam",
+        "to": "Voor",
+        "inviteAs": "Uitnodigen als",
+        "passwordProtected": "Wachtwoord",
+        "unnamed": "Naamloze link",
+        "workspaceTarget": "Werkruimte",
+        "emptyTitle": "Nog geen uitnodigingslinks",
+        "emptyDescription": "Uitnodigingslinks die je kunt beheren, staan hier. Maak een link naar de werkruimte via de uitnodigingsknop op de pagina Leden, naar een applicatie, tabel of weergave via het deelvenster ervan, of naar een team via de leden ervan."
     },
     "agents": {
         "saved": "Wijzigingen opgeslagen",
@@ -1576,6 +2368,7 @@
         "viewFullError": "Bekijk de volledige foutmelding"
     },
     "formulaInputExplorerContext": {
+        "formatLabel": "Opmaak",
         "variables": "Variabelen",
         "functions": "Functies",
         "operators": "Operators",
@@ -1593,6 +2386,9 @@
         "invalidArgCountRange": "De functie '{funcType}' verwacht tussen {minArgs} en {maxArgs} argumenten.",
         "invalidArgumentType": "'{value}' is geen geldig argument voor de functie '{funcType}'."
     },
+    "nodeExplorer": {
+        "noDataAvailable": "Er zijn geen gegevens beschikbaar voor deze formule."
+    },
     "sampleDataViewer": {
         "payloadLabel": "Uitvoer",
         "errorLabel": "Er is een fout opgetreden...",
@@ -1602,6 +2398,14 @@
         "truncatedLabel": "[Uitvoer afgekapt]",
         "truncatedPayloadWarning": "Alleen de eerste {size} tekens worden getoond. Download de volledige payload om deze op je computer te bekijken.",
         "noHtmlContent": "Deze e-mail heeft geen HTML-inhoud."
+    },
+    "noteField": {
+        "label": "Notitie",
+        "help": "Wordt getoond aan iedereen die dit kan openen en wordt meegenomen in exports. Markdown wordt ondersteund."
+    },
+    "noteIndicator": {
+        "title": "Notitie",
+        "show": "Notitie tonen"
     },
     "workspaceOutdatedToast": {
         "title": "Te veel wijzigingen",

@@ -34,7 +34,8 @@ has already streamed.  Kuma recovers each case as follows:
 
 For other retryable errors during ``request_stream`` setup, we fall back to
 the retrying ``request()`` method and wrap the result in
-``_PreFetchedResponse``.
+``_PreFetchedResponse``.  Gemini's SDK retries these errors itself, so for
+Gemini this wrapper neither retries nor falls back.
 """
 
 from __future__ import annotations
@@ -66,6 +67,9 @@ from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.settings import ModelSettings
 
 from baserow.core.generative_ai.anthropic import get_retry_after
+from baserow.core.generative_ai.output_validation import repair_printed_tool_call
+from baserow.core.generative_ai.registries import generative_ai_model_type_registry
+from baserow_enterprise.assistant.deps import raise_if_agent_cancelled
 
 # Transient Groq errors that are safe to retry.
 _RETRYABLE_MESSAGES = frozenset(
@@ -117,83 +121,6 @@ def _extract_tool_name(failed_gen: str) -> str:
 
     m = _TOOL_NAME_RE.search(failed_gen)
     return m.group(1) if m else "unknown"
-
-
-_OPENER_CLOSERS = {"{": "}", "[": "]"}
-_CLOSERS = frozenset(_OPENER_CLOSERS.values())
-
-
-def _fix_closing_brackets(text: str) -> str:
-    """
-    Drop each ``"`` that sits between two closing brackets and, when the text
-    ends with such a quote and a closing bracket, append the closing bracket
-    that is missing if exactly one is.
-
-    That ending, with one bracket missing, is how gpt-oss ends a call it prints
-    (``}"}``). Any other missing bracket means the call was cut off, so it stays
-    missing and the text does not parse. Only characters outside of strings
-    count, so a string keeps its content.
-
-    :param text: JSON text that does not parse.
-    :return: The text with the repairs applied.
-    """
-
-    kept: list[str] = []
-    missing: list[str] = []
-    in_string = escaped = False
-    last_dropped_quote_index: int | None = None
-    for index, char in enumerate(text):
-        if in_string:
-            if char == '"' and not escaped:
-                in_string = False
-            escaped = char == "\\" and not escaped
-        elif char == '"':
-            if (
-                text[index - 1 : index] in _CLOSERS
-                and text[index + 1 : index + 2] in _CLOSERS
-            ):
-                last_dropped_quote_index = index
-                continue
-            in_string = True
-        elif char in _OPENER_CLOSERS:
-            missing.append(_OPENER_CLOSERS[char])
-        elif char in _CLOSERS and missing:
-            missing.pop()
-        kept.append(char)
-    ends_with_dropped_quote = last_dropped_quote_index == len(text.rstrip()) - 2
-    closer = missing[0] if len(missing) == 1 and ends_with_dropped_quote else ""
-    return "".join(kept) + closer
-
-
-def repair_printed_tool_call(text: str) -> tuple[str, dict[str, Any]] | None:
-    """
-    Read a tool call that a model printed as JSON text, such as Groq's
-    ``failed_generation``.
-
-    Text that does not parse gets two repairs, and nothing else: a ``"`` between
-    two closing brackets is dropped, and a text that ends with one (``}"}``) and
-    misses exactly one closing bracket gets it appended.
-
-    :param text: The printed tool call.
-    :return: The tool name and its arguments, or None when the text is not an
-        object with exactly a string ``name`` and an object ``arguments``.
-    """
-
-    try:
-        call = json.loads(text)
-    except (ValueError, RecursionError):
-        try:
-            call = json.loads(_fix_closing_brackets(text))
-        except (ValueError, RecursionError):
-            return None
-    if (
-        isinstance(call, dict)
-        and call.keys() == {"name", "arguments"}
-        and isinstance(call["name"], str)
-        and isinstance(call["arguments"], dict)
-    ):
-        return call["name"], call["arguments"]
-    return None
 
 
 def _recover_failed_generation(failed_gen: str, model_name: str = "") -> ModelResponse:
@@ -385,9 +312,8 @@ def _make_groq(name: str, creds: dict[str, str | None]) -> Model:
     from pydantic_ai.models.groq import GroqModel
     from pydantic_ai.providers.groq import GroqProvider
 
-    from baserow_enterprise.assistant.model_profiles import get_model_class
-
-    model_class = get_model_class(f"groq:{name}", GroqModel)
+    model_type = generative_ai_model_type_registry.get("groq")
+    model_class = model_type.get_model_class(name, GroqModel)
     return model_class(name, provider=GroqProvider(api_key=creds["api_key"]))
 
 
@@ -413,22 +339,29 @@ def _make_google(name: str, creds: dict[str, str | None]) -> Model:
     ownership so the client can be closed with the provider.
     """
 
+    from google.genai.types import HttpRetryOptions
     from pydantic_ai.models.google import GoogleModel
     from pydantic_ai.providers.google import GoogleProvider
 
+    # Retried by the SDK, as a database-backed Gemini model is.
     return GoogleModel(
         name,
-        provider=GoogleProvider(api_key=creds["api_key"]),
+        provider=GoogleProvider(
+            api_key=creds["api_key"], retry_options=HttpRetryOptions(attempts=3)
+        ),
     )
 
 
 def _make_google_vertex(name: str, creds: dict[str, str | None]) -> Model:
+    from google.genai.types import HttpRetryOptions
     from pydantic_ai.models.google import GoogleModel
     from pydantic_ai.providers.google_cloud import GoogleCloudProvider
 
     return GoogleModel(
         name,
-        provider=GoogleCloudProvider(api_key=creds["api_key"]),
+        provider=GoogleCloudProvider(
+            api_key=creds["api_key"], retry_options=HttpRetryOptions(attempts=3)
+        ),
     )
 
 
@@ -479,7 +412,11 @@ class RetryingModel(WrapperModel):
 
     Only ``request()`` has a retry loop.  ``request_stream()`` falls back
     to ``request()`` when the stream raises a retryable error, since
-    ``@asynccontextmanager`` only allows a single ``yield``.
+    ``@asynccontextmanager`` only allows a single ``yield``.  Neither happens
+    for Gemini, whose SDK already retries.
+
+    A request for a cancelled agent never starts (see ``bind_tool_helpers``),
+    which stops the sub-agents that tools of a stopped agent are still running.
     """
 
     def __init__(
@@ -519,6 +456,18 @@ class RetryingModel(WrapperModel):
     def _delay_for(self, attempt: int) -> float:
         """Exponential back-off delay capped at ``max_delay``."""
         return min(self.base_delay * (2 ** (attempt - 1)), self.max_delay)
+
+    @staticmethod
+    def _sdk_retries(model: Model) -> bool:
+        """
+        :param model: The wrapped model.
+        :return: Whether its SDK already retries transient errors, so this wrapper
+            must not retry or fall back again. Every Gemini model is built so.
+        """
+
+        from pydantic_ai.models.google import GoogleModel
+
+        return isinstance(model, GoogleModel)
 
     @staticmethod
     def _uses_anthropic(model: Model) -> bool:
@@ -561,6 +510,8 @@ class RetryingModel(WrapperModel):
         :param model_request_parameters: The tools and output settings.
         :return: The response. A tool call that the provider rejected and returned
             as text comes back as a tool call when its JSON can be repaired.
+        :raises asyncio.CancelledError: When the agent the request is made for was
+            cancelled.
         :raises Exception: The provider error when it is not transient, when the
             provider asks not to retry, or when all attempts failed.
         """
@@ -568,6 +519,7 @@ class RetryingModel(WrapperModel):
         wrapped = self.wrapped
         async with wrapped:
             for attempt in range(1, self.max_attempts + 1):
+                raise_if_agent_cancelled()
                 try:
                     response = await wrapped.request(
                         messages, model_settings, model_request_parameters
@@ -587,6 +539,7 @@ class RetryingModel(WrapperModel):
                     if (
                         not _is_transient_provider_error(exc)
                         or attempt == self.max_attempts
+                        or self._sdk_retries(wrapped)
                     ):
                         raise
                     delay = self._retry_delay(exc, attempt)
@@ -598,7 +551,7 @@ class RetryingModel(WrapperModel):
                         attempt,
                         self.max_attempts,
                         delay,
-                        repr(exc),
+                        type(exc).__name__,
                     )
                     await asyncio.sleep(delay)
                 else:
@@ -615,6 +568,22 @@ class RetryingModel(WrapperModel):
         model_request_parameters: ModelRequestParameters,
         run_context: RunContext[Any] | None = None,
     ) -> AsyncIterator[StreamedResponse]:
+        """
+        Stream the response, falling back to ``request()`` when the stream fails
+        to start with a transient provider error its SDK didn't retry already.
+
+        :param messages: The conversation to send.
+        :param model_settings: The settings for this request.
+        :param model_request_parameters: The tools and output settings.
+        :param run_context: The context of the agent run making the request.
+        :return: The streamed response.
+        :raises asyncio.CancelledError: When the agent the request is made for was
+            cancelled.
+        :raises Exception: The provider error when it is not transient, or when it
+            happens after the stream started.
+        """
+
+        raise_if_agent_cancelled()
         wrapped = self.wrapped
         async with wrapped:
             yielded = False
@@ -641,7 +610,7 @@ class RetryingModel(WrapperModel):
                     yield _PreFetchedResponse(recovered, model_request_parameters)
                     return
 
-                if not _is_transient_provider_error(exc):
+                if not _is_transient_provider_error(exc) or self._sdk_retries(wrapped):
                     raise
                 if self._uses_anthropic(wrapped):
                     delay = self._retry_delay(exc, 1)
@@ -654,7 +623,7 @@ class RetryingModel(WrapperModel):
                 logger.warning(
                     "[assistant] Stream failed with retryable error, "
                     "falling back to non-streaming request: {}",
-                    repr(exc),
+                    type(exc).__name__,
                 )
                 response = await self.request(
                     messages, model_settings, model_request_parameters

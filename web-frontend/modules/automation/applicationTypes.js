@@ -7,6 +7,7 @@ import { pageFinished } from '@baserow/modules/core/utils/routing'
 import { nextTick } from '#imports'
 import WorkflowTemplate from '@baserow/modules/automation/components/workflow/WorkflowTemplate.vue'
 import WorkflowTemplateSideBar from '@baserow/modules/automation/components/workflow/WorkflowTemplateSideBar.vue'
+import { integrationsErrorMessage } from '@baserow/modules/core/utils/integration'
 
 export class AutomationApplicationType extends ApplicationType {
   static getType() {
@@ -31,6 +32,11 @@ export class AutomationApplicationType extends ApplicationType {
     return i18n.t('applicationType.automations')
   }
 
+  getViewLabel() {
+    const { $i18n: i18n } = this.app
+    return i18n.t('applicationType.viewAutomation')
+  }
+
   getDescription() {
     const { $i18n: i18n } = this.app
     return i18n.t('applicationType.automationDesc')
@@ -45,8 +51,17 @@ export class AutomationApplicationType extends ApplicationType {
     return false
   }
 
+  getTrashItemTypeName() {
+    const { $i18n: i18n } = this.app
+    return i18n.t('trashType.automation')
+  }
+
   getApplicationContextComponent() {
     return ApplicationContext
+  }
+
+  getErrorMessage(application) {
+    return integrationsErrorMessage(this.app, application.integrations)
   }
 
   getApplicationFormComponent() {
@@ -66,10 +81,14 @@ export class AutomationApplicationType extends ApplicationType {
   }
 
   getTemplatePage(application) {
-    return {
-      automation: application,
-      page: application.workflows[0],
+    const [workflow] =
+      this.app.$store.getters['automationWorkflow/getOrderedWorkflows'](
+        application
+      )
+    if (!workflow) {
+      return null
     }
+    return { automation: application, workflow }
   }
 
   delete(application) {
@@ -89,16 +108,19 @@ export class AutomationApplicationType extends ApplicationType {
   async loadExtraData(automation) {
     const { $store } = this.app
     if (!automation._loadedOnce) {
-      const [integrations] = await Promise.all([
+      const [integrations, workspaceIntegrations] = await Promise.all([
         $store.dispatch('integration/fetch', {
+          application: automation,
+        }),
+        $store.dispatch('integration/fetchWorkspaceIntegrationsOnce', {
           application: automation,
         }),
       ])
 
-      // Null when the list changed under the fetch and it gave up rather than
+      // Null when a list changed under the fetch and it gave up rather than
       // write an answer older than the screen. Marking the automation loaded
       // now would leave its dropdowns short for the session.
-      if (integrations !== null) {
+      if (integrations !== null && workspaceIntegrations !== null) {
         await $store.dispatch('application/forceUpdate', {
           application: automation,
           data: { _loadedOnce: true },

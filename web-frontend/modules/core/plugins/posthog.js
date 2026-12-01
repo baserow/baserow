@@ -1,53 +1,75 @@
-import posthog from 'posthog-js'
 import { nextTick } from 'vue'
 import { useNuxtApp, useRouter, useRuntimeConfig } from '#imports'
 
-export default defineNuxtPlugin(() => {
-  const router = useRouter()
-  const runtimeConfig = useRuntimeConfig()
-  const nuxtApp = useNuxtApp()
+import { carriesPrivateLinkToken } from '@baserow/modules/core/utils/templatePrivateLink'
+import {
+  getPosthogOptions,
+  getPublishedPageViewProperties,
+  isPublishedSite,
+} from '@baserow/modules/core/utils/publishedSite'
 
-  const projectApiKey = runtimeConfig.public.posthogProjectApiKey
-  const host = runtimeConfig.public.posthogHost
+export default defineNuxtPlugin({
+  name: 'posthog',
+  parallel: true,
+  async setup() {
+    const router = useRouter()
+    const runtimeConfig = useRuntimeConfig()
+    const nuxtApp = useNuxtApp()
 
-  if (!import.meta.client || (!projectApiKey && !host)) {
-    return
-  }
+    const projectApiKey = runtimeConfig.public.posthogProjectApiKey
+    const host = runtimeConfig.public.posthogHost
 
-  posthog.init(projectApiKey, {
-    api_host: host,
-    capture_pageview: false,
-    capture_pageleave: false,
-    disable_session_recording: true,
-    autocapture: {
-      css_selector_allowlist: ['[ph-autocapture]'],
-    },
-  })
+    if (!import.meta.client || (!projectApiKey && !host)) {
+      return
+    }
 
-  nuxtApp.provide('posthog', posthog)
+    const publishedSite = isPublishedSite(
+      window.location.hostname,
+      runtimeConfig.public
+    )
 
-  router.afterEach((to) => {
-    nextTick(() => {
-      const isAuthenticated = nuxtApp.$store.getters['auth/isAuthenticated']
-      const userId = nuxtApp.$store.getters['auth/getUserId']
-      const userEmail = nuxtApp.$store.getters['auth/getUsername']
+    const { default: posthog } = await import('posthog-js')
+    posthog.init(projectApiKey, getPosthogOptions({ host, publishedSite }))
 
-      if (
-        isAuthenticated &&
-        userId &&
-        userId.toString() !== posthog.get_distinct_id()
-      ) {
-        posthog.identify(userId, { user_email: userEmail })
-      }
+    if (publishedSite) {
+      // A published application only reports its page views. The rest of the app
+      // gets this function instead of `$posthog`, so nothing else can be captured.
+      nuxtApp.provide('capturePublishedPageView', (page) => {
+        posthog.capture(
+          '$pageview',
+          getPublishedPageViewProperties(window.location, page)
+        )
+      })
+      return
+    }
 
-      const preventTracking = !!to.meta.preventPageViewTracking
-      if (preventTracking) {
-        return
-      }
+    nuxtApp.provide('posthog', posthog)
 
-      posthog.capture('$pageview', {
-        $current_url: `${window.location.origin}${to.fullPath}`,
+    router.afterEach((to) => {
+      nextTick(() => {
+        const isAuthenticated = nuxtApp.$store.getters['auth/isAuthenticated']
+        const userId = nuxtApp.$store.getters['auth/getUserId']
+        const userEmail = nuxtApp.$store.getters['auth/getUsername']
+
+        if (
+          isAuthenticated &&
+          userId &&
+          userId.toString() !== posthog.get_distinct_id()
+        ) {
+          posthog.identify(userId, { user_email: userEmail })
+        }
+
+        const preventTracking =
+          !!to.meta.preventPageViewTracking ||
+          carriesPrivateLinkToken(to.fullPath)
+        if (preventTracking) {
+          return
+        }
+
+        posthog.capture('$pageview', {
+          $current_url: `${window.location.origin}${to.fullPath}`,
+        })
       })
     })
-  })
+  },
 })

@@ -4,10 +4,10 @@ from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.dispatch import receiver
 
-from baserow.api.agents.serializers import AgentSerializer
 from baserow.api.applications.serializers import (
     PolymorphicApplicationResponseSerializer,
 )
+from baserow.api.identities.serializers import IdentitySerializer
 from baserow.api.user.serializers import PublicUserSerializer
 from baserow.api.workspaces.invitations.serializers import (
     UserWorkspaceInvitationSerializer,
@@ -18,11 +18,12 @@ from baserow.api.workspaces.serializers import (
     WorkspaceUserWorkspaceSerializer,
 )
 from baserow.core import signals
-from baserow.core.agents import signals as agent_signals
-from baserow.core.agents.operations import ListAgentsWorkspaceOperationType
 from baserow.core.ai_provider.signals import ai_provider_updated
 from baserow.core.db import specific_iterator
 from baserow.core.handler import CoreHandler
+from baserow.core.identities import signals as identity_signals
+from baserow.core.identities.handler import IdentityHandler
+from baserow.core.identities.operations import ListIdentitiesWorkspaceOperationType
 from baserow.core.jobs import signals as jobs_signals
 from baserow.core.last_viewed.handler import LastViewedHandler
 from baserow.core.models import Application, Workspace, WorkspaceUser
@@ -37,6 +38,7 @@ from baserow.core.utils import generate_hash
 from .tasks import (
     broadcast_ai_provider_update,
     broadcast_application_created,
+    broadcast_application_pending_counts,
     broadcast_to_group,
     broadcast_to_groups,
     broadcast_to_permitted_users,
@@ -248,6 +250,13 @@ def workspace_restored(sender, workspace_user, user, **kwargs):
                 workspace_user.user, [a.id for a in applications_qs]
             )
         ),
+        "pending_count_per_application": (
+            CoreHandler()
+            .get_pending_counts_per_user_and_application(
+                [workspace_user.user], applications_qs
+            )
+            .get(workspace_user.user.id, {})
+        ),
     }
     applications = [
         PolymorphicApplicationResponseSerializer(application, context=context).data
@@ -349,63 +358,126 @@ def applications_reordered(sender, workspace, order, user, **kwargs):
     )
 
 
-@receiver(agent_signals.agent_created)
-def agent_created(sender, agent, user=None, **kwargs):
-    """Notify permitted users when an agent is created or restored."""
+@receiver(signals.application_pending_count_updated)
+def application_pending_count_updated(
+    sender: Any, application: Application, user_ids: list[int] | None, **kwargs: Any
+) -> None:
+    """
+    Once the change is committed, sends each user their new pending count of the
+    application. Every tab gets it, the one that made the change included, because
+    the response of that change does not carry the count.
+
+    :param sender: What sent the signal.
+    :param application: The application whose pending counts changed.
+    :param user_ids: The ids of the users whose count changed, or None when it
+        may have changed for everyone who can read the application.
+    :param kwargs: The remaining signal arguments, which this receiver ignores.
+    """
 
     transaction.on_commit(
-        lambda: broadcast_to_permitted_users.delay(
-            agent.workspace_id,
-            ListAgentsWorkspaceOperationType.type,
-            "workspace",
-            agent.workspace_id,
-            {
-                "type": "agent_created",
-                "workspace_id": agent.workspace_id,
-                "agent": AgentSerializer(agent).data,
-            },
-            getattr(user, "web_socket_id", None),
-        )
+        lambda: broadcast_application_pending_counts.delay(application.id, user_ids)
     )
 
 
-@receiver(agent_signals.agent_updated)
-def agent_updated(sender, agent, user, **kwargs):
-    """Notify users who can list agents about updated agent details."""
+def _broadcast_to_identity_listers(identity, user, get_payload) -> None:
+    """
+    Sends an identity event, once the transaction commits, to the users who may
+    list the identities of its workspace.
 
-    transaction.on_commit(
-        lambda: broadcast_to_permitted_users.delay(
-            agent.workspace_id,
-            ListAgentsWorkspaceOperationType.type,
+    :param identity: The identity the event is about.
+    :param user: The user who caused the event, whose own connection is skipped.
+    :param get_payload: Returns the event payload, called after the commit.
+    """
+
+    def broadcast():
+        workspace_id = IdentityHandler().get_workspace(identity).id
+        broadcast_to_permitted_users.delay(
+            workspace_id,
+            ListIdentitiesWorkspaceOperationType.type,
             "workspace",
-            agent.workspace_id,
-            {
-                "type": "agent_updated",
-                "workspace_id": agent.workspace_id,
-                "agent": AgentSerializer(agent).data,
-            },
+            workspace_id,
+            {"workspace_id": workspace_id, **get_payload()},
             getattr(user, "web_socket_id", None),
         )
+
+    transaction.on_commit(broadcast)
+
+
+def _broadcast_workspace_identity(identity) -> None:
+    """
+    Tells every member of the workspace, once the transaction commits, whether the
+    identity can be assigned or mentioned and which name to show for it.
+
+    :param identity: The identity that was created, changed or trashed.
+    """
+
+    workspace_id = IdentityHandler().get_workspace(identity).id
+    is_collaborator = (
+        CoreHandler()
+        .get_workspace_collaborators(workspace_id, include_identities=True)
+        .filter(id=identity.id)
+        .exists()
+    )
+    if is_collaborator:
+        payload = {
+            "type": "workspace_identity_updated",
+            "workspace_id": workspace_id,
+            "identity": {
+                "id": identity.id,
+                "name": identity.first_name,
+                "user_type": "identity",
+            },
+        }
+    else:
+        payload = {
+            "type": "workspace_identity_deleted",
+            "workspace_id": workspace_id,
+            "identity_id": identity.id,
+        }
+    transaction.on_commit(lambda: broadcast_to_group.delay(workspace_id, payload))
+
+
+@receiver(identity_signals.identity_created)
+def identity_created(sender, identity, user=None, **kwargs):
+    """Notify permitted users when an identity is created or restored."""
+
+    _broadcast_workspace_identity(identity)
+    _broadcast_to_identity_listers(
+        identity,
+        user,
+        lambda: {
+            "type": "identity_created",
+            "identity": IdentitySerializer(identity).data,
+        },
     )
 
 
-@receiver(agent_signals.agent_deleted)
-def agent_deleted(sender, agent, user, **kwargs):
-    """Notify users who can list agents that an agent was deleted."""
+@receiver(identity_signals.identity_updated)
+def identity_updated(sender, identity, user, updated_fields=(), **kwargs):
+    """Notify users who can list identities about updated identity details."""
 
-    transaction.on_commit(
-        lambda: broadcast_to_permitted_users.delay(
-            agent.workspace_id,
-            ListAgentsWorkspaceOperationType.type,
-            "workspace",
-            agent.workspace_id,
-            {
-                "type": "agent_deleted",
-                "workspace_id": agent.workspace_id,
-                "agent_id": agent.id,
-            },
-            getattr(user, "web_socket_id", None),
-        )
+    # Role and team changes alter neither the name nor who can be assigned.
+    if "name" in updated_fields:
+        _broadcast_workspace_identity(identity)
+    _broadcast_to_identity_listers(
+        identity,
+        user,
+        lambda: {
+            "type": "identity_updated",
+            "identity": IdentitySerializer(identity).data,
+        },
+    )
+
+
+@receiver(identity_signals.identity_deleted)
+def identity_deleted(sender, identity, user, **kwargs):
+    """Notify users who can list identities that an identity was deleted."""
+
+    _broadcast_workspace_identity(identity)
+    _broadcast_to_identity_listers(
+        identity,
+        user,
+        lambda: {"type": "identity_deleted", "identity_id": identity.id},
     )
 
 

@@ -1,12 +1,12 @@
 """
-Centralized model configuration and per-model settings for all agents.
+Kuma model selection, shared request profiles, and output overrides.
 
 Contains:
 - ``resolve_assistant_model()``: Freezes model selection for one logical request.
 - ``ResolvedAssistantModelProfile``: The frozen selection and role-based behavior.
 - ``check_lm_ready_or_raise()``: Cached live compatibility check of that selection.
 - ``get_model_settings(model, role)``: Per-model, per-role settings.
-- ``AssistantModelConfiguration``: Central settings, output, and adapter overrides.
+- ``AssistantModelConfiguration``: Output overrides.
 
 Usage::
 
@@ -20,8 +20,7 @@ Usage::
 """
 
 import time
-from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from hashlib import sha256
 from threading import Lock
 from typing import Literal
@@ -42,14 +41,32 @@ from baserow.core.ai_provider.constants import (
 )
 from baserow.core.ai_provider.handler import AIProviderHandler
 from baserow.core.ai_provider.models import AIProviderModel
-from baserow.core.ai_provider.resolution import (
-    ScopedAIProviderState,
-    get_ai_provider_state,
-)
+from baserow.core.ai_provider.registries import ai_provider_model_feature_type_registry
+from baserow.core.ai_provider.resolution import get_ai_provider_state
 from baserow.core.cache import global_cache
 from baserow.core.generative_ai.capabilities import test_model_text_and_tool_calling
 from baserow.core.generative_ai.generative_ai_model_types import (
     sanitize_google_model_settings,
+)
+from baserow.core.generative_ai.model_profiles import (
+    DOCUMENTATION,
+    ORCHESTRATOR,
+    TITLE,
+)
+from baserow.core.generative_ai.model_profiles import (
+    SAMPLE as SAMPLE,
+)
+from baserow.core.generative_ai.model_profiles import (
+    SUBAGENT as SUBAGENT,
+)
+from baserow.core.generative_ai.model_profiles import (
+    SUGGESTIONS as SUGGESTIONS,
+)
+from baserow.core.generative_ai.model_profiles import (
+    UTILITY as UTILITY,
+)
+from baserow.core.generative_ai.model_profiles import (
+    get_model_settings as get_shared_model_settings,
 )
 from baserow.core.generative_ai.registries import generative_ai_model_type_registry
 from baserow.core.models import Workspace
@@ -58,7 +75,6 @@ from baserow_enterprise.assistant.exceptions import (
     AssistantModelDisabledError,
     AssistantModelNotSupportedError,
 )
-from baserow_enterprise.assistant.groq_model import GroqGPTOSSModel
 from baserow_enterprise.assistant.models import AssistantChat
 from baserow_enterprise.assistant.retrying_model import RetryingModel
 
@@ -69,70 +85,15 @@ _process_local_model_readiness_cache_lock = Lock()
 _process_local_model_readiness_probe_locks: dict[str, Lock] = {}
 
 # ---------------------------------------------------------------------------
-# Agent roles
-# ---------------------------------------------------------------------------
-
-ORCHESTRATOR = "orchestrator"
-SUBAGENT = "subagent"  # database, builder, automations
-DOCUMENTATION = "documentation"  # source-backed answers without action tools
-UTILITY = "utility"  # formula, fixer (precision-oriented)
-SAMPLE = "sample"  # sample row generation (creative)
-TITLE = "title"  # title generation
-SUGGESTIONS = "suggestions"  # onboarding prompt suggestions (creative)
-
-# ---------------------------------------------------------------------------
 # Per-model profiles
 # ---------------------------------------------------------------------------
-
-# Defaults for every model, with model-specific overrides applied below.
-_DEFAULT_PROFILE: dict[str, ModelSettings] = {
-    ORCHESTRATOR: {
-        "temperature": 0.3,
-        "timeout": 30,
-        "parallel_tool_calls": False,
-        "max_tokens": 16384,
-    },
-    SUBAGENT: {
-        "temperature": 0.3,
-        "timeout": 20,
-        "parallel_tool_calls": False,
-        "max_tokens": 16384,
-    },
-    UTILITY: {
-        "temperature": 0.1,
-        "timeout": 20,
-    },
-    DOCUMENTATION: {
-        "temperature": 0.3,
-        "parallel_tool_calls": False,
-        "max_tokens": 16384,
-        # Keep the provider timeout used by documentation synthesis.
-    },
-    SAMPLE: {
-        "temperature": 0.5,
-        "timeout": 20,
-    },
-    TITLE: {
-        "temperature": 0.7,
-        # Gemini rejects deadlines under 10s, so stay clear of the floor.
-        "timeout": 15,
-        "max_tokens": AssistantChat.TITLE_MAX_LENGTH,
-    },
-    SUGGESTIONS: {
-        "temperature": 0.6,
-        "timeout": 30,
-        "max_tokens": 4096,
-    },
-}
 
 
 @dataclass(frozen=True)
 class AssistantModelConfiguration:
     """Provider/model exceptions to the assistant's default behavior."""
 
-    settings_overrides: dict[str, ModelSettings] = field(default_factory=dict)
     native_output_roles: frozenset[str] = frozenset()
-    model_class: type[Model] | None = None
 
     def get_output_type(
         self, output_type: type[BaseModel], role: str
@@ -147,39 +108,16 @@ class AssistantModelConfiguration:
 _DEFAULT_MODEL_CONFIGURATION = AssistantModelConfiguration()
 _MODEL_CONFIGURATIONS: dict[str, AssistantModelConfiguration] = {
     "groq:openai/gpt-oss-120b": AssistantModelConfiguration(
-        # Groq GPT-OSS accepts reasoning_effort, but rejects reasoning_format.
-        settings_overrides={
-            SUBAGENT: {"extra_body": {"reasoning_effort": "high"}},
-            DOCUMENTATION: {"extra_body": {"reasoning_effort": "high"}},
-        },
         native_output_roles=frozenset({DOCUMENTATION}),
-        model_class=GroqGPTOSSModel,
     ),
     "groq:openai/gpt-oss-20b": AssistantModelConfiguration(
         native_output_roles=frozenset({DOCUMENTATION}),
-        model_class=GroqGPTOSSModel,
     ),
-}
-# Settings historically match provider plus the last model-name segment. Output
-# protocols and adapters require the exact identifier, so keep their lookup exact.
-_MODEL_SETTINGS_CONFIGURATIONS = {
-    (
-        identifier.partition(":")[0],
-        identifier.partition(":")[2].rsplit("/", 1)[-1],
-    ): configuration
-    for identifier, configuration in _MODEL_CONFIGURATIONS.items()
 }
 _PROVIDER_SETTINGS_SANITIZERS = dict.fromkeys(
     ("google", "google-gla", "google-cloud", "google-vertex"),
     sanitize_google_model_settings,
 )
-
-
-def get_model_class(model: str, default: type[Model]) -> type[Model]:
-    """Select an assistant adapter, or retain the provider's model class."""
-
-    configuration = _MODEL_CONFIGURATIONS.get(model, _DEFAULT_MODEL_CONFIGURATION)
-    return configuration.model_class or default
 
 
 def get_model_settings(model: str, role: str) -> ModelSettings:
@@ -198,17 +136,9 @@ def get_model_settings(model: str, role: str) -> ModelSettings:
     :return: A ModelSettings dict suitable for ``model_settings=`` parameter.
     """
 
-    # Extract model name after the provider prefix:
-    #   "groq:openai/gpt-oss-120b" -> "gpt-oss-120b"
-    #   "ollama:kimi-2.5:cloud"    -> "kimi-2.5:cloud"
-    provider, sep, after_provider = model.partition(":")
-    model_name = after_provider.rsplit("/", 1)[-1] if sep else model
-
-    configuration = _MODEL_SETTINGS_CONFIGURATIONS.get(
-        (provider, model_name), _DEFAULT_MODEL_CONFIGURATION
-    )
-    result = deepcopy(_DEFAULT_PROFILE.get(role, {}))
-    result.update(deepcopy(configuration.settings_overrides.get(role, {})))
+    result = get_shared_model_settings(model, role)
+    if role == TITLE:
+        result["max_tokens"] = AssistantChat.TITLE_MAX_LENGTH
 
     # Allow the env-var-driven setting to override the orchestrator temperature.
     if role == ORCHESTRATOR:
@@ -218,6 +148,7 @@ def get_model_settings(model: str, role: str) -> ModelSettings:
         if env_temp is not None:
             result["temperature"] = env_temp
 
+    provider, _, after_provider = model.partition(":")
     sanitizer = _PROVIDER_SETTINGS_SANITIZERS.get(provider)
     if sanitizer is not None:
         result = sanitizer(after_provider, result)
@@ -234,7 +165,6 @@ def get_model_settings(model: str, role: str) -> ModelSettings:
 _PROVIDER_PREFIX_ALIASES = {"google-gla": "google", "google-vertex": "google-cloud"}
 
 AssistantModelSource = Literal["legacy", "database", "explicit"]
-_DatabaseModelSource = Literal["legacy", "database", "disabled"]
 
 
 def _normalize_model_string(value: str) -> str:
@@ -256,35 +186,6 @@ def _normalize_model_string(value: str) -> str:
         value = f"{_PROVIDER_PREFIX_ALIASES[provider]}:{rest}"
 
     return value
-
-
-def _get_database_model(
-    workspace: Workspace | None = None,
-    state: ScopedAIProviderState | None = None,
-) -> tuple[AIProviderModel | None, _DatabaseModelSource]:
-    """Resolve Kuma's database-backed model from one provider-state snapshot.
-
-    :param workspace: The workspace scope, or ``None`` for the instance scope.
-    :param state: An already-loaded provider state for the requested scope.
-    :return: The selected model, if any, and its resolution source.
-    """
-
-    if state is None:
-        state = get_ai_provider_state(workspace)
-    settings_list = AIProviderHandler.list_feature_settings(workspace, state=state)
-    setting = next(
-        (
-            value
-            for value in settings_list
-            if value["feature_type"] == AI_PROVIDER_FEATURE_KUMA
-        ),
-        None,
-    )
-    if setting is None or setting["state"] in {"unconfigured", "invalid"}:
-        return None, "legacy"
-    if setting["state"] == "disabled":
-        return None, "disabled"
-    return setting["model"], "database"
 
 
 @dataclass(frozen=True, slots=True)
@@ -354,6 +255,8 @@ def resolve_assistant_model(
     :param model: An explicit model identifier that bypasses persisted selection.
     :return: The resolved model profile and provider-state snapshot.
     :raises AssistantModelDisabledError: If Kuma is explicitly disabled.
+    :raises AssistantConfiguredModelNotAvailableError: If the selected provider
+        excludes this workspace.
     """
 
     if model is not None:
@@ -364,10 +267,18 @@ def resolve_assistant_model(
             database_model=None,
         )
 
-    state = get_ai_provider_state(workspace)
-    database_model, source = _get_database_model(workspace, state=state)
+    kuma_feature_type = ai_provider_model_feature_type_registry.get(
+        AI_PROVIDER_FEATURE_KUMA
+    )
+    database_model, source = kuma_feature_type.resolve_model(
+        get_ai_provider_state(workspace)
+    )
     if source == "disabled":
         raise AssistantModelDisabledError("Kuma is disabled for this scope.")
+    if source == "unavailable":
+        raise AssistantConfiguredModelNotAvailableError(
+            "The selected Kuma model is unavailable in this workspace."
+        )
 
     if database_model is not None:
         model_string = (

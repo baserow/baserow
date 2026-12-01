@@ -3,9 +3,8 @@
     ref="sidebarApplication"
     :workspace="workspace"
     :application="application"
-    @selected="selected"
   >
-    <template v-if="isAppSelected(application)" #body>
+    <template #body>
       <ul class="tree__subs">
         <SidebarItemBuilder
           v-for="page in orderedPages"
@@ -42,7 +41,7 @@
           )
         "
         class="tree__sub-add"
-        @click="$refs.createPageModal.show()"
+        @click="whenMounted(() => $refs.createPageModal.show())"
       >
         <i class="tree__sub-add-icon iconoir-plus"></i>
         {{ $t('sidebarComponentBuilder.createPage') }}
@@ -62,6 +61,7 @@ import { mapGetters } from 'vuex'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import SidebarItemBuilder from '@baserow/modules/builder/components/sidebar/SidebarItemBuilder'
 import CreatePageModal from '@baserow/modules/builder/components/page/CreatePageModal'
+import whenMounted from '@baserow/modules/core/mixins/whenMounted'
 
 export default {
   name: 'SidebarComponentBuilder',
@@ -70,6 +70,7 @@ export default {
     SidebarItemBuilder,
     SidebarApplication,
   },
+  mixins: [whenMounted],
   props: {
     application: {
       type: Object,
@@ -82,7 +83,6 @@ export default {
   },
   computed: {
     ...mapGetters({
-      isAppSelected: 'application/isSelected',
       getVisiblePages: 'page/getVisiblePages',
     }),
     orderedPages() {
@@ -97,13 +97,6 @@ export default {
     },
   },
   methods: {
-    selected(application) {
-      try {
-        this.$store.dispatch('application/select', application)
-      } catch (error) {
-        notifyIf(error, 'workspace')
-      }
-    },
     orderPages(order, oldOrder) {
       try {
         this.$store.dispatch('page/order', {

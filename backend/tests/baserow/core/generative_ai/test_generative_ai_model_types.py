@@ -1,9 +1,12 @@
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import httpx
+import httpx2
 import pytest
 from botocore.stub import Stubber
 from pydantic_ai import BinaryContent, TextContent, UploadedFile
+from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.models.zai import ZaiModel
 from pydantic_ai.profiles.openai import OpenAIJsonSchemaTransformer
@@ -25,6 +28,7 @@ from baserow.core.generative_ai.generative_ai_model_types import (
 from baserow.core.generative_ai.registries import generative_ai_model_type_registry
 from baserow.core.generative_ai.xai import XAI_BASE_URL, XaiChatProvider
 from baserow.core.generative_ai.zai import ZaiChatProvider
+from baserow.test_utils.sentry import make_openai_stream_error, raised_from
 from baserow_premium.fields.ai_file import AIFile
 
 
@@ -356,6 +360,64 @@ def test_anthropic_prepare_files_large_text_is_skipped():
 
 
 # --- Google (embed-only) ---
+
+
+def test_a_google_model_survives_one_unavailable_answer(monkeypatch):
+    """Google answers a busy model with 503, which is over a moment later."""
+
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from pydantic_ai import Agent
+
+    seen = []
+    answer = {
+        "candidates": [
+            {
+                "content": {"role": "model", "parts": [{"text": "hello"}]},
+                "finishReason": "STOP",
+                "index": 0,
+            }
+        ],
+        "usageMetadata": {"promptTokenCount": 1, "totalTokenCount": 2},
+    }
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            seen.append(self.path)
+            status, body = (
+                (503, {"error": {"code": 503, "status": "UNAVAILABLE"}})
+                if len(seen) == 1
+                else (200, answer)
+            )
+            payload = json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv(
+            "GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.server_address[1]}"
+        )
+        model = GoogleGenerativeAIModelType().get_ai_model(
+            "gemini-2.5-flash", None, {"api_key": "key"}
+        )
+        output = Agent(model=model).run_sync("hi").output
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert output == "hello"
+    assert len(seen) == 2
 
 
 def test_google_supports_files():
@@ -1321,3 +1383,104 @@ def test_bedrock_prompt_sends_prepared_files_as_valid_converse_blocks():
 
     assert result == "Hello"
     stubber.assert_no_pending_responses()
+
+
+GOOGLE_INVALID_API_KEY = {
+    "error": {
+        "code": 400,
+        "status": "INVALID_ARGUMENT",
+        "details": [{"reason": "API_KEY_INVALID"}],
+    }
+}
+XAI_INVALID_API_KEY = "Incorrect API key provided. You can obtain an API key."
+ANTHROPIC_NO_CREDITS = {
+    "type": "error",
+    "error": {
+        "type": "invalid_request_error",
+        "message": "Your credit balance is too low to access the Anthropic API.",
+    },
+}
+
+
+@pytest.mark.parametrize(
+    "provider_type,error,failure",
+    [
+        ("openai", ModelHTTPError(401, "m"), "provider_auth_failed"),
+        ("openai", ModelHTTPError(403, "m"), None),
+        ("openai", ModelHTTPError(429, "m"), "provider_rate_limited"),
+        ("openai", ModelHTTPError(408, "m"), "provider_unavailable"),
+        ("openai", ModelHTTPError(500, "m"), "provider_unavailable"),
+        ("openai", ModelHTTPError(409, "m"), "provider_unavailable"),
+        ("openrouter", ModelHTTPError(402, "m"), "provider_out_of_credits"),
+        (
+            "anthropic",
+            ModelHTTPError(400, "m", ANTHROPIC_NO_CREDITS),
+            "provider_out_of_credits",
+        ),
+        ("anthropic", ModelHTTPError(400, "m", {"error": {}}), None),
+        # An outage or rate limit inside a stream, which has no status.
+        ("openai", ModelAPIError("m", "server_error: Retry."), "provider_unavailable"),
+        (
+            "openai",
+            ModelAPIError("m", "rate_limit_exceeded: Slow."),
+            "provider_rate_limited",
+        ),
+        (
+            "openrouter",
+            raised_from(ModelAPIError("m", "m"), make_openai_stream_error(502)),
+            "provider_unavailable",
+        ),
+        (
+            "openrouter",
+            raised_from(
+                ModelAPIError("m", "m"),
+                make_openai_stream_error(None, error_type="server_error"),
+            ),
+            "provider_unavailable",
+        ),
+        (
+            "openrouter",
+            raised_from(ModelAPIError("m", "m"), make_openai_stream_error(402)),
+            "provider_out_of_credits",
+        ),
+        (
+            "openai",
+            raised_from(ModelAPIError("m", "m"), httpx2.ConnectError("refused")),
+            "provider_unavailable",
+        ),
+        (
+            "groq",
+            raised_from(ModelAPIError("m", "m"), httpx.ReadTimeout("timed out")),
+            "provider_unavailable",
+        ),
+        ("openai", ModelAPIError("m", "invalid_prompt: flagged"), None),
+        (
+            "openai",
+            raised_from(ModelAPIError("m", "m"), RuntimeError("error chunk")),
+            None,
+        ),
+        ("openai", ModelHTTPError(400, "m", GOOGLE_INVALID_API_KEY), None),
+        ("openai", ModelHTTPError(400, "m", XAI_INVALID_API_KEY), None),
+        ("openai", RuntimeError("boom"), None),
+        (
+            "google",
+            ModelHTTPError(400, "m", GOOGLE_INVALID_API_KEY),
+            "provider_auth_failed",
+        ),
+        (
+            "google",
+            ModelHTTPError(
+                400, "m", {"error": {"details": [{"reason": "SERVICE_DISABLED"}]}}
+            ),
+            None,
+        ),
+        ("google", ModelHTTPError(429, "m"), "provider_rate_limited"),
+        ("xai", ModelHTTPError(400, "m", XAI_INVALID_API_KEY), "provider_auth_failed"),
+        ("xai", ModelHTTPError(400, "m", "Model not found"), None),
+        ("xai", ModelHTTPError(503, "m"), "provider_unavailable"),
+    ],
+)
+def test_provider_failure_is_named_per_provider(provider_type, error, failure):
+    model_type = generative_ai_model_type_registry.get(provider_type)
+
+    assert model_type.get_provider_failure(error) == failure

@@ -3,7 +3,7 @@
 If you have an [Apache server](https://www.apache.com/) this guide will explain how to
 configure it to pass requests through to Baserow.
 
-We strongly recommend you use our `baserow/baserow:2.4.1` image or the example
+We strongly recommend you use our `baserow/baserow:3.0.0` image or the example
 `docker-compose.yml` files (excluding the `.no-caddy.yml` variant) provided in
 our [git repository](https://github.com/baserow/baserow/tree/master/deploy/apache/).
 
@@ -18,8 +18,8 @@ simplifies your life by:
 > If you do not want to use our embedded Caddy service behind your Apache then
 > make sure you are using one of the two following deployment methods: 
 >
-> * Your own container setup with our single service `baserow/backend:2.4.1`
-    and `baserow/web-frontend:2.4.1` images.
+> * Your own container setup with our single service `baserow/backend:3.0.0`
+    and `baserow/web-frontend:3.0.0` images.
 > * Or our `docker-compose.no-caddy.yml` example file in our [git repository](https://github.com/baserow/baserow/tree/master/deploy/apache/).
 > 
 > Then you should use **Option 2: Without our embedded Caddy** section instead.
@@ -32,7 +32,7 @@ simplifies your life by:
 
 Follow this option if you are using:
 
-* The all-in-one Baserow image `baserow/baserow:2.4.1`
+* The all-in-one Baserow image `baserow/baserow:3.0.0`
 * Any of the example compose files found in the root of our git
   repository `docker-compose.yml`/`docker-compose.all-in-one.yml`
 
@@ -115,7 +115,7 @@ You should now be able to access Baserow on you configured subdomain.
 
 Follow this option if you are using:
 
-* Our standalone `baserow/backend:2.4.1` and `baserow/web-frontend:2.4.1` images with
+* Our standalone `baserow/backend:3.0.0` and `baserow/web-frontend:3.0.0` images with
   your own container orchestrator.
 * Or the `docker-compose.no-caddy.yml` example docker compose file in the root of our
   git repository.
@@ -147,7 +147,7 @@ sudo systemctl restart apache2
 You need to ensure user uploaded files are accessible in a folder for Apache to serve. In
 the rest of the guide we will use the example `/var/web` folder for this purpose.
 
-If you are using the `baserow/backend:2.4.1` image then you can do this by adding
+If you are using the `baserow/backend:3.0.0` image then you can do this by adding
 `-v /var/web:/baserow/data/media` to your normal `docker run` command used to launch the
 Baserow backend.
 
@@ -204,6 +204,22 @@ ProxyPassReverse /ws ws://localhost:8000/ws
 
 ProxyPass /api http://localhost:8000/api
 ProxyPassReverse /api http://localhost:8000/api
+
+# Route OAuth consent page to frontend before matching /mcp (ProxyPass uses prefix matching)
+ProxyPass /mcp-authorize http://localhost:3000/mcp-authorize
+ProxyPassReverse /mcp-authorize http://localhost:3000/mcp-authorize
+
+ProxyPass /mcp http://localhost:8000/mcp
+ProxyPassReverse /mcp http://localhost:8000/mcp
+
+ProxyPass /oauth http://localhost:8000/oauth
+ProxyPassReverse /oauth http://localhost:8000/oauth
+
+ProxyPass /.well-known/oauth-authorization-server http://localhost:8000/.well-known/oauth-authorization-server
+ProxyPassReverse /.well-known/oauth-authorization-server http://localhost:8000/.well-known/oauth-authorization-server
+
+ProxyPass /.well-known/oauth-protected-resource http://localhost:8000/.well-known/oauth-protected-resource
+ProxyPassReverse /.well-known/oauth-protected-resource http://localhost:8000/.well-known/oauth-protected-resource
 
 ProxyPass / http://localhost:3000/
 ProxyPassReverse / http://localhost:3000/

@@ -1,14 +1,24 @@
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import IntegrityError, transaction
 
 from loguru import logger
 
 from baserow.config.celery import app
+from baserow.core.jobs.constants import JOB_CANCELLED
 from baserow.core.jobs.exceptions import JobCancelled
 from baserow.core.jobs.registries import job_type_registry
 from baserow.core.sentry import setup_user_in_sentry
 from baserow.core.telemetry.utils import setup_user_in_baggage_and_spans
+
+
+def _save_ended_job(job):
+    try:
+        job.save()
+    except IntegrityError:
+        # A relation was deleted while the job ran, keep only the end state.
+        job.save(update_fields=job.END_STATE_FIELDS)
 
 
 @app.task(
@@ -27,18 +37,27 @@ def run_async_job(self, job_id: int):
 
     job = Job.objects.select_related("user", "content_type").get(id=job_id).specific
     job_type = job_type_registry.get_by_model(job)
-    if job.cancelled:
-        try:
-            job_type.on_cancelled(job)
-        finally:
-            job.clear_job_cache()
-        return  # Job cancelled before it started. No need to run it.
 
     with setup_user_in_baggage_and_spans(job.user):
         setup_user_in_sentry(job.user)
 
-        job.set_state_started()
-        job.save()
+        # A job type that sets `lock_on_cancel` checks the locked row too, and only
+        # the state is saved, so that a cancellation isn't overwritten.
+        with transaction.atomic():
+            cancelled = job.cancelled or (
+                job_type.lock_on_cancel
+                and JobHandler.lock_job(job).state == JOB_CANCELLED
+            )
+            if not cancelled:
+                job.set_state_started()
+                job.save(update_fields=["state", "updated_on"])
+        if cancelled:
+            job.set_state_cancelled()
+            try:
+                job_type.on_cancelled(job)
+            finally:
+                job.clear_job_cache()
+            return  # Job cancelled before it started. No need to run it.
 
         try:
             with job_type.transaction_atomic_context(job):
@@ -51,7 +70,7 @@ def run_async_job(self, job_id: int):
             # job.save(), but this guarantees that the job is in the cancelled state
             # at the end.
             job.set_state_cancelled()
-            job.save()
+            _save_ended_job(job)
             job_type.on_cancelled(job)
         except BaseException as e:
             # BaseException allows catching SystemExit exceptions and all other possible
@@ -76,7 +95,7 @@ def run_async_job(self, job_id: int):
                     break
 
             job.set_state_failed(str(e), error, error_code)
-            job.save()
+            _save_ended_job(job)
 
             try:
                 job_type.on_error(job, e)

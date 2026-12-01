@@ -1,5 +1,9 @@
 <template>
   <div>
+    <PreviewSecurityNotice
+      v-if="showPreviewSecurityNotice"
+      :untrusted-content="builder.untrusted_content"
+    />
     <BuilderToasts />
     <RecursiveWrapper :components="builderPageDecorators">
       <PageContent
@@ -20,13 +24,16 @@ import { useHead, useNuxtApp } from '#app'
 import PageContent from '@baserow/modules/builder/components/page/PageContent'
 
 import { DataProviderType } from '@baserow/modules/core/dataProviderTypes'
+import { DATA_SCOPES } from '@baserow/modules/builder/constants'
 import BuilderToasts from '@baserow/modules/builder/components/BuilderToasts'
+import PreviewSecurityNotice from '@baserow/modules/builder/components/page/PreviewSecurityNotice'
 import ApplicationBuilderFormulaInput from '@baserow/modules/builder/components/ApplicationBuilderFormulaInput'
 import _ from 'lodash'
 import { prefixInternalResolvedUrl } from '@baserow/modules/builder/utils/urlResolution'
 import { userCanViewPage } from '@baserow/modules/builder/utils/visibility'
 import { getCustomFaviconLinks } from '@baserow/modules/builder/utils/favicon'
 import { consumeLoginError } from '@baserow/modules/builder/utils/auth'
+import { consumeStaleSiteReloadNotice } from '@baserow/modules/builder/utils/error'
 import { resolveSafeNextPath } from '@baserow/modules/builder/utils/routing'
 
 import { QUERY_PARAM_TYPE_HANDLER_FUNCTIONS } from '@baserow/modules/builder/enums'
@@ -101,6 +108,7 @@ const applicationContext = computed(() => ({
   builder: props.builder,
   pageParamsValue: props.params,
   mode: props.mode,
+  dataScope: DATA_SCOPES.EXCLUDE_TARGET_SUBTREE,
 }))
 
 const dispatchContext = computed(() =>
@@ -124,6 +132,24 @@ const sharedPage = computed(() =>
 
 const sharedElements = computed(() =>
   store.getters['element/getRootElements'](sharedPage.value)
+)
+
+// Preview tells the editor when code they added to this page is restricted.
+const showPreviewSecurityNotice = computed(
+  () =>
+    props.mode === 'preview' &&
+    (props.builder.untrusted_content ||
+      (nuxtApp.$isAuthorCodeRestricted() &&
+        ($registry
+          .getList('plugin')
+          .some((plugin) =>
+            plugin.hasBuilderAuthorCode({ builder: props.builder })
+          ) ||
+          [props.page, sharedPage.value].some((page) =>
+            (page?.orderedElements ?? []).some((element) =>
+              $registry.get('element', element.type).hasAuthorCode(element)
+            )
+          ))))
 )
 
 const isAuthenticated = computed(() =>
@@ -304,6 +330,7 @@ watch(
 
 onMounted(async () => {
   checkProviderLoginError()
+  checkStaleSiteReloadNotice()
   await maybeRedirectUserToLoginPage()
 })
 
@@ -352,6 +379,20 @@ const maybeRedirectToNextPage = async () => {
   const nextPath = resolveSafeNextPath(route.query.next)
   if (nextPath) {
     await router.push(nextPath)
+  }
+}
+
+/**
+ * The page has been reloaded because the site was published again while the
+ * visitor was doing something, like submitting a form, logging in or loading more
+ * content. That action didn't happen, so we tell them to try again.
+ */
+const checkStaleSiteReloadNotice = () => {
+  if (consumeStaleSiteReloadNotice()) {
+    store.dispatch('builderToast/info', {
+      title: $i18n.t('publicPage.siteUpdatedToastTitle'),
+      message: $i18n.t('publicPage.siteUpdatedToastMessage'),
+    })
   }
 }
 

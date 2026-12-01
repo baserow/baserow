@@ -37,6 +37,10 @@ from baserow.contrib.database.views.registries import (
     view_ownership_type_registry,
     view_type_registry,
 )
+from baserow.contrib.database.views.utils import (
+    filter_orderings_by_field_ids,
+    get_visible_field_ids,
+)
 
 
 def get_public_view_authorization_token(request: Request) -> Optional[str]:
@@ -76,7 +80,8 @@ def get_view_filtered_queryset(
     order_by: Optional[str] = None,
     query_params: Optional[Dict[str, Any]] = None,
     model: Optional[GeneratedTableModel] = None,
-    hidden_field_ids: Optional[Set[int]] = None,
+    *,
+    hidden_field_ids: Optional[Set[int]],
     group_by: Optional[str] = None,
 ) -> QuerySet:
     """
@@ -90,8 +95,9 @@ def get_view_filtered_queryset(
     :param order_by: The order by string to apply to the queryset.
     :param query_params: The query parameters to apply to the queryset.
     :param model: The model to filter the queryset by.
-    :param hidden_field_ids: Optional set of field IDs hidden from the user. When
-        provided, search will be restricted to visible fields only.
+    :param hidden_field_ids: The field IDs hidden from the user, or None. Search
+        skips them, filtering, sorting or grouping by them is refused, and the
+        view's own sorts and groupings on them are not applied.
     :param group_by: The raw ``group_by`` query parameter string. Fields listed
         here will use ``get_group_by_sort_order`` instead of ``get_order`` so
         that their row ordering matches the group tree.
@@ -112,13 +118,7 @@ def get_view_filtered_queryset(
     has_adhoc_grouping = group_by is not None
     has_any_adhoc_ordering = has_adhoc_sorting or has_adhoc_grouping
 
-    only_search_by_field_ids = None
-    if hidden_field_ids:
-        only_search_by_field_ids = [
-            field_id
-            for field_id in model._field_objects.keys()
-            if field_id not in hidden_field_ids
-        ]
+    allowed_field_ids = get_visible_field_ids(model, hidden_field_ids)
 
     queryset = ViewHandler().get_queryset(
         user,
@@ -128,7 +128,8 @@ def get_view_filtered_queryset(
         search=search_value,
         search_mode=search_mode,
         model=model,
-        only_search_by_field_ids=only_search_by_field_ids,
+        only_sort_by_field_ids=allowed_field_ids,
+        only_search_by_field_ids=allowed_field_ids,
     )
 
     if has_any_adhoc_ordering:
@@ -139,17 +140,28 @@ def get_view_filtered_queryset(
             view_type = view_type_registry.get_by_model(view.specific_class)
             if view_type.can_group_by:
                 effective_group_by = serialize_sorts_to_string(
-                    view.viewgroupby_set.all()
+                    filter_orderings_by_field_ids(
+                        view.viewgroupby_set.all(), allowed_field_ids
+                    )
                 )
 
         if not has_adhoc_sorting:
-            effective_order_by = serialize_sorts_to_string(view.viewsort_set.all())
+            effective_order_by = serialize_sorts_to_string(
+                filter_orderings_by_field_ids(
+                    view.viewsort_set.all(), allowed_field_ids
+                )
+            )
 
         queryset = queryset.order_by_fields_string(
-            effective_order_by, False, group_by_string=effective_group_by or None
+            effective_order_by,
+            False,
+            allowed_field_ids,
+            group_by_string=effective_group_by or None,
         )
 
     if has_adhoc_filters:
+        if allowed_field_ids is not None:
+            filters.only_filter_by_field_ids = allowed_field_ids
         queryset = filters.apply_to_queryset(model, queryset)
     return queryset
 
@@ -223,15 +235,15 @@ def _get_paginator(request: Request) -> Pageable:
 
     if EXCLUDE_COUNT_API_PARAM.name in request.GET:
         if LimitOffsetPagination.limit_query_param in request.GET:
-            paginator = LimitOffsetPaginationWithoutCount()
+            paginator_class = LimitOffsetPaginationWithoutCount
         else:
-            paginator = PageNumberPaginationWithoutCount()
+            paginator_class = PageNumberPaginationWithoutCount
     else:
         if LimitOffsetPagination.limit_query_param in request.GET:
-            paginator = LimitOffsetPagination()
+            paginator_class = LimitOffsetPagination
         else:
-            paginator = PageNumberPagination()
-    return paginator
+            paginator_class = PageNumberPagination
+    return paginator_class(limit_page_size=settings.ROW_PAGE_SIZE_LIMIT)
 
 
 def parse_limit_linked_items_params(request) -> Optional[int]:

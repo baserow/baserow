@@ -4,7 +4,6 @@ import DashboardForm from '@baserow/modules/dashboard/components/form/DashboardF
 import SidebarComponentDashboard from '@baserow/modules/dashboard/components/sidebar/SidebarComponentDashboard'
 import DashboardTemplateSidebar from '@baserow/modules/dashboard/components/sidebar/DashboardTemplateSidebar'
 import DashboardTemplate from '@baserow/modules/dashboard/components/DashboardTemplate'
-import { DEVELOPMENT_STAGES } from '@baserow/modules/core/constants'
 import { pageFinished } from '@baserow/modules/core/utils/routing'
 import { nextTick } from '#imports'
 
@@ -29,6 +28,11 @@ export class DashboardApplicationType extends ApplicationType {
   getNamePlural() {
     const { $i18n: i18n } = this.app
     return i18n.t('applicationType.dashboards')
+  }
+
+  getViewLabel() {
+    const { $i18n: i18n } = this.app
+    return i18n.t('applicationType.viewDashboard')
   }
 
   getDescription() {
@@ -95,10 +99,6 @@ export class DashboardApplicationType extends ApplicationType {
         throw error
       }
     }
-  }
-
-  get developmentStage() {
-    return DEVELOPMENT_STAGES.BETA
   }
 
   getOrder() {

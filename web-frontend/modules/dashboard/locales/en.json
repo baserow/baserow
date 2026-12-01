@@ -1,7 +1,13 @@
 {
+  "dashboardTableSelector": {
+    "confirmTitle": "Change table and reset filters?",
+    "confirmMessage": "Changing the table will clear all filter conditions for widgets using this source, including conditions from dashboard filters.",
+    "confirmAction": "Change and reset"
+  },
   "dashboard": {
     "descriptionPlaceholder": "Description",
     "addWidget": "Add widget",
+    "creatingWidget": "Adding {name}…",
     "widgetsLoading": "Loading your dashboard..."
   },
   "dashboardHeader": {
@@ -15,14 +21,67 @@
   "dashboardHeaderMenuItems": {
     "editMode": "Edit mode"
   },
+  "shareDashboardLink": {
+    "shareDashboard": "Share dashboard",
+    "notSharedTitle": "You have not yet shared this dashboard",
+    "notSharedText": "Private shareable link allows anyone to see the data in this dashboard.",
+    "createPrivateLink": "Create a private link",
+    "sharedTitle": "This dashboard is currently shared via a private link",
+    "sharedDescription": "People who have the link can see the dashboard.",
+    "copyURL": "Copy URL",
+    "generateNewUrl": "Generate new URL",
+    "disableLink": "Disable shared link",
+    "restrictWithPassword": "Restrict access with a password",
+    "passwordProtected": "Access is password-protected",
+    "changePassword": "Change password"
+  },
+  "dashboardRotateSlugModal": {
+    "title": "Refresh the URL of {dashboardName}?",
+    "refreshWarning": "After refreshing, a new URL will be generated and it will not be possible to access the dashboard via the old URL. Everyone that you have shared the URL with, won't be able to access the dashboard.",
+    "generateNewUrl": "Generate new URL",
+    "success": "Successfully generated new URL"
+  },
+  "dashboardEnablePasswordModal": {
+    "title": "Enter a password",
+    "description": "The public link will only be accessible after entering the password. This password must be 8 or more characters and will be saved encrypted.",
+    "setPassword": "Set password",
+    "changeTitle": "Change password",
+    "changeDescription": "By changing the password, the previous one will no longer work. This password must be 8 or more characters and will be saved encrypted.",
+    "changePassword": "Change password",
+    "placeholder": "Password"
+  },
+  "dashboardDisablePasswordModal": {
+    "title": "Disable password protection for this public link?",
+    "description": "By disabling, the password will be deleted and it will not be possible to recover it.",
+    "disable": "Disable"
+  },
+  "publicDashboard": {
+    "noWidgets": "This dashboard doesn't have any widgets yet.",
+    "reportAbuse": "Report abuse"
+  },
+  "publicDashboardAuth": {
+    "title": "Password required",
+    "description": "You need a password to access this site.",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "Password...",
+    "continue": "Continue",
+    "incorrectPasswordTitle": "Incorrect password",
+    "incorrectPasswordText": "The provided password is incorrect."
+  },
   "createWidgetModal": {
-    "title": "Add new widget"
+    "title": "Add new widget",
+    "searchPlaceholder": "Search widgets and filters",
+    "widgets": "Widgets",
+    "filters": "Filters"
   },
   "widget": {
-    "fixConfiguration": "Fix configuration"
+    "fixConfiguration": "Fix configuration",
+    "filteredResults": "This widget’s results are filtered.",
+    "filteredBy": "Filtered by {filters}"
   },
   "summaryWidget": {
-    "name": "Summary"
+    "name": "Summary",
+    "description": "A single number summing up a field"
   },
   "emptyDashboardSidebar": {
     "title": "No element selected",
@@ -41,12 +100,95 @@
     "aggregationTypeLabel": "Summary"
   },
   "widgetContext": {
-    "delete": "Delete"
+    "delete": "Delete",
+    "addFilter": "Add a filter for this widget"
   },
   "trashType": {
     "widget": "widget"
   },
   "lastViewedItemType": {
     "dashboard": "Dashboard"
+  },
+  "textFilterWidget": {
+    "name": "Filter",
+    "description": "Lets viewers narrow down other widgets",
+    "filterType": "Filter type",
+    "input": "Input",
+    "dropdown": "Dropdown",
+    "selection": "Selection",
+    "singleValue": "Single value",
+    "multipleValues": "Multiple values",
+    "filterValues": "Filter values",
+    "filterValuesHelp": "Choose a field to use its options, or use a formula for custom values.",
+    "chooseOptionsField": "Choose a field with options",
+    "choiceSelector": "Choice selector",
+    "choiceSelectorDescription": "Filter widgets using the choices of a table field",
+    "optionsError": "Could not load filter values. Check the source or formula.",
+    "clear": "Clear selection",
+    "placeholder": "Placeholder",
+    "defaultValue": "Default value",
+    "targets": "Widgets it filters",
+    "configureFilters": "Edit conditions",
+    "emptyBehavior": "When nothing is selected",
+    "apply_nothing": "Ignore this filter",
+    "apply_alternative": "Use different conditions",
+    "permanentGroup": "Widget settings",
+    "removeLink": "Remove from filter",
+    "incompatibleConditions": "Some input conditions are incompatible with the selected source. Update their fields or operators before using this filter.",
+    "configureSourceFirst": "Choose a data source for this widget first.",
+    "unsupportedTarget": "This widget does not have a filterable data source.",
+    "targetsHelp": "Open a widget to change its conditions.",
+    "addWidgets": "Add a widget",
+    "noTargets": "This filter doesn't apply to any widget yet. Add existing widgets, or create one.",
+    "noAvailableTargets": "No matching widgets available.",
+    "setUpConditions": "Set up conditions",
+    "conditionCount": "1 condition | {count} conditions",
+    "targetDisabled": "Disabled",
+    "applyToWidget": "Apply filter to {widget}",
+    "targetOptions": "Options for {widget}",
+    "otherConditions": "Other conditions",
+    "editFilterConditions": "Edit these conditions in the {filter} filter settings.",
+    "editWidgetConditions": "Edit these conditions in the widget’s data source settings.",
+    "fieldsError": "Could not load the fields. Try again.",
+    "howItLooks": "How it looks",
+    "notApplied": "Not applied",
+    "notAppliedHelp": "This filter doesn't filter any widget yet. Select it to choose what it filters.",
+    "applyToNewWidgets": "Also filter widgets added later, using the conditions for their table",
+    "createWidget": "Create widget",
+    "placeholderPlaceholder": "For example: Search by name",
+    "defaultValuePlaceholder": "Empty: widgets show everything",
+    "defaultValueNone": "None: widgets show everything",
+    "conditionsFor": "Conditions for “{widget}”",
+    "conditionsSubtitle": "How the “{filter}” filter narrows down this widget.",
+    "withValueTitle": "When the filter has a value",
+    "withValueHelp": "The widget shows the rows matching these conditions.",
+    "whenEmptyTitle": "When the filter is empty",
+    "whenEmptyNothingHelp": "The widget shows all of its rows.",
+    "whenEmptyAlternativeHelp": "The widget shows the rows matching these conditions instead.",
+    "inputDefaultPlaceholder": "Type to filter…",
+    "filterValuesPlaceholder": "For example: Draft, Published, Archived",
+    "editInFilter": "Edit in the {filter} settings",
+    "conditionSummary": "{conditions}, {match}",
+    "anyCanMatch": "any can match",
+    "allMustMatch": "all must match",
+    "whenEmptyCount": "1 condition when empty | {count} conditions when empty"
+  },
+  "dashboardDataProviderType": {
+    "widgetData": "Filter widgets",
+    "tableContext": "Table options"
+  },
+  "dashboardServiceRefinementForms": {
+    "dashboardFilters": "Dashboard filters"
+  },
+  "configureFilterTargetModal": {
+    "title": "Add a widget to “{filter}”",
+    "subtitle": "Choose what the widget shows and how the “{filter}” filter narrows it down.",
+    "widget": "Widget",
+    "widgetSummary": "{title} · {table}",
+    "conditionsSummary": "{conditions} · When empty: {empty}",
+    "conditions": "How “{filter}” filters it",
+    "conditionsHelp": "They start like the first widget this filter applies to on the same table.",
+    "add": "Add widget",
+    "saveFailed": "Some changes could not be saved. Update the affected settings and try again."
   }
 }

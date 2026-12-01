@@ -1,6 +1,6 @@
 import pytest
 from rest_framework.reverse import reverse
-from rest_framework.status import HTTP_200_OK
+from rest_framework.status import HTTP_200_OK, HTTP_400_BAD_REQUEST
 
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.views.models import SORT_ORDER_ASC
@@ -82,8 +82,14 @@ def test_grouped_aggregate_rows_get_dashboard_data_sources(
     assert response.status_code == HTTP_200_OK
     assert len(response_json) == 2
     assert response_json[0] == {
+        "bucket_limit": None,
         "aggregation_group_bys": [
-            {"field_id": field_3.id, "order": 1, "trashed": False}
+            {
+                "field_id": field_3.id,
+                "order": 1,
+                "mode": "complete",
+                "trashed": False,
+            }
         ],
         "aggregation_series": [
             {
@@ -178,7 +184,11 @@ def test_grouped_aggregate_rows_get_dashboard_data_sources(
 def test_grouped_aggregate_rows_update_data_source(api_client, premium_data_fixture):
     user, token = premium_data_fixture.create_user_and_token()
     dashboard = premium_data_fixture.create_dashboard_application(user=user)
-    table = premium_data_fixture.create_database_table(user=user)
+    table = premium_data_fixture.create_database_table(
+        database=premium_data_fixture.create_database_application(
+            workspace=dashboard.workspace
+        )
+    )
     view = premium_data_fixture.create_grid_view(user, table=table)
     field = premium_data_fixture.create_number_field(table=table)
     field_2 = premium_data_fixture.create_number_field(table=table)
@@ -233,7 +243,12 @@ def test_grouped_aggregate_rows_update_data_source(api_client, premium_data_fixt
         },
     ]
     assert response_json["aggregation_group_bys"] == [
-        {"field_id": field_3.id, "order": 0, "trashed": False}
+        {
+            "field_id": field_3.id,
+            "order": 0,
+            "mode": "complete",
+            "trashed": False,
+        }
     ]
     assert response_json["aggregation_sorts"] == [
         {
@@ -243,6 +258,59 @@ def test_grouped_aggregate_rows_update_data_source(api_client, premium_data_fixt
             "order": 0,
         }
     ]
+
+
+@pytest.mark.django_db
+def test_grouped_aggregate_rows_update_data_source_series_without_aggregation_type(
+    api_client, premium_data_fixture
+):
+    user, token = premium_data_fixture.create_user_and_token()
+    dashboard = premium_data_fixture.create_dashboard_application(user=user)
+    table = premium_data_fixture.create_database_table(
+        database=premium_data_fixture.create_database_application(
+            workspace=dashboard.workspace
+        )
+    )
+    field = premium_data_fixture.create_number_field(table=table)
+    data_source = premium_data_fixture.create_dashboard_local_baserow_grouped_aggregate_rows_data_source(
+        dashboard=dashboard, integration_args={"user": user}
+    )
+    url = reverse(
+        "api:dashboard:data_sources:item", kwargs={"data_source_id": data_source.id}
+    )
+
+    response = api_client.patch(
+        url,
+        {"table_id": table.id, "aggregation_series": [{"field_id": field.id}]},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK, response.json()
+    assert response.json()["aggregation_series"] == [
+        {
+            "aggregation_type": "",
+            "field_id": field.id,
+            "id": AnyInt(),
+            "trashed": False,
+        }
+    ]
+
+    # The incomplete series makes the data source improperly configured.
+    response = api_client.post(
+        reverse(
+            "api:dashboard:data_sources:dispatch",
+            kwargs={"data_source_id": data_source.id},
+        ),
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST, response.json()
+    assert response.json() == {
+        "error": "ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED",
+        "detail": "The data_source configuration is incorrect: "
+        "The aggregation series aggregation type has to be set.",
+    }
 
 
 @pytest.mark.django_db
@@ -472,6 +540,7 @@ def test_grouped_aggregate_rows_dispatch_dashboard_data_source_without_group_by_
     response_json = response.json()
     assert response.status_code == HTTP_200_OK, response_json
     assert response_json == {
+        **({"_is_filtered": True} if filter_mode else {}),
         "has_next_page": False,
         "results": [
             {

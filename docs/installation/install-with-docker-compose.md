@@ -15,7 +15,7 @@ guide on the specifics of how to work with this image.
 services:
   baserow:
     container_name: baserow
-    image: baserow/baserow:2.4.1
+    image: baserow/baserow:3.0.0
     environment:
       BASEROW_PUBLIC_URL: 'http://localhost'
     ports:
@@ -340,6 +340,9 @@ docker-compose run -v ~/baserow_backups:/baserow/backups backend backup -f /base
    restoration via direct database connection.
 1. Make a new, empty database to restore the back-up file into, please do not overwrite
    existing databases as this might cause database inconsistency errors.
+1. Keep the `SECRET_KEY` and `BASEROW_ENCRYPTION_KEY` that were in use when the back-up
+   was taken, otherwise the stored MCP server credentials can't be decrypted. See
+   [Encryption keys](./encryption-keys.md).
 
 ```bash
 docker-compose run -v ~/baserow_backups:/baserow/backups backend restore -f /baserow/backups/baserow_backup.tar.gz 

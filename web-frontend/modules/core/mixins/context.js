@@ -10,6 +10,12 @@ export default {
         return this.$refs.context
       }
 
+      // There is nothing left to show or hide once the component is unmounted,
+      // for example when a request it awaited finishes after it was closed.
+      if (this.$.isUnmounted) {
+        return null
+      }
+
       throw new Error('Missing context ref in this component')
     },
     toggle(...args) {

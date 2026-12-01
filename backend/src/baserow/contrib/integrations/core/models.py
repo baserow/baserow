@@ -216,6 +216,30 @@ class CoreHTTPRequestService(Service):
     )
 
 
+class CoreHTTPDataSourceService(CoreHTTPRequestService):
+    """
+    An HTTP request used as a data source. It always sends a GET without a
+    body, so it only uses the URL, the headers, the query params and the
+    timeout of its parent. It returns either the response as one record, or the
+    list of records found in the response at `list_path`.
+    """
+
+    returns_list = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Whether the records are a list in the response, at "
+        "`list_path`, instead of the response being one record.",
+    )
+    list_path = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="The dotted path to the list in the response. Blank means the "
+        "response itself is the list.",
+    )
+
+
 class HTTPFormData(models.Model):
     """
     Model to store Form data.
@@ -226,6 +250,11 @@ class HTTPFormData(models.Model):
     )
     key = models.CharField(max_length=255, help_text="The form data key.")
     value = FormulaField(blank=True, help_text="The form data value.")
+
+    class Meta:
+        # The order they were added in, so the request and its export read the
+        # same each time.
+        ordering = ("id",)
 
 
 class HTTPHeader(models.Model):
@@ -239,6 +268,11 @@ class HTTPHeader(models.Model):
     key = models.CharField(max_length=255, help_text="The header key.")
     value = FormulaField(blank=True, help_text="The header value.")
 
+    class Meta:
+        # The order they were added in, so the request and its export read the
+        # same each time.
+        ordering = ("id",)
+
 
 class HTTPQueryParam(models.Model):
     """
@@ -250,6 +284,11 @@ class HTTPQueryParam(models.Model):
     )
     key = models.CharField(max_length=255, help_text="The query parameter key.")
     value = FormulaField(blank=True, help_text="The query parameter value.")
+
+    class Meta:
+        # The order they were added in, so the request and its export read the
+        # same each time.
+        ordering = ("id",)
 
 
 class CoreSMTPEmailService(Service):
@@ -352,6 +391,21 @@ class CoreGotoService(Service):
         on_delete=models.SET_NULL,
         related_name="+",
         help_text="The service to jump to when the condition evaluates to true.",
+    )
+
+
+class CoreWaitService(Service):
+    """
+    A service that pauses for a number of seconds. The pause is not spent here:
+    the service asks the consumer that dispatched it to resume it later (see
+    `PendingDispatch`), so no worker is held while waiting.
+    """
+
+    seconds = FormulaField(
+        default="",
+        blank=True,
+        help_text="A formula resolving to the number of seconds to wait before "
+        "continuing.",
     )
 
 

@@ -11,17 +11,17 @@ from pydantic import ValidationError
 
 from baserow.contrib.builder.elements.models import MenuElement, MenuItemElement
 from baserow.contrib.builder.pages.models import Page
-from baserow.contrib.builder.workflow_actions.models import BuilderWorkflowAction
-from baserow.test_utils.fixtures import Fixtures
-from baserow_enterprise.assistant.tools.builder.menu_item_changes import (
+from baserow.contrib.builder.tools.menu_item_changes import (
     MenuItemsChange,
     linkable_page_ids,
     merge_menu_items,
 )
-from baserow_enterprise.assistant.tools.builder.types.menu_items import (
+from baserow.contrib.builder.tools.types.menu_items import (
     MenuItemAdd,
     MenuItemUpdate,
 )
+from baserow.contrib.builder.workflow_actions.models import BuilderWorkflowAction
+from baserow.test_utils.fixtures import Fixtures
 from baserow_enterprise.assistant.tools.shared import ToolInputError
 
 UNKNOWN_UID = "00000000-0000-0000-0000-000000000000"
@@ -232,11 +232,9 @@ def test_a_new_link_goes_last_at_its_level(seeded: SeededMenu) -> None:
     assert contact == {
         "uid": contact["uid"],
         "type": "link",
-        "variant": "link",
         "name": "Contact",
         "navigation_type": "page",
         "navigate_to_page_id": seeded.pages["Contact"].id,
-        "target": "self",
         "children": [],
     }
     assert contact["uid"] not in seeded.uids.values()
@@ -380,7 +378,7 @@ def test_removing_a_dropdown_removes_its_sub_links(seeded: SeededMenu) -> None:
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("actions", [1, 0])
-def test_a_removed_button_reports_its_deleted_click_actions(
+def test_a_removed_button_reports_its_trashed_click_actions(
     seeded: SeededMenu, actions: int
 ) -> None:
     if not actions:
@@ -393,7 +391,7 @@ def test_a_removed_button_reports_its_deleted_click_actions(
             "uid": seeded.uids["Help"],
             "name": "Help",
             "type": "button",
-            "deleted_click_actions": actions,
+            "trashed_click_actions": actions,
         }
     ]
 
@@ -408,7 +406,7 @@ def test_removed_buttons_are_counted_in_one_query(
         with CaptureQueriesContext(connection) as captured:
             change = _merge(buttons, remove=list(buttons.uids.values())[:removing])
         queries[removing] = len(captured)
-        counts = [item["deleted_click_actions"] for item in change.removed]
+        counts = [item["trashed_click_actions"] for item in change.removed]
         assert counts == [1] * removing
 
     assert queries[1] == queries[3]
@@ -422,7 +420,7 @@ def test_each_removed_button_reports_its_own_click_actions(
 
     change = _merge(buttons, remove=list(buttons.uids.values()))
 
-    counts = [item["deleted_click_actions"] for item in change.removed]
+    counts = [item["trashed_click_actions"] for item in change.removed]
     assert counts == [2, 0, 1]
 
 
@@ -436,7 +434,7 @@ def test_a_name_freed_in_the_same_call_can_be_reused(seeded: SeededMenu) -> None
 
     assert _tree(change)[-1] == ("Help", [])
     assert change.menu_items[-1]["type"] == "link"
-    assert change.removed[0]["deleted_click_actions"] == 1
+    assert change.removed[0]["trashed_click_actions"] == 1
 
 
 @pytest.mark.django_db
@@ -742,8 +740,8 @@ def test_a_page_on_a_button_points_to_click_actions(seeded: SeededMenu) -> None:
 
     _refused(
         seeded,
-        "'Help' is a button, so it can't link to a page. To make it open a page, use "
-        f"create_actions with type='open_page', element={seeded.menu.id}, "
+        "'Help' is a button, so it can't link to a page. To make it open a page, give "
+        f"it an open_page action with element={seeded.menu.id}, "
         f"event='{help_uid}_click'.",
         update=[{"uid": help_uid, "page_id": seeded.pages["About"].id}],
     )

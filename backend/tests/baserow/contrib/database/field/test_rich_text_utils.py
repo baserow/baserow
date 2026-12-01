@@ -8,10 +8,12 @@ from baserow.contrib.database.fields.rich_text_utils import (
     append_user_file_urls,
     count_image_references,
     escape_user_file_references,
+    extract_mentioned_user_ids,
     extract_user_file_names,
     is_renderable_user_file,
     iter_code_segments,
     keep_first_image_references,
+    neutralize_mentions,
     replace_user_file_images_with_alt,
     resolve_user_file_urls,
     strip_user_file_urls,
@@ -285,6 +287,8 @@ class TestCountImageReferences:
             (f"![a\\]b][{NAME}]", 1),
             (f"![a][{NAME}\u2028]", 1),
             ("![a](https://e.com/p.png)", 0),
+            (f"\\`![a][{NAME}]\\`", 1),
+            (f"`a\n\n![a][{NAME}]`", 1),
         ],
     )
     def test_matches_the_frontend(self, content, expected):
@@ -475,3 +479,110 @@ class TestCodeIsLiteral:
 
     def test_reference_split_by_code_span_does_not_match(self):
         assert extract_user_file_names("![x`]`[abc_def.png]") == set()
+
+
+# web-frontend/test/unit/core/editor/markdown.spec.js renders every expected
+# output in the grid and the row editor and asserts it shows no mention.
+@pytest.mark.parametrize(
+    "content,expected",
+    [
+        ("Ask @12, then (@3).", "Ask @user, then (@user)."),
+        ("Meet @10am", "Meet @10am"),
+        ("Write to @123abc or team@123.io", "Write to @123abc or team@123.io"),
+        ("Run `@12` and @12", "Run `@user` and @user"),
+        (
+            "[@12](https://example.org/@12) @12",
+            "[@user](https://example.org/@12) @user",
+        ),
+        (
+            "`[`x](https://e.org/@12) <https://e.org/@12>",
+            "`[`x](https://e.org/@user) <https://e.org/@user>",
+        ),
+        (
+            '[x](https://g.co/@52.2,(1)) [x](@12 "t") Close ](@12) now',
+            '[x](https://g.co/@52.2,(1)) [x](@12 "t") Close ](@user) now',
+        ),
+        (
+            "[x](javascript:@12) [x](/a?b&c=@12)",
+            "[x](javascript:@user) [x](/a?b&c=@user)",
+        ),
+        ("[a\n\nb](@12) [c\n- d](@12)", "[a\n\nb](@user) [c\n- d](@user)"),
+        (
+            "\\@12 _@12_ \\.@12 a@12@13 @１２",
+            "\\@12 _@user_ \\.@user a@12@user @１２",
+        ),
+        (
+            '[x] [p](/u/@12 "@13")\n\n[x]: /u/@12 "x_@a.b@12"',
+            '[x] [p](/u/@12 "@user")\n\n[x]: /u/@12 "x_@a.b@user"',
+        ),
+        ("x_@ann.bob@12 hi", "x_@ann.bob@user hi"),
+        ('[x]\n\n[x]: /u/@12\t"t"', '[x]\n\n[x]: /u/@user\t"t"'),
+        (
+            '[ ]: /u/@12\n\n[p](/u/@12 "a\\" )',
+            '[ ]: /u/@user\n\n[p](/u/@user "a\\" )',
+        ),
+        (f"[{'a' * 1000}]: /u/@12", f"[{'a' * 1000}]: /u/@user"),
+        (
+            "[\u00a0]: /u/@12\n\n[x]: /u/@12 'a\\' b'",
+            "[\u00a0]: /u/@user\n\n[x]: /u/@user 'a\\' b'",
+        ),
+        ("[x]: /u/@12 (t)\n[y]:\n/v/@13", "[x]: /u/@12 (t)\n[y]:\n/v/@13"),
+        (
+            "a\n[x]: /u/@12\n\n[z]: /w/@12(a b)",
+            "a\n[x]: /u/@user\n\n[z]: /w/@user(a b)",
+        ),
+        ("- [ ] a\n\n [x]: /u/@12", "- [ ] a\n\n [x]: /u/@user"),
+        ("10. a\n\n   [x]:\n/u/@12", "10. a\n\n   [x]:\n/u/@user"),
+        (
+            "| a | b | c |\n|---|---|---|\n"
+            "| [p](/u/@12 \"a | b\") | [p](/u/@12 'a | b') "
+            "| [p](/u/@12 (a | b)) |",
+            "| a | b | c |\n|---|---|---|\n"
+            "| [p](/u/@user \"a | b\") | [p](/u/@user 'a | b') "
+            "| [p](/u/@user (a | b)) |",
+        ),
+        (
+            'https://e.org/![i](/u/@12 "t") www.e.org/x[p](/u/@12 "t")',
+            'https://e.org/![i](/u/@user "t") www.e.org/x[p](/u/@user "t")',
+        ),
+        ("a@_.c@12 +@b.c@12", "a@_.c@user +@b.c@user"),
+        (
+            "[a|b]: /u/@12\n-|-\n\n[a\\|b]: /u/@12\n--",
+            "[a|b]: /u/@user\n-|-\n\n[a\\|b]: /u/@user\n--",
+        ),
+        (
+            "[Alice's page][@12] and [Bob's page][@13]\n\n"
+            "[@12]: https://example.com/alice\n[@13]: https://example.com/bob",
+            "[Alice's page][ref1] and [Bob's page][ref2]\n\n"
+            "[ref1]: https://example.com/alice\n[ref2]: https://example.com/bob",
+        ),
+        (
+            "[a][@12] [b][@13] [@12][] [@13] [c][ref1] [d][@012]\n\n"
+            "[@12]: /a\n[@13]: /b\n[ref1]: /c\n[@012]: /d",
+            "[a][ref2] [b][ref3] [ref2][] [ref3] [c][ref1] [d][ref4]"
+            "\n\n[ref2]: /a\n[ref3]: /b\n[ref1]: /c\n[ref4]: /d",
+        ),
+        (
+            "> [a [b] c][@12] [@13]\n>\n> [@12]: /a\n> [@13]: /b",
+            "> [a [b] c][ref1] [ref2]\n>\n> [ref1]: /a\n> [ref2]: /b",
+        ),
+        (
+            "| [a][@12] @12 | [b][@13](/z) |\n|-|-|\n\n[@12]: /a\n[@13]: /b",
+            "| [a][ref1] @user | [b][ref2](/z) |\n|-|-|\n\n[ref1]: /a\n[ref2]: /b",
+        ),
+    ],
+)
+def test_neutralize_mentions(content, expected):
+    assert neutralize_mentions(content) == expected
+
+
+def test_neutralize_mentions_with_many_definition_lines_is_linear():
+    content = "a\n[x]: /u/@12\n" * 20_000
+    start = time.perf_counter()
+    neutralize_mentions(content)
+    assert time.perf_counter() - start < 1
+
+
+def test_extract_mentioned_user_ids_skips_what_readers_show_as_text():
+    content = "@1, team@3.io @4am [x](https://e.org/@5) \\@6 @" + "9" * 30
+    assert extract_mentioned_user_ids(content) == {1}

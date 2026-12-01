@@ -47,7 +47,8 @@ END:VCALENDAR"""
 
 @pytest.mark.django_db
 @responses.activate
-def test_import_export_data_sync(data_fixture):
+@pytest.mark.parametrize("exported_before_property_metadata", [False, True])
+def test_import_export_data_sync(data_fixture, exported_before_property_metadata):
     responses.add(
         responses.GET,
         "https://baserow.io/ical.ics",
@@ -75,6 +76,9 @@ def test_import_export_data_sync(data_fixture):
     database_type = application_type_registry.get("database")
     config = ImportExportConfig(include_permission_data=True)
     serialized = database_type.export_serialized(database, config)
+    if exported_before_property_metadata:
+        for serialized_property in serialized["tables"][0]["data_sync"]["properties"]:
+            del serialized_property["metadata"]
 
     imported_workspace = data_fixture.create_workspace()
     imported_workspace_user = data_fixture.create_user_workspace(
@@ -108,6 +112,12 @@ def test_import_export_data_sync(data_fixture):
     assert imported_properties[1].key == properties[1].key == "dtstart"
     assert imported_properties[2].key == properties[2].key == "summary"
     assert imported_properties[3].key == properties[3].key == "uid"
+    assert [p.unique_primary for p in imported_properties] == [
+        False,
+        False,
+        False,
+        True,
+    ]
 
     fields = imported_data_sync.table.field_set.all().order_by("id")
     assert fields[0].read_only is True
@@ -137,7 +147,7 @@ def test_base_data_sync_settings_are_preserved_on_import_export(data_fixture):
         database=database,
         table_name="Test",
         type_name="ical_calendar",
-        synced_properties=["uid"],
+        synced_properties=["uid", "summary"],
         auto_add_new_properties=True,  # default False
         delete_unmatched_rows=False,  # default True
         ical_url="https://baserow.io/ical.ics",
@@ -146,6 +156,7 @@ def test_base_data_sync_settings_are_preserved_on_import_export(data_fixture):
     # strategy), so set it directly to still cover it in the serialization round-trip.
     data_sync.two_way_sync = True  # default False
     data_sync.save()
+    data_sync.table.field_set.filter(primary=False).update(read_only=False)
 
     assert data_sync.auto_add_new_properties is True
     assert data_sync.delete_unmatched_rows is False
@@ -173,6 +184,10 @@ def test_base_data_sync_settings_are_preserved_on_import_export(data_fixture):
     assert imported_data_sync.auto_add_new_properties is True
     assert imported_data_sync.delete_unmatched_rows is False
     assert imported_data_sync.two_way_sync is True
+    assert [f.read_only for f in imported_table.field_set.order_by("id")] == [
+        True,
+        False,
+    ]
 
 
 @pytest.mark.django_db

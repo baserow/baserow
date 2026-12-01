@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest'
 
-import { SummaryWidgetType } from '@baserow/modules/dashboard/widgetTypes'
+import {
+  TextFilterWidgetType,
+  SummaryWidgetType,
+} from '@baserow/modules/dashboard/widgetTypes'
 
 const app = {
   $i18n: {
@@ -20,7 +23,75 @@ describe('SummaryWidgetType', () => {
     )
   })
 
+  test.each([{ result: null }, { result: 0 }, { results: [] }, {}])(
+    'distinguishes successfully loaded %j from initial loading',
+    (result) => {
+      expect(widgetType.hasLoadedData(widget, {})).toBe(false)
+      expect(widgetType.isLoading(widget, { 42: { _loading: true } })).toBe(
+        true
+      )
+      const refreshing = { ...result, _loaded: true, _loading: true }
+      expect(widgetType.hasLoadedData(widget, { 42: refreshing })).toBe(true)
+      expect(widgetType.isLoading(widget, { 42: refreshing })).toBe(true)
+      expect(
+        widgetType.isLoading(widget, { 42: { ...result, _loaded: true } })
+      ).toBe(false)
+    }
+  )
+
   test('owns its header presentation', () => {
     expect(widgetType.showHeaderBorder).toBe(false)
+  })
+})
+
+test('filter refresh targets include only enabled links and support the public link graph', () => {
+  const type = new TextFilterWidgetType({ app })
+  expect(
+    type.getTargetWidgetIds({
+      target_filters: [
+        { target_widget_id: 1 },
+        { target_widget_id: 2, enabled: true },
+        { target_widget_id: 3, enabled: false },
+      ],
+    })
+  ).toEqual([1, 2])
+  expect(type.getTargetWidgetIds({ target_widget_ids: [1, 2] })).toEqual([1, 2])
+})
+
+test('filters and summaries can both be added', () => {
+  const filter = new TextFilterWidgetType({ app })
+  const summary = new SummaryWidgetType({ app })
+  expect(filter.variations.map(({ type }) => type.getType())).toEqual([
+    'text_filter',
+    'text_filter',
+  ])
+  expect(summary.variations.map(({ type }) => type.getType())).toEqual([
+    'summary',
+  ])
+  expect(filter.component).toBeDefined()
+})
+
+test('widgets describe themselves in the add widget modal', () => {
+  const variations = [
+    ...new SummaryWidgetType({ app }).variations,
+    ...new TextFilterWidgetType({ app }).variations,
+  ]
+  expect(variations.map(({ description }) => description)).toEqual([
+    'summaryWidget.description',
+    'textFilterWidget.description',
+    'textFilterWidget.choiceSelectorDescription',
+  ])
+})
+
+test('choice selector creates a dropdown filter with raw field selection', () => {
+  const type = new TextFilterWidgetType({ app })
+  expect(
+    type.variations.find(
+      ({ name }) => name === 'textFilterWidget.choiceSelector'
+    ).params
+  ).toEqual({
+    mode: 'dropdown',
+    multiple: false,
+    options: { mode: 'raw', formula: '' },
   })
 })

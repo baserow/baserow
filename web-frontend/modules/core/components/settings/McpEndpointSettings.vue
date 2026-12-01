@@ -2,24 +2,49 @@
   <div>
     <template v-if="page === 'list'">
       <h2 class="box__title">{{ $t('mcpEndpointSettings.title') }}</h2>
-      <div class="align-right">
-        <a class="button button--primary" @click.prevent="page = 'create'">
-          {{ $t('mcpEndpointSettings.createEndpoint') }}
-          <i class="iconoir-plus"></i>
-        </a>
-      </div>
-      <Error :error="error"></Error>
-      <div v-if="listLoading" class="loading"></div>
-      <div v-else>
-        <p v-if="endpoints.length === 0" class="margin-top-3">
-          {{ $t('mcpEndpointSettings.noEndpointsMessage') }}
-        </p>
-        <McpEndpoint
-          v-for="endpoint in endpoints"
-          :key="endpoint.id"
-          :endpoint="endpoint"
-          @deleted="deleteEndpoint(endpoint.id)"
-        ></McpEndpoint>
+      <Tabs
+        class="mcp-endpoint-settings__tabs"
+        header-no-padding
+        :tab-items="[
+          { title: $t('mcpEndpointSettings.oauthTab') },
+          { title: $t('mcpEndpointSettings.endpointTab') },
+        ]"
+        :selected-index="selectedTabIndex"
+        @update:selected-index="selectedTabIndex = $event"
+      ></Tabs>
+      <!-- v-show keeps the connections loaded while the other tab is open. -->
+      <McpOAuthConnections v-show="showOAuth" @loaded="connectionsLoaded" />
+      <div v-if="showOAuth && !oauthLoaded" class="loading"></div>
+      <div v-show="showEndpoints" data-test="mcp-endpoint-list">
+        <Alert
+          type="warning"
+          class="margin-bottom-2"
+          data-test="mcp-endpoint-config-only"
+        >
+          <template #title>{{
+            $t('mcpEndpointSettings.configOnlyTitle')
+          }}</template>
+          {{ $t('mcpEndpointSettings.configOnlyMessage') }}
+        </Alert>
+        <div class="align-right">
+          <a class="button button--primary" @click.prevent="page = 'create'">
+            {{ $t('mcpEndpointSettings.createEndpoint') }}
+            <i class="iconoir-plus"></i>
+          </a>
+        </div>
+        <Error :error="error"></Error>
+        <div v-if="listLoading" class="loading"></div>
+        <div v-else>
+          <p v-if="endpoints.length === 0" class="margin-top-3">
+            {{ $t('mcpEndpointSettings.noEndpointsMessage') }}
+          </p>
+          <McpEndpoint
+            v-for="endpoint in endpoints"
+            :key="endpoint.id"
+            :endpoint="endpoint"
+            @deleted="deleteEndpoint(endpoint.id)"
+          ></McpEndpoint>
+        </div>
       </div>
     </template>
     <template v-else-if="page === 'create'">
@@ -54,18 +79,29 @@ import error from '@baserow/modules/core/mixins/error'
 import McpEndpointForm from '@baserow/modules/core/components/settings/McpEndpointForm'
 import McpEndpoint from '@baserow/modules/core/components/settings/McpEndpoint'
 import McpEndpointService from '@baserow/modules/core/services/mcpEndpoint'
+import McpOAuthConnections from '@baserow/modules/core/components/settings/McpOAuthConnections'
 
 export default {
   name: 'McpEndpointSettings',
-  components: { McpEndpoint, McpEndpointForm },
+  components: { McpEndpoint, McpEndpointForm, McpOAuthConnections },
   mixins: [error],
   data() {
     return {
       page: 'list',
+      oauthLoaded: false,
+      selectedTabIndex: 0,
       endpoints: [],
       listLoading: true,
       createLoading: false,
     }
+  },
+  computed: {
+    showOAuth() {
+      return this.selectedTabIndex === 0
+    },
+    showEndpoints() {
+      return this.selectedTabIndex === 1
+    },
   },
   /**
    * When the component is mounted we immediately want to fetch all the endpoints, so
@@ -82,6 +118,16 @@ export default {
     }
   },
   methods: {
+    /**
+     * Opens the endpoints tab when the OAuth connections failed to load, so the
+     * page still shows something useful.
+     */
+    connectionsLoaded(success) {
+      this.oauthLoaded = true
+      if (!success) {
+        this.selectedTabIndex = 1
+      }
+    },
     /**
      * When the create endpoint form is submitted the create method is called. It will
      * make a request to the backend asking to create a new endpoint. The newly created

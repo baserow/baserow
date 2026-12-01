@@ -489,7 +489,10 @@ export const CollectionElementTypeMixin = (Base) =>
       const serviceType = this.app.$registry.get('service', dataSource.type)
 
       // If the data source type doesn't return a list, we should have a schema_property
-      if (!serviceType.returnsList && !parentWithDataSource.schema_property) {
+      if (
+        !serviceType.returnsList(dataSource) &&
+        !parentWithDataSource.schema_property
+      ) {
         return this.app.$i18n.t('elementType.errorSchemaPropertyMissing')
       }
 
@@ -535,7 +538,16 @@ export const MultiPageElementTypeMixin = (Base) =>
       return true
     }
 
-    isVisible({ element, applicationContext }) {
+    /** Apply page sharing rules locally, or delegate ancestor checks to the base. */
+    isVisible({ element, applicationContext, checkAncestors = false }) {
+      if (checkAncestors) {
+        // The traversal calls this override for each element in its own context.
+        return super.isVisible({
+          element,
+          applicationContext,
+          checkAncestors,
+        })
+      }
       if (!super.isVisible({ element, applicationContext })) {
         return false
       }

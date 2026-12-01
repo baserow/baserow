@@ -95,7 +95,7 @@ const sampleData = computed(() => {
   if (sample.value?._error) {
     return sample.value._error
   }
-  if (nodeType.value.returnsList && sample.value?.data) {
+  if (nodeType.value.returnsList(props.node) && sample.value?.data) {
     return sample.value.data.results
   }
   return sample.value?.data
@@ -128,6 +128,7 @@ const sampleDataHtml = computed(() =>
 const cantBeTestedReason = computed(() => {
   if (
     nodeType.value.isInError({
+      workflow: workflow.value,
       service: props.node.service,
       workspace: workspace.value,
       application: automation.value,
@@ -148,6 +149,7 @@ const cantBeTestedReason = computed(() => {
     })
     if (
       previousNodeType.isInError({
+        workflow: workflow.value,
         service: previousNode.service,
         workspace: workspace.value,
         application: automation.value,

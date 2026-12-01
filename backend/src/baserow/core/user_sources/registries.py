@@ -11,9 +11,7 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 from baserow.api.exceptions import RequestBodyValidationException
 from baserow.core.app_auth_providers.handler import AppAuthProviderHandler
 from baserow.core.app_auth_providers.registries import app_auth_provider_type_registry
-from baserow.core.integrations.exceptions import IntegrationDoesNotExist
-from baserow.core.integrations.handler import IntegrationHandler
-from baserow.core.integrations.models import Integration
+from baserow.core.integrations.mixins import IntegrationConsumerMixin
 from baserow.core.registry import (
     CustomFieldsInstanceMixin,
     CustomFieldsRegistryMixin,
@@ -37,6 +35,7 @@ class UserSourceCount(NamedTuple):
 
 
 class UserSourceType(
+    IntegrationConsumerMixin,
     ModelInstanceMixin[UserSource],
     EasyImportExportMixin[UserSourceSubClass],
     CustomFieldsInstanceMixin,
@@ -81,29 +80,7 @@ class UserSourceType(
         :return: The updated values.
         """
 
-        # We load the actual integration object
-        if "integration_id" in values:
-            integration_id = values.pop("integration_id")
-            if integration_id is not None:
-                try:
-                    integration = IntegrationHandler().get_integration(integration_id)
-                except IntegrationDoesNotExist:
-                    # The integration may be trashed rather than truly gone: undoing
-                    # a user source update can restore an integration_id whose
-                    # integration is still trashed (a later undo step un-trashes it).
-                    # Resolve it from the full set so the FK can still be set; the
-                    # user source stays misconfigured until the integration is
-                    # restored. A genuinely non-existent id re-raises.
-                    integration = IntegrationHandler().get_integration(
-                        integration_id,
-                        base_queryset=Integration.objects_and_trash.all(),
-                        specific=False,
-                    )
-                values["integration"] = integration
-            else:
-                values["integration"] = None
-
-        return values
+        return self.prepare_integration_values(values)
 
     def after_create(self, user, user_source, values):
         """
@@ -176,6 +153,7 @@ class UserSourceType(
         self,
         instance: UserSource,
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -185,8 +163,12 @@ class UserSourceType(
 
         if prop_name == "auth_providers":
             return [
-                ap.get_type().export_serialized(
-                    ap, files_zip=files_zip, storage=storage, cache=cache
+                AppAuthProviderHandler.export_app_auth_provider(
+                    ap,
+                    import_export_config=import_export_config,
+                    files_zip=files_zip,
+                    storage=storage,
+                    cache=cache,
                 )
                 for ap in AppAuthProviderHandler.list_app_auth_providers_for_user_source(
                     instance
@@ -194,7 +176,12 @@ class UserSourceType(
             ]
 
         return super().serialize_property(
-            instance, prop_name, files_zip=files_zip, storage=storage, cache=cache
+            instance,
+            prop_name,
+            import_export_config=import_export_config,
+            files_zip=files_zip,
+            storage=storage,
+            cache=cache,
         )
 
     def deserialize_property(
@@ -208,17 +195,18 @@ class UserSourceType(
         **kwargs,
     ) -> Any:
         if prop_name == "integration_id" and value:
-            # The user source may still reference an integration that has since
-            # been trashed (soft-deleted). Trashed integrations aren't
-            # serialized, so they won't be in the mapping - and when the
-            # application has no live integrations at all, the `integrations`
-            # key itself is never created. In both cases the dangling reference
-            # resolves to None instead of crashing the import.
-            try:
-                integrations = id_mapping["integrations"]
-            except KeyError:
-                return None
-            return integrations.get(value)
+            from baserow.core.integrations.handler import IntegrationHandler
+
+            # Mapped to the copy the import made, or kept by a duplicate when it's
+            # a workspace integration. A reference to a trashed integration of the
+            # application isn't mapped, as trashed integrations aren't
+            # serialized, and is dropped like one to another application.
+            integration = IntegrationHandler().get_integration_for_import(
+                value,
+                id_mapping,
+                application_id=kwargs.get("application_id"),
+            )
+            return integration.id if integration else None
 
         if prop_name == "uid":
             # We generate a temporary uuid to prevent DB integrity error but it will be
@@ -251,8 +239,9 @@ class UserSourceType(
 
         auth_providers = serialized_values.pop("auth_providers", [])
 
+        # `deserialize_property` checks the integration against the application.
         created_user_source = super().import_serialized(
-            parent, serialized_values, id_mapping, **kwargs
+            parent, serialized_values, id_mapping, application_id=parent.id, **kwargs
         )
 
         for auth_provider in auth_providers:

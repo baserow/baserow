@@ -86,7 +86,9 @@ def get_filters_object_description(combine_filters=True, view_is_aggregating=Fal
         "as well as the `filter_type` parameter.**"
         + (
             "\n\n**Please note that by passing the filters parameter the "
-            "view filters saved for the view itself will be ignored.**"
+            "view filters saved for the view itself will be ignored, unless the "
+            "view always applies them to the requesting user (e.g. a restricted "
+            "view for users who can't change its filters).**"
             if not combine_filters
             else ""
         )

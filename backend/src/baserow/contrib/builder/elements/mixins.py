@@ -1,8 +1,22 @@
 from contextlib import ExitStack, contextmanager
-from typing import Any, Callable, Dict, Generator, List, Optional, Tuple, Type
+from copy import deepcopy
+from functools import cache
+from typing import (
+    Any,
+    Callable,
+    Collection,
+    Dict,
+    FrozenSet,
+    Generator,
+    List,
+    Optional,
+    Set,
+    Tuple,
+    Type,
+)
 
 from django.db import IntegrityError
-from django.db.models import Q
+from django.db.models import Model, Q
 from django.utils.translation import gettext_lazy as _
 
 from rest_framework import serializers
@@ -43,6 +57,42 @@ from baserow.core.graph.types import GraphPointPosition, GraphPointPositionType
 from baserow.core.services.dispatch_context import DispatchContext
 from baserow.core.services.registries import service_type_registry
 from baserow.core.utils import merge_dicts_no_duplicates
+
+
+@cache
+def get_value_names(model: Type[Model], excluded: FrozenSet[str]) -> Tuple[str, ...]:
+    """
+    Return the attribute names of a model's concrete fields, which the model takes
+    as keyword arguments.
+
+    :param model: The model.
+    :param excluded: The names of the fields to leave out.
+    :return: The attribute names, in field order.
+    """
+
+    return tuple(
+        model_field.attname
+        for model_field in model._meta.concrete_fields
+        if model_field.name not in excluded
+    )
+
+
+def get_saved_values(instance: Model, excluded: FrozenSet[str]) -> Dict[str, Any]:
+    """
+    Return the values of a model instance that recreate it when they're passed to
+    the model, such as an element's fields or menu items, which an update deletes
+    and creates again. Every concrete field is included, so a new one is kept too.
+
+    :param instance: The saved instance.
+    :param excluded: The names of the fields to leave out, like the id.
+    :return: The values by attribute name, the uid as a string and JSON values as
+        copies, so changing them doesn't change the instance.
+    """
+
+    return {
+        name: str(instance.uid) if name == "uid" else deepcopy(getattr(instance, name))
+        for name in get_value_names(type(instance), excluded)
+    }
 
 
 class ContainerElementTypeMixin:
@@ -230,6 +280,31 @@ class CollectionElementTypeMixin:
     def enhance_queryset(self, queryset):
         return super().enhance_queryset(queryset).prefetch_related("property_options")
 
+    def export_prepared_values(
+        self,
+        instance: CollectionElementSubClass,
+        field_names: Optional[Collection[str]] = None,
+    ):
+        """
+        Adds the property options, which are saved by `after_update`, so that undo
+        and redo can restore them.
+        """
+
+        values = super().export_prepared_values(instance, field_names)
+        if self.exports("property_options", field_names):
+            values["property_options"] = [
+                {
+                    "schema_property": option.schema_property,
+                    "searchable": option.searchable,
+                    "filterable": option.filterable,
+                    "sortable": option.sortable,
+                }
+                for option in sorted(
+                    instance.property_options.all(), key=lambda option: option.id
+                )
+            ]
+        return values
+
     def after_update(
         self, instance: CollectionElementSubClass, values, changes: Dict[str, Tuple]
     ):
@@ -359,8 +434,8 @@ class CollectionElementTypeMixin:
                 schema_property = values.get("schema_property", None)
                 data_source = DataSourceHandler().get_data_source(data_source_id)
                 if data_source.service:
-                    service_type = data_source.service.specific.get_type()
-                    if service_type.returns_list and schema_property:
+                    service = data_source.service.specific
+                    if service.get_type().returns_list(service) and schema_property:
                         raise DRFValidationError(
                             "Data sources which return multiple rows cannot be "
                             "used in conjunction with the schema property."
@@ -405,7 +480,9 @@ class CollectionElementTypeMixin:
             if (
                 data_source
                 and data_source.service
-                and data_source.service.get_type().returns_list
+                and data_source.service.get_type().returns_list(
+                    data_source.service.specific
+                )
             ):
                 max_count = data_source.service.get_type().get_max_result_limit(
                     data_source.service.specific
@@ -431,6 +508,7 @@ class CollectionElementTypeMixin:
         self,
         element: CollectionElementSubClass,
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -455,6 +533,7 @@ class CollectionElementTypeMixin:
         return super().serialize_property(
             element,
             prop_name,
+            import_export_config=import_export_config,
             files_zip=files_zip,
             storage=storage,
             cache=cache,
@@ -654,7 +733,12 @@ class CollectionElementTypeMixin:
                 data_source = None
 
         if (schema_property := instance.schema_property) and data_source:
-            properties[data_source.service_id] = [schema_property]
+            service = data_source.service.specific
+            properties[data_source.service_id] = (
+                service.get_type().extract_collection_properties(
+                    service, schema_property
+                )
+            )
 
         property_options = [
             field_name
@@ -697,6 +781,29 @@ class CollectionElementWithFieldsTypeMixin(CollectionElementTypeMixin):
     class SerializedDict(CollectionElementTypeMixin.SerializedDict):
         fields: List[Dict]
 
+    def export_prepared_values(
+        self,
+        instance: CollectionElementSubClass,
+        field_names: Optional[Collection[str]] = None,
+    ):
+        """
+        Adds the fields, which are saved by `after_update`, so that undo and redo
+        can restore them. The Kuma tools change columns in this shape too.
+        """
+
+        values = super().export_prepared_values(instance, field_names)
+        if self.exports("fields", field_names):
+            values["fields"] = self.get_field_values(instance)
+        return values
+
+    def get_uids_removed_by_update(
+        self, instance: CollectionElementSubClass, values: Dict[str, Any]
+    ) -> Set[str]:
+        if "fields" not in values:
+            return super().get_uids_removed_by_update(instance, values)
+        kept = {str(field.get("uid")) for field in values["fields"]}
+        return {str(field.uid) for field in instance.fields.all()} - kept
+
     def get_event_names(self, instance: CollectionElementSubClass) -> List[str]:
         """
         The events of an element with fields are the events of its collection
@@ -709,10 +816,28 @@ class CollectionElementWithFieldsTypeMixin(CollectionElementTypeMixin):
             for event_name in collection_field_type_registry.get(field.type).event_names
         ]
 
+    def get_field_values(
+        self, instance: CollectionElementSubClass
+    ) -> List[Dict[str, Any]]:
+        """
+        Return the element's fields in display order, keyed like the items of the
+        ``fields`` value an update takes. An update replaces every field, so sending
+        these back keeps each field as it is, with its uid and so its workflow
+        actions.
+
+        :param instance: The element. Its fields are read with ``fields.all()``, so
+            fetch it fresh when it may have been prefetched before a change.
+        :return: One dict of values per field.
+        """
+
+        excluded = frozenset({"id", "order"})
+        return [get_saved_values(field, excluded) for field in instance.fields.all()]
+
     def serialize_property(
         self,
         element: CollectionElementSubClass,
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -732,6 +857,7 @@ class CollectionElementWithFieldsTypeMixin(CollectionElementTypeMixin):
         return super().serialize_property(
             element,
             prop_name,
+            import_export_config=import_export_config,
             files_zip=files_zip,
             storage=storage,
             cache=cache,
@@ -790,7 +916,7 @@ class CollectionElementWithFieldsTypeMixin(CollectionElementTypeMixin):
 
             # Call before delete hook of removed fields
             for field in instance.fields.exclude(query):
-                field.get_type().before_delete(field)
+                field.get_type().before_delete(field, instance)
 
             # Remove previous fields
             instance.fields.all().delete()
@@ -808,7 +934,7 @@ class CollectionElementWithFieldsTypeMixin(CollectionElementTypeMixin):
     def before_delete(self, instance: CollectionElementSubClass):
         # Call the before_delete hook of all fields
         for field in instance.fields.all():
-            field.get_type().before_delete(field)
+            field.get_type().before_delete(field, instance)
 
         instance.fields.all().delete()
 
@@ -1018,6 +1144,7 @@ class MultiPageElementTypeMixin:
         self,
         element: "MultiPageElementTypeMixin",
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -1034,6 +1161,7 @@ class MultiPageElementTypeMixin:
         return super().serialize_property(
             element,
             prop_name,
+            import_export_config=import_export_config,
             files_zip=files_zip,
             storage=storage,
             cache=cache,

@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -18,6 +18,7 @@ from baserow.core.exceptions import WorkspaceDoesNotExist
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Workspace
 from baserow.core.usage.handler import UsageHandler
+from baserow.core.user_templates.handler import UserTemplateHandler
 
 from .errors import ERROR_CANNOT_DELETE_A_TEMPLATE_GROUP
 from .serializers import (
@@ -45,13 +46,17 @@ class WorkspacesAdminView(AdminListingView):
                 "workspaceuser_set", "workspaceuser_set__user"
             )
             .annotate(
-                application_count=Count("application"),
+                application_count=Count(
+                    "application",
+                    filter=Q(application__sharedapplication__isnull=True),
+                ),
                 template_count=Count("template"),
                 **{
                     WorkspacesAdminResponseSerializer.ROW_COUNT_ANNOTATION_NAME: UsageHandler.get_workspace_row_count_annotation()
                 },
             )
             .exclude(template_count__gt=0)
+            .exclude(id__in=UserTemplateHandler().get_workspaces_held_by_jobs())
         )
 
     @extend_schema(
@@ -70,11 +75,14 @@ class WorkspacesAdminView(AdminListingView):
 class WorkspaceOptionsAdminView(APIListingView):
     permission_classes = (IsAdminUser,)
     serializer_class = AdminWorkspaceOptionsSerializer
-    search_fields = ["name"]
+    pagination_class = PageNumberPaginationWithApproximateCount
+    search_fields = ["id", "name"]
     default_order_by = "name"
 
     def get_queryset(self, request):
-        return Workspace.objects.filter(template__isnull=True)
+        # Checking the join column lets PostgreSQL recognize an anti join and
+        # estimate the workspace count without the selective NULL-id filter.
+        return Workspace.objects.filter(template__workspace_id__isnull=True)
 
     @extend_schema(
         tags=["Admin"],
@@ -129,6 +137,9 @@ class WorkspaceAdminView(APIView):
             workspace_id,
             base_queryset=Workspace.objects.select_for_update(of=("self",)),
         )
+        if UserTemplateHandler().is_workspace_held_by_job(workspace):
+            raise CannotDeleteATemplateGroupError()
+
         handler = WorkspacesAdminHandler()
         handler.delete_workspace(request.user, workspace)
 

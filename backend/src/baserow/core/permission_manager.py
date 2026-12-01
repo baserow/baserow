@@ -5,9 +5,15 @@ from django.contrib.auth import get_user_model
 
 from baserow.contrib.database.field_rules.operations import ReadFieldRuleOperationType
 from baserow.core.cache import local_cache
+from baserow.core.context import get_private_link_token
 from baserow.core.handler import CoreHandler
 from baserow.core.integrations.operations import (
+    CreateIntegrationWorkspaceOperationType,
+    DeleteWorkspaceIntegrationOperationType,
     ListIntegrationsApplicationOperationType,
+    OrderIntegrationsWorkspaceOperationType,
+    RestoreWorkspaceIntegrationOperationType,
+    UpdateWorkspaceIntegrationOperationType,
 )
 from baserow.core.models import Template, Workspace
 from baserow.core.notifications.operations import (
@@ -18,14 +24,9 @@ from baserow.core.notifications.operations import (
 from baserow.core.user_sources.operations import (
     ListUserSourcesApplicationOperationType,
     LoginUserSourceOperationType,
+    ReadUserSourceOperationType,
 )
 
-from .agents.operations import (
-    CreateAgentOperationType,
-    DeleteAgentOperationType,
-    UpdateAgentOperationType,
-)
-from .agents.subjects import AgentSubjectType
 from .ai_provider.operations import ManageAIProvidersOperationType
 from .exceptions import (
     IsNotAdminError,
@@ -33,19 +34,29 @@ from .exceptions import (
     UserInvalidWorkspacePermissionsError,
     UserNotInWorkspace,
 )
+from .identities.operations import (
+    CreateIdentityOperationType,
+    DeleteIdentityOperationType,
+    UpdateIdentityOperationType,
+)
 from .operations import (
+    CreateInvitationLinkWorkspaceOperationType,
     CreateInvitationsWorkspaceOperationType,
     CreateWorkspaceOperationType,
+    DeleteWorkspaceInvitationLinkOperationType,
     DeleteWorkspaceInvitationOperationType,
     DeleteWorkspaceOperationType,
     DeleteWorkspaceUserOperationType,
     ListApplicationsWorkspaceOperationType,
+    ListInvitationLinksWorkspaceOperationType,
     ListInvitationsWorkspaceOperationType,
     ListWorkspacesOperationType,
     ListWorkspaceUsersWorkspaceOperationType,
     ReadInvitationWorkspaceOperationType,
     ReadWorkspaceOperationType,
+    RestoreWorkspaceOperationType,
     UpdateSettingsOperationType,
+    UpdateWorkspaceInvitationLinkOperationType,
     UpdateWorkspaceInvitationType,
     UpdateWorkspaceOperationType,
     UpdateWorkspaceUserOperationType,
@@ -56,7 +67,15 @@ from .registries import (
     PermissionManagerType,
     subject_type_registry,
 )
+from .snapshots.operations import (
+    ReadWorkspaceSnapshotSettingsOperationType,
+    UpdateApplicationMaxSnapshotsOperationType,
+    UpdateWorkspaceSnapshotSettingsOperationType,
+)
 from .subjects import AnonymousUserSubjectType, UserSubjectType
+from .trash.operations import EmptyWorkspaceTrashOperationType
+from .types import Actor
+from .user.identity import is_human
 
 User = get_user_model()
 
@@ -103,6 +122,9 @@ class CorePermissionManagerType(PermissionManagerType):
 
     type = "core"
     supported_actor_types = [UserSubjectType.type]
+
+    def actor_is_supported(self, actor):
+        return is_human(actor)
 
     ALWAYS_ALLOWED_OPERATIONS = [
         ListWorkspacesOperationType.type,
@@ -152,42 +174,96 @@ class StaffOnlyPermissionManagerType(PermissionManagerType):
 
 class AllowIfTemplatePermissionManagerType(PermissionManagerType):
     """
-    Allows read operation on templates.
+    Allows read operations on the templates the actor can open, see
+    `Workspace.has_openable_template`, and the one whose private link the request
+    was made with, see `get_private_link_token`.
+
+    Live operations, which run data sources or sign in as an app user, are only
+    allowed to signed-in users on official templates, and refused on every other
+    template, so that a later manager can't allow them.
     """
 
     type = "allow_if_template"
     supported_actor_types = [UserSubjectType.type, AnonymousUserSubjectType.type]
+
+    def actor_is_supported(self, actor):
+        return is_human(actor) or isinstance(
+            actor, AnonymousUserSubjectType.model_class
+        )
 
     OPERATION_ALLOWED_ON_TEMPLATES = [
         ReadWorkspaceOperationType.type,
         ListApplicationsWorkspaceOperationType.type,
         ListIntegrationsApplicationOperationType.type,
         ListUserSourcesApplicationOperationType.type,
-        LoginUserSourceOperationType.type,
+        ReadUserSourceOperationType.type,
         ReadFieldRuleOperationType.type,
     ]
 
+    LIVE_OPERATIONS_ON_TEMPLATES = [LoginUserSourceOperationType.type]
+
     def check_multiple_permissions(self, checks, workspace=None, include_trash=False):
-        result = {}
+        if not workspace:
+            return {}
 
-        def has_template():
-            return workspace and workspace.has_template()
+        result = self._check_live_operations(checks, workspace)
 
-        for check in checks:
-            if (
-                check.operation_name in self.OPERATION_ALLOWED_ON_TEMPLATES
-                and has_template()
-            ):
+        allowed_checks = [
+            check
+            for check in checks
+            if check.operation_name in self.OPERATION_ALLOWED_ON_TEMPLATES
+        ]
+        # Checked once per actor, because it can need a query for a user template.
+        openable_by = {}
+        for check in allowed_checks:
+            if check.actor not in openable_by:
+                openable_by[check.actor] = workspace.has_openable_template(
+                    check.actor,
+                    private_link_token=get_private_link_token(),
+                    allow_instance_admin=True,
+                )
+            if openable_by[check.actor]:
                 result[check] = True
-
         return result
 
+    def _check_live_operations(self, checks, workspace):
+        live_checks = [
+            check
+            for check in checks
+            if check.operation_name in self.LIVE_OPERATIONS_ON_TEMPLATES
+        ]
+        if not live_checks:
+            return {}
+
+        template_types = workspace.get_template_types()
+        if not template_types:
+            return {}
+
+        # Official templates can always be opened, user templates never run.
+        allowed = Template.Type.USER not in template_types
+        return {
+            check: True
+            if allowed and check.actor.is_authenticated
+            else PermissionDenied(check.actor)
+            for check in live_checks
+        }
+
     def get_permissions_object(self, actor, workspace=None):
+        # Not every template the actor can open, so that the list doesn't grow with
+        # the public templates of other users. Revisions can share a workspace, so
+        # it's listed once. The ordering is cleared, because it would otherwise be
+        # part of the distinct.
+        token = get_private_link_token()
+        workspace_template_ids = (
+            Template.objects.official_owned_or_linked(actor, private_link_token=token)
+            .openable(actor, private_link_token=token)
+            .order_by()
+            .values_list("workspace_id", flat=True)
+            .distinct()
+        )
         return {
             "allowed_operations_on_templates": self.OPERATION_ALLOWED_ON_TEMPLATES,
-            "workspace_template_ids": list(
-                Template.objects.values_list("workspace_id", flat=True)
-            ),
+            "workspace_template_ids": list(workspace_template_ids),
         }
 
     def filter_queryset(
@@ -197,10 +273,17 @@ class AllowIfTemplatePermissionManagerType(PermissionManagerType):
         queryset,
         workspace=None,
     ):
-        def has_template():
-            return workspace and workspace.has_template()
+        def has_openable_template():
+            return workspace and workspace.has_openable_template(
+                actor,
+                private_link_token=get_private_link_token(),
+                allow_instance_admin=True,
+            )
 
-        if operation_name in self.OPERATION_ALLOWED_ON_TEMPLATES and has_template():
+        if (
+            operation_name in self.OPERATION_ALLOWED_ON_TEMPLATES
+            and has_openable_template()
+        ):
             return queryset, True
 
     def filter_queryset_for_workspaces(
@@ -212,7 +295,11 @@ class AllowIfTemplatePermissionManagerType(PermissionManagerType):
         return {
             workspace.id: WORKSPACE_FILTER_ALLOW_ALL
             for workspace in workspaces
-            if workspace.has_template()
+            if workspace.has_openable_template(
+                actor,
+                private_link_token=get_private_link_token(),
+                allow_instance_admin=True,
+            )
         }
 
 
@@ -223,8 +310,7 @@ class WorkspaceMemberOnlyPermissionManagerType(PermissionManagerType):
     """
 
     type = "member"
-    supported_actor_types = [UserSubjectType.type, AgentSubjectType.type]
-    actor_cache_key = "_in_workspace_cache"
+    supported_actor_types = [UserSubjectType.type]
 
     ALWAYS_ALLOWED_OPERATION_FOR_WORKSPACE_MEMBERS: List[str] = [
         ClearNotificationsOperationType.type,
@@ -233,37 +319,22 @@ class WorkspaceMemberOnlyPermissionManagerType(PermissionManagerType):
     ]
 
     def is_actor_in_workspace(
-        self, actor, workspace, callback=None, include_trash=False
-    ):
+        self, actor: Actor, workspace: Workspace, include_trash: bool = False
+    ) -> bool:
         """
-        Check is an actor is in a workspace. This method cache the result on the actor
-        to prevent extra queries when used multiple times in a row. This is the case
-        when we check the permission first then we filter the queryset for instance.
+        Checks whether the actor is in the workspace. The answer is cached for the
+        current request or execution, so a check followed by a queryset filter
+        queries once.
 
-        :param actor: the actor to check.
-        :param workspace: the workspace to check the actor belongs to.
-        :param callback: an optional callback to check whether the actor belongs to the
-          workspace. By default a query is made if not provided.
+        :param actor: The actor to check.
+        :param workspace: The workspace the actor must belong to.
         :param include_trash: Whether trashed workspace memberships should count.
+        :return: Whether the actor is in the workspace.
         """
 
-        # Add cache to prevent another query during the filtering if any
-        if not hasattr(actor, self.actor_cache_key):
-            setattr(actor, self.actor_cache_key, {})
-
-        actor_cache = getattr(actor, self.actor_cache_key)
-        cache_key = (workspace.id, include_trash)
-        if cache_key not in actor_cache:
-            if callback is not None:
-                in_workspace = callback()
-            else:
-                in_workspace = self.get_actors_in_workspace_map(
-                    workspace, [actor], include_trash=include_trash
-                )[actor]
-
-            actor_cache[cache_key] = in_workspace
-
-        return actor_cache.get(cache_key, False)
+        return self.get_actors_in_workspace_map(
+            workspace, [actor], include_trash=include_trash
+        )[actor]
 
     def get_actors_in_workspace_map(
         self,
@@ -276,17 +347,10 @@ class WorkspaceMemberOnlyPermissionManagerType(PermissionManagerType):
         """
 
         actors_by_subject_type = defaultdict(set)
-        actors_in_workspace = {}
         for actor in actors:
-            actor_cache = getattr(actor, self.actor_cache_key, {})
-            cache_key = (workspace.id, include_trash)
-            if cache_key in actor_cache:
-                actors_in_workspace[actor] = actor_cache[cache_key]
-            else:
-                actors_by_subject_type[subject_type_registry.get_by_model(actor)].add(
-                    actor
-                )
+            actors_by_subject_type[subject_type_registry.get_by_model(actor)].add(actor)
 
+        actors_in_workspace = {}
         for subject_type, actors_of_type in actors_by_subject_type.items():
             cached = local_cache.get(
                 f"workspace_membership_{subject_type.type}_{workspace.id}_{include_trash}",
@@ -309,23 +373,19 @@ class WorkspaceMemberOnlyPermissionManagerType(PermissionManagerType):
 
     def check_multiple_permissions(self, checks, workspace=None, include_trash=False):
         if workspace is None:
-            return {}
+            return {
+                check: PermissionDenied(check.actor)
+                for check in checks
+                if not is_human(check.actor)
+            }
 
         permission_by_check = {}
         actors_in_workspace = self.get_actors_in_workspace_map(
             workspace, {check.actor for check in checks}, include_trash=include_trash
         )
 
-        def check_workspace(actor):
-            return lambda: actors_in_workspace[actor]
-
         for check in checks:
-            if self.is_actor_in_workspace(
-                check.actor,
-                workspace,
-                check_workspace(check.actor),
-                include_trash=include_trash,
-            ):
+            if actors_in_workspace[check.actor]:
                 if (
                     check.operation_name
                     in self.ALWAYS_ALLOWED_OPERATION_FOR_WORKSPACE_MEMBERS
@@ -351,7 +411,9 @@ class WorkspaceMemberOnlyPermissionManagerType(PermissionManagerType):
         queryset,
         workspace=None,
     ):
-        if workspace and not self.is_actor_in_workspace(actor, workspace):
+        if (workspace is None and not is_human(actor)) or (
+            workspace is not None and not self.is_actor_in_workspace(actor, workspace)
+        ):
             return queryset.none(), True
 
     def filter_queryset_for_workspaces(
@@ -371,7 +433,7 @@ class BasicPermissionManagerType(PermissionManagerType):
     """
 
     type = "basic"
-    supported_actor_types = [UserSubjectType.type, AgentSubjectType.type]
+    supported_actor_types = [UserSubjectType.type]
 
     ADMIN_ONLY_OPERATIONS = [
         ListInvitationsWorkspaceOperationType.type,
@@ -379,14 +441,28 @@ class BasicPermissionManagerType(PermissionManagerType):
         ReadInvitationWorkspaceOperationType.type,
         UpdateWorkspaceInvitationType.type,
         DeleteWorkspaceInvitationOperationType.type,
+        ListInvitationLinksWorkspaceOperationType.type,
+        CreateInvitationLinkWorkspaceOperationType.type,
+        UpdateWorkspaceInvitationLinkOperationType.type,
+        DeleteWorkspaceInvitationLinkOperationType.type,
         ListWorkspaceUsersWorkspaceOperationType.type,
         UpdateWorkspaceOperationType.type,
         DeleteWorkspaceOperationType.type,
+        RestoreWorkspaceOperationType.type,
+        EmptyWorkspaceTrashOperationType.type,
         UpdateWorkspaceUserOperationType.type,
         DeleteWorkspaceUserOperationType.type,
-        CreateAgentOperationType.type,
-        UpdateAgentOperationType.type,
-        DeleteAgentOperationType.type,
+        CreateIdentityOperationType.type,
+        UpdateIdentityOperationType.type,
+        DeleteIdentityOperationType.type,
+        ReadWorkspaceSnapshotSettingsOperationType.type,
+        UpdateWorkspaceSnapshotSettingsOperationType.type,
+        UpdateApplicationMaxSnapshotsOperationType.type,
+        CreateIntegrationWorkspaceOperationType.type,
+        OrderIntegrationsWorkspaceOperationType.type,
+        UpdateWorkspaceIntegrationOperationType.type,
+        DeleteWorkspaceIntegrationOperationType.type,
+        RestoreWorkspaceIntegrationOperationType.type,
     ]
 
     def get_workspace_role_uids_by_actor(
@@ -467,6 +543,9 @@ class StaffOnlySettingOperationPermissionManagerType(PermissionManagerType):
 
     type = "setting_operation"
     supported_actor_types = [UserSubjectType.type]
+
+    def actor_is_supported(self, actor):
+        return is_human(actor)
 
     # Maps `CoreOperationType` to `Setting` boolean field.
     STAFF_ONLY_SETTING_OPERATION_MAP = {

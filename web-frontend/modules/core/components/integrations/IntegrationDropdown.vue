@@ -13,19 +13,45 @@
     show-footer
     @input="select($event)"
   >
-    <DropdownItem
-      v-for="integrationItem in integrations"
-      :key="integrationItem.id"
-      :name="integrationItem.name"
-      :value="integrationItem.id"
-      :image="integrationType?.image"
-    />
+    <template v-if="workspaceIntegrations.length">
+      <DropdownSection
+        v-if="applicationIntegrations.length"
+        :title="$t('integrationDropdown.applicationIntegrations')"
+      >
+        <DropdownItem
+          v-for="integrationItem in applicationIntegrations"
+          :key="integrationItem.id"
+          :name="integrationItem.name"
+          :value="integrationItem.id"
+          :image="integrationType?.image"
+        />
+      </DropdownSection>
+      <DropdownSection :title="$t('integrationDropdown.workspaceIntegrations')">
+        <DropdownItem
+          v-for="integrationItem in workspaceIntegrations"
+          :key="integrationItem.id"
+          :name="integrationItem.name"
+          :value="integrationItem.id"
+          :image="integrationType?.image"
+          :description="integrationType?.getWorkspaceHint(integrationItem)"
+        />
+      </DropdownSection>
+    </template>
+    <template v-else>
+      <DropdownItem
+        v-for="integrationItem in integrations"
+        :key="integrationItem.id"
+        :name="integrationItem.name"
+        :value="integrationItem.id"
+        :image="integrationType?.image"
+      />
+    </template>
     <template #emptyState>
       {{ $t('integrationDropdown.noIntegrations') }}
     </template>
     <template #footer>
       <button
-        v-if="allowEditing && selectedIntegration"
+        v-if="editableIntegration"
         type="button"
         class="select__footer-button"
         @click="$refs.IntegrationEditModal.show()"
@@ -46,25 +72,29 @@
         ref="IntegrationCreateEditModal"
         :application="application"
         :integration-type="integrationType"
+        :service-types="serviceTypes"
         create
         @created="select($event.id)"
       />
       <IntegrationCreateEditModal
-        v-if="allowEditing && selectedIntegration"
+        v-if="editableIntegration"
         ref="IntegrationEditModal"
         :application="application"
-        :integration="selectedIntegration"
+        :integration="editableIntegration"
+        :service-types="serviceTypes"
       />
     </template>
   </Dropdown>
 </template>
 
 <script>
+import { getDefaultIntegration } from '@baserow/modules/core/utils/integration'
 import IntegrationCreateEditModal from '@baserow/modules/core/components/integrations/IntegrationCreateEditModal'
+import DropdownSection from '@baserow/modules/core/components/DropdownSection'
 
 export default {
   name: 'IntegrationDropdown',
-  components: { IntegrationCreateEditModal },
+  components: { IntegrationCreateEditModal, DropdownSection },
   props: {
     value: {
       type: Number,
@@ -90,6 +120,11 @@ export default {
       required: false,
       default: null,
     },
+    /**
+     * The integrations that can be chosen, usually what the
+     * `integration/getUsableIntegrations` getter returns: the application's own
+     * and the workspace ones, which are listed apart.
+     */
     integrations: {
       type: Array,
       required: true,
@@ -121,13 +156,22 @@ export default {
       default: false,
     },
     /**
-     * If there is only one integration available, it will be
-     * automatically selected if this property is true.
+     * Select an unambiguous default, preferring the application's own
+     * integrations. Callers opt in for creation forms.
      */
     autoSelectFirst: {
       type: Boolean,
       required: false,
       default: false,
+    },
+    /**
+     * The service types the integration is picked for. An integration that
+     * connects an account by signing in asks for what they need.
+     */
+    serviceTypes: {
+      type: Array,
+      required: false,
+      default: () => [],
     },
   },
   emits: ['input', 'update:modelValue'],
@@ -139,21 +183,50 @@ export default {
     currentValue() {
       return this.modelValue === undefined ? this.value : this.modelValue
     },
-    selectedIntegration() {
-      return this.integrations.find(({ id }) => id === this.currentValue)
+    /**
+     * The integrations of another application, which can only be the shared
+     * application of the workspace.
+     */
+    workspaceIntegrations() {
+      return this.integrations.filter(
+        ({ application_id: applicationId }) =>
+          applicationId !== this.application.id
+      )
+    },
+    applicationIntegrations() {
+      return this.integrations.filter(
+        ({ application_id: applicationId }) =>
+          applicationId === this.application.id
+      )
+    },
+    /**
+     * The selected integration, when it can be edited from here. A workspace
+     * integration can't: it's changed for every application from the
+     * Integrations page of the workspace settings.
+     */
+    editableIntegration() {
+      if (!this.allowEditing) {
+        return null
+      }
+      return (
+        this.applicationIntegrations.find(
+          ({ id }) => id === this.currentValue
+        ) || null
+      )
     },
   },
   watch: {
     integrations: {
       handler(newValue) {
-        if (
-          this.autoSelectFirst &&
-          newValue.length === 1 &&
-          this.currentValue === null
-        ) {
-          this.$nextTick(() => {
-            this.select(newValue[0].id)
-          })
+        if (this.autoSelectFirst && this.currentValue === null) {
+          const integration = getDefaultIntegration(newValue, this.application)
+          if (integration) {
+            this.$nextTick(() => {
+              if (this.currentValue === null) {
+                this.select(integration.id)
+              }
+            })
+          }
         }
       },
       immediate: true,

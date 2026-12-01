@@ -80,6 +80,17 @@ describe('LocalBaserowTableServiceConditionalForm', () => {
 
   test('adding a filter group emits a new group and a seeded filter', async () => {
     const wrapper = await mountComponent()
+    expect(wrapper.text()).toContain(
+      'localBaserowTableServiceConditionalForm.noFilterTitle'
+    )
+    expect(
+      wrapper
+        .findAll('.filters_footer .button-text')
+        .map((button) => button.text())
+    ).toEqual([
+      'localBaserowTableServiceConditionalForm.addFilter',
+      'localBaserowTableServiceConditionalForm.addFilterGroup',
+    ])
     const child = wrapper.findComponent(ViewFieldConditionsForm)
 
     child.vm.$emit('addFilterGroup', {
@@ -216,6 +227,46 @@ describe('LocalBaserowTableServiceConditionalForm', () => {
   })
 
   test.each([
+    [undefined, ['tool_input']],
+    [[], []],
+  ])(
+    'filter values read what the host allows them, %s, or else what the form allows',
+    async (filterDataProvidersAllowed, expected) => {
+      const FormulaComponent = defineComponent({
+        props: { dataProvidersAllowed: { type: Array, required: true } },
+        template: `<span class="formula" :data-providers="dataProvidersAllowed.join()" />`,
+      })
+      const wrapper = await mountComponent(
+        {
+          modelValue: [
+            {
+              id: 'filter-1',
+              field: 1,
+              type: 'equal',
+              value: { formula: 'Alice', mode: 'raw' },
+              group: null,
+            },
+          ],
+        },
+        {
+          stubs: { ViewFieldConditionsForm: ViewFieldConditionsFormStub },
+          provide: {
+            formulaComponent: FormulaComponent,
+            dataProvidersAllowed: ['tool_input'],
+            ...(filterDataProvidersAllowed
+              ? { filterDataProvidersAllowed }
+              : {}),
+          },
+        }
+      )
+
+      expect(wrapper.get('.formula').attributes('data-providers')).toBe(
+        expected.join()
+      )
+    }
+  )
+
+  test.each([
     ['raw', undefined, 'raw'],
     ['simple', undefined, 'simple'],
     ['advanced', undefined, 'advanced'],
@@ -286,5 +337,54 @@ describe('LocalBaserowTableServiceConditionalForm', () => {
         group: null,
       },
     ])
+  })
+
+  test('renders the plugin components after the add links', async () => {
+    const FooterStub = defineComponent({
+      name: 'FooterStub',
+      template: '<span class="footer-stub" />',
+    })
+    const registry = testApp.getRegistry()
+    const getAll = registry.getAll.bind(registry)
+    vi.spyOn(registry, 'getAll').mockImplementation((namespace) =>
+      namespace === 'plugin'
+        ? {
+            ...getAll('plugin'),
+            footer: { getServiceFilterFooterComponents: () => [FooterStub] },
+          }
+        : getAll(namespace)
+    )
+
+    const wrapper = await mountComponent()
+
+    const footer = wrapper.find('.filters_footer')
+    expect(footer.find('.footer-stub').exists()).toBe(true)
+    expect(footer.element.lastElementChild.classList).toContain('footer-stub')
+  })
+
+  test('freezes the filters and the add buttons on request', async () => {
+    const wrapper = await mountComponent({
+      modelValue: [
+        {
+          id: 1,
+          field: 1,
+          type: 'equal',
+          value: { formula: 'a', mode: 'raw' },
+          group: null,
+        },
+      ],
+    })
+
+    wrapper.vm.frozen = true
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('.filters__items').attributes('inert')).toBeDefined()
+    expect(
+      wrapper.findAll('.filters__add').map((b) => b.attributes('disabled'))
+    ).toEqual(['', ''])
+
+    wrapper.vm.frozen = false
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.filters__items').attributes('inert')).toBeUndefined()
   })
 })

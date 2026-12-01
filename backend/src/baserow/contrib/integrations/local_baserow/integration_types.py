@@ -5,20 +5,38 @@ from typing import Any, Dict, List, Optional
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 
-from baserow.api.user.serializers import SubjectUserSerializer
+from rest_framework import serializers
+
+from baserow.contrib.database.models import Database
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.contrib.database.views.handler import ViewHandler
+from baserow.contrib.database.views.registries import view_ownership_type_registry
 from baserow.contrib.integrations.api.local_baserow.serializers import (
     LocalBaserowContextDataSerializer,
 )
 from baserow.contrib.integrations.local_baserow.models import LocalBaserowIntegration
-from baserow.core.integrations.models import Integration
+from baserow.core.identities.service import IdentityService
+from baserow.core.integrations.exceptions import IntegrationImproperlyConfigured
 from baserow.core.integrations.registries import IntegrationType
 from baserow.core.integrations.types import IntegrationDict
-from baserow.core.models import Application
+from baserow.core.models import Application, Workspace
+from baserow.core.registries import ImportExportConfig, subject_type_registry
+from baserow.core.types import Subject
+from baserow.core.user.identity import is_identity
 
-User = get_user_model()
 logger = logging.getLogger(__name__)
+User = get_user_model()
+
+
+class AuthorizedSubjectSerializerField(serializers.Field):
+    """Serialize a Local Baserow integration's authorization subject."""
+
+    def to_representation(self, subject):
+        if subject is None:
+            return None
+        serialized = subject_type_registry.get_serializer(subject).data
+        serialized["type"] = subject_type_registry.get_by_model(subject).type
+        return serialized
 
 
 class LocalBaserowIntegrationType(IntegrationType):
@@ -26,50 +44,166 @@ class LocalBaserowIntegrationType(IntegrationType):
     model_class = LocalBaserowIntegration
 
     class SerializedDict(IntegrationDict):
-        authorized_user: str
+        authorized_subject_type: Optional[str]
+        authorized_subject_id: Optional[int]
 
-    serializer_field_names = ["context_data", "authorized_user"]
-    allowed_fields = ["authorized_user"]
-    sensitive_fields = ["authorized_user"]
+    serializer_field_names = [
+        "context_data",
+        "authorized_subject",
+    ]
+    allowed_fields = [
+        "authorized_subject_type",
+        "authorized_subject_id",
+    ]
+    sensitive_fields = ["authorized_subject_type", "authorized_subject_id"]
 
     serializer_field_overrides = {
         "context_data": LocalBaserowContextDataSerializer(read_only=True),
-        "authorized_user": SubjectUserSerializer(read_only=True),
+        # Include a trashed identity so clients can show the integration in error.
+        "authorized_subject": AuthorizedSubjectSerializerField(
+            source="authorized_subject_including_trash", read_only=True
+        ),
     }
 
-    request_serializer_field_names = []
-    request_serializer_field_overrides = {}
+    request_serializer_field_names = [
+        "authorized_subject_id",
+        "authorized_subject_type",
+    ]
+    request_serializer_field_overrides = {
+        "authorized_subject_id": serializers.IntegerField(
+            required=False,
+            allow_null=True,
+            help_text="The ID of the subject whose permissions authenticate the integration.",
+        ),
+        "authorized_subject_type": serializers.ChoiceField(
+            choices=["auth.User"], required=False, allow_null=True
+        ),
+    }
 
     def prepare_values(
-        self, values: Dict[str, Any], user: AbstractUser
-    ) -> Dict[str, Any]:
-        """Add the logged in user by default"""
-
-        values["authorized_user"] = user
-
-        return super().prepare_values(values, user)
-
-    def serialize_property(
         self,
-        integration: Integration,
-        prop_name: str,
+        values: Dict[str, Any],
+        user: AbstractUser,
+        application: Optional[Application] = None,
+        instance: Optional[LocalBaserowIntegration] = None,
+    ) -> Dict[str, Any]:
+        """Resolve and validate the typed authorization subject in this workspace.
+
+        A person can only authorize an integration as themselves, and moving it
+        changes which applications can act as them. Unless an authorization is
+        explicitly supplied, a move therefore binds it to the user making the
+        move instead of keeping another person's account. The same applies when
+        no subject is stored or the stored user no longer exists: permanently
+        deleting a user can leave its ID on the integration.
+
+        Workspace identities keep their binding, even when trashed. They belong
+        to the workspace rather than to the person sharing the integration.
+
+        Undoing a promotion doesn't restore the previous person's authorization:
+        it isn't in the action log, and only that person can authorize it again.
+        The promotion modal explains this, see getPromotionHint in the frontend.
+        These changes are returned as prepared values, without mutating instance.
+        """
+
+        if (
+            instance is not None
+            and application is not None
+            and instance.application_id != application.id
+            and not is_identity(instance.authorized_subject_including_trash)
+            and values.get("authorized_subject_id") is None
+            and values.get("authorized_subject_type") is None
+        ):
+            # Sharing changes which applications can act as this person. Only
+            # the user making the move can authorize their own account; workspace
+            # identities keep their binding, including when they are trashed.
+            subject_type = subject_type_registry.get_by_model(user)
+            values = {
+                **values,
+                "authorized_subject_type": subject_type.type,
+                "authorized_subject_id": user.id,
+            }
+
+        subject_id = values.get("authorized_subject_id")
+        subject_type_name = values.get("authorized_subject_type")
+        if subject_id is None and subject_type_name is None:
+            authorization_not_updated = not {
+                "authorized_subject_id",
+                "authorized_subject_type",
+            }.intersection(values)
+            has_existing_authorization = instance is not None and (
+                instance.authorized_subject_type and instance.authorized_subject_id
+            )
+            if has_existing_authorization and (
+                authorization_not_updated or instance.authorized_subject is None
+            ):
+                # An unavailable subject must not silently grant the editor's authority.
+                values.pop("authorized_subject_id", None)
+                values.pop("authorized_subject_type", None)
+                return super().prepare_values(
+                    values, user, application=application, instance=instance
+                )
+            subject_type = subject_type_registry.get_by_model(user)
+            values["authorized_subject_type"] = subject_type.type
+            values["authorized_subject_id"] = user.id
+        elif subject_id is None or subject_type_name is None:
+            raise serializers.ValidationError(
+                "authorized_subject_id and authorized_subject_type must be provided together."
+            )
+        else:
+            subject_type = subject_type_registry.get(subject_type_name)
+            subject = subject_type_registry.get_subject(subject_type_name, subject_id)
+            if subject_id != user.id and not is_identity(subject):
+                raise serializers.ValidationError(
+                    {
+                        "authorized_subject_id": (
+                            "Only the current user can authorize this integration."
+                        )
+                    }
+                )
+            workspace = application.workspace
+            if subject is None or not subject_type.is_in_workspace(subject, workspace):
+                raise serializers.ValidationError(
+                    {"authorized_subject_id": "The subject does not exist."}
+                )
+            is_current_binding = instance is not None and (
+                instance.authorized_subject_type,
+                instance.authorized_subject_id,
+            ) == (subject_type_name, subject_id)
+            if is_identity(subject) and not is_current_binding:
+                IdentityService().check_can_bind(user, workspace)
+
+        return super().prepare_values(
+            values, user, application=application, instance=instance
+        )
+
+    def export_serialized(
+        self,
+        instance: LocalBaserowIntegration,
+        import_export_config: Optional[ImportExportConfig] = None,
         files_zip=None,
         storage=None,
         cache=None,
     ):
-        """
-        Replace the authorized user property with it's username. Better when loading the
-        data later.
-        """
+        """Preserve canonical authorization only in same-workspace publications."""
 
-        if prop_name == "authorized_user":
-            if integration.authorized_user:
-                return integration.authorized_user.username
-            return None
+        if import_export_config and import_export_config.is_publishing:
+            subject = instance.authorized_subject_including_trash
+            if is_identity(subject) and subject.profile.trashed:
+                raise IntegrationImproperlyConfigured(
+                    "The authorized subject is trashed."
+                )
 
-        return super().serialize_property(
-            integration, prop_name, files_zip=files_zip, storage=storage, cache=cache
+        serialized = super().export_serialized(
+            instance,
+            import_export_config=import_export_config,
+            files_zip=files_zip,
+            storage=storage,
+            cache=cache,
         )
+        if import_export_config and import_export_config.is_publishing:
+            serialized["authorized_subject_type"] = instance.authorized_subject_type
+            serialized["authorized_subject_id"] = instance.authorized_subject_id
+        return serialized
 
     def after_import(
         self, user: AbstractUser, instance: LocalBaserowIntegration
@@ -79,11 +213,57 @@ class LocalBaserowIntegrationType(IntegrationType):
         specific post-import logic.
         """
 
-        # The authorized_user is a sensitive field that is excluded from the
-        # the exported workspace. Since this value is needed for the integration
-        # to work, it is manually set here using the current user.
-        instance.authorized_user = user
-        instance.save()
+        if (
+            instance.application.workspace_id is None
+            and instance.authorized_subject_type
+            and instance.authorized_subject_id
+        ):
+            return
+
+        # Imports from another workspace are always reauthorized to the importer.
+        instance.authorized_subject_type = subject_type_registry.get_by_model(user).type
+        instance.authorized_subject_id = user.id
+        instance.save(
+            update_fields=[
+                "authorized_subject_type",
+                "authorized_subject_id",
+            ]
+        )
+
+    @staticmethod
+    def _copy_loses_identity(
+        workspace: Optional[Workspace],
+        serialized_values: Dict[str, Any],
+        import_export_config: Optional[ImportExportConfig],
+    ) -> bool:
+        """
+        Says whether a copy may not keep the identity its original acts as. A
+        duplicate or a restored snapshot is a new binding, so it keeps the identity
+        only when the person who makes it may bind identities.
+
+        :param workspace: The workspace of the copy, or None for a snapshot or a
+            published application, which keep their subject.
+        :param serialized_values: The exported integration.
+        :param import_export_config: How the integration is imported.
+        :return: Whether the copy must be authorized as someone else.
+        """
+
+        subject_type = serialized_values.get("authorized_subject_type")
+        subject_id = serialized_values.get("authorized_subject_id")
+        if (
+            workspace is None
+            or import_export_config is None
+            or not import_export_config.is_duplicate
+            or not subject_type
+            or not subject_id
+        ):
+            return False
+        subject = subject_type_registry.get_subject(
+            subject_type, subject_id, include_trash=True
+        )
+        return is_identity(subject) and not IdentityService().can_copy_binding(
+            workspace, import_export_config
+        )
 
     def import_serialized(
         self,
@@ -93,44 +273,60 @@ class LocalBaserowIntegrationType(IntegrationType):
         files_zip=None,
         storage=None,
         cache=None,
+        import_export_config: Optional[ImportExportConfig] = None,
     ) -> LocalBaserowIntegration:
         """
-        Imports a serialized integration. Handles the user part with a cache for
-        better performances.
+        Import a serialized integration, accepting legacy user authorization.
+
+        Workspace exports made before typed subjects stored the user email in
+        ``authorized_user``. Resolve it to the matching workspace user and convert
+        it to the canonical subject pair before importing.
         """
 
         if cache is None:
             cache = {}
 
-        if "workspace_users" not in cache:
-            # In order to prevent a lot of lookup queries in the through table, we want
-            # to fetch all the users and add it to a temporary in memory cache
-            # containing a mapping of user per email
-            cache["workspace_users"] = {
-                user.username: user
-                for user in User.objects.filter(
-                    workspaceuser__workspace_id=id_mapping["import_workspace_id"]
-                )
-            }
-
-        username = serialized_values.pop("authorized_user", None)
-
-        if username:
-            serialized_values["authorized_user"] = cache["workspace_users"].get(
-                username, None
+        serialized_values = serialized_values.copy()
+        if serialized_values.get("authorized_subject_type") == "core.Agent":
+            raise IntegrationImproperlyConfigured(
+                "Legacy agent authorization is unsupported. Reauthorize the integration "
+                "before exporting it."
             )
+        username = serialized_values.pop("authorized_user", None)
+        if username:
+            if "local_baserow_workspace_users" not in cache:
+                cache["local_baserow_workspace_users"] = {
+                    user.username: user
+                    for user in User.objects.filter(
+                        workspaceuser__workspace_id=id_mapping["import_workspace_id"]
+                    )
+                }
+            legacy_authorized_user = cache["local_baserow_workspace_users"].get(
+                username
+            )
+            if legacy_authorized_user:
+                serialized_values["authorized_subject_type"] = "auth.User"
+                serialized_values["authorized_subject_id"] = legacy_authorized_user.id
 
-        return super().import_serialized(
+        if self._copy_loses_identity(
+            application.workspace, serialized_values, import_export_config
+        ):
+            person = import_export_config.copied_by or import_export_config.restored_by
+            serialized_values["authorized_subject_type"] = (
+                subject_type_registry.get_by_model(person).type if person else None
+            )
+            serialized_values["authorized_subject_id"] = person.id if person else None
+
+        integration = super().import_serialized(
             application,
             serialized_values,
             id_mapping,
+            import_export_config=import_export_config,
             files_zip=files_zip,
             storage=storage,
             cache=cache,
         )
-
-    def enhance_queryset(self, queryset):
-        return queryset.select_related("authorized_user")
+        return integration
 
     def get_context_data(self, instance: LocalBaserowIntegration) -> Optional[Dict]:
         try:
@@ -148,42 +344,65 @@ class LocalBaserowIntegrationType(IntegrationType):
         return {"databases": databases}
 
     @staticmethod
-    def get_local_baserow_databases(integration: LocalBaserowIntegration) -> List:
+    def get_local_baserow_databases(
+        integration: LocalBaserowIntegration,
+    ) -> List[Database]:
         """
-        This method returns the databases that the user has access to in a query
-        efficient way while also checking for permissions. It will do so by fetching
-        all the tables at ones, and then group them by database.
+        The databases the integration's authorized subject has access to.
 
-        A side effect of this solution is that databases without tables don't show up
-        in this list.
+        :param integration: The Local Baserow integration.
+        :return: The databases with their tables and views, see
+            `get_local_baserow_databases_for`.
         """
 
         if not integration.application.workspace_id:
             return []
 
-        user = integration.specific.authorized_user
-        workspace = integration.application.workspace
-
-        tables = TableHandler().list_workspace_tables(user, workspace)
-
-        views = ViewHandler().list_workspace_views(user, workspace, specific=False)
-
-        views = list(
-            views.only(
-                "id",
-                "name",
-                "table_id",
-                "order",
-                "content_type",
-            ),
+        return LocalBaserowIntegrationType.get_local_baserow_databases_for(
+            integration.specific.authorized_subject,
+            integration.application.workspace,
         )
 
+    @staticmethod
+    def get_local_baserow_databases_for(
+        subject: Optional[Subject], workspace: Workspace, with_views: bool = True
+    ) -> List[Database]:
+        """
+        This method returns the databases that the subject has access to in a query
+        efficient way while also checking for permissions. It will do so by fetching
+        all the tables at ones, and then group them by database.
+
+        A side effect of this solution is that databases without tables don't show up
+        in this list.
+
+        :param subject: The subject the tables and views are listed for.
+        :param workspace: The workspace the databases are in.
+        :param with_views: Whether the views are listed; a caller offering only
+            tables saves reading every view of the workspace.
+        :return: The databases, each with its `tables` and `views` set, the
+            latter empty without views.
+        """
+
+        tables = TableHandler().list_workspace_tables(subject, workspace)
+
         views_by_table = defaultdict(list)
-        [
-            views_by_table[view.table_id].append(view)
-            for view in views
-            if view.get_type().can_filter or view.get_type().can_sort
-        ]
+        if with_views:
+            views = (
+                ViewHandler()
+                .list_workspace_views(subject, workspace, specific=False)
+                .only(
+                    "id", "name", "table_id", "order", "content_type", "ownership_type"
+                )
+            )
+            for view in views:
+                # The integration is shared, so only views of an ownership type
+                # that integrations may use are offered.
+                if not view_ownership_type_registry.get(
+                    view.ownership_type
+                ).can_be_used_by_integrations:
+                    continue
+                if view.get_type().can_filter or view.get_type().can_sort:
+                    views_by_table[view.table_id].append(view)
 
         database_map = {}
         for table in tables:

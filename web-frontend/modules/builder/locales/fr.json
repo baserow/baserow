@@ -142,7 +142,8 @@
         "errorSchemaPropertyMissing": "Aucune propriété de schéma sélectionnée",
         "errorWorkflowActionInError": "Au moins une action est mal configurée",
         "errorCollectionFieldInError": "Au moins un champ est mal configuré",
-        "errorNavigateToPageMissing": "Propriété Naviguer vers manquante"
+        "errorNavigateToPageMissing": "Propriété Naviguer vers manquante",
+        "errorInvalidVisibilityCondition": "La condition de visibilité n'est pas valide"
     },
     "elementMenu": {
         "moveDown": "Descendre",
@@ -172,7 +173,8 @@
         "events": "Événements",
         "style": "Style",
         "eventsTabDeactivatedNoEvents": "Cet élément ne supporte aucun événement",
-        "eventsTabInError": "Une ou plusieurs actions sont mal configurées."
+        "eventsTabInError": "Une ou plusieurs actions sont mal configurées.",
+        "visibilityTabInError": "La condition de visibilité contient une formule non valide."
     },
     "emptySidePanelState": {
         "message": "Cliquez sur l'un des éléments pour obtenir plus de détails"
@@ -344,7 +346,9 @@
         "authorizedToastMessage": "Vous devez être authentifié·e pour accéder à cette page. Veuillez vous connecter pour continuer.",
         "previewSessionExpiredTitle": "Session d'aperçu expirée",
         "previewSessionExpiredDescription": "Fermez cet onglet et rouvrez l'aperçu depuis le générateur d'applications.",
-        "loginErrorToastTitle": "Échec de l'authentification"
+        "loginErrorToastTitle": "Échec de l'authentification",
+        "siteUpdatedToastTitle": "Site mis à jour",
+        "siteUpdatedToastMessage": "Ce site a été mis à jour pendant votre utilisation, la page a donc été rechargée. Veuillez réessayer."
     },
     "integrationSettings": {
         "title": "Intégrations",
@@ -444,7 +448,8 @@
         "orientationVertical": "Verticale",
         "buttonLoadMoreLabel": "Libellé « afficher plus »",
         "propertySelectorMissingArrays": "Aucun champ à valeurs multiples n'a été trouvé pour être utilisé comme données.",
-        "noName": "Aucun nom"
+        "noName": "Aucun nom",
+        "styleColumn": "Style"
     },
     "mainThemeConfigBlock": {
         "colorsLabel": "Couleurs",
@@ -491,7 +496,8 @@
     "currentRecordDataProviderType": {
         "index": "Index",
         "firstPartName": "Source de données : {name}",
-        "schemaProperty": "{prefixName} : {schemaProperty}"
+        "schemaProperty": "{prefixName} : {schemaProperty}",
+        "chipSourceName": "Enregistrement actuel"
     },
     "domainForm": {
         "notUniqueDomain": "Le domaine fourni est déjà utilisé",
@@ -537,7 +543,8 @@
         "borderColor": "Couleur de la bordure"
     },
     "subDomainForm": {
-        "domainNameLabel": "Nom de domaine"
+        "domainNameLabel": "Nom de domaine",
+        "noDotError": "Le sous-domaine ne peut pas contenir de point"
     },
     "workflowActionTypes": {
         "notificationLabel": "Afficher une notification",
@@ -564,10 +571,12 @@
     "eventTypes": {
         "clickLabel": "Au clic",
         "submitLabel": "Sur validation",
-        "afterLoginLabel": "Après la connexion"
+        "afterLoginLabel": "Après la connexion",
+        "changeLabel": "Lors du changement"
     },
     "getExpressionComponent": {
-        "errorTooltip": "Référence invalide"
+        "errorTooltip": "Référence invalide",
+        "remove": "Supprimer ces données"
     },
     "linkFieldForm": {
         "fieldLinkNamePlaceholder": "Saisir la valeur...",
@@ -682,7 +691,10 @@
         "heightPlaceholder": "Hauteur en pixels",
         "emptyValue": "Source vide...",
         "missingValue": "Source manquante...",
-        "editorPreviewPlaceholder": "Cette iframe n'est pas affichée dans l'éditeur.\nUtilisez l'aperçu pour vérifier son apparence dans votre application."
+        "editorPreviewPlaceholder": "Cette iframe n'est pas affichée dans l'éditeur.\nUtilisez l'aperçu pour vérifier son apparence dans votre application.",
+        "untrustedContent": "Le contenu intégré est bloqué. Utilisez Examiner et approuver dans l'en-tête de l'application ou les paramètres généraux pour l'examiner et l'activer.",
+        "editorEmbedHint": "Certains contenus intégrés ne s'affichent entièrement que dans l'aperçu.",
+        "editorEmbedHintPublished": "Certains contenus intégrés ne s'affichent entièrement que dans votre application publiée."
     },
     "linkNavigationSelection": {
         "paramPlaceholder": "Saisir une valeur...",
@@ -915,7 +927,9 @@
         "dropdown": "Liste déroulante",
         "radio": "Boutons radio",
         "multiple": "Autoriser plusieurs valeurs",
-        "checkbox": "Case à cocher"
+        "checkbox": "Case à cocher",
+        "extraSettings": "Paramètres supplémentaires",
+        "enableSearch": "Activer la recherche"
     },
     "choiceOptionSelector": {
         "label": "Options",
@@ -1279,5 +1293,29 @@
     },
     "lastViewedItemType": {
         "builderPage": "Page"
+    },
+    "previewSecurityNotice": {
+        "untrustedSummary": "Le code importé et le contenu intégré sont bloqués dans cet aperçu.",
+        "untrustedDetails": "Utilisez Examiner et approuver dans l'en-tête de l'application ou les paramètres généraux pour consulter le rapport d'importation et activer ce contenu.",
+        "summary": "JavaScript est restreint dans cet aperçu.",
+        "expand": "Afficher les détails",
+        "collapse": "Masquer les détails",
+        "details": "Cet aperçu partage son domaine avec l'éditeur Baserow. Le JavaScript personnalisé, le HTML de l'en-tête et les scripts des éléments HTML sont donc désactivés, et les contenus IFrame intégrés ne peuvent pas utiliser les cookies ni le stockage. Pour les voir fonctionner, publiez l'application et ouvrez sa version publiée. Une personne administratrice peut également attribuer un domaine dédié aux aperçus avec BASEROW_BUILDER_PREVIEW_URL, ou définir BASEROW_BUILDER_DANGEROUS_RELAX_PREVIEW_SECURITY sur true.",
+        "learnMore": "Lire la documentation"
+    },
+    "builderUntrustedContent": {
+        "warning": "Le code personnalisé et le contenu intégré sont bloqués. Consultez le rapport d'importation avant de faire confiance au contenu."
+    },
+    "dataSourceTestForm": {
+        "buttonLabelTest": "Tester la source de données",
+        "buttonLabelTestAgain": "Tester à nouveau la source de données",
+        "testDescription": "Testez cette source de données pour voir les données qu'elle renvoie. Ses champs pourront ensuite être utilisés dans vos éléments.",
+        "sampleDataModalTitle": "Données de {dataSourceName}",
+        "sampleDataModalSubTitle": "Données JSON",
+        "unexpectedError": "La source de données n'a pas pu être testée.",
+        "lastResponse": "Dernière réponse",
+        "succeeded": "Réussite",
+        "failed": "Échec",
+        "openInFull": "Ouvrir en entier"
     }
 }

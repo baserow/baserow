@@ -22,13 +22,5 @@ class AssistantChatMessagePredictionDoesNotExist(AssistantException):
     pass
 
 
-class AssistantMessageCancelled(AssistantException):
-    """Raised when a message generation is cancelled by the user."""
-
-    def __init__(self, message_id: str):
-        self.message_id = message_id
-
-    def __str__(self):
-        return (
-            f"Message generation for message ID {self.message_id} has been cancelled."
-        )
+class ServiceFilterGenerationFailed(AssistantException):
+    """Raised when the assistant could not produce valid filter changes."""

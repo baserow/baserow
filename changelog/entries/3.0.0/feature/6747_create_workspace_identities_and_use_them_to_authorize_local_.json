@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Create workspace identities and use them to authorize local Baserow integrations",
+    "issue_origin": "github",
+    "issue_number": 6747,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-01"
+}

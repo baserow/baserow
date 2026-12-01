@@ -1,40 +1,18 @@
 <template>
   <form @submit.prevent>
+    <div class="separator"></div>
     <FormSection
       :title="$t('groupedAggregateRowsDataSourceForm.data')"
       class="margin-bottom-2"
     >
-      <FormGroup
-        :label="$t('groupedAggregateRowsDataSourceForm.sourceFieldLabel')"
-        class="margin-bottom-2"
-        small-label
-        required
-        horizontal
-        horizontal-narrow
-      >
-        <Dropdown
-          v-model="computedTableId"
-          :show-search="true"
-          fixed-items
-          :error="fieldHasErrors('table_id')"
-        >
-          <DropdownSection
-            v-for="database in databases"
-            :key="database.id"
-            :title="`${database.name} (${database.id})`"
-          >
-            <DropdownItem
-              v-for="table in database.tables"
-              :key="table.id"
-              :name="table.name"
-              :value="table.id"
-              :indented="true"
-            >
-              {{ table.name }}
-            </DropdownItem>
-          </DropdownSection>
-        </Dropdown>
-      </FormGroup>
+      <DashboardTableSelector
+        v-model="computedTableId"
+        :databases="databases"
+        :data-source="{ ...dataSource, filters: values.filters }"
+        :store-prefix="storePrefix"
+        :error="fieldHasErrors('table_id')"
+      />
+
       <FormGroup
         v-if="values.table_id && !fieldHasErrors('table_id')"
         :label="$t('groupedAggregateRowsDataSourceForm.viewFieldLabel')"
@@ -103,22 +81,29 @@
       >
       </AggregationSeriesForm>
     </FormSection>
-    <ServiceRefinementForms
+    <DashboardServiceRefinementForms
       v-if="values.table_id && !fieldHasErrors('table_id')"
-      small
+      :small="small"
       :values="values"
       :table-fields="tableFields"
+      :widget="widget"
+      :dashboard="dashboard"
+      :store-prefix="storePrefix"
       :group-count-override="values.aggregation_group_bys.length"
+      :group-title-override="groupTitleOverride"
       :sort-count-override="values.aggregation_sorts.length"
-      show-filter
+      :show-filter="showOwnFilters"
       show-group
       show-sort
     >
       <template #group-form>
         <AggregationGroupByForm
           :aggregation-group-bys="values.aggregation_group_bys"
+          :bucket-limit="values.bucket_limit"
           :table-fields="tableFields"
           @value-changed="onGroupByUpdated($event)"
+          @mode-changed="onGroupByModeUpdated($event)"
+          @bucket-limit-changed="onBucketLimitUpdated($event)"
         >
         </AggregationGroupByForm>
       </template>
@@ -130,11 +115,12 @@
         >
         </AggregationSortByForm>
       </template>
-    </ServiceRefinementForms>
+    </DashboardServiceRefinementForms>
   </form>
 </template>
 
 <script>
+import DashboardTableSelector from '@baserow/modules/dashboard/components/data_source/DashboardTableSelector'
 import { useVuelidate } from '@vuelidate/core'
 import form from '@baserow/modules/core/mixins/form'
 import { required } from '@vuelidate/validators'
@@ -142,7 +128,9 @@ import AggregationSeriesForm from '@baserow_premium/integrations/localBaserow/co
 import AggregationGroupByForm from '@baserow_premium/integrations/localBaserow/components/services/AggregationGroupByForm'
 import AggregationSortByForm from '@baserow_premium/integrations/localBaserow/components/services/AggregationSortByForm'
 import tableFields from '@baserow/modules/database/mixins/tableFields'
-import ServiceRefinementForms from '@baserow/modules/integrations/localBaserow/components/services/ServiceRefinementForms'
+import DashboardServiceRefinementForms from '@baserow/modules/dashboard/components/data_source/DashboardServiceRefinementForms'
+import serviceFiltersSync from '@baserow/modules/integrations/localBaserow/mixins/serviceFiltersSync'
+import { computed } from 'vue'
 
 const includesIfSet = (array) => (value) => {
   if (value === null || value === undefined) {
@@ -155,13 +143,32 @@ export default {
   name: 'GroupedAggregateRowsDataSourceForm',
   emits: ['values-changed', 'widget-values-changed'],
   components: {
+    DashboardTableSelector,
     AggregationSeriesForm,
     AggregationGroupByForm,
     AggregationSortByForm,
-    ServiceRefinementForms,
+    DashboardServiceRefinementForms,
   },
-  mixins: [form, tableFields],
+  mixins: [form, tableFields, serviceFiltersSync],
+  provide() {
+    return {
+      // Identifies the data source to the filter form, e.g. for Kuma.
+      serviceFilterTarget: computed(() => ({
+        kind: 'dashboard_data_source',
+        id: this.dataSource.id,
+      })),
+    }
+  },
   props: {
+    /** Whether the widget's own filter conditions can be edited here. */
+    showOwnFilters: {
+      type: Boolean,
+      default: true,
+    },
+    small: {
+      type: Boolean,
+      default: true,
+    },
     dashboard: {
       type: Object,
       required: true,
@@ -194,25 +201,41 @@ export default {
         'table_id',
         'view_id',
         'filters',
+        'filter_groups',
         'filter_type',
         'aggregation_series',
         'aggregation_group_bys',
         'aggregation_sorts',
+        'bucket_limit',
       ],
       values: {
         table_id: null,
         view_id: null,
         filters: [],
+        filter_groups: [],
         filter_type: 'AND',
         aggregation_series: [],
         aggregation_group_bys: [],
         aggregation_sorts: [],
+        bucket_limit: null,
       },
       tableLoading: false,
       skipFirstValuesEmit: true,
     }
   },
   computed: {
+    groupTitleOverride() {
+      const groupBy = this.values.aggregation_group_bys[0]
+      if (!groupBy) return null
+      const field = this.tableFields.find(
+        (field) => field.id === groupBy.field_id
+      )
+      const name = field
+        ? field.name
+        : this.$t('aggregationGroupByForm.groupByRowId')
+      return this.$t('aggregationGroupByForm.groupedByField', { field: name })
+    },
+
     computedTableId: {
       get() {
         return this.v$.values.table_id.$model
@@ -227,6 +250,7 @@ export default {
           this.values.aggregation_group_bys = []
           this.values.aggregation_sorts = []
           this.values.filters = []
+          this.values.filter_groups = []
 
           // reset widget conf
           this.$emit('widget-values-changed', {
@@ -361,6 +385,13 @@ export default {
     }
   },
   methods: {
+    getServiceFiltersSource() {
+      return this.dataSource
+    },
+    onBucketLimitUpdated(bucketLimit) {
+      this.$emit('values-changed', { bucket_limit: bucketLimit })
+    },
+
     /* Overrides the method in the tableFields mixin */
     getTableId() {
       return this.values.table_id
@@ -437,6 +468,13 @@ export default {
       updatedAggregationSeries[index] = aggregationSeriesValues
       this.$emit('values-changed', {
         aggregation_series: updatedAggregationSeries,
+      })
+    },
+    onGroupByModeUpdated(mode) {
+      this.$emit('values-changed', {
+        aggregation_group_bys: this.values.aggregation_group_bys.map(
+          (groupBy) => ({ ...groupBy, mode })
+        ),
       })
     },
     onGroupByUpdated(groupBy) {

@@ -4,6 +4,7 @@ import time
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
 from loguru import logger
 
@@ -81,11 +82,16 @@ class Command(BaseCommand):
         tick = time.time()
         if concurrency == 1:
             for i in range(0, limit):
-                workspace = Workspace.objects.create(name=f"Auto generated {i}")
+                # Every workspace has a shared application, created in the same
+                # transaction like in `CoreHandler.create_workspace`.
+                with transaction.atomic():
+                    workspace = Workspace.objects.create(name=f"Auto generated {i}")
+                    CoreHandler().create_shared_application(workspace)
 
                 email = random_email()
-                user = User(first_name=random_name(), email=email, username=email)
-                user.save()
+                user = User.objects.create_user(
+                    username=email, email=email, first_name=random_name()
+                )
 
                 WorkspaceUser.objects.create(
                     workspace=workspace,
@@ -94,7 +100,7 @@ class Command(BaseCommand):
                     permissions=WORKSPACE_USER_PERMISSION_ADMIN,
                 )
 
-                for template in Template.objects.all():
+                for template in Template.objects.official():
                     CoreHandler().install_template(
                         user=user, workspace=workspace, template=template
                     )

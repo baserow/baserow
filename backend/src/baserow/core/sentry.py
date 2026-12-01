@@ -1,5 +1,7 @@
 import logging
-from typing import Any
+import re
+from contextlib import contextmanager
+from typing import Any, Callable, Iterator
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -86,6 +88,47 @@ def drop_expected_asyncio_disconnect_events(
     return event
 
 
+_TOKEN_IN_URL_RE = re.compile(
+    r"(private-link(?:/|%(?:25)*2F))(?:[0-9a-f]|%(?:25)*[0-9a-f]{2}){64}",
+    re.IGNORECASE | re.ASCII,
+)
+
+
+def _redact_private_link_tokens(value: Any) -> Any:
+    if isinstance(value, str):
+        return _TOKEN_IN_URL_RE.sub(r"\1[Filtered]", value)
+    if isinstance(value, dict):
+        return {key: _redact_private_link_tokens(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_redact_private_link_tokens(item) for item in value]
+    return value
+
+
+def redact_private_link_tokens(
+    event: dict[str, Any], hint: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    Sentry hook that replaces the token of every private link URL in the event or
+    transaction, like in the Referer header, the request URL or a breadcrumb, with
+    `[Filtered]`.
+    """
+
+    return _redact_private_link_tokens(event)
+
+
+def before_send(event: dict[str, Any], hint: dict[str, Any]) -> dict[str, Any] | None:
+    """
+    Sentry before_send hook: drops the expected client-disconnect noise, see
+    `drop_expected_asyncio_disconnect_events`, and redacts the private link tokens
+    of the other events, see `redact_private_link_tokens`.
+    """
+
+    event = drop_expected_asyncio_disconnect_events(event, hint)
+    if event is None:
+        return None
+    return redact_private_link_tokens(event, hint)
+
+
 def setup_user_in_sentry(user):
     """
     This function sets the user in the Sentry context. This is useful for debugging
@@ -110,3 +153,101 @@ def patch_user_model_str():
 
     User = get_user_model()
     User.__str__ = lambda self: str(self.id)
+
+
+@contextmanager
+def ignore_sentry_exceptions(
+    exception_types: tuple[type[BaseException], ...]
+    | Callable[[], tuple[type[BaseException], ...]],
+) -> Iterator[None]:
+    """
+    Drops the Sentry events of the given exception types that are captured inside
+    the block. Other exceptions, messages and transactions are still sent. Use it
+    around code that reports these errors back to the user, like a connection test
+    of an AI provider, because the AI client integrations of Sentry capture every
+    client error before the calling code can handle it.
+
+    :param exception_types: The exceptions, including their subclasses, to drop.
+        Can be a function returning them, which is only called when Sentry is
+        enabled, so the modules they come from aren't imported otherwise.
+    """
+
+    if not settings.SENTRY_DSN:
+        yield
+        return
+
+    if callable(exception_types):
+        exception_types = exception_types()
+
+    with _drop_sentry_exceptions(lambda exc: isinstance(exc, exception_types)):
+        yield
+
+
+@contextmanager
+def ignore_sentry_exceptions_if(
+    should_ignore: Callable[[BaseException], bool],
+) -> Iterator[None]:
+    """
+    Like `ignore_sentry_exceptions`, but drops the Sentry events of the exceptions
+    for which `should_ignore` returns True.
+
+    :param should_ignore: Called with each captured exception, only when Sentry is
+        enabled.
+    """
+
+    if not settings.SENTRY_DSN:
+        yield
+        return
+
+    with _drop_sentry_exceptions(should_ignore):
+        yield
+
+
+@contextmanager
+def _drop_sentry_exceptions(
+    should_drop: Callable[[BaseException], bool],
+) -> Iterator[None]:
+    import sentry_sdk
+
+    def drop_ignored_exceptions(
+        event: dict[str, Any], hint: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        exc_info = hint.get("exc_info")
+        if exc_info and should_drop(exc_info[1]):
+            return None
+        if exc_info:
+            _mark_sent_to_sentry(exc_info[1])
+        return event
+
+    with sentry_sdk.new_scope() as scope:
+        scope.add_event_processor(drop_ignored_exceptions)
+        yield
+
+
+_SENT_TO_SENTRY_ATTRIBUTE = "_baserow_sent_to_sentry"
+
+
+def _mark_sent_to_sentry(exc: BaseException) -> None:
+    try:
+        setattr(exc, _SENT_TO_SENTRY_ATTRIBUTE, True)
+    except AttributeError:
+        pass
+
+
+def was_sent_to_sentry(exc: BaseException) -> bool:
+    """
+    Whether the exception, or one of its causes, was captured inside an
+    `ignore_sentry_exceptions` or `ignore_sentry_exceptions_if` block and kept, like
+    a provider error the AI client integrations of Sentry captured. Use it to avoid
+    sending the same error again.
+
+    :param exc: The exception to check.
+    """
+
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        if getattr(exc, _SENT_TO_SENTRY_ATTRIBUTE, False):
+            return True
+        seen.add(id(exc))
+        exc = exc.__cause__
+    return False

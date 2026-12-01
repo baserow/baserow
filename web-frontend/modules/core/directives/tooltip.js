@@ -19,6 +19,7 @@ const getOptions = (el, binding) => {
     contentIsHtml: false,
     value: null,
     contentClasses: '',
+    showOnFocus: false,
   }
 
   if (binding.arg && _.isObject(binding.arg)) {
@@ -49,7 +50,10 @@ const switchToTooltip = (el) => {
  *    // contentIsHtml informs the value is html and should not be escaped (sets .innerHtml directly)
  *  contentIsHtml: Bool,
  *    // contentClasses is a string with additional css classes for tooltip content container
- *  contentClasses: String
+ *  contentClasses: String,
+ *    // showOnFocus also shows the tooltip while the element has the keyboard focus,
+ *    // for content that must be reachable without a pointer
+ *  showOnFocus: Bool
  *  }
  *
  * <i v-tooltip:[configObject]="someValue"/>
@@ -128,6 +132,25 @@ export default {
         default:
           el.tooltipElement.style.top = rect.bottom + gap + 'px'
           el.tooltipElement.style.left = rect.left + rect.width / 2 + 'px'
+      }
+
+      if (position === 'top' || position === 'bottom') {
+        const anchor = rect.left + rect.width / 2
+        const width = rectTooltip.width
+        const left = Math.max(
+          8,
+          Math.min(
+            anchor - width / 2,
+            document.documentElement.clientWidth - width - 8
+          )
+        )
+        // These placements use translateX(-50%). Shift the box at viewport edges
+        // while keeping the arrow on the target rather than the box's center.
+        el.tooltipElement.style.left = left + width / 2 + 'px'
+        el.tooltipElement.style.setProperty(
+          '--tooltip-cursor-position-left',
+          Math.max(6, Math.min(width - 6, anchor - left)) + 'px'
+        )
       }
     }
     el.removeTimeout = () => {
@@ -298,6 +321,10 @@ export default {
 
     el.addEventListener('mouseenter', el.tooltipMouseEnterEvent)
     el.addEventListener('mouseleave', el.tooltipMoveLeaveEvent)
+    if (el.tooltipOptions.showOnFocus) {
+      el.addEventListener('focus', el.tooltipMouseEnterEvent)
+      el.addEventListener('blur', el.tooltipMoveLeaveEvent)
+    }
   },
 
   /**
@@ -316,6 +343,8 @@ export default {
     if (el._tooltipEventsAdded) {
       el.removeEventListener('mouseenter', el.tooltipMouseEnterEvent)
       el.removeEventListener('mouseleave', el.tooltipMoveLeaveEvent)
+      el.removeEventListener('focus', el.tooltipMouseEnterEvent)
+      el.removeEventListener('blur', el.tooltipMoveLeaveEvent)
       el._tooltipEventsAdded = false
     }
 

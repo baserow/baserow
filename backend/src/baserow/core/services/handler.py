@@ -1,4 +1,4 @@
-from typing import Any, Callable, Dict, Iterable, Optional, Tuple, Union, cast
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union, cast
 from zipfile import ZipFile
 
 from django.core.files.storage import Storage
@@ -6,7 +6,11 @@ from django.db.models import QuerySet
 
 from baserow.contrib.builder.pages.models import Page
 from baserow.core.db import specific_iterator
-from baserow.core.integrations.exceptions import IntegrationDoesNotExist
+from baserow.core.integrations.exceptions import (
+    IntegrationDoesNotExist,
+    IntegrationNotInApplication,
+    IntegrationTypeNotAllowed,
+)
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.models import Integration
 from baserow.core.registries import ImportExportConfig
@@ -208,6 +212,12 @@ class ServiceHandler:
                 service_changes[key] = (prev_value, new_value)
             setattr(service, key, new_value)
 
+        if service.sample_data is not None and service_type.outdates_sample_data(
+            service_changes
+        ):
+            service.sample_data = None
+            service.sample_data_table_ids = None
+
         service.save()
         service_type.after_update(service, kwargs, service_changes)
         new_service_values = service_type.export_prepared_values(service)
@@ -225,54 +235,149 @@ class ServiceHandler:
         service_type.before_delete(service)
         service.delete()
 
+    def _check_service_integration(
+        self,
+        service: Service,
+        application_id: Optional[int] = None,
+        integration: Optional[Integration] = None,
+    ):
+        """
+        Checks that the service can read through its integration before it's used.
+
+        :param service: The service about to be used.
+        :param application_id: When given, the service's integration must be
+            usable from this application, see
+            `IntegrationHandler.check_integration_usable`.
+        :param integration: The service's integration, when the caller already
+            loaded it. It's fetched otherwise, so that a dispatch never trusts a
+            stale one.
+        :raises ServiceImproperlyConfiguredDispatchException: When the integration
+            is trashed, can't be used from the application, or is required but
+            missing.
+        """
+
+        if service.integration_id is not None:
+            if integration is None:
+                try:
+                    integration = IntegrationHandler().get_integration(
+                        service.integration_id, specific=False
+                    )
+                except IntegrationDoesNotExist:
+                    integration = None
+            # The referenced integration has been trashed (soft-deleted). A
+            # trashed integration must never be dispatched - e.g. a deleted SMTP
+            # integration would otherwise still send emails - so treat the
+            # service as misconfigured.
+            if integration is None or integration.trashed:
+                raise ServiceImproperlyConfiguredDispatchException(
+                    "The integration used by this service has been trashed."
+                )
+            try:
+                IntegrationHandler().check_integration_usable(
+                    integration,
+                    application_id=application_id,
+                    integration_types=(
+                        [service.get_type().integration_type]
+                        if service.get_type().integration_type
+                        else None
+                    ),
+                )
+            except IntegrationNotInApplication as exc:
+                raise ServiceImproperlyConfiguredDispatchException(
+                    "The integration used by this service belongs to another "
+                    "application."
+                ) from exc
+            except IntegrationTypeNotAllowed as exc:
+                raise ServiceImproperlyConfiguredDispatchException(
+                    "The integration has the wrong type for this service."
+                ) from exc
+        elif service.get_type().requires_integration(service):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "No integration selected"
+            )
+
+    def get_configuration_errors(
+        self, service: Service, application_id: Optional[int] = None
+    ) -> dict[str, str]:
+        """Check saved configuration without network calls or formula evaluation."""
+
+        errors = service.get_type().get_configuration_errors(service)
+        try:
+            self._check_service_integration(
+                service,
+                application_id,
+                integration=service.integration if service.integration_id else None,
+            )
+        except ServiceImproperlyConfiguredDispatchException:
+            errors["integration_id"] = (
+                "unavailable" if service.integration_id else "required"
+            )
+        return errors
+
     def dispatch_service(
         self,
         service: Service,
         dispatch_context: DispatchContext,
+        application_id: Optional[int] = None,
     ) -> DispatchResult:
         """
         Dispatch the given service.
 
         :param service: The service to be dispatched.
         :param dispatch_context: The context used for the dispatch.
+        :param application_id: When given, the service's integration must be
+            usable from this application, see
+            `IntegrationHandler.check_integration_usable`.
         :return: The result of dispatching the service.
         """
 
-        service_type = service.get_type()
+        self._check_service_integration(service, application_id)
+        return service.get_type().dispatch(service, dispatch_context)
 
-        if service.integration_id is not None:
-            try:
-                IntegrationHandler().get_integration(
-                    service.integration_id, specific=False
-                )
-            except IntegrationDoesNotExist:
-                # The referenced integration has been trashed (soft-deleted). A
-                # trashed integration must never be dispatched - e.g. a deleted SMTP
-                # integration would otherwise still send emails - so treat the
-                # service as misconfigured.
-                raise ServiceImproperlyConfiguredDispatchException(
-                    "The integration used by this service has been trashed."
-                )
-        elif service_type.requires_integration(service):
-            raise ServiceImproperlyConfiguredDispatchException(
-                "No integration selected"
-            )
+    def get_record_names(
+        self,
+        service: Service,
+        record_ids: List[int],
+        dispatch_context: DispatchContext,
+        application_id: Optional[int] = None,
+    ) -> Dict[int, str]:
+        """
+        Returns the name of each of the given records of the service.
 
-        return service_type.dispatch(service, dispatch_context)
+        :param service: The service the records are read through.
+        :param record_ids: The record identifiers.
+        :param dispatch_context: The context used for the dispatch.
+        :param application_id: When given, the service's integration must be
+            usable from this application, see
+            `IntegrationHandler.check_integration_usable`.
+        :return: A dictionary mapping each record id to its name.
+        """
+
+        self._check_service_integration(service, application_id)
+        return service.get_type().get_record_names(
+            service, record_ids, dispatch_context
+        )
 
     def export_service(
         self,
         service,
+        import_export_config: Optional[ImportExportConfig] = None,
         files_zip: Optional[ExportZipFile] = None,
         storage: Optional[Storage] = None,
         cache: Optional[Dict] = None,
     ):
-        return service.get_type().export_serialized(
+        """Serialize the service and register its exported integration reference."""
+        serialized = service.get_type().export_serialized(
             service,
+            import_export_config=import_export_config,
             files_zip=files_zip,
             storage=storage,
             cache=cache,
         )
+        IntegrationHandler.register_exported_integration(
+            serialized.get("integration_id")
+        )
+        return serialized
 
     def import_service(
         self,

@@ -8,11 +8,13 @@ const commonAdvancedFeatures = [
   EnterpriseFeaturesObject.RBAC,
   EnterpriseFeaturesObject.TEAMS,
   EnterpriseFeaturesObject.AUDIT_LOG,
+  EnterpriseFeaturesObject.AUTOMATIC_SNAPSHOTS,
   // database
   EnterpriseFeaturesObject.DATA_SYNC,
   EnterpriseFeaturesObject.ADVANCED_WEBHOOKS,
   EnterpriseFeaturesObject.FIELD_LEVEL_PERMISSIONS,
   EnterpriseFeaturesObject.DATE_DEPENDENCY,
+  EnterpriseFeaturesObject.SEMANTIC_SEARCH,
   // WAB
   EnterpriseFeaturesObject.BUILDER_SSO,
   EnterpriseFeaturesObject.BUILDER_NO_BRANDING,
@@ -114,6 +116,7 @@ export class EnterpriseWithoutSupportLicenseType extends AdvancedLicenseType {
   getFeatures() {
     return [
       ...commonAdvancedFeatures,
+      EnterpriseFeaturesObject.BUILDER_HTML_ELEMENT,
       EnterpriseFeaturesObject.ENTERPRISE_SETTINGS,
       EnterpriseFeaturesObject.DATA_SCANNER,
     ]

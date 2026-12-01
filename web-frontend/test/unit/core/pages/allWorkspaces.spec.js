@@ -1,5 +1,7 @@
+import flushPromises from 'flush-promises'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import AllWorkspaces from '@baserow/modules/core/pages/allWorkspaces'
+import AllWorkspacesHeader from '@baserow/modules/core/components/allWorkspaces/AllWorkspacesHeader'
 import { CORE_ACTION_SCOPES } from '@baserow/modules/core/utils/undoRedoConstants'
 
 describe('All workspaces page', () => {
@@ -33,4 +35,60 @@ describe('All workspaces page', () => {
       testApp.store.getters['undoRedo/getCurrentScope'].all_workspaces
     ).toBe(false)
   })
+
+  test('offers only the application types that can be created', async () => {
+    vi.spyOn(
+      testApp.getRegistry().get('application', 'agent'),
+      'canBeCreated'
+    ).mockReturnValue(false)
+
+    const wrapper = await testApp.mount(AllWorkspaces)
+    const offered = wrapper
+      .findComponent(AllWorkspacesHeader)
+      .props('applicationTypes')
+      .map((applicationType) => applicationType.getType())
+
+    expect(offered).toContain('database')
+    expect(offered).not.toContain('agent')
+  })
+
+  const mountLinked = async (route) => {
+    testApp.authenticate({ id: 1, preferences: {}, completed_onboarding: true })
+    testApp.mock.onGet('/settings/').reply(200, {})
+    testApp.mock.onGet('/workspaces/').reply(200, [])
+    testApp.mock.onGet('/applications/').reply(200, [])
+    testApp.mock.onGet(/\/jobs\//).reply(200, { jobs: [] })
+    const methods = { show: vi.fn(), showOwn: vi.fn() }
+    const wrapper = await testApp.mount(AllWorkspaces, {
+      route,
+      global: {
+        stubs: {
+          TemplateModal: { template: '<div class="modal" />', methods },
+        },
+      },
+    })
+    await flushPromises()
+    return { wrapper, methods }
+  }
+
+  test.each([
+    [
+      'the linked template',
+      '?template=sprint-tracker',
+      [['sprint-tracker']],
+      [],
+    ],
+    ['your templates', '?templates=own', [], [[]]],
+  ])(
+    'opens %s in the Templates modal',
+    async (_name, query, showCalls, showOwnCalls) => {
+      const { methods } = await mountLinked(`/all-workspaces${query}`)
+
+      expect(methods.show.mock.calls).toStrictEqual(showCalls)
+      expect(methods.showOwn.mock.calls).toStrictEqual(showOwnCalls)
+      await vi.waitFor(() =>
+        expect(useRouter().currentRoute.value.query).toStrictEqual({})
+      )
+    }
+  )
 })

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import os
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Callable
+from copy import deepcopy
+from dataclasses import dataclass, field
 from functools import cached_property
 from inspect import Parameter, signature
 from typing import TYPE_CHECKING, Any, Literal, Optional, get_args, get_origin
@@ -23,14 +25,40 @@ from baserow.core.ai_provider.resolution import (
 from baserow.core.models import Workspace
 from baserow.core.registry import Instance, Registry
 
-from .exceptions import GenerativeAITypeDoesNotExist, get_user_friendly_error_message
+from .constants import REASONING_EFFORTS, ProviderFailure, ReasoningEffort
+from .exceptions import (
+    GenerativeAITypeDoesNotExist,
+    find_provider_error,
+    get_provider_status_code,
+    get_user_friendly_error_message,
+    is_out_of_credits,
+    is_transport_failure,
+)
 from .lifecycle import run_agent_sync_with_model
+from .usage import AIUsageScope, UsageReportingModel
 
 if TYPE_CHECKING:
-    from pydantic_ai import Agent
+    from pydantic_ai import Agent, WebSearchTool
     from pydantic_ai.messages import UserContent
+    from pydantic_ai.models import Model
+    from pydantic_ai.settings import ModelSettings, ThinkingLevel
 
     from baserow_premium.fields.ai_file import AIFile
+
+    from .output_validation import ModelOutputValidator
+
+
+@dataclass(frozen=True)
+class GenerativeAIModelConfiguration:
+    """Provider-owned request behavior for one model, without credentials."""
+
+    model_class: type[Model] | None = None
+    settings_overrides: dict[str, ModelSettings] = field(default_factory=dict)
+    output_validator: ModelOutputValidator | None = None
+    settings_sanitizer: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+
+
+_DEFAULT_MODEL_CONFIGURATION = GenerativeAIModelConfiguration()
 
 
 def call_with_supported_kwargs(method: Any, **kwargs) -> Any:
@@ -348,6 +376,16 @@ class FileHandler:
                 )
 
 
+@dataclass(frozen=True)
+class ResolvedModelSettings:
+    """The connection settings of a model, and whose credentials they are."""
+
+    settings: Optional[dict[str, Any]]
+    # Whether the credentials aren't owned by the workspace, but shared by the
+    # instance: configured by an instance admin or with environment variables.
+    uses_shared_key: bool
+
+
 class GenerativeAIModelType(Instance):
     # Default to the legacy contract so out-of-tree providers remain compatible.
     supports_legacy_workspace_settings = True
@@ -367,6 +405,20 @@ class GenerativeAIModelType(Instance):
         """Return True if this provider supports file attachments."""
 
         return self.file_handler is not None
+
+    def get_web_search_tool(
+        self, model_name: str, with_function_tools: bool
+    ) -> WebSearchTool | None:
+        """
+        Return the provider's own web search for a model, when it offers one.
+
+        :param model_name: The model identifier.
+        :param with_function_tools: Whether the model also gets function tools, which
+            some models can't combine with web search.
+        :return: The tool to give the model, or None when it can't search the web.
+        """
+
+        return None
 
     def get_known_models(self) -> list[str] | None:
         """
@@ -497,7 +549,7 @@ class GenerativeAIModelType(Instance):
             state = get_ai_provider_state(workspace)
         workspace_providers = state.owned_providers
         instance_providers = state.instance_providers
-        disabled_provider_ids = state.disabled_instance_provider_ids
+        unavailable_provider_ids = state.unavailable_instance_provider_ids
 
         workspace_provider = workspace_providers.get(self.type)
         if workspace_provider is None and model_settings_override is None:
@@ -531,7 +583,7 @@ class GenerativeAIModelType(Instance):
             if (
                 instance_provider is not None
                 and instance_provider.is_active
-                and instance_provider.id not in disabled_provider_ids
+                and instance_provider.id not in unavailable_provider_ids
             ):
                 instance_models = [
                     model.model_identifier
@@ -556,7 +608,7 @@ class GenerativeAIModelType(Instance):
         elif (
             instance_provider is not None
             and instance_provider.is_active
-            and instance_provider.id not in disabled_provider_ids
+            and instance_provider.id not in unavailable_provider_ids
         ):
             provider = instance_provider
         if provider is None:
@@ -675,16 +727,39 @@ class GenerativeAIModelType(Instance):
             or None when provider getters should resolve their own settings.
         """
 
+        return self.resolve_model_settings(
+            model_name, workspace, settings_override, state
+        ).settings
+
+    def resolve_model_settings(
+        self,
+        model_name: str,
+        workspace: Optional[Workspace] = None,
+        settings_override: Optional[dict[str, Any]] = None,
+        state: Optional[ScopedAIProviderState] = None,
+    ) -> ResolvedModelSettings:
+        """Like `get_model_settings_override`, but also tells whether the
+        credentials are shared by the instance or owned by the workspace.
+
+        :param model_name: The model whose connection settings are requested.
+        :param workspace: The owning workspace, or None for instance resolution.
+        :param settings_override: An explicit connection override, if supplied.
+        :param state: Pre-loaded provider state for this scope, if available.
+        :returns: The settings and whose credentials they are.
+        """
+
         if settings_override is not None:
-            return settings_override
+            # Passed in explicitly, so taken as owned by the workspace.
+            return ResolvedModelSettings(settings_override, False)
 
         if not isinstance(workspace, Workspace):
-            return None
+            # The provider getters fall back to the instance or environment.
+            return ResolvedModelSettings(None, True)
 
         if state is None:
             state = get_ai_provider_state(workspace)
         instance_providers = state.instance_providers
-        disabled_provider_ids = state.disabled_instance_provider_ids
+        unavailable_provider_ids = state.unavailable_instance_provider_ids
 
         workspace_provider = state.owned_providers.get(self.type)
         if workspace_provider is not None and workspace_provider.is_active:
@@ -692,26 +767,35 @@ class GenerativeAIModelType(Instance):
                 model.model_identifier == model_name
                 for model in workspace_provider.models.all()
             ):
-                return self._get_provider_settings(workspace_provider)
+                return ResolvedModelSettings(
+                    self._get_provider_settings(workspace_provider),
+                    False,
+                )
 
         if workspace_provider is None:
             legacy_settings = self._get_complete_legacy_workspace_settings(workspace)
             if legacy_settings is not None:
-                return (
-                    legacy_settings if model_name in legacy_settings["models"] else None
+                return ResolvedModelSettings(
+                    legacy_settings
+                    if model_name in legacy_settings["models"]
+                    else None,
+                    False,
                 )
 
         instance_provider = instance_providers.get(self.type)
         if (
             instance_provider is not None
             and instance_provider.is_active
-            and instance_provider.id not in disabled_provider_ids
+            and instance_provider.id not in unavailable_provider_ids
             and any(
                 model.model_identifier == model_name and model.is_enabled
                 for model in instance_provider.models.all()
             )
         ):
-            return self._get_provider_settings(instance_provider)
+            return ResolvedModelSettings(
+                self._get_provider_settings(instance_provider),
+                True,
+            )
 
         if workspace_provider is None and instance_provider is None:
             environment_settings = PROVIDER_ENVIRONMENT_SETTINGS.get(self.type)
@@ -721,19 +805,28 @@ class GenerativeAIModelType(Instance):
                 # Preserve raw values and absent optional settings just as the
                 # provider getters do; import validation must not alter them here.
                 api_key_setting = environment_settings["api_key"]
-                return {
-                    "api_key": getattr(settings, api_key_setting)
-                    if api_key_setting
-                    else None,
-                    "models": getattr(settings, environment_settings["models"]),
-                    **{
-                        name: getattr(settings, setting_name)
-                        for name, setting_name in environment_settings[
-                            "extra_settings"
-                        ].items()
+                return ResolvedModelSettings(
+                    {
+                        "api_key": getattr(settings, api_key_setting)
+                        if api_key_setting
+                        else None,
+                        "models": getattr(settings, environment_settings["models"]),
+                        **{
+                            name: getattr(settings, setting_name)
+                            for name, setting_name in environment_settings[
+                                "extra_settings"
+                            ].items()
+                        },
                     },
-                }
-        return None
+                    True,
+                )
+
+        # The provider getters resolve their own credentials. Like
+        # `get_configured_setting`, they only prefer an active workspace provider,
+        # an inactive one falls back to the instance provider.
+        return ResolvedModelSettings(
+            None, workspace_provider is None or not workspace_provider.is_active
+        )
 
     def get_api_key(
         self,
@@ -848,6 +941,76 @@ class GenerativeAIModelType(Instance):
 
         raise NotImplementedError("The get_ai_model function must be implemented.")
 
+    def get_model_configuration(
+        self, model_name: str
+    ) -> GenerativeAIModelConfiguration:
+        """
+        Return the provider's request behavior for a model.
+
+        :param model_name: The provider's model identifier.
+        :return: The model's configuration, preserving SDK defaults otherwise.
+        """
+
+        return _DEFAULT_MODEL_CONFIGURATION
+
+    def get_model_class(self, model_name: str, default: type[Model]) -> type[Model]:
+        """Select the configured adapter or the provider's usual SDK model."""
+
+        return self.get_model_configuration(model_name).model_class or default
+
+    def get_model_settings(self, model_name: str, role: str) -> ModelSettings:
+        """
+        Combine task defaults with the provider's overrides for this model.
+
+        :param model_name: The provider's model identifier.
+        :param role: The task performed by the model.
+        :return: Independent settings, including independent nested values.
+        """
+
+        from .model_profiles import get_role_defaults
+
+        result = get_role_defaults(role)
+        overrides = self.get_model_configuration(model_name).settings_overrides
+        result.update(deepcopy(overrides.get(role, {})))
+        return result
+
+    def get_output_validator(self, model_name: str) -> ModelOutputValidator | None:
+        """
+        Return the model's text-output correction, when one is needed.
+
+        :param model_name: The provider's model identifier.
+        :return: A validator that may raise ModelRetry, or None.
+        """
+
+        return self.get_model_configuration(model_name).output_validator
+
+    def get_provider_failure(self, error: BaseException) -> ProviderFailure | None:
+        """
+        Name why the provider failed a request, when a user can act on it. Override
+        for a provider that reports such a failure in its own way.
+
+        :param error: What the model raised.
+        :return: The failure, or None when it is none of the named ones.
+        """
+
+        provider_error = find_provider_error(error)
+        if provider_error is None:
+            return None
+        if is_out_of_credits(provider_error):
+            return ProviderFailure.OUT_OF_CREDITS
+        status_code = get_provider_status_code(provider_error)
+        if status_code is None:
+            if is_transport_failure(provider_error):
+                return ProviderFailure.UNAVAILABLE
+            return None
+        if status_code == 401:
+            return ProviderFailure.AUTH_FAILED
+        if status_code == 429:
+            return ProviderFailure.RATE_LIMITED
+        if status_code in (408, 409) or status_code >= 500:
+            return ProviderFailure.UNAVAILABLE
+        return None
+
     def _prepare_model_settings(
         self, temperature: Optional[float] = None
     ) -> dict[str, Any]:
@@ -875,7 +1038,73 @@ class GenerativeAIModelType(Instance):
     ) -> dict[str, Any]:
         """Remove settings a concrete provider/model cannot accept."""
 
-        return model_settings
+        sanitizer = self.get_model_configuration(model).settings_sanitizer
+        return sanitizer(model_settings) if sanitizer is not None else model_settings
+
+    def get_reasoning_efforts(
+        self, model_name: str, model: "Model"
+    ) -> tuple[ReasoningEffort, ...]:
+        """
+        List the reasoning efforts the model accepts, from what Pydantic AI knows
+        about it. Override for models whose provider documents a narrower range.
+
+        :param model_name: The model's name.
+        :param model: The built model, whose profile says how it reasons.
+        :return: The accepted efforts, lowest first. Empty when the effort can't
+            be chosen for this model.
+        """
+
+        profile = model.profile
+        if profile.get("thinking_always_enabled", False):
+            return REASONING_EFFORTS[1:]
+        if profile.get("supports_thinking", False):
+            return REASONING_EFFORTS
+        return ()
+
+    def get_reasoning_effort(
+        self, model_name: str, model: "Model", effort: str | None
+    ) -> ReasoningEffort | None:
+        """
+        Pick the reasoning effort a reply uses: the chosen one, or the next higher
+        one the model accepts. Off becomes the lowest effort on models that can't
+        stop reasoning.
+
+        :param model_name: The model's name.
+        :param model: The built model.
+        :param effort: The chosen effort, or None for the model's default.
+        :return: The effort to send, or None to keep the model's default, also
+            when the model accepts no effort at or above the chosen one.
+        """
+
+        if effort not in REASONING_EFFORTS:
+            return None
+        rank = REASONING_EFFORTS.index(effort)
+        return next(
+            (
+                accepted
+                for accepted in self.get_reasoning_efforts(model_name, model)
+                if REASONING_EFFORTS.index(accepted) >= rank
+            ),
+            None,
+        )
+
+    def get_thinking_level(
+        self, model_name: str, model: "Model", effort: str | None
+    ) -> "ThinkingLevel | None":
+        """
+        Turn the chosen reasoning effort into Pydantic AI's shared thinking
+        setting, which it maps to each provider's own parameter.
+
+        :param model_name: The model's name.
+        :param model: The built model.
+        :param effort: The chosen effort, or None for the model's default.
+        :return: The thinking level, or None to leave the setting out.
+        """
+
+        applied = self.get_reasoning_effort(model_name, model, effort)
+        if applied is None:
+            return None
+        return False if applied == ReasoningEffort.OFF else str(applied)
 
     def _is_choices(self, output_type: Any) -> bool:
         """
@@ -1016,12 +1245,14 @@ class GenerativeAIModelType(Instance):
             validated output_type instance.
         """
 
-        from .exceptions import GenerativeAIPromptError
+        from .exceptions import (
+            GenerativeAIPromptError,
+            ignore_provider_faults_in_sentry,
+        )
 
         try:
-            settings_override = self.get_model_settings_override(
-                model, workspace, settings_override
-            )
+            resolved = self.resolve_model_settings(model, workspace, settings_override)
+            settings_override = resolved.settings
             model_settings = {
                 **self.prepare_model_settings(model, temperature),
                 **(model_settings_override or {}),
@@ -1031,15 +1262,24 @@ class GenerativeAIModelType(Instance):
             agent = self._build_agent(output_type)
             # Construct the model last because provider-owned HTTP clients are
             # allocated immediately and must be scoped as soon as they exist.
-            ai_model = self.get_ai_model(model, workspace, settings_override)
-
-            result = run_agent_sync_with_model(
-                agent,
-                user_prompt,
-                model=ai_model,
-                model_settings=model_settings,
-                timeout_seconds=timeout_seconds,
+            ai_model = UsageReportingModel(
+                self.get_ai_model(model, workspace, settings_override),
+                AIUsageScope(
+                    provider_type=self.type,
+                    model=model,
+                    uses_shared_key=resolved.uses_shared_key,
+                    workspace=workspace,
+                ),
             )
+
+            with ignore_provider_faults_in_sentry():
+                result = run_agent_sync_with_model(
+                    agent,
+                    user_prompt,
+                    model=ai_model,
+                    model_settings=model_settings,
+                    timeout_seconds=timeout_seconds,
+                )
 
             if self._is_choices(output_type):
                 return self._resolve_choices(result.output, output_type)

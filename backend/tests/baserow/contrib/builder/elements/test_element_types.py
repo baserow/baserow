@@ -32,6 +32,7 @@ from baserow.contrib.builder.elements.element_types import (
     LinkElementType,
     RatingInputElementType,
     RecordSelectorElementType,
+    SimpleContainerElementType,
     TextElementType,
     collection_element_types,
 )
@@ -65,6 +66,9 @@ from baserow.core.formula.types import (
 from baserow.core.graph.types import GraphPointPosition
 from baserow.core.handler import CoreHandler
 from baserow.core.registries import ImportExportConfig
+from baserow.core.services.exceptions import (
+    ServiceImproperlyConfiguredDispatchException,
+)
 from baserow.core.storage import ExportZipFile
 from baserow.core.user_files.handler import UserFileHandler
 from baserow.core.user_sources.registries import DEFAULT_USER_ROLE_PREFIX
@@ -484,6 +488,59 @@ def test_choice_element_import_export_formula(data_fixture):
     assert imported_element.formula_value["formula"] == expected_formula
 
 
+# The email vectors below are shared with the frontend specs
+# `web-frontend/test/unit/core/utils/string.spec.js` (`isValidStrictEmail`) and
+# `web-frontend/test/unit/builder/elementTypes.spec.js` so the two validators stay
+# pinned to each other. Keep the lists identical on both sides.
+STRICT_EMAILS_ACCEPTED_BY_BOTH_SIDES = [
+    "foo@bar.com",
+    "FOO@BAR.COM",
+    "first.last+tag@sub.domain.co.uk",
+    "first_part_underscores_ok@hyphens-ok.com",
+    "user@localhost",
+    "user@пример.рф",
+    "test@example.xn--p1ai",
+    "x@xn--80ak6aa92e.com",
+    "a@b.cd",
+    "test@" + "a" * 63 + ".com",
+]
+STRICT_EMAILS_REJECTED_BY_BOTH_SIDES = [
+    "aaa@aa",
+    "dzd@vz",
+    "a@b",
+    "a@b.c",
+    "foobar.com",
+    "a@",
+    "@b",
+    "a@@b",
+    "a @b.com",
+    ".a@b.com",
+    "a..b@c.com",
+    "a@-b.com",
+    "a@b-.com",
+    "a@b..com",
+    "a@b.com.",
+    "коля@пример.рф",
+    "Dörte@Sörensen.example.com",
+    "test@" + "a" * 64 + ".com",
+    # 321 characters, over Django's 320 limit.
+    "a" * 315 + "@b.com",
+]
+# Accepted by Django's `validate_email` but deliberately not by the frontend
+# helper: IP literal domains and quoted-string local parts.
+STRICT_EMAILS_ACCEPTED_BY_BACKEND_ONLY = [
+    "wierd@[1.1.1.1]",
+    '"john..doe"@example.com',
+]
+# Accepted by Django's `validate_email` but rejected by the database email field
+# regex (`EmailFieldType.regex`). The frontend element rejects them inline because
+# the value usually ends up in an email field; see `elementTypes.spec.js`.
+STRICT_EMAILS_REJECTED_BY_EMAIL_FIELD_ONLY = [
+    "o'brien@example.com",
+    "100%@example.com",
+]
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "required,type,value,result",
@@ -500,8 +557,16 @@ def test_choice_element_import_export_formula(data_fixture):
         (False, "integer", "", ""),
         (False, "integer", None, None),
         (True, "email", "", ValueError),
-        (True, "email", "foo@bar.com", "foo@bar.com"),
-        (True, "email", "foobar.com", ValueError),
+        *[
+            (True, "email", email, email)
+            for email in STRICT_EMAILS_ACCEPTED_BY_BOTH_SIDES
+            + STRICT_EMAILS_ACCEPTED_BY_BACKEND_ONLY
+            + STRICT_EMAILS_REJECTED_BY_EMAIL_FIELD_ONLY
+        ],
+        *[
+            (True, "email", email, ValueError)
+            for email in STRICT_EMAILS_REJECTED_BY_BOTH_SIDES
+        ],
         (False, "email", "", ""),
         (True, "any", "", ValueError),
         (True, "any", 42, 42),
@@ -671,7 +736,9 @@ def test_choice_element_is_valid_formula_data_source(data_fixture):
         columns=[("Name", "text")],
         rows=[["BMW"], ["Audi"], ["Seat"], ["Volvo"]],
     )
-    builder = data_fixture.create_builder_application(user=user)
+    builder = data_fixture.create_builder_application(
+        user=user, workspace=table.database.workspace
+    )
     integration = data_fixture.create_local_baserow_integration(
         user=user, application=builder
     )
@@ -1384,7 +1451,9 @@ def test_choice_element_integer_option_values(data_fixture):
             ["Gobi Manchurian", "Cauliflower"],
         ],
     )
-    builder = data_fixture.create_builder_application(user=user)
+    builder = data_fixture.create_builder_application(
+        user=user, workspace=table.database.workspace
+    )
     page = data_fixture.create_builder_page(user=user, builder=builder)
     integration = data_fixture.create_local_baserow_integration(
         user=user, application=builder
@@ -1450,7 +1519,9 @@ def test_record_element_is_valid(data_fixture):
         model.objects.create(name="Tesla").id,
     ]
 
-    builder = data_fixture.create_builder_application(user=user)
+    builder = data_fixture.create_builder_application(
+        user=user, workspace=table.database.workspace
+    )
     integration = data_fixture.create_local_baserow_integration(
         user=user, application=builder
     )
@@ -1650,7 +1721,15 @@ def test_element_type_has_display_name(element_type):
 def test_element_type_get_event_names(data_fixture):
     page = data_fixture.create_builder_page()
     heading = data_fixture.create_builder_heading_element(page=page)
+    text = data_fixture.create_builder_text_element(page=page)
+    image = data_fixture.create_builder_image_element(page=page)
+    column = data_fixture.create_builder_column_element(page=page)
+    container = data_fixture.create_builder_element(
+        SimpleContainerElementType, page=page
+    )
     button = data_fixture.create_builder_button_element(page=page)
+    choice = data_fixture.create_builder_choice_element(page=page)
+    record_selector = data_fixture.create_builder_record_selector_element(page=page)
     form = data_fixture.create_builder_form_container_element(page=page)
     table = data_fixture.create_builder_table_element(
         page=page,
@@ -1678,8 +1757,20 @@ def test_element_type_get_event_names(data_fixture):
         element_type = element_type_registry.get_by_model(element.specific_class)
         return element_type.get_event_names(element)
 
-    assert get_event_names(heading) == []
+    assert get_event_names(heading) == ["click"]
+    assert get_event_names(text) == ["click"]
+    assert get_event_names(image) == ["click"]
+    assert get_event_names(column) == ["click"]
+    assert get_event_names(container) == ["click"]
     assert get_event_names(button) == ["click"]
+    assert get_event_names(choice) == ["change"]
+    assert get_event_names(record_selector) == ["change"]
+    checkbox = data_fixture.create_builder_checkbox_element(page=page)
+    rating_input = data_fixture.create_builder_element(
+        RatingInputElementType, page=page
+    )
+    assert get_event_names(checkbox) == ["change"]
+    assert get_event_names(rating_input) == ["change"]
     assert get_event_names(form) == ["submit"]
     assert get_event_names(table) == [f"{button_field.uid}_click"]
     assert get_event_names(menu) == [f"{button_item_uid}_click"]
@@ -1789,7 +1880,9 @@ def test_choice_element_is_valid_formula_options_with_markdown_name(data_fixture
         columns=[("Name", "text"), ("Description", "text")],
         rows=[["BMW", "**German**"], ["Volvo", "**Swedish**"]],
     )
-    builder = data_fixture.create_builder_application(user=user)
+    builder = data_fixture.create_builder_application(
+        user=user, workspace=table.database.workspace
+    )
     integration = data_fixture.create_local_baserow_integration(
         user=user, application=builder
     )
@@ -1952,3 +2045,32 @@ def test_choice_element_import_legacy_formula_options(
         formula=f"get('data_source.{data_source.id}.*.id')"
     )
     assert "format" not in imported_element.formula_value
+
+
+@pytest.mark.django_db
+def test_record_element_is_valid_refuses_integration_of_another_application(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    page = data_fixture.create_builder_page(user=user)
+    other_user = data_fixture.create_user()
+    other_builder = data_fixture.create_builder_application(user=other_user)
+    integration = data_fixture.create_local_baserow_integration(
+        application=other_builder, authorized_user=other_user
+    )
+    table = data_fixture.create_database_table(user=other_user)
+    data_fixture.create_text_field(name="Name", table=table, primary=True)
+    row = table.get_model(attribute_names=True).objects.create(name="Secret")
+    data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
+        page=page, integration=integration, table=table
+    )
+    dispatch_context = BuilderDispatchContext(
+        HttpRequest(), page, only_expose_public_allowed_properties=False
+    )
+
+    element = RecordSelectorElement(data_source=data_source)
+    with pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc:
+        RecordSelectorElementType().is_valid(element, str(row.id), dispatch_context)
+    assert str(exc.value) == (
+        "The integration used by this service belongs to another application."
+    )

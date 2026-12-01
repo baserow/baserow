@@ -1,5 +1,7 @@
 from unittest.mock import MagicMock
 
+from django.db import transaction
+
 import pytest
 from pydantic_ai import ModelRetry
 
@@ -7,12 +9,14 @@ from baserow.contrib.automation.workflows.handler import AutomationWorkflowHandl
 from baserow.core.formula import resolve_formula
 from baserow.core.formula.registries import formula_runtime_function_registry
 from baserow.core.formula.types import BASEROW_FORMULA_MODE_ADVANCED
+from baserow_enterprise.assistant.prompts import AGENT_SYSTEM_PROMPT
 from baserow_enterprise.assistant.tools.automation import agents as automation_agents
 from baserow_enterprise.assistant.tools.automation.agents import AssistantFormulaContext
 from baserow_enterprise.assistant.tools.automation.reconciliation import (
     plan_workflow_creation,
 )
 from baserow_enterprise.assistant.tools.automation.tools import (
+    TOOL_FUNCTIONS,
     create_workflows,
     list_workflows,
     update_nodes,
@@ -97,8 +101,10 @@ def mock_formula_generator(request, monkeypatch):
     if "real_formula_pass" in request.fixturenames:
         return
     monkeypatch.setattr(
-        "baserow_enterprise.assistant.tools.automation.agents.update_workflow_formulas",
-        lambda workflow, node_mapping, tool_helpers: [],
+        "baserow_enterprise.assistant.tools.automation.agents.repair_formula_errors",
+        lambda tool_context, tool_helpers, formula_errors, refs=None: (
+            automation_agents.RepairResult([], [])
+        ),
     )
 
 
@@ -286,7 +292,9 @@ def test_create_workflows_returns_formula_errors_without_losing_workflow(
     assert result["formula_errors"] == [
         {
             "node_id": action.id,
-            "label": "Send Email",
+            "node_label": "Send Email",
+            "field": "subject",
+            "formula": "$formula: the trigger name",
             "error": "Formula generation unavailable",
         }
     ]
@@ -297,7 +305,7 @@ def test_create_workflows_returns_formula_errors_without_losing_workflow(
         workflows=workflows,
         thought="retry after formula failure",
     )
-    assert action.service.specific.subject["formula"] == "''"
+    assert action.service.specific.subject["formula"] == ""
     assert repeated["created_workflows"] == []
     assert "do not claim the workflow is complete" in repeated["next_steps"]
 
@@ -1097,3 +1105,202 @@ def test_check_formula_with_basic_formulas():
         assert False, "Should have raised ValueError"
     except ValueError as e:
         assert "Generated formula is invalid" in str(e)
+
+
+@pytest.mark.django_db
+def test_kuma_reports_a_published_workflow_as_live(data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation = data_fixture.create_automation_application(
+        user=user, workspace=workspace
+    )
+    workflow = data_fixture.create_automation_workflow(
+        user=user, automation=automation, name="Flow"
+    )
+    with transaction.atomic():
+        AutomationWorkflowHandler().publish(workflow)
+    ctx = make_test_ctx(user, workspace)
+
+    result = list_workflows(ctx, automation_id=automation.id, thought="test")
+
+    assert result == {
+        "workflows": [{"id": workflow.id, "name": "Flow", "state": "live"}]
+    }
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(workspace=workspace)
+    )
+    spec = WorkflowCreate(
+        name="Flow",
+        trigger=TriggerNodeCreate(
+            ref="trigger",
+            label="Periodic Trigger",
+            type="periodic",
+            periodic_interval={"interval": "DAY"},
+        ),
+        nodes=[
+            ActionNodeCreate(
+                ref="action",
+                label="Create row",
+                previous_node_ref="trigger",
+                type="create_row",
+                table_id=table.id,
+                values=[],
+            )
+        ],
+    )
+    reused = create_workflows(
+        ctx, automation_id=automation.id, workflows=[spec], thought="test"
+    )
+    assert reused["reused_workflows"][0]["state"] == "live"
+
+
+def test_kuma_is_not_offered_publishing():
+    assert "publish_workflow" not in create_workflows.__doc__
+    assert "publish_workflow" not in AGENT_SYSTEM_PROMPT
+    assert "publish_workflow" not in {tool.__name__ for tool in TOOL_FUNCTIONS}
+    assert "pause_workflow" not in AGENT_SYSTEM_PROMPT
+    assert "pause_workflow" not in {tool.__name__ for tool in TOOL_FUNCTIONS}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_create_workflows_keeps_a_later_workflow_value_edited_meanwhile(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    from baserow.contrib.automation.nodes.models import AutomationNode
+    from baserow.contrib.automation.nodes.service import AutomationNodeService
+
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation = data_fixture.create_automation_application(
+        user=user, workspace=workspace
+    )
+    ctx = make_test_ctx(user, workspace)
+    calls = []
+
+    def generate(formulas, context):
+        # While the first workflow's formula is generated, the user edits the
+        # second workflow's email.
+        if not calls:
+            second = AutomationNode.objects.get(label="Email 2")
+            AutomationNodeService().update_node(
+                user, second.id, service={"subject": "'Edited'"}
+            )
+        calls.append(formulas)
+        return {"subject": "'Generated'"}
+
+    monkeypatch.setattr(
+        automation_agents, "get_generate_formulas_tool", lambda _profile: generate
+    )
+
+    workflows = [
+        WorkflowCreate(
+            name=f"Workflow {index}",
+            trigger=TriggerNodeCreate(
+                ref="trigger",
+                label="Periodic Trigger",
+                type="periodic",
+                periodic_interval={"interval": "DAY"},
+            ),
+            nodes=[
+                ActionNodeCreate(
+                    ref="email",
+                    label=f"Email {index}",
+                    previous_node_ref="trigger",
+                    type="smtp_email",
+                    to_emails="test@example.com",
+                    subject="$formula: the trigger name",
+                    body="Hello",
+                )
+            ],
+        )
+        for index in (1, 2)
+    ]
+    result = create_workflows(
+        ctx,
+        automation_id=automation.id,
+        workflows=workflows,
+        thought="create two workflows",
+    )
+
+    subjects = {
+        node.label: node.service.specific.subject["formula"]
+        for node in AutomationNode.objects.filter(label__startswith="Email ")
+    }
+    assert subjects == {"Email 1": "'Generated'", "Email 2": "'Edited'"}
+    assert [kept["node_label"] for kept in result["kept_user_edits"]] == ["Email 2"]
+    assert "formula_errors" not in result
+
+    # Asking again is answered: nothing tells Kuma to reapply the kept value.
+    repeated = create_workflows(
+        ctx, automation_id=automation.id, workflows=workflows, thought="again"
+    )
+    assert repeated["created_workflows"] == []
+    assert "update_nodes" not in repeated.get("next_steps", "")
+    assert (
+        AutomationNode.objects.get(label="Email 2").service.specific.subject["formula"]
+        == "'Edited'"
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_create_workflows_reads_refs_within_each_workflow(
+    data_fixture, monkeypatch, real_formula_pass
+):
+    from baserow.contrib.automation.nodes.models import AutomationNode
+
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    automation = data_fixture.create_automation_application(
+        user=user, workspace=workspace
+    )
+    database = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=database)
+    name = data_fixture.create_text_field(table=table, name="Name")
+    ctx = make_test_ctx(user, workspace)
+    # The generator names the trigger by the ref both workflows use.
+    monkeypatch.setattr(
+        automation_agents,
+        "get_generate_formulas_tool",
+        lambda _profile: (
+            lambda formulas, context: {
+                "subject": f"get('previous_node.trigger.0.field_{name.id}')"
+            }
+        ),
+    )
+
+    result = create_workflows(
+        ctx,
+        automation_id=automation.id,
+        workflows=[
+            WorkflowCreate(
+                name=f"Workflow {index}",
+                trigger=TriggerNodeCreate(
+                    ref="trigger",
+                    label=f"Trigger {index}",
+                    type="rows_created",
+                    rows_triggers_settings={"table_id": table.id},
+                ),
+                nodes=[
+                    ActionNodeCreate(
+                        ref="email",
+                        label=f"Email {index}",
+                        previous_node_ref="trigger",
+                        type="smtp_email",
+                        to_emails="test@example.com",
+                        subject="$formula: the row name",
+                        body="Hello",
+                    )
+                ],
+            )
+            for index in (1, 2)
+        ],
+        thought="create two workflows",
+    )
+
+    assert "formula_errors" not in result
+    for index in (1, 2):
+        trigger = AutomationNode.objects.get(label=f"Trigger {index}")
+        email = AutomationNode.objects.get(label=f"Email {index}")
+        assert email.service.specific.subject["formula"] == (
+            f"get('previous_node.{trigger.id}.0.field_{name.id}')"
+        )

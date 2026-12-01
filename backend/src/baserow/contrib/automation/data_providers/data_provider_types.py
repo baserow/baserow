@@ -9,18 +9,22 @@ from baserow.contrib.automation.history.exceptions import (
 )
 from baserow.contrib.automation.nodes.exceptions import AutomationNodeDoesNotExist
 from baserow.contrib.automation.nodes.handler import AutomationNodeHandler
-from baserow.core.formula.exceptions import InvalidFormulaContext
+from baserow.core.formula.exceptions import InvalidFormulaContext, InvalidRuntimeFormula
 from baserow.core.formula.registries import DataProviderType
 from baserow.core.utils import get_value_at_path
 
 SENTINEL = "__no_results__"
 
 
-class AutomationDataProviderType(DataProviderType, ABC): ...
+class AutomationDataProviderType(DataProviderType, ABC):
+    # Whether a path of this provider starts with the ID of the node it reads, as
+    # `previous_node.<node id>.<path>` does.
+    reads_node_id = False
 
 
 class PreviousNodeProviderType(AutomationDataProviderType):
     type = "previous_node"
+    reads_node_id = True
 
     def get_data_chunk(
         self, dispatch_context: AutomationDispatchContext, path: List[str]
@@ -46,20 +50,7 @@ class PreviousNodeProviderType(AutomationDataProviderType):
             raise InvalidFormulaContext(message) from exc
 
         service = previous_node.service.specific
-
-        if service.get_type().returns_list:
-            previous_node_result = previous_node_result["results"]
-            if len(rest) >= 2:
-                prepared_path = [
-                    rest[0],
-                    *service.get_type().prepare_value_path(service, rest[1:]),
-                ]
-            else:
-                prepared_path = rest
-        else:
-            prepared_path = service.get_type().prepare_value_path(service, rest)
-
-        return get_value_at_path(previous_node_result, prepared_path)
+        return service.get_type().get_result_value(service, previous_node_result, rest)
 
     def import_path(self, path, id_mapping, **kwargs):
         """
@@ -88,6 +79,7 @@ class PreviousNodeProviderType(AutomationDataProviderType):
 
 class CurrentIterationDataProviderType(AutomationDataProviderType):
     type = "current_iteration"
+    reads_node_id = True
 
     def get_data_chunk(
         self, dispatch_context: AutomationDispatchContext, path: List[str]
@@ -145,3 +137,53 @@ class CurrentIterationDataProviderType(AutomationDataProviderType):
             rest = service_type.import_context_path(rest, id_mapping)
 
             return [str(new_node_id), *rest]
+
+
+class CurrentNodeDataProviderType(AutomationDataProviderType):
+    """
+    The result of the node being dispatched. Only available while the runner
+    evaluates that node's retry condition; everywhere else the node has no
+    result yet.
+    """
+
+    type = "current_node"
+
+    def is_valid(self, path, validation_context=None):
+        if (validation_context or {}).get("allow_current_node") is False:
+            raise InvalidRuntimeFormula(
+                "The current node's result is only available in its retry condition"
+            )
+
+    def get_data_chunk(
+        self, dispatch_context: AutomationDispatchContext, path: List[str]
+    ):
+        node = dispatch_context.current_node
+        result = dispatch_context.current_node_result
+
+        if node is None or result is None:
+            message = (
+                "The current node's result is only available in its retry condition"
+            )
+            raise InvalidFormulaContext(message)
+
+        service = node.service.specific
+        return service.get_type().get_result_value(service, result, path)
+
+    def import_path(self, path, id_mapping, **kwargs):
+        """
+        Remap the service specific part of the path, e.g. the `field_<id>` of
+        a database service. The path carries no node id: the node whose formula
+        is being imported is passed as `current_node` by the node level formula
+        pass of `AutomationNodeHandler.import_nodes()`.
+
+        :param path: the path part list.
+        :param id_mapping: The id_mapping of the process import.
+        :return: The updated path.
+        """
+
+        node = kwargs.get("current_node")
+        if node is None:
+            return path
+
+        service_type = node.service.get_type()
+        return service_type.import_context_path(path, id_mapping)

@@ -31,11 +31,25 @@ from pydantic_ai.toolsets import AbstractToolset
 from pydantic_ai.toolsets.abstract import ToolsetTool
 from pydantic_ai.usage import RunUsage
 
+from baserow.contrib.agent.registries import agent_tool_type_registry
+from baserow.contrib.automation.models import Automation
 from baserow.core.exceptions import PermissionDenied
 from baserow.core.models import Workspace
+from baserow_enterprise.assistant.agents import (
+    dynamic_agent_knowledge,
+    dynamic_unavailable_tools,
+    main_agent,
+)
+from baserow_enterprise.assistant.assistant import _mode_for_ui_context
 from baserow_enterprise.assistant.deps import AgentMode, AssistantDeps
 from baserow_enterprise.assistant.model_profiles import (
     ResolvedAssistantModelProfile,
+)
+from baserow_enterprise.assistant.prompts import AGENT_SYSTEM_PROMPT
+from baserow_enterprise.assistant.tools.core.tools import (
+    _only_modes_the_user_has,
+    core_toolset,
+    switch_mode,
 )
 from baserow_enterprise.assistant.tools.registries import assistant_tool_registry
 from baserow_enterprise.assistant.tools.routing import (
@@ -53,6 +67,10 @@ from baserow_enterprise.assistant.tools.toolset import (
     format_tool_arg_errors,
     inline_refs,
 )
+from baserow_enterprise.assistant.types import UIContext
+from baserow_enterprise.license_types import AdvancedLicenseType
+from baserow_premium.license.license_types import PremiumLicenseType
+from baserow_premium.license.plugin import LicensePlugin
 
 from .utils import create_fake_tool_helpers
 
@@ -137,7 +155,9 @@ def searchable_knowledge_base() -> Iterator[None]:
 
 
 @pytest.fixture
-def built(data_fixture: Any, searchable_knowledge_base: None) -> BuiltToolset:
+def built(
+    data_fixture: Any, searchable_knowledge_base: None, enable_enterprise, synced_roles
+) -> BuiltToolset:
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
     return build_production_toolset(user, workspace)
@@ -169,6 +189,71 @@ def test_every_registered_tool_is_exposed_in_some_mode(built: BuiltToolset) -> N
         "baserow_enterprise.assistant.tools.routing._tool_routes."
     )
     assert exposed == set(REGISTERED_TOOLS)
+    assert dynamic_unavailable_tools(SimpleNamespace(deps=built.deps)) == ""
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("has_premium_seat", [False, True])
+def test_unlicensed_row_comments_are_explained_and_omitted_from_every_mode(
+    premium_data_fixture, settings, has_premium_seat
+):
+    settings.DEBUG = True
+    user = premium_data_fixture.create_user(has_active_premium_license=has_premium_seat)
+    workspace = premium_data_fixture.create_workspace(user=user)
+    built = build_production_toolset(user, workspace)
+    names = {"list_row_comments", "search_row_comments", "create_row_comments"}
+
+    for mode in ALL_MODES:
+        assert names.isdisjoint(built.managed_tools_in(mode))
+    assert all(name not in built.catalog for name in names)
+
+    def model(messages, info):
+        assert names.isdisjoint(tool.name for tool in info.function_tools)
+        instructions = messages[-1].instructions
+        assert all(name in instructions for name in names)
+        assert "this workspace lacks an Advanced or Enterprise license" in instructions
+        return ModelResponse(
+            parts=[
+                TextPart(
+                    content="Searching row comments requires an Advanced workspace license."
+                )
+            ]
+        )
+
+    main_agent.run_sync(
+        "Which row comments mention me?",
+        deps=built.deps,
+        model=FunctionModel(model),
+        toolsets=[built.toolset],
+    )
+
+
+@pytest.mark.django_db
+def test_advanced_unlocks_row_comment_tools_only_in_the_licensed_workspace(
+    data_fixture, mocker
+):
+    user = data_fixture.create_user()
+    advanced = data_fixture.create_workspace(user=user)
+    premium = data_fixture.create_workspace(user=user)
+    mocker.patch.object(
+        LicensePlugin,
+        "get_active_workspace_licenses",
+        side_effect=lambda workspace: [
+            AdvancedLicenseType() if workspace == advanced else PremiumLicenseType()
+        ],
+    )
+    for workspace, locked in [(advanced, False), (premium, True)]:
+        built = build_production_toolset(user, workspace)
+        tools = built.managed_tools_in(AgentMode.DATABASE)
+        for name in ("list_row_comments", "search_row_comments", "create_row_comments"):
+            assert (
+                agent_tool_type_registry.get(name).is_deactivated(workspace) == locked
+            )
+            assert (name in tools) == (not locked)
+            assert (name in built.catalog) == (not locked)
+        assert (
+            bool(dynamic_unavailable_tools(SimpleNamespace(deps=built.deps))) == locked
+        )
 
 
 @pytest.mark.django_db
@@ -182,6 +267,56 @@ def test_wrong_mode_tools_are_deferred_but_resolvable(built: BuiltToolset) -> No
     assert managed["list_workflows"].tool_def.metadata["assistant_mode"] == (
         "automation"
     )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_model_can_search_and_create_an_automation_from_database_mode(
+    built: BuiltToolset,
+) -> None:
+    built.deps.mode = AgentMode.DATABASE
+    requests: list[dict[str, Any]] = []
+
+    def model_function(messages, info: AgentInfo) -> ModelResponse:
+        visible = {tool.name: tool for tool in info.function_tools}
+        requests.append(visible)
+        call = ToolCallPart(
+            tool_name="create_automation",
+            args={"name": "Order flow", "thought": "Creating the automation"},
+        )
+        if len(requests) == 1:
+            assert "create_automation" not in visible
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="search_tools",
+                        args={"queries": ["create_automation"]},
+                    )
+                ]
+            )
+        if len(requests) == 2:
+            assert visible["create_automation"].defer_loading
+            return ModelResponse(parts=[call])
+        last = messages[-1].parts[-1]
+        assert isinstance(last, ToolReturnPart)
+        assert last.tool_name == "create_automation"
+        assert last.content["created_builders"][0]["name"] == "Order flow"
+        return ModelResponse(parts=[TextPart(content="done")])
+
+    gpt_oss = GroqModel(
+        "openai/gpt-oss-120b", provider=GroqProvider(api_key="not-used")
+    )
+    agent: Agent[AssistantDeps, str] = Agent(
+        model=FunctionModel(model_function, profile=gpt_oss.profile),
+        deps_type=AssistantDeps,
+        output_type=str,
+        toolsets=[built.toolset],
+    )
+    agent.run_sync("create an automation", deps=built.deps)
+
+    assert len(requests) == 3
+    assert built.deps.mode == AgentMode.AUTOMATION
+    automations = Automation.objects.filter(workspace=built.deps.workspace)
+    assert [a.name for a in automations] == ["Order flow"]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -238,8 +373,8 @@ def test_gpt_oss_model_can_discover_route_and_execute_a_wrong_mode_tool(
             return ModelResponse(parts=[call])
 
         if request_number == 3:
-            # The retry triggered by the discovered call switched modes. The
-            # next request now contains the active, non-deferred schema.
+            # The first call ran and switched modes. The next request holds the
+            # active, non-deferred schema, and the model calls the tool again.
             assert built.deps.mode == AgentMode.AUTOMATION
             assert not visible["list_workflows"].defer_loading
             return ModelResponse(parts=[call])
@@ -383,16 +518,30 @@ def test_canonical_home_is_independent_from_shared_visibility() -> None:
 DATABASE = AgentMode.DATABASE
 APPLICATION = AgentMode.APPLICATION
 AUTOMATION = AgentMode.AUTOMATION
+DASHBOARD = AgentMode.DASHBOARD
 EXPLAIN = AgentMode.EXPLAIN
+AGENT = AgentMode.AGENT
 EVERYWHERE = frozenset(AgentMode)
 
 # Adding a tool must fail here, so its reach is a decision and not a default.
 TOOL_VISIBILITY: dict[str, frozenset[AgentMode]] = {
-    "add_action_field_mapping": frozenset({APPLICATION}),
+    "add_element_action_field_mapping": frozenset({APPLICATION}),
     "add_nodes": frozenset({AUTOMATION}),
+    "apply_agent_setup": frozenset({AGENT}),
+    "get_agent": frozenset({AGENT}),
+    "get_agent_test_result": frozenset({AGENT}),
+    "list_agent_tools": frozenset({AGENT}),
+    "list_agents": frozenset({AGENT}),
+    "test_agent": frozenset({AGENT}),
     "ask_user": EVERYWHERE,
-    "create_actions": frozenset({APPLICATION}),
-    "create_builders": EVERYWHERE - {EXPLAIN},
+    "create_element_actions": frozenset({APPLICATION}),
+    "create_database": frozenset({DATABASE}),
+    "create_automation": frozenset({AUTOMATION}),
+    "create_dashboard": frozenset({DASHBOARD}),
+    "create_builder": frozenset({APPLICATION}),
+    "update_database": frozenset({DATABASE}),
+    "update_automation": frozenset({AUTOMATION}),
+    "update_dashboard": frozenset({DASHBOARD}),
     "create_collection_elements": frozenset({APPLICATION}),
     "create_data_sources": frozenset({APPLICATION}),
     "create_display_elements": frozenset({APPLICATION}),
@@ -400,39 +549,59 @@ TOOL_VISIBILITY: dict[str, frozenset[AgentMode]] = {
     "create_form_elements": frozenset({APPLICATION}),
     "create_layout_elements": frozenset({APPLICATION}),
     "create_pages": frozenset({APPLICATION}),
+    "create_row_comments": frozenset({DATABASE}),
     "create_tables": frozenset({DATABASE}),
     "create_view_filters": frozenset({DATABASE}),
     "create_views": frozenset({DATABASE}),
+    "create_widgets": frozenset({DASHBOARD}),
     "create_workflows": frozenset({AUTOMATION}),
     "delete_fields": frozenset({DATABASE}),
     "delete_nodes": frozenset({AUTOMATION}),
+    "delete_row_colours": frozenset({DATABASE}),
+    "delete_view_filters": frozenset({DATABASE}),
+    "delete_views": frozenset({DATABASE}),
+    "delete_widgets": frozenset({DASHBOARD}),
     "generate_formula": frozenset({DATABASE}),
     "get_tables_schema": EVERYWHERE,
-    "list_actions": frozenset({APPLICATION, EXPLAIN}),
+    "get_widget_data": frozenset({DASHBOARD, EXPLAIN}),
+    "list_element_actions": frozenset({APPLICATION, EXPLAIN}),
+    "list_audit_log": EVERYWHERE,
     "list_builders": EVERYWHERE,
+    "search_workspace": EVERYWHERE,
     "list_data_sources": frozenset({APPLICATION, EXPLAIN}),
     "list_elements": frozenset({APPLICATION, EXPLAIN}),
     "list_nodes": frozenset({AUTOMATION, EXPLAIN}),
     "list_pages": frozenset({APPLICATION, EXPLAIN}),
+    "list_filterable_data_sources": EVERYWHERE,
+    "list_row_comments": EVERYWHERE,
     "list_rows": EVERYWHERE,
+    "list_service_filters": EVERYWHERE,
     "list_tables": EVERYWHERE,
     "list_views": EVERYWHERE,
+    "list_widgets": frozenset({DASHBOARD, EXPLAIN}),
     "list_workflows": frozenset({AUTOMATION, EXPLAIN}),
     "load_row_tools": frozenset({DATABASE}),
     "move_elements": frozenset({APPLICATION}),
     "navigate": EVERYWHERE,
+    "search_row_comments": EVERYWHERE,
     "search_user_docs": EVERYWHERE,
+    "set_field_visibility": frozenset({DATABASE}),
+    "add_row_colours": frozenset({DATABASE}),
     "set_theme": frozenset({APPLICATION}),
+    "set_view_sorts": frozenset({DATABASE}),
     "setup_page": frozenset({APPLICATION}),
     "setup_user_source": frozenset({APPLICATION}),
     "switch_mode": EVERYWHERE,
-    "update_builder": EVERYWHERE - {EXPLAIN},
+    "update_element_action": frozenset({APPLICATION}),
+    "update_builder": frozenset({APPLICATION}),
     "update_data_source": frozenset({APPLICATION}),
     "update_element": frozenset({APPLICATION}),
     "update_element_style": frozenset({APPLICATION}),
     "update_fields": frozenset({DATABASE}),
     "update_nodes": frozenset({AUTOMATION}),
     "update_page": frozenset({APPLICATION}),
+    "update_service_filters": EVERYWHERE - {EXPLAIN},
+    "update_widgets": frozenset({DASHBOARD}),
 }
 
 
@@ -443,6 +612,22 @@ def test_every_routed_tool_has_the_expected_reach() -> None:
     }
 
     assert actual == TOOL_VISIBILITY
+
+
+@pytest.mark.parametrize(
+    "application_type,mode",
+    [
+        ("database", DATABASE),
+        ("automation", AUTOMATION),
+        ("dashboard", DASHBOARD),
+        ("builder", APPLICATION),
+    ],
+)
+def test_application_tools_live_in_the_mode_of_their_type(application_type, mode):
+    # A routed tool that is not active in a mode is deferred there, so tool search
+    # finds it.
+    assert tool_home(f"create_{application_type}") == mode
+    assert tool_home(f"update_{application_type}") == mode
 
 
 @pytest.mark.django_db
@@ -513,6 +698,8 @@ def test_arg_error_report_never_raises_on_malformed_error_payloads() -> None:
     "args,expected",
     [
         ({"table_id": 0}, [("table_id", "list_tables", 0)]),
+        ({"agent_id": 0}, [("agent_id", "list_agents", 0)]),
+        ({"agent_id": None}, []),
         ({"navigate_to_page_id": 0}, [("navigate_to_page_id", "list_pages", 0)]),
         (
             {"view": {"cover_field_id": -1}},
@@ -617,3 +804,33 @@ def test_fixer_crash_degrades_to_model_retry_with_the_report() -> None:
         with pytest.raises(ModelRetry, match="did NOT run"):
             asyncio.run(toolset.call_tool("create_fields", {"fields": []}, None, None))
     inner_call.assert_not_awaited()
+
+
+@pytest.mark.django_db
+def test_kuma_offers_agents(data_fixture: Any) -> None:
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    built = build_production_toolset(user, workspace)
+    ctx = SimpleNamespace(deps=built.deps)
+
+    assert "list_agents" in built.catalog
+    assert "Agent →" not in AGENT_SYSTEM_PROMPT
+    assert "Agent →" in dynamic_agent_knowledge(ctx)
+    on_agent_page = UIContext.model_validate(
+        {
+            "workspace": {"id": workspace.id, "name": workspace.name},
+            "user": {"id": user.id, "name": user.first_name, "email": user.email},
+            "agent": {"id": 1, "name": "Digest"},
+        }
+    )
+    assert (
+        _mode_for_ui_context(on_agent_page, built.deps.permitted_tools)
+        == AgentMode.AGENT
+    )
+    offered = asyncio.run(
+        _only_modes_the_user_has(ctx, core_toolset.tools["switch_mode"].tool_def)
+    ).parameters_json_schema["properties"]["mode"]
+    assert "agent" in offered["enum"]
+    assert "'agent'" in offered["description"]
+    switch_mode(ctx, "agent", thought="t")
+    assert built.deps.mode == AgentMode.AGENT

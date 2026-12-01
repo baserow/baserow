@@ -16,6 +16,7 @@
 </template>
 
 <script>
+import { clamp } from '@baserow/modules/core/utils/number'
 import {
   collectTeleportRootsForOutsideClick,
   getTeleportedElementFromRef,
@@ -68,6 +69,10 @@ export default {
       type: Boolean,
       default: () => false,
       required: false,
+    },
+    horizontalViewportMargin: {
+      type: Number,
+      default: null,
     },
     /**
      * When `checkForEdges` is called, this prop allows us to force the
@@ -163,6 +168,9 @@ export default {
     ) {
       const isElementOrigin = isDomElement(target)
       const updatePosition = () => {
+        if (!this.open) {
+          return
+        }
         const el = this.$refs.contextEl
         const css = isElementOrigin
           ? this.calculatePositionElement(
@@ -226,6 +234,9 @@ export default {
       // be available in DOM for accurate positioning.
       await this.$nextTick()
       updatePosition()
+      if (!this.open) {
+        return
+      }
 
       // Cancel any previous handlers before setting up new ones
       this._cleanupEventHandlers()
@@ -479,6 +490,16 @@ export default {
 
       if (horizontalAdjusted === 'right') {
         positions.right = window.innerWidth - targetRight - horizontalOffset
+      }
+
+      if (this.horizontalViewportMargin !== null) {
+        const margin = this.horizontalViewportMargin
+        const availableWidth =
+          window.innerWidth - this.$refs.contextEl.offsetWidth
+        const left = positions.left ?? availableWidth - positions.right
+        positions.left =
+          window.scrollX + clamp(left, margin, availableWidth - margin)
+        positions.right = null
       }
 
       if (verticalAdjusted === 'bottom') {

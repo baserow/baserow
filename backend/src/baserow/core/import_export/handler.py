@@ -1,4 +1,5 @@
 import base64
+import dataclasses
 import hashlib
 import json
 import os
@@ -33,6 +34,11 @@ from baserow.config.settings.base import BASEROW_DEFAULT_ZIP_COMPRESS_LEVEL
 from baserow.contrib.database.constants import EXPORT_WORKSPACE_CREATE_ARCHIVE
 from baserow.core.deferred_callbacks import deferred_callback_context
 from baserow.core.handler import CoreHandler
+from baserow.core.identities.import_export import (
+    WORKSPACE_OBJECTS,
+    IdentityExport,
+    IdentityImport,
+)
 from baserow.core.import_export.exceptions import (
     ImportExportApplicationIdsNotFound,
     ImportExportResourceDoesNotExist,
@@ -40,6 +46,7 @@ from baserow.core.import_export.exceptions import (
     ImportExportResourceInvalidFile,
     ImportExportResourceUntrustedSignature,
 )
+from baserow.core.import_export.id_mapping import seed_id_mappings
 from baserow.core.import_export.utils import chunk_generator
 from baserow.core.jobs.constants import JOB_FINISHED
 from baserow.core.models import (
@@ -51,7 +58,11 @@ from baserow.core.models import (
     Workspace,
 )
 from baserow.core.operations import ExportWorkspaceOperationType
-from baserow.core.registries import ImportExportConfig, application_type_registry
+from baserow.core.registries import (
+    ApplicationType,
+    ImportExportConfig,
+    application_type_registry,
+)
 from baserow.core.signals import application_created, application_imported
 from baserow.core.storage import (
     ExportZipFile,
@@ -328,6 +339,15 @@ class ImportExportHandler:
                 {"version": EXPORT_FORMAT_VERSION, "configuration": {}, "items": []},
             )["items"].append(application)
 
+        if import_export_config.identity_export is not None:
+            workspace_objects = import_export_config.identity_export.serialize(
+                import_export_config.exported_by,
+                [application["id"] for application in exported_applications],
+            )
+            # Left out when empty, so that such a file is the same as before.
+            if workspace_objects is not None:
+                manifest_data[WORKSPACE_OBJECTS] = workspace_objects
+
         zip_file.add(json.dumps(manifest_data, indent=INDENT), MANIFEST_NAME)
         return manifest_data
 
@@ -484,13 +504,51 @@ class ImportExportHandler:
         file_name = resource.get_archive_name()
 
         storage = storage or get_default_storage()
-        applications = applications or []
-
         export_file_path = self.get_export_storage_path(file_name)
+
+        progress = ChildProgressBuilder.build(progress_builder, child_total=100)
+        self.write_applications_archive(
+            applications or [],
+            import_export_config,
+            export_file_path,
+            storage,
+            progress.create_child_builder(represents_progress=90),
+        )
+
+        resource.size = storage.size(export_file_path)
+        resource.is_valid = True
+        resource.save()
+
+        progress.set_progress(100)
+        return resource
+
+    def write_applications_archive(
+        self,
+        applications: List[Application],
+        import_export_config: ImportExportConfig,
+        file_path: str,
+        storage: Storage,
+        progress_builder: Optional[ChildProgressBuilder] = None,
+    ) -> None:
+        """
+        Writes a zip file with the exported applications, its manifest and the
+        signature of the manifest to the storage, and validates its manifest. The
+        file can be imported with `import_workspace_applications`.
+
+        :param applications: A list of Application instances that will be exported.
+        :param import_export_config: provides configuration options for the
+            import/export process to customize how it works.
+        :param file_path: The path of the zip file in the storage.
+        :param storage: The storage where the zip file is written.
+        :param progress_builder: A progress builder that allows for publishing progress.
+        """
 
         zip_file = ExportZipFile(
             compress_level=BASEROW_DEFAULT_ZIP_COMPRESS_LEVEL,
             compress_type=zipstream.ZIP_DEFLATED,
+        )
+        import_export_config = dataclasses.replace(
+            import_export_config, identity_export=IdentityExport()
         )
 
         progress = ChildProgressBuilder.build(progress_builder, child_total=100)
@@ -499,7 +557,7 @@ class ImportExportHandler:
             zip_file,
             import_export_config,
             storage,
-            progress.create_child_builder(represents_progress=90),
+            progress.create_child_builder(represents_progress=100),
         )
 
         manifest_data = self.create_manifest(
@@ -508,23 +566,16 @@ class ImportExportHandler:
 
         self.create_manifest_signature(manifest_data, zip_file)
 
-        progress.set_progress(90, state=EXPORT_WORKSPACE_CREATE_ARCHIVE)
+        progress.set_progress(100, state=EXPORT_WORKSPACE_CREATE_ARCHIVE)
         with _create_storage_dir_if_missing_and_open(
-            export_file_path, storage
+            file_path, storage
         ) as files_buffer:
             for chunk in zip_file:
                 files_buffer.write(chunk)
 
-        with storage.open(export_file_path, "rb") as zip_file_handle:
+        with storage.open(file_path, "rb") as zip_file_handle:
             with ZipFile(zip_file_handle, "r") as zip_file:
                 self.validate_manifest(zip_file)
-
-        resource.size = storage.size(export_file_path)
-        resource.is_valid = True
-        resource.save()
-
-        progress.set_progress(100)
-        return resource
 
     def list_exports(self, performed_by: AbstractUser, workspace_id: int) -> QuerySet:
         """
@@ -814,17 +865,9 @@ class ImportExportHandler:
         :return: The imported Application instance.
         """
 
-        data_file_path = self._validate_safe_path(
-            import_tmp_path, application_manifest["files"]["schema"]
+        application_data = self._load_application_data(
+            application_manifest, import_tmp_path, storage
         )
-        if not storage.exists(data_file_path):
-            raise ImportExportResourceDoesNotExist(
-                f"The file {data_file_path} does not exist."
-            )
-
-        with storage.open(data_file_path) as data_file:
-            application_data = json.load(data_file)
-
         application_type = application_type_registry.get(application_manifest["type"])
         imported_application = application_type.import_serialized(
             workspace,
@@ -836,6 +879,67 @@ class ImportExportHandler:
             progress_builder=progress_builder,
         )
         return imported_application
+
+    def _load_application_data(
+        self, application_manifest: Dict, import_tmp_path: str, storage: Storage
+    ) -> Dict[str, Any]:
+        """
+        :param application_manifest: Information from manifest about application.
+        :param import_tmp_path: The temporary path where the import files are stored.
+        :param storage: The storage instance to use for file operations.
+        :raises ImportExportResourceDoesNotExist: When the file of the application
+            is missing.
+        :return: The exported application.
+        """
+
+        data_file_path = self._validate_safe_path(
+            import_tmp_path, application_manifest["files"]["schema"]
+        )
+        if not storage.exists(data_file_path):
+            raise ImportExportResourceDoesNotExist(
+                f"The file {data_file_path} does not exist."
+            )
+
+        with storage.open(data_file_path) as data_file:
+            return json.load(data_file)
+
+    def _applications_that_may_refer_to_identities(
+        self,
+        manifest: Dict,
+        application_types: List[str],
+        import_tmp_path: str,
+        storage: Storage,
+    ) -> List[Dict[str, Any]]:
+        """
+        The exported applications to ask for the identities they refer to. Only
+        those of a type that reports any are read, because the file of an
+        application can be large.
+
+        :param manifest: The manifest, with the applications to import.
+        :param application_types: The types of the applications to import.
+        :param import_tmp_path: The temporary path where the import files are stored.
+        :param storage: The storage instance to use for file operations.
+        :return: The exported applications.
+        """
+
+        applications = []
+        for type_name in application_types:
+            application_type = application_type_registry.get(type_name)
+            if (
+                type(application_type).get_imported_identity_keys
+                is ApplicationType.get_imported_identity_keys
+            ):
+                continue
+            for application_manifest in manifest["applications"][type_name]["items"]:
+                applications.append(
+                    {
+                        **self._load_application_data(
+                            application_manifest, import_tmp_path, storage
+                        ),
+                        "type": type_name,
+                    }
+                )
+        return applications
 
     def import_multiple_applications(
         self,
@@ -859,7 +963,8 @@ class ImportExportHandler:
             applications.
         :param import_tmp_path: The temporary path where the import files are stored.
         :param import_export_config: Configuration options for the import/export
-            process.
+            process. Its `imported_by` is set to `user`, who the identities
+            of the file are created for.
         :param zip_file: The ZipFile instance containing the applications to be
             imported.
         :param storage: The storage instance to use for file operations.
@@ -871,8 +976,19 @@ class ImportExportHandler:
         :return: A list of imported Application instances.
         """
 
+        import_export_config = dataclasses.replace(
+            import_export_config, imported_by=user
+        )
         imported_applications = []
         id_mapping: Dict[str, Any] = {}
+        identity_import = IdentityImport(
+            workspace, manifest.get(WORKSPACE_OBJECTS), import_export_config
+        )
+        # The file may not hold the databases and automations its applications
+        # reference, or only some applications are picked. Such references are
+        # cleared rather than kept as ids of the instance the file came from, which
+        # would point at unrelated tables and fields here.
+        seed_id_mappings(id_mapping)
         next_application_order_value = Application.get_last_order(workspace)
 
         # Sort the serialized applications so that we import:
@@ -922,6 +1038,13 @@ class ImportExportHandler:
         )
 
         try:
+            # Before the applications, whose data refers to the identities.
+            identity_import.before_applications(
+                id_mapping,
+                self._applications_that_may_refer_to_identities(
+                    manifest, prioritized_applications, import_tmp_path, storage
+                ),
+            )
             # Callbacks registered during the loop run when this context exits, by
             # which point every application exists.
             with deferred_callback_context():
@@ -943,6 +1066,7 @@ class ImportExportHandler:
                         imported_application.order = next_application_order_value
                         next_application_order_value += 1
                         imported_applications.append(imported_application)
+            identity_import.after_applications(id_mapping, imported_applications)
         except Exception:  # noqa
             # Trash the already imported applications so the user won't see
             # a partial import, but he will be able to restore them if he
@@ -950,6 +1074,11 @@ class ImportExportHandler:
             # Outside the loop, so a failing deferred callback lands here too.
             for application in imported_applications:
                 TrashHandler.trash(user, workspace, application, application)
+            # Their identities are trashed with them.
+            try:
+                identity_import.discard(id_mapping)
+            except Exception:  # noqa
+                logger.exception("Could not trash the identities of a failed import.")
             raise
 
         Application.objects.bulk_update(imported_applications, ["order"])
@@ -1037,6 +1166,57 @@ class ImportExportHandler:
 
             progress.increment()
 
+    def _extract_and_validate_zip(
+        self,
+        resource: ImportExportResource,
+        zip_file: ZipFile,
+        import_tmp_path: str,
+        storage: Storage,
+        progress_builder: Optional[ChildProgressBuilder] = None,
+    ) -> Dict:
+        """
+        Validates the manifest of an import file, extracts its files and checks
+        their checksums. On failure, the extracted files are removed and the
+        resource is marked invalid.
+
+        :param resource: The resource the import file belongs to.
+        :param zip_file: The opened import file.
+        :param import_tmp_path: Where the files are extracted to.
+        :param storage: The storage instance to use for file operations.
+        :param progress_builder: A progress builder that allows for publishing
+            progress.
+        :raises ImportExportResourceInvalidFile: If the file contains invalid paths.
+        :return: The manifest data.
+        """
+
+        try:
+            manifest_data = self.validate_manifest(zip_file)
+        except Exception:
+            self.mark_resource_invalid(resource)
+            raise
+
+        try:
+            self.extract_files_from_zip(
+                import_tmp_path,
+                zip_file,
+                storage,
+                allowed_files=self._build_allowed_files(manifest_data),
+                progress_builder=progress_builder,
+            )
+            self.validate_checksums(manifest_data, import_tmp_path, storage)
+        except SuspiciousOperation:
+            self.clean_storage(import_tmp_path, storage)
+            self.mark_resource_invalid(resource)
+            raise ImportExportResourceInvalidFile(
+                "The import file contains invalid file paths."
+            )
+        except Exception:
+            self.clean_storage(import_tmp_path, storage)
+            self.mark_resource_invalid(resource)
+            raise
+
+        return manifest_data
+
     def import_workspace_applications(
         self,
         user: AbstractUser,
@@ -1100,45 +1280,13 @@ class ImportExportHandler:
 
         with storage.open(import_file_path, "rb") as zip_file_handle:
             with ZipFile(zip_file_handle, "r") as zip_file:
-                try:
-                    manifest_data = self.validate_manifest(zip_file)
-                except Exception as e:  # noqa
-                    self.mark_resource_invalid(resource)
-                    raise
-
-                try:
-                    self.extract_files_from_zip(
-                        import_tmp_path,
-                        zip_file,
-                        storage,
-                        allowed_files=self._build_allowed_files(manifest_data),
-                        progress_builder=progress.create_child_builder(
-                            represents_progress=10
-                        ),
-                    )
-                except SuspiciousOperation:
-                    self.clean_storage(import_tmp_path, storage)
-                    self.mark_resource_invalid(resource)
-                    raise ImportExportResourceInvalidFile(
-                        "The import file contains invalid file paths."
-                    )
-                except Exception:
-                    self.clean_storage(import_tmp_path, storage)
-                    self.mark_resource_invalid(resource)
-                    raise
-
-                try:
-                    self.validate_checksums(manifest_data, import_tmp_path, storage)
-                except SuspiciousOperation:
-                    self.clean_storage(import_tmp_path, storage)
-                    self.mark_resource_invalid(resource)
-                    raise ImportExportResourceInvalidFile(
-                        "The import file contains invalid file paths."
-                    )
-                except Exception as e:  # noqa
-                    self.clean_storage(import_tmp_path, storage)
-                    self.mark_resource_invalid(resource)
-                    raise
+                manifest_data = self._extract_and_validate_zip(
+                    resource,
+                    zip_file,
+                    import_tmp_path,
+                    storage,
+                    progress.create_child_builder(represents_progress=10),
+                )
 
                 only_structure = manifest_data["configuration"].get(
                     "only_structure", False

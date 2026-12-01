@@ -1,0 +1,130 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-13 16:38+0000\n"
+"Language-Team: German\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:24
+msgid "Create agent action"
+msgstr "Agenten-Aktion erstellen"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:26
+#, python-format
+msgid ""
+"Action (%(action_id)s) of type %(action_type)s created in agent "
+"(%(agent_id)s)."
+msgstr ""
+"Aktion (%(action_id)s) vom Typ %(action_type)s in Agent (%(agent_id)s) "
+"erstellt."
+
+#: src/baserow/contrib/agent/action_tools/actions.py:85
+msgid "Update agent action"
+msgstr "Agenten-Aktion aktualisieren"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:86
+#, python-format
+msgid "Action (%(action_id)s) updated in agent (%(agent_id)s)."
+msgstr "Aktion (%(action_id)s) in Agent (%(agent_id)s) aktualisiert."
+
+#: src/baserow/contrib/agent/action_tools/actions.py:152
+msgid "Delete agent action"
+msgstr "Agenten-Aktion löschen"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:153
+#, python-format
+msgid "Action (%(action_id)s) deleted in agent (%(agent_id)s)."
+msgstr "Aktion (%(action_id)s) in Agent (%(agent_id)s) gelöscht."
+
+#: src/baserow/contrib/agent/actions.py:32
+msgid "Create agent conversation"
+msgstr "Agenten-Unterhaltung erstellen"
+
+#: src/baserow/contrib/agent/actions.py:33
+#, python-format
+msgid "Conversation (%(conversation_id)s) created in agent (%(agent_id)s)."
+msgstr "Unterhaltung (%(conversation_id)s) in Agent (%(agent_id)s) erstellt."
+
+#: src/baserow/contrib/agent/actions.py:84
+msgid "Create agent message"
+msgstr "Agenten-Nachricht erstellen"
+
+#: src/baserow/contrib/agent/actions.py:85
+#, python-format
+msgid "Message (%(message_id)s) created in agent (%(agent_id)s)."
+msgstr "Nachricht (%(message_id)s) in Agent (%(agent_id)s) erstellt."
+
+#: src/baserow/contrib/agent/actions.py:136
+msgid "Decide agent tool approvals"
+msgstr "Über Tool-Genehmigungen des Agenten entscheiden"
+
+#: src/baserow/contrib/agent/actions.py:137
+#, python-format
+msgid "Held steps of reply (%(reply_id)s) decided in agent (%(agent_id)s)."
+msgstr ""
+"Über die angehaltenen Schritte der Antwort (%(reply_id)s) in Agent "
+"(%(agent_id)s) wurde entschieden."
+
+#: src/baserow/contrib/agent/actions.py:203
+msgid "Update agent conversation"
+msgstr "Agenten-Unterhaltung aktualisieren"
+
+#: src/baserow/contrib/agent/actions.py:204
+#, python-format
+msgid "Conversation (%(conversation_id)s) updated in agent (%(agent_id)s)."
+msgstr ""
+"Unterhaltung (%(conversation_id)s) in Agent (%(agent_id)s) aktualisiert."
+
+#: src/baserow/contrib/agent/actions.py:277
+msgid "Delete agent conversation"
+msgstr "Agenten-Unterhaltung löschen"
+
+#: src/baserow/contrib/agent/actions.py:278
+#, python-format
+msgid "Conversation (%(conversation_id)s) deleted in agent (%(agent_id)s)."
+msgstr "Unterhaltung (%(conversation_id)s) in Agent (%(agent_id)s) gelöscht."
+
+#: src/baserow/contrib/agent/actions.py:332
+msgid "Update agent configuration"
+msgstr "Agenten-Konfiguration aktualisieren"
+
+#: src/baserow/contrib/agent/actions.py:333
+#, python-format
+msgid "Configuration updated for agent (%(agent_id)s)."
+msgstr "Konfiguration für Agent (%(agent_id)s) aktualisiert."
+
+#: src/baserow/contrib/agent/triggers/actions.py:24
+msgid "Create agent trigger"
+msgstr "Agenten-Auslöser erstellen"
+
+#: src/baserow/contrib/agent/triggers/actions.py:26
+#, python-format
+msgid ""
+"Trigger (%(trigger_id)s) of type %(trigger_type)s created in agent "
+"(%(agent_id)s)."
+msgstr ""
+"Auslöser (%(trigger_id)s) vom Typ %(trigger_type)s in Agent (%(agent_id)s) "
+"erstellt."
+
+#: src/baserow/contrib/agent/triggers/actions.py:107
+msgid "Update agent trigger"
+msgstr "Agenten-Auslöser aktualisieren"
+
+#: src/baserow/contrib/agent/triggers/actions.py:108
+#, python-format
+msgid "Trigger (%(trigger_id)s) updated in agent (%(agent_id)s)."
+msgstr "Auslöser (%(trigger_id)s) in Agent (%(agent_id)s) aktualisiert."
+
+#: src/baserow/contrib/agent/triggers/actions.py:199
+msgid "Delete agent trigger"
+msgstr "Agenten-Auslöser löschen"
+
+#: src/baserow/contrib/agent/triggers/actions.py:200
+#, python-format
+msgid "Trigger (%(trigger_id)s) deleted in agent (%(agent_id)s)."
+msgstr "Auslöser (%(trigger_id)s) in Agent (%(agent_id)s) gelöscht."

@@ -148,6 +148,7 @@ class KanbanViewView(APIView):
                     "ERROR_VIEW_FILTER_TYPE_DOES_NOT_EXIST",
                     "ERROR_VIEW_FILTER_TYPE_UNSUPPORTED_FIELD",
                     "ERROR_FILTERS_PARAM_VALIDATION_ERROR",
+                    "ERROR_PAGE_SIZE_LIMIT",
                 ]
             ),
             404: get_error_schema(["ERROR_KANBAN_DOES_NOT_EXIST"]),
@@ -226,6 +227,7 @@ class KanbanViewView(APIView):
             default_limit=default_limit,
             default_offset=default_offset,
             model=model,
+            hidden_field_ids=hidden_field_ids,
         )
 
         rows_serialized = {}
@@ -332,6 +334,7 @@ class PublicKanbanViewView(APIView):
                     "ERROR_VIEW_FILTER_TYPE_UNSUPPORTED_FIELD",
                     "ERROR_FILTER_FIELD_NOT_FOUND",
                     "ERROR_FILTERS_PARAM_VALIDATION_ERROR",
+                    "ERROR_PAGE_SIZE_LIMIT",
                 ]
             ),
             404: get_error_schema(["ERROR_KANBAN_DOES_NOT_EXIST"]),
@@ -420,6 +423,7 @@ class PublicKanbanViewView(APIView):
             model=model,
             base_queryset=queryset,
             apply_view_sorts=not order_by,
+            hidden_field_ids=None,
         )
 
         for key, value in rows.items():

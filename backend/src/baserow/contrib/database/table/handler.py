@@ -41,8 +41,15 @@ from baserow.core.registries import ImportExportConfig, application_type_registr
 from baserow.core.telemetry.utils import baserow_trace_handler
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.usage.registries import USAGE_UNIT_MB
+from baserow.core.user.utils import get_actor_language
 from baserow.core.user_files.models import UserFile
-from baserow.core.utils import ChildProgressBuilder, Progress, find_unused_name, grouper
+from baserow.core.utils import (
+    ChildProgressBuilder,
+    MirrorDict,
+    Progress,
+    find_unused_name,
+    grouper,
+)
 
 from .constants import (
     CREATED_BY_COLUMN_NAME,
@@ -408,7 +415,7 @@ class TableHandler:
                 data, first_row_header=first_row_header
             )
         else:
-            with translation.override(user.profile.language):
+            with translation.override(get_actor_language(user)):
                 if fill_example:
                     fields, data = self.get_example_table_field_and_data()
                 else:
@@ -471,7 +478,7 @@ class TableHandler:
         # Creates a default view
         view_handler = ViewHandler()
 
-        with translation.override(user.profile.language):
+        with translation.override(get_actor_language(user)):
             view = view_handler.create_view(
                 user, table, GridViewType.type, name=_("Grid")
             )
@@ -812,6 +819,7 @@ class TableHandler:
 
         id_mapping: Dict[str, Any] = {
             "database_tables": {},
+            "integrations": MirrorDict(),
             "database_fields": all_table_dependency_field_ids,
             "database_views": all_database_view_ids,
             # The properties below must be kept in sync with

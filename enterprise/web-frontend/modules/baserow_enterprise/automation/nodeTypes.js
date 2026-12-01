@@ -1,13 +1,36 @@
-import { NodeType } from '@baserow/modules/automation/nodeTypes'
-import { ActionNodeTypeMixin } from '@baserow/modules/automation/nodeTypeMixins'
+import {
+  LocalBaserowNodeType,
+  NodeType,
+} from '@baserow/modules/automation/nodeTypes'
+import {
+  ActionNodeTypeMixin,
+  TriggerNodeTypeMixin,
+} from '@baserow/modules/automation/nodeTypeMixins'
 import {
   CoreCodeServiceType,
   CoreXLSFileReaderServiceType,
 } from '@baserow_enterprise/integrations/core/serviceTypes'
+import {
+  LocalBaserowSemanticSearchServiceType,
+  LocalBaserowRowCommentPostedTriggerServiceType,
+} from '@baserow_enterprise/integrations/localBaserow/serviceTypes'
 
-export class CoreCodeNodeType extends ActionNodeTypeMixin(NodeType) {
+export class CoreCodeActionNodeType extends ActionNodeTypeMixin(NodeType) {
   static getType() {
     return 'code'
+  }
+
+  isInError(context) {
+    return (
+      Boolean(context.workflow?.untrusted_content) || super.isInError(context)
+    )
+  }
+
+  getErrorMessage(context) {
+    if (context.workflow?.untrusted_content) {
+      return this.app.$i18n.t('automationHeader.untrustedContentWarning')
+    }
+    return super.getErrorMessage(context)
   }
 
   getOrder() {
@@ -23,7 +46,9 @@ export class CoreCodeNodeType extends ActionNodeTypeMixin(NodeType) {
   }
 }
 
-export class CoreXLSFileReaderNodeType extends ActionNodeTypeMixin(NodeType) {
+export class CoreXLSFileReaderActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
   static getType() {
     return 'xls_file_reader'
   }
@@ -45,5 +70,52 @@ export class CoreXLSFileReaderNodeType extends ActionNodeTypeMixin(NodeType) {
       'service',
       CoreXLSFileReaderServiceType.getType()
     )
+  }
+}
+
+export class LocalBaserowSemanticSearchActionNodeType extends ActionNodeTypeMixin(
+  LocalBaserowNodeType
+) {
+  static getType() {
+    return 'local_baserow_semantic_search'
+  }
+
+  getOrder() {
+    return 5.5
+  }
+
+  get labelTemplateName() {
+    return 'nodeType.localBaserowSemanticSearchLabel'
+  }
+
+  get dataType() {
+    return 'array'
+  }
+
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      LocalBaserowSemanticSearchServiceType.getType()
+    )
+  }
+}
+
+export class LocalBaserowRowCommentPostedTriggerNodeType extends TriggerNodeTypeMixin(
+  LocalBaserowNodeType
+) {
+  static getType() {
+    return LocalBaserowRowCommentPostedTriggerServiceType.getType()
+  }
+
+  getOrder() {
+    return 3.75
+  }
+
+  get labelTemplateName() {
+    return this.serviceType.defaultNameTemplate
+  }
+
+  get serviceType() {
+    return this.app.$registry.get('service', this.getType())
   }
 }

@@ -429,16 +429,127 @@ describe('official TipTap Markdown integration', () => {
     expect(editor.getMarkdown()).toBe('Hello @1')
   })
 
-  test('does not parse mention IDs embedded in email-like text', () => {
+  test('does not parse mention IDs in email-like text or before a letter', () => {
     const users = [{ user_id: 1, name: 'Jane Doe' }]
-    editor = createEditor('email@1.example and @1', { users })
+    editor = createEditor('email@1.example, @1am and @1', { users })
     const container = document.createElement('div')
     container.innerHTML = editor.getHTML()
 
     const mentions = container.querySelectorAll('[data-type="mention"]')
     expect(mentions).toHaveLength(1)
     expect(mentions[0].textContent).toBe('@Jane Doe')
-    expect(container.textContent).toBe('email@1.example and @Jane Doe')
+    expect(container.textContent).toBe('email@1.example, @1am and @Jane Doe')
+  })
+
+  test.each([
+    ['@1@12', 2],
+    ['x\\_@1', 1],
+    ['\\.@1', 1],
+    ['a@12@1', 1],
+    ['a_@1 a.@1', 0],
+  ])('grid and row editor agree on mentions in %s', (content, count) => {
+    const users = [1, 12].map((id) => ({ user_id: id, name: 'Member' }))
+    const grid = document.createElement('div')
+    grid.innerHTML = parseMarkdown(content, { workspaceUsers: users })
+    editor = createEditor(content, { users })
+    const row = document.createElement('div')
+    row.innerHTML = editor.getHTML()
+    for (const rendered of [grid, row]) {
+      expect(rendered.querySelectorAll('[data-type="mention"]')).toHaveLength(
+        count
+      )
+    }
+  })
+
+  test('neutralized template text keeps link destinations', () => {
+    const content = '[x] [p](/u/@12 "@user")\n\n[x]: /u/@12 "x_@a.b@user"'
+    const grid = document.createElement('div')
+    grid.innerHTML = parseMarkdown(content, { openLinkOnClick: true })
+    editor = createEditor(content)
+    const row = document.createElement('div')
+    row.innerHTML = editor.getHTML()
+    for (const rendered of [grid, row]) {
+      const hrefs = [...rendered.querySelectorAll('a')].map((a) => a.href)
+      expect(hrefs).toEqual(
+        ['/u/@12', '/u/@12'].map((h) => new URL(h, location.href).href)
+      )
+    }
+  })
+
+  test.each([
+    [
+      '[a][ref2] [b][ref3] [ref2][] [ref3] [c][ref1] [d][ref4]' +
+        '\n\n[ref2]: /a\n[ref3]: /b\n[ref1]: /c\n[ref4]: /d',
+      ['/a', '/b', '/a', '/b', '/c', '/d'],
+    ],
+    ['> [a [b] c][ref1] [ref2]\n>\n> [ref1]: /a\n> [ref2]: /b', ['/a', '/b']],
+  ])(
+    'neutralized template text keeps reference links apart: %s',
+    (content, expected) => {
+      const grid = document.createElement('div')
+      grid.innerHTML = parseMarkdown(content, { openLinkOnClick: true })
+      editor = createEditor(content)
+      const row = document.createElement('div')
+      row.innerHTML = editor.getHTML()
+      for (const rendered of [grid, row]) {
+        const hrefs = [...rendered.querySelectorAll('a')].map((a) => a.href)
+        expect(hrefs).toEqual(
+          expected.map((h) => new URL(h, location.href).href)
+        )
+      }
+    }
+  )
+
+  // The expected outputs of test_neutralize_mentions in
+  // backend/tests/baserow/contrib/database/field/test_rich_text_utils.py.
+  test.each([
+    'Ask @user, then (@user).',
+    'Meet @10am',
+    'Write to @123abc or team@123.io',
+    'Run `@user` and @user',
+    '[@user](https://example.org/@12) @user',
+    '`[`x](https://e.org/@user) <https://e.org/@user>',
+    '[x](https://g.co/@52.2,(1)) [x](@12 "t") Close ](@user) now',
+    '[x](javascript:@user) [x](/a?b&c=@user)',
+    '[a\n\nb](@user) [c\n- d](@user)',
+    '\\@12 _@user_ \\.@user a@12@user @１２',
+    '[x] [p](/u/@12 "@user")\n\n[x]: /u/@12 "x_@a.b@user"',
+    'x_@ann.bob@user hi',
+    '[x]\n\n[x]: /u/@user\t"t"',
+    '[ ]: /u/@user\n\n[p](/u/@user "a\\" )',
+    `[${'a'.repeat(1000)}]: /u/@user`,
+    "[\u00a0]: /u/@user\n\n[x]: /u/@user 'a\\' b'",
+    '[x]: /u/@12 (t)\n[y]:\n/v/@13',
+    'a\n[x]: /u/@user\n\n[z]: /w/@user(a b)',
+    '- [ ] a\n\n [x]: /u/@user',
+    '10. a\n\n   [x]:\n/u/@user',
+    '| a | b | c |\n|---|---|---|\n' +
+      '| [p](/u/@user "a | b") | [p](/u/@user \'a | b\') ' +
+      '| [p](/u/@user (a | b)) |',
+    'https://e.org/![i](/u/@user "t") www.e.org/x[p](/u/@user "t")',
+    'a@_.c@user +@b.c@user',
+    '[a|b]: /u/@user\n-|-\n\n[a\\|b]: /u/@user\n--',
+    "[Alice's page][ref1] and [Bob's page][ref2]\n\n" +
+      '[ref1]: https://example.com/alice\n[ref2]: https://example.com/bob',
+    '[a][ref2] [b][ref3] [ref2][] [ref3] [c][ref1] [d][ref4]' +
+      '\n\n[ref2]: /a\n[ref3]: /b\n[ref1]: /c\n[ref4]: /d',
+    '> [a [b] c][ref1] [ref2]\n>\n> [ref1]: /a\n> [ref2]: /b',
+    '| [a][ref1] @user | [b][ref2](/z) |\n|-|-|\n\n[ref1]: /a\n[ref2]: /b',
+  ])('neutralized template text shows no mention: %s', (content) => {
+    const users = [3, 10, 12, 13, 52, 123].map((id) => ({
+      user_id: id,
+      name: 'Member',
+    }))
+    const grid = document.createElement('div')
+    grid.innerHTML = parseMarkdown(content, { workspaceUsers: users })
+    editor = createEditor(content, { users })
+    const row = document.createElement('div')
+    row.innerHTML = editor.getHTML()
+
+    for (const rendered of [grid, row]) {
+      expect(rendered.querySelector('[data-type="mention"]')).toBeNull()
+      expect(rendered.textContent).not.toContain('Member')
+    }
   })
 
   test.each([

@@ -62,7 +62,7 @@ export class RBACPaidFeature extends PaidFeature {
   }
 
   getIconClass() {
-    return 'iconoir-community'
+    return 'baserow-icon-team'
   }
 
   getName() {
@@ -364,6 +364,32 @@ export class XLSFileReaderPaidFeature extends PaidFeature {
   }
 }
 
+export class SemanticSearchPaidFeature extends PaidFeature {
+  static getType() {
+    return 'semantic_search'
+  }
+
+  getPlan() {
+    return 'Advanced'
+  }
+
+  getIconClass() {
+    return 'iconoir-search'
+  }
+
+  getName() {
+    return this.app.$i18n.t('enterpriseFeatures.semanticSearch')
+  }
+
+  getImage() {
+    return '/img/features/semantic_search.png'
+  }
+
+  getContent() {
+    return this.app.$i18n.t('enterpriseFeatures.semanticSearchContent')
+  }
+}
+
 export class DataScannerPaidFeature extends PaidFeature {
   static getType() {
     return 'data_scanner'
@@ -413,5 +439,75 @@ export class DateDependencyPaidFeature extends PaidFeature {
 
   getContent() {
     return this.app.$i18n.t('enterpriseFeatures.dateDependencyContent')
+  }
+}
+
+export class BuilderHTMLElementPaidFeature extends PaidFeature {
+  static getType() {
+    return 'builder_html_element'
+  }
+
+  getPlan() {
+    return 'Enterprise'
+  }
+
+  getIconClass() {
+    return 'iconoir-code-brackets'
+  }
+
+  getName() {
+    return this.app.$i18n.t('elementType.html')
+  }
+
+  getImage() {
+    return null
+  }
+
+  getContent() {
+    return this.app.$i18n.t('elementType.htmlDescription')
+  }
+}
+
+export class RowCommentTriggerPaidFeature extends PaidFeature {
+  static getType() {
+    return 'row_comment_trigger'
+  }
+
+  getPlan() {
+    return 'Advanced'
+  }
+
+  getIconClass() {
+    return 'iconoir-chat-bubble'
+  }
+
+  getName() {
+    return this.app.$i18n.t('rowCommentTrigger.name')
+  }
+
+  getContent() {
+    return this.app.$i18n.t('rowCommentTrigger.upgradeDescription')
+  }
+}
+
+export class AutomaticSnapshotsPaidFeature extends PaidFeature {
+  static getType() {
+    return 'automatic_snapshots'
+  }
+
+  getPlan() {
+    return 'Advanced'
+  }
+
+  getIconClass() {
+    return 'iconoir-clock'
+  }
+
+  getName() {
+    return this.app.$i18n.t('enterpriseFeatures.automaticSnapshots')
+  }
+
+  getContent() {
+    return this.app.$i18n.t('enterpriseFeatures.automaticSnapshotsContent')
   }
 }

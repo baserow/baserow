@@ -458,3 +458,183 @@ msgstr "Timestamp del messaggio"
 #: src/baserow/contrib/integrations/slack/service_types.py:264
 msgid "Data"
 msgstr "Dati"
+
+#: src/baserow/contrib/automation/tools/nodes.py:433
+#, python-format
+msgid "Creating node %(label)s..."
+msgstr "Creazione del nodo %(label)s…"
+
+#: src/baserow/contrib/automation/tools/nodes.py:701
+#, python-format
+msgid "Updating node %(node_id)s..."
+msgstr "Aggiornamento del nodo %(node_id)s…"
+
+#: src/baserow/contrib/automation/tools/nodes.py:754
+#, python-format
+msgid "Deleting node %(node_id)s..."
+msgstr "Eliminazione del nodo %(node_id)s…"
+
+#: src/baserow/contrib/automation/tools/workflows.py:321
+#, python-format
+msgid "Creating workflow %(name)s..."
+msgstr "Creazione del flusso di lavoro %(name)s…"
+
+#: src/baserow/contrib/dashboard/actions.py:26
+msgid "Rotate dashboard slug"
+msgstr "Rigenera l'URL pubblico della dashboard"
+
+#: src/baserow/contrib/dashboard/actions.py:27
+msgid "Dashboard public URL slug rotated"
+msgstr "URL pubblico della dashboard rigenerato"
+
+#: src/baserow/contrib/dashboard/actions.py:82
+msgid "Update dashboard sharing"
+msgstr "Aggiorna la condivisione della dashboard"
+
+#: src/baserow/contrib/dashboard/actions.py:83
+msgid "Sharing settings updated"
+msgstr "Impostazioni di condivisione aggiornate"
+
+#: src/baserow/contrib/dashboard/actions.py:151
+#, python-format
+msgid "Sharing settings updated (%(changes)s)"
+msgstr "Impostazioni di condivisione aggiornate (%(changes)s)"
+
+#: src/baserow/contrib/dashboard/actions.py:175
+msgid "made public"
+msgstr "dashboard resa pubblica"
+
+#: src/baserow/contrib/dashboard/actions.py:175
+msgid "made private"
+msgstr "dashboard resa privata"
+
+#: src/baserow/contrib/dashboard/actions.py:181
+msgid "password set"
+msgstr "password impostata"
+
+#: src/baserow/contrib/dashboard/actions.py:183
+msgid "password removed"
+msgstr "password rimossa"
+
+#: src/baserow/contrib/dashboard/actions.py:188
+msgid "password changed"
+msgstr "password modificata"
+
+#: src/baserow/contrib/dashboard/actions.py:192
+msgid "Baserow logo shown"
+msgstr "logo di Baserow visibile"
+
+#: src/baserow/contrib/dashboard/actions.py:194
+msgid "Baserow logo hidden"
+msgstr "logo di Baserow nascosto"
+
+#: src/baserow/contrib/dashboard/actions.py:198
+msgid "nothing changed"
+msgstr "nessuna modifica"
+
+#: src/baserow/contrib/dashboard/tools/dashboards.py:77
+#, python-format
+msgid "Creating dashboard %(name)s..."
+msgstr "Creazione della dashboard %(name)s…"
+
+#: src/baserow/contrib/dashboard/tools/widgets.py:471
+#, python-format
+msgid "Creating widget %(title)s..."
+msgstr "Creazione del widget %(title)s…"
+
+#: src/baserow/contrib/dashboard/tools/widgets.py:575
+#, python-format
+msgid "Updating widget %(id)s..."
+msgstr "Aggiornamento del widget %(id)s…"
+
+#: src/baserow/contrib/automation/nodes/node_types.py:770
+msgid "Wait"
+msgstr "Attendi"
+
+#: src/baserow/contrib/automation/tools/automations.py:37
+#, python-format
+msgid "Creating automation %(name)s..."
+msgstr "Creazione dell'automazione %(name)s…"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2471
+msgid "Seconds"
+msgstr "Secondi"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2472
+msgid "The number of seconds waited."
+msgstr "Il numero di secondi di attesa."
+
+#: src/baserow/contrib/integrations/core/service_types.py:2478
+msgid "Resumed at"
+msgstr "Ora di ripresa"
+
+#: src/baserow/contrib/integrations/core/service_types.py:2479
+msgid "When the wait ended."
+msgstr "Il momento in cui è terminata l'attesa."
+
+#: src/baserow/contrib/integrations/mcp/actions.py:14
+#: src/baserow/contrib/integrations/oauth_account/actions.py:15
+#, python-format
+msgid "in application \"%(application_name)s\" (%(application_id)s)."
+msgstr "nell'applicazione «%(application_name)s» (%(application_id)s)."
+
+#: src/baserow/contrib/integrations/mcp/actions.py:44
+msgid "Update MCP server tools"
+msgstr "Aggiorna gli strumenti del server MCP"
+
+#: src/baserow/contrib/integrations/mcp/actions.py:45
+#, python-format
+msgid ""
+"Tools of MCP server \"%(integration_name)s\" (%(integration_id)s) updated"
+msgstr ""
+"Strumenti del server MCP «%(integration_name)s» (%(integration_id)s) "
+"aggiornati"
+
+#: src/baserow/contrib/integrations/mcp/actions.py:96
+msgid "Connect MCP server account"
+msgstr "Collega un account al server MCP"
+
+#: src/baserow/contrib/integrations/mcp/actions.py:98
+#, python-format
+msgid ""
+"Account connected to MCP server \"%(integration_name)s\" (%(integration_id)s)"
+msgstr ""
+"Account collegato al server MCP «%(integration_name)s» (%(integration_id)s)"
+
+#: src/baserow/contrib/integrations/mcp/actions.py:138
+msgid "Disconnect MCP server account"
+msgstr "Scollega un account dal server MCP"
+
+#: src/baserow/contrib/integrations/mcp/actions.py:140
+#, python-format
+msgid ""
+"Account disconnected from MCP server \"%(integration_name)s\" "
+"(%(integration_id)s)"
+msgstr ""
+"Account scollegato dal server MCP «%(integration_name)s» (%(integration_id)s)"
+
+#: src/baserow/contrib/integrations/oauth_account/actions.py:49
+msgid "Connect account"
+msgstr "Collega account"
+
+#: src/baserow/contrib/integrations/oauth_account/actions.py:51
+#, python-format
+msgid ""
+"Account connected to integration \"%(integration_name)s\" "
+"(%(integration_id)s)"
+msgstr ""
+"Account collegato all'integrazione «%(integration_name)s» "
+"(%(integration_id)s)"
+
+#: src/baserow/contrib/integrations/oauth_account/actions.py:105
+msgid "Disconnect account"
+msgstr "Scollega account"
+
+#: src/baserow/contrib/integrations/oauth_account/actions.py:107
+#, python-format
+msgid ""
+"Account disconnected from integration \"%(integration_name)s\" "
+"(%(integration_id)s)"
+msgstr ""
+"Account scollegato dall'integrazione «%(integration_name)s» "
+"(%(integration_id)s)"

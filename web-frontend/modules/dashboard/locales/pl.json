@@ -1,6 +1,8 @@
 {
     "dashboard": {
-        "descriptionPlaceholder": "Opis"
+        "descriptionPlaceholder": "Opis",
+        "addWidget": "Dodaj widżet",
+        "widgetsLoading": "Trwa ładowanie pulpitu...."
     },
     "dashboardHeader": {
         "doneEditing": "Zakończono edycję"
@@ -43,5 +45,55 @@
     },
     "trashType": {
         "widget": "widżet"
+    },
+    "lastViewedItemType": {
+        "dashboard": "Pulpit"
+    },
+    "shareDashboardLink": {
+        "shareDashboard": "Udostępnij pulpit",
+        "notSharedTitle": "Ten pulpit nie jest jeszcze udostępniony",
+        "notSharedText": "Prywatny link do udostępniania umożliwia przeglądanie danych zawartych na tym pulpicie.",
+        "createPrivateLink": "Utwórz prywatny link",
+        "sharedTitle": "Ten pulpit jest obecnie udostępniony za pośrednictwem prywatnego linku",
+        "sharedDescription": "Użytkownicy posiadający link mogą wyświetlić ten pulpit.",
+        "copyURL": "Skopiuj URL",
+        "generateNewUrl": "Wygeneruj nowy URL",
+        "disableLink": "Dezaktywuj udostępniony link",
+        "restrictWithPassword": "Ogranicz dostęp przy pomocy hasła",
+        "passwordProtected": "Dostęp wymaga użycia hasła",
+        "changePassword": "Zmień hasło"
+    },
+    "dashboardRotateSlugModal": {
+        "title": "Odświeżyć URL pulpitu {dashboardName}?",
+        "refreshWarning": "Po odświeżeniu zostanie wygenerowany nowy URL i poprzedni nie będzie już działał. Oznacza to, że nikt, komu udostępniłeś ten URL, nie będzie miał dostępu do tego pulpitu.",
+        "generateNewUrl": "Wygeneruj nowy URL",
+        "success": "Nowy URL został wygenerowany"
+    },
+    "dashboardEnablePasswordModal": {
+        "title": "Wprowadź hasło",
+        "description": "Dostęp do linku będzie możliwy po wprowadzeniu hasła. Hasło to musi składać się z co najmniej 8 znaków. Hasło zostanie zapisane w postaci zaszyfrowanej.",
+        "setPassword": "Ustaw hasło",
+        "changeTitle": "Zmień hasło",
+        "changeDescription": "Po zmianie hasła poprzednie nie będzie działać. Hasło musi składać się z co najmniej 8 znaków. Hasło zostanie zapisane w postaci zaszyfrowanej.",
+        "changePassword": "Zmień hasło",
+        "placeholder": "Hasło"
+    },
+    "dashboardDisablePasswordModal": {
+        "title": "Wyłączyć ochronę hasłem dla tego linku?",
+        "description": "Po wyłączeniu hasło zostanie usunięte i nie będzie możliwe jego odzyskanie.",
+        "disable": "Wyłącz"
+    },
+    "publicDashboard": {
+        "noWidgets": "Na tym pulpicie nie ma jeszcze żadnych widżetów.",
+        "reportAbuse": "Zgłoś nadużycia"
+    },
+    "publicDashboardAuth": {
+        "title": "Wymagane jest hasło",
+        "description": "Aby uzyskać dostęp do tej strony, musisz podać hasło.",
+        "passwordLabel": "Hasło",
+        "passwordPlaceholder": "Hasło...",
+        "continue": "Kontynuuj",
+        "incorrectPasswordTitle": "Niewłaściwe hasło",
+        "incorrectPasswordText": "Podane hasło jest niewłaściwe."
     }
 }

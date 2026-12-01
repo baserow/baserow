@@ -3,14 +3,21 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 import pytest
+from rest_framework import serializers
 from rest_framework.status import HTTP_200_OK
 from tqdm import tqdm
 
 from baserow.contrib.integrations.local_baserow.integration_types import (
     LocalBaserowIntegrationType,
 )
+from baserow.core.admin.users.handler import UserAdminHandler
+from baserow.core.cache import local_cache
+from baserow.core.handler import CoreHandler
+from baserow.core.integrations.exceptions import IntegrationImproperlyConfigured
 from baserow.core.integrations.registries import integration_type_registry
 from baserow.core.integrations.service import IntegrationService
+from baserow.core.snapshots.handler import SnapshotHandler
+from baserow.core.utils import Progress
 
 
 @pytest.mark.django_db
@@ -24,7 +31,308 @@ def test_create_local_baserow_integration_with_user(data_fixture):
         user, integration_type, application=application
     )
 
-    assert integration.authorized_user.id == user.id
+    assert integration.authorized_subject == user
+    assert integration.authorized_subject_type == "auth.User"
+    assert integration.authorized_subject_id == user.id
+
+
+@pytest.mark.django_db
+def test_authorized_subject_is_locally_cached(data_fixture):
+    user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    integration = data_fixture.create_local_baserow_integration(
+        application=application, user=user
+    )
+
+    with local_cache.context(), CaptureQueriesContext(connection) as queries:
+        assert integration.authorized_subject == user
+        assert integration.authorized_subject == user
+
+    assert len(queries) == 1
+
+
+@pytest.mark.django_db
+def test_update_local_baserow_integration_authorizes_current_user_only(data_fixture):
+    user = data_fixture.create_user()
+    other_user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    identity = data_fixture.create_identity(
+        workspace=application.workspace, name="Writer", role_uid="ADMIN"
+    )
+    integration = data_fixture.create_local_baserow_integration(
+        application=application, authorized_identity=identity
+    )
+
+    updated_integration = (
+        IntegrationService()
+        .update_integration(
+            user,
+            integration,
+            authorized_subject_type="auth.User",
+            authorized_subject_id=user.id,
+        )
+        .integration
+    )
+
+    assert updated_integration.authorized_subject == user
+
+    with pytest.raises(serializers.ValidationError):
+        IntegrationService().update_integration(
+            user,
+            updated_integration,
+            authorized_subject_type="auth.User",
+            authorized_subject_id=other_user.id,
+        )
+
+
+@pytest.mark.django_db
+def test_update_local_baserow_integration_keeps_existing_authorization(data_fixture):
+    user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    identity = data_fixture.create_identity(
+        workspace=application.workspace, name="Writer", role_uid="ADMIN"
+    )
+    integration = data_fixture.create_local_baserow_integration(
+        application=application, authorized_identity=identity
+    )
+
+    updated_integration = (
+        IntegrationService()
+        .update_integration(user, integration, name="Renamed integration")
+        .integration
+    )
+
+    assert updated_integration.name == "Renamed integration"
+    assert updated_integration.authorized_subject == identity
+
+
+@pytest.mark.django_db
+def test_workspace_members_bind_an_integration_to_an_identity(data_fixture):
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(
+        user=admin, custom_permissions=[(member, "MEMBER")]
+    )
+    application = data_fixture.create_builder_application(workspace=workspace)
+    identity = data_fixture.create_identity(workspace=workspace, role_uid="ADMIN")
+    integration_type = integration_type_registry.get("local_baserow")
+
+    integration = IntegrationService().create_integration(
+        member,
+        integration_type,
+        application=application,
+        authorized_subject_type="auth.User",
+        authorized_subject_id=identity.id,
+    )
+
+    assert integration.authorized_subject == identity
+
+
+def _application_acting_as(data_fixture, authorized_by: str):
+    """
+    Creates an application whose integration acts as an identity or as the admin.
+
+    :param authorized_by: Either `identity` or `admin`.
+    :return: The application and the admin, member and identity of its workspace.
+    """
+
+    people = {"admin": data_fixture.create_user(), "member": data_fixture.create_user()}
+    workspace = data_fixture.create_workspace(
+        user=people["admin"], custom_permissions=[(people["member"], "MEMBER")]
+    )
+    people["identity"] = data_fixture.create_identity(workspace=workspace)
+    application = data_fixture.create_builder_application(workspace=workspace)
+    subject = (
+        "authorized_identity" if authorized_by == "identity" else "authorized_user"
+    )
+    data_fixture.create_local_baserow_integration(
+        application=application, **{subject: people[authorized_by]}
+    )
+    return application, people
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "authorized_by,copied_by,acts_as",
+    [
+        ("identity", "admin", "identity"),
+        ("identity", "member", "identity"),
+        ("admin", "member", "admin"),
+    ],
+)
+def test_a_copy_keeps_the_identity_for_members_who_may_bind_it(
+    data_fixture, authorized_by, copied_by, acts_as
+):
+    application, people = _application_acting_as(data_fixture, authorized_by)
+
+    copy = CoreHandler().duplicate_application(people[copied_by], application)
+
+    integration = copy.integrations.get().specific
+    assert integration.authorized_subject_id == people[acts_as].id
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "authorized_by,restored_by,acts_as",
+    [
+        ("identity", "admin", "identity"),
+        ("identity", "member", "identity"),
+        ("admin", "member", "admin"),
+    ],
+)
+def test_a_restored_snapshot_keeps_the_identity_for_members_who_may_bind_it(
+    data_fixture, authorized_by, restored_by, acts_as
+):
+    application, people = _application_acting_as(data_fixture, authorized_by)
+    snapshot = data_fixture.create_snapshot(
+        snapshot_from_application=application,
+        name="Before",
+        created_by=people["admin"],
+    )
+    snapshots = SnapshotHandler()
+    snapshots.perform_create(snapshot, Progress(total=100))
+    snapshot.refresh_from_db()
+
+    restored = snapshots.perform_restore(
+        snapshot, Progress(total=100), restored_by=people[restored_by]
+    )
+
+    integration = restored.integrations.get().specific
+    assert integration.authorized_subject_id == people[acts_as].id
+
+
+@pytest.mark.django_db
+def test_update_local_baserow_integration_reauthorizes_with_current_user(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    identity = data_fixture.create_identity(
+        workspace=application.workspace, name="Writer", role_uid="ADMIN"
+    )
+    integration = data_fixture.create_local_baserow_integration(
+        application=application, authorized_identity=identity
+    )
+
+    updated_integration = (
+        IntegrationService()
+        .update_integration(
+            user,
+            integration,
+            authorized_subject_type=None,
+            authorized_subject_id=None,
+        )
+        .integration
+    )
+
+    assert updated_integration.authorized_subject == user
+
+
+@pytest.mark.django_db
+def test_update_local_baserow_integration_does_not_reauthorize_a_trashed_identity(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    identity = data_fixture.create_identity(
+        workspace=application.workspace, name="Writer", role_uid="ADMIN"
+    )
+    integration = data_fixture.create_local_baserow_integration(
+        application=application, authorized_identity=identity
+    )
+    identity.profile.trashed = True
+    identity.profile.save(update_fields=["trashed"])
+
+    updated_integration = (
+        IntegrationService()
+        .update_integration(
+            user,
+            integration,
+            name="Renamed integration",
+            authorized_subject_type=None,
+            authorized_subject_id=None,
+        )
+        .integration
+    )
+
+    assert updated_integration.name == "Renamed integration"
+    assert updated_integration.authorized_subject_type == "auth.User"
+    assert updated_integration.authorized_subject_id == identity.id
+    assert updated_integration.authorized_subject is None
+
+
+@pytest.mark.django_db
+def test_import_legacy_authorized_user_reauthorizes_the_importing_user(data_fixture):
+    importing_user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=importing_user)
+    integration_type = integration_type_registry.get("local_baserow")
+
+    imported = integration_type.import_serialized(
+        application,
+        {
+            "id": 1,
+            "name": "Legacy local Baserow",
+            "order": "1.00000000000000000000",
+            "type": "local_baserow",
+            "authorized_user": "former-user@example.com",
+        },
+        {"import_workspace_id": application.workspace_id},
+    )
+    integration_type.after_import(importing_user, imported)
+    imported.refresh_from_db()
+
+    assert imported.authorized_subject == importing_user
+    assert imported.authorized_subject_type == "auth.User"
+    assert imported.authorized_subject_id == importing_user.id
+
+
+@pytest.mark.django_db
+def test_import_legacy_authorization_reuses_workspace_users(data_fixture):
+    user = data_fixture.create_user()
+    application = data_fixture.create_builder_application(user=user)
+    integration_type = integration_type_registry.get("local_baserow")
+    cache = {}
+    id_mapping = {"import_workspace_id": application.workspace_id}
+
+    with CaptureQueriesContext(connection) as queries:
+        for integration_id in (1, 2):
+            imported = integration_type.import_serialized(
+                application,
+                {
+                    "id": integration_id,
+                    "name": "Legacy local Baserow",
+                    "order": "1.00000000000000000000",
+                    "type": "local_baserow",
+                    "authorized_user": user.username,
+                },
+                id_mapping,
+                cache=cache,
+            )
+            assert imported.authorized_subject_type == "auth.User"
+            assert imported.authorized_subject_id == user.id
+
+    user_queries = [query for query in queries if 'FROM "auth_user"' in query["sql"]]
+    assert len(user_queries) == 1
+
+
+@pytest.mark.django_db
+def test_admin_deleting_user_clears_their_integration_authorization(data_fixture):
+    admin_user = data_fixture.create_user(is_staff=True)
+    user_to_delete = data_fixture.create_user()
+    integration = data_fixture.create_local_baserow_integration(
+        authorized_user=user_to_delete
+    )
+    other_integration = data_fixture.create_local_baserow_integration(
+        authorized_user=admin_user
+    )
+
+    UserAdminHandler().delete_user(admin_user, user_to_delete.id)
+
+    integration.refresh_from_db()
+    assert integration.authorized_subject_type is None
+    assert integration.authorized_subject_id is None
+    other_integration.refresh_from_db()
+    assert other_integration.authorized_subject_id == admin_user.id
 
 
 @pytest.mark.django_db
@@ -35,6 +343,27 @@ def test_get_local_baserow_databases_no_databases(data_fixture):
     databases = LocalBaserowIntegrationType.get_local_baserow_databases(integration)
 
     assert len(databases) == 0
+
+
+@pytest.mark.django_db
+def test_get_local_baserow_databases_with_identity(data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    identity = data_fixture.create_identity(
+        workspace=workspace, name="Reader", role_uid="ADMIN"
+    )
+    builder = data_fixture.create_builder_application(workspace=workspace)
+    integration = data_fixture.create_local_baserow_integration(
+        authorized_user=user,
+        authorized_identity=identity,
+        application=builder,
+    )
+    database = data_fixture.create_database_application(workspace=workspace)
+    data_fixture.create_database_table(database=database)
+
+    databases = LocalBaserowIntegrationType.get_local_baserow_databases(integration)
+
+    assert [item.id for item in databases] == [database.id]
 
 
 @pytest.mark.django_db
@@ -90,7 +419,7 @@ def test_get_local_baserow_databases_number_of_queries(
     database = data_fixture.create_database_application(user=user, workspace=workspace)
     table = data_fixture.create_database_table(database=database)
 
-    with CaptureQueriesContext(connection) as queries:
+    with local_cache.context(), CaptureQueriesContext(connection) as queries:
         LocalBaserowIntegrationType.get_local_baserow_databases(integration)
 
     data_fixture.create_database_table(database=database)
@@ -99,7 +428,7 @@ def test_get_local_baserow_databases_number_of_queries(
     )
     data_fixture.create_database_table(database=database_2)
 
-    with CaptureQueriesContext(connection) as queries_2:
+    with local_cache.context(), CaptureQueriesContext(connection) as queries_2:
         LocalBaserowIntegrationType.get_local_baserow_databases(integration)
 
     assert len(queries.captured_queries) == len(queries_2.captured_queries)
@@ -265,13 +594,33 @@ def test_after_import(data_fixture):
         user, integration_type, application=application
     )
 
-    integration.authorized_user = None
+    integration.authorized_subject_type = None
+    integration.authorized_subject_id = None
     integration.save()
-
-    assert integration.authorized_user is None
 
     integration.get_type().after_import(user, integration)
 
     integration.refresh_from_db()
 
-    assert integration.authorized_user == user
+    assert integration.authorized_subject == user
+    assert integration.authorized_subject_type == "auth.User"
+    assert integration.authorized_subject_id == user.id
+
+
+@pytest.mark.django_db
+def test_legacy_agent_import_is_rejected_without_reauthorizing(data_fixture):
+    application = data_fixture.create_builder_application()
+    with pytest.raises(IntegrationImproperlyConfigured, match="Legacy agent"):
+        LocalBaserowIntegrationType().import_serialized(
+            application,
+            {
+                "id": 1,
+                "type": "local_baserow",
+                "name": "Old identity",
+                "order": "1.0",
+                "authorized_subject_type": "core.Agent",
+                "authorized_subject_id": 1,
+            },
+            {"import_workspace_id": application.workspace_id},
+        )
+    assert not application.integrations.exists()

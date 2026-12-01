@@ -50,6 +50,7 @@ def test_serializer_get_workflows(automation_fixture):
         {
             "id": workflow.id,
             "name": "test",
+            "description": "",
             "order": 1,
             "automation_id": automation.id,
             "allow_test_run_until": None,
@@ -59,5 +60,7 @@ def test_serializer_get_workflows(automation_fixture):
             "graph": {"0": trigger.id, str(trigger.id): {}},
             "notification_recipient_ids": [],
             "immediate_dispatch": False,
+            "import_report": [],
+            "untrusted_content": False,
         }
     ]

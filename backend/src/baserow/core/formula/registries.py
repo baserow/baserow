@@ -165,6 +165,10 @@ class DataProviderType(
         context created by the get_context method and stored in the context.
         """
 
+    def validate_data(self, dispatch_context: DispatchContext):
+        """Validate this provider's incoming dispatch data when validation is requested."""
+        return None
+
     def import_path(
         self, path: List[str], id_mapping: Dict[int, int], **kwargs
     ) -> List[str]:
@@ -178,11 +182,17 @@ class DataProviderType(
 
         return path
 
-    def is_valid(self, path: List[str]) -> bool:
+    def is_valid(
+        self, path: List[str], validation_context: Optional[Dict[str, Any]] = None
+    ) -> bool:
         """
-        Allows to hook into the path validation process. Not currently implemented.
+        Allows to hook into the path validation process. Nothing is refused by
+        default.
 
         :param path: the list of path strings after the provider name.
+        :param validation_context: What the caller knows about where the formula is
+            read, like the page it is on. Empty when the caller knows nothing.
+        :raises BaserowFormulaException: When the path can't be read.
         """
 
     def extract_properties(
@@ -227,6 +237,14 @@ class DataProviderTypeRegistry(
     """
 
     name = "data_provider"
+
+    # The types registered in any data provider registry, so a formula can be
+    # told to read data without knowing which application it belongs to.
+    all_types: set[str] = set()
+
+    def register(self, instance: DataProviderTypeSubClass):
+        super().register(instance)
+        DataProviderTypeRegistry.all_types.add(instance.type)
 
 
 formula_runtime_function_registry = BaserowRuntimeFormulaFunctionRegistry()

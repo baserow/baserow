@@ -105,7 +105,8 @@ class DjangoChannelsSseServerTransport:
 
         channel_layer = get_channel_layer()
         group_name = f"mcp_sse_{session_id.hex}"
-        channel_name = f"sse_client_{session_id.hex}"
+        # Process-local, so sessions share one Redis connection instead of one each.
+        channel_name = await channel_layer.new_channel()
 
         group_ready = anyio.Event()
 

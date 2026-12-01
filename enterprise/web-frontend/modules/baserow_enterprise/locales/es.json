@@ -29,25 +29,31 @@
     "manageTeamForm": {
         "nameTitle": "Nombre",
         "roleTitle": "Rol por defecto",
-        "inviteMembers": "Añadir miembros",
-        "membersTitle": "Miembros",
+        "inviteMembers": "Gestionar acceso",
+        "membersTitle": "Miembros del equipo",
         "noSubjectsSelected": "Nadie tiene acceso a través de este equipo todavía.",
         "roleHelpText": "Los roles específicos de usuario siempre prevalecerán sobre los roles de equipo.",
         "submit": "Guardar",
-        "accessModalDescription": "Elige las personas y los agentes que pertenecen a este equipo."
+        "accessModalDescription": "Elige a las personas e identidades que pertenecen a este equipo.",
+        "accessModalTitle": "Gestionar el acceso del equipo",
+        "agentLabel": "Agente",
+        "identityLabel": "Identidad"
     },
     "editTeamContext": {
         "edit": "Editar equipo",
-        "remove": "Borrar equipo"
+        "remove": "Eliminar equipo"
     },
     "teamsTable": {
-        "title": "{cuentaEquipos} equipos en {nombreDelEspacioDeTrabajo}",
+        "title": "{teamCount} equipos en {workspaceName}",
         "createNew": "Crear equipo",
         "nameColumn": "Nombre",
         "roleHelpText": "Puede anularse con roles en bases de datos y tablas.",
         "subjectsColumn": "Miembros",
         "createdColumn": "Creado en",
-        "roleColumn": "Rol por defecto"
+        "roleColumn": "Rol por defecto",
+        "emptyDescription": "Agrupa personas e identidades en equipos para gestionar su acceso conjuntamente. Crea un equipo para un departamento o proyecto, luego asigna su rol.",
+        "emptyTitle": "Aún no hay equipos",
+        "search": "Buscar equipos"
     },
     "subjectSampleField": {
         "titleAttr": "{subjectCount} miembros en este equipo."
@@ -63,33 +69,40 @@
     "auditLog": {
         "title": "Registro de auditoría",
         "filterUserTitle": "Usuario",
-        "filterWorkspaceTitle": "Grupo",
+        "filterWorkspaceTitle": "Espacio de trabajo",
         "filterActionTypeTitle": "Tipo de evento",
         "filterFromTimestampTitle": "De fecha",
         "filterFromTimestamp": "De fecha",
         "filterToTimestampTitle": "Hasta la fecha",
         "filterToTimestamp": "Hasta la fecha",
-        "user": "Usuario",
-        "workspace": "Grupo",
+        "user": "Actor",
+        "workspace": "Espacio de trabajo",
         "actionType": "Tipo de evento",
         "description": "Descripción",
         "timestamp": "Marca de tiempo",
         "exportModalTitle": "Exportar a CSV",
         "clearFilters": "Limpiar",
         "allUsers": "Todos los usuarios",
-        "allWorkspaces": "Todos los grupos",
+        "allWorkspaces": "Todos los espacios de trabajo",
         "allActionTypes": "Todos los tipos de eventos",
         "ip_address": "Dirección IP",
         "exportToCsv": "Exportar a CSV",
-        "workspaceTitle": "Registro de auditoría - {nombreDelEspacioDeTrabajo}",
-        "adminTitle": "Registro de auditoría"
+        "workspaceTitle": "Registro de auditoría - {workspaceName}",
+        "adminTitle": "Registro de auditoría",
+        "actorDisplay": "{name} ({id})",
+        "actorType": "Tipo de actor",
+        "allActors": "Todos los actores",
+        "agentsSection": "Agentes",
+        "usersSection": "Usuarios",
+        "filterActorTitle": "Actor",
+        "identitiesSection": "Identidades"
     },
     "auditLogExportModal": {
         "title": "Exportar a CSV",
-        "exportFilename": "Exportación del registro de auditoría administrativa - {fecha}",
+        "exportFilename": "Exportación del registro de auditoría administrativa - {date}",
         "cancelledTitle": "Error de exportación",
         "cancelledDescription": "Algo ha ido mal al exportar el registro de auditoría. Por favor, inténtalo de nuevo.",
-        "exportWorkspaceFilename": " • Espacio de trabajo ({IdEspacioDeTrabajo}) Exportación de registros de auditoría - {fecha}"
+        "exportWorkspaceFilename": " Espacio de trabajo ({workspaceId}) Exportación de registros de auditoría - {date}"
     },
     "authProviders": {
         "addProvider": "Añadir proveedor",
@@ -105,7 +118,7 @@
     },
     "editAuthProviderMenuContext": {
         "edit": "Editar",
-        "delete": "Borrar"
+        "delete": "Eliminar"
     },
     "samlSettingsForm": {
         "domainPlaceholder": "Insertar el nombre de dominio de la empresa...",
@@ -130,14 +143,14 @@
         "emailVerificationNotice": "Asegúrate de que tu proveedor de identidad exija direcciones de correo electrónico verificadas antes de autenticar a los usuarios. Las firmas SAML autentican al proveedor, no la propiedad del correo."
     },
     "createSettingsAuthProviderModal": {
-        "title": "Añadir un nuevo {tipo}"
+        "title": "Añadir un nuevo {type}"
     },
     "updateSettingsAuthProviderModal": {
-        "title": "Editar {nombre}"
+        "title": "Editar {name}"
     },
     "deleteAuthProviderModal": {
-        "title": "Borrar {nombre}",
-        "comment": "¿Realmente quieres borrar este {tipo}?"
+        "title": "Eliminar {name}",
+        "comment": "¿Realmente quieres eliminar este {type}?"
     },
     "loginWithSaml": {
         "signInWithSaml": "Inicio de sesión con SAML SSO",
@@ -161,7 +174,8 @@
         "errorSignupDisabled": "El administrador ha desactivado el registro.",
         "errorWorkspaceInvitationEmailMismatch": "su dirección de correo electrónico no coincide con la invitación.",
         "errorUnverifiedEmail": "el proveedor de identidad no ha verificado tu dirección de correo electrónico. Por favor, verifica tu correo con el proveedor e inténtalo de nuevo.",
-        "errorApplicationUserLimitReached": "El inicio de sesión no está disponible temporalmente. Por favor, contacta al propietario del sitio web o inténtalo de nuevo más tarde."
+        "errorApplicationUserLimitReached": "El inicio de sesión no está disponible temporalmente. Por favor, contacta al propietario del sitio web o inténtalo de nuevo más tarde.",
+        "errorInvitationLinkInvalid": "el enlace de invitación ya no es válido."
     },
     "roles": {
         "builder": {
@@ -269,7 +283,8 @@
     },
     "membersRoleField": {
         "noAccessHelpText": "Este usuario necesita acceso explícito a los recursos.",
-        "adminHelpText": "Los administradores pueden restringir las funciones de otros administradores."
+        "adminHelpText": "Los administradores pueden restringir las funciones de otros administradores.",
+        "adminFullAccessHelpText": "Los administradores tienen acceso total a todo en este espacio de trabajo. Su rol en una base de datos, tabla o vista no puede reducirse. Para restringir a un administrador, reduce primero su rol en el espacio de trabajo."
     },
     "membersPagePlugin": {
         "roleHelpText": "Puede anularse con roles en bases de datos y tablas."
@@ -346,7 +361,10 @@
         "codeRunnerContent": "Ejecuta código JavaScript en nodos de automatización y acciones de flujo de trabajo del constructor de aplicaciones.",
         "xlsFileReader": "Lector de archivos XLS",
         "codeRunner": "Ejecutor de código",
-        "builderGraphElementContent": "Muestra datos basados en fórmulas como un gráfico en páginas de aplicación."
+        "builderGraphElementContent": "Muestra datos basados en fórmulas como un gráfico en páginas de aplicación.",
+        "builderGraphElement": "Elemento de gráfico",
+        "semanticSearchContent": "Encuentra filas por el significado de su texto en lugar de palabras exactas, y usa los resultados en automatizaciones y aplicaciones.",
+        "semanticSearch": "Búsqueda semántica"
     },
     "chatwootSupportSidebarWorkspace": {
         "directSupport": "Soporte directo"
@@ -365,7 +383,7 @@
         "deactivated": "Disponible en los planes Avanzado y Empresa"
     },
     "localBaserowUserSourceForm": {
-        "description": "Cada fila de la tabla es una cuenta de usuario. Seleccione los campos coincidentes en la tabla. El campo de correo electrónico se utilizará para identificar.",
+        "description": "Cada fila en la tabla es una cuenta de usuario. Por favor, selecciona los campos coincidentes en la tabla. El campo de correo electrónico se usará para identificar.",
         "emailFieldLabel": "Selecciona el campo de correo electrónico",
         "noFields": "No hay campos",
         "nameFieldLabel": "Seleccionar campo de nombre",
@@ -447,7 +465,7 @@
     "githubIssuesDataSync": {
         "repo": "Repositorio",
         "repoHelper": "El nombre del repositorio. Típicamente en la esquina superior izquierda `owner / repo`",
-        "apiTokenHelper": "Se puede generar aquí https://github.com/settings/tokens haciendo clic en `Generate new token`, seleccione `All repositories`, luego en `Repository permissions` ponga `Issues` en `read-only`.",
+        "apiTokenHelper": "Se puede generar aquí https://github.com/settings/tokens haciendo clic en `Generate new token`, selecciona `All repositories`, luego bajo `Repository permissions` establece `Issues` en `read-only`.",
         "owner": "Propietario",
         "ownerHelper": "Nombre de usuario o propietario del repositorio. Típicamente en la esquina superior izquierda `owner / repo`",
         "apiToken": "Token API"
@@ -458,7 +476,7 @@
         "projectId": "ID del proyecto",
         "accessToken": "Clave de acceso",
         "projectIdHelper": "El ID del proyecto desde el que quieres sincronizar las incidencias. Puedes encontrarlo yendo a la página de tu proyecto (por ejemplo, https://gitlab.com/baserow/baserow), haz clic en los tres puntos de la esquina superior derecha y, a continuación, en 'Copiar ID de proyecto: 12345678'.",
-        "accessTokenHelper": "Se puede generar aquí https://gitlab.com/-/user_settings/personal_access_tokens haciendo clic en `Add new token`, seleccione `read_api`."
+        "accessTokenHelper": "Se puede generar aquí https://gitlab.com/-/user_settings/personal_access_tokens haciendo clic en `Add new token`, selecciona `read_api`."
     },
     "exportWorkspaceModalWarning": {
         "message": "Ten en cuenta que una exportación no incluirá ningún permiso establecido en la aplicación y sus tablas."
@@ -547,14 +565,18 @@
         "sources": "{count} fuente | {count} fuentes"
     },
     "assistantMessageList": {
-        "disclaimer": "Kuma puede cometer errores, por favor verifica las respuestas"
+        "disclaimer": "Kuma puede cometer errores, por favor verifica las respuestas",
+        "expandReasoning": "Expandir razonamiento",
+        "collapseReasoning": "Contraer razonamiento"
     },
     "assistantMessageActions": {
         "feedbackContextTitle": "Ayúdanos a mejorar",
         "copiedToClipboard": "Copiado al portapapeles",
         "feedbackContextPlaceholder": "¿En qué podemos mejorar? (opcional)",
         "copiedContentToast": "El contenido de la respuesta del Asistente se ha copiado en tu portapapeles",
-        "copyFailed": "Error al copiar al portapapeles"
+        "copyFailed": "Error al copiar al portapapeles",
+        "notHelpful": "Marcar respuesta como no útil",
+        "helpful": "Marcar respuesta como útil"
     },
     "configureDataSyncModal": {
         "periodicInterval": "Configuración periódica"
@@ -596,27 +618,27 @@
     },
     "groupedAggregateRowsDataSourceForm": {
         "series": "Series",
-        "addSeries": "Añadir series",
+        "addSeries": "Añadir serie",
         "data": "Datos",
-        "sourceFieldLabel": "Fuente",
+        "sourceFieldLabel": "Origen",
         "viewFieldLabel": "Vista",
         "notSelected": "No seleccionado"
     },
     "aggregationSeriesForm": {
         "aggregationFieldLabel": "Campo",
         "aggregationTypeLabel": "Resumen",
-        "deleteSeries": "Eliminar series",
+        "deleteSeries": "Eliminar serie",
         "chartType": "Tipo de gráfico",
         "barChart": "Barra",
         "lineChart": "Línea",
-        "pieChart": "Pastel",
+        "pieChart": "Circular",
         "doughnutChart": "Dona",
         "polarAreaChart": "Área polar"
     },
     "aggregationGroupByForm": {
         "groupByFieldLabel": "Agrupar por",
         "groupByNone": "Ninguno",
-        "groupByRowId": "Id de fila"
+        "groupByRowId": "ID de fila"
     },
     "aggregationSortByForm": {
         "none": "Ninguno",
@@ -656,7 +678,7 @@
         "maxFileSize": "Tamaño máximo de archivo",
         "maxFileSizePlaceholder": "Introduce un número…",
         "addFileType": "Añadir tipo de archivo",
-        "fileTypesHelper": "Elige qué extensiones de archivo se permiten (una por línea) en la entrada de archivo (ej. jpg, png, svg, pdf). puedes especificar «image/*», «video/*» o «audio/*» para permitir todos los archivos de estos tipos. Déjalo vacío para permitir todos los tipos de archivo."
+        "fileTypesHelper": "Elige qué tipos de archivo están permitidos (uno por línea). Ingresa una extensión de archivo (ej. jpg, png, pdf), un tipo MIME completo (ej. image/jpeg, application/pdf) o un comodín MIME (ej. image/*, text/*, application/*) para permitir todos los archivos de ese tipo. Deja vacío para permitir todos los tipos de archivo."
     },
     "fileInputElement": {
         "defaultHelpText": "Arrastrar y soltar archivos aquí o hacer clic para seleccionar",
@@ -676,7 +698,8 @@
         "nobodyDescription": "Ningún usuario",
         "allowInForms": "Permitir que este campo se establezca en filas creadas mediante formularios",
         "linkRowWarning": "Este es un campo «Enlace a la tabla». Para asegurarte de que los valores no puedan cambiarse desde la tabla vinculada, por favor asegúrate de establecer también los permisos correctos en la tabla vinculada.",
-        "customDescription": "Solo los usuarios, agentes y miembros de equipos seleccionados que ya tengan un rol de Editor, Constructor o Administrador"
+        "customDescription": "Solo los usuarios, identidades y miembros del equipo seleccionados que ya tienen un rol de Editor, Constructor o Administrador",
+        "customTitle": "Usuarios, identidades o equipos específicos"
     },
     "builderSettingTypes": {
         "customCode": "CSS/JS personalizados"
@@ -710,7 +733,9 @@
     },
     "elementType": {
         "errorUserSourceHasNoLoginOption": "La fuente de usuario seleccionada no tiene opción de inicio de sesión",
-        "errorUserSourceMissing": "No se ha seleccionado ninguna fuente de usuario"
+        "errorUserSourceMissing": "No se ha seleccionado ninguna fuente de usuario",
+        "graphDescription": "Muestra datos impulsados por fórmulas como un gráfico.",
+        "graph": "Gráfico"
     },
     "fieldPermissionsMenuItem": {
         "label": "Editar permisos de campo"
@@ -797,7 +822,7 @@
         "frequencyColumn": "Frecuencia",
         "statusColumn": "Estado",
         "runningSince": "Ejecutándose desde {time}",
-        "idle": "Inactivo",
+        "idle": "En reposo",
         "neverRun": "Nunca ejecutado",
         "runNow": "Ejecutar ahora",
         "edit": "Editar",
@@ -922,7 +947,10 @@
         "errorOtherOptions": "Vuelve atrás para iniciar una base de datos de otra manera, por ejemplo desde una plantilla, una importación o desde cero.",
         "placeholder": "ej. Realiza un seguimiento de proyectos de clientes con fechas límite, responsables y estado.",
         "generating": "Kuma está escribiendo una sugerencia para ti…",
-        "suggestionsTitle": "O empieza con uno de estos"
+        "suggestionsTitle": "O empieza con uno de estos",
+        "label": "Describe tu base de datos",
+        "modelNotSupportedTitle": "Kuma no está disponible",
+        "editDetails": "Editar detalles"
     },
     "aiPromptOnboardingType": {
         "context": "La persona que pregunta trabaja en {industry}, en el equipo {team}. Usa eso para elegir tablas, campos y filas de ejemplo realistas.",
@@ -930,26 +958,153 @@
         "language": "Escribe todo lo que generes en el idioma con código ISO 639-1 \"{language}\"."
     },
     "fieldPermissionSubjectsSelector": {
-        "accessNote": "La selección no otorga acceso a la tabla. Un usuario seleccionado, un agente, o un miembro de un equipo seleccionado debe tener además un rol de Editor, Constructor o Administrador donde esta tabla se encuentra.",
-        "noSelectedSubjects": "Nadie está seleccionado todavía. Usa la búsqueda de arriba para añadir un usuario, agente o equipo.",
-        "teamSearchDescription": "Equipo · {count} miembro | Equipo · {count} miembros"
+        "accessNote": "La selección no concede acceso a la tabla. Un usuario seleccionado, una identidad o un miembro de un equipo seleccionado deben tener además un rol de Editor, Constructor o Administrador donde se encuentra esta tabla.",
+        "noSelectedSubjects": "Todavía no se ha seleccionado a nadie. Usa la búsqueda de arriba para añadir un usuario, identidad o equipo.",
+        "teamSearchDescription": "Equipo · {count} miembro | Equipo · {count} miembros",
+        "canEdit": "Usuarios, identidades y equipos seleccionados",
+        "searchPlaceholder": "Buscar usuarios, identidades o equipos",
+        "addPeopleOrTeams": "Añadir usuarios, identidades o equipos",
+        "searchHint": "Buscar por nombre",
+        "remove": "Quitar {subject}",
+        "teamDescription": "Equipo"
     },
     "applicationUserLimitNotification": {
         "titleReachedEnforced": "{workspaceName} ha alcanzado el límite de usuarios de aplicación de {limit}. Una vez que se supere, nadie podrá iniciar sesión en sus aplicaciones publicadas hasta que actualices el plan.",
-        "titleReached": "{workspaceName} ha alcanzado el límite de usuarios de aplicación de {limit}. Por favor, actualiza el plan.",
-        "titleWarning": "{workspaceName} ha usado {usage} de los {limit} usuarios de aplicación disponibles."
+        "titleReached": "{workspaceName} ha alcanzado el límite de usuarios de aplicación de {limit}. Una vez que supere esto, nadie puede iniciar sesión en sus aplicaciones publicadas hasta que actualices.",
+        "titleWarning": "{workspaceName} ha usado {usage} de los {limit} usuarios de aplicación disponibles.",
+        "titleReachedInstance": "Esta instancia ha alcanzado el límite de usuarios de aplicación de {limit}. Una vez que supere esto, nadie puede iniciar sesión en las aplicaciones publicadas de ningún espacio de trabajo, incluyendo {workspaceName}, hasta que la licencia sea actualizada.",
+        "titleWarningInstance": "Esta instancia ha utilizado {usage} de los {limit} usuarios de la aplicación disponibles. El límite es compartido por todos los espacios de trabajo, incluyendo {workspaceName}."
     },
     "graphElementForm": {
         "labelsHelper": "La fórmula debe resolverse en un `array`. Cada elemento se convierte en una etiqueta del gráfico.",
-        "seriesValuesHelper": "La fórmula debe resolverse en un valor numérico por etiqueta."
+        "seriesValuesHelper": "La fórmula debe resolverse en un valor numérico por etiqueta.",
+        "chartType": "Tipo de gráfico",
+        "series": "Serie {number}",
+        "addSeries": "Añadir serie",
+        "seriesLabel": "Etiqueta de la serie",
+        "seriesColor": "Color",
+        "labels": "Etiquetas",
+        "labelsPlaceholder": "to_array('Jan,Feb,Mar')",
+        "seriesList": "Series",
+        "seriesLabelPlaceholder": "'Ingresos'",
+        "seriesValues": "Valores",
+        "seriesValuesPlaceholder": "to_array('10,20,30')",
+        "barChart": "Barra",
+        "lineChart": "Línea"
     },
     "enterpriseAgents": {
         "retry": "Reintentar",
         "teamsLoadErrorDescription": "Comprueba la conexión e inténtalo de nuevo.",
-        "teamsLoadError": "No se pudieron cargar los equipos."
+        "teamsLoadError": "No se pudieron cargar los equipos.",
+        "noTeams": "No hay equipos",
+        "teams": "Equipos"
     },
     "subjectType": {
         "team": "Equipo",
-        "teams": "Equipos"
+        "teams": "Equipos",
+        "teamMembers": "{count} miembros"
+    },
+    "assistantDashboardPrompt": {
+        "title": "Cuéntanos qué te gustaría crear",
+        "placeholder": "Crear rastreador de activos de la empresa",
+        "build": "Constrúyelo"
+    },
+    "aiProviderModelFeature": {
+        "kumaDescription": "Alimenta el asistente de IA Kuma.",
+        "kuma": "Kuma"
+    },
+    "graphElement": {
+        "noData": "No hay datos para graficar",
+        "series": "Serie {number}"
+    },
+    "aiOnboardingDetailsModal": {
+        "title": "Edita tus detalles",
+        "submit": "Actualizar sugerencias"
+    },
+    "selectAgentsList": {
+        "selectedAmountLabel": "{count} agentes seleccionados",
+        "searchPlaceholder": "Encontrar agentes..."
+    },
+    "shareScope": {
+        "noAccessSelectionDescription": "El miembro, equipo o identidad seleccionado ya no tendrá acceso a este {type}, ni a nada de su interior, salvo que se le asigne un rol allí. | Los {count} miembros, equipos e identidades seleccionados ya no tendrán acceso a este {type}, ni a nada de su interior, salvo que se les asigne un rol allí.",
+        "scopeAdminHelpText": "Tiene acceso total a este {type} y a todo lo que contiene. Los roles establecidos en cualquier cosa dentro no tienen efecto sobre él. Para restringirlo, reduce primero este rol.",
+        "inheritedAdminHelpText": "Administrador del {level}: siempre tiene acceso total a este {type}. El rol establecido aquí no tiene efecto. Para restringirlo, reduce primero su rol de {level}.",
+        "alreadyInvited": "Ya hay una invitación pendiente en este {type}. \nPuedes cambiar su rol en la lista de abajo en lugar de invitar de nuevo.",
+        "noAccessDescription": "{name} ya no tendrá acceso a este {type}, ni a nada dentro de él a menos que se le dé un rol allí.",
+        "fromLevelExplanation": "Todos conservan su rol en este {level} sobre todo lo que hay dentro, incluyendo este {type}, a menos que se les dé otro rol allí.",
+        "alreadyAdmin": "Administrador del {level}: ya tiene acceso total a este {type}. \nPara restringirlo, reduce primero su rol de {level}.",
+        "workspaceInvitationRequired": "Invitar a nuevas personas requiere el permiso de invitación del espacio de trabajo. Todavía puedes conceder acceso a los miembros existentes del espacio de trabajo.",
+        "alreadyAssigned": "Ya tiene un rol en este {type}. \nPuedes cambiarlo en la lista de abajo.",
+        "fromWorkspaceExplanation": "Todos conservan su rol de espacio de trabajo sobre todo lo que hay dentro del espacio de trabajo, incluyendo este {type}.",
+        "noResults": "Ningún {subjects} coincide. Escribe una dirección de correo electrónico completa para invitar a alguien nuevo.",
+        "inviteEmailDescription": "Obtiene el rol {role} solo en este {type} - sin rol en el espacio de trabajo",
+        "emptyTitle": "Nadie tiene un rol establecido en este {type} aún.",
+        "error": {
+            "description": "Hubo un error al obtener los datos de los miembros.",
+            "title": "No se pudieron obtener los datos"
+        },
+        "noInheritedAccess": "Nadie más tiene acceso a este {type}.",
+        "emptyDescription": "Todos los que están por debajo heredan el acceso de los niveles superiores.",
+        "noWorkspaceRole": "Sin rol de espacio de trabajo - solo este {type}",
+        "agentRoleCount": "{count} agente {role} | {count} agentes {role}",
+        "everyoneWithRoleOn": "Todos los que tienen un rol en {name}",
+        "searchPlaceholder": "Busca {subjects}, o escribe un correo electrónico",
+        "directAccess": "Acceso directo en este {type}",
+        "addAs": "Añadir a {count} como {role}",
+        "noAccessConfirm": "Dar sin acceso",
+        "pendingNoWorkspaceRole": "Sin rol de espacio de trabajo",
+        "manageWorkspaceRoles": "Gestionar roles del espacio de trabajo",
+        "everyoneAt": "Todos en {name}",
+        "inheritedAccess": "También tiene acceso",
+        "manageLevelRoles": "Gestionar roles de {level}",
+        "noAccessTitle": "¿Quitar el acceso?",
+        "noSubjectResults": "Ningún {subjects} coincide.",
+        "searchSubjectsPlaceholder": "Buscar {subjects}",
+        "invitePending": "Invitación pendiente",
+        "roleCount": "{count} {role}",
+        "fromWorkspace": "Desde el espacio de trabajo",
+        "roleHere": "{role} aquí",
+        "fromLevel": "Desde {level}",
+        "inherited": "(heredado)",
+        "adminHint": "Administrador",
+        "add": "Añadir",
+        "identityRoleCount": "{count} identidad {role} | {count} identidades {role}"
+    },
+    "subjectRoleAssignments": {
+        "showMore": "Mostrar {count} rol más | Mostrar {count} roles más",
+        "remove": "Eliminar el rol en {name}",
+        "location": "{type} en {path}",
+        "application": "Aplicación",
+        "table": "Tabla",
+        "view": "Vista"
+    },
+    "inviteModal": {
+        "memberRoute": "Invitar a miembros"
+    },
+    "scopeInvitationTarget": {
+        "title": "Compartir {name}",
+        "view": "Ver",
+        "table": "Tabla",
+        "application": "Aplicación",
+        "linkAdminWarning": "Cualquiera con este enlace se convierte en administrador de {name}, y los administradores pueden gestionar todo lo que hay en él, incluido quién tiene acceso a él y sus enlaces de invitación. Compártelo solo con personas de confianza.",
+        "linkDeleteWarning": "¿Seguro que quieres eliminar este enlace de invitación a {name}? Después de eliminarlo, no será posible obtener acceso a través de este enlace. Todos con quienes compartiste el enlace ya no podrán usarlo. Las personas que ya se unieron mediante él conservan su acceso."
+    },
+    "semanticSearchFieldSetting": {
+        "statusPaused": "La indexación está pausada porque el espacio de trabajo ya no tiene el plan avanzado.",
+        "statusUnavailable": "La indexación está pausada porque la búsqueda semántica ya no está configurada en esta instancia.",
+        "statusError": "Los valores no pudieron indexarse porque el servicio de `embeddings` falló. Se reintentará automáticamente.",
+        "unavailable": "La búsqueda semántica requiere que `pgvector` y un servicio de `embeddings` estén configurados en esta instancia.",
+        "statusIncompatible": "La indexación está pausada porque el valor de este campo ya no es texto, por ejemplo porque se eliminó un campo que usa. Continúa automáticamente cuando el valor vuelva a ser texto.",
+        "description": "Hace posible encontrar filas por el significado de los valores de este campo, incluso cuando no contienen las palabras exactas. Puede usarse en la acción de búsqueda semántica.",
+        "incompatible": "La búsqueda semántica no es compatible con este tipo de campo.",
+        "indexing": "Indexando valores para la búsqueda semántica...",
+        "label": "Búsqueda semántica"
+    },
+    "enterpriseIdentities": {
+        "teamsLoadError": "Los equipos no pudieron cargarse.",
+        "teamsLoadErrorDescription": "Comprueba la conexión e inténtalo de nuevo.",
+        "noTeams": "No hay equipos",
+        "teams": "Equipos",
+        "retry": "Reintentar"
     }
 }

@@ -123,6 +123,14 @@ export class ViewOwnershipType extends Registerable {
   }
 
   /**
+   * Returns the fields the user can filter, sort and group the view by when they
+   * can't change the view's own filters, sorts and group bys.
+   */
+  getAdhocFields(view, fields, database, storePrefix) {
+    return fields
+  }
+
+  /**
    * Returns a warning message string to display at the bottom of the sort
    * context menu, or `null` if no warning is needed.
    *
@@ -197,6 +205,6 @@ export class CollaborativeViewOwnershipType extends ViewOwnershipType {
   }
 
   getIconClass() {
-    return 'iconoir-group'
+    return 'baserow-icon-team'
   }
 }

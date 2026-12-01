@@ -1,4 +1,5 @@
 import workspaceStore from '@baserow/modules/core/store/workspace'
+import { RealTimeHandler } from '@baserow/modules/core/plugins/realTimeHandler'
 import authStore from '@baserow/modules/core/store/auth'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { expect, test, vi } from 'vitest'
@@ -19,6 +20,46 @@ describe('Workspace store', () => {
 
   afterEach(() => {
     testApp.afterEach()
+  })
+
+  test('workspace Identity events keep collaborators current without adding members', async () => {
+    await store.dispatch('workspace/forceCreate', {
+      id: 1,
+      users: [{ id: 10, user_id: 20, name: 'Person' }],
+      identities: [],
+    })
+    const events = {}
+    RealTimeHandler.prototype.registerCoreEvents.call({
+      registerEvent: (name, handler) => {
+        events[name] = handler
+      },
+    })
+    const context = { store }
+    events.workspace_identity_updated(context, {
+      workspace_id: 1,
+      identity: { id: 30, user_id: 30, name: 'Ops' },
+    })
+    expect(store.getters['workspace/getCollaborators'](1)).toEqual([
+      expect.objectContaining({ user_id: 20, name: 'Person' }),
+      expect.objectContaining({
+        user_id: 30,
+        name: 'Ops',
+        user_type: 'identity',
+      }),
+    ])
+    events.workspace_identity_updated(context, {
+      workspace_id: 1,
+      identity: { id: 30, user_id: 30, name: 'Support' },
+    })
+    expect(store.getters['workspace/getCollaboratorById'](30).name).toBe(
+      'Support'
+    )
+    expect(store.getters['workspace/get'](1).users).toHaveLength(1)
+    events.workspace_identity_deleted(context, {
+      workspace_id: 1,
+      identity_id: 30,
+    })
+    expect(store.getters['workspace/getCollaboratorById'](30)).toBeUndefined()
   })
 
   test('forceAddWorkspaceUser adds user to a workspace', async () => {
@@ -516,6 +557,8 @@ describe('Workspace store', () => {
 
   test(`forceDeleteWorkspaceUser removes the whole workspace if the
         current user is being removed`, async () => {
+    // Deleting the workspace also cleans up the other stores.
+    const store = testApp.store
     await store.dispatch('auth/forceSetUserData', {
       user: {
         id: 256,
@@ -535,6 +578,7 @@ describe('Workspace store', () => {
           name: 'Workspace 1',
           order: 1,
           permissions: 'ADMIN',
+          _: { selected: false },
           users: [
             {
               id: 73,
@@ -547,6 +591,14 @@ describe('Workspace store', () => {
               created_on: '2022-08-10T14:20:05.629890Z',
             },
           ],
+        },
+        {
+          id: 2,
+          name: 'Workspace 2',
+          order: 2,
+          permissions: 'ADMIN',
+          _: { selected: false },
+          users: [],
         },
       ],
     })
@@ -569,7 +621,30 @@ describe('Workspace store', () => {
     })
 
     const workspaces = store.getters['workspace/getAll']
-    expect(workspaces.length).toBe(0)
+    expect(workspaces.map((workspace) => workspace.id)).toEqual([2])
+  })
+
+  test('forceDelete removes the shared application of the workspace too', async () => {
+    // Deleting the workspace also cleans up the application store.
+    const store = testApp.store
+    const workspace = { id: 1, name: 'Workspace 1', _: { selected: false } }
+    store.replaceState({
+      ...store.state,
+      workspace: { ...workspaceStore.state(), items: [workspace] },
+    })
+    await store.dispatch('application/forceSetAll', {
+      applications: [
+        { id: 1, type: 'database', workspace: { id: 1 }, tables: [] },
+        { id: 2, type: 'shared', workspace: { id: 1 } },
+        { id: 3, type: 'shared', workspace: { id: 2 } },
+      ],
+    })
+
+    await store.dispatch('workspace/forceDelete', workspace)
+
+    expect(store.getters['application/get'](1)).toBeUndefined()
+    expect(store.getters['application/get'](2)).toBeUndefined()
+    expect(store.getters['application/get'](3)).toBeDefined()
   })
 
   test('forceDeleteUser deletes all workspace users across all workspaces', async () => {

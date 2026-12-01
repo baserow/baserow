@@ -8,12 +8,13 @@ database columns, with converters to/from Django ORM representations.
 from dataclasses import dataclass
 from typing import Any, Callable, Literal, Type
 
+from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
-from django.db.models import Q
 
 from pydantic import ConfigDict, Field, create_model
 from pydantic_ai import ModelRetry
 
+from baserow.contrib.database.fields.field_filters import FilterBuilder
 from baserow.contrib.database.fields.field_types import LinkRowFieldType
 from baserow.contrib.database.fields.models import SelectOption as OrmSelectOption
 from baserow.contrib.database.table.models import (
@@ -21,6 +22,11 @@ from baserow.contrib.database.table.models import (
     GeneratedTableModel,
     Table,
 )
+from baserow.contrib.database.table.operations import (
+    ListRowsDatabaseTableOperationType,
+)
+from baserow.contrib.database.views.view_filters import NotEmptyViewFilterType
+from baserow.core.handler import CoreHandler
 from baserow_enterprise.assistant.types import BaseModel
 
 from .base import format_date, format_datetime, parse_date, parse_datetime
@@ -49,7 +55,7 @@ class FieldDefinition:
 _none_to_empty = lambda v: v if v is not None else ""  # noqa: E731
 
 
-def _text_field_def(orm_field, orm_field_type):
+def _text_field_def(orm_field, orm_field_type, user):
     return FieldDefinition(
         str | None,
         Field(..., description="Single-line text", title=orm_field.name),
@@ -58,7 +64,7 @@ def _text_field_def(orm_field, orm_field_type):
     )
 
 
-def _long_text_field_def(orm_field, orm_field_type):
+def _long_text_field_def(orm_field, orm_field_type, user):
     return FieldDefinition(
         str | None,
         Field(..., description="Multi-line text", title=orm_field.name),
@@ -67,20 +73,20 @@ def _long_text_field_def(orm_field, orm_field_type):
     )
 
 
-def _number_field_def(orm_field, orm_field_type):
+def _number_field_def(orm_field, orm_field_type, user):
     return FieldDefinition(
         float | None,
         Field(..., description="Number or None", title=orm_field.name),
     )
 
 
-def _boolean_field_def(orm_field, orm_field_type):
+def _boolean_field_def(orm_field, orm_field_type, user):
     return FieldDefinition(
         bool, Field(..., description="Boolean", title=orm_field.name)
     )
 
 
-def _date_field_def(orm_field, orm_field_type):
+def _date_field_def(orm_field, orm_field_type, user):
     if orm_field.date_include_time:
         return FieldDefinition(
             str | None,
@@ -100,7 +106,7 @@ def _date_field_def(orm_field, orm_field_type):
     )
 
 
-def _single_select_field_def(orm_field, orm_field_type):
+def _single_select_field_def(orm_field, orm_field_type, user):
     choices = [option.value for option in orm_field.select_options.all()]
     if not choices:
         return FieldDefinition()  # Unsupported: no options defined
@@ -117,7 +123,7 @@ def _single_select_field_def(orm_field, orm_field_type):
     )
 
 
-def _multiple_select_field_def(orm_field, orm_field_type):
+def _multiple_select_field_def(orm_field, orm_field_type, user):
     choices = [option.value for option in orm_field.select_options.all()]
     if not choices:
         return FieldDefinition()  # Unsupported: no options defined
@@ -134,22 +140,56 @@ def _multiple_select_field_def(orm_field, orm_field_type):
     )
 
 
-def _link_row_field_def(orm_field, orm_field_type):
-    linked_model = orm_field.link_row_table.get_model()
+def _link_row_field_def(orm_field, orm_field_type, user):
+    linked_table = orm_field.link_row_table
+    linked_model = linked_table.get_model()
     linked_primary_key = linked_model.get_primary_field()
     if linked_primary_key is None:
         return FieldDefinition()
 
-    linked_pk = linked_primary_key.db_column
-    examples = list(
-        linked_model.objects.exclude(
-            Q(**{f"{linked_pk}__isnull": True}) | Q(**{f"{linked_pk}__exact": ""})
-        ).values_list("id", linked_pk)[:10]
+    # Example rows and name lookups read the linked table.
+    can_read_linked_table = CoreHandler().check_permissions(
+        user,
+        ListRowsDatabaseTableOperationType.type,
+        workspace=linked_table.database.workspace,
+        context=linked_table,
+        raise_permission_exceptions=False,
     )
+
+    linked_pk = linked_primary_key.db_column
+    queryset = linked_model.objects.only("id", linked_pk).enhance_by_fields(
+        only_field_ids=[linked_primary_key.id]
+    )
+    # Skip rows without a primary value, as the "is not empty" filter does, for
+    # the field types that filter supports. FilterBuilder.apply_to_queryset is not
+    # used because its DISTINCT makes Postgres read the whole table.
+    not_empty = NotEmptyViewFilterType()
+    if not_empty.field_is_compatible(linked_primary_key):
+        q, annotations = (
+            FilterBuilder()
+            .filter(
+                not_empty.get_filter(
+                    linked_pk,
+                    None,
+                    linked_model._meta.get_field(linked_pk),
+                    linked_primary_key,
+                )
+            )
+            .get_filters_and_annotations()
+        )
+        queryset = queryset.annotate(**annotations).filter(q)
+    # The readable value, as from_django_orm shows it. Not every field type
+    # accepts it back, so the description points to the IDs as well.
+    examples = []
+    if can_read_linked_table:
+        examples = [(row.id, str(row)) for row in queryset[:10]]
 
     def to_django_orm(value):
         if isinstance(value, (str, int)):
             value = [value]
+        if value is not None and not can_read_linked_table:
+            # Left as sent; the row handler refuses the write.
+            return value
         if value is not None:
             try:
                 return LinkRowFieldType().prepare_value_for_db(orm_field, value)
@@ -177,7 +217,8 @@ def _link_row_field_def(orm_field, orm_field_type):
     desc += (
         f" Linked table ID: {orm_field.link_row_table_id}. "
         "Names must exactly match existing rows; this does not create linked rows. "
-        "Use the examples below or list_rows on the linked table to find valid values."
+        "IDs always work. Use the examples below or list_rows on the linked table "
+        "to find them."
     )
     if examples:
         desc += (
@@ -205,17 +246,22 @@ _FIELD_DEF_BUILDERS: dict[str, Callable] = {
 }
 
 
-def get_field_definition(field_object: FieldObject) -> FieldDefinition:
+def get_field_definition(
+    field_object: FieldObject, user: AbstractUser
+) -> FieldDefinition:
     """
     Return a :class:`FieldDefinition` for a table field, or an empty
     (unsupported) definition if the field type has no registered builder.
+
+    :param field_object: The field object to describe.
+    :param user: The user the definition is built for.
     """
 
     orm_field_type = field_object["type"]
     builder = _FIELD_DEF_BUILDERS.get(orm_field_type.type)
     if builder is None:
         return FieldDefinition()
-    return builder(field_object["field"], orm_field_type)
+    return builder(field_object["field"], orm_field_type, user)
 
 
 # ---------------------------------------------------------------------------
@@ -227,12 +273,13 @@ FieldConversions = dict[str, tuple[str, Callable | None, Callable | None]]
 
 
 def _scan_table_fields(
-    table: Table, field_ids: list[int] | None = None
+    table: Table, user: AbstractUser, field_ids: list[int] | None = None
 ) -> tuple[dict[str, tuple], FieldConversions]:
     """
     Scan a table's fields and return Pydantic field specs plus ORM converters.
 
     :param table: The table to scan.
+    :param user: The user the fields are described for.
     :param field_ids: If given, only include fields with these IDs.
     :returns: ``(field_definitions, field_conversions)`` dicts keyed by field name.
     """
@@ -241,7 +288,7 @@ def _scan_table_fields(
     field_conversions: FieldConversions = {}
 
     for field_object in table.get_model().get_field_objects():
-        fd = get_field_definition(field_object)
+        fd = get_field_definition(field_object, user)
         if fd.type is None:
             continue
         if field_ids is not None and field_object["field"].id not in field_ids:
@@ -281,7 +328,7 @@ def _convert_fields(
 
 
 def get_create_row_model(
-    table: Table, field_ids: list[int] | None = None
+    table: Table, user: AbstractUser, field_ids: list[int] | None = None
 ) -> type[BaseModel]:
     """
     Build a Pydantic model for creating rows in the given table.
@@ -290,10 +337,11 @@ def get_create_row_model(
     ``to_django_orm()`` and ``from_django_orm()`` for ORM conversion.
 
     :param table: The table whose columns define the model fields.
+    :param user: The user the model is built for.
     :param field_ids: If given, only include these field IDs.
     """
 
-    field_definitions, field_conversions = _scan_table_fields(table, field_ids)
+    field_definitions, field_conversions = _scan_table_fields(table, user, field_ids)
 
     class CreateRowModel(BaseModel):
         model_config = ConfigDict(extra="forbid")
@@ -329,7 +377,7 @@ def get_create_row_model(
     )
 
 
-def get_update_row_model(table: Table) -> type[BaseModel]:
+def get_update_row_model(table: Table, user: AbstractUser) -> type[BaseModel]:
     """
     Build a Pydantic model for updating rows in the given table.
 
@@ -338,10 +386,11 @@ def get_update_row_model(table: Table) -> type[BaseModel]:
     so omitting a field means "don't change".
 
     :param table: The table whose columns define the model fields.
+    :param user: The user the model is built for.
     """
 
-    create_model_class = get_create_row_model(table)
-    _, field_conversions = _scan_table_fields(table)
+    create_model_class = get_create_row_model(table, user)
+    _, field_conversions = _scan_table_fields(table, user)
 
     # All fields become Optional with default=None
     update_fields = {

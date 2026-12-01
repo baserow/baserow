@@ -15,6 +15,21 @@
 
     <FormGroup
       small-label
+      :label="$t('workflowGeneralSettings.descriptionLabel')"
+      class="padding-top-2"
+      :helper-text="$t('workflowGeneralSettings.descriptionHelp')"
+      :error-message="getFirstErrorMessage('description')"
+    >
+      <FormTextarea
+        v-model="v$.values.description.$model"
+        :rows="5"
+        :placeholder="$t('workflowGeneralSettings.descriptionPlaceholder')"
+        :error="v$.values.description.$error"
+      ></FormTextarea>
+    </FormGroup>
+
+    <FormGroup
+      small-label
       :label="$t('workflowGeneralSettings.workflowDisabledRecipientsLabel')"
       class="padding-top-2"
       :helper-text="
@@ -43,6 +58,24 @@
       </div>
     </FormGroup>
 
+    <div class="margin-top-2">
+      <ApplicationUntrustedContentAlert
+        :key="workflow.id"
+        :content-owner="workflow"
+        :compact="false"
+        :can-trust="
+          !disabled &&
+          $hasPermission(
+            'automation.workflow.update',
+            workflow,
+            automation.workspace.id
+          )
+        "
+        :trust-content="trustContent"
+        :message="$t('automationHeader.untrustedContentWarning')"
+      />
+    </div>
+
     <MemberAssignmentModal
       ref="workflowDisabledRecipientsModal"
       :members="workspaceMembers"
@@ -66,6 +99,7 @@ import { useForm } from '@baserow/modules/core/composables/useForm'
 import WorkspaceService from '@baserow/modules/core/services/workspace'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import MemberAssignmentModal from '@baserow/modules/core/components/workspace/MemberAssignmentModal'
+import ApplicationUntrustedContentAlert from '@baserow/modules/core/components/application/ApplicationUntrustedContentAlert'
 import { clone } from '@baserow/modules/core/utils/object'
 
 defineOptions({
@@ -104,11 +138,21 @@ const root = ref(null)
 const workflowDisabledRecipientsModal = ref(null)
 const workspaceMembers = ref([])
 const membersLoading = ref(false)
+const DESCRIPTION_MAX_LENGTH = 2000
+
 const values = reactive({
   name: '',
+  description: '',
   notification_recipient_ids: [],
 })
-const allowedValues = ['name', 'notification_recipient_ids']
+const allowedValues = ['name', 'description', 'notification_recipient_ids']
+
+const trustContent = () =>
+  store.dispatch('automationWorkflow/update', {
+    automation: props.automation,
+    workflow: props.workflow,
+    values: { untrusted_content: false },
+  })
 
 const rules = computed(() => ({
   values: {
@@ -117,6 +161,12 @@ const rules = computed(() => ({
       maxLength: helpers.withMessage(
         t('error.maxLength', { max: 255 }),
         maxLength(255)
+      ),
+    },
+    description: {
+      maxLength: helpers.withMessage(
+        t('error.maxLength', { max: DESCRIPTION_MAX_LENGTH }),
+        maxLength(DESCRIPTION_MAX_LENGTH)
       ),
     },
   },

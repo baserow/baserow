@@ -1,6 +1,7 @@
 <template>
   <textarea
     ref="textarea"
+    v-pre-hydration-input
     :value="fromValue(currentValue)"
     class="form-textarea"
     :rows="autoExpandable ? minRows : rows"
@@ -26,8 +27,11 @@
 </template>
 
 <script>
+import preHydrationInput from '@baserow/modules/core/directives/preHydrationInput'
+
 export default {
   name: 'FormTextarea',
+  directives: { preHydrationInput },
   props: {
     /**
      * The number of rows to display.
@@ -181,7 +185,7 @@ export default {
       this.$refs.textarea.blur()
     },
     input(event) {
-      const value = toValue(event.target.value)
+      const value = this.toValue(event.target.value)
       // emitting the updated value Vue 3 style.
       this.$emit('update:modelValue', value)
       // emitting the updated value Vue 2 style.

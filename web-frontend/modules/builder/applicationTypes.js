@@ -8,6 +8,7 @@ import BuilderApplicationContext from '@baserow/modules/builder/components/appli
 import { DataProviderType } from '@baserow/modules/core/dataProviderTypes'
 import { pageFinished } from '@baserow/modules/core/utils/routing'
 import { nextTick } from '#imports'
+import { integrationsErrorMessage } from '@baserow/modules/core/utils/integration'
 
 export class BuilderApplicationType extends ApplicationType {
   static getType() {
@@ -30,6 +31,11 @@ export class BuilderApplicationType extends ApplicationType {
   getNamePlural() {
     const { $i18n: i18n } = this.app
     return i18n.t('applicationType.builders')
+  }
+
+  getViewLabel() {
+    const { $i18n: i18n } = this.app
+    return i18n.t('applicationType.viewBuilder')
   }
 
   getDescription() {
@@ -56,6 +62,10 @@ export class BuilderApplicationType extends ApplicationType {
 
   getApplicationContextComponent() {
     return BuilderApplicationContext
+  }
+
+  getErrorMessage(application) {
+    return integrationsErrorMessage(this.app, application.integrations)
   }
 
   getTemplateSidebarComponent() {
@@ -122,15 +132,18 @@ export class BuilderApplicationType extends ApplicationType {
     }
   }
 
-  async loadExtraData(builder, mode) {
+  async loadExtraData(builder, mode, withoutLiveData = false) {
     const { $store, $registry } = this.app
     if (!builder._loadedOnce) {
       const sharedPage = $store.getters['page/getSharedPage'](builder)
-      const [, integrations] = await Promise.all([
+      const [, integrations, workspaceIntegrations] = await Promise.all([
         $store.dispatch('userSource/fetch', {
           application: builder,
         }),
         $store.dispatch('integration/fetch', {
+          application: builder,
+        }),
+        $store.dispatch('integration/fetchWorkspaceIntegrationsOnce', {
           application: builder,
         }),
         // Fetch shared data sources
@@ -150,13 +163,14 @@ export class BuilderApplicationType extends ApplicationType {
         {
           builder,
           mode,
+          withoutLiveData,
         }
       )
 
-      // Null when the list changed under the fetch and it gave up rather
+      // Null when a list changed under the fetch and it gave up rather
       // than write an answer older than the screen. Marking the builder
       // loaded now would leave those dropdowns short for the session.
-      if (integrations !== null) {
+      if (integrations !== null && workspaceIntegrations !== null) {
         await $store.dispatch('application/forceUpdate', {
           application: builder,
           data: { _loadedOnce: true },

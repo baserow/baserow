@@ -1,7 +1,10 @@
 <template>
   <div class="members-role-field">
-    <span
-      v-if="
+    <RoleSelectorButton
+      :icon="selectedRole?.icon"
+      :role-name="selectedRole?.name || ''"
+      :loading="saving"
+      :read-only="
         userId === row.user_id ||
         !$hasPermission(
           'workspace_user.update',
@@ -9,17 +12,8 @@
           column.additionalProps.workspaceId
         )
       "
-    >
-      {{ roleName(roles, row) }}
-    </span>
-    <a
-      v-else
-      ref="editRoleContextLink"
-      @click="$refs.editRoleContext.toggle($refs.editRoleContextLink)"
-    >
-      {{ roleName(roles, row) }}
-      <i class="iconoir-nav-arrow-down"></i>
-    </a>
+      @click="$refs.editRoleContext.toggle($event.currentTarget)"
+    />
     <EditRoleContext
       ref="editRoleContext"
       :subject="row"
@@ -29,18 +23,29 @@
       @update-role="roleUpdate($event)"
     ></EditRoleContext>
     <HelpIcon
+      v-if="teamRoleText"
+      class="members-role-field__team-role"
+      icon="iconoir-community"
+      :tooltip="teamRoleText"
+    />
+    <HelpIcon
       v-if="roleUidSelected === 'NO_ACCESS'"
       :tooltip="$t('membersRoleField.noAccessHelpText')"
     />
     <HelpIcon
       v-if="roleUidSelected === 'ADMIN'"
-      :tooltip="$t('membersRoleField.adminHelpText')"
-      icon="warning-triangle"
+      :tooltip="$t('membersRoleField.adminFullAccessHelpText')"
+      :tooltip-content-classes="[
+        'tooltip__content--expandable',
+        'tooltip__content--expandable-plain-text',
+      ]"
     />
   </div>
 </template>
 
 <script>
+import RoleSelectorButton from '@baserow/modules/core/components/settings/RoleSelectorButton'
+
 import { mapGetters } from 'vuex'
 import { clone } from '@baserow/modules/core/utils/object'
 import RoleAssignmentsService from '@baserow_enterprise/services/roleAssignments'
@@ -51,7 +56,7 @@ import { notifyIf } from '@baserow/modules/core/utils/error'
 export default {
   name: 'MembersRoleField',
   emits: ['refresh', 'row-update'],
-  components: { EditRoleContext },
+  components: { EditRoleContext, RoleSelectorButton },
   props: {
     row: {
       type: Object,
@@ -62,7 +67,15 @@ export default {
       required: true,
     },
   },
+  data() {
+    return {
+      saving: false,
+    }
+  },
   computed: {
+    selectedRole() {
+      return this.roles.find((role) => role.uid === this.row.role_uid)
+    },
     workspace() {
       return this.$store.getters['workspace/get'](
         this.column.additionalProps.workspaceId
@@ -79,18 +92,46 @@ export default {
     roleUidSelected() {
       return this.row[this.column.key]
     },
+    /**
+     * A member with "No role" takes their workspace role from their teams. Tells
+     * which role that is and the teams it comes through, as far as the user may
+     * see them.
+     */
+    teamRoleText() {
+      const teamRole = this.row.team_workspace_role
+      if (this.row.role_uid !== 'NO_ROLE_LOW_PRIORITY' || !teamRole) {
+        return ''
+      }
+      const role =
+        this.workspace?._.roles.find((role) => role.uid === teamRole.role_uid)
+          ?.name || teamRole.role_uid
+      const teams = teamRole.teams.map((team) => team.name)
+      if (teams.length === 0) {
+        return this.$t('membersRoleField.teamRoleHiddenTeams', { role })
+      }
+      return this.$t(
+        'membersRoleField.teamRole',
+        {
+          role,
+          teams: new Intl.ListFormat(this.$i18n.locale, {
+            type: 'conjunction',
+          }).format(teams),
+        },
+        teams.length
+      )
+    },
     ...mapGetters({ userId: 'auth/getUserId' }),
   },
   methods: {
-    roleName(roles, row) {
-      const role = roles.find((r) => r.uid === row.role_uid)
-      return role?.name || ''
-    },
     async roleUpdate({ uid: permissionsNew, subject: member }) {
       const oldMember = clone(member)
       const newMember = clone(member)
       newMember.role_uid = permissionsNew
       this.$emit('row-update', newMember)
+      // The button shows that the change is on its way until it is saved. Other
+      // columns, like the highest role, depend on it, so the rows are fetched
+      // again, quietly as they only change in place.
+      this.saving = true
 
       try {
         await RoleAssignmentsService(this.$client).assignRole(
@@ -101,10 +142,12 @@ export default {
           'workspace',
           permissionsNew
         )
-        this.$emit('refresh')
+        this.$emit('refresh', { silent: true })
       } catch (error) {
         this.$emit('row-update', oldMember)
         notifyIf(error)
+      } finally {
+        this.saving = false
       }
     },
   },

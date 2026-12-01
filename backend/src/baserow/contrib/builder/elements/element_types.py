@@ -1,10 +1,12 @@
 import abc
 import uuid
+from collections import defaultdict
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import (
     Any,
     Callable,
+    Collection,
     Dict,
     Generator,
     List,
@@ -38,6 +40,8 @@ from baserow.contrib.builder.elements.mixins import (
     ContainerElementTypeMixin,
     FormElementTypeMixin,
     MultiPageElementTypeMixin,
+    get_saved_values,
+    get_value_names,
 )
 from baserow.contrib.builder.elements.models import (
     INPUT_TEXT_TYPES,
@@ -113,6 +117,7 @@ from baserow.core.formula.validator import (
     ensure_numeric,
     ensure_string_or_integer,
 )
+from baserow.core.import_export.untrusted_content import UntrustedContentTypeMixin
 from baserow.core.registry import Instance, T
 from baserow.core.services.dispatch_context import DispatchContext
 from baserow.core.user_files.handler import UserFileHandler
@@ -151,6 +156,9 @@ class ColumnElementType(ContainerElementTypeMixin, ElementType):
         layout_type: str
         column_weights: list
         column_stacking: Dict[str, str]
+
+    def get_event_names(self, instance: ColumnElement) -> List[str]:
+        return [EventTypes.CLICK.value]
 
     @property
     def serializer_field_names(self):
@@ -431,6 +439,9 @@ class SimpleContainerElementType(ContainerElementTypeMixin, ElementType):
     class SerializedDict(ContainerElementTypeMixin.SerializedDict):
         pass
 
+    def get_event_names(self, instance: SimpleContainerElement) -> List[str]:
+        return [EventTypes.CLICK.value]
+
     def get_pytest_params(self, pytest_data_fixture) -> Dict[str, Any]:
         return {}
 
@@ -590,6 +601,9 @@ class RecordSelectorElementType(
         placeholder: BaserowFormulaObject
         multiple: bool
         option_name_suffix: BaserowFormulaObject
+
+    def get_event_names(self, instance: RecordSelectorElement) -> List[str]:
+        return [EventTypes.CHANGE.value]
 
     @property
     def serializer_field_overrides(self):
@@ -792,10 +806,8 @@ class RecordSelectorElementType(
                 else ([] if value is None or value == "" else [value])
             )
             record_ids = set(service_type.prepare_record_ids(raw_record_ids))
-            record_names = service_type.get_record_names(
-                service.specific,
-                record_ids,
-                dispatch_context,
+            record_names = DataSourceHandler().get_record_names(
+                data_source, record_ids, dispatch_context
             )
             available_record_ids = set(record_names.keys())
         except (ValidationError, DRFValidationError) as err:
@@ -842,6 +854,9 @@ class HeadingElementType(ElementType):
     class SerializedDict(ElementDict):
         value: BaserowFormulaObject
         level: int
+
+    def get_event_names(self, instance: HeadingElement) -> List[str]:
+        return [EventTypes.CLICK.value]
 
     def get_graph_point_label(self, instance: HeadingElement) -> str:
         value = instance.value
@@ -909,6 +924,9 @@ class TextElementType(ElementType):
     class SerializedDict(ElementDict):
         value: BaserowFormulaObject
         format: str
+
+    def get_event_names(self, instance: TextElement) -> List[str]:
+        return [EventTypes.CLICK.value]
 
     def get_pytest_params(self, pytest_data_fixture):
         return {
@@ -1085,7 +1103,10 @@ class NavigationElementManager:
 
         if len(page_params) != 0 and navigate_to_page_id is not None:
             page = (
-                PageHandler().get_page(navigate_to_page_id)
+                # A link can name a trashed page, as the editor or an undo sends it.
+                PageHandler().get_page(
+                    navigate_to_page_id, base_queryset=Page.objects_and_trash
+                )
                 if navigate_to_page_id is not None
                 else instance.navigate_to_page
             )
@@ -1288,6 +1309,9 @@ class ImageElementType(ElementType):
         image_url: BaserowFormulaObject
         alt_text: BaserowFormulaObject
 
+    def get_event_names(self, instance: ImageElement) -> List[str]:
+        return [EventTypes.CLICK.value]
+
     def get_pytest_params(self, pytest_data_fixture):
         return {
             "image_source_type": ImageElement.IMAGE_SOURCE_TYPES.UPLOAD,
@@ -1376,6 +1400,7 @@ class ImageElementType(ElementType):
         self,
         element: Element,
         prop_name: BaserowFormula,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -1386,7 +1411,12 @@ class ImageElementType(ElementType):
             )
 
         return super().serialize_property(
-            element, prop_name, files_zip=files_zip, storage=storage, cache=cache
+            element,
+            prop_name,
+            import_export_config=import_export_config,
+            files_zip=files_zip,
+            storage=storage,
+            cache=cache,
         )
 
     def deserialize_property(
@@ -1490,6 +1520,9 @@ class RatingInputElementType(InputElementType):
         "label",
     ]
     simple_formula_fields = ["value", "label"]
+
+    def get_event_names(self, instance: RatingInputElement) -> List[str]:
+        return [EventTypes.CHANGE.value]
 
     class SerializedDict(ElementDict):
         label: BaserowFormulaObject
@@ -1696,6 +1729,10 @@ class InputTextElementType(InputElementType):
                 raise TypeError(f"{value} is not a valid number") from exc
 
         elif element.validation_type == "email":
+            # The frontend mirrors this in `isValidStrictEmail`
+            # (`web-frontend/modules/core/utils/string.js`). If the validator here
+            # changes, that helper and the shared vectors in
+            # `test_input_text_element_is_valid` must change too.
             try:
                 validate_email(value)
             except ValidationError as exc:
@@ -1758,6 +1795,9 @@ class CheckboxElementType(InputElementType):
     allowed_fields = ["label", "default_value", "required"]
     serializer_field_names = ["label", "default_value", "required"]
     simple_formula_fields = ["label", "default_value"]
+
+    def get_event_names(self, instance: CheckboxElement) -> List[str]:
+        return [EventTypes.CHANGE.value]
 
     class SerializedDict(ElementDict):
         label: BaserowFormulaObject
@@ -1840,6 +1880,7 @@ class ChoiceElementType(FormElementTypeMixin, ElementType):
         "placeholder",
         "multiple",
         "show_as_dropdown",
+        "show_search",
         "option_type",
         "formula_value",
         "formula_name",
@@ -1852,6 +1893,7 @@ class ChoiceElementType(FormElementTypeMixin, ElementType):
         "options",
         "multiple",
         "show_as_dropdown",
+        "show_search",
         "option_type",
         "formula_value",
         "formula_name",
@@ -1864,6 +1906,7 @@ class ChoiceElementType(FormElementTypeMixin, ElementType):
         "options",
         "multiple",
         "show_as_dropdown",
+        "show_search",
         "option_type",
         "formula_value",
         "formula_name",
@@ -1884,9 +1927,13 @@ class ChoiceElementType(FormElementTypeMixin, ElementType):
         options: List
         multiple: bool
         show_as_dropdown: bool
+        show_search: bool
         option_type: str
         formula_value: BaserowFormulaObject
         formula_name: BaserowFormulaObject
+
+    def get_event_names(self, instance: ChoiceElement) -> List[str]:
+        return [EventTypes.CHANGE.value]
 
     @property
     def serializer_field_overrides(self):
@@ -1930,6 +1977,11 @@ class ChoiceElementType(FormElementTypeMixin, ElementType):
                 default=True,
                 required=False,
             ),
+            "show_search": serializers.BooleanField(
+                help_text=ChoiceElement._meta.get_field("show_search").help_text,
+                default=False,
+                required=False,
+            ),
             "option_type": serializers.ChoiceField(
                 choices=ChoiceElement.OPTION_TYPE.choices,
                 help_text=ChoiceElement._meta.get_field("option_type").help_text,
@@ -1963,10 +2015,29 @@ class ChoiceElementType(FormElementTypeMixin, ElementType):
             "options": ChoiceOptionSerializer(many=True, required=False),
         }
 
+    def export_prepared_values(
+        self, instance: ChoiceElement, field_names: Optional[Collection[str]] = None
+    ) -> Dict[str, Any]:
+        """
+        Adds the options, which are saved by `after_update`, so that undo and redo
+        can restore them.
+        """
+
+        values = super().export_prepared_values(instance, field_names)
+        if self.exports("options", field_names):
+            values["options"] = [
+                {"value": option.value, "name": option.name}
+                for option in sorted(
+                    instance.choiceelementoption_set.all(), key=lambda option: option.id
+                )
+            ]
+        return values
+
     def serialize_property(
         self,
         element: ChoiceElement,
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -1978,7 +2049,12 @@ class ChoiceElementType(FormElementTypeMixin, ElementType):
             ]
 
         return super().serialize_property(
-            element, prop_name, files_zip=files_zip, storage=storage, cache=cache
+            element,
+            prop_name,
+            import_export_config=import_export_config,
+            files_zip=files_zip,
+            storage=storage,
+            cache=cache,
         )
 
     def import_serialized(
@@ -2060,6 +2136,7 @@ class ChoiceElementType(FormElementTypeMixin, ElementType):
             ),
             "multiple": False,
             "show_as_dropdown": True,
+            "show_search": False,
             "option_type": ChoiceElement.OPTION_TYPE.MANUAL,
             "formula_value": BaserowFormulaObject(
                 formula="",
@@ -2150,7 +2227,15 @@ class ChoiceElementType(FormElementTypeMixin, ElementType):
         return value
 
 
-class IFrameElementType(ElementType):
+class IFrameElementType(UntrustedContentTypeMixin, ElementType):
+    def get_import_report_entry(self, instance):
+        return {
+            "type": "iframe",
+            "id": instance.id,
+            "page_id": instance.page_id,
+            "page_name": instance.page.name,
+        }
+
     display_name = _("Iframe")
     type = "iframe"
     model_class = IFrameElement
@@ -2386,6 +2471,11 @@ class FooterElementType(MultiPageContainerElementType):
     model_class = FooterElement
 
 
+# Left out of a menu item's values: its id, and its position, which a menu update
+# sets from the item's place in the list.
+MENU_ITEM_EXCLUDED_FIELDS = frozenset({"id", "menu_item_order", "parent_menu_item"})
+
+
 class MenuElementType(ElementType):
     """
     A Menu element that provides navigation capabilities to the application.
@@ -2416,6 +2506,36 @@ class MenuElementType(ElementType):
             for item in instance.menu_items.all()
             if item.type == MenuItemElement.TYPES.BUTTON
         ]
+
+    def get_menu_item_values(self, item: MenuItemElement) -> Dict[str, Any]:
+        """
+        Return a menu item's values, keyed like an item of the ``menu_items`` value
+        an update takes. An update replaces every item, so sending these back keeps
+        the item as it is, with its uid and so its workflow actions. The position
+        is left out: the update gives it from the item's place in the list.
+
+        :param item: The menu item.
+        :return: The item's values.
+        """
+
+        return get_saved_values(item, MENU_ITEM_EXCLUDED_FIELDS)
+
+    def get_new_menu_item_values(self, **values: Any) -> Dict[str, Any]:
+        """
+        Return the values of a new menu item with a new uid. The values not given
+        get the model's defaults when the item is created.
+
+        :param values: The item's values, keyed like those of get_menu_item_values,
+            without the uid.
+        :return: The values, keyed like an item of the ``menu_items`` value.
+        :raises ValueError: When a key isn't a value of a new menu item.
+        """
+
+        names = get_value_names(MenuItemElement, MENU_ITEM_EXCLUDED_FIELDS)
+        unknown = sorted(values.keys() - (set(names) - {"uid"}))
+        if unknown:
+            raise ValueError(f"A new menu item can't be given {unknown}.")
+        return {"uid": str(uuid.uuid4()), **values}
 
     @property
     def serializer_field_overrides(self) -> Dict[str, Any]:
@@ -2456,6 +2576,60 @@ class MenuElementType(ElementType):
         self, queryset: QuerySet[MenuItemElement]
     ) -> QuerySet[MenuItemElement]:
         return queryset.prefetch_related("menu_items")
+
+    def export_prepared_values(
+        self, instance: MenuElement, field_names: Optional[Collection[str]] = None
+    ) -> Dict[str, Any]:
+        """
+        Adds the menu items, which are saved by `after_update`, so that undo and
+        redo can restore them. Sub-links are nested as the `children` of their
+        parent item, the shape `after_update` expects.
+        """
+
+        values = super().export_prepared_values(instance, field_names)
+        if not self.exports("menu_items", field_names):
+            return values
+
+        items = sorted(
+            instance.menu_items.all(), key=lambda item: (item.menu_item_order, item.id)
+        )
+        children: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
+        for item in items:
+            if item.parent_menu_item_id is not None:
+                children[item.parent_menu_item_id].append(
+                    self.get_menu_item_values(item)
+                )
+
+        values["menu_items"] = [
+            {**self.get_menu_item_values(item), "children": children[item.id]}
+            for item in items
+            if item.parent_menu_item_id is None
+        ]
+        return values
+
+    @staticmethod
+    def get_menu_item_uids(menu_items: List[Dict[str, Any]]) -> Set[str]:
+        """
+        The uids of the menu items an update keeps, sub-links included. Both the
+        trash and the delete of click actions during an update read them from here.
+
+        :param menu_items: The `menu_items` value of the update.
+        :return: The uids, as strings.
+        """
+
+        return {
+            str(item.get("uid"))
+            for parent in menu_items
+            for item in (parent, *parent.get("children", []))
+        }
+
+    def get_uids_removed_by_update(
+        self, instance: MenuElement, values: Dict[str, Any]
+    ) -> Set[str]:
+        if "menu_items" not in values:
+            return super().get_uids_removed_by_update(instance, values)
+        kept = self.get_menu_item_uids(values["menu_items"])
+        return {str(item.uid) for item in instance.menu_items.all()} - kept
 
     def before_delete(self, instance: MenuElement) -> None:
         """
@@ -2499,10 +2673,12 @@ class MenuElementType(ElementType):
 
         # Get all workflow actions associated with this menu element. This runs
         # during permanent deletion, when the element is already trashed, so we use
-        # the manager that still includes actions of trashed elements.
+        # the manager that still includes actions of trashed elements. Actions in
+        # the trash themselves are kept: an undo or redo can restore them, and the
+        # element's deletion cascades to them.
         all_workflow_actions = (
             BuilderWorkflowAction.objects_including_trashed_elements.filter(
-                element=instance
+                element=instance, trashed=False
             )
         )
 
@@ -2542,7 +2718,8 @@ class MenuElementType(ElementType):
         if "menu_items" in values:
             instance.menu_items.all().delete()
 
-            menu_item_uids_to_keep = [item["uid"] for item in values["menu_items"]]
+            # Read before the loop below pops the children.
+            menu_item_uids_to_keep = list(self.get_menu_item_uids(values["menu_items"]))
             self.delete_workflow_actions(instance, menu_item_uids_to_keep)
 
             items_to_create = []
@@ -2627,6 +2804,7 @@ class MenuElementType(ElementType):
         self,
         element: MenuElement,
         prop_name: str,
+        import_export_config=None,
         files_zip=None,
         storage=None,
         cache=None,
@@ -2641,6 +2819,7 @@ class MenuElementType(ElementType):
         return super().serialize_property(
             element,
             prop_name,
+            import_export_config=import_export_config,
             files_zip=files_zip,
             storage=storage,
             cache=cache,

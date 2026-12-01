@@ -3,11 +3,13 @@ import json
 import os
 import re
 from collections import defaultdict
+from collections.abc import Iterable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from io import BufferedReader, BytesIO
 from pathlib import Path
+from time import monotonic
 from typing import IO, Any, Callable, Dict, List, NewType, Optional, Tuple, Union, cast
-from urllib.parse import urljoin, urlparse
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from django.conf import settings
@@ -15,12 +17,24 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser, AnonymousUser
 from django.core.files.storage import Storage
 from django.db import OperationalError, transaction
-from django.db.models import Count, Model, Prefetch, Q, QuerySet
+from django.db.models import (
+    Case,
+    Count,
+    Exists,
+    F,
+    Model,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Value,
+    When,
+)
 from django.utils import translation
 from django.utils.translation import gettext as _
 
 import zipstream
-from itsdangerous import URLSafeSerializer
+from itsdangerous import BadSignature, URLSafeSerializer
 from loguru import logger
 from opentelemetry import trace
 from tqdm import tqdm
@@ -28,18 +42,29 @@ from tqdm import tqdm
 from baserow.core.cache import get_cached_settings, set_cached_settings
 from baserow.core.db import specific_queryset
 from baserow.core.deferred_callbacks import deferred_callback_context
+from baserow.core.import_export.id_mapping import seed_id_mappings
 from baserow.core.registries import plugin_registry
+from baserow.core.user.identity import (
+    active_identity_q,
+    collaborator_q,
+    load_user_types,
+)
 from baserow.core.user.utils import normalize_email_address
+from baserow.core.user_files.exceptions import TemplateImportWithoutFilesZip
+from baserow.core.user_files.template_files import template_file_owner
 
 from .context import clear_current_workspace_id, set_current_workspace_id
-from .emails import WorkspaceInvitationEmail
+from .emails import WorkspaceInvitationEmail, can_deliver_emails
 from .exceptions import (
     ApplicationDoesNotExist,
     ApplicationNotInWorkspace,
-    BaseURLHostnameNotAllowed,
+    ApplicationOperationNotSupported,
+    CannotChangeYourOwnWorkspaceRole,
     CannotDeleteYourselfFromWorkspace,
     DuplicateApplicationMaxLocksExceededException,
+    InstanceTypeDoesNotExist,
     InvalidPermissionContext,
+    InvalidWorkspaceRole,
     LastAdminOfWorkspace,
     PermissionDenied,
     PermissionException,
@@ -49,42 +74,57 @@ from .exceptions import (
     WorkspaceDoesNotExist,
     WorkspaceInvitationDoesNotExist,
     WorkspaceInvitationEmailMismatch,
+    WorkspaceInvitationEmailNotVerified,
+    WorkspaceInvitationLinkDoesNotExist,
+    WorkspaceInvitationLinkPasswordRequired,
+    WorkspaceInvitationLinkSignupsDisabled,
     WorkspaceUserAlreadyExists,
     WorkspaceUserDoesNotExist,
     WorkspaceUserIsLastAdmin,
     is_max_lock_exceeded_exception,
 )
 from .models import (
+    SHARED_APPLICATION_NAME,
     WORKSPACE_USER_PERMISSION_ADMIN,
     WORKSPACE_USER_PERMISSION_MEMBER,
     Application,
     Settings,
+    SharedApplication,
     Template,
     TemplateCategory,
     Workspace,
     WorkspaceInvitation,
+    WorkspaceInvitationLink,
     WorkspaceUser,
 )
 from .operations import (
     CreateApplicationsWorkspaceOperationType,
+    CreateInvitationLinkWorkspaceOperationType,
     CreateInvitationsWorkspaceOperationType,
     CreateWorkspaceOperationType,
     DeleteApplicationOperationType,
+    DeleteWorkspaceInvitationLinkOperationType,
     DeleteWorkspaceInvitationOperationType,
     DeleteWorkspaceOperationType,
     DeleteWorkspaceUserOperationType,
     DuplicateApplicationOperationType,
+    ListInvitationLinksWorkspaceOperationType,
     OrderApplicationsOperationType,
     ReadApplicationOperationType,
+    ReadWorkspaceOperationType,
     UpdateApplicationOperationType,
     UpdateSettingsOperationType,
+    UpdateWorkspaceInvitationLinkOperationType,
     UpdateWorkspaceInvitationType,
     UpdateWorkspaceOperationType,
     UpdateWorkspaceUserOperationType,
 )
+from .public_sharing import encode_public_access_token, is_public_access_token_valid
 from .registries import (
     ImportExportConfig,
+    InvitationLinkScopeType,
     application_type_registry,
+    invitation_link_scope_type_registry,
     object_scope_type_registry,
     operation_type_registry,
     permission_manager_type_registry,
@@ -98,6 +138,7 @@ from .signals import (
     before_workspace_deleted,
     before_workspace_user_deleted,
     before_workspace_user_updated,
+    settings_updated,
     workspace_created,
     workspace_deleted,
     workspace_invitation_accepted,
@@ -106,6 +147,7 @@ from .signals import (
     workspace_updated,
     workspace_user_added,
     workspace_user_deleted,
+    workspace_user_joined_via_invitation_link,
     workspace_user_updated,
     workspaces_reordered,
 )
@@ -129,6 +171,7 @@ from .utils import (
     atomic_if_not_already,
     extract_allowed,
     find_unused_name,
+    get_embedded_share_url,
     set_allowed_attrs,
 )
 
@@ -187,15 +230,16 @@ class CoreHandler:
 
     def update_settings(
         self, user: User, settings_instance: Optional[Settings] = None, **kwargs
-    ) -> Settings:
+    ) -> Tuple[Settings, Dict[str, Any]]:
         """
         Updates one or more setting values if the user has staff permissions.
 
         :param user: The user on whose behalf the settings are updated.
-        :param settings_instance: If already fetched, the settings instance can be
-            provided to avoid fetching the values for a second time.
+        :param settings_instance: The settings, if already fetched. The update reads
+            the row again, locked, so a stale instance is fine.
         :param kwargs: An dict containing the settings that need to be updated.
-        :return: The update settings instance.
+        :return: The updated settings instance, and the new values of the settings
+            that changed, by name, a file as its id.
         """
 
         CoreHandler().check_permissions(
@@ -205,9 +249,9 @@ class CoreHandler:
         if not settings_instance:
             settings_instance = self.get_settings()
 
-        settings_instance = set_allowed_attrs(
-            kwargs,
-            [
+        fields = [
+            name
+            for name in [
                 "allow_new_signups",
                 "allow_signups_via_workspace_invitations",
                 "allow_reset_password",
@@ -219,12 +263,46 @@ class CoreHandler:
                 "email_verification",
                 "verify_import_signature",
                 "allow_reporting_abuse",
-            ],
-            settings_instance,
-        )
+                "user_templates_require_approval",
+                "allow_user_templates",
+            ]
+            if name in kwargs
+        ]
+        with transaction.atomic():
+            # The previous values are the stored ones: a cached instance can be stale.
+            settings_instance = Settings.objects.select_for_update().get(
+                id=settings_instance.id
+            )
+            old_values = self._get_settings_values(settings_instance, fields)
+            set_allowed_attrs(kwargs, fields, settings_instance)
+            settings_instance.save(update_fields=fields)
+            settings_updated.send(
+                self, user=user, settings=settings_instance, old_values=old_values
+            )
+        changed = {
+            name: value
+            for name, value in self._get_settings_values(
+                settings_instance, fields
+            ).items()
+            if value != old_values[name]
+        }
+        return settings_instance, changed
 
-        settings_instance.save()
-        return settings_instance
+    def _get_settings_values(
+        self, settings_instance: Settings, fields: List[str]
+    ) -> Dict[str, Any]:
+        """
+        The values of settings, in the form they're stored in.
+
+        :param settings_instance: The settings.
+        :param fields: The names of the settings to read.
+        :return: The values of the settings by name, a file as its id.
+        """
+
+        return {
+            name: Settings._meta.get_field(name).value_from_object(settings_instance)
+            for name in fields
+        }
 
     @baserow_trace(tracer, allow_nested=True)
     def check_multiple_permissions(
@@ -273,6 +351,7 @@ class CoreHandler:
 
         result = {}
         undetermined_checks = set(checks)
+        load_user_types(check.actor for check in checks)
 
         for permission_manager_name in settings.PERMISSION_MANAGERS:
             if not undetermined_checks:
@@ -738,7 +817,9 @@ class CoreHandler:
         if queryset is None:
             queryset = Workspace.objects.all()
 
-        queryset = queryset.prefetch_related("workspaceuser_set", "template_set")
+        queryset = queryset.prefetch_related(
+            "workspaceuser_set", "template_set", "template_set__root"
+        )
 
         for plugin in plugin_registry.registry.values():
             queryset = plugin.enhance_workspace_queryset(queryset)
@@ -790,11 +871,28 @@ class CoreHandler:
         )
         workspaceuser_workspaces = WorkspaceUser.objects.select_related(
             "workspace"
-        ).prefetch_related(
+        ).annotate(
+            workspace_identity_count=Count(
+                "workspace__workspaceuser",
+                filter=Q(
+                    workspace__workspaceuser__user__profile__user_type="identity",
+                    workspace__workspaceuser__user__profile__trashed=False,
+                ),
+                distinct=True,
+            )
+        )
+        workspaceuser_workspaces = workspaceuser_workspaces.prefetch_related(
             Prefetch(
                 "workspace__workspaceuser_set",
                 queryset=workspaceusers_with_user_and_profile,
-            )
+            ),
+            Prefetch(
+                "workspace__workspaceuser_set",
+                queryset=WorkspaceUser.objects_and_identities.filter(
+                    active_identity_q("user__")
+                ).select_related("user"),
+                to_attr="collaborator_identity_memberships",
+            ),
         )
         return workspaceuser_workspaces
 
@@ -809,7 +907,11 @@ class CoreHandler:
 
         CoreHandler().check_permissions(user, CreateWorkspaceOperationType.type)
 
-        workspace = Workspace.objects.create(name=name)
+        # In one transaction, so that `create_missing_shared_applications` never
+        # finds the workspace without its shared application and creates a second.
+        with transaction.atomic():
+            workspace = Workspace.objects.create(name=name)
+            self.create_shared_application(workspace)
 
         last_order = WorkspaceUser.get_last_order(user)
         workspace_user = WorkspaceUser.objects.create(
@@ -822,6 +924,133 @@ class CoreHandler:
         workspace_created.send(self, workspace=workspace, user=user)
 
         return workspace_user
+
+    def create_shared_application(self, workspace: Workspace) -> SharedApplication:
+        """
+        Creates the shared application of a workspace, which owns its workspace
+        integrations. The caller makes sure that the workspace doesn't have one yet.
+
+        :param workspace: The workspace that gets the shared application.
+        :return: The new shared application.
+        """
+
+        return SharedApplication.objects.create(
+            workspace=workspace, name=SHARED_APPLICATION_NAME, order=0
+        )
+
+    def _workspaces_without_shared_application(self) -> QuerySet[Workspace]:
+        """
+        :return: The non-trashed workspaces that don't have a shared application.
+        """
+
+        return Workspace.objects.filter(
+            ~Exists(
+                SharedApplication.objects_and_trash.filter(workspace=OuterRef("pk"))
+            )
+        )
+
+    def create_missing_shared_applications(
+        self, workspace_ids: Iterable[int], skip_locked: bool = False
+    ) -> list[SharedApplication]:
+        """
+        Creates the shared application of each given workspace that doesn't have one,
+        because it was created before shared applications existed. Trashed workspaces
+        are skipped. Each workspace row is locked while its shared application is
+        looked up again and created, so concurrent calls create only one. Only short
+        transactions hold that row, like renaming or trashing the workspace: a long
+        import doesn't, because the foreign keys of the applications it inserts are
+        checked when it commits.
+
+        TODO ZDM: transitional, like its callers, the application listing and the
+        backfill task. All are removed once a data migration has created the shared
+        application of every workspace: https://github.com/baserow/baserow/issues/6758
+
+        :param workspace_ids: The ids of the workspaces to check.
+        :param skip_locked: Skips a workspace whose row another transaction has
+            locked instead of waiting for it. The backfill sets it; the listing
+            doesn't, because it must return the shared application.
+        :return: The shared applications created.
+        """
+
+        missing_workspace_ids = list(
+            self._workspaces_without_shared_application()
+            .filter(id__in=workspace_ids)
+            .order_by("id")
+            .values_list("id", flat=True)
+        )
+
+        created = []
+        for workspace_id in missing_workspace_ids:
+            with transaction.atomic():
+                # None when the workspace was trashed since, or with `skip_locked`
+                # when another transaction holds a lock on it.
+                workspace = (
+                    Workspace.objects.select_for_update(
+                        of=("self",), skip_locked=skip_locked
+                    )
+                    .filter(id=workspace_id)
+                    .first()
+                )
+                # Looked up again under the lock: the first lookup can come from a
+                # lagging read replica, and a concurrent call may have created it.
+                existing = SharedApplication.objects_and_trash.filter(
+                    workspace_id=workspace_id
+                )
+                if workspace is None or existing.exists():
+                    continue
+                created.append(self.create_shared_application(workspace))
+
+        return created
+
+    def create_all_missing_shared_applications(
+        self, batch_size: int = 100, deadline: float | None = None
+    ) -> int:
+        """
+        Creates the missing shared application of every workspace, a batch of
+        workspaces at a time. Run by the transitional backfill task. A workspace
+        locked by another transaction is skipped and left for the next call, so a
+        call never waits on a row lock.
+
+        TODO ZDM: removed with the backfill task,
+        https://github.com/baserow/baserow/issues/6758
+
+        :param batch_size: How many workspaces without one are looked up at a time.
+        :param deadline: A `time.monotonic()` value. Once it has passed, no further
+            batch is started and the workspaces left are left for the next call.
+        :return: The number of shared applications created.
+        """
+
+        created_count = 0
+        last_workspace_id = 0
+        while True:
+            # Walked by id, so that a workspace that is skipped is never looked up
+            # again.
+            workspace_ids = list(
+                self._workspaces_without_shared_application()
+                .filter(id__gt=last_workspace_id)
+                .order_by("id")
+                .values_list("id", flat=True)[:batch_size]
+            )
+            if not workspace_ids:
+                if created_count:
+                    logger.info(
+                        "Created {} missing shared applications, none is left.",
+                        created_count,
+                    )
+                return created_count
+
+            if deadline is not None and monotonic() >= deadline:
+                logger.info(
+                    "Created {} missing shared applications, stopped at the "
+                    "deadline. The next run creates the ones left.",
+                    created_count,
+                )
+                return created_count
+
+            created_count += len(
+                self.create_missing_shared_applications(workspace_ids, skip_locked=True)
+            )
+            last_workspace_id = workspace_ids[-1]
 
     def update_workspace(
         self,
@@ -880,6 +1109,7 @@ class CoreHandler:
         if not isinstance(workspace, Workspace):
             raise ValueError("The workspace is not an instance of Workspace.")
 
+        self._raise_if_not_a_person(user.pk)
         try:
             workspace_user = WorkspaceUser.objects.get(user=user, workspace=workspace)
         except WorkspaceUser.DoesNotExist:
@@ -1061,6 +1291,99 @@ class CoreHandler:
         )
         return [wk_user.user for wk_user in wk_users]
 
+    def get_workspace_role_uid(self, role_uid: str, workspace: Workspace) -> str:
+        """Resolve a role alias using the workspace's active permission managers."""
+
+        for manager_name in settings.PERMISSION_MANAGERS:
+            manager = permission_manager_type_registry.get(manager_name)
+            resolved_role_uid = manager.get_workspace_role_uid(role_uid, workspace)
+            if resolved_role_uid is not None:
+                return resolved_role_uid
+        return role_uid
+
+    def raise_if_invalid_workspace_role(
+        self, role_uid: str, workspace: Workspace
+    ) -> None:
+        """
+        Checks that the role uid is one of the roles available in the workspace. The
+        first permission manager that answers decides, otherwise only the basic
+        ADMIN and MEMBER roles are available.
+
+        :param role_uid: The role uid stored in the `permissions` value.
+        :param workspace: The workspace the role is given in.
+        :raises InvalidWorkspaceRole: If the role is not available.
+        """
+
+        for permission_manager_name in settings.PERMISSION_MANAGERS:
+            is_valid = permission_manager_type_registry.get(
+                permission_manager_name
+            ).is_workspace_role_uid_valid(role_uid, workspace)
+            if is_valid is not None:
+                break
+        else:
+            is_valid = role_uid in {
+                WORKSPACE_USER_PERMISSION_ADMIN,
+                WORKSPACE_USER_PERMISSION_MEMBER,
+            }
+
+        if not is_valid:
+            raise InvalidWorkspaceRole(f"The role {role_uid} is not available.")
+
+    def get_workspace_user_role_uid(self, workspace_user: WorkspaceUser) -> str:
+        """
+        Returns the role of a workspace member as the first permission manager that
+        answers names it, which can differ from the stored `permissions` value.
+
+        :param workspace_user: The membership of a person or an identity.
+        :return: The resolved role uid.
+        """
+
+        for permission_manager_name in settings.PERMISSION_MANAGERS:
+            role_uid = permission_manager_type_registry.get(
+                permission_manager_name
+            ).get_workspace_user_role_uid(workspace_user)
+            if role_uid is not None:
+                return role_uid
+        return workspace_user.permissions
+
+    @staticmethod
+    def get_stored_workspace_role_uid(role_uid: str) -> str:
+        """
+        Returns the value a workspace role is stored with on the membership. Builder
+        is stored under its basic name, so switching permission managers keeps it.
+
+        :param role_uid: The role uid given to a person or an identity.
+        :return: The `permissions` value of the membership.
+        """
+
+        return WORKSPACE_USER_PERMISSION_MEMBER if role_uid == "BUILDER" else role_uid
+
+    def is_workspace_role_upgrade(
+        self, current_role_uid: str, new_role_uid: str, workspace: Workspace
+    ) -> bool:
+        """
+        Checks whether the new role gives a workspace member everything their current
+        role does and more. The first permission manager that answers decides,
+        otherwise only becoming ADMIN is an upgrade.
+
+        :param current_role_uid: The role uid the member currently has.
+        :param new_role_uid: The role uid the member would get instead.
+        :param workspace: The workspace the roles are given in.
+        :return: True if the new role is an upgrade.
+        """
+
+        for permission_manager_name in settings.PERMISSION_MANAGERS:
+            is_upgrade = permission_manager_type_registry.get(
+                permission_manager_name
+            ).is_workspace_role_upgrade(current_role_uid, new_role_uid, workspace)
+            if is_upgrade is not None:
+                return is_upgrade
+
+        return (
+            new_role_uid == WORKSPACE_USER_PERMISSION_ADMIN
+            and current_role_uid != WORKSPACE_USER_PERMISSION_ADMIN
+        )
+
     def update_workspace_user(
         self,
         user: AbstractUser,
@@ -1070,8 +1393,11 @@ class CoreHandler:
         """
         Updates the values of an existing workspace user.
 
-        :param user: The user on whose behalf the workspace user is deleted.
+        :param user: The user on whose behalf the workspace user is updated.
         :param workspace_user: The workspace user that must be updated.
+        :raises CannotChangeYourOwnWorkspaceRole: If the user tries to change their
+            own role in the workspace.
+        :raises InvalidWorkspaceRole: If the new role is not available.
         :return: The updated workspace user instance.
         """
 
@@ -1085,6 +1411,17 @@ class CoreHandler:
             context=workspace_user,
         )
 
+        if user.id == workspace_user.user_id:
+            # Otherwise an admin could demote themselves and lose access.
+            raise CannotChangeYourOwnWorkspaceRole(
+                "Cannot change your own role in the workspace."
+            )
+
+        if "permissions" in kwargs:
+            self.raise_if_invalid_workspace_role(
+                kwargs["permissions"], workspace_user.workspace
+            )
+
         return self.force_update_workspace_user(user, workspace_user, **kwargs)
 
     def force_update_workspace_user(
@@ -1096,6 +1433,7 @@ class CoreHandler:
         """
 
         with atomic_if_not_already():
+            self._raise_if_not_a_person(workspace_user.user_id)
             if kwargs["permissions"] != "ADMIN":
                 CoreHandler.raise_if_user_is_last_admin_of_workspace(workspace_user)
 
@@ -1140,6 +1478,8 @@ class CoreHandler:
                 "Cannot delete yourself from workspace."
             )
 
+        self._raise_if_not_a_person(workspace_user.user_id)
+
         before_workspace_user_deleted.send(
             self,
             user=workspace_user.user,
@@ -1169,37 +1509,35 @@ class CoreHandler:
 
         return URLSafeSerializer(settings.SECRET_KEY, "workspace-invite")
 
-    def send_workspace_invitation_email(self, invitation, base_url):
+    def _is_workspace_invitation_token(
+        self, token: str | None, invitation: WorkspaceInvitation
+    ) -> bool:
+        """
+        Returns whether the token is the signed id of the given invitation.
+        """
+
+        if not token:
+            return False
+
+        try:
+            return self.get_workspace_invitation_signer().loads(token) == invitation.id
+        except BadSignature:
+            return False
+
+    def send_workspace_invitation_email(self, invitation):
         """
         Sends out a workspace invitation email to the user based on the provided
         invitation instance.
 
         :param invitation: The invitation instance for which the email must be send.
         :type invitation: WorkspaceInvitation
-        :param base_url: The base url of the frontend, where the user can accept his
-            invitation. The signed invitation id is appended to the URL (base_url +
-            '/TOKEN'). Only the PUBLIC_WEB_FRONTEND_HOSTNAME is allowed as domain name.
-        :type base_url: str
-        :raises BaseURLHostnameNotAllowed: When the host name of the base_url is not
-            allowed.
         """
-
-        parsed_base_url = urlparse(base_url)
-        if parsed_base_url.hostname not in (
-            settings.PUBLIC_WEB_FRONTEND_HOSTNAME,
-            settings.BASEROW_EMBEDDED_SHARE_HOSTNAME,
-        ):
-            raise BaseURLHostnameNotAllowed(
-                f"The hostname {parsed_base_url.netloc} is not allowed."
-            )
 
         signer = self.get_workspace_invitation_signer()
         signed_invitation_id = signer.dumps(invitation.id)
-
-        if not base_url.endswith("/"):
-            base_url += "/"
-
-        public_accept_url = urljoin(base_url, signed_invitation_id)
+        public_accept_url = get_embedded_share_url(
+            f"workspace-invitation/{signed_invitation_id}"
+        )
 
         # Send the email in the language of the user that has send the invitation.
         with translation.override(invitation.invited_by.profile.language):
@@ -1282,7 +1620,6 @@ class CoreHandler:
         workspace: Workspace,
         email: str,
         permissions: str,
-        base_url: str,
     ) -> WorkspaceInvitation:
         """
         Creates a new workspace invitation for the given email address and sends out an
@@ -1294,10 +1631,7 @@ class CoreHandler:
             Can be an existing or not existing user.
         :param permissions: The workspace permissions that the user will get once they
             have accepted the invitation.
-        :param base_url: The base url of the frontend, where the user can accept his
-            invitation. The signed invitation id is appended to the URL (base_url +
-            '/TOKEN'). Only the PUBLIC_WEB_FRONTEND_HOSTNAME is allowed as domain name.
-        :raises ValueError: If the provided permissions are not allowed.
+        :raises InvalidWorkspaceRole: If the provided permissions are not available.
         :raises UserInvalidWorkspacePermissionsError: If the user does not belong to the
             workspace or doesn't have right permissions in the workspace.
         :return: The created workspace invitation.
@@ -1309,6 +1643,8 @@ class CoreHandler:
             workspace=workspace,
             context=workspace,
         )
+
+        self.raise_if_invalid_workspace_role(permissions, workspace)
 
         email = normalize_email_address(email)
 
@@ -1342,7 +1678,7 @@ class CoreHandler:
             created=created,
         )
 
-        self.send_workspace_invitation_email(invitation, base_url)
+        self.send_workspace_invitation_email(invitation)
 
         # Emit a sampling-independent metric observation without retaining another
         # application span in the trace. The Collector turns this short-lived span
@@ -1370,7 +1706,7 @@ class CoreHandler:
         :param invitation: The invitation that must be updated.
         :param permissions: The new permissions of the invitation that the user must
             has after accepting.
-        :raises ValueError: If the provided permissions is not allowed.
+        :raises InvalidWorkspaceRole: If the provided permissions are not available.
         :raises UserInvalidWorkspacePermissionsError: If the user does not belong to the
             workspace or doesn't have right permissions in the workspace.
         :return: The updated workspace permissions instance.
@@ -1382,6 +1718,8 @@ class CoreHandler:
             workspace=invitation.workspace,
             context=invitation,
         )
+
+        self.raise_if_invalid_workspace_role(permissions, invitation.workspace)
 
         invitation.permissions = permissions
         invitation.save()
@@ -1451,9 +1789,11 @@ class CoreHandler:
         :param user: the user we want to add.
         :param permissions: the permissions of the user in this workspace. 'member' by
             default if not specified.
+        :raises ValueError: When the user is not a person.
         :return: The created or existing `WorkspaceUser` object.
         """
 
+        self._raise_if_not_a_person(user.pk)
         workspace_user, created = WorkspaceUser.objects.get_or_create(
             user=user,
             workspace=workspace,
@@ -1474,20 +1814,33 @@ class CoreHandler:
         return workspace_user
 
     def accept_workspace_invitation(
-        self, user: User, invitation: WorkspaceInvitation
+        self,
+        user: User,
+        invitation: WorkspaceInvitation,
+        token: str | None = None,
     ) -> WorkspaceUser:
         """
         Accepts a workspace invitation by adding the user to the correct workspace with
         the right permissions. It can only be accepted if the invitation was
-        addressed to the email address of the user. Because the invitation has been
-        accepted it can then be deleted. If the user is already a member of the
-        workspace the invitation is consumed without changing their existing
-        permissions, so a stale invitation can never lower an existing member's role.
+        addressed to the email address of the user, and if the user either provides
+        the token from the invitation email or has a verified email address. The
+        latter is only required when this instance can deliver emails, because
+        otherwise neither the invitation nor a verification email arrives. Because
+        the invitation has been accepted it can then be deleted. If the user is
+        already a member of the workspace the invitation is consumed without changing
+        their existing permissions, so a stale invitation can never lower an existing
+        member's role.
 
         :param user: The user who has accepted the invitation.
         :param invitation: The invitation that must be accepted.
+        :param token: The signed invitation id from the invitation email. It proves
+            that the user received the email, so their email address is marked as
+            verified.
         :raises WorkspaceInvitationEmailMismatch: If the invitation email does not match
             the one of the user.
+        :raises WorkspaceInvitationEmailNotVerified: If no valid token is provided,
+            the email address of the user is not verified and this instance can
+            deliver emails.
         :return: The workspace user relationship related to the invite.
         """
 
@@ -1495,6 +1848,17 @@ class CoreHandler:
             raise WorkspaceInvitationEmailMismatch(
                 "The email address of the invitation does not match the one of the "
                 "user."
+            )
+
+        profile = user.profile
+        if self._is_workspace_invitation_token(token, invitation):
+            if not profile.email_verified:
+                profile.email_verified = True
+                profile.save(update_fields=["email_verified"])
+        elif not profile.email_verified and can_deliver_emails():
+            raise WorkspaceInvitationEmailNotVerified(
+                "The invitation can only be accepted with the token from the "
+                "invitation email or with a verified email address."
             )
 
         workspace_user = self.add_user_to_workspace(
@@ -1508,13 +1872,539 @@ class CoreHandler:
 
         return workspace_user
 
+    def get_workspace_invitation_link(
+        self, invitation_link_id: int, base_queryset: Optional[QuerySet] = None
+    ) -> WorkspaceInvitationLink:
+        """
+        Selects a workspace invitation link with a given id from the database. By
+        default only links to the workspace itself are selected, links to an object
+        of the workspace are managed where the roles on that object are.
+
+        :param invitation_link_id: The identifier of the link that must be returned.
+        :param base_queryset: The base queryset from where to select the link.
+        :raises WorkspaceInvitationLinkDoesNotExist: If the link does not exist.
+        :return: The requested workspace invitation link.
+        """
+
+        if base_queryset is None:
+            base_queryset = WorkspaceInvitationLink.objects.filter(
+                scope_type__isnull=True
+            )
+
+        try:
+            return base_queryset.select_related("workspace").get(id=invitation_link_id)
+        except WorkspaceInvitationLink.DoesNotExist as e:
+            raise WorkspaceInvitationLinkDoesNotExist(
+                f"The workspace invitation link with id {invitation_link_id} does "
+                "not exist."
+            ) from e
+
+    def invitation_link_signups_allowed(self) -> bool:
+        """
+        Whether the instance settings let new people sign up through an invitation
+        link, which links need to be created or used.
+        """
+
+        settings = self.get_settings()
+        return bool(
+            settings.allow_new_signups
+            or settings.allow_signups_via_workspace_invitations
+        )
+
+    def get_workspace_invitation_link_by_slug(
+        self,
+        slug: str,
+        access_token: Optional[str] = None,
+        check_password: bool = True,
+    ) -> WorkspaceInvitationLink:
+        """
+        Returns the workspace invitation link of the given slug, which is what the
+        public link URL contains. Links of a trashed workspace can't be used, and
+        no link can be used while the instance doesn't let anyone sign up through
+        it. The links are kept, so they work again once signups are allowed.
+
+        A password protected link is only returned with the access token handed
+        out for its password, see `encode_invitation_link_access_token`.
+
+        :param slug: The slug of the link.
+        :param access_token: The token handed out for the password of the link.
+        :param check_password: Whether a password protected link requires the
+            token. Only the endpoint that checks the password itself skips it.
+        :raises WorkspaceInvitationLinkDoesNotExist: If no usable link has the slug.
+        :raises WorkspaceInvitationLinkPasswordRequired: If the link is password
+            protected and the token is missing or invalid.
+        :return: The workspace invitation link.
+        """
+
+        if not self.invitation_link_signups_allowed():
+            raise WorkspaceInvitationLinkDoesNotExist(
+                "Invitation links can't be used while signups are disabled."
+            )
+
+        try:
+            invitation_link = WorkspaceInvitationLink.objects.select_related(
+                "workspace", "created_by", "scope_type"
+            ).get(slug=slug, workspace__trashed=False)
+        except WorkspaceInvitationLink.DoesNotExist as e:
+            raise WorkspaceInvitationLinkDoesNotExist(
+                "The workspace invitation link does not exist."
+            ) from e
+
+        if invitation_link.scope_type_id is not None:
+            scope_type = self.get_invitation_link_scope_type(invitation_link)
+            if scope_type is None or not scope_type.is_usable(invitation_link):
+                raise WorkspaceInvitationLinkDoesNotExist(
+                    "The object of the workspace invitation link can't be joined."
+                )
+
+        if (
+            check_password
+            and invitation_link.has_password
+            and not self.is_invitation_link_access_token_valid(
+                invitation_link, access_token
+            )
+        ):
+            raise WorkspaceInvitationLinkPasswordRequired(
+                "The workspace invitation link is password protected."
+            )
+
+        return invitation_link
+
+    def encode_invitation_link_access_token(
+        self, invitation_link: WorkspaceInvitationLink
+    ) -> str:
+        """
+        Returns the token that grants access to a password protected link. It is
+        tied to the slug and the password of the link, so changing the password
+        invalidates every token handed out before.
+
+        :param invitation_link: The password protected link.
+        :return: The access token.
+        """
+
+        return encode_public_access_token(
+            invitation_link.slug, invitation_link.password
+        )
+
+    def is_invitation_link_access_token_valid(
+        self, invitation_link: WorkspaceInvitationLink, access_token: Optional[str]
+    ) -> bool:
+        if not access_token:
+            return False
+        return is_public_access_token_valid(
+            invitation_link.slug, invitation_link.password, access_token
+        )
+
+    def get_invitation_link_scope_type(
+        self, invitation_link: WorkspaceInvitationLink
+    ) -> Optional[InvitationLinkScopeType]:
+        """
+        Returns the type that handles the object an invitation link targets.
+
+        :param invitation_link: A link that targets an object of the workspace.
+        :return: The type of the object of the link, or None if links can't target
+            objects of that type, for example because the module that handles them
+            isn't installed.
+        """
+
+        model_class = invitation_link.scope_type.model_class()
+        if model_class is None:
+            return None
+        try:
+            object_scope_type = object_scope_type_registry.get_by_model(model_class)
+            return invitation_link_scope_type_registry.get(object_scope_type.type)
+        except InstanceTypeDoesNotExist:
+            return None
+
+    def list_workspace_invitation_links(
+        self, user: AbstractUser, workspace: Workspace
+    ) -> QuerySet[WorkspaceInvitationLink]:
+        """
+        Returns the invitation links to the workspace itself if the user is allowed
+        to manage them. Links to an object of the workspace aren't included.
+
+        :param user: The user on whose behalf the links are listed.
+        :param workspace: The workspace of which the links must be returned.
+        :raises PermissionException: If the user isn't allowed to list the links.
+        :return: The invitation links of the workspace.
+        """
+
+        CoreHandler().check_permissions(
+            user,
+            ListInvitationLinksWorkspaceOperationType.type,
+            workspace=workspace,
+            context=workspace,
+        )
+
+        return WorkspaceInvitationLink.objects.filter(
+            workspace=workspace, scope_type__isnull=True
+        ).select_related("workspace")
+
+    def list_manageable_workspace_invitation_links(
+        self, user: AbstractUser, workspace: Workspace
+    ) -> List[WorkspaceInvitationLink]:
+        """
+        Returns every invitation link of the workspace that the user is allowed to
+        manage: the links to the workspace itself and the links to an object of
+        the workspace, like a table or a team. A link is included when the user
+        passes the same permission checks that guard changing and deleting it.
+        Links whose object can't be managed anymore, because it was trashed or
+        its type isn't available, are left out.
+
+        :param user: The user on whose behalf the links are listed.
+        :param workspace: The workspace of which the links must be returned.
+        :raises UserNotInWorkspace: If the user isn't a member of the workspace.
+        :return: The links the user can manage, oldest first.
+        """
+
+        CoreHandler().check_permissions(
+            user,
+            ReadWorkspaceOperationType.type,
+            workspace=workspace,
+            context=workspace,
+        )
+
+        invitation_links = (
+            WorkspaceInvitationLink.objects.filter(workspace=workspace)
+            .select_related("workspace", "scope_type")
+            .prefetch_related("scope")
+            .order_by("id")
+        )
+
+        # Each type of object checks all its links at once whether they are usable.
+        scope_type_per_link = {}
+        links_per_scope_type = defaultdict(list)
+        for invitation_link in invitation_links:
+            if invitation_link.scope_type_id is not None:
+                scope_type = self.get_invitation_link_scope_type(invitation_link)
+                if scope_type is not None:
+                    scope_type_per_link[invitation_link.id] = scope_type
+                    links_per_scope_type[scope_type].append(invitation_link)
+        usable_link_ids = {
+            link.id
+            for scope_type, links in links_per_scope_type.items()
+            for link in scope_type.get_usable_invitation_links(links)
+        }
+
+        checks_per_link = []
+        for invitation_link in invitation_links:
+            if invitation_link.scope_type_id is None:
+                checks = [
+                    PermissionCheck(
+                        user, ListInvitationLinksWorkspaceOperationType.type, workspace
+                    )
+                ]
+            elif invitation_link.id in usable_link_ids:
+                checks = scope_type_per_link[
+                    invitation_link.id
+                ].get_manage_permission_checks(user, invitation_link)
+            else:
+                continue
+            checks_per_link.append((invitation_link, checks))
+
+        results = self.check_multiple_permissions(
+            [check for _, checks in checks_per_link for check in checks],
+            workspace=workspace,
+        )
+
+        return [
+            invitation_link
+            for invitation_link, checks in checks_per_link
+            if checks and all(results.get(check) is True for check in checks)
+        ]
+
+    def get_invitation_links_scope_data(
+        self, invitation_links: List[WorkspaceInvitationLink]
+    ) -> Dict[int, Dict[str, Any]]:
+        """
+        Returns what the frontend needs to show the object of each link that
+        targets one, like its name, by link id. Each type of object gives its own
+        data, in one go for all its links.
+
+        :param invitation_links: Links with their `scope` loaded.
+        :return: A dict with the data of the object of each link, by link id.
+        """
+
+        links_per_scope_type = defaultdict(list)
+        for invitation_link in invitation_links:
+            if invitation_link.scope_type_id is None:
+                continue
+            scope_type = self.get_invitation_link_scope_type(invitation_link)
+            if scope_type is not None:
+                links_per_scope_type[scope_type].append(invitation_link)
+
+        scope_data = {}
+        for scope_type, links in links_per_scope_type.items():
+            scope_data.update(scope_type.get_scope_data(links))
+        return scope_data
+
+    def create_workspace_invitation_link(
+        self,
+        user: AbstractUser,
+        workspace: Workspace,
+        permissions: str,
+        name: str = "",
+    ) -> WorkspaceInvitationLink:
+        """
+        Creates a new permanent link that anyone can use to join the workspace with
+        the given permissions.
+
+        :param user: The user on whose behalf the link is created.
+        :param workspace: The workspace that people join through the link.
+        :param permissions: The workspace permissions people get when joining.
+        :param name: A name that reminds the admins what the link is for.
+        :raises PermissionException: If the user isn't allowed to create links.
+        :raises InvalidWorkspaceRole: If the provided permissions are not available.
+        :raises WorkspaceInvitationLinkSignupsDisabled: If the instance settings
+            don't let anyone sign up through the link.
+        :return: The created workspace invitation link.
+        """
+
+        CoreHandler().check_permissions(
+            user,
+            CreateInvitationLinkWorkspaceOperationType.type,
+            workspace=workspace,
+            context=workspace,
+        )
+
+        if not self.invitation_link_signups_allowed():
+            raise WorkspaceInvitationLinkSignupsDisabled(
+                "Invitation links can't be created while signups are disabled."
+            )
+
+        self.raise_if_invalid_workspace_role(permissions, workspace)
+
+        return WorkspaceInvitationLink.objects.create(
+            workspace=workspace, created_by=user, permissions=permissions, name=name
+        )
+
+    def update_workspace_invitation_link(
+        self,
+        user: AbstractUser,
+        invitation_link: WorkspaceInvitationLink,
+        permissions: str | None = None,
+        name: str | None = None,
+        password: str | None = None,
+    ) -> WorkspaceInvitationLink:
+        """
+        Changes the name of the link, the permissions that people get when joining
+        through it or its password. It doesn't change the permissions of people who
+        already joined.
+
+        :param user: The user on whose behalf the link is updated.
+        :param invitation_link: The link that must be updated.
+        :param permissions: The new workspace permissions of the link, if they
+            change.
+        :param name: The new name of the link, if it changes.
+        :param password: The new password of the link, or an empty string to
+            remove it. Changing it invalidates the access tokens handed out for
+            the previous password.
+        :raises PermissionException: If the user isn't allowed to update the link.
+        :raises InvalidWorkspaceRole: If the provided permissions are not available.
+        :return: The updated workspace invitation link.
+        """
+
+        CoreHandler().check_permissions(
+            user,
+            UpdateWorkspaceInvitationLinkOperationType.type,
+            workspace=invitation_link.workspace,
+            context=invitation_link,
+        )
+
+        update_fields = ["updated_on"]
+        if permissions is not None:
+            self.raise_if_invalid_workspace_role(permissions, invitation_link.workspace)
+            invitation_link.permissions = permissions
+            update_fields.append("permissions")
+        if name is not None:
+            invitation_link.name = name
+            update_fields.append("name")
+        if password is not None:
+            invitation_link.set_password(password)
+            update_fields.append("password")
+        invitation_link.save(update_fields=update_fields)
+
+        return invitation_link
+
+    def delete_workspace_invitation_link(
+        self, user: AbstractUser, invitation_link: WorkspaceInvitationLink
+    ) -> None:
+        """
+        Deletes a workspace invitation link, after which it can't be used anymore.
+
+        :param user: The user on whose behalf the link is deleted.
+        :param invitation_link: The link that must be deleted.
+        :raises PermissionException: If the user isn't allowed to delete the link.
+        """
+
+        CoreHandler().check_permissions(
+            user,
+            DeleteWorkspaceInvitationLinkOperationType.type,
+            workspace=invitation_link.workspace,
+            context=invitation_link,
+        )
+
+        invitation_link.delete()
+
+    def _invitation_link_raises_permissions(
+        self, permissions: str, invitation_link: WorkspaceInvitationLink
+    ) -> bool:
+        return permissions != invitation_link.permissions and (
+            self.is_workspace_role_upgrade(
+                permissions, invitation_link.permissions, invitation_link.workspace
+            )
+        )
+
+    def get_permissions_raised_by_invitation_link(
+        self, user: AbstractUser, invitation_link: WorkspaceInvitationLink
+    ) -> Optional[str]:
+        """
+        Returns the current permissions of a member of the workspace of the link
+        when joining through the link would raise them. For a link to an object of
+        the workspace, these are the permissions the member has on that object.
+
+        :param user: The user who opened the link, possibly anonymous.
+        :param invitation_link: The link the user opened.
+        :return: The current permissions of the member, or None if the user isn't a
+            member or joining wouldn't change their permissions.
+        """
+
+        if not user.is_authenticated:
+            return None
+
+        permissions = (
+            WorkspaceUser.objects.filter(
+                user=user, workspace_id=invitation_link.workspace_id
+            )
+            .values_list("permissions", flat=True)
+            .first()
+        )
+        if permissions is None:
+            return None
+
+        if invitation_link.scope_type_id is not None:
+            return self.get_invitation_link_scope_type(invitation_link).get_raised_role(
+                user, invitation_link
+            )
+
+        if not self._invitation_link_raises_permissions(permissions, invitation_link):
+            return None
+        return permissions
+
+    def invitation_link_adds_member(
+        self, user: AbstractUser, invitation_link: WorkspaceInvitationLink
+    ) -> bool:
+        """
+        Whether joining through a link to an object of the workspace would add a
+        member of the workspace to that object, like a team they aren't in yet.
+
+        :param user: The user who opened the link, possibly anonymous.
+        :param invitation_link: The link the user opened.
+        :return: True if the user is a member and joining would add them to the
+            object of the link.
+        """
+
+        if not user.is_authenticated or invitation_link.scope_type_id is None:
+            return False
+
+        if not WorkspaceUser.objects.filter(
+            user=user, workspace_id=invitation_link.workspace_id
+        ).exists():
+            return False
+
+        scope_type = self.get_invitation_link_scope_type(invitation_link)
+        return scope_type is not None and scope_type.adds_member(user, invitation_link)
+
+    def join_workspace_via_invitation_link(
+        self, user: AbstractUser, invitation_link: WorkspaceInvitationLink
+    ) -> WorkspaceUser:
+        """
+        Adds the user to the workspace of the link with the permissions of the
+        link. Someone who is already a member gets the permissions of the link when
+        they are an upgrade, and otherwise keeps their current permissions. A link
+        to an object of the workspace gives its permissions on that object only,
+        and with the same rule: they're never lowered. A link that adds members
+        to its object, like a team, adds anyone who isn't in it yet, which can
+        change their access to what the object gives access to, and lower it.
+
+        :param user: The user who joins the workspace.
+        :param invitation_link: The link the user joins through.
+        :return: The workspace user of the user in the workspace of the link.
+        """
+
+        if invitation_link.scope_type_id is not None:
+            scope_type = self.get_invitation_link_scope_type(invitation_link)
+            workspace_user = self.add_user_to_workspace(
+                invitation_link.workspace,
+                user,
+                permissions=scope_type.get_newcomer_permissions(invitation_link),
+            )
+            # A link can raise the role of a member on its object, but never
+            # lowers it. A link that adds members to its object, like a team,
+            # adds anyone who isn't in it yet, even if the role of the object
+            # gives them less access somewhere.
+            if scope_type.get_raised_role(
+                user, invitation_link
+            ) is not None or scope_type.adds_member(user, invitation_link):
+                scope_type.give_role(user, invitation_link)
+        else:
+            workspace_user = self.add_user_to_workspace(
+                invitation_link.workspace,
+                user,
+                permissions=invitation_link.permissions,
+            )
+            # A link can raise the role of a member, but never lowers it.
+            if self._invitation_link_raises_permissions(
+                workspace_user.permissions, invitation_link
+            ):
+                workspace_user = self.force_update_workspace_user(
+                    user, workspace_user, permissions=invitation_link.permissions
+                )
+
+        workspace_user_joined_via_invitation_link.send(
+            sender=self,
+            invitation_link=invitation_link,
+            user=user,
+            workspace_user=workspace_user,
+        )
+
+        return workspace_user
+
+    def get_workspace_collaborators(
+        self, workspace: Workspace | int | None, include_identities: bool = False
+    ) -> QuerySet[User]:
+        """
+        Returns the users who can be assigned or mentioned in a workspace.
+
+        :param workspace: The workspace or its ID. None, as in an import without a
+            workspace, has no collaborators.
+        :param include_identities: Whether the active identities of the workspace
+            are returned along with its human members.
+        :return: The collaborators, with their profile loaded.
+        """
+
+        if workspace is None:
+            return User.objects.none()
+        return User.objects_and_identities.filter(
+            collaborator_q(include_identities), workspaceuser__workspace=workspace
+        ).select_related("profile")
+
     @classmethod
     def get_user_email_mapping(
         cls, workspace_id: int, only_emails: list[Email]
     ) -> UserEmailMapping:
-        workspace_users = WorkspaceUser.objects.filter(
+        """
+        Returns the people and identities of a workspace by email, so a copy can
+        resolve the users its rows are attributed to.
+
+        :param workspace_id: The workspace the copy is imported into.
+        :param only_emails: Limits the mapping to these emails when not empty.
+        :return: The member of the workspace for each email.
+        """
+
+        workspace_users = WorkspaceUser.objects_and_identities.filter(
             workspace_id=workspace_id
-        ).select_related("user")
+        ).select_related("user__profile")
 
         if only_emails:
             workspace_users = workspace_users.filter(user__email__in=only_emails)
@@ -1595,10 +2485,19 @@ class CoreHandler:
         workspaces, so it equals concatenating the per workspace listings for workspaces
         sorted by id.
 
+        A workspace created before shared applications existed gets its shared
+        application here if the backfill task hasn't reached it yet, because the
+        frontend learns the shared application's id from this listing.
+
         :param workspaces: The workspaces to list the applications from.
         :param base_queryset: The base queryset from where to select the applications.
         :return: A queryset of applications in the workspaces.
         """
+
+        # TODO ZDM: remove with https://github.com/baserow/baserow/issues/6758
+        self.create_missing_shared_applications(
+            [workspace.id for workspace in workspaces]
+        )
 
         if base_queryset is None:
             base_queryset = Application.objects
@@ -1621,6 +2520,41 @@ class CoreHandler:
                 application_type_registry.get_by_model(model).enhance_queryset(qs)
             )
         return specific_queryset(queryset, per_content_type_queryset_hook)
+
+    def get_pending_counts_per_user_and_application(
+        self,
+        users: Iterable[AbstractUser | AnonymousUser],
+        applications: Iterable[Application],
+    ) -> dict[int, dict[int, int]]:
+        """
+        Asks each application type how many things wait for the users in its
+        applications, with one call per type whatever the number of users and
+        applications.
+
+        :param users: The users to count for. Nothing waits for an anonymous
+            visitor of a template, so they are left out.
+        :param applications: The applications to count in, of any type.
+        :return: The count per application id, per user id. Users and applications
+            with nothing waiting may be left out.
+        """
+
+        signed_in = [user for user in users if user.is_authenticated]
+        if not signed_in:
+            return {}
+
+        applications_per_model: dict[type[Application], list[Application]] = (
+            defaultdict(list)
+        )
+        for application in applications:
+            applications_per_model[application.specific_class].append(application)
+
+        pending_counts: dict[int, dict[int, int]] = defaultdict(dict)
+        for model, model_applications in applications_per_model.items():
+            application_type = application_type_registry.get_by_model(model)
+            counts = application_type.get_pending_counts(signed_in, model_applications)
+            for user_id, user_counts in counts.items():
+                pending_counts[user_id].update(user_counts)
+        return dict(pending_counts)
 
     def create_application(
         self,
@@ -1692,6 +2626,8 @@ class CoreHandler:
         :param user: The user on whose behalf the application is updated.
         :param application: The application instance that needs to be updated.
         :param kwargs: Additional parameters to pass to the application update.
+        :raises ApplicationOperationNotSupported: When the application type isn't
+            managed by users, like the shared application.
         :return: The updated application instance.
         """
 
@@ -1703,6 +2639,9 @@ class CoreHandler:
         )
 
         application_type = application_type_registry.get_by_model(application)
+        if not application_type.is_user_managed:
+            raise ApplicationOperationNotSupported()
+
         allowed_values = extract_allowed(
             kwargs, self.default_update_allowed_fields + application_type.allowed_fields
         )
@@ -1743,6 +2682,8 @@ class CoreHandler:
         :param application: The application instance that needs to be duplicated.
         :param progress_builder: If provided will be used to build a child progress bar
             and report on this methods progress to the parent of the progress_builder.
+        :raises ApplicationOperationNotSupported: When the application type isn't
+            managed by users, like the shared application.
         :return: The new (duplicated) application instance.
         """
 
@@ -1754,6 +2695,9 @@ class CoreHandler:
             workspace=application.workspace,
             context=application,
         )
+
+        if not application.get_type().is_user_managed:
+            raise ApplicationOperationNotSupported()
 
         start_progress, export_progress, import_progress = 10, 30, 60
         progress = ChildProgressBuilder.build(progress_builder, child_total=100)
@@ -1869,6 +2813,8 @@ class CoreHandler:
         :param user: The user on whose behalf the application is deleted.
         :param application: The application instance that needs to be deleted.
         :raises ValueError: If one of the provided parameters is invalid.
+        :raises ApplicationOperationNotSupported: When the application type isn't
+            managed by users, like the shared application.
         """
 
         if not isinstance(application, Application):
@@ -1880,6 +2826,9 @@ class CoreHandler:
             workspace=application.workspace,
             context=application,
         )
+
+        if not application.get_type().is_user_managed:
+            raise ApplicationOperationNotSupported()
 
         application_id = application.id
         TrashHandler.trash(
@@ -1925,7 +2874,7 @@ class CoreHandler:
         )
 
         exported_applications = []
-        applications = workspace.application_set.all()
+        applications = workspace.application_set_without_shared()
         for a in applications:
             application = a.specific
             application_type = application_type_registry.get_by_model(application)
@@ -1944,10 +2893,13 @@ class CoreHandler:
         self,
         workspace: Workspace,
         exported_applications: List[Dict[str, Any]],
-        files_buffer: IO[bytes],
+        files_buffer: Optional[IO[bytes]],
         import_export_config: ImportExportConfig,
         storage: Optional[Storage] = None,
         progress_builder: Optional[ChildProgressBuilder] = None,
+        *,
+        atomic_per_application: bool = False,
+        workspace_objects: Optional[Dict[str, Any]] = None,
     ) -> Tuple[List[Application], Dict[str, Any]]:
         """
         Imports multiple exported applications into the given workspace. It is
@@ -1959,18 +2911,49 @@ class CoreHandler:
         :param workspace: The workspace that the applications must be imported to.
         :param exported_applications: A list containing the applications generated by
             the `export_workspace_applications` method.
-        :param files_buffer: A file buffer containing the exported files in ZIP format.
+        :param files_buffer: A file buffer containing the exported files in ZIP
+            format, an object that reads them like a zip, or None when the files
+            are already in the storage, for example when the applications are
+            duplicated within this instance. Required when
+            `user_files_belong_to_workspace` is set.
         :param storage: The storage where the files can be copied to.
         :param progress_builder: If provided will be used to build a child progress bar
             and report on this methods progress to the parent of the progress_builder.
         :param import_export_config: provides configuration options for the
             import/export process to customize how it works.
+        :param atomic_per_application: Whether each application is imported in its
+            own atomic block, so that a failure leaves no half-imported application
+            behind when the caller has no transaction of its own.
+        :param workspace_objects: What the export holds beside its applications,
+            like the identities they act as. See `IdentityImport`. When the
+            config has an `imported_by`, the call must be inside a transaction,
+            which is what removes the identities when the import fails.
+        :raises TemplateImportWithoutFilesZip: If the files must belong to the
+            workspace but none are provided, so the copy would share them.
         :return: The newly created applications based on the import and a dict
             containing a mapping of old ids to new ids.
         """
 
+        files_belong_to_workspace = import_export_config.user_files_belong_to_workspace
+        if files_belong_to_workspace and files_buffer is None:
+            raise TemplateImportWithoutFilesZip(
+                "Imports into a template workspace must provide the files."
+            )
+
         progress = ChildProgressBuilder.build(
             progress_builder, len(exported_applications) * 1000
+        )
+        id_mapping: Dict[str, Any] = {}
+        if not import_export_config.keeps_unmapped_references:
+            # The applications may come without the ones they reference, for example
+            # a user template holds only some applications of its source. Such
+            # references must be cleared, not kept as ids of the source.
+            seed_id_mappings(id_mapping)
+
+        from baserow.core.identities.import_export import IdentityImport
+
+        identity_import = IdentityImport(
+            workspace, workspace_objects, import_export_config
         )
 
         storage = storage or get_default_storage()
@@ -1998,33 +2981,47 @@ class CoreHandler:
         else:
             files_zip = files_buffer
         try:
-            # Callbacks registered during the loop run when this context exits,
-            # by which point every application exists.
-            with deferred_callback_context():
-                id_mapping: Dict[str, Any] = {}
+            with (
+                template_file_owner(workspace.id)
+                if files_belong_to_workspace
+                else nullcontext(),
+                deferred_callback_context(),
+            ):
                 imported_applications = []
                 next_application_order_value = Application.get_last_order(workspace)
+                # Before the applications, whose data refers to the identities.
+                identity_import.before_applications(
+                    id_mapping, prioritized_applications
+                )
                 for application in prioritized_applications:
                     application_type = application_type_registry.get(
                         application["type"]
                     )
-                    imported_application = application_type.import_serialized(
-                        workspace,
-                        application,
-                        import_export_config,
-                        id_mapping,
-                        files_zip,
-                        storage,
-                        progress_builder=progress.create_child_builder(
-                            represents_progress=1000
-                        ),
-                    )
+                    with (
+                        transaction.atomic()
+                        if atomic_per_application
+                        else nullcontext()
+                    ):
+                        imported_application = application_type.import_serialized(
+                            workspace,
+                            application,
+                            import_export_config,
+                            id_mapping,
+                            files_zip,
+                            storage,
+                            progress_builder=progress.create_child_builder(
+                                represents_progress=1000
+                            ),
+                        )
                     imported_application.order = next_application_order_value
                     next_application_order_value += 1
                     imported_applications.append(imported_application)
                 Application.objects.bulk_update(imported_applications, ["order"])
+            # After the deferred callbacks, so that every application is complete.
+            identity_import.after_applications(id_mapping, imported_applications)
         finally:
-            files_zip.close()
+            if files_zip is not None:
+                files_zip.close()
 
         return imported_applications, id_mapping
 
@@ -2044,7 +3041,7 @@ class CoreHandler:
         """
 
         if base_queryset is None:
-            base_queryset = Template.objects
+            base_queryset = Template.objects.official()
 
         try:
             template = base_queryset.get(id=template_id)
@@ -2054,6 +3051,97 @@ class CoreHandler:
             )
 
         return template
+
+    def list_templates(
+        self,
+        actor: AbstractUser | AnonymousUser,
+        template_type: Optional[str] = None,
+        owned: bool = False,
+        listed: bool = False,
+        category_id: Optional[int] = None,
+    ) -> QuerySet[Template]:
+        """
+        Returns the latest revision the actor can open of every template, most
+        recently changed first: a user template by the creation of that revision,
+        an official one by its last update. With `listed`, the listed revision
+        instead, see `listed`. The fields of the template as a whole are on the
+        selected `root`, or on the row itself when it's the root. Equal dates are
+        ordered by id, newest first.
+
+        :param actor: The user or anonymous user listing the templates.
+        :param template_type: Only the templates of this `Template.Type`.
+        :param owned: Only the templates owned by the actor.
+        :param listed: Only what everybody can open, as everybody sees it: every
+            official template, unless `template_type` leaves them out, and the
+            public revision of every public user template. The actor's own come
+            first, then the most recently listed: a user template by when its
+            revision was listed, which is when it was made public or approved, an
+            official one by its last update.
+        :param category_id: Only the rows in this category.
+        :return: The templates.
+        """
+
+        templates = Template.objects.openable(actor, include_own=owned)
+        if template_type == Template.Type.USER:
+            templates = templates.user()
+        elif template_type == Template.Type.OFFICIAL:
+            templates = templates.official()
+        if owned:
+            templates = (
+                templates.filter_by_root(owner_id=actor.id)
+                if actor.is_authenticated
+                else templates.none()
+            )
+        templates = (
+            templates.listed() if listed else templates.latest_revisions()
+        ).with_template_state()
+
+        # A revision isn't changed after it's created, an official template is.
+        # A listed revision is dated by when it was listed, see `submit_revision`.
+        changed_on = Case(
+            When(
+                type=Template.Type.USER,
+                then=F("reviewed_on" if listed else "created_on"),
+            ),
+            default=F("updated_on"),
+        )
+        # The actor's own come first in the listing.
+        order = [changed_on.desc(nulls_last=True), "-id"]
+        if listed and actor.is_authenticated:
+            is_own = Case(
+                When(
+                    Q(root__isnull=True, owner_id=actor.id)
+                    | Q(root__owner_id=actor.id),
+                    then=Value(True),
+                ),
+                default=Value(False),
+            )
+            order.insert(0, is_own.desc())
+        if category_id is not None:
+            # The categories of the listed row itself, which an edit can change.
+            templates = templates.filter(categories__id=category_id)
+        return (
+            templates.select_related("author", "root__author")
+            .prefetch_related("categories")
+            .order_by(*order)
+        )
+
+    def list_public_template_categories(
+        self, actor: AbstractUser | AnonymousUser
+    ) -> QuerySet[TemplateCategory]:
+        """
+        Returns the categories of the listed revisions of the public user
+        templates, see `list_templates`. Official templates aren't taken into
+        account.
+
+        :param actor: The user or anonymous user listing the templates.
+        :return: The categories holding at least one listed revision.
+        """
+
+        listed = Template.objects.openable(actor).user().public_revisions()
+        return TemplateCategory.objects.filter(
+            Exists(listed.filter(categories=OuterRef("pk")))
+        )
 
     # This single function generates a huge number of spans and events, we know it
     # is slow, and so we disable instrumenting it to save significant resources in
@@ -2086,7 +3174,8 @@ class CoreHandler:
             clean_templates = True
 
         installed_templates = (
-            Template.objects.all()
+            Template.objects.official()
+            .filter(root__isnull=True)
             .prefetch_related("categories")
             .select_related("workspace")
         )
@@ -2094,6 +3183,8 @@ class CoreHandler:
 
         sync_templates_import_export_config = ImportExportConfig(
             include_permission_data=False,
+            is_template=True,
+            is_template_storage=True,
             # Without reducing disk space usage Baserow after first time install
             # takes up over 1GB of disk space.
             reduce_disk_space_usage=True,
@@ -2135,8 +3226,15 @@ class CoreHandler:
                 for template_file_path in template_files_paths
             ]
 
-            for template in Template.objects.filter(~Q(slug__in=slugs)):
+            for template in (
+                Template.objects.official()
+                .filter(root__isnull=True)
+                .filter(~Q(slug__in=slugs))
+            ):
                 with transaction.atomic():
+                    # The listed revision is protected, so it must be cleared first.
+                    template.public_revision = None
+                    template.save(update_fields=["public_revision"])
                     TrashHandler.permanently_delete(template.workspace)
                     template.delete()
 
@@ -2185,6 +3283,9 @@ class CoreHandler:
             (t for t in installed_templates if t.slug == slug), None
         )
         hash_json = json.dumps(parsed_json["export"])
+        if parsed_json.get("workspace_objects"):
+            # Only added when present, so the hash of every other template is kept.
+            hash_json += json.dumps(parsed_json["workspace_objects"])
         export_hash = hashlib.sha256(hash_json.encode("utf-8")).hexdigest()
         keywords = (
             ",".join(parsed_json["keywords"]) if "keywords" in parsed_json else ""
@@ -2228,6 +3329,7 @@ class CoreHandler:
                 files_buffer=files_buffer,
                 import_export_config=config,
                 storage=storage,
+                workspace_objects=parsed_json.get("workspace_objects"),
             )
             imported_id_mapping = id_mapping
 
@@ -2239,7 +3341,9 @@ class CoreHandler:
             workspace.save()
 
         kwargs = {
+            "type": Template.Type.OFFICIAL,
             "name": parsed_json["name"],
+            "description": parsed_json.get("description", ""),
             "icon": parsed_json["icon"],
             "export_hash": export_hash,
             "keywords": keywords,
@@ -2254,13 +3358,20 @@ class CoreHandler:
             )
 
         if not installed_template:
-            installed_template = Template.objects.create(slug=slug, **kwargs)
+            installed_template = Template.objects.create(
+                slug=slug, review_state=Template.ReviewState.APPROVED, **kwargs
+            )
+            # Official templates are approved and listed from the start.
+            installed_template.public_revision = installed_template
+            installed_template.save(update_fields=["public_revision"])
         else:
             # If the installed template already exists, we only need to update the
-            # values to the latest version according to the JSON template.
+            # values to the latest version according to the JSON template. Only these
+            # fields are saved, so changes made to other fields since the template was
+            # loaded, like `install_count`, aren't reverted.
             for key, value in kwargs.items():
                 setattr(installed_template, key, value)
-            installed_template.save()
+            installed_template.save(update_fields=[*kwargs, "updated_on"])
 
         # Loop over the categories related to the template and check which ones
         # already exist and which need to be created. Based on that we can create
@@ -2342,13 +3453,36 @@ class CoreHandler:
                 reduce_disk_space_usage=False,
                 is_duplicate=True,
                 is_template=True,
+                imported_by=user,
             ),
             storage=storage,
             progress_builder=progress_builder,
+            workspace_objects=parsed_json.get("workspace_objects"),
         )
 
         if files_buffer:
             files_buffer.close()
+
+        self.mark_applications_installed_from_template(user, applications, template)
+
+        return applications, id_mapping
+
+    def mark_applications_installed_from_template(
+        self,
+        user: AbstractUser,
+        applications: List[Application],
+        template: Template,
+    ) -> None:
+        """
+        Finishes the install of a template: links the installed applications to the
+        template they were installed from, and sends the signals of applications a
+        user created. Used by both the official and the user template install.
+
+        :param user: The user who installed the template.
+        :param applications: The applications the install created.
+        :param template: The installed template, or for a user template the
+            installed revision.
+        """
 
         # Because a user has initiated the creation of applications, we need to
         # call the `application_created` signal for each created application.
@@ -2368,7 +3502,22 @@ class CoreHandler:
 
         Application.objects.bulk_update(applications, ["installed_from_template"])
 
-        return applications, id_mapping
+    @staticmethod
+    def _raise_if_not_a_person(user_id: int) -> None:
+        """
+        Refuses to write the membership of a user who is not a person. Only a person
+        joins, leaves or changes role this way, the membership of an identity follows
+        the identity.
+
+        :param user_id: The id of the user whose membership is written.
+        :raises ValueError: When the user is not a person.
+        """
+
+        if not User.objects.filter(pk=user_id).exists():
+            raise ValueError(
+                "Only a person joins, leaves or changes role this way. The membership "
+                "of an identity follows the identity."
+            )
 
     @classmethod
     def raise_if_user_is_last_admin_of_workspace(cls, workspace_user: WorkspaceUser):

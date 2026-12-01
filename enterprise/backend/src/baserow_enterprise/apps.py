@@ -17,7 +17,7 @@ def register_code_runner_features():
     )
     from baserow.core.code_runner.registries import code_runner_type_registry
     from baserow.core.services.registries import service_type_registry
-    from baserow_enterprise.automation.nodes.node_types import CoreCodeNodeType
+    from baserow_enterprise.automation.nodes.node_types import CoreCodeActionNodeType
     from baserow_enterprise.builder.workflow_actions.workflow_action_types import (
         CoreCodeActionType,
     )
@@ -29,7 +29,7 @@ def register_code_runner_features():
     code_runner_type_registry.register(WasmtimeQuickJSCodeRunnerType())
     service_type_registry.register(CoreCodeServiceType())
     builder_workflow_action_type_registry.register(CoreCodeActionType())
-    automation_node_type_registry.register(CoreCodeNodeType())
+    automation_node_type_registry.register(CoreCodeActionNodeType())
 
 
 def register_xls_file_reader_features():
@@ -40,7 +40,9 @@ def register_xls_file_reader_features():
         builder_workflow_action_type_registry,
     )
     from baserow.core.services.registries import service_type_registry
-    from baserow_enterprise.automation.nodes.node_types import CoreXLSFileReaderNodeType
+    from baserow_enterprise.automation.nodes.node_types import (
+        CoreXLSFileReaderActionNodeType,
+    )
     from baserow_enterprise.builder.workflow_actions.workflow_action_types import (
         CoreXLSFileReaderActionType,
     )
@@ -50,17 +52,116 @@ def register_xls_file_reader_features():
 
     service_type_registry.register(CoreXLSFileReaderServiceType())
     builder_workflow_action_type_registry.register(CoreXLSFileReaderActionType())
-    automation_node_type_registry.register(CoreXLSFileReaderNodeType())
+    automation_node_type_registry.register(CoreXLSFileReaderActionNodeType())
+
+
+def register_row_comment_trigger():
+    from baserow.contrib.agent.triggers.registries import agent_trigger_type_registry
+    from baserow.contrib.automation.nodes.registries import (
+        automation_node_type_registry,
+    )
+    from baserow.core.services.registries import service_type_registry
+    from baserow_enterprise.agent.trigger_types import RowCommentPostedAgentTriggerType
+    from baserow_enterprise.automation.nodes.node_types import (
+        LocalBaserowRowCommentPostedTriggerNodeType,
+    )
+    from baserow_enterprise.integrations.local_baserow.service_types import (
+        LocalBaserowRowCommentPostedTriggerServiceType,
+    )
+
+    service_type_registry.register(LocalBaserowRowCommentPostedTriggerServiceType())
+    automation_node_type_registry.register(
+        LocalBaserowRowCommentPostedTriggerNodeType()
+    )
+    agent_trigger_type_registry.register(RowCommentPostedAgentTriggerType())
+
+
+def register_agent_channel_types():
+    from baserow.contrib.agent.channels.registries import agent_channel_type_registry
+    from baserow_enterprise.agent.channel_types import (
+        PublicChatAgentChannelType,
+        WebsiteWidgetAgentChannelType,
+    )
+
+    agent_channel_type_registry.register(PublicChatAgentChannelType())
+    agent_channel_type_registry.register(WebsiteWidgetAgentChannelType())
+
+
+def register_semantic_search_features():
+    from baserow.api.settings.registries import settings_data_registry
+    from baserow.contrib.agent.action_tools.registries import (
+        agent_action_type_registry,
+    )
+    from baserow.contrib.automation.nodes.registries import (
+        automation_node_type_registry,
+    )
+    from baserow.contrib.database.fields.registries import field_extension_registry
+    from baserow.contrib.database.search.registries import search_data_updater_registry
+    from baserow.core.services.registries import service_type_registry
+    from baserow_enterprise.api.semantic_search.settings_data_types import (
+        SemanticSearchSettingsDataType,
+    )
+    from baserow_enterprise.automation.nodes.node_types import (
+        LocalBaserowSemanticSearchActionNodeType,
+    )
+    from baserow_enterprise.integrations.local_baserow.agent_action_types import (
+        LocalBaserowSemanticSearchAgentActionType,
+    )
+    from baserow_enterprise.integrations.local_baserow.service_types import (
+        LocalBaserowSemanticSearchServiceType,
+    )
+    from baserow_enterprise.semantic_search.field_extension_types import (
+        SemanticSearchFieldExtensionType,
+    )
+    from baserow_enterprise.semantic_search.registries import (
+        semantic_search_field_type_registry,
+    )
+    from baserow_enterprise.semantic_search.search_data_updater_types import (
+        SemanticSearchDataUpdaterType,
+    )
+    from baserow_enterprise.semantic_search.semantic_search_field_types import (
+        AISemanticSearchFieldType,
+        EmailSemanticSearchFieldType,
+        FormulaSemanticSearchFieldType,
+        LongTextSemanticSearchFieldType,
+        LookupSemanticSearchFieldType,
+        PhoneNumberSemanticSearchFieldType,
+        RollupSemanticSearchFieldType,
+        TextSemanticSearchFieldType,
+        URLSemanticSearchFieldType,
+    )
+
+    semantic_search_field_type_registry.register(TextSemanticSearchFieldType())
+    semantic_search_field_type_registry.register(LongTextSemanticSearchFieldType())
+    semantic_search_field_type_registry.register(URLSemanticSearchFieldType())
+    semantic_search_field_type_registry.register(EmailSemanticSearchFieldType())
+    semantic_search_field_type_registry.register(PhoneNumberSemanticSearchFieldType())
+    semantic_search_field_type_registry.register(FormulaSemanticSearchFieldType())
+    semantic_search_field_type_registry.register(LookupSemanticSearchFieldType())
+    semantic_search_field_type_registry.register(RollupSemanticSearchFieldType())
+    semantic_search_field_type_registry.register(AISemanticSearchFieldType())
+
+    field_extension_registry.register(SemanticSearchFieldExtensionType())
+    search_data_updater_registry.register(SemanticSearchDataUpdaterType())
+    settings_data_registry.register(SemanticSearchSettingsDataType())
+    service_type_registry.register(LocalBaserowSemanticSearchServiceType())
+    automation_node_type_registry.register(LocalBaserowSemanticSearchActionNodeType())
+    agent_action_type_registry.register(LocalBaserowSemanticSearchAgentActionType())
+
+    import baserow_enterprise.semantic_search.receivers  # noqa: F401
 
 
 class BaserowEnterpriseConfig(AppConfig):
     name = "baserow_enterprise"
 
     def ready(self):
-        from baserow.core.agents.registries import agent_extension_type_registry
+        from baserow.contrib.agent.registries import agent_tool_type_registry
+        from baserow.core.identities.registries import identity_extension_type_registry
         from baserow.core.jobs.registries import job_type_registry
-        from baserow_enterprise.agents.agent_extension_types import (
-            EnterpriseAgentExtensionType,
+        from baserow_enterprise.agent.tool_types import (
+            CreateRowCommentsAgentToolType,
+            ListRowCommentsAgentToolType,
+            SearchRowCommentsAgentToolType,
         )
         from baserow_enterprise.audit_log.job_types import AuditLogExportJobType
         from baserow_enterprise.audit_log.operations import (
@@ -69,12 +170,39 @@ class BaserowEnterpriseConfig(AppConfig):
         from baserow_enterprise.data_scanner.job_types import (
             DataScanResultExportJobType,
         )
+        from baserow_enterprise.identities.identity_extension_types import (
+            EnterpriseIdentityExtensionType,
+        )
+
+        agent_tool_type_registry.register(ListRowCommentsAgentToolType())
+        agent_tool_type_registry.register(SearchRowCommentsAgentToolType())
+        agent_tool_type_registry.register(CreateRowCommentsAgentToolType())
 
         job_type_registry.register(AuditLogExportJobType())
+
+        from baserow.core.mcp.groups import (
+            AuditLogReadMCPToolGroup,
+            mcp_tool_group_registry,
+        )
+        from baserow.core.mcp.registries import mcp_tool_registry
+        from baserow_enterprise.mcp.audit_log.tools import (
+            ListAuditLogMcpTool,
+        )
+        from baserow_enterprise.mcp.builder.user_sources.tools import (
+            SetupUserSourceMcpTool,
+        )
+
+        mcp_tool_group_registry.register(AuditLogReadMCPToolGroup())
+        mcp_tool_registry.register(ListAuditLogMcpTool())
+        mcp_tool_registry.register(SetupUserSourceMcpTool())
+
         job_type_registry.register(DataScanResultExportJobType())
-        agent_extension_type_registry.register(EnterpriseAgentExtensionType())
+        identity_extension_type_registry.register(EnterpriseIdentityExtensionType())
 
         from baserow.api.user.registries import member_data_registry
+        from baserow.api.workspaces.invitations.registries import (
+            invitation_data_registry,
+        )
         from baserow.core.action.registries import (
             action_scope_registry,
             action_type_registry,
@@ -86,20 +214,40 @@ class BaserowEnterpriseConfig(AppConfig):
             plugin_registry,
         )
         from baserow.core.trash.registries import trash_item_type_registry
+        from baserow_enterprise.agent_permissions.actions import (
+            UpdateAgentParticipationRuleActionType,
+        )
+        from baserow_enterprise.api.invitation_data_types import (
+            EnterpriseInvitationScopesDataType,
+            EnterpriseInvitationTeamsDataType,
+        )
         from baserow_enterprise.api.member_data_types import (
             EnterpriseMemberTeamsDataType,
         )
         from baserow_enterprise.assistant.operations import (
             ChatAssistantChatOperationType,
         )
-        from baserow_enterprise.role.actions import BatchAssignRoleActionType
+        from baserow_enterprise.role.actions import (
+            BatchAssignRoleActionType,
+            CreateScopedInvitationActionType,
+            CreateScopedInvitationLinkActionType,
+            DeleteScopedInvitationActionType,
+            DeleteScopedInvitationLinkActionType,
+            UpdateScopedInvitationActionType,
+            UpdateScopedInvitationLinkActionType,
+        )
         from baserow_enterprise.scopes import TeamsActionScopeType
         from baserow_enterprise.teams.actions import (
             CreateTeamActionType,
+            CreateTeamInvitationActionType,
+            CreateTeamInvitationLinkActionType,
             CreateTeamSubjectActionType,
             DeleteTeamActionType,
+            DeleteTeamInvitationActionType,
+            DeleteTeamInvitationLinkActionType,
             DeleteTeamSubjectActionType,
             UpdateTeamActionType,
+            UpdateTeamInvitationLinkActionType,
         )
         from baserow_enterprise.teams.object_scopes import (
             TeamObjectScopeType,
@@ -126,7 +274,11 @@ class BaserowEnterpriseConfig(AppConfig):
             UpdateFieldPermissionsOperationType,
         )
         from .plugins import EnterprisePlugin
-        from .role.member_data_types import EnterpriseRolesDataType
+        from .role.member_data_types import (
+            EnterpriseRoleAssignmentCountDataType,
+            EnterpriseRolesDataType,
+            EnterpriseTeamWorkspaceRoleDataType,
+        )
         from .role.operations import (
             AssignRoleWorkspaceOperationType,
             ReadRoleApplicationOperationType,
@@ -154,17 +306,93 @@ class BaserowEnterpriseConfig(AppConfig):
         application_type_registry.register(EnterpriseBuilderApplicationType())
 
         action_type_registry.register(CreateTeamActionType())
+        action_type_registry.register(UpdateAgentParticipationRuleActionType())
         action_type_registry.register(UpdateTeamActionType())
         action_type_registry.register(DeleteTeamActionType())
         action_type_registry.register(CreateTeamSubjectActionType())
         action_type_registry.register(DeleteTeamSubjectActionType())
+        action_type_registry.register(CreateTeamInvitationActionType())
+        action_type_registry.register(DeleteTeamInvitationActionType())
+        action_type_registry.register(CreateTeamInvitationLinkActionType())
+        action_type_registry.register(UpdateTeamInvitationLinkActionType())
+        action_type_registry.register(DeleteTeamInvitationLinkActionType())
         action_type_registry.register(BatchAssignRoleActionType())
+        action_type_registry.register(CreateScopedInvitationActionType())
+        action_type_registry.register(UpdateScopedInvitationActionType())
+        action_type_registry.register(DeleteScopedInvitationActionType())
+        action_type_registry.register(CreateScopedInvitationLinkActionType())
+        action_type_registry.register(UpdateScopedInvitationLinkActionType())
+        action_type_registry.register(DeleteScopedInvitationLinkActionType())
         action_type_registry.register(UpdateFieldPermissionsActionType())
+
+        from baserow_enterprise.automatic_snapshots.actions import (
+            CreateApplicationAutomaticSnapshotScheduleActionType,
+            CreateWorkspaceAutomaticSnapshotScheduleActionType,
+            DeleteApplicationAutomaticSnapshotScheduleActionType,
+            DeleteWorkspaceAutomaticSnapshotScheduleActionType,
+            UpdateApplicationAutomaticSnapshotScheduleActionType,
+            UpdateWorkspaceAutomaticSnapshotScheduleActionType,
+        )
+        from baserow_enterprise.automatic_snapshots.operations import (
+            ReadApplicationAutomaticSnapshotScheduleOperationType,
+            ReadWorkspaceAutomaticSnapshotScheduleOperationType,
+            UpdateApplicationAutomaticSnapshotScheduleOperationType,
+            UpdateWorkspaceAutomaticSnapshotScheduleOperationType,
+        )
+
+        action_type_registry.register(
+            CreateWorkspaceAutomaticSnapshotScheduleActionType()
+        )
+        action_type_registry.register(
+            UpdateWorkspaceAutomaticSnapshotScheduleActionType()
+        )
+        action_type_registry.register(
+            DeleteWorkspaceAutomaticSnapshotScheduleActionType()
+        )
+        action_type_registry.register(
+            CreateApplicationAutomaticSnapshotScheduleActionType()
+        )
+        action_type_registry.register(
+            UpdateApplicationAutomaticSnapshotScheduleActionType()
+        )
+        action_type_registry.register(
+            DeleteApplicationAutomaticSnapshotScheduleActionType()
+        )
+        operation_type_registry.register(
+            ReadWorkspaceAutomaticSnapshotScheduleOperationType()
+        )
+        operation_type_registry.register(
+            UpdateWorkspaceAutomaticSnapshotScheduleOperationType()
+        )
+        operation_type_registry.register(
+            ReadApplicationAutomaticSnapshotScheduleOperationType()
+        )
+        operation_type_registry.register(
+            UpdateApplicationAutomaticSnapshotScheduleOperationType()
+        )
+
+        from baserow.core.permission_manager import BasicPermissionManagerType
+
+        # Without RBAC, the basic permission manager allows every workspace member
+        # to do anything that isn't admin-only, so the schedules are made admin-only.
+        BasicPermissionManagerType.ADMIN_ONLY_OPERATIONS.extend(
+            [
+                ReadWorkspaceAutomaticSnapshotScheduleOperationType.type,
+                UpdateWorkspaceAutomaticSnapshotScheduleOperationType.type,
+                ReadApplicationAutomaticSnapshotScheduleOperationType.type,
+                UpdateApplicationAutomaticSnapshotScheduleOperationType.type,
+            ]
+        )
 
         trash_item_type_registry.register(TeamTrashableItemType())
 
         member_data_registry.register(EnterpriseMemberTeamsDataType())
         member_data_registry.register(EnterpriseRolesDataType())
+        member_data_registry.register(EnterpriseRoleAssignmentCountDataType())
+        member_data_registry.register(EnterpriseTeamWorkspaceRoleDataType())
+
+        invitation_data_registry.register(EnterpriseInvitationScopesDataType())
+        invitation_data_registry.register(EnterpriseInvitationTeamsDataType())
 
         object_scope_type_registry.register(TeamObjectScopeType())
         object_scope_type_registry.register(TeamSubjectObjectScopeType())
@@ -208,11 +436,35 @@ class BaserowEnterpriseConfig(AppConfig):
 
         from baserow.core.registries import permission_manager_type_registry
 
+        from .agent_permissions.permission_manager import (
+            AgentParticipationPermissionManagerType,
+        )
         from .field_permissions.permission_manager import FieldPermissionManagerType
         from .role.permission_manager import RolePermissionManagerType
 
+        permission_manager_type_registry.unregister(
+            AgentParticipationPermissionManagerType.type
+        )
+        permission_manager_type_registry.register(
+            AgentParticipationPermissionManagerType()
+        )
         permission_manager_type_registry.register(FieldPermissionManagerType())
         permission_manager_type_registry.register(RolePermissionManagerType())
+
+        from baserow.core.registries import invitation_link_scope_type_registry
+
+        from .role.constants import ROLE_ASSIGNABLE_OBJECT_MAP
+        from .role.invitation_link_scope_types import RoleInvitationLinkScopeType
+
+        for scope_type_name in ROLE_ASSIGNABLE_OBJECT_MAP:
+            if scope_type_name != "workspace":
+                invitation_link_scope_type_registry.register(
+                    RoleInvitationLinkScopeType(scope_type_name)
+                )
+
+        from .teams.invitation_link_scope_types import TeamInvitationLinkScopeType
+
+        invitation_link_scope_type_registry.register(TeamInvitationLinkScopeType())
 
         from baserow_enterprise.license_types import (
             AdvancedLicenseType,
@@ -244,9 +496,13 @@ class BaserowEnterpriseConfig(AppConfig):
 
         from baserow.core.registries import serialization_processor_registry
         from baserow_enterprise.structure_types import (
+            AgentParticipationSerializationProcessorType,
             RoleAssignmentSerializationProcessorType,
         )
 
+        serialization_processor_registry.register(
+            AgentParticipationSerializationProcessorType()
+        )
         serialization_processor_registry.register(
             RoleAssignmentSerializationProcessorType()
         )
@@ -281,17 +537,22 @@ class BaserowEnterpriseConfig(AppConfig):
 
         register_code_runner_features()
         register_xls_file_reader_features()
+        register_row_comment_trigger()
+        register_agent_channel_types()
+        register_semantic_search_features()
 
         from baserow.contrib.builder.elements.registries import element_type_registry
         from baserow_enterprise.builder.elements.element_types import (
             AuthFormElementType,
             FileInputElementType,
             GraphElementType,
+            HTMLElementType,
         )
 
         element_type_registry.register(AuthFormElementType())
         element_type_registry.register(FileInputElementType())
         element_type_registry.register(GraphElementType())
+        element_type_registry.register(HTMLElementType())
 
         from baserow.contrib.database.data_sync.registries import (
             two_way_sync_strategy_type_registry,
@@ -375,6 +636,9 @@ class BaserowEnterpriseConfig(AppConfig):
         from baserow_enterprise.application_users.notification_types import (
             ApplicationUserLimitNotificationType,
         )
+        from baserow_enterprise.automatic_snapshots.notification_types import (
+            AutomaticSnapshotFailedNotificationType,
+        )
         from baserow_enterprise.data_scanner.notification_types import (
             DataScanNewResultsNotificationType,
         )
@@ -390,6 +654,8 @@ class BaserowEnterpriseConfig(AppConfig):
         notification_type_registry.register(TwoWaySyncUpdateFailedNotificationType())
         notification_type_registry.register(TwoWaySyncDeactivatedNotificationType())
         notification_type_registry.register(DataScanNewResultsNotificationType())
+
+        notification_type_registry.register(AutomaticSnapshotFailedNotificationType())
         notification_type_registry.register(ApplicationUserLimitNotificationType())
 
         from baserow_enterprise.views.operations import (
@@ -422,27 +688,22 @@ class BaserowEnterpriseConfig(AppConfig):
         from baserow_enterprise.assistant.ai_provider_feature_types import (
             KumaAIProviderModelFeatureType,
         )
+        from baserow_enterprise.assistant.tools.agent.tool_types import (
+            AgentToolType,
+        )
         from baserow_enterprise.assistant.tools.automation.tool_types import (
             AutomationToolType,
-        )
-        from baserow_enterprise.assistant.tools.builder.assistant_element_types import (
-            ButtonAssistantElementType,
-            ColumnAssistantElementType,
-            FooterAssistantElementType,
-            HeaderAssistantElementType,
-            LinkAssistantElementType,
-            MenuAssistantElementType,
-            TableAssistantElementType,
-        )
-        from baserow_enterprise.assistant.tools.builder.registries import (
-            assistant_element_type_registry,
         )
         from baserow_enterprise.assistant.tools.builder.tool_types import (
             BuilderToolType,
         )
         from baserow_enterprise.assistant.tools.core.tool_types import CoreToolType
+        from baserow_enterprise.assistant.tools.dashboard.tool_types import (
+            DashboardToolType,
+        )
         from baserow_enterprise.assistant.tools.database.tool_types import (
             DatabaseToolType,
+            RowCommentToolType,
         )
         from baserow_enterprise.assistant.tools.navigation.tool_types import (
             NavigationToolType,
@@ -452,6 +713,9 @@ class BaserowEnterpriseConfig(AppConfig):
         )
         from baserow_enterprise.assistant.tools.search_user_docs.tool_types import (
             SearchDocsToolType,
+        )
+        from baserow_enterprise.assistant.tools.services.tool_types import (
+            ServicesToolType,
         )
 
         ai_provider_model_feature_type_registry.register(
@@ -468,21 +732,32 @@ class BaserowEnterpriseConfig(AppConfig):
         assistant_tool_registry.register(NavigationToolType())
         assistant_tool_registry.register(CoreToolType())
         assistant_tool_registry.register(DatabaseToolType())
+        assistant_tool_registry.register(RowCommentToolType())
         assistant_tool_registry.register(AutomationToolType())
+        assistant_tool_registry.register(DashboardToolType())
         assistant_tool_registry.register(BuilderToolType())
         assistant_tool_registry.register(SearchDocsToolType())
-        assistant_element_type_registry.register(TableAssistantElementType())
-        assistant_element_type_registry.register(ButtonAssistantElementType())
-        assistant_element_type_registry.register(LinkAssistantElementType())
-        assistant_element_type_registry.register(ColumnAssistantElementType())
-        assistant_element_type_registry.register(MenuAssistantElementType())
-        assistant_element_type_registry.register(HeaderAssistantElementType())
-        assistant_element_type_registry.register(FooterAssistantElementType())
+        assistant_tool_registry.register(AgentToolType())
+        assistant_tool_registry.register(ServicesToolType())
+
+        from baserow.core.chat_runs.registries import chat_run_type_registry
+        from baserow_enterprise.assistant.chat_run_type import AssistantChatRunType
+
+        chat_run_type_registry.register(AssistantChatRunType())
+
+        from baserow.config.streaming import register_async_stream_path
+
+        register_async_stream_path("assistant:chat_messages")
+        register_async_stream_path(
+            "api:enterprise:agent_public_chat_stream:stream", methods=("GET",)
+        )
 
         # The signals must always be imported last because they use the registries
         # which need to be filled first.
+        import baserow_enterprise.agent_permissions.receivers  # noqa: F401
         import baserow_enterprise.assistant.tasks  # noqa: F401
         import baserow_enterprise.audit_log.signals  # noqa: F401
+        import baserow_enterprise.automatic_snapshots.tasks  # noqa: F401
         import baserow_enterprise.data_scanner.tasks  # noqa: F401
         import baserow_enterprise.ws.signals  # noqa: F401
 

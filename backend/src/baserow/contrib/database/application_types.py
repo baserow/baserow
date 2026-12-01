@@ -19,7 +19,10 @@ from django.utils.translation import gettext as _
 from baserow.contrib.database.api.serializers import DatabaseSerializer
 from baserow.contrib.database.db.schema import safe_django_schema_editor
 from baserow.contrib.database.fields.field_cache import FieldCache
-from baserow.contrib.database.fields.registries import field_type_registry
+from baserow.contrib.database.fields.registries import (
+    field_extension_registry,
+    field_type_registry,
+)
 from baserow.contrib.database.fields.utils.field_constraint import (
     build_django_field_constraints,
 )
@@ -29,6 +32,7 @@ from baserow.contrib.database.table.handler import TableHandler
 from baserow.contrib.database.views.registries import view_type_registry
 from baserow.core.db import specific_queryset
 from baserow.core.handler import CoreHandler
+from baserow.core.identities.import_export import imported_identity_emails
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.models import Integration
 from baserow.core.integrations.operations import ReadIntegrationOperationType
@@ -41,6 +45,7 @@ from baserow.core.registries import (
 from baserow.core.storage import ExportZipFile
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.types import PermissionCheck
+from baserow.core.user_templates.exceptions import TemplateUniqueValuesCollide
 from baserow.core.utils import ChildProgressBuilder, Progress, grouper
 
 from .constants import (
@@ -51,6 +56,7 @@ from .constants import (
 )
 from .data_providers.registries import database_data_provider_type_registry
 from .data_sync.registries import data_sync_type_registry
+from .data_sync.utils import is_synced_field_read_only
 from .db.atomic import read_repeatable_single_database_atomic_transaction
 from .export_serialized import DatabaseExportSerializedStructure
 from .field_rules.handlers import FieldRuleHandler
@@ -58,6 +64,25 @@ from .field_rules.models import FieldRule
 from .fields.utils import DeferredFieldImporter, DeferredForeignKeyUpdater
 from .search.handler import SearchHandler
 from .table.models import GeneratedTableModel, Table
+
+
+def _add_unique_value(
+    unique_values: Dict[int, Set[str]], field: Field, value: Any
+) -> None:
+    """
+    Records a cell value of a unique field in a user-template copy. The source
+    holds unique values, so a value seen twice was made equal by the copy.
+
+    :raises TemplateUniqueValuesCollide: When the value was seen before.
+    """
+
+    text = value.get("content") if isinstance(value, dict) else value
+    if not isinstance(text, str) or not text:
+        return
+    seen = unique_values[field.id]
+    if text in seen:
+        raise TemplateUniqueValuesCollide(field.name)
+    seen.add(text)
 
 
 @dataclass
@@ -187,6 +212,11 @@ class DatabaseApplicationType(ApplicationType):
             if export_all_table_rows:
                 model = table.get_model(fields=fields, add_dependencies=False)
                 row_queryset = model.objects.all()[: row_count_limit or None]
+                unique_values = {
+                    serialized_field["id"]: set()
+                    for serialized_field in serialized_fields
+                    if serialized_field.get("field_constraints")
+                }
 
                 row_progress = progress.create_child(1, row_queryset.count())
                 if table.created_by_column_added:
@@ -205,11 +235,26 @@ class DatabaseApplicationType(ApplicationType):
                     for field_object in model._field_objects.values():
                         field_name = field_object["name"]
                         field_type = field_object["type"]
-                        serialized_row[field_name] = (
-                            field_type.get_export_serialized_value(
-                                row, field_name, table_cache, files_zip, storage
-                            )
+                        # A user template never carries the values of write-only
+                        # fields, like password hashes, so they are exported empty.
+                        if (
+                            import_export_config.is_user_template
+                            and field_type.write_only
+                        ):
+                            serialized_row[field_name] = None
+                            continue
+                        value = field_type.get_export_serialized_value(
+                            row, field_name, table_cache, files_zip, storage
                         )
+                        if import_export_config.is_user_template:
+                            value = field_type.get_user_template_export_value(
+                                field_object["field"], value
+                            )
+                            if field_object["field"].id in unique_values:
+                                _add_unique_value(
+                                    unique_values, field_object["field"], value
+                                )
+                        serialized_row[field_name] = value
                     serialized_rows.append(serialized_row)
                     row_progress.increment(
                         state=EXPORT_SERIALIZED_EXPORTING_TABLE + str(table.name)
@@ -225,6 +270,10 @@ class DatabaseApplicationType(ApplicationType):
                 serialized_data_sync = data_sync_type.export_serialized(
                     data_sync, import_export_config
                 )
+                if import_export_config.is_user_template:
+                    self._make_synced_fields_read_only(
+                        serialized_fields, serialized_data_sync
+                    )
 
             if hasattr(table, "field_rules"):
                 field_rules_handler = FieldRuleHandler(table)
@@ -257,6 +306,24 @@ class DatabaseApplicationType(ApplicationType):
             serialized_tables.append(structure)
 
         return serialized_tables
+
+    def _make_synced_fields_read_only(
+        self, serialized_fields: List[Dict], serialized_data_sync: Dict
+    ):
+        """
+        A user template copy turns two-way sync off, so its synced fields become
+        read-only, as in a one-way synced table.
+        """
+
+        read_only = {
+            p["field_id"]: is_synced_field_read_only(
+                p["unique_primary"], serialized_data_sync["two_way_sync"]
+            )
+            for p in serialized_data_sync["properties"]
+        }
+        for serialized_field in serialized_fields:
+            if serialized_field["id"] in read_only:
+                serialized_field["read_only"] = read_only[serialized_field["id"]]
 
     def _integrations_to_export(
         self, database: Database, import_export_config: ImportExportConfig
@@ -296,6 +363,7 @@ class DatabaseApplicationType(ApplicationType):
             if allowed.get(check, False) is True
         ]
 
+    @IntegrationHandler.with_referenced_integrations
     def export_serialized(
         self,
         database: Database,
@@ -313,7 +381,14 @@ class DatabaseApplicationType(ApplicationType):
             database.table_set.all()
             .select_related("data_sync")
             .prefetch_related(
-                Prefetch("field_set", queryset=specific_queryset(Field.objects.all())),
+                Prefetch(
+                    "field_set",
+                    queryset=specific_queryset(
+                        field_extension_registry.enhance_fields_queryset(
+                            Field.objects.all()
+                        )
+                    ),
+                ),
                 "field_set__select_options",
                 Prefetch(
                     "view_set",
@@ -677,6 +752,11 @@ class DatabaseApplicationType(ApplicationType):
             user_email_mapping = CoreHandler.get_user_email_mapping(
                 workspace_id_for_user_references, only_emails=[]
             )
+        # The identities this import created, by the address the rows know them by.
+        user_email_mapping = {
+            **user_email_mapping,
+            **imported_identity_emails(id_mapping),
+        }
 
         # First, we want to create all the table instances because it could be that
         # field or view properties depend on the existence of a table.

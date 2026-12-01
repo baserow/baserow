@@ -96,7 +96,10 @@ from baserow.contrib.database.views.registries import (
     view_type_registry,
 )
 from baserow.contrib.database.views.signals import view_loaded
-from baserow.contrib.database.views.utils import check_permissions_with_view_fallback
+from baserow.contrib.database.views.utils import (
+    check_permissions_with_view_fallback,
+    get_visible_field_ids,
+)
 from baserow.core.exceptions import UserNotInWorkspace
 from baserow.core.utils import split_comma_separated_string
 
@@ -280,6 +283,7 @@ class GridViewView(APIView):
                     "ERROR_VIEW_FILTER_TYPE_DOES_NOT_EXIST",
                     "ERROR_VIEW_FILTER_TYPE_UNSUPPORTED_FIELD",
                     "ERROR_FILTERS_PARAM_VALIDATION_ERROR",
+                    "ERROR_PAGE_SIZE_LIMIT",
                     "ERROR_VIEW_GROUP_BY_FIELD_NOT_SUPPORTED",
                 ]
             ),
@@ -370,11 +374,7 @@ class GridViewView(APIView):
         )
 
         if group_by_metadata and view_type.can_group_by:
-            visible_field_ids = (
-                {fid for fid in model._field_objects if fid not in hidden_field_ids}
-                if hidden_field_ids
-                else None
-            )
+            visible_field_ids = get_visible_field_ids(model, hidden_field_ids)
             if group_by is not None:
                 adhoc_group_bys = parse_adhoc_view_group_bys(
                     group_by, model, allowed_field_ids=visible_field_ids
@@ -600,15 +600,7 @@ class GridViewGroupByDataView(APIView):
         # Users who can list but not update the view's group-bys (e.g. viewers)
         # group ad hoc, so an explicit `group_by` parameter takes precedence over
         # the saved configuration.
-        visible_field_ids = (
-            {
-                fid
-                for fid in queryset.model._field_objects
-                if fid not in hidden_field_ids
-            }
-            if hidden_field_ids
-            else None
-        )
+        visible_field_ids = get_visible_field_ids(queryset.model, hidden_field_ids)
         view_group_bys = parse_adhoc_view_group_bys(
             request.GET.get("group_by"),
             queryset.model,
@@ -627,7 +619,9 @@ class GridViewGroupByDataView(APIView):
             )
 
         group_by_fields = view_handler.get_group_by_fields(queryset, view_group_bys)
-        aggregations = get_grid_view_group_by_aggregations(view, view_type)
+        aggregations = get_grid_view_group_by_aggregations(
+            view, view_type, hidden_field_ids=hidden_field_ids
+        )
 
         totals = None
         if aggregations and str_to_bool(str(request.GET.get("include_totals"))):
@@ -967,7 +961,10 @@ class GridViewFieldAggregationView(APIView):
         # Note: we can't optimize model by giving a model with just
         # the aggregated field because we may need other fields for filtering
         aggregations = view_handler.get_field_aggregations(
-            request.user, view, [(field_instance, aggregation_type)], with_total=total
+            request.user,
+            view,
+            [(field_instance, aggregation_type)],
+            with_total=total,
         )
 
         result = {
@@ -1085,7 +1082,9 @@ class PublicGridViewGroupByDataView(APIView):
             )
 
         group_by_fields = view_handler.get_group_by_fields(queryset, view_group_bys)
-        aggregations = get_grid_view_group_by_aggregations(view, view_type)
+        aggregations = get_grid_view_group_by_aggregations(
+            view, view_type, hidden_field_ids=None
+        )
 
         totals = None
         if aggregations and str_to_bool(str(request.GET.get("include_totals"))):
@@ -1198,6 +1197,7 @@ class PublicGridViewRowsView(APIView):
                     "ERROR_VIEW_FILTER_TYPE_DOES_NOT_EXIST",
                     "ERROR_VIEW_FILTER_TYPE_UNSUPPORTED_FIELD",
                     "ERROR_FILTERS_PARAM_VALIDATION_ERROR",
+                    "ERROR_PAGE_SIZE_LIMIT",
                     "ERROR_VIEW_GROUP_BY_FIELD_NOT_SUPPORTED",
                 ]
             ),

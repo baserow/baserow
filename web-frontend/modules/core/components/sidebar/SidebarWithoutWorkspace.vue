@@ -10,11 +10,13 @@
         </p>
       </div>
     </div>
-    <div class="sidebar__new-wrapper sidebar__new-wrapper--separator">
+    <div
+      v-if="$hasPermission('create_workspace')"
+      class="sidebar__new-wrapper sidebar__new-wrapper--separator"
+    >
       <a
-        v-if="$hasPermission('create_workspace')"
         class="sidebar__new"
-        @click="$refs.createWorkspaceModal.show()"
+        @click="whenMounted(() => $refs.createWorkspaceModal.show())"
       >
         <i class="sidebar__new-icon iconoir-plus"></i>
         {{ $t('sidebar.createWorkspace') }}
@@ -26,10 +28,12 @@
 
 <script>
 import CreateWorkspaceModal from '@baserow/modules/core/components/workspace/CreateWorkspaceModal'
+import whenMounted from '@baserow/modules/core/mixins/whenMounted'
 
 export default {
   name: 'SidebarWithoutWorkspace',
   components: { CreateWorkspaceModal },
+  mixins: [whenMounted],
   props: {
     workspaces: {
       type: Array,

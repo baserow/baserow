@@ -101,7 +101,7 @@ class TrashHandler:
                         user_who_trashed=requesting_user,
                         workspace=workspace,
                         application=application,
-                        trash_item_type=trash_item_type.type,
+                        trash_item_type=trash_item_type.entry_type,
                         trash_item_id=trash_item.id,
                         name=trash_item_type.get_name(trash_item),
                         names=trash_item_type.get_names(trash_item),
@@ -163,15 +163,19 @@ class TrashHandler:
 
             from baserow.core.handler import CoreHandler
 
-            CoreHandler().check_permissions(
-                user,
-                trashable_item_type.get_restore_operation_type(),
-                include_trash=True,
-                workspace=trash_entry.workspace,
-                context=trashable_item_type.get_restore_operation_context(
-                    trash_entry, trash_item
-                ),
+            context = trashable_item_type.get_restore_operation_context(
+                trash_entry, trash_item
             )
+            for operation in trashable_item_type.get_restore_operation_types(
+                trash_item
+            ):
+                CoreHandler().check_permissions(
+                    user,
+                    operation,
+                    include_trash=True,
+                    workspace=trash_entry.workspace,
+                    context=context,
+                )
 
             cls._restore_trash_entry(user, trash_entry, trash_item)
 
@@ -465,7 +469,7 @@ class TrashHandler:
             not in the requested workspace.
         :raises UserNotInWorkspace: If the user does not belong to the workspace.
         :return: a queryset of the trash items in the workspace optionally filtered by
-            the provided application.
+            the provided application, without the private items of other users.
         """
 
         workspace = _get_workspace(workspace_id)
@@ -493,7 +497,7 @@ class TrashHandler:
 
         trash_contents = TrashEntry.objects.filter(
             workspace=workspace, should_be_permanently_deleted=False
-        )
+        ).filter(Q(trash_item_owner=user) | Q(trash_item_owner__isnull=True))
         if application:
             trash_contents = trash_contents.filter(application=application)
         return trash_contents
@@ -685,8 +689,10 @@ def _get_applications_excluding_perm_deleted(
             "id", flat=True
         ),
     ).values_list("trash_item_id", flat=True)
+    # The workspace integrations are listed under the workspace, so its shared
+    # application, which owns them, is never shown.
     applications = (
-        workspace.application_set_including_trash()
+        workspace.application_set_without_shared(include_trash=True)
         .exclude(id__in=perm_deleted_apps)
         .order_by("order", "id")
     )

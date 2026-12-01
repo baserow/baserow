@@ -1,4 +1,101 @@
 {
+  "applicationSnapshotPermissions": {
+    "description": "Includes the permissions set on the {applicationTypeName}."
+  },
+  "untrustedContentReviewModal": {
+    "title": "Review imported content",
+    "publishBlocked": "Review and trust the imported content before publishing.",
+    "description": "Imported content is blocked to protect your data and visitors. Only enable it if you trust its source and have reviewed what it does.",
+    "contents": "Content found during import",
+    "typeHtml": "HTML element",
+    "riskHtml": "Inserts markup directly into the page. It may load external resources or collect information from visitors.",
+    "riskHeadHtml": "Adds HTML to the head of every page. It may run scripts or load external resources in visitors’ browsers.",
+    "riskIframe": "Embeds another page or HTML that may display misleading content or collect information entered by visitors.",
+    "riskCode": "Runs code that may read, change, or send data to external services using the workflow’s configured access.",
+    "riskScript": "Runs JavaScript in visitors’ browsers that may access page data or send information to external services.",
+    "riskStyles": "Changes the page’s appearance and may hide or disguise content. External stylesheets also contact a third-party server.",
+    "riskUnknown": "May run code or load external resources. Review its configuration before enabling it.",
+    "confirmation": "This list is a snapshot from import and may have changed. Trusting enables all current custom content. Publish again to enable it in the published version.",
+    "trust": "Trust content",
+    "empty": "No active content was recorded at import. Review the current content in the editor before trusting it.",
+    "page": "Page: {name}",
+    "typeIframe": "Iframe",
+    "typeCodeAction": "Code action",
+    "typeCodeNode": "Code node",
+    "typeCss": "Custom CSS",
+    "typeJs": "Custom JavaScript",
+    "typeHeadHtml": "Custom HTML in head",
+    "typeScript": "External script",
+    "typeStylesheet": "External stylesheet",
+    "typeUnknown": "Active content",
+    "errorTitle": "Could not trust content",
+    "errorMessage": "The content is still blocked. Check your permissions and try again."
+  },
+  "applicationUntrustedContentAlert": {
+    "title": "Untrusted content blocked",
+    "review": "Review and trust"
+  },
+  "mcpAuthorize": {
+    "title": "Connect {client}",
+    "titleFrom": "Connect {client} from {host}",
+    "subtitle": "It will act as you in the workspace you choose.",
+    "unverified": "Not verified · sends you back to {host}",
+    "returns": "Returns to {host}",
+    "workspace": "Workspace",
+    "databases": "{count} database | {count} databases",
+    "noWorkspaces": "You can't connect apps in any of your workspaces. Ask a workspace admin for access.",
+    "loopbackWarning": "This app signs in through your own computer. Any program on it could use this name, so only continue if you just started the sign-in yourself.",
+    "signedIn": "Signed in as {email}",
+    "allow": "Allow",
+    "deny": "Deny",
+    "invalid": "This authorization request is not valid.",
+    "invalidMessage": "Try connecting again from the app. If it keeps happening, remove the Baserow server from the app and add it again.",
+    "unknownClient": "This app's sign-in registration is unknown or has expired. Remove the Baserow server from the app and add it again.",
+    "clientRejected": "This app can't sign in to this Baserow server. A Baserow administrator can find the reason in the server log.",
+    "invalidTarget": "This server URL can't be used to sign in. Copy the URL from the OAuth tab in your Baserow MCP settings and add the server to the app again.",
+    "legacyWarning": "You connected through the old MCP endpoint, so only these tools are available. Use the URL from the OAuth tab in your Baserow MCP settings to access all tools.",
+    "legacyTools": "Tools",
+    "legacySubtitle": "It will act as you in the workspace of the old MCP endpoint.",
+    "legacyNoTools": "The old MCP endpoint has no tools available. Use the URL from the OAuth tab in your Baserow MCP settings instead.",
+    "legacyEndpointNotFound": "This old MCP endpoint URL doesn't exist or isn't yours. Use the URL from the OAuth tab in your Baserow MCP settings instead.",
+    "loadFailed": "Couldn't load this sign-in request.",
+    "loadFailedMessage": "Check your connection and reload the page to try again.",
+    "failed": "Could not complete the connection.",
+    "framed": "For your security, this page can't be shown inside another site. Open it in its own browser window to continue."
+  },
+  "mcpToolPicker": {
+    "tools": "What it can do",
+    "readOnly": "Read only",
+    "fullAccess": "Full access",
+    "none": "None",
+    "noTools": "There are no tools available.",
+    "deletes": "Deletes",
+    "overwrites": "Overwrites",
+    "areaWorkspace": "Workspace",
+    "workspaceRead": "Search the workspace",
+    "workspaceUndo": "Undo and redo changes",
+    "areaDatabase": "Databases",
+    "databaseRead": "Read tables and rows",
+    "databaseEdit": "Create and change",
+    "databaseDelete": "Delete",
+    "areaAutomation": "Automations",
+    "automationRead": "Read workflows and nodes",
+    "automationEdit": "Create and change",
+    "automationDelete": "Delete",
+    "areaDashboard": "Dashboards",
+    "dashboardRead": "Read dashboards and widgets",
+    "dashboardEdit": "Create and change",
+    "dashboardDelete": "Delete",
+    "areaDataSources": "Data sources",
+    "dataSourcesRead": "Read filters",
+    "dataSourcesEdit": "Change filters",
+    "areaAuditLog": "Audit log",
+    "auditLogRead": "Read the audit log",
+    "areaBuilder": "Application builder",
+    "builderRead": "Read application builders",
+    "builderEdit": "Create and change",
+    "builderDelete": "Delete"
+  },
   "paginator": {
     "page": "Page",
     "of": "of {pages}"
@@ -68,7 +165,9 @@
     }
   },
   "copied": {
-    "label": "Copied!"
+    "label": "Copied!",
+    "linkFailedTitle": "Link not copied",
+    "linkFailedMessage": "Your browser didn't allow copying to the clipboard. Allow it and try again."
   },
   "sampleDataViewer": {
     "payloadLabel": "Output",
@@ -79,6 +178,14 @@
     "truncatedLabel": "[Output truncated]",
     "truncatedPayloadWarning": "Only the first {size} characters are shown. Download the full payload to inspect it on your computer.",
     "noHtmlContent": "This email has no HTML body."
+  },
+  "noteField": {
+    "label": "Note",
+    "help": "Shown to everyone who can open this and included in exports. Markdown is supported."
+  },
+  "noteIndicator": {
+    "title": "Note",
+    "show": "Show note"
   },
   "action": {
     "cancel": "Cancel",
@@ -95,19 +202,37 @@
     "duplicating": "Duplicating",
     "duplicatedTitle": "Application duplicated"
   },
+  "createUserTemplateJobType": {
+    "name": "Create template"
+  },
   "InstallTemplateJobType": {
     "installing": "Installing",
-    "installedTitle": "Template installed"
+    "installingTitle": "Installing “{name}”",
+    "installedMessage": "Successfully installed “{name}”",
+    "failedTitle": "“{name}” couldn’t be installed",
+    "dismiss": "Dismiss"
+  },
+  "downloadTemplateToast": {
+    "preparingTitle": "Preparing download…",
+    "preparingMessage": "Exporting “{name}” as a workspace file",
+    "readyTitle": "Download ready",
+    "readyMessage": "“{name}” is ready to download. To import it, open “Add new…” → “Import data” in a workspace’s sidebar.",
+    "failedTitle": "Download failed",
+    "download": "Download",
+    "dismiss": "Dismiss"
   },
   "sidebar": {
     "createWorkspace": "Create workspace",
     "addNewWorkspace": "Add new workspace",
+    "noWorkspacesFound": "No matching workspaces",
+    "workspaceActions": "{workspace} actions",
     "inviteOthers": "Invite others",
     "members": "Members",
     "logoff": "Log out",
     "errorNoWorkspace": "You don’t have any workspaces.",
     "adminTools": "Admin tools",
     "recents": "Recents",
+    "overview": "Overview",
     "allWorkspaces": "All workspaces",
     "recentlyViewed": "Recently viewed",
     "backToHome": "Back to home",
@@ -115,12 +240,17 @@
     "dashboard": "Dashboard",
     "trash": "Trash",
     "settings": "My settings",
+    "workspaceSettings": "Settings",
+    "help": "Help",
+    "knowledgeBase": "Knowledge base",
+    "apiDocumentation": "API documentation",
     "replayGuidedTour": "Replay guided tour",
     "notifications": "Notifications",
     "adminSettings": "Admin settings",
     "general": "General",
     "people": "People",
-    "licenses": "Licenses"
+    "licenses": "Licenses",
+    "adminContentCategory": "Content"
   },
   "accountForm": {
     "nameLabel": "Your name",
@@ -269,6 +399,24 @@
   },
   "invitationTitle": "Invitation",
   "invitationMessage": "{invitedBy} has invited you to join {workspace}.",
+  "invitationLinkMessage": "You have been invited to join {workspace}.",
+  "invitationLinkJoin": {
+    "title": "Join {workspace}",
+    "joinAs": "You will join as {email}. The members of the workspace will be able to see your name and email address.",
+    "join": "Join workspace",
+    "upgradeTitle": "Change your role in {workspace}",
+    "upgradeRole": "You're already a member of this workspace. Your role will change from {from} to {to}.",
+    "upgrade": "Change my role",
+    "scopeIn": "{name} in {workspace}",
+    "upgradeScopeTitle": "Change your role on {name}",
+    "upgradeScopeRole": "You're already a member of {workspace}. Your role on {name} will change from {from} to {to}.",
+    "failed": "Could not join the workspace",
+    "failedMessage": "Something went wrong while joining the workspace. Please try again.",
+    "invalidLinkMessage": "This invite link is no longer valid. Ask the person who shared it for a new one.",
+    "addMemberTitle": "Join {name}",
+    "addMember": "You're already a member of {workspace}. You will be added to {name}.",
+    "addMemberButton": "Join"
+  },
   "workspaceForm": {
     "nameLabel": "Name"
   },
@@ -303,6 +451,7 @@
     "onlyStructureDescription": "If enabled, only the structure of the applications will be exported. The data will not be included."
   },
   "importWorkspaceModal": {
+    "createsIdentities": "Also creates the identities that come with the selected applications, with access to only those applications.",
     "title": "Import Baserow data",
     "description": "You can import an existing Baserow data by uploading the .zip file from other Baserow instance.",
     "import": "Import data",
@@ -360,19 +509,79 @@
     "title": "Invitation",
     "message": "{by} has invited you to join {workspace}.",
     "reject": "Reject",
-    "accept": "Accept"
+    "accept": "Accept",
+    "emailNotVerified": "Verify your email address to accept this invitation, or open the link in the invitation email.",
+    "sendVerificationEmail": "Send verification email"
   },
   "inviteModal": {
+    "backTo": "Back to {level}: {title}",
     "emailRoute": "Email invite",
-    "linkRoute": "Create link",
+    "linkRoute": "Invite links",
     "emailTitle": "Invite members by email",
     "linkTitle": "Invite members with a link",
     "linkEmptyTitle": "You have not yet created an invite link",
-    "linkEmptyDescription": "You can create multiple links with different roles."
+    "linkEmptyDescription": "You can create multiple links with different roles.",
+    "linkEmptyDescriptionNoRole": "Anyone you share a link with can join. You can create as many links as you need.",
+    "linkColumn": "Link",
+    "linkName": "Name",
+    "linkNamePlaceholder": "E.g. Sales team",
+    "linkAdd": "Add link",
+    "linkInviteAs": "Invite as",
+    "linkNoRole": "No role",
+    "linkCopy": "Copy link",
+    "linkDelete": "Delete link",
+    "linkAddPassword": "Protect with a password",
+    "linkPasswordProtected": "Password protected",
+    "pendingTitle": "Pending invitations",
+    "pendingEmptyTitle": "No invitations are pending.",
+    "pendingEmptyDescription": "Invitations show up here until they are accepted.",
+    "pendingRoleHeading": "Workspace role",
+    "pendingInvitedTo": "Invited to: {targets}",
+    "pendingWorkspace": "Workspace",
+    "pendingMoreTargets": "+{count} more"
   },
-  "workspaceInviteForm": {
-    "errorInvalidEmail": "Please enter a valid e-mail address.",
-    "additionalRoles": "Additional roles"
+  "invitationLinkPasswordModal": {
+    "newTitle": "Protect link with a password",
+    "changeTitle": "Change link password",
+    "description": "People who open the link must enter this password before they can see or join it. Changing it locks out everyone who only knows the previous one.",
+    "save": "Save password",
+    "remove": "Remove password"
+  },
+  "invitationLinkPassword": {
+    "title": "This invite link is password protected",
+    "description": "Enter the password you were given to continue.",
+    "passwordLabel": "Password",
+    "continue": "Continue",
+    "incorrectTitle": "Incorrect password",
+    "incorrectMessage": "The password is not correct. Ask the person who shared the link for the right one."
+  },
+  "invitationLinkDeleteModal": {
+    "title": "Delete link",
+    "deleteWarning": "Are you sure that you want to delete this invite link to {workspaceName}? After deleting, it will not be possible to join the workspace via this link. Everyone that you have shared the link with won't be able to use it anymore. People who already joined through it keep their access.",
+    "delete": "Delete link"
+  },
+  "invitationLinkAdminConfirmModal": {
+    "title": "Invite as admin through a link?",
+    "message": "Anyone with this link can join the workspace as an admin, and admins can manage everything in it, including its members and invite links. Only share it with people you trust.",
+    "confirm": "Invite as admin"
+  },
+  "scopeAccessList": {
+    "remove": "Remove"
+  },
+  "inviteInput": {
+    "batchLimitExceeded": "You can invite up to {limit} email addresses at once. Remove extra addresses to continue.",
+    "placeholder": "Type or paste email addresses",
+    "invite": "Invite",
+    "inviteAs": "Invite {count} as {role}",
+    "tabAll": "All",
+    "inviteEmail": "Invite {email}",
+    "inviteEmailDescription": "Joins the workspace as {role}",
+    "alreadyInvited": "An invitation is already pending.\nYou can change its role on the Invites page instead of inviting again.",
+    "alreadyMember": "Already a member of this workspace",
+    "invitedHint": "Invited",
+    "memberHint": "Member",
+    "roleNotForEmails": "Someone new can't be invited with the {role} role",
+    "noResults": "Type a full email address to invite someone."
   },
   "workspaceContext": {
     "renameWorkspace": "Rename workspace",
@@ -389,7 +598,49 @@
     "title": "Workspace Settings"
   },
   "workspaceSettingType": {
-    "aiProviders": "AI providers"
+    "aiProviders": "AI providers",
+    "snapshots": "Snapshots"
+  },
+  "snapshotsWorkspaceSettings": {
+    "title": "Snapshots",
+    "intro": "Each application has a max number of snapshots, reserved from this workspace's allowance. Once an application reaches it, a new snapshot replaces its oldest unprotected one.",
+    "adminsOnly": "Only workspace admins can see and change the snapshot settings.",
+    "loadFailed": "The snapshot allowance and max snapshots couldn't be loaded.",
+    "allowance": "Snapshot allowance",
+    "disabled": "Snapshots are turned off",
+    "usage": "{used} of {limit} reserved",
+    "usageWithoutLimit": "{used} reserved, no limit",
+    "held": "Snapshots held: {count}",
+    "overAllowance": "This workspace reserves more snapshots than its allowance. Lower some max snapshots, or upgrade, to keep taking snapshots.",
+    "defaultMaxSnapshots": "Default max snapshots",
+    "defaultMaxSnapshotsDescription": "The max snapshots of applications that don't have their own. Applications following it: {count}.",
+    "applications": "Max snapshots per application",
+    "columnApplication": "Application",
+    "columnMaxSnapshots": "Max snapshots",
+    "columnSnapshots": "Snapshots",
+    "maxSnapshotsDefault": "{count} (default)",
+    "snapshotsProtected": "{count} ({protected} protected)"
+  },
+  "maxSnapshots": {
+    "title": "Max snapshots",
+    "sourceWorkspace": "Inherited from workspace (default: {count}).",
+    "change": "Change",
+    "descriptionNone": "No snapshots can be taken while it's 0.",
+    "descriptionDefault": "{count} snapshots maximum (workspace default). Once it's reached, a new snapshot replaces the oldest unprotected one.",
+    "descriptionOwn": "{count} snapshots maximum. Once it's reached, a new snapshot replaces the oldest unprotected one.",
+    "upTo": "Up to {count}",
+    "save": "Save",
+    "useDefault": "Use workspace default ({count})",
+    "confirmDelete": "A max of {maxSnapshots} deletes {count} snapshot: the oldest unprotected one. | A max of {maxSnapshots} deletes {count} snapshots: the oldest unprotected ones.",
+    "deleteAndSave": "Delete and save",
+    "errorInvalid": "Enter a whole number, 0 or more.",
+    "errorAboveMaximum": "An application can have at most {count} snapshots.",
+    "errorExceedsAllowance": "Not enough of the workspace allowance is left. Up to {count}.",
+    "errorBelowProtected": "It holds {count} protected snapshot, so its max can't be lower. | It holds {count} protected snapshots, so its max can't be lower.",
+    "overAllowance": "This takes the workspace over its snapshot allowance ({used} of {limit} reserved). If it's still over after the grace period, new snapshots are paused until some max snapshots are lowered or the plan is upgraded."
+  },
+  "snapshotAllowanceWarning": {
+    "overAllowance": "A new application has a max of {maxSnapshots} snapshots by default, which takes this workspace over its snapshot allowance ({used} of {limit} reserved). Lower some max snapshots, or the default, to stay within it."
   },
   "generativeAIModelType": {
     "openai": "OpenAI",
@@ -485,11 +736,243 @@
   },
   "templateCategories": {
     "search": "Search templates",
-    "title": "Templates"
+    "title": "Templates",
+    "allTemplates": "All templates",
+    "noResults": "No templates found"
   },
-  "templateHeader": {
+  "templateCategoryNames": {
+    "Agents": "Agents",
+    "Application Themes": "Application Themes",
+    "Baserow": "Baserow",
+    "Business Continuity": "Business Continuity",
+    "Business Operations": "Business Operations",
+    "Business Strategy": "Business Strategy",
+    "Finance and Accounting": "Finance and Accounting",
+    "Food and Restaurants": "Food and Restaurants",
+    "Governance": "Governance",
+    "HR and Recruiting": "HR and Recruiting",
+    "Health and Wellness": "Health and Wellness",
+    "Legal": "Legal",
+    "Marketing": "Marketing",
+    "Nonprofits": "Nonprofits",
+    "Personal and Hobbies": "Personal and Hobbies",
+    "Product Management": "Product Management",
+    "Project Management": "Project Management",
+    "Public Sector": "Public Sector",
+    "Real Estate": "Real Estate",
+    "Sales and CRM": "Sales and CRM",
+    "Software Development": "Software Development",
+    "Students": "Students",
+    "Teachers": "Teachers",
+    "Travel and Outdoors": "Travel and Outdoors",
+    "🔥 Most Popular": "🔥 Most Popular"
+  },
+  "templateEmptyState": {
+    "noResultsTitle": "No templates found",
+    "noResultsDescription": "No templates match “{query}”. Try a different search."
+  },
+  "templateInstall": {
     "use": "Use this template",
-    "selectWorkspace": "Choose workspace"
+    "selectWorkspace": "Choose workspace",
+    "workspaceNoPermission": "You don't have permission to add applications to this workspace.",
+    "more": "More",
+    "copyLink": "Copy sharing link",
+    "copyPrivateLink": "Copy private link",
+    "download": "Download",
+    "noWorkspace": "A template is installed into a workspace. Create a workspace first, then install the template into it.",
+    "noWorkspaceAskInvite": "You aren't a member of any workspace. A template is installed into a workspace, so you will need to be invited to a workspace by an administrator first.",
+    "createWorkspace": "Create workspace",
+    "createsIdentities": "Also creates the identities that come with this template, with access to only its applications."
+  },
+  "templateDetails": {
+    "back": "Back to Templates",
+    "contents": "What’s inside",
+    "editDetails": "Edit details",
+    "updateContent": "Update template content",
+    "delete": "Delete",
+    "you": "You",
+    "private": "Only you, instance admins and people with its private link can see this template.",
+    "makePublic": "Make public",
+    "submitForReviewAgain": "Submit for review again",
+    "makePrivate": "Make private",
+    "blockedTitle": "“{name}” is blocked",
+    "blockedDescription": "It’s on the Blocked tab of the admin Templates page.",
+    "blockReasonChangedTitle": "Block reason of “{name}” changed",
+    "blockReasonChangedDescription": "It stays blocked, and its author sees the new reason.",
+    "changeBlockReason": "Change block reason"
+  },
+  "templateModal": {
+    "officialTemplates": "Official templates",
+    "publicTemplates": "Shared templates",
+    "yourTemplates": "Your templates",
+    "unavailableTitle": "Template not available",
+    "unavailableDescription": "This template is no longer shared. The list shows the shared templates as they are now.",
+    "linkUnavailableDescription": "The link points to a template that doesn’t exist or is no longer shared."
+  },
+  "createUserTemplateModal": {
+    "detailsTitle": "New template",
+    "detailsDescription": "Publish a reusable copy of your work for other people in this instance.",
+    "continue": "Continue",
+    "contentTitle": "Choose template content",
+    "contentDescription": "Choose the workspace to take the content from, then pick what the template should include.",
+    "create": "Create template",
+    "cannotBeCancelled": "It’s not possible to cancel, because the template has already been created.",
+    "failedAfterCreatedTitle": "Template created with an error",
+    "failedAfterCreatedMessage": "Something went wrong after it was created.",
+    "failedPublicAfterCreatedTitle": "Template created but still private",
+    "failedPublicAfterCreatedMessage": "It couldn’t be made public. You can make it public from “Your templates”."
+  },
+  "userTemplateVisibilityForm": {
+    "visibility": "Visibility",
+    "private": "Private",
+    "privateDescription": "Hidden from the template browser. Only you, instance admins and people with its private link can see and install it.",
+    "public": "Public",
+    "publicDescription": "This instance does not review templates, so it appears in the browser straight away.",
+    "publicReviewDescription": "A public template is reviewed by an admin before it appears in the browser.",
+    "listedDescription": "Listed in the template browser. You can make it private again later.",
+    "consent": "Listed in the template browser for everyone on this instance. You also acknowledge that your account name {author} is shared as author."
+  },
+  "updateUserTemplateModal": {
+    "detailsTitle": "Edit template",
+    "detailsDescription": "Change how your template is presented. The template content stays as it is.",
+    "contentTitle": "Update content",
+    "save": "Save changes",
+    "update": "Update template",
+    "updated": "Template updated",
+    "updatedMessage": "Your changes to “{name}” are saved.",
+    "failedAfterUpdatedTitle": "Template updated with an error",
+    "failedAfterUpdatedMessage": "Something went wrong after it was updated.",
+    "failedPublicAfterUpdatedTitle": "Template updated but still private",
+    "failedPublicAfterUpdatedMessage": "It couldn’t be made public. You can make it public from “Your templates”.",
+    "blockedAfterUpdatedTitle": "Template updated but blocked",
+    "blockedAfterUpdatedMessage": "An administrator blocked it, so it can’t be made public until they unblock it.",
+    "cannotBeCancelled": "It’s not possible to cancel, because the template has already been updated.",
+    "invalidKeptDetails": "The icon or a category of the template can’t be used anymore. Change them with “Edit details” first, then update the content.",
+    "reviewTitle": "Saving sends this template back to review",
+    "reviewText": "The approved version stays listed in the template browser until an admin approves the changes.",
+    "inReviewTitle": "This template is in review",
+    "inReviewText": "Saving replaces the version in review, so an admin reviews your changes instead.",
+    "rejectedTitle": "Saving doesn’t send this template back to review",
+    "rejectedText": "It stays rejected. Make it public once your changes are ready.",
+    "blockedTitle": "An admin will be notified of your changes",
+    "blockedText": "This template is blocked, so only an admin can put it back.",
+    "privateTitle": "Saving removes this template from the template browser",
+    "publicAgainNeedsApproval": "Making it public again needs an admin’s approval.",
+    "publicAgainAnyTime": "You can make it public again any time."
+  },
+  "deleteUserTemplateModal": {
+    "title": "Are you sure you want to delete “{name}”?",
+    "description": "The template is removed for everyone in this instance. Copies people already installed in their workspaces are not affected.",
+    "delete": "Delete template"
+  },
+  "makeTemplatePrivateModal": {
+    "title": "Make “{name}” private?",
+    "description": "“{name}” leaves Shared templates. Copies people already installed stay in their workspaces.",
+    "reviewDescription": "“{name}” won’t be listed in Shared templates, and its review is withdrawn. Copies people already installed stay in their workspaces.",
+    "makePrivate": "Make private"
+  },
+  "makeTemplatePublicModal": {
+    "title": "Make “{name}” public?",
+    "description": "“{name}” will be listed in the template browser for everyone on this instance, and your account name, {author}, is shared as author. You can make it private again later.",
+    "makePublic": "Make public",
+    "reviewDescription": "“{name}” will be listed in the template browser for everyone on this instance once an instance admin approves it, and your account name, {author}, is shared as author. You can make it private again later.",
+    "resubmitListedDescription": "The approved version of “{name}” stays listed in the template browser until an instance admin approves this one, which then replaces it.",
+    "resubmitTitle": "Submit “{name}” for review again?",
+    "submitForReviewAgain": "Submit for review again"
+  },
+  "userTemplatePrivateLink": {
+    "emptyTitle": "This template has no private link",
+    "emptyDescription": "Anyone with the link can preview this template. To install or download it, they need to sign in.",
+    "create": "Create a private link",
+    "sharedTitle": "This template is shared via a private link",
+    "sharedDescription": "Anyone with the link can preview this template. To install or download it, they need to sign in.",
+    "copy": "Copy link",
+    "regenerate": "Generate a new link",
+    "regenerateHint": "Regenerating creates a new link and breaks the old one.",
+    "remove": "Disable private link",
+    "createdTitle": "Private link created",
+    "createdDescription": "Anyone with the link can preview this template. To install or download it, they need to sign in.",
+    "regeneratedTitle": "New private link generated",
+    "regeneratedDescription": "The old link no longer works.",
+    "removedTitle": "Private link disabled",
+    "removedDescription": "The link no longer works. If the template is public, it stays public.",
+    "blocked": "This template is blocked, so its private link can't be changed.",
+    "confirmTitle": "Generate a new private link?",
+    "confirmText": "The old link stops working for everyone who has it.",
+    "confirmButton": "Generate new link"
+  },
+  "userTemplateDetailsForm": {
+    "name": "Name",
+    "namePlaceholder": "Template name",
+    "nameRequired": "A name is required.",
+    "chooseIcon": "Choose an icon",
+    "description": "Description",
+    "descriptionPlaceholder": "What is this template for?",
+    "categories": "Categories",
+    "categoriesRequired": "Choose at least one category."
+  },
+  "userTemplateContentForm": {
+    "workspace": "Workspace",
+    "workspaceEmpty": "There is nothing to copy in this workspace.",
+    "workspaceNoPermission": "You don't have permission to copy this workspace.",
+    "applications": "Content",
+    "noticeTitle": "What is not copied",
+    "noticeSecrets": "Most passwords, tokens and API keys of integrations and data syncs.",
+    "noticePasswords": "Values of password fields in your tables, including the passwords of your application users.",
+    "noticePeople": "People: collaborator field values, the user that automatic AI field updates run as, and role assignments, except those the identities that come with the copied applications have on them.",
+    "noticePersonalViews": "Personal views.",
+    "noticeReferences": "Connections to databases that are not included. Data sources, filters and triggers using them need to be set up again.",
+    "noticeRest": "Everything else is shared as it is.",
+    "selectedApplications": "Nothing selected yet | 1 application selected | {count} applications selected"
+  },
+  "templateIconSelectContext": {
+    "search": "Search icons",
+    "noResults": "No icons found"
+  },
+  "userTemplateList": {
+    "title": "Your templates",
+    "count": "0 templates | 1 template | {count} templates",
+    "search": "Search templates",
+    "newTemplate": "New template",
+    "name": "Name",
+    "visibility": "Visibility",
+    "lastUpdated": "Last updated",
+    "used": "Used",
+    "usedTimes": "{count} time | {count} times",
+    "emptyTitle": "You have not shared any template yet",
+    "emptyDescription": "Turn your work into a template anyone in this instance can install with one click.",
+    "noWorkspace": "A template is created from a workspace. Create or join a workspace first.",
+    "noContent": "A template is created from the content of a workspace. Add a database, an application or an automation first.",
+    "statePrivate": "Private",
+    "stateInReview": "In review",
+    "stateRejected": "Rejected",
+    "stateBlocked": "Blocked",
+    "statePublic": "Public",
+    "stateListed": "Listed",
+    "errorTitle": "Your templates couldn't be loaded",
+    "errorDescription": "Something went wrong while loading your templates.",
+    "retry": "Retry",
+    "actions": "Actions",
+    "editDetails": "Edit details",
+    "updateContent": "Update template content",
+    "download": "Download",
+    "makePublic": "Make public",
+    "submitForReviewAgain": "Submit for review again",
+    "makePrivate": "Make private",
+    "privateLink": "Private link",
+    "delete": "Delete",
+    "turnedOff": "User templates are turned off on this instance. You can still download and delete templates you’ve created."
+  },
+  "publicTemplateList": {
+    "title": "Shared templates",
+    "you": "You",
+    "updated": "Updated {ago}",
+    "emptyTitle": "No shared templates yet",
+    "emptyCategoryTitle": "No shared templates in this category",
+    "emptyDescription": "Templates that people on this instance make public are listed here.",
+    "errorTitle": "Shared templates couldn't be loaded",
+    "errorDescription": "Something went wrong while loading the shared templates.",
+    "retry": "Retry"
   },
   "trashSidebar": {
     "unnamedWorkspace": "Unnamed workspace {id}",
@@ -637,8 +1120,8 @@
     "title": "Dashboard",
     "alertTitle": "We need your help!",
     "alertText": "By sharing Baserow you are helping us to improve the product and to make it more useful for you.",
-    "tweetContent": "Check out {'@'}baserow an open source no-code database tool and Airtable alternative!",
-    "redditTitle": "'Baserow - An open source no-code database",
+    "tweetContent": "Check out {'@'}baserow, an open source no-code platform to build databases, applications, dashboards, automations, and AI agents!",
+    "redditTitle": "Baserow - An open source no-code platform and Airtable alternative",
     "becomeGithubSponsor": "Become a GitHub sponsor",
     "starOnGitHub": "Star us on GitHub",
     "shareOnTwitter": "Tweet about Baserow",
@@ -740,7 +1223,7 @@
     "settingAllowNewAccountsName": "Allow creating new accounts",
     "settingAllowNewAccountsDescription": "By default, any user visiting your Baserow domain can sign up for a new account.",
     "settingAllowSignupsViaWorkspaceInvitationsName": "Allow signups via workspace invitations",
-    "settingAllowSignupsViaWorkspaceInvitationDescription": "Even if the creation of new accounts is disabled, this option permits directly invited users to still create an account.",
+    "settingAllowSignupsViaWorkspaceInvitationOrLinkDescription": "Even if the creation of new accounts is disabled, this option permits directly invited users, and anyone who opens a workspace invite link, to still create an account.",
     "settingAllowNonStaffCreateWorkspaceOperation": "Allow everyone to create new workspaces",
     "settingAllowNonStaffCreateWorkspaceOperationDescription": "By default, everyone can create new workspaces. Disable this to only allow staff to create new workspaces.",
     "settingAllowNonStaffCreateWorkspaceOperationWarning": "New users will have a workspace automatically created for them where they are an Admin.",
@@ -760,7 +1243,18 @@
     "settingsVerifyImportSignature": "Verify import signature",
     "settingsVerifyImportSignatureDescription": "When enabled, the signature of the imported data is verified to ensure the data has not been tampered with.",
     "settingAllowReportingAbuseName": "Allow reporting abuse",
-    "settingAllowReportingAbuseDescription": "When enabled, visitors of publicly shared views and forms can report them for abuse, and all instance admins are notified about the report."
+    "settingAllowReportingAbuseDescription": "When enabled, visitors of publicly shared views, forms, dashboards and published applications can report them for abuse, and all instance admins are notified about the report.",
+    "userTemplates": "User templates",
+    "settingAllowUserTemplatesName": "Allow user templates",
+    "settingAllowUserTemplatesDescription": "When enabled, people can create, share and install user templates. When disabled, user templates are hidden and only instance admins can open them. Nothing is deleted.",
+    "settingAllowUserTemplatesOffTitle": "Turn off user templates?",
+    "settingAllowUserTemplatesOffMessage": "Nobody except instance admins can open, install or download user templates, and nobody can create or share them. Authors can still download and delete their own. Turning it back on restores everything.",
+    "settingAllowUserTemplatesOff": "Turn off",
+    "settingUserTemplatesRequireApprovalName": "Templates need approval",
+    "settingUserTemplatesRequireApprovalDescription": "When enabled, a template made public is listed in the template browser only after an instance admin approves it, and so is every change to a listed template.",
+    "settingUserTemplatesRequireApprovalOffTitle": "Turn off template approval?",
+    "settingUserTemplatesRequireApprovalOffMessage": "Templates waiting for review are listed right away, except the ones rejected since their last approval. From then on, templates made public and changes to listed templates are listed without an admin’s approval.",
+    "settingUserTemplatesRequireApprovalOff": "Turn off"
   },
   "formSidebar": {
     "fields": "Fields",
@@ -840,6 +1334,7 @@
     "stateFailed": "Failed",
     "errorJobCannotBeCancelledTitle": "Could not cancel",
     "errorJobCannotBeCancelledDescription": "It’s not possible to cancel the job as it has already been completed.\nPlease delete the first snapshot in the list below to remove it.",
+    "errorJobCannotBeCancelledGenericDescription": "It’s not possible to cancel the job as it has already been completed.",
     "errorJobAlreadyRunningTitle": "Already running",
     "errorJobAlreadyRunningDescription": "Another import job is already running. You need to wait for that one to finish before starting another."
   },
@@ -853,20 +1348,30 @@
     "lessThanMinuteAgo": "less than a minute ago",
     "justNow": "just now"
   },
+  "crudTable": {
+    "empty": "No items yet",
+    "emptyPage": "No results on this page.",
+    "noResults": "No results found. Try adjusting your search or filters.",
+    "rowActions": "Row actions",
+    "expandRow": "Expand row details",
+    "collapseRow": "Collapse row details"
+  },
   "crudTableSearch": {
     "search": "Search"
   },
   "membersSettings": {
     "membersTabTitle": "Members",
-    "invitesTabTitle": "Invites",
     "membersTable": {
-      "title": "{userAmount} Members in {workspaceName}",
-      "inviteMember": "Invite member",
+      "title": "{userAmount} members in {workspaceName}",
+      "inviteMember": "Invite members",
+      "pendingInvitations": "Pending invitations ({count})",
+      "emptyTitle": "No members yet",
+      "emptyDescription": "Invite people to collaborate in this workspace. Choose a role for each person to control what they can view and edit.",
       "columns": {
         "name": "Name",
         "email": "Email",
         "role": "Default role",
-        "highestRole": "Highest Role",
+        "highestRole": "Highest role",
         "highestRoleHelpText": "The highest role this user assigned to them directly or from a team, on anything in this workspace",
         "highestRoleInstanceHelpText": "The highest role this user has in the instance",
         "teams": "Teams",
@@ -875,22 +1380,10 @@
       "actions": {
         "copyEmail": "Copy email",
         "remove": "Remove from workspace"
-      }
-    },
-    "invitesTable": {
-      "title": "{invitesAmount} Pending invites in {workspaceName}",
-      "columns": {
-        "email": "Email",
-        "role": "Default role"
       },
-      "actions": {
-        "copyEmail": "Copy email",
-        "remove": "Cancel invite"
-      }
+      "search": "Search members"
     },
     "membersInviteModal": {
-      "submit": "Send invite",
-      "helpIconText": "The selected role will be the users default role in this workspace.",
       "errors": {
         "userAlreadyInWorkspace": {
           "title": "User is already in the workspace.",
@@ -931,6 +1424,23 @@
     "credentialRequiredTitle": "Credential required",
     "credentialRequiredMessage": "Enter the credential again to change where this integration connects."
   },
+  "promoteIntegration": {
+    "action": "Make available to the whole workspace",
+    "title": "Make {name} available to the whole workspace",
+    "description": "Every application in {workspace} will be able to use it. From then on, only workspace admins can change or delete it, in the workspace settings.",
+    "keepsWorking": "This application keeps using it. Published versions keep their current copy until they're published again.",
+    "confirm": "Make available",
+    "successTitle": "Integration available to the whole workspace",
+    "successMessage": "{name} is now listed in the workspace settings, under Integrations."
+  },
+  "applicationIntegrationSettings": {
+    "description": "The integrations this application can use. New ones are added when you set up a data source, action or user login.",
+    "workspaceIntegrations": "Workspace",
+    "manageInWorkspace": "Manage in workspace settings",
+    "applicationIntegrations": "This application",
+    "shareHint": "Use an integration in other applications by sharing it with the {workspace} from its menu.",
+    "shareHintWorkspace": "workspace"
+  },
   "integrationEditForm": {
     "name": "Name",
     "namePlaceholder": "Enter integration name..."
@@ -940,7 +1450,9 @@
     "noIntegrations": "No integrations found.",
     "selectTypeFirst": "Choose the type first",
     "integrationPlaceholder": "Select an integration",
-    "editIntegration": "Edit integration"
+    "editIntegration": "Edit integration",
+    "applicationIntegrations": "This application",
+    "workspaceIntegrations": "Workspace"
   },
   "dropdown": {
     "empty": "No items available",
@@ -976,6 +1488,18 @@
     "showMore": "Show more",
     "detailsTitle": "Abuse report",
     "reportedBy": "Reported by {reporterName} ({reporterEmail})."
+  },
+  "userTemplateNotification": {
+    "inReview": "{author} submitted the template {name} for review",
+    "blockedChanged": "{author} changed the blocked template {name}. Check if it can be unblocked.",
+    "approved": "Your template {name} was approved",
+    "rejected": "Your template {name} was rejected",
+    "changeRejected": "Your changes to {name} were rejected. The previous version stays in Shared templates.",
+    "unlisted": "Your template {name} was removed from Shared templates.",
+    "blocked": "Your template {name} was blocked",
+    "unblocked": "Your template {name} was unblocked",
+    "showMore": "Show more",
+    "reasonTitle": "Reason"
   },
   "reportAbuseModal": {
     "title": "Report abuse",
@@ -1037,13 +1561,19 @@
     "invalidArgCountRange": "The '{funcType}' function expects between {minArgs} and {maxArgs} arguments.",
     "invalidArgumentType": "'{value}' is not a valid argument for the '{funcType}' function."
   },
+  "nodeExplorer": {
+    "noDataAvailable": "No data is available for this formula."
+  },
   "dataExplorer": {
     "noMatchingNodesText": "No matching results were found.",
     "noProvidersText": "No data providers were found. To get started you can, for example, add a data source or page parameter."
   },
   "dataExplorerNode": {
     "showMore": "Show more repetitions",
-    "selectNode": "Select"
+    "selectNode": "Select",
+    "emptyValue": "empty",
+    "itemCount": "{count} item | {count} items",
+    "fieldCount": "{count} field | {count} fields"
   },
   "richTextEditor": {
     "errorUnsupportedImageTitle": "Image can't be embedded",
@@ -1141,6 +1671,7 @@
     "dashboard": "Dashboard",
     "users": "Users",
     "workspaces": "Workspaces",
+    "templates": "Templates",
     "aiProviders": "AI providers"
   },
   "aiProviderAdmin": {
@@ -1149,6 +1680,10 @@
     "addProvider": "Add provider",
     "editProvider": "Edit provider",
     "providerType": "Provider type",
+    "excludedWorkspaces": "Excluded workspaces",
+    "excludedWorkspacesHelp": "These workspaces cannot use this instance provider. Workspace providers are unaffected.",
+    "addExcludedWorkspace": "Exclude a workspace",
+    "removeExcludedWorkspace": "Remove {name} from excluded workspaces",
     "apiKey": "API key",
     "changeApiKey": "Change API key",
     "apiKeyUpdateHint": "Enter a new API key to replace the existing key.",
@@ -1171,6 +1706,7 @@
     "kumaDisabled": "Disabled",
     "kumaInvalidFallback": "Selected model unavailable — using deprecated environment model: {model}",
     "kumaInvalidNoFallback": "Selected model unavailable — no environment model configured",
+    "modelUnavailableInWorkspace": "Selected model unavailable in this workspace",
     "kumaDisabledInWorkspace": "Disabled in this workspace",
     "kumaUseInstance": "Use instance setting — {model}",
     "kumaInheritedUnavailable": "selected instance model unavailable",
@@ -1182,6 +1718,7 @@
     "modelScopeInstance": "Instance",
     "modelScopeWorkspace": "Workspace",
     "noFeatureModels": "No eligible models are available. Edit a model and choose which features may use it.",
+    "noFeatureModelsWithoutProviders": "Add a provider to choose a model for these features.",
     "featureSettingError": "The AI feature setting could not be saved.",
     "featureSettingErrorDescription": "Refresh the page and choose an available model.",
     "modelDiscoveryHelp": "Choose a model from the list or enter any custom identifier.",
@@ -1262,6 +1799,72 @@
     "dateJoined": "Signed up",
     "active": "Active",
     "twoFactorAuth": "2FA"
+  },
+  "templatesAdmin": {
+    "title": "Templates",
+    "subtitle": "Every user template on this instance: public, in review, rejected, blocked and private.",
+    "inReview": "In review",
+    "public": "Public",
+    "rejectedTab": "Rejected",
+    "tabCount": "{name} · {count}",
+    "inReviewEmpty": "No templates in review.",
+    "publicEmpty": "No public templates.",
+    "rejectedEmpty": "No rejected templates.",
+    "blockedTab": "Blocked",
+    "blockedEmpty": "No blocked templates.",
+    "privateTab": "Private",
+    "privateEmpty": "No private templates.",
+    "privateLink": "Private link",
+    "hasPrivateLink": "Has a private link",
+    "noPrivateLink": "No private link",
+    "template": "Template",
+    "author": "Author",
+    "reason": "Reason",
+    "submitted": "Submitted",
+    "used": "Used",
+    "usedTimes": "{count} time | {count} times",
+    "searchPlaceholder": "Search by name or author",
+    "viewInTemplates": "View in Templates",
+    "preview": "Preview",
+    "unlistFromBrowser": "Unlist from the browser",
+    "approveAfterAll": "Approve after all",
+    "block": "Block",
+    "unblock": "Unblock",
+    "updatedSinceBlocked": "Updated since blocked",
+    "delete": "Delete",
+    "deletedAuthor": "A deleted user",
+    "review": "Review",
+    "approve": "Approve",
+    "editedSinceSubmitted": "Its author edited it since submitting it. It can be approved once they make it public again.",
+    "noContent": "Its content is no longer available, so it can't be approved.",
+    "reject": "Reject",
+    "unlist": "Unlist",
+    "changedTitle": "The template changed",
+    "changedDescription": "The template changed since the page was loaded. The list shows it as it is now.",
+    "alreadyApprovedTitle": "“{name}” already approved",
+    "alreadyApprovedDescription": "It was approved since the page was loaded, most likely by another admin. The list shows it as it is now.",
+    "alreadyRejectedTitle": "“{name}” already rejected",
+    "alreadyRejectedDescription": "It was rejected since the page was loaded, most likely by another admin. The list shows it as it is now.",
+    "alreadyUnlistedTitle": "“{name}” already unlisted",
+    "alreadyUnlistedDescription": "It was unlisted since the page was loaded, most likely by another admin. The list shows it as it is now."
+  },
+  "rejectTemplateModal": {
+    "title": "Reject “{name}”?",
+    "description": "The author sees this reason on their template. It stays out of the browser until you approve it.",
+    "editDescription": "Only the latest change is rejected. The approved version stays listed in the template browser, and its author sees the reason.",
+    "reasonLabel": "Reason",
+    "reasonPlaceholder": "Why this version can't be listed",
+    "reject": "Reject template",
+    "unlistTitle": "Unlist “{name}”?",
+    "unlistDescription": "The author sees this reason on their template. It comes out of the browser until you approve it again.",
+    "unlist": "Unlist template",
+    "blockTitle": "Block “{name}”?",
+    "blockDescription": "It's hidden from everyone except its author and instance admins, and its private link stops working. The author sees this reason.",
+    "blockPlaceholder": "Why the template is blocked",
+    "block": "Block template",
+    "changeBlockReasonTitle": "Change why “{name}” is blocked",
+    "changeBlockReasonDescription": "It stays blocked. The author sees the new reason.",
+    "changeBlockReason": "Change reason"
   },
   "editUserContext": {
     "changePassword": "Change password",
@@ -1362,7 +1965,7 @@
   },
   "controlCenterGuidedTourStep": {
     "title": "Your Baserow Control Center",
-    "content": "The left sidebar helps you manage your workspace:\n\n- Home – Access your main dashboard.\n- Notifications – Stay updated on changes and mentions.\n- Invite Members – Collaborate by adding team members.\n- Trash – List and recover all your deleted items."
+    "content": "The left sidebar helps you manage your workspace:\n\n- Overview – Access your workspace homepage.\n- Notifications – Stay updated on changes and mentions.\n- Settings – Invite people, manage members, and recover deleted items.\n- Help – Find documentation and support."
   },
   "createNewGuidedTourStep": {
     "title": "Create a new database or application",
@@ -1373,7 +1976,43 @@
     "createEndpoint": "Create endpoint",
     "createNewTitle": "Create MCP server endpoint",
     "backToOverview": "Back",
-    "noEndpointsMessage": "No MCP (Model Context Protocol) server endpoints have been added. These can be used to directly integrate with an LLM like Claude, and let the LLM perform actions directly in Baserow. Create a server endpoint to get started."
+    "noEndpointsMessage": "No MCP (Model Context Protocol) server endpoints have been added. These can be used to directly integrate with an LLM like Claude, and let the LLM perform actions directly in Baserow. Create a server endpoint to get started.",
+    "oauthTab": "OAuth",
+    "endpointTab": "Endpoint",
+    "configOnlyTitle": "Only for config files",
+    "configOnlyMessage": "These endpoint URLs only work in config files, such as in Claude Desktop, Cursor or Windsurf. Apps that ask you to sign in, like ChatGPT and claude.ai, only get all tools with the URL from the OAuth tab."
+  },
+  "mcpOAuthConnections": {
+    "title": "Connect an AI tool",
+    "description": "One URL for every tool. You sign in and choose the workspace and tools when you connect.",
+    "copyURL": "Copy URL",
+    "setupSteps": "Steps for Claude, ChatGPT and other apps, and what the agent can do, are in the {link}.",
+    "setupStepsLink": "Baserow docs",
+    "claudeCodePluginInstructions": "Install the Baserow plugin. It adds the server and skills that teach Claude how to use Baserow. When it asks for the URL, paste the one above. Then run `/mcp` to sign in.",
+    "claudeCodeServerInstructions": "Or add only the server:",
+    "chatGptInstructions": "1. In ChatGPT, open **Plugins**, click **Add** in the top right and choose **Add custom MCP server**.\n1. Give it a name and paste the URL above as the server URL.\n1. Pick **OAuth** as authentication, tick the box to confirm and click **Create as a plugin**.\n1. Sign in to Baserow and pick the workspace when ChatGPT asks.",
+    "addToCursor": "Add to Cursor",
+    "cursorInstructions": "Or add this to `~/.cursor/mcp.json`. Cursor asks you to sign in when it connects.",
+    "addToVsCode": "Add to VS Code",
+    "vsCodeInstructions": "Or add this to `.vscode/mcp.json`. VS Code asks you to sign in when it starts the server.",
+    "otherApps": "Other apps",
+    "codexInstructions": "**Codex**. The second command signs you in.",
+    "geminiInstructions": "**Gemini CLI**, then run `/mcp auth baserow` to sign in.",
+    "otherAppsInstructions": "**Any other agent.** `add-mcp` asks which of your installed agents to add Baserow to, and `skills add` copies the skills that teach them how to use it.",
+    "connectedApps": "Connected apps",
+    "noConnections": "No apps connected yet.",
+    "publishedBy": "{host}",
+    "expired": "Signed out",
+    "expiredTooltip": "This app's sign-in has ended. Sign in again from the app to use it.",
+    "tools": "{count} tool | {count} tools",
+    "connectedOn": "Connected {date}",
+    "toolsOff": "{count} tool turned off | {count} tools turned off",
+    "editTools": "Edit tools",
+    "editToolsTitle": "Tools for {client}",
+    "editToolsDescription": "Choose what it can do in {workspace}. The app gets the change on its next request, without signing in again.",
+    "saveTools": "Save",
+    "disconnect": "Disconnect",
+    "confirmDisconnect": "Click again to disconnect"
   },
   "mcpEndpointForm": {
     "nameLabel": "Name",
@@ -1395,7 +2034,7 @@
     "urlVersionTest": "Test",
     "copyUrl": "Copy Webhook URL",
     "urlCopied": "Webhook URL copied to clipboard",
-    "description": "This webhook will receive HTTP requests and trigger the workflow with the request data as the payload.",
+    "description": "This webhook receives HTTP requests and starts a run with the request data.",
     "methodsOptionLabel": "Allowed HTTP methods",
     "methodsOptionDescription": "Controls which HTTP methods are allowed for this webhook. Excluding GET reduces the chance of the webhook being triggered accidentally.",
     "methodsOptionAll": "All",
@@ -1447,10 +2086,10 @@
     "addressVersionTest": "Test",
     "addressVersionPublished": "Published",
     "copyAddress": "Copy email address",
-    "description": "Any email sent to this address will start the workflow with the email's sender, subject, body and attachment details as the payload.",
+    "description": "Any email sent to this address starts a run with the email's sender, subject, body and attachment details as the payload.",
     "limits": "Emails up to {size} MB are accepted, and the text and HTML bodies are passed on up to 1 MB each. Attachments are not stored: only their name, type and size are included in the payload.",
-    "autoForwardTip": "Tip: you can also add this address as an auto-forward rule in your own inbox, so the workflow runs whenever you receive an email.",
-    "secretWarning": "Treat this address as a secret: anyone who knows it can start this workflow.",
+    "autoForwardTip": "Tip: you can also add this address as an auto-forward rule in your own inbox, so a run starts whenever you receive an email.",
+    "secretWarning": "Treat this address as a secret: anyone who knows it can start a run.",
     "regenerate": "Regenerate address",
     "infoDescription": "After you send an email, it may take up to several minutes to be received, depending on the provider."
   },
@@ -1488,24 +2127,108 @@
   "subjectType": {
     "user": "User",
     "users": "Users",
-    "agent": "Agent",
-    "agents": "Agents"
+    "anonymousUser": "Anonymous user",
+    "identity": "Identity",
+    "identities": "Identities",
+    "members": "Members"
   },
-  "agents": {
+  "identities": {
     "saved": "Changes saved",
-    "tabTitle": "Agents",
-    "title": "{count} agents in {workspace}",
-    "create": "Create agent",
-    "createTitle": "Create agent",
-    "updateTitle": "Edit agent",
-    "save": "Save agent",
-    "edit": "Edit agent",
-    "delete": "Delete agent",
+    "tabTitle": "Identities",
+    "title": "{count} identities in {workspace}",
+    "create": "Create identity",
+    "createTitle": "Create identity",
+    "updateTitle": "Edit identity",
+    "save": "Save changes",
+    "edit": "Edit identity",
+    "delete": "Delete identity",
     "general": "General",
     "mcpServerPlaceholder": "MCP server settings will be available here.",
     "name": "Name",
-    "invalidNameTitle": "Agent name not allowed",
+    "invalidNameTitle": "Identity name not allowed",
     "lastActive": "Last active",
-    "workspaceRole": "Workspace role"
+    "workspaceRole": "Workspace role",
+    "search": "Search identities",
+    "emptyTitle": "No identities yet",
+    "emptyDescription": "Create an identity to connect AI tools to your workspace. Choose its role and teams to control what it can access.",
+    "new": "New",
+    "roleHelpText": "Start with No access, then grant access to specific databases, tables or views as needed."
+  },
+  "workspaceIntegrations": {
+    "tabTitle": "Integrations",
+    "title": "Workspace Integrations",
+    "loading": "Loading integrations",
+    "loadError": "Could not load workspace integrations.",
+    "retry": "Try again",
+    "actions": "Integration actions",
+    "subtitle": "Every application in this workspace can use these integrations. Changes reach published Builder applications and Automation workflows when they're published again.",
+    "search": "Search integrations",
+    "create": "Create integration",
+    "name": "Name",
+    "type": "Type",
+    "details": "Details",
+    "edit": "Edit integration",
+    "delete": "Delete integration",
+    "emptyTitle": "No integrations yet",
+    "emptyDescription": "Create an integration here to set it up once and use it in every application in this workspace.",
+    "emptyReadOnlyDescription": "Workspace admins can add integrations here for applications in this workspace to use.",
+    "deleteTitle": "Delete integration",
+    "deleteMessage": "Every application in this workspace that uses {name} loses this integration until it's restored from the trash. Published Builder applications and Automation workflows keep their own copy until they're published again."
+  },
+  "managementPages": {
+    "you": "You"
+  },
+  "toolPresentation": {
+    "tool": "Tool",
+    "running": "Using a tool",
+    "waiting": "Tool waiting for approval",
+    "done": "Tool completed",
+    "failed": "Tool failed",
+    "rejected": "Tool rejected",
+    "stopped": "Tool interrupted",
+    "statusRunning": "Running",
+    "statusWaiting": "Waiting for approval",
+    "statusDone": "Completed",
+    "statusPartial": "Completed with errors",
+    "statusFailed": "Failed",
+    "statusRejected": "Rejected",
+    "statusStopped": "Interrupted; changes may have completed",
+    "statusInterrupted": "Interrupted",
+    "stepAnnouncement": "{title}: {status}",
+    "failureNotFound": "Not found or not accessible to the agent.",
+    "failurePermissionDenied": "Permission denied for this operation.",
+    "failureInvalidInput": "The tool received invalid input.",
+    "failureInvalidFormula": "The formula isn't valid.",
+    "failureConflict": "It clashes with something that already exists.",
+    "failureFailed": "This tool call failed.",
+    "failureNotRun": "It didn't run.",
+    "input": "Input",
+    "inputTruncated": "This is a shortened preview of the input.",
+    "inputOmittedValues": "{count} value is too much to show and is left out. | {count} values are too much to show and are left out.",
+    "inputOmittedCharacters": "{count} character of long text is left out. | {count} characters of long text are left out.",
+    "itemErrors": "Not done",
+    "workspaceRunning": "Looking at your workspace",
+    "workspaceDone": "Looked at your workspace",
+    "workspace": "Workspace activity"
+  },
+  "serviceType": {
+    "eventCount": "Count"
+  },
+  "itemPickerModal": {
+    "noResults": "No results found"
+  },
+  "invitationLinksSettings": {
+    "tabTitle": "Invitation links",
+    "title": "{count} invitation links in {workspace}",
+    "search": "Search invitation links",
+    "description": "Manage the invite links to this workspace and to its applications, tables, views and teams.",
+    "name": "Name",
+    "to": "To",
+    "inviteAs": "Invite as",
+    "passwordProtected": "Password",
+    "unnamed": "Unnamed link",
+    "workspaceTarget": "Workspace",
+    "emptyTitle": "No invitation links yet",
+    "emptyDescription": "Invitation links you can manage show up here. Create a link to the workspace from the invite button on the Members page, to an application, table or view from its share dialog, or to a team from its members."
   }
 }
