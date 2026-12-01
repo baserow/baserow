@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Speeds up opening a view for the first time after fields were added",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-01"
+}
