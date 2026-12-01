@@ -1883,6 +1883,47 @@ def test_update_grouped_aggregate_rows_service_series_incompatible_aggregation_t
 
 
 @pytest.mark.django_db
+def test_update_grouped_aggregate_rows_service_series_with_missing_values(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    dashboard = data_fixture.create_dashboard_application(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=dashboard.workspace
+        ),
+        user=user,
+    )
+    field = data_fixture.create_number_field(table=table)
+    integration = data_fixture.create_local_baserow_integration(
+        application=dashboard, user=user
+    )
+    service_type = service_type_registry.get("local_baserow_grouped_aggregate_rows")
+    service = data_fixture.create_service(
+        LocalBaserowGroupedAggregateRows, integration=integration, table=table
+    )
+
+    values = service_type.prepare_values(
+        {
+            "service_aggregation_series": [
+                {},
+                {"field_id": field.id},
+                {"field_id": field.id, "aggregation_type": ""},
+            ],
+        },
+        user,
+        service,
+    )
+    ServiceHandler().update_service(service_type, service=service, **values)
+
+    assert list(
+        service.service_aggregation_series.order_by("order").values_list(
+            "field_id", "aggregation_type"
+        )
+    ) == [(None, ""), (field.id, ""), (field.id, "")]
+
+
+@pytest.mark.django_db
 def test_update_grouped_aggregate_rows_service_group_by_field_not_in_table(
     data_fixture,
 ):
@@ -2605,6 +2646,34 @@ def test_grouped_aggregate_rows_service_dispatch_aggregation_type_doesnt_exist(
     with pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc:
         ServiceHandler().dispatch_service(service, dispatch_context)
     assert exc.value.args[0] == "The the aggregation type invalid doesn't exist."
+
+
+@pytest.mark.django_db
+def test_grouped_aggregate_rows_service_dispatch_aggregation_type_not_set(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    dashboard = data_fixture.create_dashboard_application(user=user)
+    table = data_fixture.create_database_table(
+        database=data_fixture.create_database_application(
+            workspace=dashboard.workspace
+        ),
+        user=user,
+    )
+    field = data_fixture.create_number_field(table=table)
+    integration = data_fixture.create_local_baserow_integration(
+        application=dashboard, user=user
+    )
+    service = data_fixture.create_service(
+        LocalBaserowGroupedAggregateRows, integration=integration, table=table
+    )
+    LocalBaserowTableServiceAggregationSeries.objects.create(
+        service=service, field=field, aggregation_type="", order=1
+    )
+
+    with pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc:
+        ServiceHandler().dispatch_service(service, FakeDispatchContext())
+    assert exc.value.args[0] == "The aggregation series aggregation type has to be set."
 
 
 @pytest.mark.django_db

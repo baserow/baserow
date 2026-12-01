@@ -552,6 +552,7 @@ class LocalBaserowGroupedAggregateRowsUserServiceType(
             series_agg_used = set()
 
             def validate_agg_series(agg_series):
+                agg_type = None
                 if agg_series["aggregation_type"]:
                     try:
                         agg_type = grouped_aggregation_registry.get(
@@ -579,7 +580,7 @@ class LocalBaserowGroupedAggregateRowsUserServiceType(
                             if field.id == agg_series["field_id"]
                         )
                     )
-                    if not agg_type.field_is_compatible(field):
+                    if agg_type is not None and not agg_type.field_is_compatible(field):
                         raise DRFValidationError(
                             detail=f"The field with ID {agg_series['field_id']} is not compatible "
                             f"with aggregation type {agg_series['aggregation_type']}.",
@@ -631,6 +632,13 @@ class LocalBaserowGroupedAggregateRowsUserServiceType(
                 series_to_update = []
                 order = 1
                 for agg_series in aggregation_series:
+                    # A series can be saved before its field and aggregation
+                    # are chosen, so any of them left out starts out empty.
+                    agg_series = {
+                        "field_id": None,
+                        "aggregation_type": "",
+                        **agg_series,
+                    }
                     validate_agg_series(agg_series)
 
                     if "id" in agg_series:
@@ -1154,6 +1162,10 @@ class LocalBaserowGroupedAggregateRowsUserServiceType(
             if agg_series.field is None:
                 raise ServiceImproperlyConfiguredDispatchException(
                     f"The aggregation series field has to be set."
+                )
+            if not agg_series.aggregation_type:
+                raise ServiceImproperlyConfiguredDispatchException(
+                    "The aggregation series aggregation type has to be set."
                 )
             if agg_series.field.trashed:
                 raise ServiceImproperlyConfiguredDispatchException(
