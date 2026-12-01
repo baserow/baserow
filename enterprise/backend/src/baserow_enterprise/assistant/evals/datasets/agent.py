@@ -6,7 +6,7 @@ import re
 
 from baserow.contrib.agent.models import AgentApplication, AgentConversation
 from baserow.core.ai_provider.models import AIProviderConfig, AIProviderModel
-from baserow.core.feature_flags import FF_AGENT_BUILDER, FF_IDENTITIES
+from baserow.core.feature_flags import FF_AGENT_BUILDER
 from baserow.test_utils.fixtures import Fixtures
 from baserow_enterprise.assistant.evals.harness import tool_called
 from baserow_enterprise.assistant.evals.registry import (
@@ -23,7 +23,7 @@ from baserow_enterprise.assistant.evals.types import (
 from baserow_enterprise.assistant.tools.agent.tools import _apply, _read_setup
 from baserow_enterprise.assistant.tools.agent.types import AgentSetup
 
-FEATURE_FLAGS = (FF_AGENT_BUILDER, FF_IDENTITIES)
+FEATURE_FLAGS = (FF_AGENT_BUILDER,)
 ROWS_CREATED = "local_baserow_rows_created"
 # The model the scenario's Agents use. Their replies aren't part of the cases.
 EVAL_AGENT_MODEL = "eval-model"

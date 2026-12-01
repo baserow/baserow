@@ -1,8 +1,5 @@
 import { ConcurrentPriorityTaskQueue } from '@baserow/modules/core/utils/queue'
-import {
-  FF_AGENT_BUILDER,
-  FF_IDENTITIES,
-} from '@baserow/modules/core/plugins/featureFlags'
+import { FF_AGENT_BUILDER } from '@baserow/modules/core/plugins/featureFlags'
 import { AGENT_APPLICATION_TYPE } from '@baserow/modules/agent/constants'
 
 export const visibleApplications = (app, applications) =>
@@ -13,7 +10,6 @@ export const visibleApplications = (app, applications) =>
   )
 
 export const canListIdentities = (app, workspace) =>
-  app.$featureFlagIsEnabled(FF_IDENTITIES) &&
   app.$hasPermission('workspace.list_identities', workspace, workspace.id)
 
 export const getWorkspaceMembersCount = (workspace, canListIdentities) =>

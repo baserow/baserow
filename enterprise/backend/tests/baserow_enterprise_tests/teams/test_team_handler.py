@@ -255,15 +255,14 @@ def test_update_team_subjects(data_fixture, enterprise_data_fixture):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "user_type,identities_enabled",
+    "user_type,with_identity",
     [("human", False), ("human", True), ("identity", True)],
 )
 def test_update_team_removes_all_duplicate_memberships(
-    data_fixture, enterprise_data_fixture, settings, user_type, identities_enabled
+    data_fixture, enterprise_data_fixture, user_type, with_identity
 ):
     """Remove every membership and inherited role without mixing subject types."""
     subject_type = "auth.User"
-    settings.FEATURE_FLAGS = ["identities"] if identities_enabled else []
     admin = data_fixture.create_user()
     member = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=admin)
@@ -277,7 +276,7 @@ def test_update_team_removes_all_duplicate_memberships(
     role_handler.assign_role(team, workspace, builder)
     subject = member
     retained = []
-    if identities_enabled:
+    if with_identity:
         identity = data_fixture.create_identity(
             workspace=workspace,
             name="Identity",
@@ -298,7 +297,7 @@ def test_update_team_removes_all_duplicate_memberships(
     handler.update_team(admin, team, team.name, subjects=retained, default_role=builder)
 
     assert list(team.subjects.values_list("id", flat=True)) == (
-        [retained_membership.id] if identities_enabled else []
+        [retained_membership.id] if with_identity else []
     )
     assert builder not in role_handler.get_roles_per_scope(workspace, subject)[0][1]
 

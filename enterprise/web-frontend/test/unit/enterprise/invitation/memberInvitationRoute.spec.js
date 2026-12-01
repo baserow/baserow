@@ -197,7 +197,6 @@ async function mountRoute(
   noAccessModal.asked = []
   const app = {
     $client: client,
-    $featureFlagIsEnabled: () => true,
     $hasPermission: (operation) =>
       operation !== 'workspace.list_identities' || canListIdentities,
     $i18n: { t: (key) => key },

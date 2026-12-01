@@ -2,7 +2,7 @@
 
 |              |                                                |
 | ------------ | ---------------------------------------------- |
-| Status       | Proposed                                       |
+| Status       | Accepted                                       |
 | Date         | 2026-11-02                                     |
 | Issue        | https://github.com/baserow/baserow/issues/6259 |
 | Author       | Davide Silvestri (@silvestrid)                 |

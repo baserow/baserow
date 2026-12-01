@@ -100,12 +100,7 @@ const storeDispatch = vi.fn()
 
 async function mountRoute(
   client,
-  {
-    identitiesEnabled = true,
-    permissions = ALL_PERMISSIONS,
-    targetType = {},
-    routeTarget = target,
-  } = {}
+  { permissions = ALL_PERMISSIONS, targetType = {}, routeTarget = target } = {}
 ) {
   picker.removed = []
   picker.resets = 0
@@ -115,7 +110,6 @@ async function mountRoute(
   const app = {
     $client: client,
     $hasPermission: hasPermission,
-    $featureFlagIsEnabled: () => identitiesEnabled,
     $i18n: { t: (key) => ({ 'subjectType.user': 'User' })[key] ?? key },
   }
   const wrapper = await mountSuspended(TeamMembersInvitationRoute, {
@@ -126,7 +120,6 @@ async function mountRoute(
         $bus: bus,
         $store: { dispatch: storeDispatch },
         $hasPermission: hasPermission,
-        $featureFlagIsEnabled: () => identitiesEnabled,
         $registry: createRegistry(app),
       },
       stubs: {
@@ -242,9 +235,13 @@ test('hides email invitations from who can not send or list them', async () => {
   expect(wrapper.find('.captcha').exists()).toBe(false)
 })
 
-test('leaves the identities out while identities are off', async () => {
+test('leaves the identities out for who can not list them', async () => {
   const client = createClient()
-  const { wrapper } = await mountRoute(client, { identitiesEnabled: false })
+  const { wrapper } = await mountRoute(client, {
+    permissions: ALL_PERMISSIONS.filter(
+      (operation) => operation !== 'workspace.list_identities'
+    ),
+  })
 
   expect(client.get).not.toHaveBeenCalledWith(
     '/identities/workspace/12/',
