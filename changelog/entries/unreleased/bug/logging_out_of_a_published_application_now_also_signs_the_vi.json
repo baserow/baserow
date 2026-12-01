@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Logging out of a published application now also signs the visitor out in their other tabs",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-01"
+}
