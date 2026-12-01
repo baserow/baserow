@@ -4,13 +4,16 @@ from django.contrib.auth import get_user_model
 from django.test.utils import override_settings
 
 import pytest
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from baserow.core.user.cache import (
     aget_cached_user,
     invalidate_cached_user,
     set_cached_user,
 )
-from baserow.ws.auth import get_user
+from baserow.core.user.handler import UserHandler
+from baserow.core.user.utils import generate_session_tokens_for_user
+from baserow.ws.auth import _get_cached_authenticated_user, get_user
 
 User = get_user_model()
 
@@ -184,3 +187,36 @@ async def test_invalid_token_is_rejected(data_fixture):
     data_fixture.create_user_and_token()
 
     assert await get_user("not-a-token") is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.websockets
+@_CACHE_ON
+async def test_access_token_of_a_revoked_session_is_rejected(data_fixture):
+    user = data_fixture.create_user()
+    tokens = generate_session_tokens_for_user(user, include_refresh_token=True)
+    UserHandler().revoke_refresh_token_session(RefreshToken(tokens["refresh_token"]))
+    warm_cache(user)
+
+    assert await _get_cached_authenticated_user(tokens["access_token"]) is None
+    assert await get_user(tokens["access_token"]) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.websockets
+@_CACHE_ON
+async def test_access_token_of_an_active_session_authenticates_without_any_executor(
+    data_fixture, monkeypatch
+):
+    user = data_fixture.create_user()
+    tokens = generate_session_tokens_for_user(user, include_refresh_token=True)
+    warm_cache(user)
+
+    forbid_executor(monkeypatch)
+
+    authenticated = await get_user(tokens["access_token"])
+
+    assert authenticated is not None
+    assert authenticated.id == user.id

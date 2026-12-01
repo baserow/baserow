@@ -47,6 +47,7 @@ def get_user_from_token(
     """
 
     from baserow.core.user.handler import UserHandler, UserNotFound
+    from baserow.core.user.utils import is_access_token_session_revoked
 
     TokenClass = token_class or AccessToken
     try:
@@ -54,6 +55,9 @@ def get_user_from_token(
         user_id = token[jwt_settings.USER_ID_CLAIM]
     except KeyError:
         raise InvalidToken("Token contained no recognizable user identification")
+
+    if issubclass(TokenClass, AccessToken) and is_access_token_session_revoked(token):
+        raise InvalidToken("Token session is revoked.")
 
     if check_if_refresh_token_is_blacklisted and (
         UserHandler().refresh_token_is_blacklisted(token)

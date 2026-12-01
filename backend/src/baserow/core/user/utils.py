@@ -12,7 +12,7 @@ from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from baserow.core.types import Actor
-from baserow.core.user.cache import is_session_revoked
+from baserow.core.user.cache import ais_session_revoked, is_session_revoked
 from baserow.core.utils import generate_hash
 
 
@@ -115,6 +115,22 @@ def is_access_token_session_revoked(access_token: AccessToken) -> bool:
     if not session_id:
         return False
     return is_session_revoked(get_session_hash(session_id))
+
+
+async def ais_access_token_session_revoked(access_token: AccessToken) -> bool:
+    """
+    Async twin of :func:`is_access_token_session_revoked`.
+
+    :param access_token: A validated access token.
+    :return: Whether the login session the access token was issued for has been
+        revoked, or ``True`` when that could not be read. Tokens without a session
+        claim are never considered revoked.
+    """
+
+    session_id = access_token.get(SESSION_ID_CLAIM)
+    if not session_id:
+        return False
+    return await ais_session_revoked(get_session_hash(session_id))
 
 
 def set_user_impersonated_from_token(user: AbstractUser, token) -> None:

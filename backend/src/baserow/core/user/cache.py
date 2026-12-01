@@ -134,3 +134,25 @@ def is_session_revoked(session_hash: str) -> bool:
     """
 
     return cache.get(_revoked_session_cache_key(session_hash)) is not None
+
+
+async def ais_session_revoked(session_hash: str) -> bool:
+    """
+    Async twin of :func:`is_session_revoked` that never blocks the event loop.
+
+    The key is read through the shared ``redis.asyncio`` pool with django-redis'
+    own key helper, like :func:`aget_cached_user` does.
+
+    :param session_hash: The hash of the session that must be checked.
+    :return: Whether the session has been revoked. When the cache can't be read,
+        ``True`` is returned, so that the caller falls back to the synchronous
+        check, which decides.
+    """
+
+    try:
+        redis = await get_async_cache_redis()
+        key = cache.client.make_key(_revoked_session_cache_key(session_hash))
+        return bool(await redis.exists(key))
+    except Exception:
+        logger.opt(exception=True).debug("Reading the revoked session cache failed.")
+        return True
