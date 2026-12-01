@@ -1280,7 +1280,6 @@ def test_a_case_runs_with_its_feature_flags_turned_on(data_fixture):
         scenario="builds-agent",
         checks=lambda case, scenario, output: [],
         mode=AgentMode.AGENT,
-        feature_flags=("agent-builder",),
     )
     output, _ = run_case(case, FunctionModel(model_function))
 

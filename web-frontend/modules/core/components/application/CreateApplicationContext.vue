@@ -100,7 +100,7 @@
 
 <script>
 import { notifyIf } from '@baserow/modules/core/utils/error'
-import TemplateModal from '@baserow/modules/core/components/template/TemplateModalSwitch'
+import TemplateModal from '@baserow/modules/core/components/template/TemplateModal'
 import ImportWorkspaceModal from '@baserow/modules/core/components/import/ImportWorkspaceModal.vue'
 import context from '@baserow/modules/core/mixins/context'
 import DevelopmentBadge from '@baserow/modules/core/components/DevelopmentBadge'

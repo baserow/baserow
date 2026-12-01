@@ -161,7 +161,6 @@
 import modal from '@baserow/modules/core/mixins/modal'
 import TemplateService from '@baserow/modules/core/services/template'
 import { notifyIf } from '@baserow/modules/core/utils/error'
-import { FF_USER_TEMPLATES } from '@baserow/modules/core/plugins/featureFlags'
 import { isOwnTemplate } from '@baserow/modules/core/utils/userTemplate'
 import { captureTemplateEvent } from '@baserow/modules/core/utils/templateAnalytics'
 import { MOST_POPULAR_CATEGORY_NAME } from '@baserow/modules/core/utils/templateCategory'
@@ -260,10 +259,7 @@ export default {
   },
   computed: {
     showTabs() {
-      return (
-        this.$featureFlagIsEnabled(FF_USER_TEMPLATES) &&
-        this.$store.getters['auth/isAuthenticated']
-      )
+      return this.$store.getters['auth/isAuthenticated']
     },
     userTemplatesAllowed() {
       return Boolean(this.$store.getters['settings/get'].allow_user_templates)
@@ -298,9 +294,6 @@ export default {
     // A computed, because the list reads it only when it's mounted, as soon as
     // the categories are loaded.
     initialCategoryId() {
-      if (!this.$featureFlagIsEnabled(FF_USER_TEMPLATES)) {
-        return null
-      }
       return this.categories.find(
         ({ name }) => name === MOST_POPULAR_CATEGORY_NAME
       )?.id
@@ -351,15 +344,9 @@ export default {
         return
       }
       this.captureOpened()
-      const opensDefault =
-        templateId === null && !this.$featureFlagIsEnabled(FF_USER_TEMPLATES)
       const template = this.categories
         .flatMap((category) => category.templates)
-        .find((t) =>
-          opensDefault
-            ? t.is_default
-            : t.id === templateId || t.slug === templateId
-        )
+        .find((t) => t.id === templateId || t.slug === templateId)
       if (template) {
         this.selectTemplate(template)
       } else if (linked) {

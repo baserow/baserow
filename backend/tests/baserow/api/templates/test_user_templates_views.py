@@ -13,7 +13,6 @@ from rest_framework.status import (
     HTTP_200_OK,
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
-    HTTP_403_FORBIDDEN,
     HTTP_404_NOT_FOUND,
 )
 from rest_framework.test import APIClient
@@ -378,28 +377,6 @@ def test_list_own_templates_query_count_is_constant(api_client, data_fixture):
     assert len(four_templates.captured_queries) == len(one_template.captured_queries)
 
 
-def test_list_templates_with_flag_off(api_client, data_fixture, settings):
-    settings.FEATURE_FLAGS = []
-    user, token = data_fixture.create_user_and_token()
-    official = data_fixture.create_template()
-    category = data_fixture.create_template_category()
-    create_own_template(data_fixture, user)
-    create_own_template(
-        data_fixture, data_fixture.create_user(), state="public", categories=[category]
-    )
-
-    response = list_templates(api_client, token)
-
-    assert response.status_code == HTTP_200_OK
-    assert [t["id"] for t in response.json()["results"]] == [official.id]
-    response = list_templates(api_client, token, listed="true")
-    assert [t["id"] for t in response.json()["results"]] == [official.id]
-    response = list_templates(api_client, token, type="user", listed="true")
-    assert response.json()["results"] == []
-    response = list_templates(api_client, token, view="public_categories")
-    assert response.json() == []
-
-
 def test_list_templates_with_an_invalid_parameter(api_client, data_fixture):
     response = list_templates(api_client, type="other")
 
@@ -727,20 +704,6 @@ def test_create_user_template_job_with_template_id_null(
     job = CreateUserTemplateJob.objects.get(id=response.json()["id"])
     assert job.template_id is None
     assert job.source_workspace_id == workspace.id
-
-
-@pytest.mark.django_db
-def test_create_user_template_job_with_flag_off(api_client, data_fixture, settings):
-    settings.FEATURE_FLAGS = []
-    user, token = data_fixture.create_user_and_token()
-    workspace = data_fixture.create_workspace(user=user)
-    database = data_fixture.create_database_application(workspace=workspace)
-
-    response = create_job(api_client, token, workspace, [database])
-
-    assert response.status_code == HTTP_403_FORBIDDEN
-    assert response.json()["error"] == "ERROR_FEATURE_DISABLED"
-    assert not CreateUserTemplateJob.objects.exists()
 
 
 def update_job(api_client, token, template, **data):
@@ -1133,10 +1096,7 @@ def get_as_anonymous_stranger_and_owner(api_client, tokens, url):
     )
 
 
-@pytest.mark.parametrize("user_templates_enabled", [True, False])
-def test_open_user_template(api_client, data_fixture, settings, user_templates_enabled):
-    if not user_templates_enabled:
-        settings.FEATURE_FLAGS = []
+def test_open_user_template(api_client, data_fixture):
     _, stranger_token = data_fixture.create_user_and_token()
     owner, owner_token = data_fixture.create_user_and_token()
     tokens = [stranger_token, owner_token]

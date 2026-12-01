@@ -403,10 +403,10 @@ describe('TemplateInstall', () => {
     const downloadUrl = '/templates/crm-a1b2c3/download/'
 
     // The copied label is left out of the texts of the menu.
-    const mountWithMenu = async (props, { mocks = {} } = {}) => {
+    const mountWithMenu = async (props) => {
       const wrapper = await testApp.mount(TemplateInstall, {
         props,
-        global: { mocks, stubs: { Copied: true } },
+        global: { stubs: { Copied: true } },
       })
       await flushPromises()
       await wrapper
@@ -447,20 +447,11 @@ describe('TemplateInstall', () => {
     const errorToasts = () => toastsOfType(testApp.store, 'error')
 
     test.each([
-      ['a user template', userTemplate, true, ['download']],
-      ['an official template', template, true, []],
-      [
-        'a user template while user templates are off',
-        userTemplate,
-        false,
-        ['download'],
-      ],
-    ])('menu of %s', async (_, shown, flag, extra) => {
+      ['a user template', userTemplate, ['download']],
+      ['an official template', template, []],
+    ])('menu of %s', async (_, shown, extra) => {
       signIn()
-      const wrapper = await mountWithMenu(
-        { template: shown },
-        { mocks: { $featureFlagIsEnabled: () => flag } }
-      )
+      const wrapper = await mountWithMenu({ template: shown })
 
       expect(menuTexts(wrapper)).toStrictEqual([
         'templateInstall.copyLink',
@@ -805,24 +796,6 @@ describe('TemplateInstall', () => {
       })
 
       expect(option(wrapper).exists()).toBe(false)
-    })
-
-    test('is hidden while the Agent builder is off', async () => {
-      signIn()
-      registerPlugin()
-      const agentType = testApp.getRegistry().get('application', 'agent')
-      const canBeCreated = vi
-        .spyOn(agentType, 'canBeCreated')
-        .mockReturnValue(false)
-      try {
-        const wrapper = await testApp.mount(TemplateInstall, {
-          props: { template, applications: [database, agent] },
-        })
-
-        expect(option(wrapper).exists()).toBe(false)
-      } finally {
-        canBeCreated.mockRestore()
-      }
     })
 
     test('is hidden for a workspace the user cannot scope identities in', async () => {

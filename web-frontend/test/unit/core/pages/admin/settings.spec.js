@@ -16,7 +16,7 @@ describe('AdminSettings', () => {
     vi.restoreAllMocks()
   })
 
-  const mountSettings = async (key, value, flag = true) => {
+  const mountSettings = async (key, value) => {
     testApp.store.commit('settings/SET_SETTINGS', {
       allow_user_templates: true,
       user_templates_require_approval: true,
@@ -25,7 +25,7 @@ describe('AdminSettings', () => {
     })
     testApp.mock.onGet('/settings/instance-id/').reply(200, {})
     const wrapper = await testApp.mount(AdminSettings, {
-      global: { mocks: { $featureFlagIsEnabled: () => flag } },
+      global: { mocks: { $featureFlagIsEnabled: () => true } },
     })
     await flushPromises()
     return wrapper
@@ -104,15 +104,5 @@ describe('AdminSettings', () => {
     expect(
       testApp.store.getters['settings/get'].user_templates_require_approval
     ).toBe(true)
-  })
-
-  test('hides the user template toggles without their feature flag', async () => {
-    const wrapper = await mountSettings('allow_user_templates', true, false)
-
-    expect(wrapper.text()).not.toContain('settings.userTemplates')
-    expect(
-      item(wrapper, 'settings.settingAllowUserTemplatesName')
-    ).toBeUndefined()
-    expect(wrapper.findAllComponents(ConfirmModal)).toHaveLength(0)
   })
 })

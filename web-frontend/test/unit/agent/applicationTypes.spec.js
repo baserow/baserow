@@ -8,37 +8,24 @@ import CreateApplicationModal from '@baserow/modules/core/components/application
 describe('AgentApplicationType', () => {
   const agent = { id: 10, type: 'agent', workspace: { id: 1 } }
 
-  function makeType({ flagEnabled = true, selected = false } = {}) {
+  function makeType({ selected = false } = {}) {
     const app = {
-      $featureFlagIsEnabled: (flag) => flagEnabled && flag === 'agent-builder',
       $router: { push: vi.fn() },
       $store: { getters: { 'application/isSelected': () => selected } },
     }
     return { type: new AgentApplicationType({ app }), app }
   }
 
-  test.each([true, false])(
-    'can be created only while the rollout flag is enabled=%s',
-    (enabled) => {
-      expect(makeType({ flagEnabled: enabled }).type.canBeCreated()).toBe(
-        enabled
-      )
-    }
-  )
+  test('offers the recently viewed filter', () => {
+    const { type, app } = makeType()
+    app.$i18n = { t: (key) => key }
+    app.$registry = { get: () => type }
+    const lastViewedType = new AgentLastViewedItemType({ app })
 
-  test.each([true, false])(
-    'offers the recently viewed filter only while the rollout flag is enabled=%s',
-    (enabled) => {
-      const { type, app } = makeType({ flagEnabled: enabled })
-      app.$i18n = { t: (key) => key }
-      app.$registry = { get: () => type }
-      const lastViewedType = new AgentLastViewedItemType({ app })
-
-      expect(
-        lastViewedType.getFilterOptions().map(({ value }) => value)
-      ).toEqual(enabled ? ['agent'] : [])
-    }
-  )
+    expect(lastViewedType.getFilterOptions().map(({ value }) => value)).toEqual(
+      ['agent']
+    )
+  })
 
   test('creates agents with the setup wizard and others with the core modal', () => {
     expect(makeType().type.getCreateModalComponent()).toBe(AgentCreateModal)

@@ -207,7 +207,6 @@
   },
   "InstallTemplateJobType": {
     "installing": "Installing",
-    "installedTitle": "Template installed",
     "installingTitle": "Installing “{name}”",
     "installedMessage": "Successfully installed “{name}”",
     "failedTitle": "“{name}” couldn’t be installed",
@@ -771,10 +770,6 @@
   "templateEmptyState": {
     "noResultsTitle": "No templates found",
     "noResultsDescription": "No templates match “{query}”. Try a different search."
-  },
-  "templateHeader": {
-    "use": "Use this template",
-    "selectWorkspace": "Choose workspace"
   },
   "templateInstall": {
     "use": "Use this template",

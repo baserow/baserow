@@ -78,10 +78,7 @@
           </div>
         </div>
       </div>
-      <div
-        v-if="$featureFlagIsEnabled(FF_USER_TEMPLATES)"
-        class="admin-settings__group"
-      >
+      <div class="admin-settings__group">
         <h2 class="admin-settings__group-title">
           {{ $t('settings.userTemplates') }}
         </h2>
@@ -345,15 +342,13 @@ import SettingsService from '@baserow/modules/core/services/settings'
 import ConfirmModal from '@baserow/modules/core/components/modals/ConfirmModal'
 import { copyToClipboard } from '@baserow/modules/database/utils/clipboard'
 import { EMAIL_VERIFICATION_OPTIONS } from '@baserow/modules/core/enums'
-import { FF_USER_TEMPLATES } from '@baserow/modules/core/plugins/featureFlags'
 
 definePageMeta({
   layout: 'app',
   middleware: 'staff',
 })
 
-const { $registry, $client, $baserowVersion, $i18n, $featureFlagIsEnabled } =
-  useNuxtApp()
+const { $registry, $client, $baserowVersion, $i18n } = useNuxtApp()
 const { t: $t } = useI18n()
 const store = useStore()
 
