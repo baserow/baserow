@@ -7,6 +7,63 @@ beforeEach(() => {
 })
 afterEach(() => testApp.afterEach())
 
+test('omits optional labels from appearance settings and allows clearing the default day', async () => {
+  const widget = { id: 2, type: 'date_filter', default_value: '2026-03-04' }
+  const dispatch = vi.spyOn(testApp.store, 'dispatch').mockResolvedValue()
+  const wrapper = await testApp.mount(DateFilterWidgetSettings, {
+    props: { dashboard: { id: 1 }, widget },
+  })
+  const appearance = wrapper
+    .findAll('section')
+    .find(
+      (section) => section.find('h3').text() === 'textFilterWidget.howItLooks'
+    )
+  expect(appearance.text()).not.toContain('common.optional')
+  await appearance
+    .get('button[aria-label="textFilterWidget.clear"]')
+    .trigger('click')
+  expect(dispatch).toHaveBeenCalledWith('dashboardApplication/updateWidget', {
+    widgetId: widget.id,
+    values: { default_value: null },
+    originalValues: { default_value: '2026-03-04' },
+  })
+})
+
+test('changes the display format and edits the default day in that format', async () => {
+  const widget = {
+    id: 2,
+    type: 'date_filter',
+    default_value: '2026-03-04',
+    date_format: 'ISO',
+  }
+  const dispatch = vi.spyOn(testApp.store, 'dispatch').mockResolvedValue()
+  const wrapper = await testApp.mount(DateFilterWidgetSettings, {
+    props: { dashboard: { id: 1 }, widget },
+  })
+
+  const dropdown = wrapper.getComponent({ name: 'DateFormatDropdown' })
+  await dropdown.get('.dropdown__selected').trigger('click')
+  const european = dropdown
+    .findAll('.select__item-link')
+    .find((option) => option.text().includes('dateFormatEuropean'))
+  await european.trigger('click')
+  expect(dispatch).toHaveBeenCalledWith('dashboardApplication/updateWidget', {
+    widgetId: widget.id,
+    values: { date_format: 'EU' },
+    originalValues: { date_format: 'ISO' },
+  })
+
+  await wrapper.setProps({ widget: { ...widget, date_format: 'EU' } })
+  const input = wrapper.get('input.form-input__input')
+  expect(input.element.value).toBe('04/03/2026')
+  await input.setValue('06/07/2026')
+  expect(dispatch).toHaveBeenCalledWith('dashboardApplication/updateWidget', {
+    widgetId: widget.id,
+    values: { default_value: '2026-07-06' },
+    originalValues: { default_value: '2026-03-04' },
+  })
+})
+
 test('saves a default day separately from the viewer selection', async () => {
   const dispatch = vi.spyOn(testApp.store, 'dispatch').mockResolvedValue()
   const wrapper = await testApp.mount(DateFilterWidgetSettings, {

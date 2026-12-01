@@ -1,6 +1,7 @@
 import isEqual from 'lodash/isEqual'
 import { FF_DASHBOARD_FILTERS } from '@baserow/modules/core/plugins/featureFlags'
 import {
+  formatDateFilterValue,
   refreshWidgetSources,
   getTextFilterDefaultValue,
 } from '@baserow/modules/dashboard/utils/widgetFilters'
@@ -260,6 +261,10 @@ export class FilterWidgetType extends WidgetType {
     return null
   }
 
+  getDisplayValue(widget, value) {
+    return value
+  }
+
   getValueSchema(widget) {
     throw new Error('Filter types must define their value schema.')
   }
@@ -456,6 +461,10 @@ export class DateFilterWidgetType extends FilterWidgetType {
 
   getDefaultValue(widget) {
     return widget.default_value || ''
+  }
+
+  getDisplayValue(widget, value) {
+    return formatDateFilterValue(value, widget.date_format)
   }
 
   getValueSchema(widget) {

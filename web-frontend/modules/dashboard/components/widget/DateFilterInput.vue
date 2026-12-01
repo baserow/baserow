@@ -3,7 +3,9 @@
     <FormInput
       :model-value="draft"
       :error="touched && !valid"
-      :placeholder="$t('humanDateFormat.yyyy-mm-dd')"
+      :placeholder="
+        $t('humanDateFormat.' + getDateHumanReadableFormat(dateFormat))
+      "
       icon-left="iconoir-calendar"
       autocomplete="off"
       @update:model-value="update"
@@ -45,33 +47,41 @@
 <script setup>
 import moment from '@baserow/modules/core/moment'
 import { useDatePickerLanguage } from '@baserow/modules/core/composables/useDatePickerLanguage'
+import {
+  getDateHumanReadableFormat,
+  getDateMomentFormat,
+} from '@baserow/modules/database/utils/date'
+import { formatDateFilterValue } from '@baserow/modules/dashboard/utils/widgetFilters'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
+  dateFormat: { type: String, default: 'ISO' },
 })
 const emit = defineEmits(['update:modelValue'])
 const { datePickerLanguage } = useDatePickerLanguage()
 
 const calendar = ref(null)
-const draft = ref(props.modelValue || '')
+const draft = ref('')
 const touched = ref(false)
-const format = 'YYYY-MM-DD'
-const valid = computed(() => {
-  if (!draft.value) return true
-  const date = moment.utc(draft.value, format, true)
-  return date.isValid() && date.year() > 0
-})
+const inputFormat = computed(() => getDateMomentFormat(props.dateFormat))
+const parsed = computed(() => moment.utc(draft.value, inputFormat.value, true))
+const valid = computed(
+  () => !draft.value || (parsed.value.isValid() && parsed.value.year() > 0)
+)
 // The calendar uses browser-local days. Keep the selected day independent
 // of the timezone used to compare the target field's timestamps.
 const pickerDate = computed(() =>
-  props.modelValue ? moment(props.modelValue, format, true).toDate() : null
+  props.modelValue
+    ? moment(props.modelValue, 'YYYY-MM-DD', true).toDate()
+    : null
 )
 watch(
-  () => props.modelValue,
-  (value) => {
-    draft.value = value || ''
+  [() => props.modelValue, () => props.dateFormat],
+  ([value, dateFormat]) => {
+    draft.value = formatDateFilterValue(value, dateFormat)
     touched.value = false
-  }
+  },
+  { immediate: true }
 )
 
 function openCalendar(event) {
@@ -83,7 +93,9 @@ function openCalendar(event) {
 function update(value) {
   draft.value = value
   touched.value = false
-  if (value && valid.value) emit('update:modelValue', value)
+  if (value && valid.value) {
+    emit('update:modelValue', parsed.value.format('YYYY-MM-DD'))
+  }
 }
 function clear() {
   draft.value = ''
@@ -96,7 +108,7 @@ function finishEditing() {
   calendar.value?.hide()
 }
 function chooseDate(date) {
-  update(moment(date).format(format))
+  update(moment(date).format(inputFormat.value))
   calendar.value?.hide()
 }
 </script>

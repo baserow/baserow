@@ -2,6 +2,7 @@
   <FilterWidgetFormGroup :widget="widget" :store-prefix="storePrefix">
     <DateFilterInput
       v-model="value"
+      :date-format="widget.date_format"
       class="dashboard-filter-widget__input"
       :class="{ 'dashboard-filter-widget__input--active': value }"
     >

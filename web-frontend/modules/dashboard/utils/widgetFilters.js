@@ -1,3 +1,6 @@
+import moment from '@baserow/modules/core/moment'
+import { getDateMomentFormat } from '@baserow/modules/database/utils/date'
+
 /** Derive affected sources directly from widget links in this dashboard store. */
 export const refreshWidgetSources = (widget, { state, dispatch, registry }) => {
   const targets = new Set(
@@ -76,6 +79,14 @@ export const getTextFilterDefaultValue = (widget) => {
     ? values
     : values[0] || ''
 }
+
+/** Format the canonical calendar day for the input and its target widgets. */
+export const formatDateFilterValue = (value, dateFormat = 'ISO') =>
+  value
+    ? moment
+        .utc(value, 'YYYY-MM-DD', true)
+        .format(getDateMomentFormat(dateFormat))
+    : ''
 
 /** Matches the backend limit on a dispatched filter value. */
 export const TEXT_FILTER_MAX_VALUE_LENGTH = 1000
