@@ -1,23 +1,8 @@
 import flushPromises from 'flush-promises'
-import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import AllWorkspaces from '@baserow/modules/core/pages/allWorkspaces'
 import AllWorkspacesHeader from '@baserow/modules/core/components/allWorkspaces/AllWorkspacesHeader'
 import { CORE_ACTION_SCOPES } from '@baserow/modules/core/utils/undoRedoConstants'
-
-const { flags } = vi.hoisted(() => ({ flags: { userTemplatesOff: false } }))
-mockNuxtImport('useNuxtApp', (original) => () => {
-  const nuxtApp = original()
-  if (!flags.userTemplatesOff) {
-    return nuxtApp
-  }
-  return new Proxy(nuxtApp, {
-    get: (target, property, receiver) =>
-      property === '$featureFlagIsEnabled'
-        ? () => false
-        : Reflect.get(target, property, receiver),
-  })
-})
 
 describe('All workspaces page', () => {
   let testApp = null
@@ -31,7 +16,6 @@ describe('All workspaces page', () => {
   })
 
   afterEach(async () => {
-    flags.userTemplatesOff = false
     await testApp.afterEach()
   })
 
@@ -107,12 +91,4 @@ describe('All workspaces page', () => {
       )
     }
   )
-
-  test('opens no Templates modal from a link without user templates', async () => {
-    flags.userTemplatesOff = true
-
-    const { wrapper } = await mountLinked('/all-workspaces?templates=own')
-
-    expect(wrapper.find('.modal').exists()).toBe(false)
-  })
 })

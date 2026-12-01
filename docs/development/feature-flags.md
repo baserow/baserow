@@ -7,9 +7,6 @@ and/or released.
 
 Add/remove features flags to the list below:
 
-- `user_templates` — template marketplace: the new template browser and user templates.
-- `agent-builder` — Agent application creation.
-
 ## Enabling feature flags
 
 To enable specific feature flags set the environment variable

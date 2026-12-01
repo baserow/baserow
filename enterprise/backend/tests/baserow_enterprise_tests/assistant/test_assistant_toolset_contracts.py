@@ -61,7 +61,6 @@ from baserow_enterprise.assistant.tools.routing import (
 from baserow_enterprise.assistant.tools.search_user_docs.tool_types import (
     SearchDocsToolType,
 )
-from baserow_enterprise.assistant.tools.shared import ToolInputError
 from baserow_enterprise.assistant.tools.toolset import (
     InlineRefsToolset,
     _find_placeholder_ids,
@@ -808,20 +807,15 @@ def test_fixer_crash_degrades_to_model_retry_with_the_report() -> None:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("agent_builder", [False, True])
-def test_kuma_offers_agents_only_when_it_can_build_them(
-    data_fixture: Any, settings, agent_builder: bool
-) -> None:
-    settings.FEATURE_FLAGS = ["agent-builder"] if agent_builder else []
+def test_kuma_offers_agents(data_fixture: Any) -> None:
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
     built = build_production_toolset(user, workspace)
     ctx = SimpleNamespace(deps=built.deps)
 
-    assert ("list_agents" in built.catalog) is agent_builder
+    assert "list_agents" in built.catalog
     assert "Agent →" not in AGENT_SYSTEM_PROMPT
-    assert ("Agent →" in dynamic_agent_knowledge(ctx)) is agent_builder
-    # An Agent's page starts Kuma in the agent mode only for who can build them.
+    assert "Agent →" in dynamic_agent_knowledge(ctx)
     on_agent_page = UIContext.model_validate(
         {
             "workspace": {"id": workspace.id, "name": workspace.name},
@@ -832,17 +826,11 @@ def test_kuma_offers_agents_only_when_it_can_build_them(
     assert (
         _mode_for_ui_context(on_agent_page, built.deps.permitted_tools)
         == AgentMode.AGENT
-    ) is agent_builder
-    # Without the agent tools, switch_mode doesn't say an agent mode exists.
+    )
     offered = asyncio.run(
         _only_modes_the_user_has(ctx, core_toolset.tools["switch_mode"].tool_def)
     ).parameters_json_schema["properties"]["mode"]
-    assert ("agent" in offered["enum"]) is agent_builder
-    assert ("'agent'" in offered["description"]) is agent_builder
-    if agent_builder:
-        switch_mode(ctx, "agent", thought="t")
-        assert built.deps.mode == AgentMode.AGENT
-    else:
-        with pytest.raises(ToolInputError, match="is not a mode"):
-            switch_mode(ctx, "agent", thought="t")
-        assert built.deps.mode != AgentMode.AGENT
+    assert "agent" in offered["enum"]
+    assert "'agent'" in offered["description"]
+    switch_mode(ctx, "agent", thought="t")
+    assert built.deps.mode == AgentMode.AGENT

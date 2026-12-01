@@ -34,7 +34,6 @@ from baserow.core.exceptions import (
     UserNotInWorkspace,
     WorkspaceDoesNotExist,
 )
-from baserow.core.feature_flags import FF_USER_TEMPLATES, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.jobs.constants import JOB_CANCELLED, JOB_FAILED
 from baserow.core.jobs.exceptions import JobCancelled
@@ -301,9 +300,6 @@ class CreateUserTemplateJobType(JobType):
         if values.get("template_id") is not None:
             return self._prepare_update_values(values, user)
 
-        # Only creating checks the flag: updates act on templates the user already
-        # owns.
-        feature_flag_is_enabled(FF_USER_TEMPLATES, user=user, raise_if_disabled=True)
         UserTemplateHandler().check_user_templates_allowed(user)
         self._validate_mode(values, CREATE_REQUIRED_FIELDS)
         make_public = values.get("make_public", False)

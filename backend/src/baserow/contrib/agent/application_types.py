@@ -30,7 +30,6 @@ from baserow.contrib.agent.registries import (
 from baserow.contrib.agent.triggers.handler import AgentTriggerHandler
 from baserow.core.action.registries import action_type_registry
 from baserow.core.ai_provider.constants import AI_PROVIDER_FEATURE_AI_AGENT
-from baserow.core.feature_flags import FF_AGENT_BUILDER, feature_flag_is_enabled
 from baserow.core.generative_ai.constants import ReasoningEffort
 from baserow.core.generative_ai.registries import generative_ai_model_type_registry
 from baserow.core.handler import CoreHandler
@@ -228,12 +227,6 @@ class AgentApplicationType(ApplicationType):
     ) -> set[str]:
         key = serialized_values.get("run_as_identity_key")
         if not (isinstance(key, str) and key):
-            return set()
-        # Without the feature, the user can't see the Agents or their identities.
-        imported_by = import_export_config.imported_by
-        if imported_by is not None and not feature_flag_is_enabled(
-            FF_AGENT_BUILDER, user=imported_by
-        ):
             return set()
         return {key}
 

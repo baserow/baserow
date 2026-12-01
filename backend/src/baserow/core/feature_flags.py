@@ -10,8 +10,6 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
 
 FF_ENABLE_ALL = "*"
-FF_AGENT_BUILDER = "agent-builder"
-FF_USER_TEMPLATES = "user_templates"
 
 
 def get_user_feature_flags(user: "AbstractUser | AnonymousUser | None") -> set[str]:

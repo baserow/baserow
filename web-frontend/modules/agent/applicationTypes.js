@@ -6,7 +6,6 @@ import AgentCreateModal from '@baserow/modules/agent/components/AgentCreateModal
 import AgentApplicationSidebar from '@baserow/modules/agent/components/AgentApplicationSidebar'
 import AgentTemplate from '@baserow/modules/agent/components/AgentTemplate'
 import AgentTemplateSidebar from '@baserow/modules/agent/components/AgentTemplateSidebar'
-import { FF_AGENT_BUILDER } from '@baserow/modules/core/plugins/featureFlags'
 
 export class AgentApplicationType extends ApplicationType {
   static getType() {
@@ -53,9 +52,8 @@ export class AgentApplicationType extends ApplicationType {
     return AgentApplicationSidebar
   }
 
-  // Without the feature flag, a template preview leaves its Agents out.
   getTemplateSidebarComponent() {
-    return this.canBeCreated() ? AgentTemplateSidebar : null
+    return AgentTemplateSidebar
   }
 
   getTemplatesPageComponent() {
@@ -63,17 +61,15 @@ export class AgentApplicationType extends ApplicationType {
   }
 
   getTemplatePage(application) {
-    return this.canBeCreated() ? { agent: application } : null
+    return { agent: application }
   }
 
-  // Only for an Agent that came with an identity, and not when the template
-  // preview leaves its Agents out.
   createsIdentityOnInstall(application) {
-    return this.canBeCreated() && application.waits_for_identity === true
+    return application.waits_for_identity === true
   }
 
   canReferToExportedIdentities() {
-    return this.canBeCreated()
+    return true
   }
 
   get developmentStage() {
@@ -93,18 +89,11 @@ export class AgentApplicationType extends ApplicationType {
     return values
   }
 
-  canBeCreated() {
-    return this.app.$featureFlagIsEnabled(FF_AGENT_BUILDER)
-  }
-
   isVisible(application) {
-    return (
-      this.canBeCreated() &&
-      this.app.$hasPermission(
-        'application.read',
-        application,
-        application.workspace.id
-      )
+    return this.app.$hasPermission(
+      'application.read',
+      application,
+      application.workspace.id
     )
   }
 

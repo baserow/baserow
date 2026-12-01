@@ -29,7 +29,6 @@ const database = {
 describe('InstallTemplateToast', () => {
   let testApp = null
   let store = null
-  let restoreApp = () => {}
 
   beforeEach(() => {
     testApp = new TestApp()
@@ -41,8 +40,6 @@ describe('InstallTemplateToast', () => {
   afterEach(async () => {
     vi.useRealTimers()
     vi.restoreAllMocks()
-    restoreApp()
-    restoreApp = () => {}
     await testApp.afterEach()
   })
 
@@ -61,18 +58,6 @@ describe('InstallTemplateToast', () => {
       ...options,
     })
     return wrapper
-  }
-
-  // The job type reads the flag from the app it was registered with.
-  const disableFlag = () => {
-    const jobType = testApp.$registry.get('job', 'install_template')
-    const app = jobType.app
-    jobType.app = Object.create(app, {
-      $featureFlagIsEnabled: { value: () => false },
-    })
-    restoreApp = () => {
-      jobType.app = app
-    }
   }
 
   test('shows the progress, then the result with a link to the database', async () => {
@@ -250,35 +235,6 @@ describe('InstallTemplateToast', () => {
 
     expect(store.getters['job/get'](10)).toBeUndefined()
     expect(installToasts()).toHaveLength(0)
-  })
-
-  test.each([
-    [
-      'keeps the legacy notifications when the flag is off',
-      { state: 'finished', installed_applications: [database] },
-      ['info-neutral'],
-    ],
-    [
-      'removes a cancelled install from the sidebar when the flag is off',
-      { state: 'cancelled' },
-      [],
-    ],
-    [
-      'keeps the legacy error when the flag is off',
-      { state: 'failed', human_readable_error: 'Failed.' },
-      ['error'],
-    ],
-  ])('%s', async (_title, data, toastTypes) => {
-    disableFlag()
-    await store.dispatch('job/forceCreate', runningJob())
-
-    await updateJob(store, 10, data)
-
-    expect(store.getters['job/get'](10)).toBeUndefined()
-    expect(installToasts()).toHaveLength(0)
-    expect(store.state.toast.items.map((toast) => toast.type)).toStrictEqual(
-      toastTypes
-    )
   })
 
   test('renders an install toast once, next to the other toasts', async () => {

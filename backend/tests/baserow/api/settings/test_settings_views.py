@@ -430,7 +430,6 @@ def test_allow_reporting_abuse_setting(api_client, data_fixture):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("flag", [True, False])
 @pytest.mark.parametrize(
     "name,label",
     [
@@ -438,9 +437,7 @@ def test_allow_reporting_abuse_setting(api_client, data_fixture):
         ("allow_user_templates", "Allow user templates"),
     ],
 )
-def test_user_templates_settings(api_client, data_fixture, settings, flag, name, label):
-    if not flag:
-        settings.FEATURE_FLAGS = []
+def test_user_templates_settings(api_client, data_fixture, name, label):
     token = data_fixture.create_user_and_token(is_staff=True)[1]
     other_token = data_fixture.create_user_and_token()[1]
     response = api_client.get(reverse("api:settings:get"))
@@ -463,16 +460,12 @@ def test_user_templates_settings(api_client, data_fixture, settings, flag, name,
             HTTP_AUTHORIZATION=f"JWT {token}",
         )
 
-    if flag:
-        assert response.status_code == HTTP_200_OK
-        assert actions == [("admin_update_settings", {"settings": {name: False}})]
-        assert UpdateAdminSettingsActionType.get_long_description(actions[0][1]) == (
-            f"Settings updated: {label}: off"
-        )
-    else:
-        assert response.status_code == HTTP_403_FORBIDDEN
-        assert response.json()["error"] == "ERROR_FEATURE_DISABLED"
-    assert getattr(CoreHandler().get_settings(), name) is not flag
+    assert response.status_code == HTTP_200_OK
+    assert actions == [("admin_update_settings", {"settings": {name: False}})]
+    assert UpdateAdminSettingsActionType.get_long_description(actions[0][1]) == (
+        f"Settings updated: {label}: off"
+    )
+    assert getattr(CoreHandler().get_settings(), name) is False
 
 
 @pytest.mark.django_db

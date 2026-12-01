@@ -6,8 +6,6 @@ import { useRouter } from '#app'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { heldBack } from '@baserow/test/helpers/heldBack'
 import { providePosthog } from '@baserow/test/helpers/posthog'
-import { TemplatesAdminType } from '@baserow/modules/core/adminTypes'
-import { FF_USER_TEMPLATES } from '@baserow/modules/core/plugins/featureFlags'
 import debounce from 'lodash/debounce'
 import TemplateNameField from '@baserow/modules/core/components/admin/templates/fields/TemplateNameField'
 import TemplateAuthorField from '@baserow/modules/core/components/admin/templates/fields/TemplateAuthorField'
@@ -56,22 +54,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   await testApp.afterEach()
-})
-
-describe('TemplatesAdminType', () => {
-  test.each([true, false])(
-    'is visible only with the user templates flag on (%s)',
-    (enabled) => {
-      const adminType = new TemplatesAdminType({
-        app: {
-          $featureFlagIsEnabled: (flag) =>
-            flag === FF_USER_TEMPLATES && enabled,
-        },
-      })
-
-      expect(adminType.isVisible()).toBe(enabled)
-    }
-  )
 })
 
 describe('TemplatesAdminTable', () => {

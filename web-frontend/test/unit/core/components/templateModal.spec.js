@@ -66,7 +66,11 @@ describe('TemplateModal', () => {
           TemplateList: true,
           TemplateDetails: true,
         },
-        mocks: { $featureFlagIsEnabled: () => false },
+        mocks: {
+          $store: {
+            getters: { 'auth/isAuthenticated': false, 'settings/get': {} },
+          },
+        },
       },
     })
   }
@@ -494,14 +498,6 @@ describe('TemplateModal navigation', () => {
 
       expect(tabs(wrapper)).toHaveLength(0)
       expect(ownList(wrapper).exists()).toBe(false)
-    })
-
-    it('are hidden while the feature flag is off', async () => {
-      testApp.authenticate({ id: 1 })
-      mocks = { $featureFlagIsEnabled: () => false }
-      const wrapper = await mountAndShow()
-
-      expect(tabs(wrapper)).toHaveLength(0)
     })
 
     it('switch between the official and the own templates', async () => {
