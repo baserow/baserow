@@ -5,6 +5,7 @@ from django.db.models.manager import EmptyManager
 
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 
+from baserow.core.user.utils import SESSION_ID_CLAIM
 from baserow.core.user_sources.constants import (
     EMAIL_CLAIM,
     ROLE,
@@ -70,6 +71,9 @@ class UserSourceUser:
         refresh[EMAIL_CLAIM] = str(self.email)
         refresh[jwt_settings.USER_ID_CLAIM] = self.id
         refresh[ROLE] = self.role
+        # Links the access tokens of this login to its session, so that they stop
+        # working when the user logs out.
+        refresh[SESSION_ID_CLAIM] = refresh[jwt_settings.JTI_CLAIM]
 
         return refresh
 

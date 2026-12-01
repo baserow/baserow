@@ -4,10 +4,12 @@ from django.urls import reverse
 
 import pytest
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.status import HTTP_204_NO_CONTENT
 
 from baserow.api.user_sources.authentication import UserSourceJSONWebTokenAuthentication
 from baserow.core.models import Application
 from baserow.core.user.exceptions import UserNotFound
+from baserow.core.user.utils import SESSION_ID_CLAIM
 from baserow.core.user_sources.constants import USER_SOURCE_CLAIM
 from baserow.core.user_sources.user_source_user import UserSourceUser
 
@@ -471,3 +473,141 @@ def test_user_source_authenticate_missing_user(
         stub_user_source_registry(get_user_return=get_user_raise_user_not_found),
     ):
         auth.authenticate(fake_request)
+
+
+@pytest.mark.django_db
+def test_user_source_dont_authenticate_after_logout(
+    api_client, data_fixture, api_request_factory, stub_user_source_registry
+):
+    published_builder = data_fixture.create_builder_application(workspace=None)
+    data_fixture.create_builder_custom_domain(
+        domain_name="test.getbaserow.io", published_to=published_builder
+    )
+    user_source = data_fixture.create_user_source_with_first_type(
+        application=published_builder
+    )
+    us_user = data_fixture.create_user_source_user(user_source=user_source)
+
+    refresh_token = us_user.get_refresh_token()
+    access_token = str(refresh_token.access_token)
+    fake_request = api_request_factory.get(
+        "/", HTTP_AUTHORIZATION=f"JWT {access_token}"
+    )
+    auth = UserSourceJSONWebTokenAuthentication()
+
+    with stub_user_source_registry(get_user_return=us_user):
+        authenticated_user, _ = auth.authenticate(fake_request)
+    assert authenticated_user == us_user
+
+    response = api_client.post(
+        reverse("api:user_sources:token_blacklist"),
+        {"refresh_token": str(refresh_token)},
+        format="json",
+    )
+    assert response.status_code == HTTP_204_NO_CONTENT
+
+    with stub_user_source_registry(get_user_return=us_user):
+        assert auth.authenticate(fake_request) is None
+
+
+@pytest.mark.django_db
+def test_user_source_dont_authenticate_with_custom_header_after_logout(
+    api_client, data_fixture, api_request_factory, stub_user_source_registry
+):
+    user = data_fixture.create_user()
+    builder = data_fixture.create_builder_application(user=user)
+    user_source = data_fixture.create_user_source_with_first_type(application=builder)
+    us_user = data_fixture.create_user_source_user(user_source=user_source)
+
+    refresh_token = us_user.get_refresh_token()
+    access_token = str(refresh_token.access_token)
+    fake_request = api_request_factory.get(
+        "/", HTTP_USERSOURCEAUTHORIZATION=f"JWT {access_token}"
+    )
+    fake_request.user = user
+    auth = UserSourceJSONWebTokenAuthentication(
+        use_user_source_authentication_header=True
+    )
+
+    with stub_user_source_registry(get_user_return=us_user):
+        authenticated_user, _ = auth.authenticate(fake_request)
+    assert authenticated_user == us_user
+
+    response = api_client.post(
+        reverse("api:user_sources:token_blacklist"),
+        {"refresh_token": str(refresh_token)},
+        format="json",
+    )
+    assert response.status_code == HTTP_204_NO_CONTENT
+
+    with stub_user_source_registry(get_user_return=us_user):
+        assert auth.authenticate(fake_request) is None
+
+
+@pytest.mark.django_db
+def test_user_source_authenticate_other_login_after_logout(
+    api_client, data_fixture, api_request_factory, stub_user_source_registry
+):
+    published_builder = data_fixture.create_builder_application(workspace=None)
+    data_fixture.create_builder_custom_domain(
+        domain_name="test.getbaserow.io", published_to=published_builder
+    )
+    user_source = data_fixture.create_user_source_with_first_type(
+        application=published_builder
+    )
+    us_user = data_fixture.create_user_source_user(user_source=user_source)
+
+    logged_out_refresh_token = us_user.get_refresh_token()
+    other_access_token = str(us_user.get_refresh_token().access_token)
+
+    response = api_client.post(
+        reverse("api:user_sources:token_blacklist"),
+        {"refresh_token": str(logged_out_refresh_token)},
+        format="json",
+    )
+    assert response.status_code == HTTP_204_NO_CONTENT
+
+    fake_request = api_request_factory.get(
+        "/", HTTP_AUTHORIZATION=f"JWT {other_access_token}"
+    )
+    with stub_user_source_registry(get_user_return=us_user):
+        authenticated_user, _ = UserSourceJSONWebTokenAuthentication().authenticate(
+            fake_request
+        )
+    assert authenticated_user == us_user
+
+
+@pytest.mark.django_db
+def test_user_source_authenticate_token_without_session_claim_after_logout(
+    api_client, data_fixture, api_request_factory, stub_user_source_registry
+):
+    published_builder = data_fixture.create_builder_application(workspace=None)
+    data_fixture.create_builder_custom_domain(
+        domain_name="test.getbaserow.io", published_to=published_builder
+    )
+    user_source = data_fixture.create_user_source_with_first_type(
+        application=published_builder
+    )
+    us_user = data_fixture.create_user_source_user(user_source=user_source)
+
+    # Like the tokens issued before access tokens were linked to their session.
+    refresh_token = us_user.get_refresh_token()
+    del refresh_token[SESSION_ID_CLAIM]
+    access_token = refresh_token.access_token
+    assert SESSION_ID_CLAIM not in access_token
+
+    response = api_client.post(
+        reverse("api:user_sources:token_blacklist"),
+        {"refresh_token": str(refresh_token)},
+        format="json",
+    )
+    assert response.status_code == HTTP_204_NO_CONTENT
+
+    fake_request = api_request_factory.get(
+        "/", HTTP_AUTHORIZATION=f"JWT {access_token}"
+    )
+    with stub_user_source_registry(get_user_return=us_user):
+        authenticated_user, _ = UserSourceJSONWebTokenAuthentication().authenticate(
+            fake_request
+        )
+    assert authenticated_user == us_user

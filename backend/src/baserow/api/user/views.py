@@ -286,6 +286,8 @@ class BlacklistJSONWebToken(TokenBlacklistView):
         token = self.token_class(refresh_token)
         if self.revoke_session:
             UserHandler().revoke_refresh_token_session(token)
+        else:
+            UserHandler().revoke_session_access_tokens(token)
         expires_at = datetime_from_epoch(token["exp"])
         UserHandler().blacklist_refresh_token(refresh_token, expires_at)
         return Response(status=204)
