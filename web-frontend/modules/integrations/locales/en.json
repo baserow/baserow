@@ -145,7 +145,7 @@
   "localBaserowForm": {
     "subject": "Authenticate as",
     "currentUser": "My user account",
-    "currentUserDescription": "Warning: using your account gives everyone who has edit permissions to the builder full access to the data you have access to.",
+    "currentUserDescription": "Warning: using your account gives everyone who can configure this builder full access to the data you have access to.",
     "identityRole": "Workspace role: {role}",
     "noIdentities": "You do not have any identities yet",
     "addIdentity": "Add identity",
