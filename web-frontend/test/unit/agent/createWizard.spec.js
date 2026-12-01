@@ -34,16 +34,17 @@ describe('AgentCreateModal', () => {
   })
 
   async function open({
-    identities = false,
+    canCreateIdentity = false,
     hasPermission = () => true,
     posthog = undefined,
   } = {}) {
-    // Without the identities flag the setup starts with no workspace access.
+    // Who can't create an identity starts the setup with no workspace access.
     const app = Object.create(testApp.nuxtApp)
-    Object.defineProperty(app, '$featureFlagIsEnabled', {
-      value: () => identities,
+    Object.defineProperty(app, '$hasPermission', {
+      value: (operation, ...args) =>
+        (operation !== 'identity.create' || canCreateIdentity) &&
+        hasPermission(operation, ...args),
     })
-    Object.defineProperty(app, '$hasPermission', { value: hasPermission })
     Object.defineProperty(app, '$posthog', { value: posthog })
     const wrapper = await testApp.mount(AgentCreateModal, {
       props: { applicationType: agentType, workspace },
@@ -169,7 +170,7 @@ describe('AgentCreateModal', () => {
   })
 
   test('sets custom permissions only when the tool modal is done', async () => {
-    const wrapper = await open({ identities: true })
+    const wrapper = await open({ canCreateIdentity: true })
     await next(wrapper)
 
     await chooseCustomTools(wrapper, 'action.cancel')
@@ -200,7 +201,7 @@ describe('AgentCreateModal', () => {
       workspace_id: 1,
       role_uid: 'VIEWER',
     })
-    const wrapper = await open({ identities: true })
+    const wrapper = await open({ canCreateIdentity: true })
     await next(wrapper)
 
     const picker = dropdown(wrapper, 'agent.setupActsAs')
@@ -222,11 +223,11 @@ describe('AgentCreateModal', () => {
   })
 
   test.each([
-    ['a Builder', true],
-    ['an admin with identity creation turned off', false],
+    ['who may only bind identities', true],
+    ['who may do everything but create identities', false],
   ])(
     '%s can find and bind an existing identity on a later page',
-    async (_, identities) => {
+    async (_, onlyBind) => {
       mockAgentCreation()
       const identityUrl = '/identities/workspace/1/'
       testApp.mock.onGet(identityUrl).reply(({ params }) => [
@@ -240,9 +241,8 @@ describe('AgentCreateModal', () => {
         },
       ])
       const wrapper = await open({
-        identities,
         hasPermission: (operation) =>
-          operation === 'identity.bind' || !identities,
+          operation === 'identity.bind' || !onlyBind,
       })
       await textarea(wrapper).setValue('Summarize rows.')
       await next(wrapper)
@@ -289,7 +289,7 @@ describe('AgentCreateModal', () => {
       workspace_id: 1,
     })
     testApp.mock.onPost('/agent/10/triggers/').reply(200, {})
-    const wrapper = await open({ identities: true })
+    const wrapper = await open({ canCreateIdentity: true })
     await next(wrapper)
     expect(selected(wrapper, 'agent.setupActsAs')).toContain('BUILDER')
     await back(wrapper)
@@ -308,7 +308,7 @@ describe('AgentCreateModal', () => {
   test('a caller without binding permission saves instructions without fetching identities', async () => {
     mockAgentCreation()
     const wrapper = await open({
-      identities: true,
+      canCreateIdentity: true,
       hasPermission: (operation) => operation !== 'identity.bind',
     })
     await textarea(wrapper).setValue('Summarize each week.')

@@ -1,16 +1,13 @@
 import { useRuntimeConfig } from '#imports'
 
 const FF_ENABLE_ALL = '*'
-export const FF_IDENTITIES = 'identities'
 export const FF_AGENT_BUILDER = 'agent-builder'
 export const FF_USER_TEMPLATES = 'user_templates'
 
 function getFeatureFlags(env) {
-  const flags = (env.FEATURE_FLAGS || '')
+  return (env.FEATURE_FLAGS || '')
     .split(',')
     .map((flag) => flag.trim().toLowerCase())
-  // Agents run as identities, so turning the agent builder on turns both on.
-  return flags.includes(FF_AGENT_BUILDER) ? [...flags, FF_IDENTITIES] : flags
 }
 
 export function featureFlagIsEnabled(featureFlags, flag, store) {

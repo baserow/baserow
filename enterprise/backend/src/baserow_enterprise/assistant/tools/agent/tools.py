@@ -65,7 +65,6 @@ from baserow.contrib.integrations.mcp.models import MCPServerTool
 from baserow.core.chat_runs.exceptions import ChatRunLimitReached
 from baserow.core.datetime import get_timezones
 from baserow.core.exceptions import PermissionException
-from baserow.core.feature_flags import FF_IDENTITIES, feature_flag_is_enabled
 from baserow.core.formula.literals import wrap_static_string
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.actions import CreateIdentityActionType
@@ -351,9 +350,7 @@ def _identity_options(user: AbstractUser, workspace: Workspace) -> dict[str, Any
     """
 
     cannot_create = None
-    if not feature_flag_is_enabled(FF_IDENTITIES, user=user):
-        cannot_create = "Identities aren't turned on here"
-    elif not CoreHandler().check_permissions(
+    if not CoreHandler().check_permissions(
         user,
         CreateIdentityOperationType.type,
         workspace=workspace,

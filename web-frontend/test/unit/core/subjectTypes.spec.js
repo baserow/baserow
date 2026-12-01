@@ -150,10 +150,7 @@ describe('SubjectType invite options', () => {
         .mockResolvedValueOnce({ data: { results: [{ id: 4 }], next: 'next' } })
         .mockResolvedValueOnce({ data: { results: [{ id: 5 }], next: null } }),
     }
-    const withIdentities = {
-      $client: client,
-      $featureFlagIsEnabled: () => true,
-    }
+    const withIdentities = { $client: client }
     await expect(
       new UserSubjectType({
         app: app(withIdentities),
@@ -163,18 +160,13 @@ describe('SubjectType invite options', () => {
       params: { size: 200, page: 2, for_selection: true },
     })
 
-    // Without the flag or the permission to list identities, none are fetched.
+    // Without the permission to list identities, none are fetched.
     client.get.mockClear()
-    for (const restricted of [
-      { $featureFlagIsEnabled: () => false },
-      { $hasPermission: () => false },
-    ]) {
-      await expect(
-        new UserSubjectType({
-          app: app({ ...withIdentities, ...restricted }),
-        }).fetchAssignableSubjects({ id: 12, users })
-      ).resolves.toBe(users)
-    }
+    await expect(
+      new UserSubjectType({
+        app: app({ ...withIdentities, $hasPermission: () => false }),
+      }).fetchAssignableSubjects({ id: 12, users })
+    ).resolves.toBe(users)
     expect(client.get).not.toHaveBeenCalled()
   })
 })

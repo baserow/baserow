@@ -9,13 +9,8 @@ from baserow.core.trash.handler import TrashHandler
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "feature_flags, expected_status",
-    [([], 403), (["agents"], 403), (["identities"], 200), (["*"], 200)],
-    ids=["disabled", "legacy-flag", "identities-flag", "wildcard"],
-)
-def test_identity_creation_requires_current_feature_flag(
-    data_fixture, api_client, settings, feature_flags, expected_status
+def test_identity_can_be_created_without_feature_flags(
+    data_fixture, api_client, settings
 ):
     user, token = data_fixture.create_user_and_token()
     workspace = data_fixture.create_workspace(user=user)
@@ -25,7 +20,7 @@ def test_identity_creation_requires_current_feature_flag(
         WorkspaceUser.objects_and_identities,
     )
     counts_before = [manager.count() for manager in managers]
-    settings.FEATURE_FLAGS = feature_flags
+    settings.FEATURE_FLAGS = []
 
     response = api_client.post(
         reverse("api:identities:workspace", kwargs={"workspace_id": workspace.id}),
@@ -34,23 +29,17 @@ def test_identity_creation_requires_current_feature_flag(
         HTTP_AUTHORIZATION=f"JWT {token}",
     )
 
-    assert response.status_code == expected_status
-    if expected_status == 403:
-        assert response.json()["error"] == "ERROR_FEATURE_DISABLED"
-        assert [manager.count() for manager in managers] == counts_before
-    else:
-        identity = IdentityHandler().get_identity(response.json()["id"])
-        assert IdentityHandler.get_workspace(identity) == workspace
-        assert identity.profile.user_type == UserProfile.UserType.IDENTITY
-        assert [manager.count() for manager in managers] == [
-            count + 1 for count in counts_before
-        ]
+    assert response.status_code == 200
+    identity = IdentityHandler().get_identity(response.json()["id"])
+    assert IdentityHandler.get_workspace(identity) == workspace
+    assert identity.profile.user_type == UserProfile.UserType.IDENTITY
+    assert [manager.count() for manager in managers] == [
+        count + 1 for count in counts_before
+    ]
 
 
 @pytest.mark.django_db
-def test_existing_identities_stay_protected_when_creation_is_disabled(
-    data_fixture, api_client, settings
-):
+def test_existing_identities_stay_protected_from_outsiders(data_fixture, api_client):
     owner, owner_token = data_fixture.create_user_and_token()
     _, outsider_token = data_fixture.create_user_and_token()
     workspace = data_fixture.create_workspace(user=owner)
@@ -61,7 +50,6 @@ def test_existing_identities_stay_protected_when_creation_is_disabled(
     item_url = reverse("api:identities:item", kwargs={"identity_id": identity.id})
     owner_headers = {"HTTP_AUTHORIZATION": f"JWT {owner_token}"}
     outsider_headers = {"HTTP_AUTHORIZATION": f"JWT {outsider_token}"}
-    settings.FEATURE_FLAGS = []
 
     response = api_client.get(list_url, **owner_headers)
     assert response.status_code == 200
@@ -99,12 +87,6 @@ def test_existing_identities_stay_protected_when_creation_is_disabled(
     assert [(item["id"], item["name"]) for item in response.json()["results"]] == [
         (identity.id, "Updated")
     ]
-    response = api_client.post(
-        list_url, {"name": "New"}, format="json", **owner_headers
-    )
-    assert response.status_code == 403
-    assert response.json()["error"] == "ERROR_FEATURE_DISABLED"
-    assert IdentityHandler().get_queryset(workspace).count() == 1
 
 
 @pytest.mark.django_db

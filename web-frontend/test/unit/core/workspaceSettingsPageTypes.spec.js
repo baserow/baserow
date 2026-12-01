@@ -30,10 +30,7 @@ describe('IdentitiesWorkspaceSettingsPageType', () => {
   test('is only visible when the permission is enabled', () => {
     const hasPermission = vi.fn().mockReturnValue(true)
     const pageType = new IdentitiesWorkspaceSettingsPageType({
-      app: {
-        $featureFlagIsEnabled: () => true,
-        $hasPermission: hasPermission,
-      },
+      app: { $hasPermission: hasPermission },
     })
     const workspace = { id: 42 }
 

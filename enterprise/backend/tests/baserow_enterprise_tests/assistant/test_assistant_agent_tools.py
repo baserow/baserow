@@ -1159,22 +1159,6 @@ def test_kuma_says_when_the_agents_identity_is_gone(data_fixture):
 
 
 @pytest.mark.django_db
-def test_without_identities_turned_on_kuma_creates_none(data_fixture, settings):
-    settings.FEATURE_FLAGS = []
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    ctx = _ctx(user, workspace)
-
-    identities = list_agent_tools(ctx, thought="t")["identities"]
-    assert identities["can_create"] is False
-    assert "aren't turned on" in identities["cannot_create_because"]
-
-    with pytest.raises(ToolInputError, match="aren't turned on"):
-        _apply(ctx, {"name": "Bot", "new_identity": {"name": "Bot"}})
-    assert not AgentApplication.objects.filter(workspace=workspace).exists()
-
-
-@pytest.mark.django_db
 def test_no_identity_to_pick_isnt_told_as_a_missing_role(data_fixture):
     admin = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=admin)

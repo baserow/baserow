@@ -79,7 +79,6 @@ import AgentCreateDescribeStep from '@baserow/modules/agent/components/AgentCrea
 import AgentCreateReviewStep from '@baserow/modules/agent/components/AgentCreateReviewStep'
 import AgentCreateModelStep from '@baserow/modules/agent/components/AgentCreateModelStep'
 import AgentApplicationService from '@baserow/modules/agent/services/agentApplication'
-import { FF_IDENTITIES } from '@baserow/modules/core/plugins/featureFlags'
 import { getNextAvailableNameInSequence } from '@baserow/modules/core/utils/string'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { ResponseErrorMessage } from '@baserow/modules/core/plugins/clientHandler'
@@ -109,8 +108,7 @@ const props = defineProps({
 const emit = defineEmits(['created'])
 const store = useStore()
 const { t } = useI18n()
-const { $client, $registry, $featureFlagIsEnabled, $hasPermission, $posthog } =
-  useNuxtApp()
+const { $client, $registry, $hasPermission, $posthog } = useNuxtApp()
 
 const modal = ref(null)
 const step = ref(STEP.DESCRIBE)
@@ -122,7 +120,6 @@ const canBindIdentity = computed(() =>
 const canCreateIdentity = computed(
   () =>
     canBindIdentity.value &&
-    $featureFlagIsEnabled(FF_IDENTITIES) &&
     $hasPermission('identity.create', props.workspace, props.workspace.id)
 )
 const setup = ref(emptyAgentSetup('', props.workspace, false))
