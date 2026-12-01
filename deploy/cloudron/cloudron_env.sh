@@ -16,6 +16,9 @@ export BASEROW_CADDY_ADDRESSES=${BASEROW_CADDY_ADDRESSES:-:80}
 export DJANGO_SETTINGS_MODULE='baserow.config.settings.base'
 export DATA_DIR=/app/data
 export DISABLE_EMBEDDED_PSQL=yes
+# The filesystem is read-only on Cloudron, so tools that write a cache (like
+# wasmtime, used by the code runner) need a writable location.
+export XDG_CACHE_HOME=/tmp/.cache
 
 export EMAIL_SMTP="true"
 export EMAIL_SMTP_USE_TLS=""
