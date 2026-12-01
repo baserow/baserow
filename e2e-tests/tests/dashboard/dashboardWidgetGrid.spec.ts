@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { getClient } from '../../client'
 import type { Dashboard } from '../../fixtures/dashboard/dashboard'
 import {
   createDashboard,
@@ -100,6 +101,41 @@ test.describe('Dashboard widget grid', () => {
     await contextButton.click()
     await expect(page.getByText('Delete', { exact: true })).toBeVisible()
   })
+
+  for (const filter of [
+    { title: 'Order date', type: 'date_filter' },
+    { title: 'Customer search', type: 'text_filter', mode: 'input' },
+    { title: 'Order status', type: 'text_filter', mode: 'dropdown' },
+  ]) {
+    test(`moves the ${filter.title} filter by its title`, async ({
+      page,
+      workspacePage,
+    }) => {
+      const dashboard = await createDashboard(
+        'Movable dashboard filters',
+        workspacePage.workspace
+      )
+      const { data: widget } = await getClient(workspacePage.user).post(
+        `dashboard/${dashboard.id}/widgets/`,
+        filter
+      )
+
+      await goToDashboard(page, dashboard)
+      await enterEditMode(page)
+      const item = page.getByTestId(`dashboard-widget-grid-item-${widget.id}`)
+      const title = item.getByText(filter.title, { exact: true })
+      await title.hover()
+      const box = await item.boundingBox()
+      if (!box) throw new Error('Could not measure the filter widget')
+
+      // Move by the widget's width in tracks, including the trailing grid gap.
+      await dragBy(page, title, box.width + 16, 0)
+      await expectWidgetLayout(dashboard, widget.id, {
+        grid_x: widget.grid_x + widget.grid_width,
+        grid_y: widget.grid_y,
+      })
+    })
+  }
 
   test('finishes loading widgets after reloading a dashboard', async ({
     page,
