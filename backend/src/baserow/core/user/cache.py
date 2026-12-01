@@ -14,6 +14,9 @@ if TYPE_CHECKING:
 
 _KEY_PREFIX = "user:"
 _REVOKED_SESSION_KEY_PREFIX = "revoked_session:"
+# The keys of the default cache contain the Baserow version. A revoked session must
+# be found by a backend on any version, so its key uses this fixed version instead.
+_REVOKED_SESSION_KEY_VERSION = 1
 
 
 def _cache_key(user_id: int) -> str:
@@ -114,7 +117,8 @@ def mark_session_revoked(session_hash: str) -> None:
     Records that the login session with the given hash has been revoked, so that
     its access tokens stop working. The record lives as long as the access tokens
     of the session can. Unlike the user cache it's always written, because it's a
-    revocation record and not an optional cache.
+    revocation record and not an optional cache, and it's readable by a backend on
+    another Baserow version.
 
     :param session_hash: The hash of the revoked session.
     """
@@ -123,6 +127,7 @@ def mark_session_revoked(session_hash: str) -> None:
         _revoked_session_cache_key(session_hash),
         True,
         timeout=int(settings.ACCESS_TOKEN_LIFETIME.total_seconds()) + 60,
+        version=_REVOKED_SESSION_KEY_VERSION,
     )
 
 
@@ -133,7 +138,13 @@ def is_session_revoked(session_hash: str) -> bool:
         tokens to still be valid.
     """
 
-    return cache.get(_revoked_session_cache_key(session_hash)) is not None
+    return (
+        cache.get(
+            _revoked_session_cache_key(session_hash),
+            version=_REVOKED_SESSION_KEY_VERSION,
+        )
+        is not None
+    )
 
 
 async def ais_session_revoked(session_hash: str) -> bool:
@@ -151,7 +162,10 @@ async def ais_session_revoked(session_hash: str) -> bool:
 
     try:
         redis = await get_async_cache_redis()
-        key = cache.client.make_key(_revoked_session_cache_key(session_hash))
+        key = cache.client.make_key(
+            _revoked_session_cache_key(session_hash),
+            version=_REVOKED_SESSION_KEY_VERSION,
+        )
         return bool(await redis.exists(key))
     except Exception:
         logger.opt(exception=True).debug("Reading the revoked session cache failed.")

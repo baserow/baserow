@@ -1,10 +1,11 @@
 from datetime import datetime, timedelta, timezone
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test.utils import override_settings
 
 import pytest
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from baserow.core.user.cache import (
     aget_cached_user,
@@ -12,7 +13,10 @@ from baserow.core.user.cache import (
     set_cached_user,
 )
 from baserow.core.user.handler import UserHandler
-from baserow.core.user.utils import generate_session_tokens_for_user
+from baserow.core.user.utils import (
+    ais_access_token_session_revoked,
+    generate_session_tokens_for_user,
+)
 from baserow.ws.auth import _get_cached_authenticated_user, get_user
 
 User = get_user_model()
@@ -201,6 +205,36 @@ async def test_access_token_of_a_revoked_session_is_rejected(data_fixture):
 
     assert await _get_cached_authenticated_user(tokens["access_token"]) is None
     assert await get_user(tokens["access_token"]) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.websockets
+@_CACHE_ON
+async def test_access_token_of_a_session_revoked_by_another_baserow_version_is_rejected(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    tokens = generate_session_tokens_for_user(user, include_refresh_token=True)
+    other_tokens = generate_session_tokens_for_user(user, include_refresh_token=True)
+    UserHandler().revoke_refresh_token_session(RefreshToken(tokens["refresh_token"]))
+
+    # The keys of the default cache contain the Baserow version, so this is the
+    # same cache as a backend on another version addresses it.
+    other_version = {**settings.CACHES["default"], "VERSION": "0.0.0"}
+    with override_settings(CACHES={**settings.CACHES, "default": other_version}):
+        warm_cache(user)
+
+        assert await ais_access_token_session_revoked(
+            AccessToken(tokens["access_token"])
+        )
+        assert not await ais_access_token_session_revoked(
+            AccessToken(other_tokens["access_token"])
+        )
+        assert await _get_cached_authenticated_user(tokens["access_token"]) is None
+        assert await get_user(tokens["access_token"]) is None
+        authenticated = await get_user(other_tokens["access_token"])
+        assert authenticated.id == user.id
 
 
 @pytest.mark.asyncio

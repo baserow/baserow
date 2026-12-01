@@ -55,3 +55,28 @@ def test_is_access_token_session_revoked(data_fixture):
     )
     assert is_access_token_session_revoked(access_token)
     assert not is_access_token_session_revoked(access_token_without_session)
+
+
+@pytest.mark.django_db
+def test_is_access_token_session_revoked_by_another_baserow_version(
+    data_fixture, settings
+):
+    user = data_fixture.create_user()
+    tokens = generate_session_tokens_for_user(user, include_refresh_token=True)
+    access_token = AccessToken(tokens["access_token"])
+    other_tokens = generate_session_tokens_for_user(user, include_refresh_token=True)
+    other_access_token = AccessToken(other_tokens["access_token"])
+
+    mark_session_revoked(
+        get_refresh_token_session_hash(RefreshToken(tokens["refresh_token"]))
+    )
+
+    # The keys of the default cache contain the Baserow version, so this is the
+    # same cache as a backend on another version addresses it.
+    settings.CACHES = {
+        **settings.CACHES,
+        "default": {**settings.CACHES["default"], "VERSION": "0.0.0"},
+    }
+
+    assert is_access_token_session_revoked(access_token)
+    assert not is_access_token_session_revoked(other_access_token)
