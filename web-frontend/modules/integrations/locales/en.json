@@ -17,8 +17,8 @@
     "localBaserowPromotionReauthorizeHint": "It will run as you instead of {name} in all builders in this workspace. Undoing this won't make it run as {name} again.",
     "localBaserowPromotionSubjectHint": "It will keep running as {name} ({type}) in all builders in this workspace.",
     "localBaserowPromotionUnauthorizedHint": "Nobody has authorized it yet, so it will run as you in all builders in this workspace.",
-    "localBaserowPromotionAccessHint": "Anyone with the builder role on any builder in this workspace can then read and change rows as you, in the tables they can open.",
-    "localBaserowPromotionSubjectAccessHint": "Anyone with the builder role on any builder in this workspace can then read and change rows as {name}, in the tables they can open.",
+    "localBaserowPromotionAccessHint": "Anyone who can configure a builder in this workspace can then read and change rows as you, in the tables they can open.",
+    "localBaserowPromotionSubjectAccessHint": "Anyone who can configure a builder in this workspace can then read and change rows as {name}, in the tables they can open.",
     "errorTrashedIdentity": "The authorized identity has been trashed",
     "errorNoUser": "No user or identity has authorized this integration."
   },
@@ -34,7 +34,7 @@
     "slackBotSummary": "Bot token set",
     "slackBotNoToken": "Not configured",
     "errorNoToken": "No bot token has been set.",
-    "slackBotWarning": "Anyone with the builder role in this builder can send messages through this bot, and can replace its token. Use a bot whose access you are happy to share."
+    "slackBotWarning": "Anyone who can configure this builder can send messages through this bot, and can replace its token. Use a bot whose access you are happy to share."
   },
   "serviceType": {
     "localBaserowGetRow": "Get a single row",
