@@ -98,11 +98,32 @@
         "coreResponseDescription": "Renvoie la réponse du scénario uniquement lorsque le déclencheur permet d'attendre une réponse et que cette attente est activée.",
         "errorMisconfiguredIntegration": "L'intégration est manquante ou a été placée dans la corbeille",
         "errorNoRowIdSelected": "Aucun ID de ligne sélectionné",
-        "errorAIModelUnavailable": "Le modèle d'IA sélectionné est désactivé ou n'est plus disponible"
+        "errorAIModelUnavailable": "Le modèle d'IA sélectionné est désactivé ou n'est plus disponible",
+        "eventTable": "Table",
+        "coreHTTPDataSource": "Requête HTTP",
+        "coreHTTPDataSourceDescription": "Lit la réponse JSON d'une requête GET vers un point d'accès.",
+        "coreWait": "Attendre",
+        "coreWaitDescription": "Suspend le scénario pendant un certain nombre de secondes avant l'exécution du nœud suivant.",
+        "coreWaitSecondsRequired": "Le nombre de secondes d'attente est requis.",
+        "errorResponseBodyMissing": "Le corps de la réponse JSON ne peut pas être vide.",
+        "errorHTTPDataSourceNotTested": "Testez la requête pour voir ses champs",
+        "errorViewUnusable": "La vue sélectionnée ne peut pas être utilisée, choisissez-en une autre",
+        "corePeriodicNameMinute": "Chaque minute | Toutes les {count} minutes",
+        "corePeriodicNameHour": "Chaque heure à la minute {minute}",
+        "corePeriodicNameDay": "Chaque jour à {time}",
+        "corePeriodicNameWeek": "Chaque {day} à {time}",
+        "corePeriodicNameMonth": "Le {day} de chaque mois à {time}"
     },
     "localBaserowForm": {
         "user": "Utilisateur",
-        "userMessage": "En créant cette connexion, vous autorisez l'application à utiliser votre compte pour effectuer des modifications dans votre projet local Baserow."
+        "userMessage": "En créant cette connexion, vous autorisez l'application à utiliser votre compte pour effectuer des modifications dans votre projet local Baserow.",
+        "subject": "S'authentifier en tant que",
+        "currentUser": "Mon compte utilisateur",
+        "currentUserDescription": "Attention : l'utilisation de votre compte donne à toute personne disposant de permissions de modification sur l'application un accès complet aux données auxquelles vous avez accès.",
+        "identityRole": "Rôle dans le projet : {role}",
+        "noIdentities": "Vous n'avez pas encore d'identités",
+        "addIdentity": "Ajouter une identité",
+        "subjectMessage": "Les actions utilisent les permissions de l'utilisateur ou de l'identité sélectionnés. Les actions des identités sont identifiées comme telles dans le journal d'audit."
     },
     "localBaserowGetRowForm": {
         "rowFieldLabel": "ID de ligne",
@@ -171,7 +192,17 @@
     "localBaserowIntegrationType": {
         "localBaserowSummary": "Baserow local - {name}, {username}",
         "localBaserowNoUser": "Baserow local - Non configuré",
-        "localBaserowWarning": "Associer votre compte donne à tous ceux qui peuvent modifier l'application un accès complet aux données auxquelles vous avez accès. Il est possible de créer un deuxième utilisateur, lui donner les bonnes autorisations et utiliser celui-ci."
+        "localBaserowWarning": "Associer votre compte donne à tous ceux qui peuvent modifier l'application un accès complet aux données auxquelles vous avez accès. Il est possible de créer un deuxième utilisateur, lui donner les bonnes autorisations et utiliser celui-ci.",
+        "localBaserowWorkspaceHint": "S'exécute en tant que {name} dans toutes les applications de ce projet",
+        "localBaserowWorkspaceSubjectHint": "S'exécute en tant que {name} ({type}) dans toutes les applications de ce projet",
+        "localBaserowPromotionHint": "Elle s'exécutera en votre nom dans toutes les applications de ce projet.",
+        "localBaserowPromotionReauthorizeHint": "Elle s'exécutera en votre nom au lieu de {name} dans toutes les applications de ce projet. Annuler cette action ne rétablira pas son exécution en tant que {name}.",
+        "localBaserowPromotionSubjectHint": "Elle continuera à s'exécuter en tant que {name} ({type}) dans toutes les applications de ce projet.",
+        "localBaserowPromotionUnauthorizedHint": "Personne ne l'a encore autorisée. Elle s'exécutera donc en votre nom dans toutes les applications de ce projet.",
+        "localBaserowPromotionAccessHint": "Les créateurs de toute application de ce projet pourront alors lire et modifier des lignes en votre nom dans les tables qu'ils peuvent ouvrir.",
+        "localBaserowPromotionSubjectAccessHint": "Les créateurs de toute application de ce projet pourront alors lire et modifier des lignes en tant que {name} dans les tables qu'ils peuvent ouvrir.",
+        "errorTrashedIdentity": "L'identité autorisée a été mise à la corbeille",
+        "errorNoUser": "Aucun utilisateur ni aucune identité n'a autorisé cette intégration."
     },
     "integrationsCommon": {
         "singleRow": "Une ligne",
@@ -217,10 +248,22 @@
         "noTableChosenForFiltering": "Choisissez une table pour commencer à utiliser les filtres de source de données.",
         "noTableChosenForGrouping": "Choisissez une table pour commencer à utiliser les groupes de source de données.",
         "noTableChosenForSorting": "Choisissez une table pour commencer à utiliser les tris de sources de données.",
-        "refinements": "Affinages"
+        "refinements": "Affinages",
+        "filterPopoverTitle": "Filtrer les lignes",
+        "filterPopoverDescription": "Seules les lignes correspondantes sont utilisées.",
+        "noFiltersTitle": "Aucun filtre pour le moment",
+        "noFiltersDescription": "Toutes les lignes de la table sont utilisées.",
+        "groupPopoverTitle": "Regrouper les lignes",
+        "sortPopoverTitle": "Trier les lignes",
+        "sortPopoverDescription": "Choisissez l'ordre dans lequel les lignes sont renvoyées.",
+        "noSortsTitle": "Aucun tri pour le moment",
+        "noSortsDescription": "Les lignes sont renvoyées dans l'ordre par défaut de la table.",
+        "searchPopoverTitle": "Rechercher des lignes",
+        "searchPopoverDescription": "Seules les lignes contenant ce texte dans l'un de leurs champs sont utilisées."
     },
     "smtpIntegrationType": {
-        "smtpSummary": "SMTP - {host} : {port}"
+        "smtpSummary": "SMTP - {host} : {port}",
+        "errorNoHost": "Aucun hôte SMTP n'a été défini."
     },
     "smtpForm": {
         "host": "Hôte SMTP",
@@ -233,7 +276,11 @@
         "password": "Mot de passe",
         "passwordPlaceholder": "mot-de-passe",
         "passwordConfigured": "Un mot de passe est enregistré. Laissez ce champ vide pour le conserver.",
-        "passwordKeepPlaceholder": "Laissez ce champ vide pour conserver le mot de passe enregistré"
+        "passwordKeepPlaceholder": "Laissez ce champ vide pour conserver le mot de passe enregistré",
+        "security": "Sécurité",
+        "securityStartTls": "STARTTLS (généralement le port 587)",
+        "securitySsl": "SSL/TLS (généralement le port 465)",
+        "securityNone": "Aucune"
     },
     "smtpEmailForm": {
         "integrationDropdownLabel": "Intégration",
@@ -310,7 +357,8 @@
         "workspaceSettingsDescription": "Cette intégration hérite par défaut des paramètres des fournisseurs d'IA de votre projet. Le remplacement d'un fournisseur est autonome : indiquez ses propres identifiants ou son propre hôte, car les champs de connexion ne sont jamais combinés avec les identifiants hérités.",
         "overrideWorkspaceSettings": "Remplacer les paramètres du projet pour ce service",
         "inherited": "Héritée",
-        "overridden": "Remplacé"
+        "overridden": "Remplacé",
+        "apiKeyKeepPlaceholder": "Laissez vide pour conserver la clé API enregistrée"
     },
     "aiAgentServiceForm": {
         "integrationLabel": "Intégration",
@@ -339,7 +387,8 @@
     "slackBotIntegrationType": {
         "slackBotSummary": "Bot Slack",
         "slackBotNoToken": "Bot Slack - Non configuré",
-        "slackBotWarning": "Toute personne pouvant créer dans cette application peut envoyer des messages avec ce bot et remplacer son jeton. Utilisez un bot dont vous acceptez de partager l'accès."
+        "slackBotWarning": "Toute personne pouvant créer dans cette application peut envoyer des messages avec ce bot et remplacer son jeton. Utilisez un bot dont vous acceptez de partager l'accès.",
+        "errorNoToken": "Aucun jeton de bot n'a été défini."
     },
     "slackBotForm": {
         "tokenLabel": "Token utilisateur pour le bot",
@@ -359,7 +408,18 @@
         "supportPairingStep3": "Enfin, si votre application est nouvelle : dans Slack, invitez votre application dans le canal choisi avec {command}",
         "supportSetupStep1Link": "page des applications",
         "tokenKeepPlaceholder": "Laissez ce champ vide pour conserver le jeton enregistré",
-        "tokenConfigured": "Un jeton est enregistré. Laissez ce champ vide pour le conserver."
+        "tokenConfigured": "Un jeton est enregistré. Laissez ce champ vide pour le conserver.",
+        "heading": "Connecter Slack",
+        "intro": "Vous avez déjà une application Slack capable d'écrire des messages ? Passez à l'étape 3.",
+        "createApp": "Créer une application Slack",
+        "stepCreateTitle": "Créer l'application Slack",
+        "stepCreateDescription": "Choisissez votre espace de travail, vérifiez les paramètres, puis cliquez sur « Create ». Les permissions sont définies pour vous.",
+        "stepCreateAdmin": "Vous ne pouvez pas créer d'applications dans votre espace de travail ? Demandez à une personne administratrice Slack d'effectuer cette étape.",
+        "stepInstallTitle": "L'installer dans votre espace de travail",
+        "stepInstallDescription": "Dans la barre latérale de l'application, ouvrez « Install App ».",
+        "stepTokenTitle": "Coller le Bot User OAuth Token",
+        "stepTokenDescription": "Slack l'affiche sur la page « Install App » une fois l'application installée.",
+        "privateChannels": "Vous publiez dans un canal privé ? Invitez-y d'abord le bot : {command}"
     },
     "slackWriteMessageServiceForm": {
         "alertMessage": "Cette action doit être associée à une application Slack. Suivez le guide dans la fenêtre de configuration de l'intégration pour procéder.",
@@ -437,5 +497,78 @@
         "rowsLabel": "Lignes",
         "rowsPlaceholder": "Sélectionner une liste d'objets de ligne avec leurs identifiants",
         "rowsHelper": "La formule doit renvoyer un tableau d'objets de ligne, ou une chaîne JSON pouvant être analysée pour en former un. Chaque objet doit comporter une propriété « id ». Utilisez les noms de colonne ou les identifiants de colonne comme clés d'objet. Il est possible de mettre à jour jusqu'à {limit} lignes à la fois."
+    },
+    "coreHTTPDataSourceServiceForm": {
+        "test": "Tester",
+        "response": "Réponse",
+        "settings": "Paramètres",
+        "oneRecord": "Un enregistrement",
+        "oneRecordDescription": "Pour les titres, le texte et les autres éléments individuels.",
+        "listOfRecords": "Une liste d'enregistrements",
+        "listOfRecordsDescription": "Pour les tables, les répétitions et les autres éléments de collection.",
+        "aList": "Une liste",
+        "queryParamsHelp": "Les paramètres de requête sont ajoutés à l'URL sous la forme ?name=value.",
+        "headersHelp": "Les valeurs des en-têtes sont exclues lors de l'exportation de l'application.",
+        "timeoutHelper": "Jusqu'à {max} secondes.",
+        "listPath": "Chemin vers la liste",
+        "listPathPlaceholder": "data.items",
+        "listPathHelper": "Emplacement de la liste dans la réponse, avec des points entre les clés. Laissez vide si la réponse elle-même est la liste.",
+        "responseHelp": "Choisissez les enregistrements dans la réponse du dernier test : la réponse entière constitue un enregistrement, une liste qu'elle contient constitue une liste d'enregistrements.",
+        "testToChoose": "Testez la requête pour choisir les enregistrements dans sa réponse, ou définissez-les ici sans effectuer de test.",
+        "listNotInResponse": "La liste d'enregistrements ne se trouve plus dans la réponse du dernier test. Choisissez ci-dessous où se trouvent les enregistrements."
+    },
+    "httpResponsePicker": {
+        "response": "Réponse",
+        "oneRecord": "Un enregistrement",
+        "aList": "Une liste",
+        "expand": "Développer",
+        "collapse": "Réduire"
+    },
+    "coreWaitServiceForm": {
+        "secondsLabel": "Secondes",
+        "secondsDescription": "Le scénario est suspendu pendant ce nombre entier de secondes avant l'exécution du nœud suivant. Maximum : {max} secondes.",
+        "secondsPlaceholder": "Nombre de secondes, par exemple 60"
+    },
+    "oauthAccountIntegrationType": {
+        "summary": "{provider} - {email}",
+        "notConnectedSummary": "{provider} - Non connecté",
+        "errorNotConnected": "Le compte {provider} doit être reconnecté."
+    },
+    "oauthAccountForm": {
+        "intro": "Connectez-vous avec le compte {provider} que Baserow doit utiliser. Lors de la première utilisation de chaque action, vous devrez autoriser les accès nécessaires.",
+        "signIn": "Se connecter avec {provider}",
+        "reconnect": "Reconnecter",
+        "disconnect": "Déconnecter",
+        "connected": "Connecté",
+        "disconnected": "Non connecté",
+        "connectedBy": "Connecté par {name} le {date}",
+        "actsAsNote": "Les actions utilisant cette intégration s'exécutent au nom du compte avec lequel vous vous connectez, quelle que soit la personne qui les déclenche.",
+        "reconnectNote": "Se reconnecter avec un autre compte fera désormais exécuter les actions au nom de ce compte.",
+        "reconnectSameAccountNote": "Reconnectez-vous avec le même compte. Pour utiliser un autre compte, créez une autre intégration.",
+        "publishedNote": "Les applications et les scénarios publiés continuent à utiliser ce compte jusqu'à leur prochaine publication, même après sa déconnexion.",
+        "reconnectNeeded": "{provider} n'accepte plus la connexion de ce compte, ou celui-ci a été déconnecté. Reconnectez-le pour l'utiliser à nouveau.",
+        "notConfiguredTitle": "{provider} n'est pas configuré",
+        "notConfigured": "Une personne administratrice de cette installation Baserow doit enregistrer une application auprès de {provider} avant de pouvoir connecter des comptes {provider}.",
+        "redirectUri": "URI de redirection à enregistrer :",
+        "signInFailedTitle": "Le compte n'a pas été connecté",
+        "copyLink": "Copier le lien",
+        "linkCopied": "Lien copié"
+    },
+    "oauthAccountCallback": {
+        "connecting": "Connexion de votre compte {provider}...",
+        "connected": "Votre compte {provider} est connecté. Vous pouvez fermer cette fenêtre.",
+        "adminApproved": "Baserow est approuvé pour votre organisation. Fermez cette fenêtre et reconnectez-vous."
+    },
+    "oauthAccountErrors": {
+        "notConfigured": "Cette installation Baserow n'est pas configurée pour connecter des comptes {provider}.",
+        "stateInvalid": "Cette connexion a expiré ou a été lancée ailleurs. Réessayez.",
+        "cancelled": "La connexion a été annulée.",
+        "adminConsentRequired": "Votre organisation autorise uniquement une personne administratrice à approuver Baserow. Envoyez ce lien à votre administrateur·rice {provider}, puis reconnectez-vous une fois l'approbation accordée.",
+        "tenantNotAllowed": "Cette installation Baserow n'accepte pas les comptes de votre organisation.",
+        "clientRejected": "{provider} a refusé l'application utilisée par cette intégration pour se connecter, peut-être parce que son secret a expiré. Contactez votre administrateur·rice Baserow.",
+        "accountMismatch": "Vous avez utilisé un compte différent du compte associé. Créez une autre intégration pour le connecter.",
+        "serviceTypeNotAllowed": "Le compte ne peut pas être connecté pour cette action.",
+        "failed": "La connexion à {provider} n'a pas abouti. Réessayez.",
+        "popupBlocked": "Votre navigateur a bloqué la fenêtre de connexion à {provider}. Autorisez les fenêtres contextuelles pour Baserow, puis réessayez."
     }
 }

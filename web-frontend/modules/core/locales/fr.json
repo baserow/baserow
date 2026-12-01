@@ -4,7 +4,9 @@
         "of": "sur {pages}"
     },
     "copied": {
-        "label": "Copié !"
+        "label": "Copié !",
+        "linkFailedTitle": "Lien non copié",
+        "linkFailedMessage": "Votre navigateur n'a pas autorisé la copie dans le presse-papiers. Autorisez-la et réessayez."
     },
     "sidebarApplication": {
         "renameApplication": "Renommer {type}",
@@ -39,7 +41,15 @@
         "recentlyViewed": "Consultés récemment",
         "backToHome": "Retour à l'accueil",
         "templates": "Modèles",
-        "replayGuidedTour": "Relancer la visite guidée"
+        "replayGuidedTour": "Relancer la visite guidée",
+        "noWorkspacesFound": "Aucun projet correspondant",
+        "workspaceActions": "Actions de {workspace}",
+        "overview": "Vue d'ensemble",
+        "workspaceSettings": "Paramètres",
+        "help": "Aide",
+        "knowledgeBase": "Base de connaissances",
+        "apiDocumentation": "Documentation de l'API",
+        "adminContentCategory": "Contenu"
     },
     "accountForm": {
         "nameLabel": "Votre nom",
@@ -107,7 +117,9 @@
         "title": "Invitation",
         "message": "{by} vous a invité à rejoindre le projet {workspace}.",
         "reject": "Refuser",
-        "accept": "Accepter"
+        "accept": "Accepter",
+        "emailNotVerified": "Vérifiez votre adresse courriel pour accepter cette invitation ou ouvrez le lien dans le courriel d'invitation.",
+        "sendVerificationEmail": "Envoyer le courriel de vérification"
     },
     "workspaceMemberModal": {
         "membersModalTitle": "Membres de {workspace}",
@@ -150,7 +162,9 @@
     },
     "templateCategories": {
         "search": "Chercher des modèles",
-        "title": "Modèles"
+        "title": "Modèles",
+        "allTemplates": "Tous les modèles",
+        "noResults": "Aucun modèle trouvé"
     },
     "templateHeader": {
         "use": "Utiliser ce modèle",
@@ -360,7 +374,19 @@
         "settingsVerifyImportSignature": "Vérifier la signature de l'importation",
         "settingsVerifyImportSignatureDescription": "Lorsqu'elle est activée, la signature des données importées est vérifiée afin de s'assurer que les données n'ont pas été altérées.",
         "settingAllowReportingAbuseName": "Autoriser le signalement d'abus",
-        "settingAllowReportingAbuseDescription": "Lorsque cette option est activée, les visiteurs des vues et formulaires partagés publiquement peuvent les signaler pour abus, et tous les administrateurs de l'instance sont notifiés du signalement."
+        "settingAllowReportingAbuseDescription": "Lorsque cette option est activée, les visiteurs des vues et formulaires partagés publiquement peuvent les signaler pour abus, et tous les administrateurs de l'instance sont notifiés du signalement.",
+        "settingAllowSignupsViaWorkspaceInvitationOrLinkDescription": "Même si la création de comptes est désactivée, cette option permet aux personnes directement invitées et à toute personne ouvrant un lien d'invitation à un projet de créer un compte.",
+        "userTemplates": "Modèles utilisateur",
+        "settingAllowUserTemplatesName": "Autoriser les modèles utilisateur",
+        "settingAllowUserTemplatesDescription": "Lorsque cette option est activée, les utilisateurs peuvent créer, partager et installer des modèles utilisateur. Lorsqu'elle est désactivée, les modèles utilisateur sont masqués et seules les personnes administratrices de l'instance peuvent les ouvrir. Rien n'est supprimé.",
+        "settingAllowUserTemplatesOffTitle": "Désactiver les modèles utilisateur ?",
+        "settingAllowUserTemplatesOffMessage": "Seules les personnes administratrices de l'instance peuvent ouvrir, installer ou télécharger des modèles utilisateur, et personne ne peut en créer ni en partager. Les auteurs peuvent toujours télécharger et supprimer les leurs. La réactivation rétablit tout.",
+        "settingAllowUserTemplatesOff": "Désactiver",
+        "settingUserTemplatesRequireApprovalName": "Les modèles nécessitent une approbation",
+        "settingUserTemplatesRequireApprovalDescription": "Lorsque cette option est activée, un modèle rendu public apparaît dans le catalogue uniquement après l'approbation d'une personne administratrice de l'instance. Il en va de même pour chaque modification d'un modèle répertorié.",
+        "settingUserTemplatesRequireApprovalOffTitle": "Désactiver l'approbation des modèles ?",
+        "settingUserTemplatesRequireApprovalOffMessage": "Les modèles en attente de validation sont immédiatement répertoriés, sauf ceux rejetés depuis leur dernière approbation. Dès lors, les modèles rendus publics et les modifications des modèles répertoriés sont affichés sans l'approbation d'une personne administratrice.",
+        "settingUserTemplatesRequireApprovalOff": "Désactiver"
     },
     "copyingNotification": {
         "title": "Copie en cours...",
@@ -499,7 +525,8 @@
         "stateFinished": "Terminé",
         "errorJobCannotBeCancelledTitle": "Impossible d'annuler",
         "errorJobCannotBeCancelledDescription": "Il n'est pas possible d'annuler le travail car il a déjà été effectué.\nVeuillez supprimer la première sauvegarde ci-dessous pour le supprimer.",
-        "stateCanceled": "Annulé"
+        "stateCanceled": "Annulé",
+        "errorJobCannotBeCancelledGenericDescription": "Il est impossible d'annuler la tâche, car elle est déjà terminée."
     },
     "clearingNotification": {
         "content": "Préparation des données",
@@ -521,7 +548,11 @@
     },
     "InstallTemplateJobType": {
         "installing": "Installation",
-        "installedTitle": "Modèle installé"
+        "installedTitle": "Modèle installé",
+        "installingTitle": "Installation de « {name} »",
+        "installedMessage": "« {name} » a été installé",
+        "failedTitle": "Impossible d'installer « {name} »",
+        "dismiss": "Fermer"
     },
     "membersSettings": {
         "invitesTable": {
@@ -567,7 +598,11 @@
                 "2fa": "2FA"
             },
             "title": "{userAmount} Membres dans {workspaceName}",
-            "inviteMember": "Inviter un membre"
+            "inviteMember": "Inviter un membre",
+            "pendingInvitations": "Invitations en attente ({count})",
+            "emptyTitle": "Aucun membre pour le moment",
+            "emptyDescription": "Invitez des personnes à collaborer dans ce projet. Choisissez un rôle pour chacune afin de contrôler ce qu'elle peut consulter et modifier.",
+            "search": "Rechercher des membres"
         },
         "membersTabTitle": "Membres",
         "invitesTabTitle": "Invite"
@@ -770,7 +805,10 @@
         "invalidFormulaTitle": "Formule invalide",
         "invalidSyntax": "Formule experte invalide, veuillez vérifier la syntaxe.",
         "useFormulaMode": "Utiliser le mode formule",
-        "useRawMode": "Utiliser le mode valeur brute"
+        "useRawMode": "Utiliser le mode valeur brute",
+        "formatPlain": "Texte brut",
+        "formatMarkdown": "Markdown",
+        "formatBadgeTitle": "Format : {format}. Cliquez pour le modifier."
     },
     "userPasswordChangedToast": {
         "title": "Mot de passe modifié",
@@ -781,7 +819,9 @@
         "addIntegration": "Ajouter une nouvelle intégration",
         "integrationPlaceholder": "Sélectionnez une intégration",
         "selectTypeFirst": "Choisir d'abord le type",
-        "editIntegration": "Modifier l'intégration"
+        "editIntegration": "Modifier l'intégration",
+        "applicationIntegrations": "Cette application",
+        "workspaceIntegrations": "Projet"
     },
     "richTextEditorBubbleMenu": {
         "bold": "Gras",
@@ -809,7 +849,8 @@
     },
     "workspaceSettingType": {
         "generativeAI": "IA générative",
-        "aiProviders": "Fournisseurs d'IA"
+        "aiProviders": "Fournisseurs d'IA",
+        "snapshots": "Sauvegardes"
     },
     "generativeAIModelType": {
         "openaiOrganization": "Organisation (facultatif)",
@@ -857,7 +898,31 @@
         "groqApiKeyDescription": "Saisissez une clé API Groq. [Créer ou afficher une clé API](https://console.groq.com/keys).",
         "groqModelsLabel": "Modèles activés",
         "groqModelsDescription": "Fournissez une liste d'[identifiants de modèles Groq](https://console.groq.com/docs/models) séparés par des virgules et utilisables dans Baserow. Par exemple : `openai/gpt-oss-120b,openai/gpt-oss-20b`.",
-        "groqModelIdentifierDescription": "Saisissez un [identifiant de modèle Groq](https://console.groq.com/docs/models). Par exemple : `openai/gpt-oss-120b` ou `openai/gpt-oss-20b`."
+        "groqModelIdentifierDescription": "Saisissez un [identifiant de modèle Groq](https://console.groq.com/docs/models). Par exemple : `openai/gpt-oss-120b` ou `openai/gpt-oss-20b`.",
+        "bedrock": "Amazon Bedrock",
+        "bedrockSecretLabel": "Clé d'API ou clé d'accès secrète",
+        "bedrockSecretDescription": "Saisissez une [clé d'API Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) ou la clé d'accès secrète correspondant à l'identifiant de clé d'accès.",
+        "bedrockChangeSecret": "Modifier la clé d'API ou la clé d'accès secrète",
+        "bedrockSecretUpdateHint": "Saisissez une nouvelle clé d'API ou clé d'accès secrète. Saisissez-la à nouveau chaque fois que vous ajoutez ou retirez l'identifiant de clé d'accès.",
+        "bedrockAccessKeyIdLabel": "Identifiant de clé d'accès",
+        "bedrockAccessKeyIdDescription": "L'[identifiant de clé d'accès IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html) correspondant à la clé d'accès secrète. Laissez vide pour utiliser une clé d'API Bedrock.",
+        "bedrockRegionLabel": "Région",
+        "bedrockRegionDescription": "La région AWS dans laquelle appeler Bedrock, par exemple `eu-central-1`.",
+        "bedrockModelsLabel": "Modèles activés",
+        "bedrockModelsDescription": "Indiquez une liste d'[identifiants de modèles ou de profils d'inférence Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html) utilisables dans Baserow, séparés par des virgules. Par exemple : `eu.anthropic.claude-sonnet-4-5-20250929-v1:0,eu.amazon.nova-pro-v1:0`.",
+        "bedrockModelIdentifierDescription": "Saisissez un [identifiant de profil d'inférence Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html), tel que `eu.anthropic.claude-sonnet-4-5-20250929-v1:0`. Les modèles récents refusent leur identifiant de modèle de base.",
+        "xai": "xAI",
+        "xaiApiKeyLabel": "Clé d'API",
+        "xaiApiKeyDescription": "Saisissez une clé d'API xAI. [Créer ou consulter une clé d'API](https://console.x.ai).",
+        "xaiModelsLabel": "Modèles activés",
+        "xaiModelsDescription": "Indiquez une liste d'[identifiants de modèles xAI](https://docs.x.ai/developers/models) utilisables dans Baserow, séparés par des virgules. Par exemple : `grok-4.3,grok-4.20-non-reasoning`.",
+        "xaiModelIdentifierDescription": "Saisissez un [identifiant de modèle xAI](https://docs.x.ai/developers/models). Par exemple : `grok-4.3` ou `grok-4.20-non-reasoning`.",
+        "zai": "Z.ai",
+        "zaiApiKeyLabel": "Clé d'API",
+        "zaiApiKeyDescription": "Saisissez une clé d'API Z.ai. [Créer ou consulter une clé d'API](https://z.ai/manage-apikey/apikey-list).",
+        "zaiModelsLabel": "Modèles activés",
+        "zaiModelsDescription": "Indiquez une liste d'[identifiants de modèles Z.ai](https://docs.z.ai/guides/overview/pricing) utilisables dans Baserow, séparés par des virgules. Par exemple : `glm-5.2,glm-4.6v`.",
+        "zaiModelIdentifierDescription": "Saisissez un [identifiant de modèle Z.ai](https://docs.z.ai/guides/overview/pricing). Par exemple : `glm-5.2` ou `glm-4.6v`."
     },
     "generativeAIWorkspaceSettings": {
         "title": "Paramètres de l'IA générative",
@@ -969,7 +1034,10 @@
     },
     "dataExplorerNode": {
         "showMore": "Afficher plus de répétitions",
-        "selectNode": "Sélectionner"
+        "selectNode": "Sélectionner",
+        "emptyValue": "vide",
+        "itemCount": "{count} élément | {count} éléments",
+        "fieldCount": "{count} champ | {count} champs"
     },
     "dashboardApplication": {
         "createdAt": "créé(e)"
@@ -1026,7 +1094,8 @@
         "importingState": "Import en cours...",
         "importingTableStructure": "Création en cours : {table}",
         "importingTableData": "Import en cours : {table}",
-        "uploadAndImport": "Télécharger et importer"
+        "uploadAndImport": "Télécharger et importer",
+        "createsIdentities": "Crée également les identités fournies avec les applications sélectionnées, avec un accès limité à ces applications."
     },
     "user": {
         "isStaff": "Est collaborateur",
@@ -1038,7 +1107,8 @@
         "dashboard": "Statistiques",
         "users": "Utilisateurs",
         "workspaces": "Projets",
-        "aiProviders": "Fournisseurs d'IA"
+        "aiProviders": "Fournisseurs d'IA",
+        "templates": "Modèles"
     },
     "aiProviderAdmin": {
         "title": "Fournisseurs d'IA",
@@ -1123,7 +1193,15 @@
         "modelUsageUnknown": "Baserow n'a pas pu vérifier ce qui utilise encore ce modèle.",
         "modelUsageFeature": "{feature} ({count})",
         "modelIdentifierRenamedTitle": "Renommer {name} ?",
-        "modelIdentifierRenamedDescription": "Les références existantes continuent de pointer vers l'ancien identifiant et cessent de fonctionner jusqu'à leur mise à jour."
+        "modelIdentifierRenamedDescription": "Les références existantes continuent de pointer vers l'ancien identifiant et cessent de fonctionner jusqu'à leur mise à jour.",
+        "excludedWorkspaces": "Projets exclus",
+        "excludedWorkspacesHelp": "Ces projets ne peuvent pas utiliser ce fournisseur d'instance. Les fournisseurs de projet ne sont pas affectés.",
+        "addExcludedWorkspace": "Exclure un projet",
+        "removeExcludedWorkspace": "Retirer {name} des projets exclus",
+        "extraField_region": "Région",
+        "extraField_access_key_id": "Identifiant de clé d'accès",
+        "modelUnavailableInWorkspace": "Modèle sélectionné indisponible dans ce projet",
+        "noFeatureModelsWithoutProviders": "Ajoutez un fournisseur pour choisir un modèle pour ces fonctionnalités."
     },
     "workspacesAdminTable": {
         "allWorkspaces": "Liste des projets",
@@ -1265,7 +1343,11 @@
         "createNewTitle": "Créer un endpoint pour serveur MCP",
         "backToOverview": "Retour",
         "createEndpoint": "Créer un endpoint",
-        "noEndpointsMessage": "Aucun endpoint pour serveur MCP (Model Context Protocol) n'a été ajouté. Ceux-ci peuvent être utilisés pour intégrer directement un LLM comme Claude, et permettre au LLM d'effectuer des actions directement dans Baserow. Créez un endpoint de serveur pour commencer."
+        "noEndpointsMessage": "Aucun endpoint pour serveur MCP (Model Context Protocol) n'a été ajouté. Ceux-ci peuvent être utilisés pour intégrer directement un LLM comme Claude, et permettre au LLM d'effectuer des actions directement dans Baserow. Créez un endpoint de serveur pour commencer.",
+        "oauthTab": "OAuth",
+        "endpointTab": "Endpoint",
+        "configOnlyTitle": "Uniquement pour les fichiers de configuration",
+        "configOnlyMessage": "Ces URL d'endpoints fonctionnent uniquement dans les fichiers de configuration, par exemple dans Claude Desktop, Cursor ou Windsurf. Les applications demandant une connexion, comme ChatGPT et claude.ai, n'accèdent à tous les outils qu'avec l'URL de l'onglet OAuth."
     },
     "mcpEndpointForm": {
         "nameLabel": "Nom",
@@ -1464,7 +1546,8 @@
         "useSimpleInputModalTitle": "Passer en mode simple ?",
         "useAdvancedInput": "Passer en mode expert",
         "useAdvancedInputModalTitle": "Passer en mode expert ?",
-        "modalMessage": "Si vous passez à un autre mode, la formule actuelle sera effacée. Voulez-vous vraiment continuer ?"
+        "modalMessage": "Si vous passez à un autre mode, la formule actuelle sera effacée. Voulez-vous vraiment continuer ?",
+        "formatLabel": "Format"
     },
     "formulaParserErrors": {
         "invalidArgCountMin": "La fonction « {funcType} » nécessite au moins {minArgs} arguments.",
@@ -1550,7 +1633,11 @@
         "user": "Utilisateur",
         "users": "Utilisateurs",
         "agent": "Agent",
-        "agents": "Agents"
+        "agents": "Agents",
+        "anonymousUser": "Personne anonyme",
+        "identity": "Identité",
+        "identities": "Identités",
+        "members": "Membres"
     },
     "coreManualTriggerServiceForm": {
         "responseOptionsLabel": "Réponse",
@@ -1598,7 +1685,8 @@
         "autoForwardTip": "Astuce : vous pouvez également ajouter cette adresse comme règle de transfert automatique dans votre boîte de réception afin que le scénario s'exécute à chaque e-mail reçu.",
         "secretWarning": "Traitez cette adresse comme un secret : toute personne qui la connaît peut lancer ce scénario.",
         "regenerate": "Régénérer l'adresse",
-        "notConfigured": "Cette instance Baserow n'est pas configurée pour recevoir des e-mails entrants. Définissez la variable d'environnement BASEROW_INBOUND_EMAIL_DOMAIN pour activer ce déclencheur."
+        "notConfigured": "Cette instance Baserow n'est pas configurée pour recevoir des e-mails entrants. Définissez la variable d'environnement BASEROW_INBOUND_EMAIL_DOMAIN pour activer ce déclencheur.",
+        "infoDescription": "Après l'envoi d'un courriel, sa réception peut prendre plusieurs minutes selon le fournisseur."
     },
     "agents": {
         "saved": "Modifications enregistrées",
@@ -1620,5 +1708,721 @@
     "richTextEditor": {
         "errorUnsupportedImageTitle": "L'image ne peut pas être intégrée",
         "errorUnsupportedImageMessage": "{name} n'est pas un type d'image pris en charge et n'a pas été ajouté."
+    },
+    "applicationSnapshotPermissions": {
+        "description": "Inclut les permissions définies sur {applicationTypeName}."
+    },
+    "untrustedContentReviewModal": {
+        "title": "Examiner le contenu importé",
+        "publishBlocked": "Examinez et approuvez le contenu importé avant de publier.",
+        "description": "Le contenu importé est bloqué pour protéger vos données et vos visiteurs. Activez-le uniquement si vous faites confiance à sa source et avez vérifié son fonctionnement.",
+        "contents": "Contenu trouvé lors de l'importation",
+        "typeHtml": "Élément HTML",
+        "riskHtml": "Insère du balisage directement dans la page. Il peut charger des ressources externes ou collecter des informations sur les visiteurs.",
+        "riskHeadHtml": "Ajoute du HTML dans l'en-tête de chaque page. Il peut exécuter des scripts ou charger des ressources externes dans les navigateurs des visiteurs.",
+        "riskIframe": "Intègre une autre page ou du HTML pouvant afficher du contenu trompeur ou collecter les informations saisies par les visiteurs.",
+        "riskCode": "Exécute du code pouvant lire, modifier ou envoyer des données à des services externes avec les accès configurés pour le scénario.",
+        "riskScript": "Exécute du JavaScript dans les navigateurs des visiteurs, pouvant accéder aux données de la page ou envoyer des informations à des services externes.",
+        "riskStyles": "Modifie l'apparence de la page et peut masquer ou déguiser du contenu. Les feuilles de style externes contactent également un serveur tiers.",
+        "riskUnknown": "Peut exécuter du code ou charger des ressources externes. Vérifiez sa configuration avant de l'activer.",
+        "confirmation": "Cette liste reflète l'état lors de l'importation et peut avoir changé. L'approbation active tout le contenu personnalisé actuel. Publiez à nouveau pour l'activer dans la version publiée.",
+        "trust": "Approuver le contenu",
+        "empty": "Aucun contenu actif n'a été enregistré lors de l'importation. Examinez le contenu actuel dans l'éditeur avant de l'approuver.",
+        "page": "Page : {name}",
+        "typeIframe": "Iframe",
+        "typeCodeAction": "Action de code",
+        "typeCodeNode": "Nœud de code",
+        "typeCss": "CSS personnalisé",
+        "typeJs": "JavaScript personnalisé",
+        "typeHeadHtml": "HTML personnalisé dans l'en-tête",
+        "typeScript": "Script externe",
+        "typeStylesheet": "Feuille de style externe",
+        "typeUnknown": "Contenu actif",
+        "errorTitle": "Impossible d'approuver le contenu",
+        "errorMessage": "Le contenu est toujours bloqué. Vérifiez vos permissions et réessayez."
+    },
+    "applicationUntrustedContentAlert": {
+        "title": "Contenu non approuvé bloqué",
+        "review": "Examiner et approuver"
+    },
+    "mcpAuthorize": {
+        "title": "Connecter {client}",
+        "titleFrom": "Connecter {client} depuis {host}",
+        "subtitle": "L'application agira en votre nom dans le projet choisi.",
+        "unverified": "Non vérifié · vous redirige vers {host}",
+        "returns": "Retourne vers {host}",
+        "workspace": "Projet",
+        "databases": "{count} base de données | {count} bases de données",
+        "noWorkspaces": "Vous ne pouvez connecter d'applications dans aucun de vos projets. Demandez l'accès à une personne administratrice du projet.",
+        "loopbackWarning": "Cette application se connecte par votre propre ordinateur. N'importe quel programme sur celui-ci pourrait utiliser ce nom. Continuez uniquement si vous venez de lancer vous-même la connexion.",
+        "signedIn": "Connecté en tant que {email}",
+        "allow": "Autoriser",
+        "deny": "Refuser",
+        "invalid": "Cette demande d'autorisation n'est pas valide.",
+        "invalidMessage": "Réessayez de vous connecter depuis l'application. Si le problème persiste, supprimez le serveur Baserow de l'application et ajoutez-le à nouveau.",
+        "unknownClient": "L'enregistrement de connexion de cette application est inconnu ou a expiré. Supprimez le serveur Baserow de l'application et ajoutez-le à nouveau.",
+        "clientRejected": "Cette application ne peut pas se connecter à ce serveur Baserow. Une personne administratrice Baserow peut en trouver la raison dans les journaux du serveur.",
+        "invalidTarget": "Cette URL de serveur ne peut pas être utilisée pour se connecter. Copiez l'URL depuis l'onglet OAuth des paramètres MCP de Baserow et ajoutez à nouveau le serveur à l'application.",
+        "legacyWarning": "Vous vous êtes connecté par l'ancien endpoint MCP ; seuls ces outils sont donc disponibles. Utilisez l'URL de l'onglet OAuth des paramètres MCP de Baserow pour accéder à tous les outils.",
+        "legacyTools": "Outils",
+        "legacySubtitle": "L'application agira en votre nom dans le projet de l'ancien endpoint MCP.",
+        "legacyNoTools": "L'ancien endpoint MCP ne propose aucun outil. Utilisez plutôt l'URL de l'onglet OAuth des paramètres MCP de Baserow.",
+        "legacyEndpointNotFound": "Cette ancienne URL d'endpoint MCP n'existe pas ou ne vous appartient pas. Utilisez plutôt l'URL de l'onglet OAuth des paramètres MCP de Baserow.",
+        "loadFailed": "Impossible de charger cette demande de connexion.",
+        "loadFailedMessage": "Vérifiez votre connexion et rechargez la page pour réessayer.",
+        "failed": "Impossible de terminer la connexion.",
+        "framed": "Pour votre sécurité, cette page ne peut pas être affichée à l'intérieur d'un autre site. Ouvrez-la dans sa propre fenêtre de navigateur pour continuer."
+    },
+    "mcpToolPicker": {
+        "tools": "Ce que l'application peut faire",
+        "readOnly": "Lecture seule",
+        "fullAccess": "Accès complet",
+        "none": "Aucun",
+        "noTools": "Aucun outil disponible.",
+        "deletes": "Suppressions",
+        "overwrites": "Écrasements",
+        "areaWorkspace": "Projet",
+        "workspaceRead": "Rechercher dans le projet",
+        "workspaceUndo": "Annuler et rétablir les modifications",
+        "areaDatabase": "Bases de données",
+        "databaseRead": "Lire les tables et les lignes",
+        "databaseEdit": "Créer et modifier",
+        "databaseDelete": "Supprimer",
+        "areaAutomation": "Automatisations",
+        "automationRead": "Lire les scénarios et les nœuds",
+        "automationEdit": "Créer et modifier",
+        "automationDelete": "Supprimer",
+        "areaDashboard": "Tableaux de bord",
+        "dashboardRead": "Lire les tableaux de bord et les widgets",
+        "dashboardEdit": "Créer et modifier",
+        "dashboardDelete": "Supprimer",
+        "areaDataSources": "Sources de données",
+        "dataSourcesRead": "Lire les filtres",
+        "dataSourcesEdit": "Modifier les filtres",
+        "areaAuditLog": "Journal d'audit",
+        "auditLogRead": "Lire le journal d'audit",
+        "areaBuilder": "Constructeur d'applications",
+        "builderRead": "Lire les constructeurs d'applications",
+        "builderEdit": "Créer et modifier",
+        "builderDelete": "Supprimer"
+    },
+    "noteField": {
+        "label": "Note",
+        "help": "Visible par toute personne pouvant ouvrir cet élément et incluse dans les exportations. Markdown est pris en charge."
+    },
+    "noteIndicator": {
+        "title": "Note",
+        "show": "Afficher la note"
+    },
+    "createUserTemplateJobType": {
+        "name": "Créer un modèle"
+    },
+    "downloadTemplateToast": {
+        "preparingTitle": "Préparation du téléchargement…",
+        "preparingMessage": "Exportation de « {name} » sous forme de fichier de projet",
+        "readyTitle": "Téléchargement prêt",
+        "readyMessage": "« {name} » est prêt à être téléchargé. Pour l'importer, ouvrez « Ajouter… » → « Importer des données » dans la barre latérale d'un projet.",
+        "failedTitle": "Échec du téléchargement",
+        "download": "Télécharger",
+        "dismiss": "Fermer"
+    },
+    "invitationLinkMessage": "Vous avez reçu une invitation à rejoindre {workspace}.",
+    "invitationLinkJoin": {
+        "title": "Rejoindre {workspace}",
+        "joinAs": "Vous rejoindrez ce projet en tant que {email}. Les membres du projet pourront voir votre nom et votre adresse courriel.",
+        "join": "Rejoindre le projet",
+        "upgradeTitle": "Modifier votre rôle dans {workspace}",
+        "upgradeRole": "Vous êtes déjà membre de ce projet. Votre rôle passera de {from} à {to}.",
+        "upgrade": "Modifier mon rôle",
+        "scopeIn": "{name} dans {workspace}",
+        "upgradeScopeTitle": "Modifier votre rôle sur {name}",
+        "upgradeScopeRole": "Vous êtes déjà membre de {workspace}. Votre rôle sur {name} passera de {from} à {to}.",
+        "failed": "Impossible de rejoindre le projet",
+        "failedMessage": "Une erreur est survenue en rejoignant le projet. Veuillez réessayer.",
+        "invalidLinkMessage": "Ce lien d'invitation n'est plus valide. Demandez-en un nouveau à la personne qui l'a partagé.",
+        "addMemberTitle": "Rejoindre {name}",
+        "addMember": "Vous êtes déjà membre de {workspace}. Vous serez ajouté à {name}.",
+        "addMemberButton": "Rejoindre"
+    },
+    "inviteModal": {
+        "backTo": "Retour à {level} : {title}",
+        "emailRoute": "Invitation par courriel",
+        "linkRoute": "Liens d'invitation",
+        "emailTitle": "Inviter des membres par courriel",
+        "linkTitle": "Inviter des membres avec un lien",
+        "linkEmptyTitle": "Vous n'avez pas encore créé de lien d'invitation",
+        "linkEmptyDescription": "Vous pouvez créer plusieurs liens avec des rôles différents.",
+        "linkEmptyDescriptionNoRole": "Toute personne avec qui vous partagez un lien peut rejoindre le projet. Vous pouvez créer autant de liens que nécessaire.",
+        "linkColumn": "Lien",
+        "linkName": "Nom",
+        "linkNamePlaceholder": "Ex. : équipe commerciale",
+        "linkAdd": "Ajouter un lien",
+        "linkInviteAs": "Inviter en tant que",
+        "linkNoRole": "Aucun rôle",
+        "linkCopy": "Copier le lien",
+        "linkDelete": "Supprimer le lien",
+        "linkAddPassword": "Protéger par un mot de passe",
+        "linkPasswordProtected": "Protégé par un mot de passe",
+        "pendingTitle": "Invitations en attente",
+        "pendingEmptyTitle": "Aucune invitation en attente.",
+        "pendingEmptyDescription": "Les invitations s'affichent ici jusqu'à leur acceptation.",
+        "pendingRoleHeading": "Rôle dans le projet",
+        "pendingInvitedTo": "Invitation à : {targets}",
+        "pendingWorkspace": "Projet",
+        "pendingMoreTargets": "+{count} autres"
+    },
+    "invitationLinkPasswordModal": {
+        "newTitle": "Protéger le lien par un mot de passe",
+        "changeTitle": "Modifier le mot de passe du lien",
+        "description": "Les personnes ouvrant le lien doivent saisir ce mot de passe avant de pouvoir le consulter ou rejoindre le projet. Le modifier bloque toute personne qui ne connaît que l'ancien.",
+        "save": "Enregistrer le mot de passe",
+        "remove": "Supprimer le mot de passe"
+    },
+    "invitationLinkPassword": {
+        "title": "Ce lien d'invitation est protégé par un mot de passe",
+        "description": "Saisissez le mot de passe qui vous a été communiqué pour continuer.",
+        "passwordLabel": "Mot de passe",
+        "continue": "Continuer",
+        "incorrectTitle": "Mot de passe incorrect",
+        "incorrectMessage": "Le mot de passe est incorrect. Demandez le bon mot de passe à la personne qui a partagé le lien."
+    },
+    "invitationLinkDeleteModal": {
+        "title": "Supprimer le lien",
+        "deleteWarning": "Voulez-vous vraiment supprimer ce lien d'invitation à {workspaceName} ? Après sa suppression, il ne sera plus possible de rejoindre le projet par ce lien. Toutes les personnes avec qui vous l'avez partagé ne pourront plus l'utiliser. Les personnes l'ayant déjà rejoint conservent leur accès.",
+        "delete": "Supprimer le lien"
+    },
+    "invitationLinkAdminConfirmModal": {
+        "title": "Inviter en tant qu'administrateur par un lien ?",
+        "message": "Toute personne disposant de ce lien peut rejoindre le projet en tant qu'administrateur. Les personnes administratrices peuvent tout gérer, y compris les membres et les liens d'invitation. Partagez-le uniquement avec des personnes de confiance.",
+        "confirm": "Inviter en tant qu'administrateur"
+    },
+    "scopeAccessList": {
+        "remove": "Retirer"
+    },
+    "inviteInput": {
+        "batchLimitExceeded": "Vous pouvez inviter jusqu'à {limit} adresses courriel à la fois. Retirez les adresses en trop pour continuer.",
+        "placeholder": "Saisissez ou collez des adresses courriel",
+        "invite": "Inviter",
+        "inviteAs": "Inviter {count} en tant que {role}",
+        "tabAll": "Tous",
+        "inviteEmail": "Inviter {email}",
+        "inviteEmailDescription": "Rejoint le projet en tant que {role}",
+        "alreadyInvited": "Une invitation est déjà en attente.\nVous pouvez modifier son rôle sur la page des invitations plutôt que d'inviter à nouveau.",
+        "alreadyMember": "Déjà membre de ce projet",
+        "invitedHint": "Invité·e",
+        "memberHint": "Membre",
+        "roleNotForEmails": "Une nouvelle personne ne peut pas être invitée avec le rôle {role}",
+        "noResults": "Saisissez une adresse courriel complète pour inviter quelqu'un."
+    },
+    "snapshotsWorkspaceSettings": {
+        "title": "Sauvegardes",
+        "intro": "Chaque application dispose d'un nombre maximal de sauvegardes, réservé sur le quota de ce projet. Une fois ce maximum atteint, une nouvelle sauvegarde remplace la plus ancienne non protégée.",
+        "adminsOnly": "Seules les personnes administratrices du projet peuvent consulter et modifier les paramètres des sauvegardes.",
+        "loadFailed": "Impossible de charger le quota et le nombre maximal de sauvegardes.",
+        "allowance": "Quota de sauvegardes",
+        "disabled": "Les sauvegardes sont désactivées",
+        "usage": "{used} réservées sur {limit}",
+        "usageWithoutLimit": "{used} réservées, sans limite",
+        "held": "Sauvegardes conservées : {count}",
+        "overAllowance": "Ce projet réserve plus de sauvegardes que son quota ne le permet. Réduisez certains nombres maximaux de sauvegardes ou passez à une offre supérieure pour continuer à créer des sauvegardes.",
+        "defaultMaxSnapshots": "Nombre maximal de sauvegardes par défaut",
+        "defaultMaxSnapshotsDescription": "Le nombre maximal de sauvegardes des applications n'ayant pas leur propre limite. Applications concernées : {count}.",
+        "applications": "Nombre maximal de sauvegardes par application",
+        "columnApplication": "Application",
+        "columnMaxSnapshots": "Maximum de sauvegardes",
+        "columnSnapshots": "Sauvegardes",
+        "maxSnapshotsDefault": "{count} (par défaut)",
+        "snapshotsProtected": "{count} ({protected} protégées)"
+    },
+    "maxSnapshots": {
+        "title": "Maximum de sauvegardes",
+        "sourceWorkspace": "Hérité du projet (par défaut : {count}).",
+        "change": "Modifier",
+        "descriptionNone": "Aucune sauvegarde ne peut être créée lorsque la valeur est 0.",
+        "descriptionDefault": "{count} sauvegardes maximum (valeur par défaut du projet). Une fois cette limite atteinte, une nouvelle sauvegarde remplace la plus ancienne non protégée.",
+        "descriptionOwn": "{count} sauvegardes maximum. Une fois cette limite atteinte, une nouvelle sauvegarde remplace la plus ancienne non protégée.",
+        "upTo": "Jusqu'à {count}",
+        "save": "Enregistrer",
+        "useDefault": "Utiliser la valeur par défaut du projet ({count})",
+        "confirmDelete": "Un maximum de {maxSnapshots} supprime {count} sauvegarde : la plus ancienne non protégée. | Un maximum de {maxSnapshots} supprime {count} sauvegardes : les plus anciennes non protégées.",
+        "deleteAndSave": "Supprimer et enregistrer",
+        "errorInvalid": "Saisissez un nombre entier supérieur ou égal à 0.",
+        "errorAboveMaximum": "Une application peut avoir au maximum {count} sauvegardes.",
+        "errorExceedsAllowance": "Le quota restant du projet est insuffisant. Jusqu'à {count}.",
+        "errorBelowProtected": "L'application conserve {count} sauvegarde protégée, son maximum ne peut donc pas être inférieur. | L'application conserve {count} sauvegardes protégées, son maximum ne peut donc pas être inférieur.",
+        "overAllowance": "Cela fait dépasser le quota de sauvegardes du projet ({used} réservées sur {limit}). Si le dépassement persiste après le délai de grâce, la création de sauvegardes est suspendue jusqu'à la réduction de certains maximums ou au passage à une offre supérieure."
+    },
+    "snapshotAllowanceWarning": {
+        "overAllowance": "Une nouvelle application dispose par défaut d'un maximum de {maxSnapshots} sauvegardes, ce qui fait dépasser le quota de ce projet ({used} réservées sur {limit}). Réduisez certains maximums ou la valeur par défaut pour le respecter."
+    },
+    "templateCategoryNames": {
+        "Application Themes": "Thèmes d'applications",
+        "Baserow": "Baserow",
+        "Business Continuity": "Continuité d'activité",
+        "Business Operations": "Opérations commerciales",
+        "Business Strategy": "Stratégie d'entreprise",
+        "Finance and Accounting": "Finance et comptabilité",
+        "Food and Restaurants": "Alimentation et restauration",
+        "Governance": "Gouvernance",
+        "HR and Recruiting": "RH et recrutement",
+        "Health and Wellness": "Santé et bien-être",
+        "Legal": "Juridique",
+        "Marketing": "Marketing",
+        "Nonprofits": "Organismes à but non lucratif",
+        "Personal and Hobbies": "Vie personnelle et loisirs",
+        "Product Management": "Gestion de produits",
+        "Project Management": "Gestion de projets",
+        "Public Sector": "Secteur public",
+        "Real Estate": "Immobilier",
+        "Sales and CRM": "Ventes et CRM",
+        "Software Development": "Développement logiciel",
+        "Students": "Étudiants",
+        "Teachers": "Enseignants",
+        "Travel and Outdoors": "Voyages et plein air",
+        "🔥 Most Popular": "🔥 Les plus populaires"
+    },
+    "templateEmptyState": {
+        "noResultsTitle": "Aucun modèle trouvé",
+        "noResultsDescription": "Aucun modèle ne correspond à « {query} ». Essayez une autre recherche."
+    },
+    "templateInstall": {
+        "use": "Utiliser ce modèle",
+        "selectWorkspace": "Choisir un projet",
+        "workspaceNoPermission": "Vous n'avez pas la permission d'ajouter des applications à ce projet.",
+        "more": "Plus",
+        "copyLink": "Copier le lien de partage",
+        "copyPrivateLink": "Copier le lien privé",
+        "download": "Télécharger",
+        "noWorkspace": "Un modèle s'installe dans un projet. Créez d'abord un projet, puis installez-y le modèle.",
+        "noWorkspaceAskInvite": "Vous n'êtes membre d'aucun projet. Un modèle s'installant dans un projet, une personne administratrice doit d'abord vous inviter dans un projet.",
+        "createWorkspace": "Créer un projet",
+        "createsIdentities": "Crée également les identités fournies avec ce modèle, avec un accès limité à ses applications."
+    },
+    "templateDetails": {
+        "back": "Retour aux modèles",
+        "contents": "Contenu",
+        "editDetails": "Modifier les détails",
+        "updateContent": "Mettre à jour le contenu du modèle",
+        "delete": "Supprimer",
+        "you": "Vous",
+        "private": "Ce modèle n'est visible que pour vous, les personnes administratrices de l'instance et les personnes disposant du lien privé.",
+        "makePublic": "Rendre public",
+        "submitForReviewAgain": "Soumettre à nouveau à validation",
+        "makePrivate": "Rendre privé",
+        "blockedTitle": "« {name} » est bloqué",
+        "blockedDescription": "Il figure dans l'onglet Bloqués de la page d'administration des modèles.",
+        "blockReasonChangedTitle": "Motif de blocage de « {name} » modifié",
+        "blockReasonChangedDescription": "Le modèle reste bloqué et son auteur·rice voit le nouveau motif.",
+        "changeBlockReason": "Modifier le motif de blocage"
+    },
+    "templateModal": {
+        "officialTemplates": "Modèles officiels",
+        "publicTemplates": "Modèles partagés",
+        "yourTemplates": "Vos modèles",
+        "unavailableTitle": "Modèle indisponible",
+        "unavailableDescription": "Ce modèle n'est plus partagé. La liste affiche les modèles actuellement partagés.",
+        "linkUnavailableDescription": "Le lien mène à un modèle qui n'existe pas ou qui n'est plus partagé."
+    },
+    "createUserTemplateModal": {
+        "detailsTitle": "Nouveau modèle",
+        "detailsDescription": "Publiez une copie réutilisable de votre travail pour les autres personnes utilisant cette instance.",
+        "continue": "Continuer",
+        "contentTitle": "Choisir le contenu du modèle",
+        "contentDescription": "Choisissez le projet source, puis les éléments à inclure dans le modèle.",
+        "create": "Créer un modèle",
+        "cannotBeCancelled": "L'annulation est impossible, car le modèle a déjà été créé.",
+        "failedAfterCreatedTitle": "Modèle créé avec une erreur",
+        "failedAfterCreatedMessage": "Une erreur est survenue après sa création.",
+        "failedPublicAfterCreatedTitle": "Modèle créé mais toujours privé",
+        "failedPublicAfterCreatedMessage": "Il n'a pas pu être rendu public. Vous pouvez le rendre public depuis « Vos modèles »."
+    },
+    "userTemplateVisibilityForm": {
+        "visibility": "Visibilité",
+        "private": "Privé",
+        "privateDescription": "Masqué dans le catalogue de modèles. Seules les personnes administratrices de l'instance, les personnes disposant du lien privé et vous-même pouvez le voir et l'installer.",
+        "public": "Public",
+        "publicDescription": "Cette instance ne valide pas les modèles : il apparaît donc immédiatement dans le catalogue.",
+        "publicReviewDescription": "Un modèle public est examiné par une personne administratrice avant d'apparaître dans le catalogue.",
+        "listedDescription": "Affiché dans le catalogue de modèles. Vous pourrez le rendre privé à nouveau plus tard.",
+        "consent": "Affiché dans le catalogue de modèles pour toutes les personnes utilisant cette instance. Vous reconnaissez également que votre nom de compte {author} est partagé en tant qu'auteur·rice."
+    },
+    "updateUserTemplateModal": {
+        "detailsTitle": "Modifier le modèle",
+        "detailsDescription": "Modifiez la présentation de votre modèle. Son contenu reste inchangé.",
+        "contentTitle": "Mettre à jour le contenu",
+        "save": "Enregistrer les modifications",
+        "update": "Mettre à jour le modèle",
+        "updated": "Modèle mis à jour",
+        "updatedMessage": "Vos modifications de « {name} » sont enregistrées.",
+        "failedAfterUpdatedTitle": "Modèle mis à jour avec une erreur",
+        "failedAfterUpdatedMessage": "Une erreur est survenue après sa mise à jour.",
+        "failedPublicAfterUpdatedTitle": "Modèle mis à jour mais toujours privé",
+        "failedPublicAfterUpdatedMessage": "Il n'a pas pu être rendu public. Vous pouvez le rendre public depuis « Vos modèles ».",
+        "blockedAfterUpdatedTitle": "Modèle mis à jour mais bloqué",
+        "blockedAfterUpdatedMessage": "Une personne administratrice l'a bloqué. Il ne pourra être rendu public qu'après son déblocage.",
+        "cannotBeCancelled": "L'annulation est impossible, car le modèle a déjà été mis à jour.",
+        "invalidKeptDetails": "L'icône ou une catégorie du modèle ne peut plus être utilisée. Modifiez-les d'abord avec « Modifier les détails », puis mettez à jour le contenu.",
+        "reviewTitle": "L'enregistrement renvoie ce modèle en validation",
+        "reviewText": "La version approuvée reste affichée dans le catalogue de modèles jusqu'à l'approbation des modifications par une personne administratrice.",
+        "inReviewTitle": "Ce modèle est en cours de validation",
+        "inReviewText": "L'enregistrement remplace la version en cours de validation : une personne administratrice examinera donc vos modifications.",
+        "rejectedTitle": "L'enregistrement ne renvoie pas ce modèle en validation",
+        "rejectedText": "Il reste rejeté. Rendez-le public lorsque vos modifications seront prêtes.",
+        "blockedTitle": "Une personne administratrice sera informée de vos modifications",
+        "blockedText": "Ce modèle est bloqué. Seule une personne administratrice peut le rétablir.",
+        "privateTitle": "L'enregistrement retire ce modèle du catalogue",
+        "publicAgainNeedsApproval": "Le rendre public à nouveau nécessite l'approbation d'une personne administratrice.",
+        "publicAgainAnyTime": "Vous pouvez le rendre public à nouveau à tout moment."
+    },
+    "deleteUserTemplateModal": {
+        "title": "Voulez-vous vraiment supprimer « {name} » ?",
+        "description": "Le modèle est supprimé pour toutes les personnes utilisant cette instance. Les copies déjà installées dans leurs projets ne sont pas affectées.",
+        "delete": "Supprimer le modèle"
+    },
+    "makeTemplatePrivateModal": {
+        "title": "Rendre « {name} » privé ?",
+        "description": "« {name} » quitte les modèles partagés. Les copies déjà installées restent dans les projets de leurs utilisateurs et utilisatrices.",
+        "reviewDescription": "« {name} » ne figurera pas dans les modèles partagés et sa validation est annulée. Les copies déjà installées restent dans les projets de leurs utilisateurs et utilisatrices.",
+        "makePrivate": "Rendre privé"
+    },
+    "makeTemplatePublicModal": {
+        "title": "Rendre « {name} » public ?",
+        "description": "« {name} » sera affiché dans le catalogue de modèles pour toutes les personnes utilisant cette instance et votre nom de compte, {author}, sera partagé en tant qu'auteur·rice. Vous pourrez le rendre privé à nouveau plus tard.",
+        "makePublic": "Rendre public",
+        "reviewDescription": "« {name} » sera affiché dans le catalogue de modèles pour toutes les personnes utilisant cette instance après l'approbation d'une personne administratrice de l'instance et votre nom de compte, {author}, sera partagé en tant qu'auteur·rice. Vous pourrez le rendre privé à nouveau plus tard.",
+        "resubmitListedDescription": "La version approuvée de « {name} » reste affichée dans le catalogue de modèles jusqu'à l'approbation de cette version par une personne administratrice de l'instance ; elle la remplacera alors.",
+        "resubmitTitle": "Soumettre « {name} » à nouveau à validation ?",
+        "submitForReviewAgain": "Soumettre à nouveau à validation"
+    },
+    "userTemplatePrivateLink": {
+        "emptyTitle": "Ce modèle n'a pas de lien privé",
+        "emptyDescription": "Toute personne disposant du lien peut prévisualiser ce modèle. Pour l'installer ou le télécharger, elle doit se connecter.",
+        "create": "Créer un lien privé",
+        "sharedTitle": "Ce modèle est partagé par un lien privé",
+        "sharedDescription": "Toute personne disposant du lien peut prévisualiser ce modèle. Pour l'installer ou le télécharger, elle doit se connecter.",
+        "copy": "Copier le lien",
+        "regenerate": "Générer un nouveau lien",
+        "regenerateHint": "La génération crée un nouveau lien et invalide l'ancien.",
+        "remove": "Désactiver le lien privé",
+        "createdTitle": "Lien privé créé",
+        "createdDescription": "Toute personne disposant du lien peut prévisualiser ce modèle. Pour l'installer ou le télécharger, elle doit se connecter.",
+        "regeneratedTitle": "Nouveau lien privé généré",
+        "regeneratedDescription": "L'ancien lien ne fonctionne plus.",
+        "removedTitle": "Lien privé désactivé",
+        "removedDescription": "Le lien ne fonctionne plus. Si le modèle est public, il le reste.",
+        "blocked": "Ce modèle est bloqué ; son lien privé ne peut donc pas être modifié.",
+        "confirmTitle": "Générer un nouveau lien privé ?",
+        "confirmText": "L'ancien lien cessera de fonctionner pour toutes les personnes qui le possèdent.",
+        "confirmButton": "Générer un nouveau lien"
+    },
+    "userTemplateDetailsForm": {
+        "name": "Nom",
+        "namePlaceholder": "Nom du modèle",
+        "nameRequired": "Un nom est requis.",
+        "chooseIcon": "Choisir une icône",
+        "description": "Description",
+        "descriptionPlaceholder": "À quoi sert ce modèle ?",
+        "categories": "Catégories",
+        "categoriesRequired": "Choisissez au moins une catégorie."
+    },
+    "userTemplateContentForm": {
+        "workspace": "Projet",
+        "workspaceEmpty": "Ce projet ne contient rien à copier.",
+        "workspaceNoPermission": "Vous n'avez pas la permission de copier ce projet.",
+        "applications": "Contenu",
+        "noticeTitle": "Ce qui n'est pas copié",
+        "noticeSecrets": "La plupart des mots de passe, jetons et clés d'API des intégrations et des synchronisations de données.",
+        "noticePasswords": "Les valeurs des champs de mot de passe de vos tables, y compris les mots de passe des personnes utilisant vos applications.",
+        "noticePeople": "Les personnes : les valeurs des champs de collaborateurs, l'utilisateur au nom duquel s'exécutent les mises à jour automatiques des champs d'IA et les attributions de rôles, sauf celles dont disposent les identités fournies avec les applications copiées sur ces applications.",
+        "noticePersonalViews": "Les vues privées.",
+        "noticeReferences": "Les connexions aux bases de données non incluses. Les sources de données, filtres et déclencheurs qui les utilisent doivent être reconfigurés.",
+        "noticeRest": "Tout le reste est partagé tel quel.",
+        "selectedApplications": "Aucune sélection pour le moment | 1 application sélectionnée | {count} applications sélectionnées"
+    },
+    "templateIconSelectContext": {
+        "search": "Rechercher des icônes",
+        "noResults": "Aucune icône trouvée"
+    },
+    "userTemplateList": {
+        "title": "Vos modèles",
+        "count": "0 modèle | 1 modèle | {count} modèles",
+        "search": "Rechercher des modèles",
+        "newTemplate": "Nouveau modèle",
+        "name": "Nom",
+        "visibility": "Visibilité",
+        "lastUpdated": "Dernière mise à jour",
+        "used": "Utilisation",
+        "usedTimes": "{count} fois | {count} fois",
+        "emptyTitle": "Vous n'avez pas encore partagé de modèle",
+        "emptyDescription": "Transformez votre travail en modèle que toute personne sur cette instance peut installer en un clic.",
+        "noWorkspace": "Un modèle est créé à partir d'un projet. Créez ou rejoignez d'abord un projet.",
+        "noContent": "Un modèle est créé à partir du contenu d'un projet. Ajoutez d'abord une base de données, une application ou une automatisation.",
+        "statePrivate": "Privé",
+        "stateInReview": "En cours de validation",
+        "stateRejected": "Rejeté",
+        "stateBlocked": "Bloqué",
+        "statePublic": "Public",
+        "stateListed": "Répertorié",
+        "errorTitle": "Impossible de charger vos modèles",
+        "errorDescription": "Une erreur est survenue lors du chargement de vos modèles.",
+        "retry": "Réessayer",
+        "actions": "Actions",
+        "editDetails": "Modifier les détails",
+        "updateContent": "Mettre à jour le contenu du modèle",
+        "download": "Télécharger",
+        "makePublic": "Rendre public",
+        "submitForReviewAgain": "Soumettre à nouveau à validation",
+        "makePrivate": "Rendre privé",
+        "privateLink": "Lien privé",
+        "delete": "Supprimer",
+        "turnedOff": "Les modèles utilisateur sont désactivés sur cette instance. Vous pouvez toujours télécharger et supprimer les modèles que vous avez créés."
+    },
+    "publicTemplateList": {
+        "title": "Modèles partagés",
+        "you": "Vous",
+        "updated": "Mis à jour {ago}",
+        "emptyTitle": "Aucun modèle partagé pour le moment",
+        "emptyCategoryTitle": "Aucun modèle partagé dans cette catégorie",
+        "emptyDescription": "Les modèles rendus publics par les personnes utilisant cette instance sont répertoriés ici.",
+        "errorTitle": "Impossible de charger les modèles partagés",
+        "errorDescription": "Une erreur est survenue lors du chargement des modèles partagés.",
+        "retry": "Réessayer"
+    },
+    "crudTable": {
+        "empty": "Aucun élément pour le moment",
+        "emptyPage": "Aucun résultat sur cette page.",
+        "noResults": "Aucun résultat trouvé. Essayez de modifier votre recherche ou vos filtres.",
+        "rowActions": "Actions de la ligne",
+        "expandRow": "Développer les détails de la ligne",
+        "collapseRow": "Réduire les détails de la ligne"
+    },
+    "promoteIntegration": {
+        "action": "Rendre disponible dans tout le projet",
+        "title": "Rendre {name} disponible dans tout le projet",
+        "description": "Toutes les applications de {workspace} pourront l'utiliser. Dès lors, seules les personnes administratrices du projet pourront la modifier ou la supprimer, dans les paramètres du projet.",
+        "keepsWorking": "Cette application continue de l'utiliser. Les versions publiées conservent leur copie actuelle jusqu'à leur prochaine publication.",
+        "confirm": "Rendre disponible",
+        "successTitle": "Intégration disponible dans tout le projet",
+        "successMessage": "{name} figure désormais dans les paramètres du projet, sous Intégrations."
+    },
+    "applicationIntegrationSettings": {
+        "description": "Les intégrations que cette application peut utiliser. De nouvelles intégrations sont ajoutées lorsque vous configurez une source de données, une action ou une connexion utilisateur.",
+        "workspaceIntegrations": "Projet",
+        "manageInWorkspace": "Gérer dans les paramètres du projet",
+        "applicationIntegrations": "Cette application",
+        "shareHint": "Utilisez une intégration dans d'autres applications en la partageant avec le {workspace} depuis son menu.",
+        "shareHintWorkspace": "projet"
+    },
+    "userTemplateNotification": {
+        "inReview": "{author} a soumis le modèle {name} à validation",
+        "blockedChanged": "{author} a modifié le modèle bloqué {name}. Vérifiez s'il peut être débloqué.",
+        "approved": "Votre modèle {name} a été approuvé",
+        "rejected": "Votre modèle {name} a été rejeté",
+        "changeRejected": "Vos modifications de {name} ont été rejetées. La version précédente reste dans les modèles partagés.",
+        "unlisted": "Votre modèle {name} a été retiré des modèles partagés.",
+        "blocked": "Votre modèle {name} a été bloqué",
+        "unblocked": "Votre modèle {name} a été débloqué",
+        "showMore": "Afficher plus",
+        "reasonTitle": "Motif"
+    },
+    "nodeExplorer": {
+        "noDataAvailable": "Aucune donnée n'est disponible pour cette formule."
+    },
+    "templatesAdmin": {
+        "title": "Modèles",
+        "subtitle": "Tous les modèles utilisateur de cette instance : publics, en cours de validation, rejetés, bloqués et privés.",
+        "inReview": "En cours de validation",
+        "public": "Publics",
+        "rejectedTab": "Rejetés",
+        "tabCount": "{name} · {count}",
+        "inReviewEmpty": "Aucun modèle en cours de validation.",
+        "publicEmpty": "Aucun modèle public.",
+        "rejectedEmpty": "Aucun modèle rejeté.",
+        "blockedTab": "Bloqués",
+        "blockedEmpty": "Aucun modèle bloqué.",
+        "privateTab": "Privés",
+        "privateEmpty": "Aucun modèle privé.",
+        "privateLink": "Lien privé",
+        "hasPrivateLink": "Possède un lien privé",
+        "noPrivateLink": "Aucun lien privé",
+        "template": "Modèle",
+        "author": "Auteur·rice",
+        "reason": "Motif",
+        "submitted": "Soumis",
+        "used": "Utilisation",
+        "usedTimes": "{count} fois | {count} fois",
+        "searchPlaceholder": "Rechercher par nom ou auteur·rice",
+        "viewInTemplates": "Voir dans les modèles",
+        "preview": "Aperçu",
+        "unlistFromBrowser": "Retirer du catalogue",
+        "approveAfterAll": "Approuver finalement",
+        "block": "Bloquer",
+        "unblock": "Débloquer",
+        "updatedSinceBlocked": "Mis à jour depuis le blocage",
+        "delete": "Supprimer",
+        "deletedAuthor": "Un compte supprimé",
+        "review": "Examiner",
+        "approve": "Approuver",
+        "editedSinceSubmitted": "Son auteur·rice l'a modifié depuis sa soumission. Il pourra être approuvé lorsque son auteur·rice le rendra public à nouveau.",
+        "noContent": "Son contenu n'est plus disponible, il ne peut donc pas être approuvé.",
+        "reject": "Rejeter",
+        "unlist": "Retirer du catalogue",
+        "changedTitle": "Le modèle a changé",
+        "changedDescription": "Le modèle a changé depuis le chargement de la page. La liste affiche son état actuel.",
+        "alreadyApprovedTitle": "« {name} » est déjà approuvé",
+        "alreadyApprovedDescription": "Il a été approuvé depuis le chargement de la page, probablement par une autre personne administratrice. La liste affiche son état actuel.",
+        "alreadyRejectedTitle": "« {name} » est déjà rejeté",
+        "alreadyRejectedDescription": "Il a été rejeté depuis le chargement de la page, probablement par une autre personne administratrice. La liste affiche son état actuel.",
+        "alreadyUnlistedTitle": "« {name} » a déjà été retiré du catalogue",
+        "alreadyUnlistedDescription": "Il a été retiré du catalogue depuis le chargement de la page, probablement par une autre personne administratrice. La liste affiche son état actuel."
+    },
+    "rejectTemplateModal": {
+        "title": "Rejeter « {name} » ?",
+        "description": "L'auteur·rice voit ce motif sur son modèle. Celui-ci reste absent du catalogue jusqu'à votre approbation.",
+        "editDescription": "Seule la dernière modification est rejetée. La version approuvée reste affichée dans le catalogue de modèles et son auteur·rice voit le motif.",
+        "reasonLabel": "Motif",
+        "reasonPlaceholder": "Pourquoi cette version ne peut pas figurer dans le catalogue",
+        "reject": "Rejeter le modèle",
+        "unlistTitle": "Retirer « {name} » du catalogue ?",
+        "unlistDescription": "L'auteur·rice voit ce motif sur son modèle. Celui-ci est retiré du catalogue jusqu'à votre prochaine approbation.",
+        "unlist": "Retirer le modèle du catalogue",
+        "blockTitle": "Bloquer « {name} » ?",
+        "blockDescription": "Il est masqué pour tout le monde, sauf son auteur·rice et les personnes administratrices de l'instance, et son lien privé cesse de fonctionner. L'auteur·rice voit ce motif.",
+        "blockPlaceholder": "Pourquoi le modèle est bloqué",
+        "block": "Bloquer le modèle",
+        "changeBlockReasonTitle": "Modifier le motif de blocage de « {name} »",
+        "changeBlockReasonDescription": "Il reste bloqué. L'auteur·rice voit le nouveau motif.",
+        "changeBlockReason": "Modifier le motif"
+    },
+    "mcpOAuthConnections": {
+        "title": "Connecter un outil d'IA",
+        "description": "Une seule URL pour tous les outils. Connectez-vous et choisissez le projet et les outils lors de la connexion.",
+        "copyURL": "Copier l'URL",
+        "setupSteps": "Les étapes pour Claude, ChatGPT et les autres applications, ainsi que les capacités de l'agent, figurent dans la {link}.",
+        "setupStepsLink": "documentation Baserow",
+        "claudeCodePluginInstructions": "Installez le plugin Baserow. Il ajoute le serveur et les compétences qui apprennent à Claude à utiliser Baserow. Lorsqu'il demande l'URL, collez celle ci-dessus. Exécutez ensuite `/mcp` pour vous connecter.",
+        "claudeCodeServerInstructions": "Ou ajoutez uniquement le serveur :",
+        "chatGptInstructions": "1. Dans ChatGPT, ouvrez **Plugins**, cliquez sur **Ajouter** en haut à droite et choisissez **Ajouter un serveur MCP personnalisé**.\n1. Donnez-lui un nom et collez l'URL ci-dessus comme URL du serveur.\n1. Choisissez **OAuth** comme authentification, cochez la case de confirmation et cliquez sur **Créer en tant que plugin**.\n1. Connectez-vous à Baserow et choisissez le projet lorsque ChatGPT vous le demande.",
+        "addToCursor": "Ajouter à Cursor",
+        "cursorInstructions": "Ou ajoutez ceci à `~/.cursor/mcp.json`. Cursor vous demande de vous connecter lors de la connexion au serveur.",
+        "addToVsCode": "Ajouter à VS Code",
+        "vsCodeInstructions": "Ou ajoutez ceci à `.vscode/mcp.json`. VS Code vous demande de vous connecter au démarrage du serveur.",
+        "otherApps": "Autres applications",
+        "codexInstructions": "**Codex**. La deuxième commande vous connecte.",
+        "geminiInstructions": "**Gemini CLI**, puis exécutez `/mcp auth baserow` pour vous connecter.",
+        "otherAppsInstructions": "**Tout autre agent.** `add-mcp` vous demande à quels agents installés ajouter Baserow, et `skills add` copie les compétences qui leur apprennent à l'utiliser.",
+        "connectedApps": "Applications connectées",
+        "noConnections": "Aucune application connectée pour le moment.",
+        "publishedBy": "{host}",
+        "expired": "Déconnecté",
+        "expiredTooltip": "La connexion de cette application a pris fin. Reconnectez-vous depuis l'application pour l'utiliser.",
+        "tools": "{count} outil | {count} outils",
+        "connectedOn": "Connecté le {date}",
+        "toolsOff": "{count} outil désactivé | {count} outils désactivés",
+        "editTools": "Modifier les outils",
+        "editToolsTitle": "Outils pour {client}",
+        "editToolsDescription": "Choisissez ce que l'application peut faire dans {workspace}. La modification s'appliquera à sa prochaine requête, sans nouvelle connexion.",
+        "saveTools": "Enregistrer",
+        "disconnect": "Déconnecter",
+        "confirmDisconnect": "Cliquez à nouveau pour déconnecter"
+    },
+    "identities": {
+        "saved": "Modifications enregistrées",
+        "tabTitle": "Identités",
+        "title": "{count} identités dans {workspace}",
+        "create": "Créer une identité",
+        "createTitle": "Créer une identité",
+        "updateTitle": "Modifier l'identité",
+        "save": "Enregistrer les modifications",
+        "edit": "Modifier l'identité",
+        "delete": "Supprimer l'identité",
+        "general": "Général",
+        "mcpServerPlaceholder": "Les paramètres du serveur MCP seront disponibles ici.",
+        "name": "Nom",
+        "invalidNameTitle": "Nom d'identité non autorisé",
+        "lastActive": "Dernière activité",
+        "workspaceRole": "Rôle dans le projet",
+        "search": "Rechercher des identités",
+        "emptyTitle": "Aucune identité pour le moment",
+        "emptyDescription": "Créez une identité pour connecter des outils d'IA à votre projet. Choisissez son rôle et ses équipes pour contrôler ses accès.",
+        "new": "Nouveau",
+        "roleHelpText": "Commencez par Aucun accès, puis accordez l'accès à des bases de données, tables ou vues précises selon les besoins."
+    },
+    "workspaceIntegrations": {
+        "tabTitle": "Intégrations",
+        "title": "Intégrations du projet",
+        "loading": "Chargement des intégrations",
+        "loadError": "Impossible de charger les intégrations du projet.",
+        "retry": "Réessayer",
+        "actions": "Actions de l'intégration",
+        "subtitle": "Toutes les applications de ce projet peuvent utiliser ces intégrations. Les modifications sont appliquées aux applications Builder et aux scénarios Automation publiés lors de leur prochaine publication.",
+        "search": "Rechercher des intégrations",
+        "create": "Créer une intégration",
+        "name": "Nom",
+        "type": "Type",
+        "details": "Détails",
+        "edit": "Modifier l'intégration",
+        "delete": "Supprimer l'intégration",
+        "emptyTitle": "Aucune intégration pour le moment",
+        "emptyDescription": "Créez une intégration ici pour la configurer une seule fois et l'utiliser dans toutes les applications de ce projet.",
+        "emptyReadOnlyDescription": "Les personnes administratrices du projet peuvent ajouter ici des intégrations utilisables par ses applications.",
+        "deleteTitle": "Supprimer l'intégration",
+        "deleteMessage": "Toutes les applications de ce projet qui utilisent {name} perdent cette intégration jusqu'à sa restauration depuis la corbeille. Les applications Builder et les scénarios Automation publiés conservent leur propre copie jusqu'à leur prochaine publication."
+    },
+    "managementPages": {
+        "you": "Vous"
+    },
+    "toolPresentation": {
+        "tool": "Outil",
+        "running": "Utilisation d'un outil",
+        "waiting": "Outil en attente d'approbation",
+        "done": "Outil terminé",
+        "failed": "Échec de l'outil",
+        "rejected": "Outil rejeté",
+        "stopped": "Outil interrompu",
+        "statusRunning": "En cours",
+        "statusWaiting": "En attente d'approbation",
+        "statusDone": "Terminé",
+        "statusPartial": "Terminé avec des erreurs",
+        "statusFailed": "Échec",
+        "statusRejected": "Rejeté",
+        "statusStopped": "Interrompu ; des modifications ont pu être effectuées",
+        "statusInterrupted": "Interrompu",
+        "stepAnnouncement": "{title} : {status}",
+        "failureNotFound": "Introuvable ou inaccessible à l'agent.",
+        "failurePermissionDenied": "Permission refusée pour cette opération.",
+        "failureInvalidInput": "L'outil a reçu une entrée non valide.",
+        "failureInvalidFormula": "La formule n'est pas valide.",
+        "failureConflict": "Conflit avec un élément existant.",
+        "failureFailed": "Cet appel d'outil a échoué.",
+        "failureNotRun": "L'outil ne s'est pas exécuté.",
+        "input": "Entrée",
+        "inputTruncated": "Ceci est un aperçu abrégé de l'entrée.",
+        "inputOmittedValues": "{count} valeur est trop volumineuse pour être affichée et est omise. | {count} valeurs sont trop volumineuses pour être affichées et sont omises.",
+        "inputOmittedCharacters": "{count} caractère de texte long est omis. | {count} caractères de texte long sont omis.",
+        "itemErrors": "Non effectué",
+        "workspaceRunning": "Examen de votre projet",
+        "workspaceDone": "Projet examiné",
+        "workspace": "Activité du projet"
+    },
+    "serviceType": {
+        "eventCount": "Nombre"
+    },
+    "itemPickerModal": {
+        "noResults": "Aucun résultat trouvé"
+    },
+    "invitationLinksSettings": {
+        "tabTitle": "Liens d'invitation",
+        "title": "{count} liens d'invitation dans {workspace}",
+        "search": "Rechercher des liens d'invitation",
+        "description": "Gérez les liens d'invitation à ce projet et à ses applications, tables, vues et équipes.",
+        "name": "Nom",
+        "to": "Vers",
+        "inviteAs": "Inviter en tant que",
+        "passwordProtected": "Mot de passe",
+        "unnamed": "Lien sans nom",
+        "workspaceTarget": "Projet",
+        "emptyTitle": "Aucun lien d'invitation pour le moment",
+        "emptyDescription": "Les liens d'invitation que vous pouvez gérer s'affichent ici. Créez un lien vers le projet depuis le bouton d'invitation de la page Membres, vers une application, une table ou une vue depuis sa boîte de dialogue de partage, ou vers une équipe depuis ses membres."
     }
 }

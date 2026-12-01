@@ -595,3 +595,253 @@ msgstr "Suppression du sujet d'une équipe"
 #, python-format
 msgid "Subject (%(subject_id)s) deleted"
 msgstr "Sujet (%(subject_id)s) supprimé"
+
+#: baserow_enterprise/application_users/notification_types.py:56
+msgid "Application user limit of the instance reached"
+msgstr "Limite d'utilisateurs d'application de l'instance atteinte"
+
+#: baserow_enterprise/application_users/notification_types.py:64
+#, python-format
+msgid "%(usage)s of %(limit)s application users of the instance used"
+msgstr "%(usage)s utilisateurs d'application de l'instance utilisés sur %(limit)s"
+
+#: baserow_enterprise/assistant/tools/core/tools.py:126
+msgid "Searching the workspace..."
+msgstr "Recherche dans le projet..."
+
+#: baserow_enterprise/assistant/tools/core/tools.py:179
+msgid "Reading the audit log..."
+msgstr "Lecture du journal d'audit..."
+
+#: baserow_enterprise/assistant/tools/dashboard/tools.py:45
+msgid "Listing widgets..."
+msgstr "Récupération de la liste des widgets..."
+
+#: baserow_enterprise/assistant/tools/dashboard/tools.py:72
+msgid "Reading widgets..."
+msgstr "Lecture des widgets..."
+
+#: baserow_enterprise/assistant/tools/database/tools.py:1434
+msgid "Reading the comments..."
+msgstr "Lecture des commentaires..."
+
+#: baserow_enterprise/assistant/tools/database/tools.py:1473
+msgid "Searching the comments..."
+msgstr "Recherche dans les commentaires..."
+
+#: baserow_enterprise/assistant/tools/database/tools.py:1513
+msgid "Posting the comments..."
+msgstr "Publication des commentaires..."
+
+#: baserow_enterprise/assistant/types.py:259
+#, python-format
+msgid "dashboard %(dashboard_name)s"
+msgstr "tableau de bord %(dashboard_name)s"
+
+#: baserow_enterprise/audit_log/job_types.py:61
+msgid "Actor Type"
+msgstr "Type d'acteur"
+
+#: baserow_enterprise/audit_log/job_types.py:65
+msgid "Actor User Type"
+msgstr "Type d'utilisateur de l'acteur"
+
+#: baserow_enterprise/audit_log/job_types.py:69
+msgid "Actor Name"
+msgstr "Nom de l'acteur"
+
+#: baserow_enterprise/audit_log/job_types.py:73
+msgid "Actor ID"
+msgstr "Identifiant de l'acteur"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:42
+msgid "Create workspace automatic snapshot schedule"
+msgstr "Créer une planification de sauvegardes automatiques du projet"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:44
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) created for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr "Planification de sauvegardes automatiques (%(schedule_id)s) créée pour le projet « %(group_name)s » (%(group_id)s)."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:89
+msgid "Update workspace automatic snapshot schedule"
+msgstr "Mettre à jour une planification de sauvegardes automatiques du projet"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:91
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) updated for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr "Planification de sauvegardes automatiques (%(schedule_id)s) mise à jour pour le projet « %(group_name)s » (%(group_id)s)."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:141
+msgid "Delete workspace automatic snapshot schedule"
+msgstr "Supprimer une planification de sauvegardes automatiques du projet"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:143
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) deleted for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr "Planification de sauvegardes automatiques (%(schedule_id)s) supprimée pour le projet « %(group_name)s » (%(group_id)s)."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:183
+msgid "Create application automatic snapshot schedule"
+msgstr "Créer une planification de sauvegardes automatiques d'application"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:185
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) created for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr "Planification de sauvegardes automatiques (%(schedule_id)s) créée pour l'application « %(application_name)s » (%(application_id)s)."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:237
+msgid "Update application automatic snapshot schedule"
+msgstr "Mettre à jour une planification de sauvegardes automatiques d'application"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:239
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) updated for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr "Planification de sauvegardes automatiques (%(schedule_id)s) mise à jour pour l'application « %(application_name)s » (%(application_id)s)."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:293
+msgid "Delete application automatic snapshot schedule"
+msgstr "Supprimer une planification de sauvegardes automatiques d'application"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:295
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) deleted for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr "Planification de sauvegardes automatiques (%(schedule_id)s) supprimée pour l'application « %(application_name)s » (%(application_id)s)."
+
+#: baserow_enterprise/automation/nodes/node_types.py:104
+msgid "Row comment is posted"
+msgstr "Un commentaire est publié sur une ligne"
+
+#: baserow_enterprise/builder/elements/element_types.py:46
+msgid "HTML"
+msgstr "HTML"
+
+#: baserow_enterprise/role/actions.py:137
+msgid "Create scoped invitation"
+msgstr "Créer une invitation à accès restreint"
+
+#: baserow_enterprise/role/actions.py:139
+#, python-format
+msgid ""
+"Invitation created for \"%(email)s\" to join \"%(group_name)s\" "
+"(%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" (%(scope_id)s)."
+msgstr "Invitation créée pour « %(email)s » à rejoindre « %(group_name)s » (%(group_id)s) avec le rôle %(role_uid)s sur « %(scope_type_name)s » (%(scope_id)s)."
+
+#: baserow_enterprise/role/actions.py:202
+msgid "Update scoped invitation"
+msgstr "Mettre à jour une invitation à accès restreint"
+
+#: baserow_enterprise/role/actions.py:204
+#, python-format
+msgid ""
+"Invitation (%(invitation_id)s) role for \"%(email)s\" on "
+"\"%(scope_type_name)s\" (%(scope_id)s) in \"%(group_name)s\" (%(group_id)s) "
+"changed from %(original_role_uid)s to %(role_uid)s."
+msgstr "Rôle de l'invitation (%(invitation_id)s) pour « %(email)s » sur « %(scope_type_name)s » (%(scope_id)s) dans « %(group_name)s » (%(group_id)s) modifié de %(original_role_uid)s à %(role_uid)s."
+
+#: baserow_enterprise/role/actions.py:272
+msgid "Delete scoped invitation"
+msgstr "Supprimer une invitation à accès restreint"
+
+#: baserow_enterprise/role/actions.py:274
+#, python-format
+msgid ""
+"Invitation (%(invitation_id)s) role %(role_uid)s for \"%(email)s\" on "
+"\"%(scope_type_name)s\" (%(scope_id)s) in \"%(group_name)s\" (%(group_id)s) "
+"revoked."
+msgstr "Invitation (%(invitation_id)s) avec le rôle %(role_uid)s pour « %(email)s » sur « %(scope_type_name)s » (%(scope_id)s) dans « %(group_name)s » (%(group_id)s) révoquée."
+
+#: baserow_enterprise/role/actions.py:331
+msgid "Create scoped invitation link"
+msgstr "Créer un lien d'invitation à accès restreint"
+
+#: baserow_enterprise/role/actions.py:333
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) created to join \"%(group_name)s\" "
+"(%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" (%(scope_id)s)."
+msgstr "Lien d'invitation (%(invitation_link_id)s) créé pour rejoindre « %(group_name)s » (%(group_id)s) avec le rôle %(role_uid)s sur « %(scope_type_name)s » (%(scope_id)s)."
+
+#: baserow_enterprise/role/actions.py:398
+msgid "Update scoped invitation link"
+msgstr "Mettre à jour un lien d'invitation à accès restreint"
+
+#: baserow_enterprise/role/actions.py:400
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) to join \"%(group_name)s\" "
+"(%(group_id)s) on \"%(scope_type_name)s\" (%(scope_id)s) changed from "
+"\"%(original_name)s\" as %(original_role_uid)s to \"%(name)s\" as "
+"%(role_uid)s."
+msgstr "Lien d'invitation (%(invitation_link_id)s) pour rejoindre « %(group_name)s » (%(group_id)s) sur « %(scope_type_name)s » (%(scope_id)s) modifié de « %(original_name)s » avec le rôle %(original_role_uid)s à « %(name)s » avec le rôle %(role_uid)s."
+
+#: baserow_enterprise/role/actions.py:486
+msgid "Delete scoped invitation link"
+msgstr "Supprimer un lien d'invitation à accès restreint"
+
+#: baserow_enterprise/role/actions.py:488
+#, python-format
+msgid ""
+"Invitation link \"%(name)s\" (%(invitation_link_id)s) to join "
+"\"%(group_name)s\" (%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" "
+"(%(scope_id)s) deleted."
+msgstr "Lien d'invitation « %(name)s » (%(invitation_link_id)s) pour rejoindre « %(group_name)s » (%(group_id)s) avec le rôle %(role_uid)s sur « %(scope_type_name)s » (%(scope_id)s) supprimé."
+
+#: baserow_enterprise/teams/actions.py:319
+msgid "Create team invitation"
+msgstr "Créer une invitation à une équipe"
+
+#: baserow_enterprise/teams/actions.py:320
+#, python-format
+msgid "Invitation created for \"%(email)s\" to join the workspace"
+msgstr "Invitation créée pour « %(email)s » à rejoindre le projet"
+
+#: baserow_enterprise/teams/actions.py:369
+msgid "Delete team invitation"
+msgstr "Supprimer une invitation à une équipe"
+
+#: baserow_enterprise/teams/actions.py:370
+#, python-format
+msgid "Invitation (%(invitation_id)s) for \"%(email)s\" revoked"
+msgstr "Invitation (%(invitation_id)s) pour « %(email)s » révoquée"
+
+#: baserow_enterprise/teams/actions.py:420
+msgid "Create team invitation link"
+msgstr "Créer un lien d'invitation à une équipe"
+
+#: baserow_enterprise/teams/actions.py:421
+#, python-format
+msgid "Invitation link \"%(name)s\" (%(invitation_link_id)s) created"
+msgstr "Lien d'invitation « %(name)s » (%(invitation_link_id)s) créé"
+
+#: baserow_enterprise/teams/actions.py:471
+msgid "Update team invitation link"
+msgstr "Mettre à jour un lien d'invitation à une équipe"
+
+#: baserow_enterprise/teams/actions.py:473
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) renamed from \"%(original_name)s\" "
+"to \"%(name)s\""
+msgstr "Lien d'invitation (%(invitation_link_id)s) renommé de « %(original_name)s » en « %(name)s »"
+
+#: baserow_enterprise/teams/actions.py:551
+msgid "Delete team invitation link"
+msgstr "Supprimer un lien d'invitation à une équipe"
+
+#: baserow_enterprise/teams/actions.py:552
+#, python-format
+msgid "Invitation link \"%(name)s\" (%(invitation_link_id)s) deleted"
+msgstr "Lien d'invitation « %(name)s » (%(invitation_link_id)s) supprimé"

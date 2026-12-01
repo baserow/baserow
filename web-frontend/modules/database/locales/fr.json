@@ -824,7 +824,41 @@
         "reset": "Créer une autre",
         "cancel": "Annuler",
         "noSnapshots": "Il n'y a pas encore de sauvegarde pour cette application.",
-        "nameAlreadyExists": "Une sauvegarde portant ce nom existe déjà."
+        "nameAlreadyExists": "Une sauvegarde portant ce nom existe déjà.",
+        "heading": "Sauvegardes de {name}",
+        "learnMore": "Fonctionnement des sauvegardes",
+        "workspaceUsage": "Quota de sauvegardes du projet",
+        "usage": "{used} réservées sur {limit}",
+        "usageWithoutLimit": "{used} réservées, sans limite",
+        "usageDisabled": "Les sauvegardes sont désactivées",
+        "overAllowance": "Ce projet réserve plus de sauvegardes que son quota ne le permet. Réduisez certains nombres maximaux de sauvegardes ou passez à une offre supérieure pour continuer à créer des sauvegardes.",
+        "takeTitle": "Créer une sauvegarde maintenant",
+        "disabledTitle": "Les sauvegardes sont désactivées",
+        "disabled": "Les sauvegardes sont désactivées pour ce projet.",
+        "maxSnapshotsZeroTitle": "{name} a un maximum de 0 sauvegarde",
+        "maxSnapshotsZero": "Augmentez son nombre maximal de sauvegardes pour en créer une.",
+        "allProtectedTitle": "Pas de place pour une autre sauvegarde",
+        "allProtected": "Le nombre maximal de sauvegardes est atteint et elles sont toutes protégées. Augmentez ce nombre, ou retirez la protection d'une sauvegarde ci-dessous ou supprimez-la.",
+        "blockedTitle": "Les sauvegardes sont suspendues",
+        "blocked": "Ce projet réserve plus de sauvegardes que son quota ne le permet depuis trop longtemps. Réduisez certains nombres maximaux de sauvegardes ou passez à une offre supérieure pour créer à nouveau des sauvegardes.",
+        "askAnAdmin": "Demandez à une personne administratrice de modifier ce paramètre.",
+        "maxSnapshotsZeroRaise": "Créer une sauvegarde augmente son nombre maximal de sauvegardes à {count}.",
+        "allProtectedRaise": "Le nombre maximal de sauvegardes est atteint et elles sont toutes protégées. En créer une autre augmente donc ce maximum à {count}. Vous pouvez aussi retirer la protection d'une sauvegarde ci-dessous ou la supprimer pour qu'elle soit remplacée.",
+        "allProtectedCantRaise": "Les {count} sauvegardes sont toutes protégées. Retirez la protection de l'une d'elles ou supprimez-la pour libérer de la place.",
+        "cantRaiseAboveMaximum": "Ce maximum ne peut pas être augmenté : une application peut avoir au plus {count} sauvegardes.",
+        "cantRaiseAllowance": "Ce maximum ne peut pas être augmenté : le quota de sauvegardes du projet est entièrement réservé. Réduisez le nombre maximal de sauvegardes d'une autre application pour libérer de la place.",
+        "replaces": "Le nombre maximal de sauvegardes est atteint. Une nouvelle sauvegarde remplacera donc « {name} », la plus ancienne sauvegarde non protégée.",
+        "confirmReplace": "Remplacer « {name} » ? Elle sera supprimée une fois la nouvelle sauvegarde prête.",
+        "replaceAndCreate": "Remplacer et créer la sauvegarde",
+        "nameLabel": "Nom",
+        "raiseAndCreate": "Créer la sauvegarde et augmenter le maximum à {count}",
+        "listTitle": "Sauvegardes",
+        "filterAll": "Toutes",
+        "filterAutomatic": "Automatiques",
+        "filterManual": "Manuelles",
+        "noSnapshotsDescription": "Créez-en une maintenant pour toujours disposer d'une copie à restaurer.",
+        "noFilteredSnapshots": "Aucune sauvegarde ne correspond à ce filtre.",
+        "expiry": "Les sauvegardes sont supprimées automatiquement {days} jours après leur création."
     },
     "deleteSnapshotModal": {
         "content": "Êtes-vous sûr·e de vouloir supprimer définitivement la sauvegarde {name} ?",
@@ -834,7 +868,20 @@
     "snapshotListItem": {
         "restore": "restaurer",
         "delete": "supprimer",
-        "created": "créée"
+        "created": "créée",
+        "automatic": "Automatique",
+        "protected": "Protégée",
+        "protectedTooltip": "Protégée : jamais supprimée pour libérer de la place pour une nouvelle sauvegarde.",
+        "protect": "Protéger",
+        "unprotect": "Retirer la protection",
+        "moreActions": "Autres actions pour {name}",
+        "keptUntil": "Conservée jusqu'au {date}",
+        "restoring": "Restauration · {percentage}%",
+        "restored": "Restaurée en tant que nouvelle application de type {applicationTypeName}. Vous la trouverez dans la barre latérale.",
+        "dismiss": "Fermer",
+        "confirmDelete": "Supprimer « {name} » ?",
+        "confirmDeleteDescription": "La sauvegarde est supprimée définitivement. L'application de type {applicationTypeName} elle-même n'est pas affectée.",
+        "deleteConfirm": "Supprimer"
     },
     "rowEditFieldMultipleCollaborators": {
         "addCollaborator": "Choisir un collaborateur"
@@ -902,7 +949,8 @@
         }
     },
     "fieldmultipleCollaboratorsDropdown": {
-        "notFound": "Collaborateur non trouvé"
+        "notFound": "Collaborateur non trouvé",
+        "identities": "Identités"
     },
     "formViewModeType": {
         "formDescription": "Tous les champs sont visibles et empilés verticalement.",
@@ -962,7 +1010,8 @@
         "updatedUndo": "a annulé la mise à jour de lignes",
         "deletedUndo": "a annulé la suppression d'une ligne",
         "created": "a créé cette ligne",
-        "deleted": "a supprimé cette ligne"
+        "deleted": "a supprimé cette ligne",
+        "anonymousUser": "Personne anonyme"
     },
     "viewGroupByContext": {
         "groupBy": "Grouper par",
@@ -984,7 +1033,9 @@
         "unknownUser": "Un utilisateur inconnu"
     },
     "fieldCollaboratorSubForm": {
-        "notifyUserWhenAdded": "Notifier l'utilisateur lorsqu'il est ajouté"
+        "notifyUserWhenAdded": "Notifier l'utilisateur lorsqu'il est ajouté",
+        "includeIdentities": "Autoriser l'attribution d'identités",
+        "removesIdentities": "L'enregistrement supprime les identités déjà attribuées dans ce champ."
     },
     "viewFieldConditionsForm": {
         "addCondition": "Ajouter une condition",
@@ -1396,7 +1447,10 @@
         "slackData": "Données",
         "startWorkflowMissing": "Le scénario de cette action est introuvable. Il a peut-être été supprimé ou vous n'y avez peut-être pas accès. Choisissez un autre scénario ou demandez à une personne qui y a accès.",
         "startWorkflowUnpublished": "Ce scénario n'a pas encore été publié. Publiez-le avant que le bouton puisse le lancer.",
-        "startWorkflowNotLive": "Ce scénario est en pause ou désactivé. Reprenez-le avant que le bouton puisse le lancer."
+        "startWorkflowNotLive": "Ce scénario est en pause ou désactivé. Reprenez-le avant que le bouton puisse le lancer.",
+        "smtpIntegrationIncomplete": "Cette intégration SMTP n'a pas de serveur. Renseignez son hôte pour que le bouton puisse envoyer des messages.",
+        "smtpWorkspaceIntegrationIncomplete": "Cette intégration SMTP du projet n'a pas de serveur. Une personne administratrice du projet peut renseigner son hôte dans les paramètres du projet, sous Intégrations.",
+        "slackWorkspaceTokenMissing": "Ce bot du projet n'a pas de jeton. Ajoutez un nouveau bot avec son jeton, ou demandez à une personne administratrice du projet d'en saisir un pour ce bot dans les paramètres du projet, sous Intégrations."
     },
     "openUrlWorkflowActionForm": {
         "url": "URL",
@@ -1423,5 +1477,13 @@
     },
     "lastViewedItemType": {
         "databaseView": "Vue {name}"
+    },
+    "databaseSnapshotPermissions": {
+        "description": "Inclut les permissions définies sur la base de données, ses tables et ses vues."
+    },
+    "hiddenRows": {
+        "title": "Ligne masquée | Lignes masquées",
+        "createdMessage": "La nouvelle ligne ne correspond pas aux filtres de cette vue et n'est donc pas affichée. Demandez au créateur de la vue de définir des valeurs par défaut qui correspondent aux filtres. | {count} nouvelles lignes ne correspondent pas aux filtres de cette vue et ne sont donc pas affichées. Demandez au créateur de la vue de définir des valeurs par défaut qui correspondent aux filtres.",
+        "updatedMessage": "La ligne ne correspond plus aux filtres de cette vue et est donc masquée. | {count} lignes ne correspondent plus aux filtres de cette vue et sont donc masquées."
     }
 }

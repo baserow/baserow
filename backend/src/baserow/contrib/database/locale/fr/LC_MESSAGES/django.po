@@ -891,3 +891,80 @@ msgstr ""
 #, python-format
 #~ msgid "Field « %(field_name)s » (%(field_id)s) created"
 #~ msgstr "Champ « %(field_name)s » (%(field_id)s) créé"
+
+#: src/baserow/contrib/database/tools/databases.py:32
+#, python-format
+msgid "Creating database %(name)s..."
+msgstr "Création de la base de données %(name)s..."
+
+#: src/baserow/contrib/database/tools/fields.py:1048
+#, python-format
+msgid "Creating field %(field_name)s..."
+msgstr "Création du champ %(field_name)s..."
+
+#: src/baserow/contrib/database/tools/fields.py:1220
+#, python-format
+msgid "Updating field %(field_id)s..."
+msgstr "Modification du champ %(field_id)s..."
+
+#: src/baserow/contrib/database/tools/fields.py:1266
+#, python-format
+msgid "Deleting field %(field_id)s..."
+msgstr "Suppression du champ %(field_id)s..."
+
+#: src/baserow/contrib/database/tools/tables.py:704
+#, python-format
+msgid "Creating table %(table_name)s..."
+msgstr "Création de la table %(table_name)s..."
+
+#: src/baserow/contrib/database/tools/tables.py:883
+#, python-format
+msgid "Listing tables in %(database_names)s..."
+msgstr "Liste des tables de %(database_names)s..."
+
+#: src/baserow/contrib/database/tools/tables.py:972
+#, python-format
+msgid "Inspecting %(table_names)s schema..."
+msgstr "Examen du schéma de %(table_names)s..."
+
+#: src/baserow/contrib/database/tools/view_config.py:154
+#, python-format
+msgid "Sorting %(view_name)s..."
+msgstr "Tri de %(view_name)s..."
+
+#: src/baserow/contrib/database/tools/view_config.py:220
+#, python-format
+msgid "Updating %(view_name)s..."
+msgstr "Modification de %(view_name)s..."
+
+#: src/baserow/contrib/database/tools/view_config.py:291
+msgid "Deleting views..."
+msgstr "Suppression des vues..."
+
+#: src/baserow/contrib/database/tools/view_config.py:318
+msgid "Deleting filters..."
+msgstr "Suppression des filtres..."
+
+#: src/baserow/contrib/database/tools/view_config.py:370
+#, python-format
+msgid "Colouring %(view_name)s..."
+msgstr "Coloration de %(view_name)s..."
+
+#: src/baserow/contrib/database/tools/view_config.py:415
+msgid "Removing row colours..."
+msgstr "Suppression des couleurs des lignes..."
+
+#: src/baserow/contrib/database/tools/views.py:284
+#, python-format
+msgid "Listing views in %(table_name)s..."
+msgstr "Liste des vues de %(table_name)s..."
+
+#: src/baserow/contrib/database/tools/views.py:1090
+#, python-format
+msgid "Creating %(view_type)s view %(view_name)s"
+msgstr "Création de la vue de type %(view_type)s %(view_name)s"
+
+#: src/baserow/contrib/database/tools/views.py:1209
+#, python-format
+msgid "Creating filters in %(view_name)s..."
+msgstr "Création de filtres dans %(view_name)s..."

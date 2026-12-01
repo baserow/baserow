@@ -461,3 +461,91 @@ msgstr "Horodatage du message"
 #: src/baserow/contrib/integrations/slack/service_types.py:264
 msgid "Data"
 msgstr "Données"
+
+#: src/baserow/contrib/automation/tools/nodes.py:374
+#, python-format
+msgid "Creating node %(label)s..."
+msgstr "Création du nœud %(label)s..."
+
+#: src/baserow/contrib/automation/tools/nodes.py:581
+#, python-format
+msgid "Updating node %(node_id)s..."
+msgstr "Modification du nœud %(node_id)s..."
+
+#: src/baserow/contrib/automation/tools/nodes.py:633
+#, python-format
+msgid "Deleting node %(node_id)s..."
+msgstr "Suppression du nœud %(node_id)s..."
+
+#: src/baserow/contrib/automation/tools/workflows.py:287
+#, python-format
+msgid "Creating workflow %(name)s..."
+msgstr "Création du scénario %(name)s..."
+
+#: src/baserow/contrib/dashboard/actions.py:26
+msgid "Rotate dashboard slug"
+msgstr "Renouveler le slug du tableau de bord"
+
+#: src/baserow/contrib/dashboard/actions.py:27
+msgid "Dashboard public URL slug rotated"
+msgstr "Slug de l'URL publique du tableau de bord renouvelé"
+
+#: src/baserow/contrib/dashboard/actions.py:82
+msgid "Update dashboard sharing"
+msgstr "Modifier le partage du tableau de bord"
+
+#: src/baserow/contrib/dashboard/actions.py:83
+msgid "Sharing settings updated"
+msgstr "Paramètres de partage modifiés"
+
+#: src/baserow/contrib/dashboard/actions.py:151
+#, python-format
+msgid "Sharing settings updated (%(changes)s)"
+msgstr "Paramètres de partage modifiés (%(changes)s)"
+
+#: src/baserow/contrib/dashboard/actions.py:175
+msgid "made public"
+msgstr "rendu public"
+
+#: src/baserow/contrib/dashboard/actions.py:175
+msgid "made private"
+msgstr "rendu privé"
+
+#: src/baserow/contrib/dashboard/actions.py:181
+msgid "password set"
+msgstr "mot de passe défini"
+
+#: src/baserow/contrib/dashboard/actions.py:183
+msgid "password removed"
+msgstr "mot de passe supprimé"
+
+#: src/baserow/contrib/dashboard/actions.py:188
+msgid "password changed"
+msgstr "mot de passe modifié"
+
+#: src/baserow/contrib/dashboard/actions.py:192
+msgid "Baserow logo shown"
+msgstr "logo Baserow affiché"
+
+#: src/baserow/contrib/dashboard/actions.py:194
+msgid "Baserow logo hidden"
+msgstr "logo Baserow masqué"
+
+#: src/baserow/contrib/dashboard/actions.py:198
+msgid "nothing changed"
+msgstr "aucune modification"
+
+#: src/baserow/contrib/dashboard/tools/dashboards.py:104
+#, python-format
+msgid "Creating dashboard %(name)s..."
+msgstr "Création du tableau de bord %(name)s..."
+
+#: src/baserow/contrib/dashboard/tools/widgets.py:468
+#, python-format
+msgid "Creating widget %(title)s..."
+msgstr "Création du widget %(title)s..."
+
+#: src/baserow/contrib/dashboard/tools/widgets.py:571
+#, python-format
+msgid "Updating widget %(id)s..."
+msgstr "Modification du widget %(id)s..."
