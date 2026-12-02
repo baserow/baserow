@@ -35,7 +35,7 @@ describe('SlackBotIntegrationType', () => {
     // The token is write-only: it can be replaced but never read back, so the
     // warning must not tell people it can be read.
     expect(en.slackBotIntegrationType.slackBotWarning).toBe(
-      'Anyone who can build in this application can send messages through ' +
+      'Anyone who can configure this builder can send messages through ' +
         'this bot, and can replace its token. Use a bot whose access you are ' +
         'happy to share.'
     )

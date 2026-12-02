@@ -782,7 +782,7 @@
   },
   "hiddenRows": {
     "title": "Row hidden | Rows hidden",
-    "createdMessage": "The new row doesn't match the filters of this view, so it isn't shown. Ask the view's builder to set default values that match the filters. | {count} new rows don't match the filters of this view, so they aren't shown. Ask the view's builder to set default values that match the filters.",
+    "createdMessage": "The new row doesn't match the filters of this view, so it isn't shown. Ask someone with the builder or admin role to set default values that match the filters. | {count} new rows don't match the filters of this view, so they aren't shown. Ask someone with the builder or admin role to set default values that match the filters.",
     "updatedMessage": "The row no longer matches the filters of this view, so it's hidden. | {count} rows no longer match the filters of this view, so they're hidden."
   },
   "gridView": {
@@ -1000,8 +1000,8 @@
     "maxSnapshotsZeroRaise": "Taking a snapshot raises its max snapshots to {count}.",
     "allProtectedRaise": "It's at its max snapshots and every one is protected, so taking another raises its max to {count}. Or unprotect or delete one below so it's replaced instead.",
     "allProtectedCantRaise": "All {count} snapshots are protected. Unprotect or delete one to make room.",
-    "cantRaiseAboveMaximum": "Its max can't go higher: an application can have at most {count} snapshots.",
-    "cantRaiseAllowance": "Its max can't go higher: the workspace's snapshot allowance is fully reserved. Lower another application's max snapshots to free some.",
+    "cantRaiseAboveMaximum": "Its max can't go higher: a builder can have at most {count} snapshots.",
+    "cantRaiseAllowance": "Its max can't go higher: the workspace's snapshot allowance is fully reserved. Lower another builder's max snapshots to free some.",
     "replaces": "It's at its max snapshots, so a new snapshot replaces “{name}”, its oldest unprotected one.",
     "confirmReplace": "Replace “{name}”? It's deleted once the new snapshot is ready.",
     "replaceAndCreate": "Replace and take snapshot",

@@ -152,13 +152,13 @@
     "noResults": "No results found",
     "noResultsSubtitle": "We couldn't find anything matching \"{searchTerm}\"",
     "welcome": "Search everything in your workspace",
-    "welcomeSubtitle": "Use the search box above to find applications, tables, fields, and more",
+    "welcomeSubtitle": "Use the search box above to find builders, tables, fields, and more",
     "navigate": "Navigate",
     "select": "Select",
     "close": "Close",
     "empty": "(empty)",
     "types": {
-      "applications": "Applications",
+      "applications": "Builders",
       "tables": "Tables",
       "fields": "Fields",
       "rows": "Rows"
@@ -200,7 +200,7 @@
   },
   "duplicateApplicationJobType": {
     "duplicating": "Duplicating",
-    "duplicatedTitle": "Application duplicated"
+    "duplicatedTitle": "Builder duplicated"
   },
   "createUserTemplateJobType": {
     "name": "Create template"
@@ -425,7 +425,7 @@
   },
   "leaveWorkspaceModal": {
     "title": "Leave {workspace}",
-    "message": "Are you sure you want to leave the workspace {workspace}? You won't be able to access the related applications anymore and if you want to regain access, one of the admins must invite you again. If you leave the workspace, it will not be deleted. All the other members will still have access to it. It is not possible to leave a workspace if you're the last admin because that will leave it unmaintained.",
+    "message": "Are you sure you want to leave the workspace {workspace}? You won't be able to access the related builders anymore and if you want to regain access, one of the admins must invite you again. If you leave the workspace, it will not be deleted. All the other members will still have access to it. It is not possible to leave a workspace if you're the last admin because that will leave it unmaintained.",
     "leave": "Leave workspace"
   },
   "exportWorkspaceModal": {
@@ -448,10 +448,10 @@
     "selectAll": "Select all",
     "deselectAll": "Deselect all",
     "onlyStructureLabel": "Export structure only",
-    "onlyStructureDescription": "If enabled, only the structure of the applications will be exported. The data will not be included."
+    "onlyStructureDescription": "If enabled, only the structure of the builders will be exported. The data will not be included."
   },
   "importWorkspaceModal": {
-    "createsIdentities": "Also creates the identities that come with the selected applications, with access to only those applications.",
+    "createsIdentities": "Also creates the identities that come with the selected builders, with access to only those builders.",
     "title": "Import Baserow data",
     "description": "You can import an existing Baserow data by uploading the .zip file from other Baserow instance.",
     "import": "Import data",
@@ -467,9 +467,9 @@
     "deselectAll": "Deselect all",
     "selectAll": "Select all",
     "databases": "Databases",
-    "applications": "Applications",
+    "applications": "Builders",
     "successTitle": "Successfully imported the Baserow data",
-    "successMessage": "Imported {count} applications",
+    "successMessage": "Imported {count} builders",
     "signatureVerificationNote": "It's not possible to import a zip file from an untrusted source.",
     "invalidResourceTitle": "Invalid resource",
     "invalidResourceMessage": "The provided file is not a valid Baserow export.",
@@ -480,7 +480,7 @@
     "importingTableData": "Importing data: {table}"
   },
   "importWorkspaceForm": {
-    "selectApplicationsToImport": "Select applications to import"
+    "selectApplicationsToImport": "Select builders to import"
   },
   "dashboardWorkspace": {
     "createApplication": "Create new"
@@ -605,7 +605,7 @@
   },
   "snapshotsWorkspaceSettings": {
     "title": "Snapshots",
-    "intro": "Each application has a max number of snapshots, reserved from this workspace's allowance. Once an application reaches it, a new snapshot replaces its oldest unprotected one.",
+    "intro": "Each builder has a max number of snapshots, reserved from this workspace's allowance. Once a builder reaches it, a new snapshot replaces its oldest unprotected one.",
     "adminsOnly": "Only workspace admins can see and change the snapshot settings.",
     "loadFailed": "The snapshot allowance and max snapshots couldn't be loaded.",
     "allowance": "Snapshot allowance",
@@ -615,9 +615,9 @@
     "held": "Snapshots held: {count}",
     "overAllowance": "This workspace reserves more snapshots than its allowance. Lower some max snapshots, or upgrade, to keep taking snapshots.",
     "defaultMaxSnapshots": "Default max snapshots",
-    "defaultMaxSnapshotsDescription": "The max snapshots of applications that don't have their own. Applications following it: {count}.",
-    "applications": "Max snapshots per application",
-    "columnApplication": "Application",
+    "defaultMaxSnapshotsDescription": "The max snapshots of builders that don't have their own. Builders following it: {count}.",
+    "applications": "Max snapshots per builder",
+    "columnApplication": "Builder",
     "columnMaxSnapshots": "Max snapshots",
     "columnSnapshots": "Snapshots",
     "maxSnapshotsDefault": "{count} (default)",
@@ -636,13 +636,13 @@
     "confirmDelete": "A max of {maxSnapshots} deletes {count} snapshot: the oldest unprotected one. | A max of {maxSnapshots} deletes {count} snapshots: the oldest unprotected ones.",
     "deleteAndSave": "Delete and save",
     "errorInvalid": "Enter a whole number, 0 or more.",
-    "errorAboveMaximum": "An application can have at most {count} snapshots.",
+    "errorAboveMaximum": "A builder can have at most {count} snapshots.",
     "errorExceedsAllowance": "Not enough of the workspace allowance is left. Up to {count}.",
     "errorBelowProtected": "It holds {count} protected snapshot, so its max can't be lower. | It holds {count} protected snapshots, so its max can't be lower.",
     "overAllowance": "This takes the workspace over its snapshot allowance ({used} of {limit} reserved). If it's still over after the grace period, new snapshots are paused until some max snapshots are lowered or the plan is upgraded."
   },
   "snapshotAllowanceWarning": {
-    "overAllowance": "A new application has a max of {maxSnapshots} snapshots by default, which takes this workspace over its snapshot allowance ({used} of {limit} reserved). Lower some max snapshots, or the default, to stay within it."
+    "overAllowance": "A new builder has a max of {maxSnapshots} snapshots by default, which takes this workspace over its snapshot allowance ({used} of {limit} reserved). Lower some max snapshots, or the default, to stay within it."
   },
   "generativeAIModelType": {
     "openai": "OpenAI",
@@ -776,7 +776,7 @@
   "templateInstall": {
     "use": "Use this template",
     "selectWorkspace": "Choose workspace",
-    "workspaceNoPermission": "You don't have permission to add applications to this workspace.",
+    "workspaceNoPermission": "You don't have permission to add builders to this workspace.",
     "more": "More",
     "copyLink": "Copy sharing link",
     "copyPrivateLink": "Copy private link",
@@ -784,7 +784,7 @@
     "noWorkspace": "A template is installed into a workspace. Create a workspace first, then install the template into it.",
     "noWorkspaceAskInvite": "You aren't a member of any workspace. A template is installed into a workspace, so you will need to be invited to a workspace by an administrator first.",
     "createWorkspace": "Create workspace",
-    "createsIdentities": "Also creates the identities that come with this template, with access to only its applications."
+    "createsIdentities": "Also creates the identities that come with this template, with access to only its builders."
   },
   "templateDetails": {
     "back": "Back to Templates",
@@ -921,11 +921,11 @@
     "noticeTitle": "What is not copied",
     "noticeSecrets": "Most passwords, tokens and API keys of integrations and data syncs.",
     "noticePasswords": "Values of password fields in your tables, including the passwords of your application users.",
-    "noticePeople": "People: collaborator field values, the user that automatic AI field updates run as, and role assignments, except those the identities that come with the copied applications have on them.",
+    "noticePeople": "People: collaborator field values, the user that automatic AI field updates run as, and role assignments, except those the identities that come with the copied builders have on them.",
     "noticePersonalViews": "Personal views.",
     "noticeReferences": "Connections to databases that are not included. Data sources, filters and triggers using them need to be set up again.",
     "noticeRest": "Everything else is shared as it is.",
-    "selectedApplications": "Nothing selected yet | 1 application selected | {count} applications selected"
+    "selectedApplications": "Nothing selected yet | 1 builder selected | {count} builders selected"
   },
   "templateIconSelectContext": {
     "search": "Search icons",
@@ -1009,8 +1009,8 @@
   },
   "trashModal": {
     "emptyTitle": "No workspaces found",
-    "emptyMessage": "You aren't a member of any workspace. Applications like databases belong to a workspace, so in order to create them you need to create a workspace.",
-    "emptyMessageWithoutCreatePermission": "You aren't a member of any workspace. Applications like databases belong to a workspace, so in order to create them you will need to be invited to a workspace by an administrator first."
+    "emptyMessage": "You aren't a member of any workspace. Builders like databases belong to a workspace, so in order to create them you need to create a workspace.",
+    "emptyMessageWithoutCreatePermission": "You aren't a member of any workspace. Builders like databases belong to a workspace, so in order to create them you will need to be invited to a workspace by an administrator first."
   },
   "uploadViaURLUserFileUpload": {
     "title": "Upload from a URL",
@@ -1429,18 +1429,18 @@
   "promoteIntegration": {
     "action": "Make available to the whole workspace",
     "title": "Make {name} available to the whole workspace",
-    "description": "Every application in {workspace} will be able to use it. From then on, only workspace admins can change or delete it, in the workspace settings.",
-    "keepsWorking": "This application keeps using it. Published versions keep their current copy until they're published again.",
+    "description": "Every builder in {workspace} will be able to use it. From then on, only workspace admins can change or delete it, in the workspace settings.",
+    "keepsWorking": "This builder keeps using it. Published versions keep their current copy until they're published again.",
     "confirm": "Make available",
     "successTitle": "Integration available to the whole workspace",
     "successMessage": "{name} is now listed in the workspace settings, under Integrations."
   },
   "applicationIntegrationSettings": {
-    "description": "The integrations this application can use. New ones are added when you set up a data source, action or user login.",
+    "description": "The integrations this builder can use. New ones are added when you set up a data source, action or user login.",
     "workspaceIntegrations": "Workspace",
     "manageInWorkspace": "Manage in workspace settings",
-    "applicationIntegrations": "This application",
-    "shareHint": "Use an integration in other applications by sharing it with the {workspace} from its menu.",
+    "applicationIntegrations": "This builder",
+    "shareHint": "Use an integration in other builders by sharing it with the {workspace} from its menu.",
     "shareHintWorkspace": "workspace"
   },
   "integrationEditForm": {
@@ -1453,7 +1453,7 @@
     "selectTypeFirst": "Choose the type first",
     "integrationPlaceholder": "Select an integration",
     "editIntegration": "Edit integration",
-    "applicationIntegrations": "This application",
+    "applicationIntegrations": "This builder",
     "workspaceIntegrations": "Workspace"
   },
   "dropdown": {
@@ -1771,7 +1771,7 @@
     "id": "ID",
     "name": "Name",
     "members": "Members",
-    "applications": "Applications",
+    "applications": "Builders",
     "created": "Created",
     "rowCount": "Row count",
     "freeUsers": "Free users",
@@ -1785,7 +1785,7 @@
   "deleteWorkspaceModal": {
     "title": "Delete {name}",
     "confirmation": "Are you sure you want to delete the workspace: {name}?",
-    "comment": "The workspace will be permanently deleted, including the related applications. It is not possible to undo this action.",
+    "comment": "The workspace will be permanently deleted, including the related builders. It is not possible to undo this action.",
     "delete": "Delete workspace {name}"
   },
   "activeUsers": {
@@ -1926,7 +1926,7 @@
     "totals": "Totals",
     "totalUsers": "Total users",
     "totalWorkspaces": "Total workspaces",
-    "totalApplications": "Total applications",
+    "totalApplications": "Total builders",
     "newUsers": "New users",
     "newUsers24h": "New users last 24 hours",
     "newUsers7days": "New users last 7 days",
@@ -2163,7 +2163,7 @@
     "loadError": "Could not load workspace integrations.",
     "retry": "Try again",
     "actions": "Integration actions",
-    "subtitle": "Every application in this workspace can use these integrations. Changes reach published Builder applications and Automation workflows when they're published again.",
+    "subtitle": "Every builder in this workspace can use these integrations. Changes reach published applications and automation workflows when they're published again.",
     "search": "Search integrations",
     "create": "Create integration",
     "name": "Name",
@@ -2172,10 +2172,10 @@
     "edit": "Edit integration",
     "delete": "Delete integration",
     "emptyTitle": "No integrations yet",
-    "emptyDescription": "Create an integration here to set it up once and use it in every application in this workspace.",
-    "emptyReadOnlyDescription": "Workspace admins can add integrations here for applications in this workspace to use.",
+    "emptyDescription": "Create an integration here to set it up once and use it in every builder in this workspace.",
+    "emptyReadOnlyDescription": "Workspace admins can add integrations here for builders in this workspace to use.",
     "deleteTitle": "Delete integration",
-    "deleteMessage": "Every application in this workspace that uses {name} loses this integration until it's restored from the trash. Published Builder applications and Automation workflows keep their own copy until they're published again."
+    "deleteMessage": "Every builder in this workspace that uses {name} loses this integration until it's restored from the trash. Published applications and automation workflows keep their own copy until they're published again."
   },
   "managementPages": {
     "you": "You"
@@ -2223,7 +2223,7 @@
     "tabTitle": "Invitation links",
     "title": "{count} invitation links in {workspace}",
     "search": "Search invitation links",
-    "description": "Manage the invite links to this workspace and to its applications, tables, views and teams.",
+    "description": "Manage the invite links to this workspace and to its builders, tables, views and teams.",
     "name": "Name",
     "to": "To",
     "inviteAs": "Invite as",
@@ -2231,6 +2231,6 @@
     "unnamed": "Unnamed link",
     "workspaceTarget": "Workspace",
     "emptyTitle": "No invitation links yet",
-    "emptyDescription": "Invitation links you can manage show up here. Create a link to the workspace from the invite button on the Members page, to an application, table or view from its share dialog, or to a team from its members."
+    "emptyDescription": "Invitation links you can manage show up here. Create a link to the workspace from the invite button on the Members page, to a builder, table or view from its share dialog, or to a team from its members."
   }
 }
