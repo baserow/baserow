@@ -1,0 +1,14 @@
+[package]
+name = "baserow_xlsx"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+name = "baserow_xlsx"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py311"] }
+rust_xlsxwriter = { version = "0.105", features = ["constant_memory"] }

@@ -155,11 +155,19 @@ ENV UV_PYTHON_DOWNLOADS=0 \
     UV_CACHE_DIR=/tmp/baserow_uv_cache \
     UV_VERBOSE=1 \
     PYTHONUNBUFFERED=1 \
-    PATH="/baserow/venv/bin:$PATH" \
+    RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    CARGO_TARGET_DIR=/tmp/cargo-target \
+    PATH="/baserow/venv/bin:/usr/local/cargo/bin:$PATH" \
     PYTHONPATH="/baserow/backend/src:/baserow/premium/backend/src:/baserow/enterprise/backend/src"
 
 # hadolint ignore=DL3022
 COPY --from=ghcr.io/astral-sh/uv:0.12.24 /uv /uvx /bin/
+# The Rust toolchain builds our Rust packages, such as backend/rust/baserow_xlsx.
+# hadolint ignore=DL3022
+COPY --from=rust:1.100.1-slim-trixie /usr/local/rustup /usr/local/rustup
+# hadolint ignore=DL3022
+COPY --chown=$UID:$GID --from=rust:1.100.1-slim-trixie /usr/local/cargo /usr/local/cargo
 
 # Create baserow directory structure (including subdirs for COPY targets)
 RUN mkdir -p /baserow/ && chown -R $UID:$GID /baserow/
@@ -171,6 +179,7 @@ RUN --mount=type=cache,target=$UV_CACHE_DIR,sharing=locked,uid=$UID,gid=$GID \
     --mount=type=bind,source=LICENSE,target=/baserow/LICENSE \
     --mount=type=bind,source=backend/uv.lock,target=/baserow/backend/uv.lock \
     --mount=type=bind,source=backend/pyproject.toml,target=/baserow/backend/pyproject.toml \
+    --mount=type=bind,source=backend/rust,target=/baserow/backend/rust \
     --mount=type=bind,source=premium/LICENSE,target=/baserow/premium/LICENSE \
     --mount=type=bind,source=premium/backend/pyproject.toml,target=/baserow/premium/backend/pyproject.toml \
     --mount=type=bind,source=enterprise/LICENSE,target=/baserow/enterprise/LICENSE \
@@ -203,6 +212,7 @@ COPY --chown=$UID:$GID enterprise/LICENSE /baserow/enterprise/LICENSE
 RUN --mount=type=cache,target=$UV_CACHE_DIR,sharing=locked,uid=$UID,gid=$GID \
     --mount=type=bind,source=backend/uv.lock,target=/baserow/backend/uv.lock \
     --mount=type=bind,source=backend/pyproject.toml,target=/baserow/backend/pyproject.toml \
+    --mount=type=bind,source=backend/rust,target=/baserow/backend/rust \
     --mount=type=bind,source=premium/backend/pyproject.toml,target=/baserow/premium/backend/pyproject.toml \
     --mount=type=bind,source=enterprise/backend/pyproject.toml,target=/baserow/enterprise/backend/pyproject.toml \
     uv sync --frozen --no-install-workspace --no-install-project \
@@ -369,7 +379,10 @@ ENV DOCKER_USER=baserow_docker_user \
     UV_PROJECT_ENVIRONMENT=/baserow/venv \
     UV_CACHE_DIR=/tmp/baserow_uv_cache_dev \
     PYTHONUNBUFFERED=1 \
-    PATH=/baserow/venv/bin:$PATH \
+    RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    CARGO_TARGET_DIR=/tmp/cargo-target \
+    PATH=/baserow/venv/bin:/usr/local/cargo/bin:$PATH \
     PYTHONPATH=/baserow/backend/src:/baserow/premium/backend/src:/baserow/enterprise/backend/src:/baserow/backend/tests:/baserow/premium/backend/tests:/baserow/enterprise/backend/tests \
     DJANGO_SETTINGS_MODULE=baserow.config.settings.dev
 
@@ -387,6 +400,11 @@ COPY --from=mox-builder /usr/local/bin/mox /usr/local/bin/mox
 COPY --from=quickjs-wasi-builder /usr/local/lib/baserow/qjs.wasm /usr/local/lib/baserow/qjs.wasm
 # hadolint ignore=DL3022
 COPY --from=ghcr.io/astral-sh/uv:0.12.24 /uv /uvx /bin/
+# The Rust toolchain builds our Rust packages, such as backend/rust/baserow_xlsx.
+# hadolint ignore=DL3022
+COPY --from=rust:1.100.1-slim-trixie /usr/local/rustup /usr/local/rustup
+# hadolint ignore=DL3022
+COPY --chown=$UID:$GID --from=rust:1.100.1-slim-trixie /usr/local/cargo /usr/local/cargo
 
 # Create directory structure to install dependencies
 RUN mkdir -p /baserow/backend/docker /baserow/premium/ /baserow/enterprise/ /baserow/media && \
@@ -403,6 +421,7 @@ COPY --chown=$UID:$GID enterprise/LICENSE /baserow/enterprise/LICENSE
 RUN --mount=type=cache,target=$UV_CACHE_DIR,sharing=locked,uid=$UID,gid=$GID \
     --mount=type=bind,source=backend/uv.lock,target=/baserow/backend/uv.lock \
     --mount=type=bind,source=backend/pyproject.toml,target=/baserow/backend/pyproject.toml \
+    --mount=type=bind,source=backend/rust,target=/baserow/backend/rust \
     --mount=type=bind,source=premium/backend/pyproject.toml,target=/baserow/premium/backend/pyproject.toml \
     --mount=type=bind,source=enterprise/backend/pyproject.toml,target=/baserow/enterprise/backend/pyproject.toml \
     uv sync --frozen --no-install-workspace --no-install-project

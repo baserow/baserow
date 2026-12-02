@@ -1758,7 +1758,7 @@ def test_excel_export_falls_back_to_openpyxl_when_the_rust_writer_fails(
         premium_data_fixture, "value"
     )
 
-    with patch("rustpy_xlsxwriter.FastExcel", side_effect=error):
+    with patch("baserow_xlsx.write_sheet", side_effect=error):
         job, wb_bytes = run_export_job_with_mock_storage(
             table,
             grid_view,

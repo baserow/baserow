@@ -35,7 +35,13 @@ This guide covers running Baserow's backend and frontend natively on your machin
    curl -LsSf https://astral.sh/uv/install.sh | sh
    ```
 
-5. **Node.js 24.15 or later (24.x)** - For the frontend
+5. **Rust** - Builds the backend's Rust packages, such as the Excel export writer
+   in `backend/rust/baserow_xlsx`. `uv sync` compiles them on first install.
+   ```bash
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+   ```
+
+6. **Node.js 24.15 or later (24.x)** - For the frontend
    ```bash
    # Using nvm (recommended)
    curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
@@ -49,11 +55,11 @@ This guide covers running Baserow's backend and frontend natively on your machin
    with this module`; run `nvm install 24` again (or `brew upgrade node@24`) to get
    the latest 24.x. nvm keeps global packages per Node version, so run
    `npm install -g yarn` again after switching.
-6. **Yarn** - Frontend package manager
+7. **Yarn** - Frontend package manager
    ```bash
    npm install -g yarn
    ```
-7. **Git** - Install from https://git-scm.com/downloads
+8. **Git** - Install from https://git-scm.com/downloads
 
 See [supported.md](../installation/supported.md) for minimum version requirements.
 
@@ -64,6 +70,7 @@ docker -v
 just --version
 python3 --version
 uv --version
+cargo --version
 node -v
 yarn -v
 git --version

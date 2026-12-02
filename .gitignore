@@ -175,3 +175,6 @@ web-frontend/storybook-static
 
 .agent
 MEMORY.md
+
+# Rust build output
+backend/rust/*/target/

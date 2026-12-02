@@ -102,7 +102,7 @@ dependencies = [
     "requests-futures>=1.1.0",
     "httpx>=0.28.1,<1",
     "xlrd==2.0.2",
-    "rustpy-xlsxwriter==0.9.2",
+    "baserow-xlsx",
     "django-oauth-toolkit==3.4.1",
 ]
 
@@ -219,6 +219,10 @@ django = ["django"]
 [tool.uv]
 package = true
 environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
+
+[tool.uv.sources]
+# Built from source with maturin, so installing the backend needs a Rust toolchain.
+baserow-xlsx = { path = "rust/baserow_xlsx" }
 
 [tool.uv.workspace]
 members = ["../premium/backend", "../enterprise/backend"]

@@ -26,3 +26,12 @@ updates:
     directory: "/backend"
     schedule:
       interval: "monthly"
+
+  # =============================================================================
+  # Cargo (Rust) ecosystem
+  # =============================================================================
+
+  - package-ecosystem: "cargo"
+    directory: "/backend/rust/baserow_xlsx"
+    schedule:
+      interval: "monthly"

@@ -2008,7 +2008,7 @@ BASEROW_LAZY_LOADED_LIBRARIES = [
     "jira2markdown",
     "saml2",
     "openpyxl",
-    "rustpy_xlsxwriter",
+    "baserow_xlsx",
     "numpy",
 ]
 

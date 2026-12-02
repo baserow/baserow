@@ -1,4 +1,3 @@
-import itertools
 import json
 import shutil
 import tempfile
@@ -196,53 +195,27 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
         Excel file.
         """
 
-        from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+        from baserow_xlsx import cell_text
 
-        def clean_text(value):
-            # Strip XML-illegal control chars that crash openpyxl's check_string.
-            return ILLEGAL_CHARACTERS_RE.sub("", str(value))
+        headers = [str(value) for value in self.headers.values()]
+        row_count, rows = file_writer.iter_rows(self.queryset)
 
-        def excel_cell_text(value):
-            # The Rust writer stores "\r" as "_x000D_", which Excel decodes but
-            # other readers such as pandas show as is, so keep line breaks as
-            # "\n" alone, as Excel itself does.
-            value = clean_text(value).replace("\r\n", "\n").replace("\r", "\n")
-            # Excel limits a cell to 32,767 UTF-16 code units, and the Rust
-            # writer refuses longer strings, so cut them to fit. Characters
-            # such as emoji take two units each.
-            if len(value) > 32767 // 2:
-                value = value.encode("utf-16-le")[: 32767 * 2].decode(
-                    "utf-16-le", "ignore"
-                )
-            return value
-
-        headers = [excel_cell_text(value) for value in self.headers.values()]
-        rows = None
-
-        # The Rust writer is several times faster, but it keys each row dict by
-        # header and writes those keys as the header row. That needs a header,
-        # headers that are still unique once cleaned, and at least one row, as
-        # it takes the header from the first row. It also refuses rows past
-        # Excel's last row, so those exports keep using openpyxl.
-        if excel_include_header and len(set(headers)) == len(headers):
-            row_count, rows = file_writer.iter_rows(self.queryset)
-            # Rows can be deleted between the count and the read, so check
-            # that a first row really comes.
-            first_row = next(rows, None) if 0 < row_count < 1048576 else None
-            if first_row is not None:
-                records = (
-                    {
-                        header: excel_cell_text(field_serializer(row)[2])
-                        for header, field_serializer in zip(
-                            headers, self.field_serializers
-                        )
-                    }
-                    for row, _ in itertools.chain([first_row], rows)
-                )
-                if self._write_with_rust_writer(file_writer, records):
-                    return
-                # The rows were consumed, so read them again.
-                rows = None
+        # Our Rust writer is several times faster than openpyxl. It refuses rows
+        # past Excel's last row, where openpyxl writes a file that Excel opens
+        # with a warning, so those exports keep using openpyxl.
+        if row_count < 1048576:
+            values = (
+                [
+                    str(field_serializer(row)[2])
+                    for field_serializer in self.field_serializers
+                ]
+                for row, _ in rows
+            )
+            header = headers if excel_include_header else None
+            if self._write_with_rust_writer(file_writer, values, header):
+                return
+            # The rows were consumed, so read them again.
+            _, rows = file_writer.iter_rows(self.queryset)
 
         from openpyxl import Workbook
         from openpyxl.cell.cell import WriteOnlyCell
@@ -251,7 +224,8 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
         worksheet = workbook.create_sheet()
 
         def text_cell(value):
-            value = excel_cell_text(value)
+            # Prepare the value as the Rust writer does, so both write the same.
+            value = cell_text(str(value))
             # openpyxl types a string that starts with "=" as a live formula
             # cell, so a user defined field name or cell value could carry a
             # formula injection (CWE-1236). Force those to an explicit string
@@ -265,8 +239,6 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
         if excel_include_header:
             worksheet.append([text_cell(value) for value in headers])
 
-        if rows is None:
-            _, rows = file_writer.iter_rows(self.queryset)
         for row, _ in rows:
             worksheet.append(
                 [
@@ -277,33 +249,34 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
 
         workbook.save(file_writer._file)
 
-    def _write_with_rust_writer(self, file_writer: FileWriter, records) -> bool:
+    def _write_with_rust_writer(
+        self, file_writer: FileWriter, rows, header: Optional[List[str]]
+    ) -> bool:
         """
-        Writes the records with the Rust writer. Returns False, having written
-        nothing, if the writer itself fails, so that the caller can use openpyxl
-        instead. Errors raised while reading the records, such as a cancelled
-        job, are raised as they are.
+        Writes the rows with `baserow_xlsx`, our Rust xlsx writer. Returns False,
+        having written nothing, if the writer itself fails, so that the caller
+        can use openpyxl instead. Errors raised while reading the rows, such as
+        a cancelled job, are raised as they are.
         """
 
-        from rustpy_xlsxwriter import FastExcel
+        from baserow_xlsx import write_sheet
 
         reading_failed = False
 
-        def checked_records():
+        def checked_rows():
             nonlocal reading_failed
             try:
-                yield from records
+                yield from rows
             except BaseException:
                 reading_failed = True
                 raise
 
-        # Given a file object, the writer builds the whole file in memory.
-        # Given a path, it streams it to disk, so write to a temporary file and
-        # copy that over. It writes every value as a text cell, so a
+        # The writer streams the file to disk, so it needs a path rather than
+        # the export's file object. It writes every value as a text cell, so a
         # "="-leading value never becomes a formula.
         with tempfile.NamedTemporaryFile(suffix=".xlsx") as tmp:
             try:
-                FastExcel(tmp.name).sheet("Sheet", checked_records()).save()
+                write_sheet(tmp.name, checked_rows(), header=header, sheet_name="Sheet")
             except BaseException as exc:
                 # A Rust panic surfaces as pyo3's PanicException, which derives
                 # from BaseException, so it is caught here as well.
