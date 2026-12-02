@@ -117,7 +117,7 @@ def test_import_arms_the_copy_only_when_publishing(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("service_type_class,create_service", PUBLISHABLE_TRIGGER_TYPES)
+@pytest.mark.parametrize("service_type_class,create_service", WEBHOOK_TRIGGER_TYPES)
 def test_import_of_a_test_run_copy_does_not_arm_the_copy(
     data_fixture, service_type_class, create_service
 ):

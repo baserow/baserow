@@ -255,27 +255,12 @@ def test_0047_release_test_run_copy_trigger_addresses(migrator):
         token=token,
         is_public=True,
     )
-    next_run_at = timezone.now() + timedelta(hours=1)
-    live_periodic = create_trigger(
-        WorkflowState.LIVE,
-        "CorePeriodicTriggerNode",
-        "CorePeriodicService",
-        next_run_at=next_run_at,
-    )
-    copy_periodic = create_trigger(
-        WorkflowState.TEST_CLONE,
-        "CorePeriodicTriggerNode",
-        "CorePeriodicService",
-        next_run_at=next_run_at,
-    )
-
     new_state = migrator.migrate(migrate_to)
 
     HTTPTrigger = new_state.apps.get_model("integrations", "CoreHTTPTriggerService")
     EmailTrigger = new_state.apps.get_model(
         "integrations", "CoreInboundEmailTriggerService"
     )
-    Periodic = new_state.apps.get_model("integrations", "CorePeriodicService")
 
     live_http = HTTPTrigger.objects.get(id=live_http.id)
     assert (live_http.uid, live_http.is_public) == (uid, True)
@@ -288,6 +273,3 @@ def test_0047_release_test_run_copy_trigger_addresses(migrator):
     copy_email = EmailTrigger.objects.get(id=copy_email.id)
     assert copy_email.token != token
     assert copy_email.is_public is False
-
-    assert Periodic.objects.get(id=live_periodic.id).next_run_at == next_run_at
-    assert Periodic.objects.get(id=copy_periodic.id).next_run_at is None

@@ -135,16 +135,18 @@ class ImportExportConfig:
     is_test_run_copy: bool = False
     """
     Whether the publish makes the private copy a test run executes instead of
-    the version that goes live. Triggers of that copy get their own address and
-    aren't armed: the newest public trigger with an address receives its real
-    events, so a copy keeping the address would take them from the live version.
+    the version that goes live. Triggers reached through an address (a webhook
+    URL, an inbound email address) get a new one in that copy and aren't armed:
+    the newest public trigger with an address receives its real events, so a
+    copy keeping the address would take them from the live version.
     """
 
     @property
-    def arms_triggers(self) -> bool:
+    def keeps_trigger_addresses(self) -> bool:
         """
-        Whether imported trigger services keep their public address and start
-        receiving real events: only when publishing the version that goes live.
+        Whether imported triggers reached through an address keep it and are
+        armed to receive real events: only when publishing the version that goes
+        live.
         """
 
         return self.is_publishing and not self.is_test_run_copy

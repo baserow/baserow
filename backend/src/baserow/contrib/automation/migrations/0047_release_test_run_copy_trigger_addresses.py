@@ -19,14 +19,13 @@ def release_test_run_copy_trigger_addresses(apps, schema_editor):
     email token of the draft and was made public. Being the newest public
     service with that address, it then received the real requests in place of
     the published version, which ignored them. Gives every such copy its own
-    private address and unschedules its periodic triggers.
+    private address.
     """
 
     http_trigger_model = apps.get_model("integrations", "CoreHTTPTriggerService")
     email_trigger_model = apps.get_model(
         "integrations", "CoreInboundEmailTriggerService"
     )
-    periodic_model = apps.get_model("integrations", "CorePeriodicService")
 
     services = []
     for service in _in_test_run_copy(http_trigger_model).only("id").iterator():
@@ -44,10 +43,6 @@ def release_test_run_copy_trigger_addresses(apps, schema_editor):
         services.append(service)
     email_trigger_model.objects.bulk_update(
         services, ["token", "is_public"], batch_size=BATCH_SIZE
-    )
-
-    _in_test_run_copy(periodic_model).filter(next_run_at__isnull=False).update(
-        next_run_at=None
     )
 
 

@@ -2677,9 +2677,8 @@ class CorePeriodicTriggerServiceType(TriggerServiceTypeMixin, CoreServiceType):
         **kwargs,
     ) -> CorePeriodicService:
         """
-        Arms the copy when publishing the live version. `next_run_at` is runtime
-        state that is never serialized, so every other import (a test run's copy
-        included) produces an unscheduled service.
+        Arms the copy when publishing. `next_run_at` is runtime state that is
+        never serialized, so every other import produces an unscheduled service.
 
         :param serialized_values: The deserialized values.
         :param id_mapping: The map of exported ids to newly created ids.
@@ -2696,7 +2695,7 @@ class CorePeriodicTriggerServiceType(TriggerServiceTypeMixin, CoreServiceType):
             **kwargs,
         )
 
-        if import_export_config and import_export_config.arms_triggers:
+        if import_export_config and import_export_config.is_publishing:
             self.arm(service)
 
         return service
@@ -3505,8 +3504,10 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         :return: The imported service.
         """
 
-        arms = bool(import_export_config and import_export_config.arms_triggers)
-        if not arms:
+        keeps_address = bool(
+            import_export_config and import_export_config.keeps_trigger_addresses
+        )
+        if not keeps_address:
             serialized_values["uid"] = str(uuid.uuid4())
 
         service = super().import_serialized(
@@ -3517,7 +3518,7 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
             **kwargs,
         )
 
-        if arms:
+        if keeps_address:
             self.arm(service)
 
         return service
@@ -3780,8 +3781,10 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         :return: The imported service.
         """
 
-        arms = bool(import_export_config and import_export_config.arms_triggers)
-        if import_export_config and not arms:
+        keeps_address = bool(
+            import_export_config and import_export_config.keeps_trigger_addresses
+        )
+        if import_export_config and not keeps_address:
             serialized_values["token"] = generate_inbound_email_token()
 
         service = super().import_serialized(
@@ -3792,7 +3795,7 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
             **kwargs,
         )
 
-        if arms:
+        if keeps_address:
             self.arm(service)
 
         return service
