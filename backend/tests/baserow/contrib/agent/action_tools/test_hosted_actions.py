@@ -332,7 +332,7 @@ def test_row_changes_are_reported_as_made_by_an_agent(api_client, people):
     with patch.object(action_done, "send") as send:
         call(deleted["id"], {"row_id": rows[0].id})
 
-    assert send.call_args.kwargs["source"] == "agent"
+    assert send.call_args.kwargs["action_source"] == "agent"
 
 
 @pytest.mark.django_db

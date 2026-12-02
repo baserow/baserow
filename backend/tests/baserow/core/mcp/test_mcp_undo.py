@@ -285,7 +285,7 @@ def test_tool_changes_are_reported_as_made_through_mcp(setup):
     with patch.object(action_done, "send") as send:
         _call(endpoint, "create_rows", {"table_id": table.id, "rows": [{"Name": "A"}]})
 
-    assert send.call_args.kwargs["source"] == "mcp"
+    assert send.call_args.kwargs["action_source"] == "mcp"
 
 
 @pytest.mark.django_db

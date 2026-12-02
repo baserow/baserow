@@ -319,7 +319,7 @@ class ActionType(
             action_timestamp=action_timestamp,
             workspace=workspace,
             session=session,
-            source=get_action_source(user),
+            action_source=get_action_source(user),
             scope=scope,
             action_group=action_group,
             action_uuid=str(uuid4()),

@@ -1,5 +1,6 @@
 from typing import Any, Dict, List, Optional, Union
 
+from baserow.contrib.automation.constants import AUTOMATION_ACTION_SOURCE
 from baserow.contrib.automation.data_providers.registries import (
     automation_data_provider_type_registry,
 )
@@ -14,7 +15,7 @@ from baserow.core.services.dispatch_context import DispatchContext
 class AutomationDispatchContext(DispatchContext):
     own_properties = ["workflow", "event_payload", "history"]
 
-    action_source = "automation"
+    action_source = AUTOMATION_ACTION_SOURCE
 
     # The answer and the body have always had a whole timeout each here, so
     # an external request keeps both until #6117 settles a stricter one.

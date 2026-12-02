@@ -272,7 +272,7 @@ def test_a_tool_change_is_reported_as_made_by_an_agent(workspace_data):
             {"table_id": workspace_data.table.id, "rows": [{"Name": "Plan"}]},
         )
 
-    assert send.call_args.kwargs["source"] == "agent"
+    assert send.call_args.kwargs["action_source"] == "agent"
 
 
 @pytest.mark.django_db

@@ -45,4 +45,4 @@ def test_a_done_action_carries_its_source(data_fixture):
     with patch.object(action_done, "send") as send:
         CreateRowsActionType.do(user=user, table=table, rows_values=[{}])
 
-    assert send.call_args.kwargs["source"] == "browser"
+    assert send.call_args.kwargs["action_source"] == "browser"

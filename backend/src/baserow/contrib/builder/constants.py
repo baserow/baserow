@@ -1,6 +1,7 @@
 from django.db import models
 
 IMPORT_SERIALIZED_IMPORTING = "importing"
+APPLICATION_ACTION_SOURCE = "application"
 
 # A color field can store a hex color value, e.g. "#abc123ff". It can also
 # store an arbitrary string, like "transparent" or "my customer color".

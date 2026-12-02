@@ -92,7 +92,7 @@ def test_capture_event_action_done(
             action_command_type=ActionCommandType.DO,
             workspace=None,
             session="session",
-            source="browser",
+            action_source="browser",
         )
 
     with django_capture_on_commit_callbacks(execute=True):
@@ -110,7 +110,6 @@ def test_capture_event_action_done(
         {"must_be_kept": "yes", "action_source": "browser"},
         workspace=None,
         session="session",
-        has_person_profile=True,
     )
 
 
@@ -132,7 +131,7 @@ def test_capture_event_action_done_failure_does_not_skip_other_callbacks(
             action_command_type=ActionCommandType.DO,
             workspace=None,
             session="session",
-            source="browser",
+            action_source="browser",
         )
         transaction.on_commit(next_callback)
 
@@ -161,7 +160,7 @@ def test_capture_event_action_done_skips_opted_out_types(
             action_command_type=ActionCommandType.DO,
             workspace=None,
             session="session",
-            source="browser",
+            action_source="browser",
         )
 
     mock_capture_event.assert_not_called()
@@ -186,7 +185,7 @@ def test_capture_event_action_done_sends_an_identity_without_a_person_profile(
             action_command_type=ActionCommandType.DO,
             workspace=workspace,
             session=None,
-            source="agent",
+            action_source="agent",
         )
 
     mock_capture_event.assert_called_once_with(
@@ -195,7 +194,6 @@ def test_capture_event_action_done_sends_an_identity_without_a_person_profile(
         {"must_be_kept": "yes", "action_source": "agent"},
         workspace=workspace,
         session=None,
-        has_person_profile=False,
     )
 
 
@@ -207,9 +205,7 @@ def test_capture_event_without_a_person_profile_leaves_out_the_email(data_fixtur
     workspace = data_fixture.create_workspace()
     identity = data_fixture.create_identity(workspace=workspace, name="Writer")
 
-    capture_user_event(
-        identity, "test", {}, workspace=workspace, has_person_profile=False
-    )
+    capture_user_event(identity, "test", {}, workspace=workspace)
 
     posthog.capture.assert_called_once_with(
         distinct_id=identity.id,
@@ -239,7 +235,7 @@ def test_capture_event_action_done_reads_nothing_when_posthog_is_off(
         action_command_type=ActionCommandType.DO,
         workspace=None,
         session="session",
-        source="browser",
+        action_source="browser",
     )
 
     action_type.get_analytics_properties.assert_not_called()

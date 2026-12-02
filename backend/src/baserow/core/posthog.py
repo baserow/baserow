@@ -84,7 +84,6 @@ def capture_user_event(
     properties: dict,
     session: Optional[str] = None,
     workspace: Optional[Workspace] = None,
-    has_person_profile: bool = True,
 ):
     """
     Captures a Posthog event of a user in a consistent property format.
@@ -97,16 +96,19 @@ def capture_user_event(
     :param session: A unique session id that identifies the user throughout their
         session.
     :param workspace: Optionally the workspace related to the event.
-    :param has_person_profile: False for a subject that isn't a person, like an
-        identity, whose event then gets no person profile and no email.
     """
 
+    has_person_profile = True
     if user is None or user.is_anonymous:
         # The user_id cannot be None. It's needed by Posthog to identify the user
         user_id = str(uuid4())
         user_email = None
     else:
         user_id = user.id
+        has_person_profile = subject_type_registry.get_specific_type(
+            user
+        ).is_interactive_user
+        # The email of a subject that isn't a person, like an identity, is a key.
         user_email = user.email if has_person_profile else None
 
     properties["user_email"] = user_email
@@ -132,16 +134,11 @@ def capture_event_action_done(
     action_command_type,
     workspace,
     session,
-    source,
+    action_source,
     **kwargs,
 ):
     if not settings.POSTHOG_ENABLED:
         return
-
-    subject_type = (
-        subject_type_registry.get_specific_type(user) if user is not None else None
-    )
-    is_person = subject_type is None or subject_type.is_interactive_user
 
     # Only capture do commands for now because the undo might make it more difficult
     # to do analytics on the data.
@@ -150,15 +147,10 @@ def capture_event_action_done(
         and action_type.capture_analytics_event
     ):
         properties = action_type.get_analytics_properties(deepcopy(action_params))
-        properties["action_source"] = source
+        properties["action_source"] = action_source
         transaction.on_commit(
             lambda: capture_user_event(
-                user,
-                action_type.type,
-                properties,
-                workspace=workspace,
-                session=session,
-                has_person_profile=is_person,
+                user, action_type.type, properties, workspace=workspace, session=session
             ),
             robust=True,
         )
