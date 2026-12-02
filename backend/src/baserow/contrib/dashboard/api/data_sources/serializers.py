@@ -119,7 +119,16 @@ class DashboardDispatchSerializer(serializers.Serializer):
         required=False,
         help_text="The viewer's IANA timezone or fixed UTC offset (±HH:MM).",
     )
-    widget_data = serializers.DictField(required=False, default=dict)
+    widget_data = serializers.DictField(
+        required=False,
+        default=dict,
+        help_text=(
+            "Viewer selections keyed by widget ID. A Date filter accepts an ISO date "
+            "or, in range mode, an object with inclusive start and end dates, e.g. "
+            '{"start": "2026-11-29", "end": "2026-12-01"}. '
+            "Send an empty string to clear a Date filter or omit its key to use its default."
+        ),
+    )
 
     def validate_timezone(self, value):
         try:
