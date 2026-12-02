@@ -79,6 +79,27 @@ async def _crash(run: ChatRun, journal: ChatRunJournal) -> None:
 
 
 @pytest.mark.django_db(transaction=True)
+def test_queued_editor_followup_loses_its_target_before_the_worker_starts(
+    assistant_run, mocker
+):
+    run = assistant_run()
+    chat = AssistantChat.objects.get(pk=run.chat_id)
+    chat.editor_context = {
+        "action": "update_service_filters",
+        "target": {"kind": "builder_data_source", "id": 0},
+        "label": "Deleted source",
+    }
+    chat.save(update_fields=["editor_context"])
+    resolve_model = mocker.patch(
+        "baserow_enterprise.assistant.chat_run_type.resolve_assistant_model"
+    )
+    execute_chat_run(str(run.id))
+    run.refresh_from_db()
+    assert run.status == ChatRunStatus.FAILED and run.error_code == ERROR_ACCESS_LOST
+    resolve_model.assert_not_called()
+
+
+@pytest.mark.django_db(transaction=True)
 def test_the_first_background_reply_continues_existing_history_without_replaying_it(
     enterprise_data_fixture,
     assistant_test_model,
@@ -309,6 +330,11 @@ def test_tools_run_with_the_context_of_the_sending_request(
     action = Action.objects.get(type=CreateApplicationActionType.type)
     assert action.session == run.context["client_session_id"]
     assert str(action.action_group) == run.context["action_group_id"]
+    run.refresh_from_db()
+    undo = {"group_id": str(action.action_group), "session_id": action.session}
+    assert run.outcome["undo"] == undo
+    saved_reply = AssistantHandler().list_chat_messages(chat)[-1]
+    assert saved_reply.undo.model_dump() == undo
 
 
 @pytest.mark.django_db(transaction=True)

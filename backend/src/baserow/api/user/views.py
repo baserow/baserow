@@ -917,6 +917,33 @@ class UndoView(APIView):
         return Response(serializer.data, status=200)
 
 
+class UndoGroupView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        operation_id="undo_group",
+        tags=["User"],
+        parameters=[
+            OpenApiParameter(
+                settings.CLIENT_SESSION_ID_HEADER,
+                str,
+                OpenApiParameter.HEADER,
+                required=True,
+            )
+        ],
+        description="Undo the complete action group in the current user session across all its scopes.",
+        request=None,
+        responses={200: UndoRedoResponseSerializer},
+    )
+    @map_exceptions(UNDO_REDO_EXCEPTIONS_MAP)
+    def patch(self, request, group_id):
+        session_id = get_untrusted_client_session_id(request.user)
+        if session_id is None:
+            raise ClientSessionIdHeaderNotSetException()
+        actions = ActionHandler.undo_group(request.user, session_id, group_id)
+        return Response(UndoRedoResponseSerializer({"actions": actions}).data)
+
+
 class RedoView(APIView):
     permission_classes = (IsAuthenticated,)
 

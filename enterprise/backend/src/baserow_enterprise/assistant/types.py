@@ -72,7 +72,16 @@ class DashboardUIContext(BaseModel):
     name: str
 
 
+class EditorUIContext(BaseModel):
+    """Original editor of a conversation resumed from history."""
+
+    action: str
+    target: dict[str, int | str]
+    label: str
+
+
 class UIContext(BaseModel):
+    editor: EditorUIContext | None = None
     workspace: WorkspaceUIContext
     # database builder context
     database: Optional[ApplicationUIContext] = None
@@ -148,7 +157,13 @@ class AiReasoningChunk(BaseModel):
     content: str = Field(description="The reasoning content of the AI message chunk")
 
 
+class ReplyUndo(BaseModel):
+    group_id: str
+    session_id: str
+
+
 class AiMessage(AiMessageChunk):
+    undo: ReplyUndo | None = Field(default=None, exclude_if=lambda value: value is None)
     onboarding_target: dict[str, Any] | None = Field(
         default=None,
         description="The table created during onboarding, opened when the run ends.",

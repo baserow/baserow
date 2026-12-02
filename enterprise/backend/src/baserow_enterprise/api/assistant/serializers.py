@@ -153,6 +153,7 @@ class AssistantChatSerializer(serializers.ModelSerializer):
         fields = (
             "uuid",
             "chat_id",
+            "editor_context",
             "user_id",
             "workspace_id",
             "title",
@@ -172,7 +173,13 @@ class AssistantMessageRole(StrEnum):
     AI = "ai"
 
 
+class ReplyUndoSerializer(serializers.Serializer):
+    group_id = serializers.UUIDField()
+    session_id = serializers.CharField()
+
+
 class AiMessageSerializer(serializers.Serializer):
+    undo = ReplyUndoSerializer(required=False)
     id = serializers.IntegerField(
         help_text="The unique ID of the message.", required=False
     )
@@ -497,18 +504,18 @@ class ServiceFiltersRequestSerializer(serializers.Serializer):
 class AssistantActionRequestSerializer(serializers.Serializer):
     """Validate the common envelope and the selected action's parameters."""
 
+    chat_uuid = serializers.UUIDField(required=False)
+    workspace_id = serializers.IntegerField(min_value=1, required=False)
     action = serializers.ChoiceField(choices=["update_service_filters"])
     prompt = serializers.CharField(max_length=2000)
     parameters = serializers.DictField()
 
     def validate(self, attrs):
-        # Explicit dispatch keeps this small without introducing another registry.
-        if attrs["action"] == "update_service_filters":
-            serializer = ServiceFiltersRequestSerializer(
-                data={**attrs["parameters"], "prompt": attrs["prompt"]}
-            )
-            serializer.is_valid(raise_exception=True)
-            attrs["parameters"] = serializer.validated_data
+        serializer = ServiceFiltersRequestSerializer(
+            data={**attrs["parameters"], "prompt": attrs["prompt"]}
+        )
+        serializer.is_valid(raise_exception=True)
+        attrs["parameters"] = serializer.validated_data
         return attrs
 
 

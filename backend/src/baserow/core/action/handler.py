@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Set, Tuple
+from uuid import UUID
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -114,7 +115,10 @@ class ActionHandler:
     @classmethod
     @baserow_trace(tracer)
     def undo(
-        cls, user: AbstractUser, scopes: List[ActionScopeStr], session: str
+        cls,
+        user: AbstractUser,
+        scopes: List[ActionScopeStr],
+        session: str,
     ) -> List[Action]:
         # Un-set the web_socket_id so the user doing this undo will receive any
         # events triggered by the action.
@@ -147,6 +151,42 @@ class ActionHandler:
                 .select_for_update(of=("self",))
             )
 
+        return cls._undo_actions(user, actions_being_undone)
+
+    @classmethod
+    @transaction.atomic
+    def undo_group(
+        cls, user: AbstractUser, session: str, group_id: UUID
+    ) -> List[Action]:
+        """Undo a complete reply across scopes, preserving newer edits in those scopes."""
+
+        pending = Action.objects.filter(
+            user=user, session=session, undone_at__isnull=True
+        )
+        actions = list(
+            pending.filter(action_group=group_id)
+            .select_for_update()
+            .order_by("-created_on", "-id")
+        )
+        if not actions:
+            return []
+        oldest = actions[-1]
+        newer = Q(created_on__gt=oldest.created_on) | Q(
+            created_on=oldest.created_on, id__gt=oldest.id
+        )
+        if (
+            pending.filter(newer, scope__in={a.scope for a in actions})
+            .exclude(action_group=group_id)
+            .exists()
+        ):
+            return []
+        user.web_socket_id = None
+        return cls._undo_actions(user, actions)
+
+    @classmethod
+    def _undo_actions(
+        cls, user: AbstractUser, actions_being_undone: List[Action]
+    ) -> List[Action]:
         undone_at = datetime.now(tz=timezone.utc)
         action_being_undone_ids = [action.id for action in actions_being_undone]
         try:
