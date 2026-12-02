@@ -316,11 +316,11 @@ def test_a_question_out_of_bounds_is_retried_instead_of_held(
     assert reply_state(reply.id) == ("completed", "", "Done.")
     assert not reply.approvals.exists()
     assert [
-        part.part_kind
+        (part.part_kind, getattr(part, "outcome", None))
         for message in received[-1]
         for part in getattr(message, "parts", [])
         if getattr(part, "tool_name", None) == ASK_PERSON_TOOL_NAME
-    ] == ["tool-call", "retry-prompt"]
+    ] == [("tool-call", None), ("tool-return", "retried")]
 
 
 @pytest.mark.django_db

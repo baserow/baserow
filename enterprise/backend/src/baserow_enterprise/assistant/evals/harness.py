@@ -17,7 +17,12 @@ from django.test import override_settings
 from pydantic_ai import Agent
 from pydantic_ai._utils import run_until_complete  # noqa: PLC2701
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
-from pydantic_ai.messages import ModelRequest, ModelResponse, RetryPromptPart
+from pydantic_ai.messages import (
+    ModelRequest,
+    ModelResponse,
+    RetryFeedbackPart,
+    is_retry,
+)
 from pydantic_ai.models import Model
 from pydantic_ai.tool_manager import ToolManager
 from pydantic_ai.usage import UsageLimits
@@ -182,7 +187,7 @@ def count_tool_errors(result: Any) -> tuple[int, str]:
     """
     Count tool validation errors in the agent result.
 
-    Inspects the pydantic-ai message history for ``RetryPromptPart`` entries,
+    Inspects the pydantic-ai message history for retry feedback and retried tool calls,
     which indicate the LLM sent invalid arguments that failed pydantic
     validation. Unknown-tool exploration, calls refused until tool search reveals
     the tool, and mode-switch redirects are excluded: the model recovers from
@@ -198,7 +203,7 @@ def count_tool_errors(result: Any) -> tuple[int, str]:
     for msg in messages:
         if isinstance(msg, ModelRequest):
             for part in msg.parts:
-                if isinstance(part, RetryPromptPart):
+                if is_retry(part):
                     content = str(part.content)
                     if (
                         "Unknown tool name" in content
@@ -208,7 +213,10 @@ def count_tool_errors(result: Any) -> tuple[int, str]:
                         continue
                     # pydantic-ai's nudge after an empty model response, which it
                     # recovers from on its own — not a tool failure.
-                    if part.tool_name is None and content.startswith("Please "):
+                    if (
+                        isinstance(part, RetryFeedbackPart)
+                        and part.retry.cause == "no_output"
+                    ):
                         continue
                     retry_errors.append(
                         {

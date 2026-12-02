@@ -1549,13 +1549,14 @@ def test_testing_an_unknown_saved_model_returns_not_found(api_client, staff_head
 @pytest.mark.parametrize(
     ("provider_type", "expected_model"),
     [
-        ("openai", "gpt-5"),
-        ("anthropic", "claude-sonnet-4-5"),
-        ("google", "gemini-2.5-flash"),
+        ("openai", "gpt-6.2-sol"),
+        ("anthropic", "claude-fable-5-2"),
+        ("bedrock", "global.openai.gpt-6.1-terra"),
+        ("google", "gemini-4-carbon"),
         ("groq", "openai/gpt-oss-120b"),
-        ("mistral", "mistral-large-latest"),
-        ("xai", "grok-4.3"),
-        ("zai", "glm-5.2"),
+        ("mistral", "ministral-14b-latest"),
+        ("xai", "grok-4.7"),
+        ("zai", "glm-5.3-flashx"),
     ],
 )
 def test_model_discovery_returns_pydantic_ai_known_models(
@@ -1625,7 +1626,7 @@ def test_xai_model_discovery_keeps_only_current_grok_4_models(
     assert response.status_code == HTTP_200_OK
     models = response.json()["models"]
     assert "grok-4.3" in models
-    assert "grok-4.20-non-reasoning" in models
+    assert "grok-4.7" in models
     assert all(model.startswith("grok-4.") for model in models)
     assert not any("multi-agent" in model for model in models)
     for retired_or_unverified in (
@@ -1777,9 +1778,9 @@ def test_google_model_discovery_excludes_image_output_models(api_client, staff_h
     )
 
     assert response.status_code == HTTP_200_OK
-    assert "gemini-2.5-flash" in response.json()["models"]
-    assert "gemini-2.5-flash-image" not in response.json()["models"]
-    assert "gemini-3-pro-image-preview" not in response.json()["models"]
+    assert "gemini-3.1-flash-lite" in response.json()["models"]
+    assert "gemini-3.1-flash-lite-image" not in response.json()["models"]
+    assert "gemini-3-pro-image" not in response.json()["models"]
     assert "gemini-2.0-flash" not in response.json()["models"]
     assert "gemini-2.0-flash-lite" not in response.json()["models"]
     assert "gemini-2.5-flash-preview-09-2025" not in response.json()["models"]

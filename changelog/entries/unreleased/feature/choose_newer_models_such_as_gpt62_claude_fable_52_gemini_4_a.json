@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Choose newer models such as GPT-6.2, Claude Fable 5.2, Gemini 4 and Grok 4.7 when configuring AI providers.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-02"
+}

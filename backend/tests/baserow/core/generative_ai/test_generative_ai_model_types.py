@@ -842,7 +842,7 @@ def test_zai_known_models_exclude_unsuitable_models() -> None:
     models = ZaiGenerativeAIModelType().get_known_models()
 
     assert "glm-5.3" in models
-    assert "glm-5.2" in models
+    assert "glm-5.3-flashx" in models
     assert "glm-4.6v" in models
     for excluded in (
         "autoglm-phone-multilingual",
@@ -1162,13 +1162,18 @@ def test_bedrock_client_bounds_timeouts_and_retries():
     assert config.retries == {"mode": "standard", "total_max_attempts": 3}
 
 
-def test_bedrock_prompt_returns_the_converse_text():
+def test_bedrock_prompt_returns_streamed_claude_text():
     client = create_bedrock_runtime_client("eu-central-1", "stored-api-key")
-    stubber = Stubber(client)
-    stubber.add_response("converse", BEDROCK_CONVERSE_RESPONSE)
+    stream = MagicMock()
+    stream.__iter__.return_value = iter(
+        [
+            {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"text": "Hello"}}},
+            {"messageStop": {"stopReason": "end_turn"}},
+        ]
+    )
 
     with (
-        stubber,
+        patch.object(client, "converse_stream", return_value={"stream": stream}),
         patch(
             "baserow.core.generative_ai.bedrock.create_bedrock_runtime_client",
             return_value=client,
@@ -1179,7 +1184,7 @@ def test_bedrock_prompt_returns_the_converse_text():
         )
 
     assert result == "Hello"
-    stubber.assert_no_pending_responses()
+    stream.close.assert_called_once_with()
 
 
 def test_bedrock_caps_temperature_at_one():
@@ -1191,7 +1196,7 @@ def test_bedrock_caps_temperature_at_one():
 def test_bedrock_known_models_exclude_retired_models():
     models = BedrockGenerativeAIModelType().get_known_models()
 
-    assert "eu.anthropic.claude-sonnet-4-5-20250929-v1:0" in models
+    assert "global.anthropic.claude-fable-5-2" in models
     assert "us.amazon.nova-pro-v1:0" in models
     for retired in (
         "anthropic.claude-v2",
@@ -1375,9 +1380,9 @@ def test_bedrock_prompt_sends_prepared_files_as_valid_converse_blocks():
         ),
     ):
         result = model_type.prompt(
-            BEDROCK_MODEL,
+            "us.amazon.nova-pro-v1:0",
             "Describe the files",
-            settings_override=_bedrock_settings(),
+            settings_override=_bedrock_settings(models=["us.amazon.nova-pro-v1:0"]),
             content=[ai_file.content for ai_file in prepared],
         )
 

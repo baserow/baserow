@@ -6,7 +6,6 @@ from pydantic_ai.messages import (
     DeferredToolRequestsEvent,
     FunctionToolCallEvent,
     FunctionToolResultEvent,
-    RetryPromptPart,
     ToolCallPart,
     ToolReturnPart,
 )
@@ -83,7 +82,11 @@ def test_steps_keep_call_order_and_distinct_ids_when_provider_ids_are_reused():
 @pytest.mark.parametrize(
     "part,status,error_code",
     [
-        (RetryPromptPart("Try again", tool_call_id="one"), "failed", "invalid_input"),
+        (
+            ToolReturnPart("tool", "Try again", "one", outcome="retried"),
+            "failed",
+            "invalid_input",
+        ),
         (ToolReturnPart("tool", {"error": "denied"}, "one"), "failed", "failed"),
         (ToolReturnPart("tool", None, "one", outcome="failed"), "failed", "failed"),
         (
@@ -138,7 +141,9 @@ def test_invalid_call_is_failed_even_without_a_result_and_has_no_input():
 
 
 def retry(call_id):
-    return FunctionToolResultEvent(RetryPromptPart("Fix it", tool_call_id=call_id))
+    return FunctionToolResultEvent(
+        ToolReturnPart("tool", "Fix it", call_id, outcome="retried")
+    )
 
 
 @pytest.mark.parametrize(

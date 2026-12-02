@@ -12,7 +12,6 @@ from pydantic_ai import Agent, ModelRetry, RunContext, Tool
 from pydantic_ai.agent import AgentRunResult
 from pydantic_ai.messages import (
     ModelMessage,
-    RetryPromptPart,
     ToolCallPart,
     ToolReturnPart,
 )
@@ -120,8 +119,7 @@ def _formula_attempts(
     Split the formulas passed to get_formula_type during a run into accepted and
     rejected.
 
-    A rejection reaches the model as a RetryPromptPart and an acceptance as a
-    ToolReturnPart, so the two sets are the run's own record of what was checked.
+    Tool return outcomes record which formulas passed validation or need a retry.
 
     :param messages: The run's message history.
     :returns: Exact accepted (table ID, field name, formula) tuples, and normalized
@@ -140,9 +138,9 @@ def _formula_attempts(
                 formula = args.get("formula")
                 if isinstance(formula, str) and formula.strip():
                     attempted[part.tool_call_id] = args
-            elif isinstance(part, RetryPromptPart):
+            elif isinstance(part, ToolReturnPart) and part.outcome == "retried":
                 rejected_ids.add(part.tool_call_id)
-            elif isinstance(part, ToolReturnPart):
+            elif isinstance(part, ToolReturnPart) and part.outcome == "success":
                 accepted_ids.add(part.tool_call_id)
 
     # History retains raw arguments, including numeric strings the tool coerced.

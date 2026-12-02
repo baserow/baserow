@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
-from pydantic_ai.messages import ModelResponse, RetryPromptPart, ToolCallPart
+from pydantic_ai.messages import ModelResponse, ToolCallPart, is_retry
 from pydantic_ai.models.function import FunctionModel
 
 from baserow.contrib.integrations.local_baserow.models import (
@@ -247,9 +247,7 @@ def test_invalid_answer_is_sent_back_to_the_agent(builder_setup, monkeypatch):
     )
 
     assert result.changed is True
-    retry = [
-        part for part in received[1][-1].parts if isinstance(part, RetryPromptPart)
-    ]
+    retry = [part for part in received[1][-1].parts if is_retry(part)]
     assert "invalid select option id(s)" in str(retry[0].content)
     assert persisted_filters(s.data_source.service) == [
         (s.status.id, "single_select_equal", str(s.done_option.id), "raw", None),

@@ -1,7 +1,7 @@
 import json
 
 from pydantic_ai import Agent, RunContext
-from pydantic_ai.messages import RetryPromptPart, ToolReturnPart, UserPromptPart
+from pydantic_ai.messages import ToolReturnPart, UserPromptPart
 
 from baserow_enterprise.assistant.deps import AssistantDeps
 from baserow_enterprise.assistant.output_validation import validate_final_answer
@@ -68,12 +68,12 @@ def dynamic_pending_mode_calls(ctx: RunContext[AssistantDeps]) -> str:
             if isinstance(part, UserPromptPart):
                 pending.clear()
             elif (
-                isinstance(part, (RetryPromptPart, ToolReturnPart))
+                isinstance(part, ToolReturnPart)
                 and is_mode_redirect(part.content)
                 and part.tool_name
             ):
                 pending.add(part.tool_name)
-            elif isinstance(part, ToolReturnPart):
+            elif isinstance(part, ToolReturnPart) and part.outcome != "retried":
                 pending.discard(part.tool_name)
     if not pending:
         return ""

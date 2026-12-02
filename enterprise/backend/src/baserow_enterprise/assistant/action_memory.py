@@ -123,7 +123,7 @@ def _returned_executions(
         pending_call = pending_calls.pop(part.tool_call_id, None)
         if pending_call is None:
             continue
-        if is_mode_redirect(part.content):
+        if part.outcome == "retried" or is_mode_redirect(part.content):
             continue
         tool_name, arguments = pending_call
         yield _ToolExecution(
