@@ -88,6 +88,9 @@ class BuilderFormulaContext:
         # Whether current_record is a row of the data source in the stack, rather
         # than an item of a property that only the page knows the shape of.
         self.current_record_is_row = False
+        # The form element whose own formulas are being checked, which reads only the
+        # form inputs placed before it.
+        self.form_element_id: int | None = None
 
     def load_page_context(self) -> None:
         """Load all available data providers into the formula context."""
@@ -318,17 +321,39 @@ class BuilderFormulaContext:
         """
 
         in_collection = bool(self._current_record_stack)
+        form_inputs, later_form_inputs = self._form_inputs_split()
         return FormulaPathContext(
             page_shared=self.page.shared,
             data_sources=self.data_sources,
             page_parameters=list(self.context.get("page_parameter", {})),
-            form_inputs=list(self.context.get("form_data", {})),
+            form_inputs=form_inputs,
+            later_form_inputs=later_form_inputs,
             current_record=self._current_record_stack[-1] if in_collection else None,
             in_collection=in_collection,
             in_unbound_collection=self.in_unbound_collection,
             current_record_is_row=self.current_record_is_row,
             allow_previous_action=allow_previous_action,
         )
+
+    def _form_inputs_split(self) -> tuple[list[str], list[str]]:
+        """
+        The page's form inputs the formula can read, and those it can't because they
+        are the form element being checked or placed after it. Without a form element
+        every input can be read.
+        """
+
+        inputs = list(self.context.get("form_data", {}))
+        if self.form_element_id is None:
+            return inputs, []
+        ordered = self.page.get_graph().get_ordered_point_ids()
+        position = {point_id: index for index, point_id in enumerate(ordered)}
+        # Like on the page, inputs the graph doesn't reach come last, by ID.
+        unreached = sorted(int(name) for name in inputs if int(name) not in position)
+        for point_id in unreached:
+            position[point_id] = len(position)
+        own = position.get(self.form_element_id, len(position))
+        before = [name for name in inputs if position[int(name)] < own]
+        return before, [name for name in inputs if name not in before]
 
     @contextmanager
     def scope_to_current_record(self):
@@ -653,6 +678,28 @@ def current_record_of(
         context.pop_current_record_context()
 
 
+@contextmanager
+def earlier_form_inputs_of(
+    context: BuilderFormulaContext, kind: BuilderFormulaKind, source: Any
+):
+    """
+    Let a form element's own formulas read only the form inputs placed before it on
+    the page, as the page does, so two default values can't read each other. The
+    formulas of any other item still read every form input.
+    """
+
+    if kind != "element" or not isinstance(source.get_type(), FormElementTypeMixin):
+        yield
+        return
+
+    previous = context.form_element_id
+    context.form_element_id = source.id
+    try:
+        yield
+    finally:
+        context.form_element_id = previous
+
+
 def _raise_if_retargeted(
     source: Any, item: Any, fresh: Any, formulas: dict[str, str]
 ) -> None:
@@ -831,7 +878,10 @@ def apply_builder_formulas(
                 contexts[read_from.id] = page_formula_context(read_from)
             context = contexts[read_from.id]
 
-            with current_record_of(context, kind, source):
+            with (
+                current_record_of(context, kind, source),
+                earlier_form_inputs_of(context, kind, source),
+            ):
                 problems = {
                     field: formula_problem(
                         field,

@@ -127,8 +127,10 @@ class FormDataProviderType(BuilderDataProviderType):
         self, path: List[str], validation_context: Optional[Dict[str, Any]] = None
     ) -> bool:
         """
-        Refuses a form input the page doesn't have, and any on the shared page,
-        when the page is known.
+        When the page is known, refuses a form input the page doesn't have, and
+        every form input when the formula is on the shared page. In a form
+        element's own formula, it also refuses the element itself and the inputs
+        placed after it.
 
         :raises FormulaPathNotReadable: When the input can't be read there.
         """
@@ -141,6 +143,12 @@ class FormDataProviderType(BuilderDataProviderType):
             raise FormulaPathNotReadable(
                 f"'{full}' can't be read: items on the shared page, like a form in a "
                 "header, can't read form inputs."
+            )
+        if path and path[0] in context.later_form_inputs:
+            raise FormulaPathNotReadable(
+                f"'{full}' can't be read: a form element reads only the form "
+                "elements placed before it. Those before it: "
+                f"{listed(context.form_inputs)}."
             )
         if not path or path[0] not in context.form_inputs:
             raise FormulaPathNotReadable(
