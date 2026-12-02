@@ -1466,7 +1466,10 @@ def test_a_page_the_converter_cant_handle_is_a_failed_step(
     user = data_fixture.create_user()
     mocker.patch(
         "baserow.contrib.agent.web_fetch._download",
-        return_value=page(f'<ol start="{"9" * 5000}"><li>One</li></ol>'),
+        return_value=page("<p>Example</p>"),
+    )
+    mocker.patch(
+        "baserow.contrib.agent.web_fetch._convert_html", side_effect=ValueError
     )
     returned = fetch_results(mocker, ["https://example.com/"])
 
