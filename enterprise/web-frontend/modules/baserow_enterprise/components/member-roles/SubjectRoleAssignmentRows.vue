@@ -72,7 +72,7 @@
           <ButtonText
             v-if="item.canRemove"
             type="secondary"
-            icon="iconoir-cancel"
+            icon="iconoir-xmark"
             class="subject-role-assignments__remove"
             :aria-label="
               $t('subjectRoleAssignments.remove', { name: item.name })
@@ -356,7 +356,8 @@ export default {
     getIcon({ scope_type: scopeType, type }) {
       if (scopeType === 'application') {
         return (
-          this.$registry.get('application', type)?.iconClass || 'iconoir-db'
+          this.$registry.get('application', type)?.iconClass ||
+          'iconoir-database'
         )
       }
       if (scopeType === 'database_view') {

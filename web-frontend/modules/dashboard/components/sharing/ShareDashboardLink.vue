@@ -113,7 +113,7 @@
 
           <div class="context__footer">
             <ButtonText
-              icon="iconoir-cancel"
+              icon="iconoir-xmark"
               @click.stop="updateDashboard({ public: false })"
             >
               {{ $t('shareDashboardLink.disableLink') }}

@@ -76,12 +76,12 @@ const TEMPLATE_ADMIN_MENU_ITEMS = {
 
 const ITEMS = {
   view: { label: 'templatesAdmin.viewInTemplates', icon: 'iconoir-view-grid' },
-  preview: { label: 'templatesAdmin.preview', icon: 'iconoir-eye-empty' },
+  preview: { label: 'templatesAdmin.preview', icon: 'iconoir-eye' },
   copyLink: { label: 'templateInstall.copyLink', icon: 'iconoir-link' },
   download: { label: 'templateInstall.download', icon: 'iconoir-download' },
   unlist: {
     label: 'templatesAdmin.unlistFromBrowser',
-    icon: 'iconoir-eye-off',
+    icon: 'iconoir-eye-closed',
   },
   approve: { label: 'templatesAdmin.approveAfterAll', icon: 'iconoir-check' },
   block: {

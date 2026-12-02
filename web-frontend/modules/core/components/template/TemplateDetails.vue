@@ -25,7 +25,7 @@
         <div class="template-details__info">
           <div class="template-details__title">
             <div class="template-details__icon">
-              <i :class="template.icon || 'iconoir-view-grid'"></i>
+              <i :class="getTemplateIconClass(template.icon)"></i>
             </div>
             <div class="template-details__heading">
               <div class="template-details__name">{{ template.name }}</div>
@@ -41,7 +41,7 @@
                 <i
                   v-if="isOwner && !template.listed && !isBlocked"
                   v-tooltip="$t('templateDetails.private')"
-                  class="template-details__private iconoir-eye-off"
+                  class="template-details__private iconoir-eye-closed"
                 ></i>
               </div>
               <Badge
@@ -131,7 +131,7 @@
                     class="context__menu-item-link"
                     @click.prevent="changeVisibility('make-public', hide)"
                   >
-                    <i class="context__menu-item-icon iconoir-eye-empty"></i>
+                    <i class="context__menu-item-icon iconoir-eye"></i>
                     {{
                       makePublicResubmits(template)
                         ? $t('templateDetails.submitForReviewAgain')
@@ -144,7 +144,7 @@
                     class="context__menu-item-link"
                     @click.prevent="changeVisibility('make-private', hide)"
                   >
-                    <i class="context__menu-item-icon iconoir-eye-off"></i>
+                    <i class="context__menu-item-icon iconoir-eye-closed"></i>
                     {{ $t('templateDetails.makePrivate') }}
                   </a>
                 </li>
@@ -232,6 +232,7 @@ import {
 } from '@baserow/modules/core/utils/userTemplate'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { captureTemplateEvent } from '@baserow/modules/core/utils/templateAnalytics'
+import { getTemplateIconClass } from '@baserow/modules/core/utils/templateIcons'
 import {
   getCategoryName,
   sortCategories,

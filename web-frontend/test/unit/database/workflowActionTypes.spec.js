@@ -78,7 +78,7 @@ describe('databaseWorkflowActionType registry', () => {
       http_request: ['iconoir-cloud-upload', 'serviceType.coreHTTPRequest'],
       smtp_email: ['iconoir-mail', 'databaseWorkflowActionType.sendEmail'],
       local_baserow_create_row: [
-        'iconoir-add-circle',
+        'iconoir-plus-circle',
         'serviceType.localBaserowCreateRow',
       ],
       local_baserow_update_row: [

@@ -24,7 +24,10 @@
           @click="selectTemplate(template)"
         >
           <div class="template-import-item__head">
-            <i class="template-import-item__icon" :class="template.icon"></i>
+            <i
+              class="template-import-item__icon"
+              :class="getTemplateIconClass(template.icon)"
+            ></i>
           </div>
           <div class="template-import-item__name">{{ template.name }}</div>
         </a>
@@ -38,6 +41,7 @@ import uniqBy from 'lodash/uniqBy'
 import TemplateService from '@baserow/modules/core/services/template'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { escapeRegExp } from '@baserow/modules/core/utils/string'
+import { getTemplateIconClass } from '@baserow/modules/core/utils/templateIcons'
 
 export default {
   name: 'TemplateImportForm',
@@ -132,6 +136,7 @@ export default {
     }
   },
   methods: {
+    getTemplateIconClass,
     matchingTemplates(search) {
       const regex = new RegExp('(' + escapeRegExp(search) + ')', 'i')
       return this.databaseTemplates.filter((template) =>

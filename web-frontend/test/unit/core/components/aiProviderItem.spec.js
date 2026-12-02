@@ -81,7 +81,7 @@ describe('AIProviderItem', () => {
     expectMenuAction(
       providerMenu,
       'toggle',
-      'iconoir-eye-off',
+      'iconoir-eye-closed',
       'aiProviderAdmin.disable'
     )
     expectMenuAction(providerMenu, 'delete', 'iconoir-bin', 'action.delete')
@@ -121,7 +121,7 @@ describe('AIProviderItem', () => {
     expectMenuAction(
       modelMenu,
       'toggle',
-      'iconoir-eye-off',
+      'iconoir-eye-closed',
       'aiProviderAdmin.disable'
     )
     expectMenuAction(modelMenu, 'delete', 'iconoir-bin', 'action.delete')
@@ -167,7 +167,7 @@ describe('AIProviderItem', () => {
     expectMenuAction(
       providerMenu,
       'toggle',
-      'iconoir-eye-empty',
+      'iconoir-eye',
       'aiProviderAdmin.enable'
     )
 
@@ -178,7 +178,7 @@ describe('AIProviderItem', () => {
     expectMenuAction(
       modelMenu,
       'toggle',
-      'iconoir-eye-empty',
+      'iconoir-eye',
       'aiProviderAdmin.enable'
     )
   })
@@ -399,7 +399,7 @@ describe('AIProviderItem', () => {
     expectMenuAction(
       providerMenu,
       'toggle',
-      'iconoir-eye-off',
+      'iconoir-eye-closed',
       'aiProviderAdmin.disable'
     )
 

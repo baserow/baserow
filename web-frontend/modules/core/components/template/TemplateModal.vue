@@ -103,7 +103,7 @@
       </UserTemplateList>
       <div class="modal__actions">
         <a class="modal__close" @click="hide()">
-          <i class="iconoir-cancel"></i>
+          <i class="iconoir-xmark"></i>
         </a>
       </div>
     </template>

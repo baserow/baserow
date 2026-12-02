@@ -114,7 +114,7 @@
     </div>
 
     <div class="automatic-snapshot-schedule-form__max-snapshots-note">
-      <i class="iconoir-info-empty"></i>
+      <i class="iconoir-info-circle"></i>
       <span>{{ $t('automaticSnapshots.maxSnapshotsNote') }}</span>
     </div>
 

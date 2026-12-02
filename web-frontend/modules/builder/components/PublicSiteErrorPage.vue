@@ -19,7 +19,7 @@
       <Button
         v-if="shouldCloseTab"
         type="primary"
-        icon="iconoir-cancel"
+        icon="iconoir-xmark"
         size="large"
         @click="closeTab"
       >

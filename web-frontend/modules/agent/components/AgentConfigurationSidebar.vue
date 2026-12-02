@@ -26,7 +26,7 @@
         class="agent-configuration__header-button"
         type="secondary"
         button-type="button"
-        icon="iconoir-cancel"
+        icon="iconoir-xmark"
         :aria-label="$t('action.close')"
         @click="$emit('close')"
       />

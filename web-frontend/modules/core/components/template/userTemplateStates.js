@@ -1,7 +1,7 @@
 export const STATES = {
   private: {
     color: 'neutral',
-    icon: 'iconoir-eye-off',
+    icon: 'iconoir-eye-closed',
     label: 'userTemplateList.statePrivate',
   },
   in_review: {
@@ -11,7 +11,7 @@ export const STATES = {
   },
   rejected: {
     color: 'red',
-    icon: 'iconoir-eye-off',
+    icon: 'iconoir-eye-closed',
     label: 'userTemplateList.stateRejected',
   },
   blocked: {
@@ -21,7 +21,7 @@ export const STATES = {
   },
   public: {
     color: 'green',
-    icon: 'iconoir-eye-empty',
+    icon: 'iconoir-eye',
     label: 'userTemplateList.statePublic',
   },
 }

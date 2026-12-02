@@ -175,7 +175,7 @@ export class EnterpriseViewerRoleType extends MemberRoleType {
   }
 
   getIconClass() {
-    return 'iconoir-eye-empty'
+    return 'iconoir-eye'
   }
 
   getName() {
@@ -218,7 +218,7 @@ export class NoAccessRoleType extends MemberRoleType {
   }
 
   getIconClass() {
-    return 'iconoir-eye-off'
+    return 'iconoir-eye-closed'
   }
 
   getName() {

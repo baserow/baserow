@@ -24,7 +24,7 @@
             ref="rejectButton"
             type="secondary"
             :icon="
-              template.reject_unlists ? 'iconoir-eye-off' : 'iconoir-cancel'
+              template.reject_unlists ? 'iconoir-eye-closed' : 'iconoir-xmark'
             "
             :disabled="approving || !loaded"
             full-width

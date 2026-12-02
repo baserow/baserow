@@ -30,7 +30,7 @@
           {{ $t('kumaInlinePrompt.undo') }}
         </ButtonText>
         <ButtonIcon
-          icon="iconoir-cancel"
+          icon="iconoir-xmark"
           type="secondary"
           size="small"
           :aria-label="$t('kumaInlinePrompt.dismiss')"
@@ -47,7 +47,7 @@
         </span>
         <ButtonIcon
           v-if="state === 'open'"
-          icon="iconoir-cancel"
+          icon="iconoir-xmark"
           type="secondary"
           size="small"
           :aria-label="$t('kumaInlinePrompt.close')"
