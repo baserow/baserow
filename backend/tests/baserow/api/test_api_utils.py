@@ -625,6 +625,9 @@ def test_concurrent_user_requests_counts_app_users_per_user_source(data_fixture)
     account = data_fixture.create_user()
     busy_app_user = data_fixture.create_user_source_user(user_id=account.id)
     other_app_user = data_fixture.create_user_source_user(user_id=account.id)
+    same_app_user = data_fixture.create_user_source_user(
+        user_source=busy_app_user.user_source, user_id=account.id + 1
+    )
 
     def allow(user):
         return ConcurrentUserRequestsThrottle().allow_request(
@@ -633,7 +636,7 @@ def test_concurrent_user_requests_counts_app_users_per_user_source(data_fixture)
 
     busy_request = create_dummy_request(busy_app_user)
     assert ConcurrentUserRequestsThrottle().allow_request(busy_request, None)
-    assert allow(other_app_user) and allow(account)
+    assert allow(other_app_user) and allow(same_app_user) and allow(account)
     with pytest.raises(ThrottledAPIException):
         allow(busy_app_user)
 

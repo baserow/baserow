@@ -192,14 +192,18 @@ const actions = {
       })
     } catch (e) {
       if (!axios.isCancel(e)) {
+        // If fetching the content failed, and we're trying to
+        // replace the element's content, then we'll clear the
+        // element instead of reverting to our previousContent
+        // as it could be out of date anyway.
+        if (replace) {
+          commit('CLEAR_CONTENT', { element })
+        }
         // Let's stop all other queries
         Object.values(queriesInProgress[element.id] || {}).forEach(
           (controller) => controller.abort()
         )
         queriesInProgress[element.id] = {}
-        if (replace) {
-          commit('SET_HAS_MORE_PAGE', { element, value: true })
-        }
         throw e
       }
     } finally {

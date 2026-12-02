@@ -74,6 +74,9 @@ const actions = {
           commit('SET_CONTENT', { page, dataSourceId, value: dataContent })
         }
       })
+    } catch (e) {
+      commit('CLEAR_CONTENTS', { page })
+      throw e
     } finally {
       commit('SET_LOADING', { page, value: false })
     }
@@ -110,6 +113,9 @@ const actions = {
         dataSourceId,
         value: data,
       })
+    } catch (error) {
+      commit('CLEAR_CONTENT', { page, dataSourceId })
+      throw error
     } finally {
       commit('SET_LOADING', { page, value: false })
     }
@@ -130,7 +136,7 @@ const actions = {
           mode,
         })
       } catch (error) {
-        handleDispatchError(error, { $i18n: this.$i18n, $store: this })
+        handleDispatchError(error, this.app)
       }
     }, 500)
   },

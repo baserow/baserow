@@ -38,7 +38,7 @@ describe('dataSourceContent store', () => {
     expect(mock.history.post).toHaveLength(1)
   })
 
-  test('a refused refresh keeps the page content and the next one loads', async () => {
+  test('a refused refresh clears the page content, ends loading and the next one loads', async () => {
     vi.useFakeTimers()
     await store.dispatch('publicBuilder/setPageMode', 'public')
     const page = { id: 43, _: {}, contents: { 1: { name: 'Table' } } }
@@ -60,7 +60,7 @@ describe('dataSourceContent store', () => {
 
     await refresh()
 
-    expect(page.contents).toEqual({ 1: { name: 'Table' } })
+    expect(page.contents).toEqual({})
     expect(store.getters['dataSourceContent/getLoading'](page)).toBe(false)
     expect(store.getters['builderToast/all']).toMatchObject([
       { type: 'error', title: 'builderToast.defaultTitle' },
@@ -80,7 +80,7 @@ describe('dataSourceContent store', () => {
       })
     ).rejects.toThrow()
 
-    expect(page.contents).toEqual({ 1: { name: 'Chair' } })
+    expect(page.contents).toEqual({})
     expect(store.getters['dataSourceContent/getLoading'](page)).toBe(false)
   })
 })

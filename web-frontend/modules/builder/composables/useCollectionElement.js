@@ -191,7 +191,7 @@ export function useCollectionElement(props) {
   const loadMore = async (replace = false) => {
     await fetchContent(
       [currentOffset.value, unref(element).items_per_page],
-      replace || currentOffset.value === 0
+      replace
     )
   }
 

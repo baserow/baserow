@@ -1,9 +1,0 @@
-{
-    "type": "bug",
-    "message": "Published application pages keep their data and show an error when a data refresh is refused, and app users of different applications no longer share one request limit",
-    "issue_origin": "github",
-    "issue_number": null,
-    "domain": "builder",
-    "bullet_points": [],
-    "created_at": "2026-12-01"
-}
