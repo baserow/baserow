@@ -31,21 +31,43 @@ FieldDependants = List[Tuple[Field, FieldType, List[LinkRowField]]]
 
 class FieldDependencyHandler:
     @classmethod
-    def get_same_table_dependencies(cls, field: Field) -> List[Field]:
+    def get_same_table_dependencies(
+        cls, fields: List[Field], table_id: int
+    ) -> List[Field]:
         """
-        Returns the list of fields that the provided field directly depends on which
-        are in the same table.
+        Returns the fields of the table that the provided fields depend on, directly
+        or through each other, and whose names aren't among them yet. Each level
+        fetches its fields in bulk by type.
 
-        :param field: The field to get dependencies for.
-        :return: A list of specific field instances.
+        :param fields: The fields to get the dependencies of.
+        :param table_id: The table the dependencies must belong to.
+        :return: The specific dependency fields, nearest first.
         """
 
-        return [
-            dep.specific for dep in field.field_dependencies.filter(table=field.table)
-        ] + [
-            dep.via.specific
-            for dep in field.dependencies.filter(via__table=field.table)
-        ]
+        def enhance_dependencies(model, queryset):
+            field_type = field_type_registry.get_by_model(model)
+            return field_type.enhance_field_queryset_for_dependencies(queryset, model)
+
+        known_names = {field.name for field in fields}
+        dependencies = []
+        dependant_ids = [field.id for field in fields]
+        while dependant_ids:
+            links = FieldDependency.objects.filter(dependant_id__in=dependant_ids)
+            direct_ids = links.filter(dependency__trashed=False).values("dependency_id")
+            via_ids = links.filter(via_id__isnull=False).values("via_id")
+            # A single IN lets PostgreSQL look up the matching fields by primary key.
+            level = Field.objects_and_trash.filter(
+                table_id=table_id, pk__in=direct_ids.union(via_ids, all=True)
+            ).select_related("table__database__workspace", "content_type")
+            dependant_ids = []
+            for field in specific_iterator(
+                level, per_content_type_queryset_hook=enhance_dependencies
+            ):
+                if field.name not in known_names:
+                    known_names.add(field.name)
+                    dependencies.append(field)
+                    dependant_ids.append(field.id)
+        return dependencies
 
     @classmethod
     def rebuild_dependencies(

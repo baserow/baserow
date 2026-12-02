@@ -28,9 +28,46 @@ def test_get_same_table_deps(data_fixture):
     FieldDependency.objects.create(dependant=field_a, dependency=field_b)
     FieldDependency.objects.create(dependant=field_b, dependency=field_c)
     FieldDependency.objects.create(dependant=field_c, dependency=field_in_other_table)
-    assert FieldDependencyHandler().get_same_table_dependencies(field_a) == [field_b]
-    assert FieldDependencyHandler().get_same_table_dependencies(field_b) == [field_c]
-    assert FieldDependencyHandler().get_same_table_dependencies(field_c) == []
+    table_id = field_a.table_id
+    get_dependencies = FieldDependencyHandler().get_same_table_dependencies
+    assert get_dependencies([field_a], table_id) == [field_b, field_c]
+    assert get_dependencies([field_b], table_id) == [field_c]
+    assert get_dependencies([field_c], table_id) == []
+    assert get_dependencies([field_a, field_b], table_id) == [field_c]
+
+
+@pytest.mark.django_db
+def test_lookup_dependencies_load_their_linked_tables(
+    data_fixture, django_assert_num_queries
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    handler = FieldHandler()
+    lookups = []
+    linked_tables = {}
+    for i in range(2):
+        target = data_fixture.create_database_table(user=user, database=table.database)
+        name = data_fixture.create_text_field(table=target, name="Name", primary=True)
+        link = handler.create_field(
+            user, table, "link_row", name=f"Link {i}", link_row_table=target
+        )
+        linked_tables[link.id] = target
+        lookups.append(
+            handler.create_field(
+                user,
+                table,
+                "lookup",
+                name=f"Lookup {i}",
+                through_field_name=link.name,
+                target_field_name=name.name,
+            )
+        )
+
+    dependencies = FieldDependencyHandler.get_same_table_dependencies(lookups, table.id)
+    with django_assert_num_queries(0):
+        assert {
+            field.id: field.link_row_table for field in dependencies
+        } == linked_tables
 
 
 def when_field_updated(field, via=None, relation_changed=True):

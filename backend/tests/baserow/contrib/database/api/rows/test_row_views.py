@@ -1525,6 +1525,48 @@ def test_list_rows_join_lookup_repeated_lookup_param(data_fixture, api_client):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("parameter", ["include", "exclude"])
+def test_list_rows_field_subset_query_count_is_independent_of_formula_count(
+    api_client, data_fixture, parameter
+):
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    source = data_fixture.create_text_field(table=table, name="Source")
+    formulas = [
+        FieldHandler().create_field(
+            user, table, "formula", name=f"Formula {i}", formula="field('Source')"
+        )
+        for i in range(6)
+    ]
+    row = RowHandler().create_row(user, table, values={source.db_column: "Result"})
+    url = reverse("api:database:rows:list", kwargs={"table_id": table.id})
+
+    def list_rows(count):
+        selected = formulas[:count]
+        fields = selected if parameter == "include" else [source, *formulas[count:]]
+        response = api_client.get(
+            url,
+            {parameter: ",".join(field.db_column for field in fields)},
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
+        assert response.status_code == HTTP_200_OK
+        assert response.json()["results"] == [
+            {
+                "id": row.id,
+                "order": AnyStr(),
+                **{f.db_column: "Result" for f in selected},
+            }
+        ]
+
+    list_rows(2)  # Warm shared caches before comparing the two requests.
+    with CaptureQueriesContext(connection) as few:
+        list_rows(2)
+    with CaptureQueriesContext(connection) as many:
+        list_rows(6)
+    assert len(many) == len(few)
+
+
+@pytest.mark.django_db
 def test_list_rows_join_lookup_field_with_include_exclude_fields(
     data_fixture, api_client
 ):
