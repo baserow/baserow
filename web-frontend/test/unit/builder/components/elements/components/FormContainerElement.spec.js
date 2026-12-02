@@ -20,6 +20,8 @@ describe('FormContainerElement', () => {
   /** Mount a real form, optionally nesting its input under conditional containers. */
   const mountForm = async ({
     mode = 'public',
+    formOverrides = {},
+    typeOverrides = {},
     nameOverrides = {},
     nested = false,
     parentOverrides = {},
@@ -59,6 +61,7 @@ describe('FormContainerElement', () => {
       type: 'form_container',
       submit_button_label: { formula: "'Submit'" },
       reset_initial_values_post_submission: false,
+      ...formOverrides,
     }
     const type = {
       ...common,
@@ -75,6 +78,7 @@ describe('FormContainerElement', () => {
         { id: 1, value: '1', name: 'Type 1' },
         { id: 2, value: '2', name: 'Type 2' },
       ],
+      ...typeOverrides,
     }
     const name = {
       ...common,
@@ -274,5 +278,31 @@ describe('FormContainerElement', () => {
     expect(wrapper.find('input[type="text"]').exists()).toBe(false)
     await wrapper.get('button').trigger('click')
     expect(submit).toHaveBeenCalledOnce()
+  })
+
+  test('resets a field to a default that reads an earlier field of the form', async () => {
+    await mountForm({
+      formOverrides: { reset_initial_values_post_submission: true },
+      typeOverrides: { default_value: { formula: "'2'" } },
+      nameOverrides: {
+        default_value: { formula: "get('form_data.42')" },
+        visibility_condition: { formula: '' },
+      },
+    })
+    const nameValue = () =>
+      wrapper.vm.$store.getters['formData/getElementFormEntry'](
+        wrapper.vm.elementPage,
+        '43'
+      )?.value
+    expect(nameValue()).toBe('2')
+
+    await wrapper.get('input[type="text"]').setValue('Ada')
+    expect(nameValue()).toBe('Ada')
+
+    await wrapper.get('button').trigger('click')
+
+    expect(submit).toHaveBeenCalledOnce()
+    expect(nameValue()).toBe('2')
+    expect(wrapper.get('input[type="text"]').element.value).toBe('2')
   })
 })

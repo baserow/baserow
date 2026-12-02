@@ -1,0 +1,215 @@
+import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { reactive, nextTick } from 'vue'
+
+describe('form elements reading preceding form data', () => {
+  let store
+  const wrappers = []
+
+  beforeEach(() => {
+    store = useNuxtApp().$store
+  })
+
+  afterEach(() => {
+    wrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+  })
+
+  const textInput = (id, overrides = {}) => ({
+    id,
+    type: 'input_text',
+    validation_type: 'any',
+    default_value: { formula: '' },
+    label: { formula: '' },
+    placeholder: { formula: '' },
+    required: false,
+    input_type: 'text',
+    is_multiline: false,
+    rows: 1,
+    styles: {},
+    ...overrides,
+  })
+
+  const ratingInput = (id, overrides = {}) => ({
+    id,
+    type: 'rating_input',
+    label: { formula: '' },
+    value: { formula: '' },
+    required: false,
+    max_value: 5,
+    color: 'primary',
+    rating_style: 'star',
+    styles: {},
+    ...overrides,
+  })
+
+  /**
+   * Creates the given elements at the root of one page, in this order, and
+   * mounts a component for each with its own application context and no data
+   * scope, so that the form element mixin supplies it.
+   */
+  const mountElements = async (elements) => {
+    const graph = { 0: elements[0].id }
+    elements.forEach(({ id }, index) => {
+      graph[id] =
+        index < elements.length - 1
+          ? { next: { '': [elements[index + 1].id] } }
+          : {}
+    })
+    const page = reactive({
+      id: 1,
+      elements: [],
+      workflowActions: [],
+      graph,
+    })
+    const builder = { id: 1, theme: { primary_color: '#ccc' }, pages: [page] }
+    const mode = 'public'
+    const reactiveElements = elements.map((element) =>
+      reactive({ page_id: page.id, ...element })
+    )
+    for (const element of reactiveElements) {
+      await store.dispatch('element/forceCreate', { page, element })
+    }
+    const mounted = []
+    for (const element of reactiveElements) {
+      const wrapper = await mountSuspended(
+        store.$registry.get('element', element.type).component,
+        {
+          props: { element },
+          global: {
+            provide: {
+              builder,
+              currentPage: page,
+              elementPage: page,
+              mode,
+              applicationContext: { builder, page, mode, element },
+              element,
+              workspace: {},
+            },
+          },
+        }
+      )
+      wrappers.push(wrapper)
+      mounted.push(wrapper)
+    }
+    return { wrappers: mounted, page }
+  }
+
+  const formDataValue = (page, id) =>
+    store.getters['formData/getElementFormEntry'](page, `${id}`)?.value
+
+  test('a default value and a label read an earlier input and follow it', async () => {
+    const {
+      wrappers: [a, b],
+    } = await mountElements([
+      textInput(1),
+      textInput(2, {
+        default_value: { formula: "get('form_data.1')" },
+        label: { formula: "concat('For ', get('form_data.1'))" },
+      }),
+    ])
+
+    await a.get('input').setValue('Ada')
+    await nextTick()
+    expect(b.get('input').element.value).toBe('Ada')
+    expect(b.text()).toContain('For Ada')
+
+    await a.get('input').setValue('Grace')
+    await nextTick()
+    expect(b.get('input').element.value).toBe('Grace')
+    expect(b.text()).toContain('For Grace')
+  })
+
+  test('a default value does not read a later input', async () => {
+    const {
+      wrappers: [a, b],
+      page,
+    } = await mountElements([
+      textInput(1, { default_value: { formula: "get('form_data.2')" } }),
+      textInput(2),
+    ])
+
+    await b.get('input').setValue('Ada')
+    await nextTick()
+    expect(formDataValue(page, 2)).toBe('Ada')
+    expect(a.get('input').element.value).toBe('')
+    expect(formDataValue(page, 1)).toBe('')
+  })
+
+  test('a default value does not read its own input', async () => {
+    const {
+      wrappers: [a],
+      page,
+    } = await mountElements([
+      textInput(1, { default_value: { formula: "get('form_data.1')" } }),
+    ])
+
+    expect(a.get('input').element.value).toBe('')
+    expect(formDataValue(page, 1)).toBe('')
+  })
+
+  test('two default values reading each other settle', async () => {
+    const {
+      wrappers: [a, b],
+      page,
+    } = await mountElements([
+      textInput(1, {
+        default_value: { formula: "concat(get('form_data.2'), 'x')" },
+      }),
+      textInput(2, {
+        default_value: { formula: "concat(get('form_data.1'), 'y')" },
+      }),
+    ])
+    await nextTick()
+
+    expect(a.get('input').element.value).toBe('x')
+    expect(b.get('input').element.value).toBe('xy')
+    expect(formDataValue(page, 1)).toBe('x')
+    expect(formDataValue(page, 2)).toBe('xy')
+  })
+
+  test('choice options read an earlier input', async () => {
+    const {
+      wrappers: [a, choice],
+    } = await mountElements([
+      textInput(1),
+      {
+        id: 2,
+        type: 'choice',
+        label: { formula: '' },
+        default_value: { formula: '' },
+        placeholder: { formula: '' },
+        required: false,
+        multiple: false,
+        show_as_dropdown: false,
+        option_type: 'formulas',
+        options: [],
+        formula_value: { formula: "get('form_data.1')" },
+        formula_name: { formula: "get('form_data.1')" },
+        styles: {},
+      },
+    ])
+
+    await a.get('input').setValue('one,two,three')
+    await nextTick()
+    expect(
+      choice.vm.optionsResolved.map(({ value, name }) => [value, name])
+    ).toEqual([
+      ['one', 'one'],
+      ['two', 'two'],
+      ['three', 'three'],
+    ])
+  })
+
+  test('a rating input value reads an earlier input only', async () => {
+    const value = { formula: "get('form_data.2')" }
+    const { wrappers, page } = await mountElements([
+      ratingInput(1, { value }),
+      textInput(2),
+      ratingInput(3, { value }),
+    ])
+
+    await wrappers[1].get('input').setValue('3')
+    await nextTick()
+    expect(formDataValue(page, 3)).toBe(3)
+    expect(formDataValue(page, 1)).toBe(0)
+  })
+})

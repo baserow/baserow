@@ -1,6 +1,7 @@
 import { mapActions } from 'vuex'
 import element from '@baserow/modules/builder/mixins/element'
 import { FormContainerElementType } from '@baserow/modules/builder/elementTypes'
+import { DATA_SCOPES } from '@baserow/modules/builder/constants'
 
 export default {
   mixins: [element],
@@ -10,6 +11,18 @@ export default {
     }
   },
   computed: {
+    /**
+     * A form element's own formulas read only the form elements placed before
+     * it, so two defaults can't read each other. The other flags of this scope
+     * equal the page-level scope.
+     */
+    applicationContext() {
+      return {
+        ...this.injectedApplicationContext,
+        ...this.applicationContextAdditions,
+        dataScope: DATA_SCOPES.PRECEDING_FORM_DATA,
+      }
+    },
     resolvedDefaultValue() {
       const init = this.elementType.getInitialFormDataValue(
         this.element,
