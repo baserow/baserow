@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Searching a gallery or timeline view while rows load no longer reports an error.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-02"
+}
