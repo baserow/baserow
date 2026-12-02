@@ -3097,3 +3097,60 @@ def test_test_run_after_publishing_keeps_the_inbound_email_on_the_live_version(
 
     (services, _), _ = on_event.call_args
     assert services[0].automation_workflow_node.workflow.state == WorkflowState.LIVE
+
+
+def _make_test_run_copy_share_the_address(workflow, **address):
+    """
+    Recreates what an earlier version left behind: a test run's copy, newer than
+    the live version, whose trigger kept the draft's address and was made public.
+    """
+
+    cloned_automation, _ = AutomationWorkflowHandler()._clone_workflow(
+        workflow, WorkflowState.TEST_CLONE
+    )
+    service = cloned_automation.workflows.first().get_trigger().service.specific
+    for field, value in address.items():
+        setattr(service, field, value)
+    service.is_public = True
+    service.save()
+
+
+@pytest.mark.django_db
+def test_published_http_trigger_ignores_a_test_run_copy_sharing_its_url(
+    data_fixture,
+):
+    trigger = data_fixture.create_core_http_trigger_node()
+    workflow = trigger.workflow
+    uid = trigger.service.uid
+    service_type = service_type_registry.get("http_trigger")
+    AutomationWorkflowHandler().publish(workflow)
+    _make_test_run_copy_share_the_address(workflow, uid=uid)
+
+    service, history = service_type.process_webhook_request(
+        uid, dict(HTTP_TRIGGER_REQUEST), simulate=False
+    )
+
+    assert service.automation_workflow_node.workflow.state == WorkflowState.LIVE
+    assert history.workflow.state == WorkflowState.LIVE
+
+
+@pytest.mark.django_db
+def test_published_email_trigger_ignores_a_test_run_copy_sharing_its_address(
+    data_fixture,
+):
+    trigger = data_fixture.create_core_inbound_email_trigger_node()
+    workflow = trigger.workflow
+    token = trigger.service.token
+    service_type = service_type_registry.get("email_trigger")
+    AutomationWorkflowHandler().publish(workflow)
+    _make_test_run_copy_share_the_address(workflow, token=token)
+
+    with patch.object(
+        service_type, "on_event", wraps=service_type.on_event
+    ) as on_event:
+        service_type.process_inbound_email(
+            token, InboundEmail(rcpt_to=f"{token}@example.com"), simulate=False
+        )
+
+    (services, _), _ = on_event.call_args
+    assert services[0].automation_workflow_node.workflow.state == WorkflowState.LIVE

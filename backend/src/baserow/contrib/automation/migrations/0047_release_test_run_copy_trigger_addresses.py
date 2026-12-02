@@ -7,8 +7,8 @@ BATCH_SIZE = 1000
 TEST_RUN_COPY_STATE = "test_clone"
 
 
-def _in_test_run_copy(model):
-    return model.objects.filter(
+def _in_test_run_copy(model, db_alias):
+    return model.objects.using(db_alias).filter(
         automation_workflow_node__workflow__state=TEST_RUN_COPY_STATE
     )
 
@@ -22,26 +22,27 @@ def release_test_run_copy_trigger_addresses(apps, schema_editor):
     private address.
     """
 
+    db_alias = schema_editor.connection.alias
     http_trigger_model = apps.get_model("integrations", "CoreHTTPTriggerService")
     email_trigger_model = apps.get_model(
         "integrations", "CoreInboundEmailTriggerService"
     )
 
     services = []
-    for service in _in_test_run_copy(http_trigger_model).only("id").iterator():
+    for service in _in_test_run_copy(http_trigger_model, db_alias).only("id").iterator():
         service.uid = uuid.uuid4()
         service.is_public = False
         services.append(service)
-    http_trigger_model.objects.bulk_update(
+    http_trigger_model.objects.using(db_alias).bulk_update(
         services, ["uid", "is_public"], batch_size=BATCH_SIZE
     )
 
     services = []
-    for service in _in_test_run_copy(email_trigger_model).only("id").iterator():
+    for service in _in_test_run_copy(email_trigger_model, db_alias).only("id").iterator():
         service.token = secrets.token_hex(16)
         service.is_public = False
         services.append(service)
-    email_trigger_model.objects.bulk_update(
+    email_trigger_model.objects.using(db_alias).bulk_update(
         services, ["token", "is_public"], batch_size=BATCH_SIZE
     )
 

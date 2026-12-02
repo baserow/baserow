@@ -3264,6 +3264,24 @@ class CoreResponseServiceType(CoreServiceType):
         return DispatchResult(data=data["data"])
 
 
+def exclude_test_run_copies(queryset: QuerySet) -> QuerySet:
+    """
+    Leaves out the trigger services of a test run's copy of an automation
+    workflow. A copy gets its own address, but one made by an earlier version, for
+    instance while a deploy still runs it, can share the live version's address
+    and be newer, so it would otherwise receive that address's real events.
+
+    :param queryset: The trigger services to filter.
+    :return: The trigger services, without those of test run copies.
+    """
+
+    from baserow.contrib.automation.workflows.constants import WorkflowState
+
+    return queryset.exclude(
+        automation_workflow_node__workflow__state=WorkflowState.TEST_CLONE
+    )
+
+
 class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
     type = "http_trigger"
     model_class = CoreHTTPTriggerService
@@ -3381,7 +3399,9 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         # uid is the same between the two, a filter is necessary to fetch only
         # the latest published service.
         service = (
-            self.model_class.objects.filter(uid=webhook_uid, is_public=not simulate)
+            exclude_test_run_copies(
+                self.model_class.objects.filter(uid=webhook_uid, is_public=not simulate)
+            )
             .order_by("-id")
             .first()
         )
@@ -3631,7 +3651,9 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         # kept (e.g. see `AutomationWorkflowHandler::publish()`). Since the
         # token is the same between the two, only the latest one is used.
         service = (
-            self.model_class.objects.filter(token=token, is_public=not simulate)
+            exclude_test_run_copies(
+                self.model_class.objects.filter(token=token, is_public=not simulate)
+            )
             .order_by("-id")
             .first()
         )
