@@ -1,9 +1,0 @@
-{
-    "type": "feature",
-    "message": "Record where each change comes from in analytics",
-    "issue_origin": "github",
-    "issue_number": null,
-    "domain": "core",
-    "bullet_points": [],
-    "created_at": "2026-12-02"
-}
