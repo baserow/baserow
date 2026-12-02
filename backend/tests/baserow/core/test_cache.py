@@ -2,11 +2,12 @@ import threading
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from django.http import HttpRequest
 from django.test import override_settings
 
 import pytest
+from redis.exceptions import LockError, LockNotOwnedError
 
 from baserow.core.cache import (
     GLOBAL_CACHE_VERSION,
@@ -142,7 +143,8 @@ def test_global_get_supports_value_dependent_and_custom_lock_timeouts():
 
     cache_key = global_cache._get_versioned_cache_key(key)
     assert result is False
-    mocked_lock.assert_called_once_with(f"{cache_key}__lock", timeout=45)
+    version_key = global_cache._get_version_cache_key(key)
+    mocked_lock.assert_called_once_with(f"{version_key}__lock", timeout=45)
     mocked_set.assert_called_once_with(cache_key, False, timeout=30)
     mock_lock.acquire.assert_called_once_with()
     mock_lock.release.assert_called_once_with()
@@ -204,8 +206,8 @@ def test_global_update_with_locking():
         )
 
         # Ensure the lock was acquired and released
-        cache_key = global_cache._get_versioned_cache_key("my-key")
-        mocked_lock.assert_called_once_with(f"{cache_key}__lock", timeout=10)
+        version_key = global_cache._get_version_cache_key("my-key")
+        mocked_lock.assert_called_once_with(f"{version_key}__lock", timeout=10)
         mock_lock.acquire.assert_called_once_with()
         mock_lock.release.assert_called_once_with()
 
@@ -238,8 +240,8 @@ def test_global_update_with_custom_lock_timeout():
             key="my-key", callback=lambda v: v, default_value="foo", lock_timeout=45
         )
 
-        cache_key = global_cache._get_versioned_cache_key("my-key")
-        mocked_lock.assert_called_once_with(f"{cache_key}__lock", timeout=45)
+        version_key = global_cache._get_version_cache_key("my-key")
+        mocked_lock.assert_called_once_with(f"{version_key}__lock", timeout=45)
 
 
 def test_global_get_with_locking():
@@ -250,8 +252,8 @@ def test_global_get_with_locking():
     with patch.object(cache, "lock", return_value=mock_lock) as mocked_lock:
         assert global_cache.get("my-key", default=lambda: "foo") == "foo"
 
-        cache_key = global_cache._get_versioned_cache_key("my-key")
-        mocked_lock.assert_called_once_with(f"{cache_key}__lock", timeout=10)
+        version_key = global_cache._get_version_cache_key("my-key")
+        mocked_lock.assert_called_once_with(f"{version_key}__lock", timeout=10)
         mock_lock.acquire.assert_called_once_with()
         mock_lock.release.assert_called_once_with()
 
@@ -268,8 +270,8 @@ def test_global_get_with_custom_lock_timeout():
     with patch.object(cache, "lock", return_value=mock_lock) as mocked_lock:
         global_cache.get("my-key", default=lambda: "foo", lock_timeout=45)
 
-        cache_key = global_cache._get_versioned_cache_key("my-key")
-        mocked_lock.assert_called_once_with(f"{cache_key}__lock", timeout=45)
+        version_key = global_cache._get_version_cache_key("my-key")
+        mocked_lock.assert_called_once_with(f"{version_key}__lock", timeout=45)
 
 
 def test_global_get_lock_release_on_exception():
@@ -335,9 +337,15 @@ def test_global_get_recomputes_when_the_lock_expires_before_the_computation_ends
         finish.wait(timeout=5)
         return "computed by slow worker"
 
-    worker = threading.Thread(
-        target=lambda: global_cache.get("my-key", slow_default, lock_timeout=0.2)
-    )
+    errors = []
+
+    def run_slow_worker():
+        try:
+            global_cache.get("my-key", slow_default, lock_timeout=0.2)
+        except LockNotOwnedError as exc:
+            errors.append(exc)
+
+    worker = threading.Thread(target=run_slow_worker)
     worker.start()
     assert computing.wait(timeout=5)
 
@@ -349,26 +357,7 @@ def test_global_get_recomputes_when_the_lock_expires_before_the_computation_ends
     worker.join(timeout=5)
 
     assert value == "computed by waiter"
-
-
-def test_local_cache_set_stores_and_replaces_a_value():
-    key = f"local-set-{uuid4().hex}"
-
-    local_cache.set(key, "a")
-    assert local_cache.get_if_cached(key) == "a"
-
-    local_cache.set(key, "b")
-    assert local_cache.get_if_cached(key) == "b"
-
-
-@override_settings(BASEROW_USE_LOCAL_CACHE=False)
-def test_local_cache_set_does_nothing_when_disabled():
-    key = f"local-set-disabled-{uuid4().hex}"
-
-    local_cache.set(key, "a")
-
-    with override_settings(BASEROW_USE_LOCAL_CACHE=True):
-        assert local_cache.get_if_cached(key, "missing") == "missing"
+    assert len(errors) == 1
 
 
 def test_global_get_reads_only_the_version_on_a_repeat_read():
@@ -440,19 +429,14 @@ def test_global_invalidate_with_a_shared_invalidate_key_is_seen_in_the_same_scop
 
 def test_global_update_is_seen_in_the_same_local_cache_scope():
     key = f"update-{uuid4().hex}"
-    version_key = global_cache._get_version_cache_key(key)
-
     assert global_cache.get(key, default=lambda: "a") == "a"
 
     global_cache.update(key, lambda _: "b")
 
-    with patch.object(cache, "get", wraps=cache.get) as mocked_get:
-        result = global_cache.get(
-            key, default=lambda: pytest.fail("must not compute again")
-        )
-
-    mocked_get.assert_called_once_with(version_key, 0)
-    assert result == "b"
+    assert (
+        global_cache.get(key, default=lambda: pytest.fail("must not compute again"))
+        == "b"
+    )
 
 
 def test_global_get_sees_a_write_from_another_process_only_in_a_new_scope():
@@ -498,129 +482,24 @@ def test_global_get_skips_the_local_layer_when_local_cache_is_disabled():
 
 
 def _invalidate_from_another_process(version_key):
-    # Bumps the version in Redis only, as another process would, without touching
-    # the `local_cache` of this one.
-    try:
-        cache.incr(version_key)
-    except ValueError:
-        cache.set(version_key, 1)
+    # Changes Redis only, without touching this process's local cache.
+    token = uuid4().hex
+    cache.set(version_key, token, timeout=global_cache.VERSION_KEY_TTL)
+    return token
 
 
-def test_local_cache_request_scope_marks_the_request_and_clears_the_cache():
-    before_key = f"request-scope-before-{uuid4().hex}"
-    inside_key = f"request-scope-inside-{uuid4().hex}"
-
-    assert local_cache.in_request() is False
-    local_cache.set(before_key, "a")
-
-    with local_cache.request_scope():
-        assert local_cache.in_request() is True
-        assert local_cache.get_if_cached(before_key, "missing") == "missing"
-
-        with local_cache.context():
-            assert local_cache.in_request() is True
-
-        with local_cache.isolated():
-            assert local_cache.in_request() is True
-
-        with local_cache.request_scope():
-            pass
-
-        assert local_cache.in_request() is True
-
-        local_cache.set(inside_key, "b")
-        assert local_cache.get_if_cached(inside_key) == "b"
-
-    assert local_cache.in_request() is False
-    assert local_cache.get_if_cached(inside_key, "missing") == "missing"
-
-
-def test_local_cache_middleware_opens_a_request_scope():
-    middleware = LocalCacheMiddleware(
-        get_response=lambda request: local_cache.in_request()
-    )
-
-    assert middleware(HttpRequest()) is True
-    assert local_cache.in_request() is False
-
-
-def test_global_get_reads_redis_once_per_request():
-    key = f"request-repeat-read-{uuid4().hex}"
-
-    with local_cache.request_scope():
-        first = global_cache.get(key, default=lambda: {"a": [1, 2, 3]})
-
-        with patch.object(cache, "get", wraps=cache.get) as mocked_get:
-            second = global_cache.get(
-                key, default=lambda: pytest.fail("must not compute again")
-            )
-
-    mocked_get.assert_not_called()
-    assert second is first
-
-
-@pytest.mark.parametrize("value", [None, False, 0, ""])
-def test_global_get_memoizes_falsy_values_in_a_request(value):
-    key = f"request-falsy-{uuid4().hex}"
-
-    with local_cache.request_scope():
-        assert global_cache.get(key, default=lambda: value) == value
-
-        with patch.object(cache, "get", wraps=cache.get) as mocked_get:
-            result = global_cache.get(
-                key, default=lambda: pytest.fail("must not compute again")
-            )
-
-    mocked_get.assert_not_called()
-    assert result is value
-
-
-def test_global_invalidate_is_seen_in_the_same_request():
-    key = f"request-invalidate-{uuid4().hex}"
-
-    with local_cache.request_scope():
-        assert global_cache.get(key, default=lambda: "a") == "a"
-
-        global_cache.invalidate(key)
-
-        assert global_cache.get(key, default=lambda: "b") == "b"
-
-
-def test_global_invalidate_with_a_shared_invalidate_key_is_seen_in_the_same_request():
-    key_1 = f"request-shared-1-{uuid4().hex}"
-    key_2 = f"request-shared-2-{uuid4().hex}"
-    invalidate_key = f"request-shared-invalidate-{uuid4().hex}"
-
-    with local_cache.request_scope():
-        assert (
-            global_cache.get(key_1, lambda: "a1", invalidate_key=invalidate_key) == "a1"
-        )
-        assert (
-            global_cache.get(key_2, lambda: "a2", invalidate_key=invalidate_key) == "a2"
-        )
-
-        global_cache.invalidate(invalidate_key=invalidate_key)
-
-        assert (
-            global_cache.get(key_1, lambda: "b1", invalidate_key=invalidate_key) == "b1"
-        )
-        assert (
-            global_cache.get(key_2, lambda: "b2", invalidate_key=invalidate_key) == "b2"
-        )
-
-
-def test_global_get_ignores_another_process_invalidation_until_the_next_request():
+def test_global_get_sees_another_process_invalidation_in_the_same_scope():
     key = f"request-other-invalidation-{uuid4().hex}"
     version_key = global_cache._get_version_cache_key(key)
 
-    with local_cache.request_scope():
+    with local_cache.context():
         assert global_cache.get(key, default=lambda: "a") == "a"
 
         _invalidate_from_another_process(version_key)
 
-        assert global_cache.get(key, default=lambda: "b") == "a"
+        assert global_cache.get(key, default=lambda: "b") == "b"
 
-    with local_cache.request_scope():
+    with local_cache.context():
         assert global_cache.get(key, default=lambda: "b") == "b"
 
 
@@ -635,32 +514,15 @@ def test_global_get_sees_another_process_invalidation_outside_a_request():
     assert global_cache.get(key, default=lambda: "b") == "b"
 
 
-def test_global_update_is_seen_in_the_same_request():
-    key = f"request-update-{uuid4().hex}"
-
-    with local_cache.request_scope():
-        assert global_cache.get(key, default=lambda: "a") == "a"
-
-        global_cache.update(key, lambda _: "b")
-
-        with patch.object(cache, "get", wraps=cache.get) as mocked_get:
-            result = global_cache.get(
-                key, default=lambda: pytest.fail("must not compute again")
-            )
-
-    mocked_get.assert_not_called()
-    assert result == "b"
-
-
 def test_global_update_writes_under_the_current_version_inside_a_request():
     key = f"request-update-version-{uuid4().hex}"
     version_key = global_cache._get_version_cache_key(key)
-    new_value_key = f"{VERSION}_{GLOBAL_CACHE_VERSION}_{key}__version_1"
 
-    with local_cache.request_scope():
+    with local_cache.context():
         assert global_cache.get(key, default=lambda: "a") == "a"
 
-        _invalidate_from_another_process(version_key)
+        token = _invalidate_from_another_process(version_key)
+        new_value_key = f"{VERSION}_{GLOBAL_CACHE_VERSION}_{key}__version_{token}"
 
         global_cache.update(key, lambda _: "b")
 
@@ -673,9 +535,248 @@ def test_global_get_reads_redis_in_a_request_when_local_cache_is_disabled():
     key = f"request-disabled-{uuid4().hex}"
     value_key = global_cache._get_versioned_cache_key(key)
 
-    with local_cache.request_scope():
+    with local_cache.context():
         assert global_cache.get(key, default=lambda: "a") == "a"
 
         cache.set(value_key, "b")
 
         assert global_cache.get(key, default=lambda: "c") == "b"
+
+
+def test_global_invalidate_uses_a_fresh_token_after_version_key_expiry():
+    """An expired version key must not cause an earlier version to be reused."""
+
+    key = f"expired-version-{uuid4().hex}"
+    version_key = global_cache._get_version_cache_key(key)
+
+    global_cache.invalidate(key)
+    first_token = cache.get(version_key)
+    assert isinstance(first_token, str)
+    assert len(first_token) == 32
+    assert global_cache.get(key, default=lambda: "old") == "old"
+
+    cache.delete(version_key)
+    global_cache.invalidate(key)
+
+    assert cache.get(version_key) != first_token
+    assert global_cache.get(key, default=lambda: "new") == "new"
+
+
+def test_global_concurrent_invalidations_do_not_reuse_a_version():
+    """A delayed invalidation must hide values cached after a competing one."""
+
+    key = f"concurrent-invalidation-{uuid4().hex}"
+    version_key = global_cache._get_version_cache_key(key)
+    backend_cache = caches["default"]
+    original_set = backend_cache.set
+
+    def delay_invalidation(cache_key, value, **kwargs):
+        assert cache_key == version_key
+        with patch.object(backend_cache, "set", original_set):
+            global_cache.invalidate(key)
+            assert (
+                global_cache.get(key, default=lambda: "intermediate") == "intermediate"
+            )
+        return original_set(cache_key, value, **kwargs)
+
+    with patch.object(backend_cache, "set", side_effect=delay_invalidation):
+        global_cache.invalidate(key)
+
+    assert global_cache.get(key, default=lambda: "fresh") == "fresh"
+
+
+def test_global_lock_serializes_read_modify_write_and_refreshes_local_values():
+    """A waiter must read the winner's value even if it cached an older one."""
+
+    key = f"locked-increment-{uuid4().hex}"
+    assert global_cache.get(key, default=0) == 0
+    holding = threading.Event()
+    finish = threading.Event()
+    errors = []
+
+    def increment_in_worker():
+        try:
+            with global_cache._lock(key):
+                current = global_cache.get(key, default=0)
+                holding.set()
+                assert finish.wait(timeout=5)
+                global_cache.update(key, lambda _: current + 1)
+        except Exception as exc:
+            errors.append(exc)
+
+    worker = threading.Thread(target=increment_in_worker)
+    worker.start()
+    try:
+        assert holding.wait(timeout=5)
+        # Release the holder while this thread waits for its lock.
+        threading.Timer(0.2, finish.set).start()
+        with global_cache._lock(key):
+            current = global_cache.get(key, default=0)
+            assert current == 1
+            global_cache.update(key, lambda _: current + 1)
+    finally:
+        finish.set()
+        worker.join(timeout=5)
+
+    assert not worker.is_alive()
+    assert errors == []
+    assert global_cache.get(key) == 2
+
+
+def test_global_lock_is_shared_by_an_invalidation_group_and_survives_version_changes():
+    """Nested mutations of a group reuse one stable lock across token changes."""
+
+    group = f"locked-group-{uuid4().hex}"
+    mock_lock = Mock()
+    with patch.object(cache, "lock", return_value=mock_lock) as mocked_lock:
+        with global_cache._lock("first", invalidate_key=group):
+            global_cache.update("first", lambda _: "a", invalidate_key=group)
+            global_cache.invalidate(invalidate_key=group)
+            global_cache.update("second", lambda _: "b", invalidate_key=group)
+
+    lock_key = global_cache._get_version_cache_key("first", group)
+    mocked_lock.assert_called_once_with(f"{lock_key}__lock", timeout=10)
+    mock_lock.acquire.assert_called_once_with()
+    mock_lock.release.assert_called_once_with()
+    assert global_cache.get("first", default="new", invalidate_key=group) == "new"
+    assert global_cache.get("second", invalidate_key=group) == "b"
+
+
+def test_global_lock_does_not_run_the_block_when_acquisition_fails():
+    mock_lock = Mock()
+    mock_lock.acquire.return_value = False
+    with patch.object(cache, "lock", return_value=mock_lock):
+        with pytest.raises(LockError):
+            with global_cache._lock("unavailable"):
+                pytest.fail("must not run without acquiring the lock")
+    mock_lock.release.assert_not_called()
+
+
+def test_deferred_update_is_deferred_and_uses_the_current_value():
+    """Preparing must not compute the default or transform a stale snapshot."""
+
+    key = f"prepared-update-{uuid4().hex}"
+    default_value = Mock(return_value=0)
+    apply_update = global_cache.update(
+        key,
+        lambda current: current + 1,
+        default_value=default_value,
+        deferred=True,
+    )
+    default_value.assert_not_called()
+    assert cache.get(global_cache._get_versioned_cache_key(key)) is None
+
+    global_cache.update(key, lambda _: 5)
+    apply_update()
+
+    assert global_cache.get(key) == 6
+
+
+@pytest.mark.parametrize("shared_group", [False, True])
+def test_deferred_update_is_discarded_after_invalidation(shared_group):
+    """An invalidation must discard the update without evaluating its inputs."""
+
+    key = f"prepared-invalidation-{uuid4().hex}"
+    group = f"prepared-group-{uuid4().hex}" if shared_group else None
+    apply_update = global_cache.update(
+        key,
+        lambda current: pytest.fail("must not update an invalidated value"),
+        default_value=lambda: pytest.fail("must not compute the default"),
+        invalidate_key=group,
+        deferred=True,
+    )
+
+    global_cache.invalidate(key, invalidate_key=group)
+    apply_update()
+
+    assert global_cache.get(key, default="fresh", invalidate_key=group) == "fresh"
+
+
+def test_deferred_update_excludes_invalidation_until_the_write_finishes():
+    """The version check and deferred write must share one critical section."""
+
+    key = f"prepared-lock-{uuid4().hex}"
+    attempting = threading.Event()
+    finished = threading.Event()
+    errors = []
+
+    def invalidate_in_worker():
+        attempting.set()
+        try:
+            global_cache.invalidate(key)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            finished.set()
+
+    worker = threading.Thread(target=invalidate_in_worker, daemon=True)
+
+    def compute_value(current):
+        worker.start()
+        assert attempting.wait(timeout=5)
+        assert not finished.wait(timeout=0.2)
+        return "written before invalidation"
+
+    apply_update = global_cache.update(key, compute_value, deferred=True)
+    try:
+        apply_update()
+    finally:
+        if worker.ident is not None:
+            worker.join(timeout=5)
+
+    assert not worker.is_alive()
+    assert errors == []
+    assert global_cache.get(key, default="fresh") == "fresh"
+
+
+def test_conditional_update_returns_the_previous_value_and_preserves_expiry():
+    """A refused reservation must not extend the original reservation window."""
+
+    key = f"conditional-reservation-{uuid4().hex}"
+    value_key = global_cache._get_versioned_cache_key(key)
+    assert (
+        global_cache.update(
+            key,
+            lambda _: False,
+            default_value=True,
+            timeout=30,
+            return_previous=True,
+            condition=bool,
+        )
+        is True
+    )
+    assert global_cache.get(key) is False
+
+    with patch.object(cache, "set", wraps=cache.set) as mocked_set:
+        assert (
+            global_cache.update(
+                key,
+                lambda _: pytest.fail("must not reserve again"),
+                default_value=True,
+                timeout=300,
+                return_previous=True,
+                condition=bool,
+            )
+            is False
+        )
+
+    mocked_set.assert_not_called()
+    assert 0 < cache.ttl(value_key) <= 30
+
+
+def test_deferred_update_evaluates_its_condition_when_executed():
+    """A deferred condition uses the current value, rather than a snapshot."""
+
+    key = f"deferred-condition-{uuid4().hex}"
+    apply_update = global_cache.update(
+        key,
+        lambda _: pytest.fail("condition should reject the update"),
+        default_value=True,
+        return_previous=True,
+        condition=bool,
+        deferred=True,
+    )
+    global_cache.update(key, lambda _: False)
+
+    assert apply_update() is False
+    assert global_cache.get(key) is False

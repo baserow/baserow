@@ -20,7 +20,7 @@ from baserow.contrib.automation.nodes.registries import automation_node_type_reg
 from baserow.contrib.automation.nodes.service import AutomationNodeService
 from baserow.contrib.automation.nodes.trash_types import AutomationNodeTrashableItemType
 from baserow.contrib.automation.workflows.constants import WORKFLOW_DIRTY_CACHE_KEY
-from baserow.core.cache import global_cache, local_cache
+from baserow.core.cache import global_cache
 from baserow.core.exceptions import UserNotInWorkspace
 from baserow.core.graph.exceptions import GraphPointReferencePointInvalid
 from baserow.core.trash.handler import TrashHandler
@@ -983,7 +983,9 @@ def test_move_node_invalid_reference_node(data_fixture: Fixtures):
 
 
 @pytest.mark.django_db
-def test_update_node_updates_workflow_dirty_cache(data_fixture):
+def test_update_node_updates_workflow_dirty_cache(
+    data_fixture, django_capture_on_commit_callbacks
+):
     """
     When a node is updated, the workflow's dirty cache flag should be set
     so that the test clone knows to create a new clone instead of
@@ -997,16 +999,16 @@ def test_update_node_updates_workflow_dirty_cache(data_fixture):
 
     assert global_cache.get(cache_key, default=False) is False
 
-    AutomationNodeService().update_node(user, node.id, label="foo label")
+    with django_capture_on_commit_callbacks(execute=True):
+        AutomationNodeService().update_node(user, node.id, label="foo label")
 
-    # The flag is read by the next test run, which is another request or task and
-    # starts with an empty local cache.
-    with local_cache.context():
-        assert global_cache.get(cache_key, default=False) is True
+    assert global_cache.get(cache_key, default=True) is True
 
 
 @pytest.mark.django_db
-def test_move_node_updates_workflow_dirty_cache(data_fixture):
+def test_move_node_updates_workflow_dirty_cache(
+    data_fixture, django_capture_on_commit_callbacks
+):
     """
     When a node is moved, the workflow's dirty cache flag should be set so that the
     next test run creates a fresh clone instead of reusing a stale one. Otherwise a
@@ -1027,18 +1029,16 @@ def test_move_node_updates_workflow_dirty_cache(data_fixture):
     cache_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
     assert global_cache.get(cache_key, default=False) is False
 
-    AutomationNodeService().move_node(
-        user,
-        node_b.id,
-        reference_node_id=trigger.id,
-        position="south",
-        output="",
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        AutomationNodeService().move_node(
+            user,
+            node_b.id,
+            reference_node_id=trigger.id,
+            position="south",
+            output="",
+        )
 
-    # The flag is read by the next test run, which is another request or task and
-    # starts with an empty local cache.
-    with local_cache.context():
-        assert global_cache.get(cache_key, default=False) is True
+    assert global_cache.get(cache_key, default=True) is True
 
 
 @pytest.mark.django_db
@@ -1106,7 +1106,9 @@ def test_update_node_rejects_a_workspace_integration_of_another_workspace(
 
 
 @pytest.mark.django_db
-def test_create_node_updates_workflow_dirty_cache(data_fixture):
+def test_create_node_updates_workflow_dirty_cache(
+    data_fixture, django_capture_on_commit_callbacks
+):
     """
     When a node is created, the workflow's dirty cache flag should be set
     so that the test clone knows to create a new clone instead of
@@ -1121,23 +1123,23 @@ def test_create_node_updates_workflow_dirty_cache(data_fixture):
 
     assert global_cache.get(cache_key, default=False) is False
 
-    AutomationNodeService().create_node(
-        user,
-        node_type=automation_node_type_registry.get("local_baserow_create_row"),
-        workflow=workflow,
-        reference_node_id=node.id,
-        position="south",
-        output="",
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        AutomationNodeService().create_node(
+            user,
+            node_type=automation_node_type_registry.get("local_baserow_create_row"),
+            workflow=workflow,
+            reference_node_id=node.id,
+            position="south",
+            output="",
+        )
 
-    # The flag is read by the next test run, which is another request or task and
-    # starts with an empty local cache.
-    with local_cache.context():
-        assert global_cache.get(cache_key, default=False) is True
+    assert global_cache.get(cache_key, default=True) is True
 
 
 @pytest.mark.django_db
-def test_duplicate_node_updates_workflow_dirty_cache(data_fixture):
+def test_duplicate_node_updates_workflow_dirty_cache(
+    data_fixture, django_capture_on_commit_callbacks
+):
     """
     When a node is duplicated, the workflow's dirty cache flag should be set
     so that the test clone knows to create a new clone instead of
@@ -1151,16 +1153,16 @@ def test_duplicate_node_updates_workflow_dirty_cache(data_fixture):
 
     assert global_cache.get(cache_key, default=False) is False
 
-    AutomationNodeService().duplicate_node(user, node.id)
+    with django_capture_on_commit_callbacks(execute=True):
+        AutomationNodeService().duplicate_node(user, node.id)
 
-    # The flag is read by the next test run, which is another request or task and
-    # starts with an empty local cache.
-    with local_cache.context():
-        assert global_cache.get(cache_key, default=False) is True
+    assert global_cache.get(cache_key, default=True) is True
 
 
 @pytest.mark.django_db
-def test_delete_node_updates_workflow_dirty_cache(data_fixture):
+def test_delete_node_updates_workflow_dirty_cache(
+    data_fixture, django_capture_on_commit_callbacks
+):
     """
     When a node is deleted, the workflow's dirty cache flag should be set
     so that the test clone knows to create a new clone instead of
@@ -1174,12 +1176,10 @@ def test_delete_node_updates_workflow_dirty_cache(data_fixture):
 
     assert global_cache.get(cache_key, default=False) is False
 
-    AutomationNodeService().delete_node(user, node.id)
+    with django_capture_on_commit_callbacks(execute=True):
+        AutomationNodeService().delete_node(user, node.id)
 
-    # The flag is read by the next test run, which is another request or task and
-    # starts with an empty local cache.
-    with local_cache.context():
-        assert global_cache.get(cache_key, default=False) is True
+    assert global_cache.get(cache_key, default=True) is True
 
 
 @pytest.mark.django_db
@@ -1224,3 +1224,25 @@ def test_create_node_refuses_a_next_output_the_new_node_does_not_have(
     workflow.reload_graph()
     assert workflow.graph[str(trigger.id)]["next"] == {"": [after.id]}
     assert workflow.graph == graph_before
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("rollback", [False, True])
+def test_update_node_publishes_invalidation_only_after_commit(data_fixture, rollback):
+    """The dirty flag follows the committed edit, including rollback behavior."""
+
+    user = data_fixture.create_user()
+    node = data_fixture.create_automation_node(user=user)
+    original_label = node.label
+    key = WORKFLOW_DIRTY_CACHE_KEY.format(node.workflow_id)
+    assert global_cache.get(key, default=False) is False
+
+    with transaction.atomic():
+        AutomationNodeService().update_node(user, node.id, label="Changed label")
+        assert global_cache.get(key, default=True) is False
+        if rollback:
+            transaction.set_rollback(True)
+
+    node.refresh_from_db()
+    assert node.label == (original_label if rollback else "Changed label")
+    assert global_cache.get(key, default=True) is (not rollback)

@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Callable, TypeVar
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.cache import cache
 
 from asgiref.local import Local
 from loguru import logger
-from redis.exceptions import LockNotOwnedError
+from redis.exceptions import LockError
 
 from baserow.version import VERSION as BASEROW_VERSION
 
@@ -89,23 +90,6 @@ class LocalCache:
 
         return self._local.cache.get(key, default)
 
-    def set(self, key: str, value):
-        """
-        Stores the value for the key, replacing the one cached before if any. Nothing
-        is stored when the cache is disabled.
-
-        :param key: The key to store the value under.
-        :param value: The value to store.
-        """
-
-        if not settings.BASEROW_USE_LOCAL_CACHE:
-            return
-
-        if not hasattr(self._local, "cache"):
-            self._local.cache = {}
-
-        self._local.cache[key] = value
-
     def delete(self, key: str):
         """
         Delete a value from the cache. If the key does not exist, no action is taken.
@@ -159,29 +143,6 @@ class LocalCache:
             self.clear()
 
     @contextmanager
-    def request_scope(self):
-        """
-        Runs the block as an HTTP request: like `context`, the cache is cleared before
-        and after the block, and `in_request` returns true inside it. The flag isn't
-        an entry of the cache, so `clear`, a nested `context` and `isolated` keep it.
-        """
-
-        previous = getattr(self._local, "in_request", False)
-        self._local.in_request = True
-        try:
-            with self.context():
-                yield self
-        finally:
-            self._local.in_request = previous
-
-    def in_request(self) -> bool:
-        """
-        :return: Whether the code runs inside a `request_scope`, so an HTTP request.
-        """
-
-        return getattr(self._local, "in_request", False)
-
-    @contextmanager
     def isolated(self):
         """
         Runs a block that can't read the entries cached before it, then merges the
@@ -215,8 +176,7 @@ class LocalCacheMiddleware:
 
     This middleware ensures that the cache is cleared before and after
     each request, preventing data leakage between requests and maintaining
-    proper cleanup. It also marks the request scope, which lets `GlobalCache` keep
-    version counters for the request.
+    proper cleanup.
 
     Usage:
         Add to MIDDLEWARE in Django settings:
@@ -227,7 +187,7 @@ class LocalCacheMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        with local_cache.request_scope():
+        with local_cache.context():
             return self.get_response(request)
 
 
@@ -248,10 +208,7 @@ class GlobalCache:
     returned values are shared within that scope and must be treated as read-only.
     Within one scope, a timeout expiry or an `update` from another process is not
     seen until the scope ends, while an `invalidate` from any process is seen on the
-    next read. Inside an HTTP request the version counter is kept too, so the request
-    works on the values as it first read them, apart from its own `invalidate` and
-    `update` calls; an `invalidate` from another process is seen from the next
-    request. Elsewhere the version is read from Redis on every call. Setting
+    next read. The version is read from Redis on every call. Setting
     `BASEROW_USE_LOCAL_CACHE=false` disables this layer.
 
     Example Usage:
@@ -269,7 +226,48 @@ class GlobalCache:
 
     VERSION_KEY_TTL = 60 * 60 * 24 * 10  # 10 days
     LOCAL_VALUE_KEY_PREFIX = "global_cache_value_"
-    LOCAL_VERSION_KEY_PREFIX = "global_cache_version_"
+
+    def __init__(self):
+        self._local = Local()
+
+    @contextmanager
+    def _lock(
+        self,
+        key: str,
+        invalidate_key: str | None = None,
+        lock_timeout: int = 10,
+    ):
+        """
+        Serialize read-modify-write operations using a version-independent lock.
+
+        Immediate and deferred updates, invalidations and cache misses share this
+        lock. Nested calls in the same execution context reuse it. Reads inside
+        the outer block start with a fresh local cache. Ordinary cache hits do not
+        acquire the lock.
+        Set lock_timeout above the longest expected block: mutual exclusion ends
+        when the Redis lease expires. Backends without locks cannot serialize calls.
+        """
+
+        lock_key = f"{self._get_version_cache_key(key, invalidate_key)}__lock"
+        held = getattr(self._local, "locks", ())
+        if lock_key in held:
+            yield self
+            return
+
+        cache_lock = None
+        if hasattr(cache, "lock"):
+            cache_lock = cache.lock(lock_key, timeout=lock_timeout)
+            if not cache_lock.acquire():
+                raise LockError(f"Could not acquire global cache lock: {lock_key}")
+
+        self._local.locks = (*held, lock_key)
+        try:
+            with local_cache.isolated():
+                yield self
+        finally:
+            self._local.locks = held
+            if cache_lock is not None:
+                cache_lock.release()
 
     def _get_version_cache_key(
         self, key: str, invalidate_key: None | str = None
@@ -298,38 +296,12 @@ class GlobalCache:
         version = cache.get(self._get_version_cache_key(key), 0)
         return f"{BASEROW_VERSION}_{GLOBAL_CACHE_VERSION}_{key}__version_{version}"
 
-    def _get_version(self, version_key: str, from_redis: bool = False) -> int:
-        """
-        Returns the current version stored under the version key. Inside an HTTP
-        request, the version is read from Redis once and then kept in `local_cache`
-        for the rest of the request. Elsewhere it's read from Redis on every call.
-
-        :param version_key: The key of the version counter.
-        :param from_redis: Read the version from Redis even inside a request, and
-            refresh the one kept for the request.
-        :return: The current version.
-        """
-
-        local_key = f"{self.LOCAL_VERSION_KEY_PREFIX}{version_key}"
-
-        if not from_redis and local_cache.in_request():
-            local_version = local_cache.get_if_cached(local_key, SENTINEL)
-            if local_version is not SENTINEL:
-                return local_version
-
-        version = cache.get(version_key, 0)
-
-        if local_cache.in_request():
-            local_cache.set(local_key, version)
-
-        return version
-
     def _get_versioned_cache_key(
-        self, key: str, invalidate_key: None | str = None, from_redis: bool = False
+        self, key: str, invalidate_key: None | str = None
     ) -> str:
         version_key = self._get_version_cache_key(key, invalidate_key)
 
-        version = self._get_version(version_key, from_redis)
+        version = cache.get(version_key, 0)
 
         cache_key_to_use = (
             f"{BASEROW_VERSION}_{GLOBAL_CACHE_VERSION}_{key}__version_{version}"
@@ -373,27 +345,36 @@ class GlobalCache:
 
         cache_key_to_use = self._get_versioned_cache_key(key, invalidate_key)
 
-        local_key = f"{self.LOCAL_VALUE_KEY_PREFIX}{cache_key_to_use}"
-        local_value = local_cache.get_if_cached(local_key, SENTINEL)
-        if local_value is not SENTINEL:
-            logger.debug(f"Global cache local hit for: {key}")
-            return local_value
+        return local_cache.get(
+            f"{self.LOCAL_VALUE_KEY_PREFIX}{cache_key_to_use}",
+            default=lambda: self._get_from_global_cache(
+                key, invalidate_key, cache_key_to_use, default, timeout, lock_timeout
+            ),
+        )
+
+    def _get_from_global_cache(
+        self,
+        key: str,
+        invalidate_key: str | None,
+        cache_key_to_use: str,
+        default: T | Callable[[], T] | None,
+        timeout: int | Callable[[T], int],
+        lock_timeout: int,
+    ) -> T:
+        """
+        Reads the value from the shared cache, computing and storing the default
+        under a lock when the value is missing.
+        """
 
         cached = cache.get(cache_key_to_use, SENTINEL)
 
         if cached is SENTINEL:
-            use_lock = hasattr(cache, "lock")
-            if use_lock:
-                cache_lock = cache.lock(
-                    f"{cache_key_to_use}__lock", timeout=lock_timeout
-                )
-                cache_lock.acquire()
-            try:
+            with self._lock(key, invalidate_key, lock_timeout):
                 cached = cache.get(cache_key_to_use, SENTINEL)
                 # We check again to make sure it hasn't been populated in the meantime
                 # while acquiring the lock
                 if cached is SENTINEL:
-                    logger.debug(f"Global cache miss for: {key}")
+                    logger.debug(f"Global cache miss for: {cache_key_to_use}")
                     if callable(default):
                         cached = default()
                     else:
@@ -406,19 +387,10 @@ class GlobalCache:
                         timeout=value_timeout,
                     )
                 else:
-                    logger.debug(f"Global cache hit for: {key}")
-            finally:
-                if use_lock:
-                    try:
-                        cache_lock.release()
-                    except LockNotOwnedError:
-                        # If the lock release fails, it might be because of the timeout
-                        # and it's been stolen so we don't really care
-                        pass
+                    logger.debug(f"Global cache hit for: {cache_key_to_use}")
         else:
-            logger.debug(f"Global cache hit for: {key}")
+            logger.debug(f"Global cache hit for: {cache_key_to_use}")
 
-        local_cache.set(local_key, cached)
         return cached
 
     def update(
@@ -429,38 +401,61 @@ class GlobalCache:
         invalidate_key: None | str = None,
         timeout: int = 60,
         lock_timeout: int = 10,
-    ) -> T:
-        # The version is read from Redis, so the value is written where readers look
-        # even after another process's invalidation.
-        cache_key_to_use = self._get_versioned_cache_key(
-            key, invalidate_key, from_redis=True
-        )
+        *,
+        deferred: bool = False,
+        return_previous: bool = False,
+        condition: Callable[[T], bool] | None = None,
+    ) -> T | Callable[[], T | None]:
+        """
+        Read and update the shared value under the mutation lock.
 
-        use_lock = hasattr(cache, "lock")
-        if use_lock:
-            cache_lock = cache.lock(f"{cache_key_to_use}__lock", timeout=lock_timeout)
-            cache_lock.acquire()
+        Return the updated value, or the previous value if return_previous is true.
+        If condition rejects the current value, return it without evaluating the
+        callback or writing anything, preserving the existing expiry.
 
-        try:
+        With deferred=True, capture the version and return a callable suitable for
+        on_commit instead. It checks the version and runs the update under one
+        lock. An intervening invalidation makes it return None without evaluating
+        callback, default_value or condition. Other updates do not change versions.
+        """
+
+        if deferred:
+            with self._lock(key, invalidate_key, lock_timeout):
+                expected_cache_key = self._get_versioned_cache_key(key, invalidate_key)
+
+            def apply_update():
+                """Apply the deferred update unless its version was invalidated."""
+
+                with self._lock(key, invalidate_key, lock_timeout):
+                    if (
+                        self._get_versioned_cache_key(key, invalidate_key)
+                        == expected_cache_key
+                    ):
+                        return self.update(
+                            key,
+                            callback,
+                            default_value=default_value,
+                            invalidate_key=invalidate_key,
+                            timeout=timeout,
+                            lock_timeout=lock_timeout,
+                            return_previous=return_previous,
+                            condition=condition,
+                        )
+                return None
+
+            return apply_update
+
+        with self._lock(key, invalidate_key, lock_timeout):
+            cache_key_to_use = self._get_versioned_cache_key(key, invalidate_key)
             default = default_value() if callable(default_value) else default_value
             current_cached_value = cache.get(cache_key_to_use, default)
-            new_value = callback(current_cached_value)
-            cache.set(
-                cache_key_to_use,
-                new_value,
-                timeout=timeout,
-            )
-        finally:
-            if use_lock:
-                try:
-                    cache_lock.release()
-                except LockNotOwnedError:
-                    # If the lock release fails, it might be because of the timeout
-                    # and it's been stolen so we don't really care
-                    pass
+            if condition is not None and not condition(current_cached_value):
+                return current_cached_value
 
-        local_cache.set(f"{self.LOCAL_VALUE_KEY_PREFIX}{cache_key_to_use}", new_value)
-        return new_value
+            new_value = callback(current_cached_value)
+            cache.set(cache_key_to_use, new_value, timeout=timeout)
+            local_cache.delete(f"{self.LOCAL_VALUE_KEY_PREFIX}{cache_key_to_use}")
+        return current_cached_value if return_previous else new_value
 
     def invalidate(self, key: None | str = None, invalidate_key: None | str = None):
         """
@@ -476,20 +471,10 @@ class GlobalCache:
 
         logger.debug(f"Global cache invalidation for: {key or invalidate_key}")
 
-        # Bumping the version changes the versioned cache key, so the `local_cache`
-        # entry of the old version is never read again.
-        try:
-            cache.incr(version_key, 1)
-        except ValueError:
-            # If the cache key does not exist, initialize its versioning.
-            cache.set(
-                version_key,
-                1,
-                timeout=self.VERSION_KEY_TTL,
-            )
-
-        # The next read in this process fetches the new version.
-        local_cache.delete(f"{self.LOCAL_VERSION_KEY_PREFIX}{version_key}")
+        # A fresh token prevents concurrent invalidations from reusing a version.
+        # Changing the version also makes old local entries unreachable.
+        with self._lock(key, invalidate_key):
+            cache.set(version_key, uuid4().hex, timeout=self.VERSION_KEY_TTL)
 
 
 global_cache = GlobalCache()
