@@ -617,6 +617,30 @@ def test_throttle_set_baserow_concurrency_throttle_request_id_and_middleware_can
     assert getattr(request, BASEROW_CONCURRENCY_THROTTLE_REQUEST_ID, None) is not None
 
 
+@override_settings(BASEROW_THROTTLE_BLACKLIST_TTL_SECONDS=0)
+@pytest.mark.django_db
+def test_concurrent_user_requests_counts_app_users_per_user_source(data_fixture):
+    ConcurrentUserRequestsThrottle.timer = lambda s: time.time()
+    ConcurrentUserRequestsThrottle.rate = 1
+    account = data_fixture.create_user()
+    busy_app_user = data_fixture.create_user_source_user(user_id=account.id)
+    other_app_user = data_fixture.create_user_source_user(user_id=account.id)
+
+    def allow(user):
+        return ConcurrentUserRequestsThrottle().allow_request(
+            create_dummy_request(user), None
+        )
+
+    busy_request = create_dummy_request(busy_app_user)
+    assert ConcurrentUserRequestsThrottle().allow_request(busy_request, None)
+    assert allow(other_app_user) and allow(account)
+    with pytest.raises(ThrottledAPIException):
+        allow(busy_app_user)
+
+    ConcurrentUserRequestsThrottle.on_request_processed(busy_request._request)
+    assert allow(busy_app_user)
+
+
 @pytest.mark.django_db
 def test_can_set_per_user_profile_custom_limt(data_fixture):
     user = data_fixture.create_user(concurrency_limit=-1)

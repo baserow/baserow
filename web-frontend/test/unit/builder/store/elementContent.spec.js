@@ -16,7 +16,7 @@ describe('elementContent store', () => {
     mock.restore()
   })
 
-  test('paginates preview collection content through the builder-scoped URL', async () => {
+  test('paginates preview collection content through the builder-scoped URL and keeps it on a refused refresh', async () => {
     const builder = { id: 123, _: { selected: false } }
     const page = { id: 42 }
     const element = {
@@ -55,6 +55,26 @@ describe('elementContent store', () => {
     })
     expect(JSON.parse(mock.history.post[0].data)).toEqual({
       metadata: { data_source: { element: element.id } },
+    })
+
+    mock
+      .onPost('builder/preview/123/data-sources/2/dispatch/')
+      .replyOnce(429, { detail: 'Request was throttled.' })
+    await expect(
+      store.dispatch('elementContent/fetchElementContent', {
+        page,
+        element,
+        dataSource,
+        range: [0, 5],
+        data: {},
+        mode: 'preview',
+        replace: true,
+      })
+    ).rejects.toThrow()
+    expect(element._).toMatchObject({
+      content: [{ id: 1, Name: 'Ada' }],
+      hasNextPage: true,
+      contentLoading: false,
     })
   })
 })

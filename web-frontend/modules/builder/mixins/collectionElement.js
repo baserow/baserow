@@ -178,7 +178,7 @@ export default {
     async loadMore(replace = false) {
       await this.fetchContent(
         [this.currentOffset, this.element.items_per_page],
-        replace
+        replace || this.currentOffset === 0
       )
     },
     /** Overrides this if you want to prevent data fetching */
