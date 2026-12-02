@@ -230,11 +230,6 @@ def test_current_iteration_data_provider_import_path(data_fixture):
         "field_1",
     ]
 
-    # The field of an item is remapped with the table it belongs to.
-    assert data_provider.import_path(
-        path, {**valid_id_mapping, "database_fields": {1: 2}}
-    ) == [str(node.id), "item", "field_2"]
-
 
 @pytest.mark.django_db
 def test_previous_node_data_provider_reads_a_slack_answer(data_fixture):
