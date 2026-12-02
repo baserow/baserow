@@ -3,6 +3,7 @@ import json
 from django.urls import reverse
 
 import pytest
+from rest_framework.exceptions import ValidationError
 
 from baserow.contrib.dashboard.application_types import DashboardApplicationType
 from baserow.contrib.dashboard.widgets.actions import UpdateWidgetActionType
@@ -18,7 +19,14 @@ from baserow.test_utils.helpers import assert_undo_redo_actions_are_valid
 
 
 @pytest.mark.django_db
-def test_date_filter_default_and_export(api_client, data_fixture):
+@pytest.mark.parametrize(
+    "settings,mode,end",
+    [
+        ({}, "date", None),
+        ({"mode": "range", "default_end_date": "2028-03-01"}, "range", "2028-03-01"),
+    ],
+)
+def test_date_filter_default_and_export(api_client, data_fixture, settings, mode, end):
     user, token = data_fixture.create_user_and_token()
     dashboard = data_fixture.create_dashboard_application(user=user, public=True)
     headers = {"HTTP_AUTHORIZATION": f"JWT {token}"}
@@ -30,6 +38,7 @@ def test_date_filter_default_and_export(api_client, data_fixture):
             "title": "Order date",
             "default_value": "2028-02-29",
             "date_format": "EU",
+            **settings,
         },
         format="json",
         **headers,
@@ -38,6 +47,8 @@ def test_date_filter_default_and_export(api_client, data_fixture):
     widget = response.json()
     assert widget["default_value"] == "2028-02-29"
     assert widget["date_format"] == "EU"
+    assert widget["mode"] == mode
+    assert widget["default_end_date"] == end
     assert widget["target_filters"] == []
     config = ImportExportConfig(include_permission_data=True)
     exported = json.loads(
@@ -45,6 +56,8 @@ def test_date_filter_default_and_export(api_client, data_fixture):
     )
     assert exported["widgets"][0]["default_value"] == "2028-02-29"
     assert exported["widgets"][0]["date_format"] == "EU"
+    assert exported["widgets"][0]["mode"] == mode
+    assert exported["widgets"][0]["default_end_date"] == end
     imported = DashboardApplicationType().import_serialized(
         dashboard.workspace, exported, config, id_mapping={}
     )
@@ -57,12 +70,16 @@ def test_date_filter_default_and_export(api_client, data_fixture):
         assert copied_widgets.status_code == 200, copied_widgets.json()
         assert copied_widgets.json()[0]["default_value"] == "2028-02-29"
         assert copied_widgets.json()[0]["date_format"] == "EU"
+        assert copied_widgets.json()[0]["mode"] == mode
+        assert copied_widgets.json()[0]["default_end_date"] == end
     public = api_client.get(
         reverse("api:dashboard:public:info", kwargs={"slug": dashboard.slug})
     )
     assert public.status_code == 200, public.json()
     assert public.json()["widgets"][0]["default_value"] == "2028-02-29"
     assert public.json()["widgets"][0]["date_format"] == "EU"
+    assert public.json()["widgets"][0]["mode"] == mode
+    assert public.json()["widgets"][0]["default_end_date"] == end
     assert public.json()["widgets"][0]["target_widget_ids"] == []
     detail = reverse("api:dashboard:widgets:item", kwargs={"widget_id": widget["id"]})
     response = api_client.patch(
@@ -77,7 +94,10 @@ def test_date_filter_default_and_export(api_client, data_fixture):
         == 400
     )
     response = api_client.patch(
-        detail, {"default_value": None}, format="json", **headers
+        detail,
+        {"default_value": None, "default_end_date": None},
+        format="json",
+        **headers,
     )
     assert response.status_code == 200, response.json()
     assert response.json()["default_value"] is None
@@ -93,11 +113,32 @@ def test_import_date_filter_without_date_format(data_fixture):
     assert widget.date_format == "ISO"
     config = ImportExportConfig(include_permission_data=True)
     exported = DashboardApplicationType().export_serialized(dashboard, config)
+    del exported["widgets"][0]["mode"]
+    del exported["widgets"][0]["default_end_date"]
     del exported["widgets"][0]["date_format"]
     imported = DashboardApplicationType().import_serialized(
         dashboard.workspace, exported, config, id_mapping={}
     )
-    assert imported.widget_set.get().specific.date_format == "ISO"
+    imported_widget = imported.widget_set.get().specific
+    assert imported_widget.mode == "date"
+    assert imported_widget.default_end_date is None
+    assert imported_widget.date_format == "ISO"
+
+
+@pytest.mark.django_db
+def test_import_rejects_incomplete_range_default(data_fixture):
+    user = data_fixture.create_user()
+    dashboard = data_fixture.create_dashboard_application(user=user)
+    WidgetService().create_widget(
+        user, "date_filter", dashboard.id, title="Order dates"
+    )
+    config = ImportExportConfig(include_permission_data=True)
+    exported = DashboardApplicationType().export_serialized(dashboard, config)
+    exported["widgets"][0].update(mode="range", default_value="2028-02-29")
+    with pytest.raises(ValidationError):
+        DashboardApplicationType().import_serialized(
+            dashboard.workspace, exported, config, id_mapping={}
+        )
 
 
 @pytest.mark.django_db
@@ -262,3 +303,29 @@ def test_change_and_undo_date_filter_default(data_fixture):
     widget.refresh_from_db()
     assert widget.default_value.isoformat() == "2028-02-29"
     assert widget.date_format == "US"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"mode": "range", "default_value": "2028-02-29"},
+        {"mode": "range", "default_end_date": "2028-02-29"},
+        {
+            "mode": "range",
+            "default_value": "2028-03-01",
+            "default_end_date": "2028-02-29",
+        },
+        {"mode": "date", "default_end_date": "2028-02-29"},
+    ],
+)
+def test_reject_invalid_date_filter_defaults(api_client, data_fixture, settings):
+    user, token = data_fixture.create_user_and_token()
+    dashboard = data_fixture.create_dashboard_application(user=user)
+    response = api_client.post(
+        reverse("api:dashboard:widgets:list", kwargs={"dashboard_id": dashboard.id}),
+        {"type": "date_filter", "title": "Order date", **settings},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == 400, response.json()

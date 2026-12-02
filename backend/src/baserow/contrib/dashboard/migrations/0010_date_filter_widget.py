@@ -33,7 +33,17 @@ class Migration(migrations.Migration):
                         help_text="Also filter widgets that start showing a table this filter already applies to, using the first widget's conditions on that table.",
                     ),
                 ),
+                (
+                    "mode",
+                    models.CharField(
+                        choices=[("date", "Date"), ("range", "Date range")],
+                        db_default="date",
+                        default="date",
+                        max_length=16,
+                    ),
+                ),
                 ("default_value", models.DateField(blank=True, null=True)),
+                ("default_end_date", models.DateField(blank=True, null=True)),
                 (
                     "date_format",
                     models.CharField(

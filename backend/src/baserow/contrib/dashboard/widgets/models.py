@@ -188,6 +188,14 @@ class TextFilterWidget(FilterWidget):
 
 
 class DateFilterWidget(FilterWidget):
+    class Mode(models.TextChoices):
+        DATE = "date", "Date"
+        RANGE = "range", "Date range"
+
+    mode = models.CharField(
+        max_length=16, choices=Mode.choices, default=Mode.DATE, db_default=Mode.DATE
+    )
+    default_end_date = models.DateField(null=True, blank=True)
     default_value = models.DateField(null=True, blank=True)
     date_format = models.CharField(
         choices=DATE_FORMAT_CHOICES, default="ISO", db_default="ISO", max_length=32

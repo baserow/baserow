@@ -1,6 +1,6 @@
 import re
 from datetime import date
-from typing import Any, cast
+from typing import Any
 
 from rest_framework import serializers
 
@@ -189,39 +189,116 @@ class DashboardDateField(serializers.DateField):
         return parsed_date
 
 
+def validate_date_range(start: date | str, end: date | str) -> dict[str, str]:
+    """The public filter value is a pair of ordered ISO calendar dates."""
+    field = DashboardDateField()
+    start = field.run_validation(start)
+    end = field.run_validation(end)
+    if start > end:
+        raise serializers.ValidationError(
+            "The end date must be on or after the start date."
+        )
+    return {"start": start.isoformat(), "end": end.isoformat()}
+
+
 class DateFilterWidgetType(FilterWidgetType):
     type = "date_filter"
     model_class = DateFilterWidget
     value_condition_types = SINGLE_DATE_FILTER_TYPES
-    allowed_fields = [*FilterWidgetType.allowed_fields, "default_value", "date_format"]
-    serializer_field_names = [
-        *FilterWidgetType.serializer_field_names,
-        "default_value",
-        "date_format",
-    ]
+    date_fields = ["mode", "default_value", "default_end_date", "date_format"]
+    allowed_fields = [*FilterWidgetType.allowed_fields, *date_fields]
+    serializer_field_names = [*FilterWidgetType.serializer_field_names, *date_fields]
     public_serializer_field_names = [
         *FilterWidgetType.public_serializer_field_names,
-        "default_value",
-        "date_format",
+        *date_fields,
     ]
 
     serializer_field_overrides = {
         **FilterWidgetType.serializer_field_overrides,
         "default_value": DashboardDateField(allow_null=True, required=False),
+        "default_end_date": DashboardDateField(allow_null=True, required=False),
     }
 
     class SerializedDict(FilterWidgetType.SerializedDict):
+        mode: str
         default_value: str | None
+        default_end_date: str | None
         date_format: str
 
-    def get_dispatch_data(self, widget: Widget, values: dict[str, Any]) -> date | str:
-        return values.get(
-            str(widget.id), cast(DateFilterWidget, widget).default_value or ""
-        )
+    def prepare_value_for_db(self, values, instance=None):
+        self._prepare_defaults(values, instance)
+        return super().prepare_value_for_db(values, instance)
 
-    def validate_dispatch_data(self, widget: Widget, value: Any) -> str:
+    def create_instance_from_serialized(self, serialized_values, **kwargs):
+        self._prepare_defaults(serialized_values)
+        return super().create_instance_from_serialized(serialized_values, **kwargs)
+
+    @staticmethod
+    def _prepare_defaults(values, instance=None):
+        """Keep saved defaults complete when changing mode, restoring or importing."""
+        if not {"mode", "default_value", "default_end_date"}.intersection(values):
+            return
+
+        mode = values.get(
+            "mode", instance.mode if instance else DateFilterWidget.Mode.DATE
+        )
+        start = values.get("default_value", getattr(instance, "default_value", None))
+        end = values.get(
+            "default_end_date", getattr(instance, "default_end_date", None)
+        )
+        switching_mode = instance is not None and mode != instance.mode
+        if mode == DateFilterWidget.Mode.DATE:
+            end = values.get("default_end_date")
+            if end is not None:
+                raise serializers.ValidationError(
+                    {"default_end_date": "An end date is only available in range mode."}
+                )
+            if switching_mode and "default_value" not in values:
+                start = (
+                    instance.default_value
+                    if instance.default_value == instance.default_end_date
+                    else None
+                )
+        elif mode == DateFilterWidget.Mode.RANGE:
+            if switching_mode and not {
+                "default_value",
+                "default_end_date",
+            }.intersection(values):
+                end = start
+            if (start is None) != (end is None):
+                missing = "default_value" if start is None else "default_end_date"
+                raise serializers.ValidationError(
+                    {missing: "Set both dates for a default range."}
+                )
+            if start is not None:
+                try:
+                    validate_date_range(start, end)
+                except serializers.ValidationError as exc:
+                    raise serializers.ValidationError(
+                        {"default_end_date": exc.detail}
+                    ) from exc
+        else:
+            raise serializers.ValidationError({"mode": "Unknown date filter mode."})
+        values.update(default_value=start, default_end_date=end)
+
+    def get_dispatch_data(self, widget: DateFilterWidget, values: dict[str, Any]):
+        if str(widget.id) in values:
+            return values[str(widget.id)]
+        if widget.mode == DateFilterWidget.Mode.RANGE and widget.default_value:
+            return {"start": widget.default_value, "end": widget.default_end_date}
+        return widget.default_value or ""
+
+    def validate_dispatch_data(
+        self, widget: DateFilterWidget, value: Any
+    ) -> str | dict[str, str]:
         if value == "":
             return ""
+        if widget.mode == DateFilterWidget.Mode.RANGE:
+            if not isinstance(value, dict) or value.keys() != {"start", "end"}:
+                raise serializers.ValidationError(
+                    "Expected a date range with a start and an end."
+                )
+            return validate_date_range(value["start"], value["end"])
         return DashboardDateField().run_validation(value).isoformat()
 
     def serialize_property(

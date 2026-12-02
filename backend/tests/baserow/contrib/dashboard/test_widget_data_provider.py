@@ -625,6 +625,246 @@ def test_date_filter_default_in_runtime_formulas(data_fixture, expression, expec
 
 
 @pytest.mark.django_db
+@pytest.mark.undo_redo
+def test_switch_date_filter_modes_and_undo(api_client, data_fixture, filter_dashboard):
+    from baserow.contrib.dashboard.widgets.actions import UpdateWidgetActionType
+    from baserow.core.action.handler import ActionHandler
+    from baserow.core.action.scopes import ApplicationActionScopeType
+    from baserow.test_utils.helpers import assert_undo_redo_actions_are_valid
+
+    user, token, dashboard, source, text_filter, _ = filter_dashboard
+    widget = DateFilterWidget.objects.create(
+        dashboard=dashboard, title="Order dates", default_value="2028-02-29"
+    )
+    day_field = data_fixture.create_date_field(table=source.service.specific.table)
+    url = reverse("api:dashboard:widgets:item", kwargs={"widget_id": widget.id})
+    headers = {
+        "HTTP_AUTHORIZATION": f"JWT {token}",
+        "HTTP_CLIENTSESSIONID": "range-default",
+    }
+
+    def update(**values):
+        response = api_client.patch(url, values, format="json", **headers)
+        assert response.status_code == 200, response.json()
+        result = response.json()
+        return result["mode"], result["default_value"], result["default_end_date"]
+
+    assert update(mode="range") == ("range", "2028-02-29", "2028-02-29")
+    assert update(mode="date") == ("date", "2028-02-29", None)
+    assert update(mode="range") == ("range", "2028-02-29", "2028-02-29")
+    assert update(default_end_date="2028-03-10") == (
+        "range",
+        "2028-02-29",
+        "2028-03-10",
+    )
+    update(
+        target_filters=[
+            {
+                "target_widget_id": text_filter.target_filters[0]["target_widget_id"],
+                "group": {
+                    "filter_type": "AND",
+                    "filters": [
+                        {
+                            "field": day_field.id,
+                            "type": "date_is_on_or_before",
+                            "value": BaserowFormulaObject.create(
+                                f"get('widget_data.{widget.id}.end')"
+                            ),
+                        }
+                    ],
+                },
+            }
+        ]
+    )
+
+    def read_settings():
+        response = api_client.get(
+            reverse(
+                "api:dashboard:widgets:list", kwargs={"dashboard_id": dashboard.id}
+            ),
+            **headers,
+        )
+        assert response.status_code == 200, response.json()
+        result = next(item for item in response.json() if item["id"] == widget.id)
+        return {
+            key: result[key]
+            for key in ["mode", "default_value", "default_end_date", "target_filters"]
+        }
+
+    saved = read_settings()
+    assert update(mode="date") == ("date", None, None)
+    scopes = [ApplicationActionScopeType.value(application_id=dashboard.id)]
+    undone = ActionHandler.undo(user, scopes, "range-default")
+    assert_undo_redo_actions_are_valid(undone, [UpdateWidgetActionType])
+    assert read_settings() == saved
+    redone = ActionHandler.redo(user, scopes, "range-default")
+    assert_undo_redo_actions_are_valid(redone, [UpdateWidgetActionType])
+    assert read_settings() == {
+        **saved,
+        "mode": "date",
+        "default_value": None,
+        "default_end_date": None,
+    }
+
+
+@pytest.mark.django_db
+def test_range_filter_value_in_formulas_and_import(data_fixture):
+    from baserow.contrib.dashboard.formula_importer import import_formula
+
+    dashboard = data_fixture.create_dashboard_application()
+    widget = DateFilterWidget.objects.create(
+        dashboard=dashboard, title="Order dates", mode="range"
+    )
+    value = {"start": "2028-02-29", "end": "2028-03-01"}
+    context = DashboardDispatchContext(
+        HttpRequest(),
+        dashboard=dashboard,
+        data={"widget_data": {str(widget.id): value}},
+    )
+    assert context[f"widget_data.{widget.id}"] == value
+    for endpoint, expected in value.items():
+        formula = BaserowFormulaObject.create(
+            f"get('widget_data.{widget.id}.{endpoint}')"
+        )
+        assert (
+            resolve_formula(formula, formula_runtime_function_registry, context)
+            == expected
+        )
+        copied = import_formula(formula, {"dashboard_widgets": {widget.id: 123}})
+        assert copied["formula"] == f"get('widget_data.123.{endpoint}')"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("public", [True, False])
+def test_dispatch_inclusive_date_range(
+    api_client, data_fixture, filter_dashboard, public
+):
+    user, token, dashboard, source, text_filter, _ = filter_dashboard
+    service = source.service.specific
+    field = data_fixture.create_date_field(table=service.table, date_include_time=True)
+    # The first and last minutes fall on the selected days in New York. The
+    # range includes the change from daylight saving time to standard time.
+    RowHandler().create_rows(
+        user,
+        service.table,
+        [
+            {field.db_column: when, service.field.db_column: price}
+            for when, price in [
+                ("2026-10-31T03:59:59Z", 1),
+                ("2026-10-31T04:00:00Z", 2),
+                ("2026-11-01T04:00:00Z", 4),
+                ("2026-11-02T04:59:59Z", 8),
+                ("2026-11-02T05:00:00Z", 16),
+            ]
+        ],
+    )
+    widget = DateFilterWidget.objects.create(
+        dashboard=dashboard,
+        title="Order dates",
+        mode="range",
+        default_value="2026-10-31",
+        default_end_date="2026-11-01",
+    )
+    widget_url = reverse("api:dashboard:widgets:item", kwargs={"widget_id": widget.id})
+    headers = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+    response = api_client.patch(
+        widget_url,
+        {
+            "target_filters": [
+                {
+                    "target_widget_id": text_filter.target_filters[0][
+                        "target_widget_id"
+                    ],
+                    "group": {
+                        "filter_type": "AND",
+                        "filters": [
+                            {
+                                "field": field.id,
+                                "type": operator,
+                                "value": BaserowFormulaObject.create(
+                                    f"get('widget_data.{widget.id}.{endpoint}')"
+                                ),
+                            }
+                            for operator, endpoint in [
+                                ("date_is_on_or_after", "start"),
+                                ("date_is_on_or_before", "end"),
+                            ]
+                        ],
+                    },
+                    "empty_behavior": "apply_nothing",
+                }
+            ]
+        },
+        format="json",
+        **headers,
+    )
+    assert response.status_code == 200, response.json()
+    url = reverse(
+        "api:dashboard:public:data_source_dispatch"
+        if public
+        else "api:dashboard:data_sources:dispatch",
+        kwargs={"slug": dashboard.slug, "data_source_id": source.id}
+        if public
+        else {"data_source_id": source.id},
+    )
+
+    def dispatch(widget_data):
+        return api_client.post(
+            url,
+            {
+                "widget_data": {str(text_filter.id): "", **widget_data},
+                "timezone": "America/New_York",
+            },
+            format="json",
+            **({} if public else headers),
+        )
+
+    for selection, expected in [
+        ({}, "14"),
+        ({str(widget.id): {"start": "2026-11-01", "end": "2026-11-01"}}, "12"),
+        ({str(widget.id): ""}, "101"),
+    ]:
+        response = dispatch(selection)
+        assert response.status_code == 200, response.json()
+        assert response.json()["result"] == expected
+    for invalid in [
+        "2026-11-01",
+        {},
+        {"start": "2026-11-01"},
+        {"start": "2026-11-02", "end": "2026-11-01"},
+        {"start": "2026-02-29", "end": "2026-11-01"},
+        {"start": "2026-11-01", "end": "2026-11-01", "extra": 1},
+    ]:
+        assert dispatch({str(widget.id): invalid}).status_code == 400
+
+    # Existing conditions stay editable when their widget switches mode.
+    response = api_client.patch(widget_url, {"mode": "date"}, format="json", **headers)
+    assert response.status_code == 200, response.json()
+    links = response.json()["target_filters"]
+    assert len(links[0]["group"]["filters"]) == 2
+    response = dispatch({str(widget.id): "2026-11-01"})
+    assert response.status_code == 200, response.json()
+    assert response.json()["result"] is None
+
+    links[0]["group"]["filters"] = [
+        {
+            "field": field.id,
+            "type": "date_is",
+            "value": BaserowFormulaObject.create(f"get('widget_data.{widget.id}')"),
+        }
+    ]
+    response = api_client.patch(
+        widget_url, {"target_filters": links}, format="json", **headers
+    )
+    assert response.status_code == 200, response.json()
+    response = api_client.patch(widget_url, {"mode": "range"}, format="json", **headers)
+    assert response.status_code == 200, response.json()
+    response = dispatch({str(widget.id): {"start": "2026-10-31", "end": "2026-11-01"}})
+    assert response.status_code == 200, response.json()
+    assert response.json()["result"] is None
+
+
+@pytest.mark.django_db
 def test_service_filter_accepts_iso_day_from_formula(data_fixture, filter_dashboard):
     user, _, dashboard, source, text_widget, _ = filter_dashboard
     service = source.service.specific
