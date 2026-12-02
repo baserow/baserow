@@ -14,6 +14,15 @@
       ></SegmentControl>
     </FormGroup>
 
+    <Alert
+      v-if="disallowedInterval"
+      type="warning"
+      appearance="compact"
+      class="margin-bottom-2"
+    >
+      {{ $t('automaticSnapshots.intervalNoLongerAllowed') }}
+    </Alert>
+
     <FormGroup
       v-if="values.interval === 'WEEK'"
       :label="$t('automaticSnapshots.weekdayLabel')"
@@ -182,6 +191,8 @@ export default {
         // The hour and minute of the day, edited as one field.
         time: '00:00',
       },
+      // The interval of the schedule when it repeats more often than allowed now.
+      disallowedInterval: null,
     }
   },
   computed: {
@@ -307,6 +318,21 @@ export default {
     this.values.time = `${hour}:${minute}`
   },
   methods: {
+    getDefaultValues() {
+      const values = form.methods.getDefaultValues.call(this)
+      // A schedule saved before the shortest interval allowed was raised can repeat
+      // more often than allowed now. That interval isn't offered, so the first one
+      // that is gets selected, and the schedule can be saved with it.
+      if (
+        values.interval &&
+        this.intervals.length > 0 &&
+        !this.intervals.includes(values.interval)
+      ) {
+        this.disallowedInterval = values.interval
+        values.interval = this.intervals[0]
+      }
+      return values
+    },
     selectInterval(index) {
       const interval = this.intervals[index]
       const wasLocalTime = this.isLocalTime

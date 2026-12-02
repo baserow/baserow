@@ -1176,6 +1176,7 @@
     "repeatDaily": "Daily",
     "repeatWeekly": "Weekly",
     "repeatMonthly": "Monthly",
+    "intervalNoLongerAllowed": "This schedule repeats more often than now allowed. Choose how often it repeats and save it.",
     "weekdayLabel": "On",
     "dayOfMonthLabel": "Day of the month",
     "dayOfMonthHelper": "Shorter months use their last day.",
