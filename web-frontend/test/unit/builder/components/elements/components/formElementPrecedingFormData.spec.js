@@ -152,16 +152,27 @@ describe('form elements reading preceding form data', () => {
     expect(formDataValue(page, 1)).toBe('')
   })
 
-  test('a default value does not read its own input', async () => {
+  test('a default value and a label do not read their own input', async () => {
     const {
       wrappers: [a],
       page,
     } = await mountElements([
-      textInput(1, { default_value: { formula: "get('form_data.1')" } }),
+      textInput(1, {
+        default_value: { formula: "upper(get('form_data.1'))" },
+        label: { formula: "concat('For ', get('form_data.1'))" },
+      }),
     ])
 
     expect(a.get('input').element.value).toBe('')
     expect(formDataValue(page, 1)).toBe('')
+
+    // If the input could read itself, what the visitor types would come back
+    // in upper case as the new default, and the label would show it.
+    await a.get('input').setValue('ada')
+    await nextTick()
+    expect(a.get('input').element.value).toBe('ada')
+    expect(formDataValue(page, 1)).toBe('ada')
+    expect(a.text()).toBe('For')
   })
 
   test('two default values reading each other settle', async () => {
