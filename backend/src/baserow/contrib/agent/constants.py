@@ -4,6 +4,8 @@ from uuid import UUID
 from baserow.core.generative_ai.constants import WEB_SEARCH_MAX_PER_REPLY
 from baserow.core.subjects import UserSubjectType
 
+AGENT_ACTION_SOURCE = "agent"
+
 
 class AgentReadinessState(StrEnum):
     """Whether an Agent's required configuration allows it to reply."""

@@ -19,8 +19,8 @@ from django.core.exceptions import ImproperlyConfigured
 from asgiref.sync import sync_to_async
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 
-from baserow.core.action.context import undo_redo_session
-from baserow.core.mcp.constants import LEGACY_DEFAULT_TOOLS
+from baserow.core.action.context import set_action_source, undo_redo_session
+from baserow.core.mcp.constants import LEGACY_DEFAULT_TOOLS, MCP_ACTION_SOURCE
 from baserow.core.mcp.exceptions import MCPToolInputError, format_validation_error
 from baserow.core.mcp.models import MCPEndpoint
 from baserow.core.registry import Instance, Registry
@@ -35,6 +35,7 @@ def _call_in_undo_session(
 ) -> Any:
     # Set on the thread that runs the call, because a cancelled call still runs
     # to the end there after the async side has stopped waiting for it.
+    set_action_source(endpoint.user, MCP_ACTION_SOURCE)
     with undo_redo_session(endpoint.user, endpoint.undo_session_id, action_group_id):
         return function(*args)
 

@@ -10,6 +10,37 @@ from baserow.api.sessions import (
     set_untrusted_client_session_id,
 )
 
+ACTION_SOURCE_USER_ATTR = "action_source"
+BROWSER_ACTION_SOURCE = "browser"
+API_ACTION_SOURCE = "api"
+
+
+def set_action_source(user: AbstractUser, source: str | None) -> None:
+    """
+    Names the channel the user's next actions come from, like an AI assistant,
+    for what listens to `action_done`, such as analytics.
+
+    :param user: The user doing the actions.
+    :param source: The channel, or None to tell it from the client session again.
+    """
+
+    setattr(user, ACTION_SOURCE_USER_ATTR, source)
+
+
+def get_action_source(user: AbstractUser | None) -> str:
+    """
+    :param user: The user doing the actions.
+    :return: The channel set for the user, else the browser when the request
+        named a client session, else the API.
+    """
+
+    source = getattr(user, ACTION_SOURCE_USER_ATTR, None)
+    if source is not None:
+        return source
+    if get_untrusted_client_session_id(user) is not None:
+        return BROWSER_ACTION_SOURCE
+    return API_ACTION_SOURCE
+
 
 @contextmanager
 def undo_redo_session(
@@ -17,7 +48,8 @@ def undo_redo_session(
 ) -> Iterator[None]:
     """
     Runs undoable actions in the given undo session and action group, like a
-    request with those headers, and puts back the previous ones afterwards.
+    request with those headers, and puts back the previous ones afterwards. The
+    actions keep the source they had before the session changed.
 
     :param user: The user doing the actions.
     :param session_id: The session that `ActionHandler.undo`/`redo` select on.
@@ -26,6 +58,8 @@ def undo_redo_session(
 
     previous_session_id = get_untrusted_client_session_id(user)
     previous_action_group_id = get_client_undo_redo_action_group_id(user)
+    previous_source = getattr(user, ACTION_SOURCE_USER_ATTR, None)
+    set_action_source(user, get_action_source(user))
     set_untrusted_client_session_id(user, session_id)
     set_client_undo_redo_action_group_id(user, action_group_id)
     try:
@@ -33,6 +67,7 @@ def undo_redo_session(
     finally:
         set_untrusted_client_session_id(user, previous_session_id)
         set_client_undo_redo_action_group_id(user, previous_action_group_id)
+        set_action_source(user, previous_source)
 
 
 @contextmanager

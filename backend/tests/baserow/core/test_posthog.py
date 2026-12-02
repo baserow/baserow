@@ -92,6 +92,7 @@ def test_capture_event_action_done(
             action_command_type=ActionCommandType.DO,
             workspace=None,
             session="session",
+            source="browser",
         )
 
     with django_capture_on_commit_callbacks(execute=True):
@@ -106,7 +107,7 @@ def test_capture_event_action_done(
     mock_capture_event.assert_called_once_with(
         user,
         "test",
-        {"must_be_kept": "yes"},
+        {"must_be_kept": "yes", "action_source": "browser"},
         workspace=None,
         session="session",
     )
@@ -130,6 +131,7 @@ def test_capture_event_action_done_failure_does_not_skip_other_callbacks(
             action_command_type=ActionCommandType.DO,
             workspace=None,
             session="session",
+            source="browser",
         )
         transaction.on_commit(next_callback)
 
@@ -158,6 +160,7 @@ def test_capture_event_action_done_skips_opted_out_types(
             action_command_type=ActionCommandType.DO,
             workspace=None,
             session="session",
+            source="browser",
         )
 
     mock_capture_event.assert_not_called()
@@ -166,7 +169,7 @@ def test_capture_event_action_done_skips_opted_out_types(
 @pytest.mark.django_db
 @override_settings(POSTHOG_ENABLED=True)
 @patch("baserow.core.posthog.capture_user_event")
-def test_capture_event_action_done_ignores_non_interactive_subject(
+def test_capture_event_action_done_sends_an_identity_without_a_person_profile(
     mock_capture_event, data_fixture, django_capture_on_commit_callbacks
 ):
     workspace = data_fixture.create_workspace()
@@ -182,9 +185,20 @@ def test_capture_event_action_done_ignores_non_interactive_subject(
             action_command_type=ActionCommandType.DO,
             workspace=workspace,
             session=None,
+            source="agent",
         )
 
-    mock_capture_event.assert_not_called()
+    mock_capture_event.assert_called_once_with(
+        identity,
+        "test",
+        {
+            "must_be_kept": "yes",
+            "action_source": "agent",
+            "$process_person_profile": False,
+        },
+        workspace=workspace,
+        session=None,
+    )
 
 
 @pytest.mark.django_db
@@ -204,6 +218,7 @@ def test_capture_event_action_done_reads_nothing_when_posthog_is_off(
         action_command_type=ActionCommandType.DO,
         workspace=None,
         session="session",
+        source="browser",
     )
 
     action_type.get_analytics_properties.assert_not_called()

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 from django.db import OperationalError
 from django.urls import reverse
@@ -24,6 +25,7 @@ from baserow.contrib.database.table.operations import (
     ListRowsDatabaseTableOperationType,
 )
 from baserow.contrib.database.views.models import FormView
+from baserow.core.action.signals import action_done
 from baserow.core.chat_runs.steps import ToolCallInputEvent
 from baserow.core.chat_runs.tool_input import MAX_INPUT_PREVIEW_SIZE
 from baserow.core.exceptions import PermissionDenied
@@ -259,6 +261,18 @@ def test_row_writes_keep_values_out_of_the_step_input():
     for name in ("create_rows", "update_rows"):
         summary = agent_tool_type_registry.get(name).get_step_input(arguments)
         assert summary == {"requested_count": 1}
+
+
+@pytest.mark.django_db
+def test_a_tool_change_is_reported_as_made_by_an_agent(workspace_data):
+    with patch.object(action_done, "send") as send:
+        call_tool(
+            agent_tool_type_registry.get("create_rows"),
+            workspace_data.ctx,
+            {"table_id": workspace_data.table.id, "rows": [{"Name": "Plan"}]},
+        )
+
+    assert send.call_args.kwargs["source"] == "agent"
 
 
 @pytest.mark.django_db

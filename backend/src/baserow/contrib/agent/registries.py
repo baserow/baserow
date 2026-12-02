@@ -12,6 +12,7 @@ from pydantic_ai import RunContext, Tool, ToolReturn
 from pydantic_ai.exceptions import ApprovalRequired
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 
+from baserow.core.action.context import set_action_source
 from baserow.core.cache import local_cache
 from baserow.core.chat_runs.steps import ToolCallInputEvent, tool_failure
 from baserow.core.db import with_usable_db_connection
@@ -28,14 +29,15 @@ from baserow.core.tools.errors import (
     describe_failure,
 )
 
+from .constants import AGENT_ACTION_SOURCE
 from .previews import StepPreview, as_requested, held_previews
 
 
 def act_as_identity(ctx: ToolContext) -> ToolContext:
     """
     Refresh the Agent identity's authority for one call, so role changes and trash
-    apply at once, and record that the identity acted. Which identity and tools a
-    reply uses stays fixed for its generation.
+    apply at once, record that the identity acted and mark its changes as an
+    Agent's. Which identity and tools a reply uses stays fixed for its generation.
 
     :param ctx: The context the reply started with.
     :return: The context, acting as the refreshed identity.
@@ -47,6 +49,7 @@ def act_as_identity(ctx: ToolContext) -> ToolContext:
     if subject is None or not subject_type.is_in_workspace(subject, ctx.workspace):
         raise PermissionDenied()
     subject_type.track_usage(subject)
+    set_action_source(subject, AGENT_ACTION_SOURCE)
     return replace(ctx, user=subject)
 
 

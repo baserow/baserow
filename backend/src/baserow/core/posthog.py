@@ -127,6 +127,7 @@ def capture_event_action_done(
     action_command_type,
     workspace,
     session,
+    source,
     **kwargs,
 ):
     if not settings.POSTHOG_ENABLED:
@@ -135,8 +136,7 @@ def capture_event_action_done(
     subject_type = (
         subject_type_registry.get_specific_type(user) if user is not None else None
     )
-    if subject_type is not None and not subject_type.is_interactive_user:
-        return
+    is_person = subject_type is None or subject_type.is_interactive_user
 
     # Only capture do commands for now because the undo might make it more difficult
     # to do analytics on the data.
@@ -145,6 +145,9 @@ def capture_event_action_done(
         and action_type.capture_analytics_event
     ):
         properties = action_type.get_analytics_properties(deepcopy(action_params))
+        properties["action_source"] = source
+        if not is_person:
+            properties["$process_person_profile"] = False
         transaction.on_commit(
             lambda: capture_user_event(
                 user, action_type.type, properties, workspace=workspace, session=session

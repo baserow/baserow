@@ -155,6 +155,7 @@ def test_disconnect_sends_posthog_event_with_the_app(
         "workspace_id": workspace.id,
         "client_name": "My app",
         "client_host": "claude.ai",
+        "action_source": "api",
     }
 
 

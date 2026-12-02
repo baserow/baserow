@@ -21,6 +21,7 @@ from baserow.contrib.database.rows.actions import CreateRowsActionType
 from baserow.core.action.context import undo_redo_session
 from baserow.core.action.handler import ActionHandler
 from baserow.core.action.models import Action
+from baserow.core.action.signals import action_done
 from baserow.core.exceptions import LockConflict
 from baserow.core.mcp import BaserowMCPServer, current_key
 from baserow.core.mcp.groups import GROUP_WORKSPACE_UNDO
@@ -275,6 +276,16 @@ def test_browser_changes_are_not_undone_by_the_undo_tool(setup):
 
     assert _call(endpoint, "undo") == []
     assert table.field_set.filter(name="Browser").exists()
+
+
+@pytest.mark.django_db
+def test_tool_changes_are_reported_as_made_through_mcp(setup):
+    endpoint, table = setup
+
+    with patch.object(action_done, "send") as send:
+        _call(endpoint, "create_rows", {"table_id": table.id, "rows": [{"Name": "A"}]})
+
+    assert send.call_args.kwargs["source"] == "mcp"
 
 
 @pytest.mark.django_db

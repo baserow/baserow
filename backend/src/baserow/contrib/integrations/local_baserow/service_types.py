@@ -120,6 +120,7 @@ from baserow.contrib.integrations.local_baserow.utils import (
     guess_cast_function_from_response_serializer_field,
     guess_json_type_from_response_serializer_field,
 )
+from baserow.core.action.context import set_action_source
 from baserow.core.action.handler import is_replaying_action
 from baserow.core.cache import global_cache, local_cache
 from baserow.core.db import specific_queryset
@@ -194,7 +195,8 @@ class LocalBaserowServiceType(ServiceType):
         Returns the subject whose permissions and identity this dispatch runs under.
 
         With an integration, that integration's `authorized_subject` acts, as in the
-        builder, automation and dashboard. Without one, the dispatch context's
+        builder, automation and dashboard, and its changes are reported as made by
+        the dispatch context's `action_source`. Without one, the dispatch context's
         actor acts instead. This is the only place a Local Baserow service type
         may resolve its subject.
 
@@ -219,6 +221,8 @@ class LocalBaserowServiceType(ServiceType):
                 raise ServiceImproperlyConfiguredDispatchException(
                     "The integration has no authorized subject"
                 )
+            if dispatch_context.action_source is not None:
+                set_action_source(authorized_subject, dispatch_context.action_source)
             return authorized_subject
 
         if dispatch_context.actor is None:
