@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import datetime
 from typing import NamedTuple, NewType, Optional, TypedDict, TypeVar
 
 from baserow.core.formula.runtime_formula_context import RuntimeFormulaContext
@@ -20,10 +20,6 @@ class ServiceFilterDict(TypedDict):
     service: int
     type: str
     value: str
-
-
-class RuntimeFilterDate(date):
-    """A selected calendar day to compare in the target field's timezone."""
 
 
 class ServiceSortDict(TypedDict):

@@ -16,12 +16,12 @@ from baserow.contrib.dashboard.option_paths import (
 )
 from baserow.contrib.dashboard.types import WidgetDict
 from baserow.contrib.dashboard.widgets.models import Widget
+from baserow.contrib.database.views.constants import SINGLE_DATE_FILTER_TYPES
 from baserow.contrib.integrations.local_baserow.service_types import (
     LocalBaserowAggregateRowsUserServiceType,
 )
 from baserow.core.formula import BaserowFormulaException
 from baserow.core.services.registries import service_type_registry
-from baserow.core.services.types import RuntimeFilterDate
 
 from .exceptions import InvalidNumberFilterValue
 from .mixins import DisplayWidgetTypeMixin, FilterWidgetTypeMixin
@@ -192,16 +192,7 @@ class DashboardDateField(serializers.DateField):
 class DateFilterWidgetType(FilterWidgetType):
     type = "date_filter"
     model_class = DateFilterWidget
-    value_condition_types = frozenset(
-        {
-            "date_is",
-            "date_is_not",
-            "date_is_before",
-            "date_is_on_or_before",
-            "date_is_after",
-            "date_is_on_or_after",
-        }
-    )
+    value_condition_types = SINGLE_DATE_FILTER_TYPES
     allowed_fields = [*FilterWidgetType.allowed_fields, "default_value", "date_format"]
     serializer_field_names = [
         *FilterWidgetType.serializer_field_names,
@@ -228,13 +219,10 @@ class DateFilterWidgetType(FilterWidgetType):
             str(widget.id), cast(DateFilterWidget, widget).default_value or ""
         )
 
-    def validate_dispatch_data(
-        self, widget: Widget, value: Any
-    ) -> RuntimeFilterDate | str:
+    def validate_dispatch_data(self, widget: Widget, value: Any) -> str:
         if value == "":
             return ""
-        day = DashboardDateField().run_validation(value)
-        return RuntimeFilterDate(day.year, day.month, day.day)
+        return DashboardDateField().run_validation(value).isoformat()
 
     def serialize_property(
         self, instance: Widget, prop_name: str, *args: Any, **kwargs: Any

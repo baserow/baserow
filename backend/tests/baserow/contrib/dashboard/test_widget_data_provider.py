@@ -600,19 +600,62 @@ def test_empty_policy_and_constant_dependencies(filter_dashboard, behavior, expe
 
 
 @pytest.mark.django_db
-def test_date_filter_default_in_runtime_formulas(data_fixture):
+@pytest.mark.parametrize(
+    "expression, expected",
+    [
+        ("{day}", "2028-02-29"),
+        ("concat({day}, '/', day({day}))", "2028-02-29/29"),
+        ("{day} = '2028-02-29'", True),
+        ("{day} > '2028-02-28'", True),
+    ],
+)
+def test_date_filter_default_in_runtime_formulas(data_fixture, expression, expected):
     dashboard = data_fixture.create_dashboard_application()
     widget = DateFilterWidget.objects.create(
         dashboard=dashboard, title="Day", default_value="2028-02-29"
     )
     selected = f"get('widget_data.{widget.id}')"
     formula = BaserowFormulaObject.create(
-        f"concat({selected}, '/', day({selected}))", mode="advanced"
+        expression.format(day=selected), mode="advanced"
     )
     context = DashboardDispatchContext(HttpRequest(), dashboard=dashboard)
 
     result = resolve_formula(formula, formula_runtime_function_registry, context)
-    assert result == "2028-02-29/29"
+    assert result == expected
+
+
+@pytest.mark.django_db
+def test_service_filter_accepts_iso_day_from_formula(data_fixture, filter_dashboard):
+    user, _, dashboard, source, text_widget, _ = filter_dashboard
+    service = source.service.specific
+    field = data_fixture.create_date_field(table=service.table, date_include_time=True)
+    RowHandler().create_rows(
+        user,
+        service.table,
+        [
+            {field.db_column: "2026-12-01T04:59:59Z", service.field.db_column: 3},
+            {field.db_column: "2026-12-01T05:00:00Z", service.field.db_column: 7},
+        ],
+    )
+    date_widget = DateFilterWidget.objects.create(dashboard=dashboard, title="Day")
+    data_fixture.create_local_baserow_table_service_filter(
+        service=service,
+        field=field,
+        type="date_is",
+        value=BaserowFormulaObject.create(
+            f"concat(get('widget_data.{date_widget.id}'), '')", mode="advanced"
+        ),
+    )
+    context = DashboardDispatchContext(
+        HttpRequest(),
+        dashboard=dashboard,
+        data={
+            "timezone": "America/New_York",
+            "widget_data": {str(text_widget.id): "", str(date_widget.id): "2026-11-30"},
+        },
+    )
+    result = DashboardDataSourceHandler().dispatch_data_source(source, context)
+    assert result["result"] == "3"
 
 
 @pytest.mark.django_db
