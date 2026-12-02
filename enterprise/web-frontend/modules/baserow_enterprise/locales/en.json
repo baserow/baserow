@@ -1269,6 +1269,7 @@
     "newConversation": "New conversation",
     "waiting": "Waiting for the team to approve a step.",
     "failed": "Something went wrong. Send your message again.",
+    "timedOut": "This reply timed out. If you asked for an action, it may still finish. Sending the same request again could repeat it.",
     "unavailable": "This chat is no longer available.",
     "restoreFailed": "Couldn't load your conversation. Trying again…",
     "stopped": "Stopped.",

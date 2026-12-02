@@ -413,7 +413,7 @@ describe('usePublicAgentChat', () => {
   test.each([
     [reply('cancelled'), 'publicAgentChat.stopped'],
     [reply('failed'), 'publicAgentChat.failed'],
-    [{ ...reply('failed'), timed_out: true }, 'agent.replyTimedOut'],
+    [{ ...reply('failed'), timed_out: true }, 'publicAgentChat.timedOut'],
   ])(
     'shows the title and the notice for a saved reply %j',
     async (message, notice) => {

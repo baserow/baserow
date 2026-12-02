@@ -117,7 +117,7 @@
                 {{
                   $t(
                     message.timed_out
-                      ? 'agent.replyTimedOut'
+                      ? 'publicAgentChat.timedOut'
                       : 'publicAgentChat.failed'
                   )
                 }}
