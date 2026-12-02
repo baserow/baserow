@@ -13,13 +13,22 @@
     @update:filter-groups="update('filter_groups', $event)"
     @update:filter-type="update('filter_type', $event)"
   >
+    <template #condition-help="{ filter }">
+      <div
+        v-if="conditionWarnings.get(filter.id)"
+        class="control__messages control__messages--error"
+        role="alert"
+      >
+        {{ conditionWarnings.get(filter.id) }}
+      </div>
+    </template>
     <template v-if="chooseFirstField" #actions="{ addFilter }">
       <Dropdown
         v-if="selectableFields.length"
         :model-value="null"
         :placeholder="conditionOptions.chooseFieldLabel"
         :aria-label="conditionOptions.chooseFieldLabel"
-        @update:model-value="addFilter({ field: $event })"
+        @update:model-value="chooseField($event, addFilter)"
       >
         <DropdownItem
           v-for="field in selectableFields"
@@ -48,12 +57,13 @@ const props = defineProps({
 })
 const emit = defineEmits(['update'])
 const { $registry } = useNuxtApp()
-const conditionOptions = computed(() =>
-  props.owner
-    ? $registry
-        .get('dashboardWidget', props.owner.type)
-        .getTargetConditionOptions(props.whenEmpty)
-    : {}
+const ownerType = computed(() =>
+  props.owner ? $registry.get('dashboardWidget', props.owner.type) : null
+)
+const conditionOptions = computed(
+  () =>
+    ownerType.value?.getTargetConditionOptions(props.whenEmpty, props.owner) ??
+    {}
 )
 const allowedFilterTypes = computed(() =>
   props.readOnly ? null : conditionOptions.value.filterTypes
@@ -65,14 +75,27 @@ const selectableFields = computed(() =>
       )
     : props.fields
 )
+const widgetValue = (property) => ({
+  formula: `get('widget_data.${props.owner.id}${property ? '.' + property : ''}')`,
+  mode: 'simple',
+})
 const defaultFilterValue = computed(() =>
   conditionOptions.value.useWidgetValue
-    ? { formula: `get('widget_data.${props.owner.id}')`, mode: 'simple' }
+    ? widgetValue(conditionOptions.value.initialConditions?.[0].property)
     : { formula: '', mode: 'raw' }
 )
 const form = ref(null)
 const storePrefix = inject('storePrefix', ref(''))
 const localGroup = ref(props.group)
+const conditionWarnings = computed(
+  () =>
+    new Map(
+      localGroup.value.filters.map(({ id, value }) => [
+        id,
+        ownerType.value?.getTargetConditionWarning(props.owner, value),
+      ])
+    )
+)
 const chooseFirstField = computed(
   () =>
     !props.readOnly &&
@@ -120,6 +143,20 @@ const update = (key, value) => {
   updatePending = true
   nextTick(flushUpdate)
 }
+/** Populate both bounds of a range before emitting the updated group. */
+function chooseField(field, addFilter) {
+  const initialConditions = conditionOptions.value.initialConditions
+  if (!initialConditions) return addFilter({ field })
+  update('filter_type', 'AND')
+  addFilter({
+    field,
+    conditions: initialConditions.map(({ type, property }) => ({
+      type,
+      value: widgetValue(property),
+    })),
+  })
+}
+
 /** Add one condition on the first field it can filter, if there is one. */
 function addFirstFilter() {
   if (

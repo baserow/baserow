@@ -29,6 +29,12 @@
           >
             <template #meta>
               <span
+                v-if="incompatibleTargetIds.has(candidate.id)"
+                class="dashboard-widget-filter-target__pending"
+                >{{ $t('dateRangeConditions.reviewConditions') }}</span
+              >
+              <span
+                v-else
                 :class="{
                   'dashboard-widget-filter-target__pending':
                     targetEnabled(candidate.id) &&
@@ -376,6 +382,20 @@ async function setTargetEnabled(id, enabled) {
     targetsSaving.value = false
   }
 }
+const incompatibleTargetIds = computed(() => {
+  const type = $registry.get('dashboardWidget', props.widget.type)
+  const needsReview = (group) =>
+    group?.filters?.some(({ value }) =>
+      type.getTargetConditionWarning(props.widget, value)
+    )
+  const links = (props.widget.target_filters || []).filter(
+    (link) =>
+      needsReview(link.group) ||
+      (link.empty_behavior === 'apply_alternative' &&
+        needsReview(link.alternative_group))
+  )
+  return new Set(links.map((link) => link.target_widget_id))
+})
 const conditionCount = (id) => {
   const contribution = props.widget.target_filters?.find(
     (link) => link.target_widget_id === id

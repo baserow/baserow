@@ -297,3 +297,34 @@ test('seeds a date comparison on the date field chosen by the editor', async () 
     'viewFilter.isOnOrAfter',
   ])
 })
+
+test('choosing a range field seeds both inclusive bounds in one update', async () => {
+  const wrapper = await testApp.mount(TargetFilterGroup, {
+    props: {
+      group: { filters: [], filter_groups: [], filter_type: 'OR' },
+      fields: [{ id: 91, type: 'date', name: 'Ordered on' }],
+      dashboard: { id: 1 },
+      owner: { id: 2, type: 'date_filter', mode: 'range' },
+    },
+  })
+  await wrapper.get('.dropdown__selected').trigger('click')
+  await wrapper.get('.select__item-link').trigger('click')
+  expect(wrapper.emitted('update')).toHaveLength(1)
+  const [updated] = wrapper.emitted('update')[0]
+  expect(updated.filter_type).toBe('AND')
+  expect(updated.filters).toEqual([
+    expect.objectContaining({
+      field: 91,
+      group: null,
+      type: 'date_is_on_or_after',
+      value: { formula: "get('widget_data.2.start')", mode: 'simple' },
+    }),
+    expect.objectContaining({
+      field: 91,
+      group: null,
+      type: 'date_is_on_or_before',
+      value: { formula: "get('widget_data.2.end')", mode: 'simple' },
+    }),
+  ])
+  expect(updated.filters[0].id).not.toBe(updated.filters[1].id)
+})

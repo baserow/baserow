@@ -1,5 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
+import FilterWidgetSettings from '@baserow/modules/dashboard/components/widget/FilterWidgetSettings'
 import WidgetFilterConditions from '@baserow/modules/dashboard/components/widget/WidgetFilterConditions'
 
 let testApp
@@ -105,4 +106,78 @@ test.each([
 ])('adds no condition when %s', async (_, options) => {
   const wrapper = await mountConditions(options)
   expect(wrapper.emitted('update')).toBeUndefined()
+})
+
+test.each([
+  ['range', "get('widget_data.2')", true],
+  ['date', 'concat(get("widget_data.2.end"), \'\')', true],
+  ['range', "get('widget_data.2.start')", false],
+  ['range', "get_property(get('widget_data.2'), 'start')", false],
+  ['date', "'widget_data.2.end'", false],
+])(
+  'checks date condition operands in %s mode for %s',
+  async (mode, formula, warn) => {
+    testApp.mock
+      .onGet('/database/fields/table/7/')
+      .reply(200, [{ id: 99, type: 'date', name: 'Order date', primary: true }])
+    const wrapper = await mountConditions({
+      widgetType: 'date_filter',
+      filters: [
+        {
+          id: 1,
+          field: 99,
+          type: 'date_is',
+          group: null,
+          value: { formula, mode: 'advanced' },
+        },
+      ],
+    })
+    await wrapper.setProps({ widget: { ...wrapper.props('widget'), mode } })
+    const warning = wrapper.find('.filters__value [role="alert"]')
+    expect(warning.exists()).toBe(warn)
+    if (warn)
+      expect(warning.text()).toBe(
+        mode === 'range'
+          ? 'dateRangeConditions.chooseBound'
+          : 'dateRangeConditions.chooseDate'
+      )
+    expect(wrapper.emitted('update')).toBeUndefined()
+  }
+)
+
+test('marks the link whose date operand needs editing after a mode change', async () => {
+  const widget = {
+    id: 2,
+    type: 'date_filter',
+    mode: 'date',
+    target_filters: [
+      {
+        target_widget_id: 30,
+        group: group([
+          { value: { formula: "get('widget_data.2')", mode: 'simple' } },
+        ]),
+      },
+      {
+        target_widget_id: 31,
+        group: group([{ value: { formula: '2026-12-01', mode: 'raw' } }]),
+      },
+    ],
+  }
+  testApp.store.commit('dashboardApplication/SET_WIDGETS', [
+    widget,
+    { id: 30, type: 'summary', title: 'Revenue', data_source_id: 4 },
+    { id: 31, type: 'summary', title: 'Count', data_source_id: 4 },
+  ])
+  testApp.store.commit('dashboardApplication/SET_DATA_SOURCES', [
+    { id: 4, table_id: 7, filters: [] },
+  ])
+  const wrapper = await testApp.mount(FilterWidgetSettings, {
+    props: { widget, dashboard: { id: 1 } },
+  })
+  expect(wrapper.text()).not.toContain('dateRangeConditions.reviewConditions')
+  await wrapper.setProps({ widget: { ...widget, mode: 'range' } })
+  const cards = wrapper.findAll('.dashboard-widget-filter-target')
+  expect(cards).toHaveLength(2)
+  expect(cards[0].text()).toContain('dateRangeConditions.reviewConditions')
+  expect(cards[1].text()).not.toContain('dateRangeConditions.reviewConditions')
 })

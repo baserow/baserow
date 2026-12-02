@@ -1,4 +1,5 @@
 import isEqual from 'lodash/isEqual'
+import { getFormulaReferences } from '@baserow/modules/core/formula/references'
 import {
   convertDateFilterValue,
   formatDateFilterValue,
@@ -265,6 +266,11 @@ export class FilterWidgetType extends WidgetType {
     return { useWidgetValue: true }
   }
 
+  /** Tell the editor when a saved condition refers to an unavailable value. */
+  getTargetConditionWarning(widget, value) {
+    return null
+  }
+
   getValueSchema(widget) {
     throw new Error('Filter types must define their value schema.')
   }
@@ -492,7 +498,7 @@ export class DateFilterWidgetType extends FilterWidgetType {
     return widget.default_value || ''
   }
 
-  getTargetConditionOptions(whenEmpty) {
+  getTargetConditionOptions(whenEmpty, widget) {
     if (whenEmpty) return { useWidgetValue: false }
     const operators = [
       'date_is',
@@ -510,9 +516,35 @@ export class DateFilterWidgetType extends FilterWidgetType {
           this.app.$registry.get('viewFilter', type),
         ])
       ),
+      initialConditions:
+        widget.mode === 'range'
+          ? [
+              { type: 'date_is_on_or_after', property: 'start' },
+              { type: 'date_is_on_or_before', property: 'end' },
+            ]
+          : null,
       chooseFieldLabel: this.app.$i18n.t('dateFilterWidget.chooseDateField'),
       noFieldsLabel: this.app.$i18n.t('dateFilterWidget.noDateFields'),
     }
+  }
+
+  getTargetConditionWarning(widget, value) {
+    const widgetPath = `widget_data.${widget.id}`
+    const references = getFormulaReferences(value)
+    if (widget.mode === 'range') {
+      // The whole range is still valid inside formulas that extract one day.
+      return references.some(
+        ({ path, isResult }) => isResult && path === widgetPath
+      )
+        ? this.app.$i18n.t('dateRangeConditions.chooseBound')
+        : null
+    }
+    return references.some(
+      ({ path }) =>
+        path === `${widgetPath}.start` || path === `${widgetPath}.end`
+    )
+      ? this.app.$i18n.t('dateRangeConditions.chooseDate')
+      : null
   }
 
   getDisplayValue(widget, value) {

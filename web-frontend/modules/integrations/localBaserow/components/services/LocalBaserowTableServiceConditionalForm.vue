@@ -87,6 +87,7 @@
             />
           </template>
         </InjectedFormulaInput>
+        <slot name="condition-help" :filter="filter" />
       </template>
     </ViewFieldConditionsForm>
     <!-- Shown under the conditions, above the add buttons. -->
@@ -251,6 +252,7 @@ export default {
     async addFilter({
       filterGroupId = null,
       field = this.getFirstCompatibleField(this.fields),
+      conditions,
     } = {}) {
       try {
         const filterType =
@@ -265,18 +267,22 @@ export default {
             ),
           })
         } else {
-          const newFilters = [...this.modelValue]
+          const seeds = conditions ?? [
+            { type: filterType.type, value: this.defaultFilterValue },
+          ]
           // Setting an `id` of `ulid` is necessary for two reasons:
           // 1) So that we can distinguish between filters locally
           // 2) It has to match what is sorted against `sortNumbersAndUuid1Asc`.
-          newFilters.push({
-            id: ulid(),
-            field: field.id,
-            type: filterType.type,
-            value: { ...this.defaultFilterValue },
-            group: filterGroupId,
-          })
-          this.$emit('update:modelValue', newFilters)
+          this.$emit('update:modelValue', [
+            ...this.modelValue,
+            ...seeds.map(({ type, value }) => ({
+              id: ulid(),
+              field: field.id,
+              type,
+              value: { ...value },
+              group: filterGroupId,
+            })),
+          ])
         }
       } catch (error) {
         notifyIf(error, 'dataSource')
