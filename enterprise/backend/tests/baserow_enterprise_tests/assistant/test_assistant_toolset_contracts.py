@@ -296,10 +296,9 @@ def test_model_can_search_and_create_an_automation_from_database_mode(
         if len(requests) == 2:
             assert visible["create_automation"].defer_loading
             return ModelResponse(parts=[call])
-        last = messages[-1].parts[-1]
-        assert isinstance(last, ToolReturnPart)
-        assert last.tool_name == "create_automation"
-        assert last.content["created_builders"][0]["name"] == "Order flow"
+        (result,) = [p for p in messages[-1].parts if isinstance(p, ToolReturnPart)]
+        assert result.tool_name == "create_automation"
+        assert result.content["created_builders"][0]["name"] == "Order flow"
         return ModelResponse(parts=[TextPart(content="done")])
 
     gpt_oss = GroqModel(
