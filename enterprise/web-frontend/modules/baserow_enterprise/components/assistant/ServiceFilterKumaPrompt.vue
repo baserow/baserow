@@ -1,35 +1,35 @@
 <template>
-  <KumaInlinePrompt
+  <KumaContextButton
     ref="kumaPrompt"
+    :key="`${target?.kind}:${target?.id}:${actionParameters.table_id}`"
+    :label="target?.name || ''"
+    :trigger-label="$t('kumaInlinePrompt.create')"
+    :inline-labels="{
+      title: $t('kumaInlinePrompt.title'),
+      submit: $t('kumaInlinePrompt.createFilters'),
+      followupSubmit: $t('kumaInlinePrompt.updateFilters'),
+      followupPlaceholder: $t('kumaInlinePrompt.followup'),
+    }"
+    :labelled="builder"
+    :suggestions="suggestions"
     :enabled="Boolean(target?.id)"
     :title="$t('serviceFilterKumaPrompt.title')"
     :placeholder="$t('serviceFilterKumaPrompt.placeholder')"
-    :submit-label="$t('serviceFilterKumaPrompt.submit')"
-    :working-label="$t('serviceFilterKumaPrompt.working')"
-    :suggestions="suggestions"
     :blocked-message="blockedMessage"
-    action="update_service_filters"
+    :action="builder ? 'draft_service_filters' : 'update_service_filters'"
     :parameters="actionParameters"
-    error-name="dataSource"
-    with-divider
-    @active="filterForm?.setFrozen($event)"
+    @active="setBusy"
+    @completed="apply"
+    @dismissed="clearFeedback"
   />
 </template>
 
 <script setup>
 import { computed, inject, onBeforeUnmount, ref, toValue, watch } from 'vue'
-import KumaInlinePrompt from '@baserow_enterprise/components/assistant/KumaInlinePrompt'
+import isEqual from 'lodash/isEqual'
+import { filterSuggestions } from '@baserow/modules/database/utils/fieldSuggestions'
+import KumaContextButton from '@baserow_enterprise/components/assistant/KumaContextButton'
 
-/**
- * Lets the user describe the filters they want for a data source or automation
- * node, and has Kuma create, change or remove them. Kuma saves the filters, as
- * the same request in a chat would; the open form picks them up through the
- * realtime update.
- *
- * Kuma works from the saved filters, so the filters are frozen while the request
- * is written and sent, and unsaved filter changes must be saved first. A table
- * picked for a data source without one is sent along, and saved with the filters.
- */
 const app = useNuxtApp()
 const t = (key) => app.$i18n.t(key)
 
@@ -39,6 +39,48 @@ const serviceFilters = inject('serviceFilters', null)
 const filterForm = inject('serviceFilterForm', null)
 
 const kumaPrompt = ref(null)
+const builder = computed(() => target.value?.kind === 'builder_data_source')
+const draft = computed(() => filterForm?.getDraft?.())
+const inheritedFilters = inject('inheritedServiceFilters', null)
+const clarification = ref([])
+const suggestions = computed(() =>
+  draft.value && target.value
+    ? filterSuggestions(
+        filterForm.getFields(),
+        [...draft.value.filters, ...(toValue(inheritedFilters) || [])],
+        app.$registry.getAll('viewFilter'),
+        app.$i18n.t,
+        {
+          pageParameters: target.value.pageParameters,
+          hasUserSource: target.value.hasUserSource,
+          clarification: clarification.value,
+        }
+      )
+    : []
+)
+let priorFilters
+function setBusy(busy) {
+  if (busy) {
+    priorFilters = draft.value?.filters
+    filterForm?.highlightChangesSince?.(null)
+  }
+  filterForm?.setFrozen(busy)
+}
+function apply(result, undo) {
+  clarification.value = result?.clarification_field_ids || []
+  if (result?.draft) {
+    const current = new Map(
+      draft.value.filters.map((filter) => [String(filter.id), filter])
+    )
+    const filters = result.draft.filters.map((filter) => {
+      const row = current.get(String(filter.id))
+      return { ...row, ...filter, id: row?.id ?? filter.id }
+    })
+    const next = { ...result.draft, filters }
+    if (!isEqual(next, draft.value)) filterForm.applyDraft(next)
+  }
+  filterForm?.highlightChangesSince?.(undo ? null : (priorFilters ?? null))
+}
 
 const hasUnsavedChanges = computed(
   () => serviceFilters?.hasUnsavedChanges() ?? false
@@ -48,38 +90,31 @@ const blockedMessage = computed(() => {
   if (serviceFilters?.hasUnsavedTableChange?.()) {
     return t('serviceFilterKumaPrompt.unsavedTable')
   }
-  if (hasUnsavedChanges.value) {
+  if (!builder.value && hasUnsavedChanges.value) {
     return t('serviceFilterKumaPrompt.unsavedChanges')
   }
   return ''
 })
 
-// Undo reverts the latest change, which stops being Kuma's once the user edits the
-// filters again, so the summary and its undo go away.
+// A manual edit becomes the latest action in the shared undo history.
 watch(hasUnsavedChanges, (unsaved) => {
   if (unsaved) {
     kumaPrompt.value?.dismiss()
   }
 })
-onBeforeUnmount(() => filterForm?.setFrozen(false))
-
-const SUGGESTIONS = {
-  builder_data_source: ['pageParameter', 'user', 'change'],
-  automation_node: ['previousNode', 'change'],
-  dashboard_data_source: ['change'],
+function clearFeedback() {
+  clarification.value = []
+  filterForm?.highlightChangesSince?.(null)
 }
-
-const suggestions = computed(() =>
-  (SUGGESTIONS[target.value?.kind] || []).map((key) => ({
-    key,
-    label: t(`serviceFilterKumaPrompt.suggestion_${key}`),
-    prompt: t(`serviceFilterKumaPrompt.suggestion_${key}_prompt`),
-  }))
-)
+onBeforeUnmount(() => {
+  filterForm?.setFrozen(false)
+  filterForm?.highlightChangesSince?.(null)
+})
 
 const actionParameters = computed(() => ({
+  ...(builder.value && draft.value ? { draft: draft.value } : {}),
   kind: target.value?.kind,
   id: target.value?.id,
-  table_id: serviceFilters?.getUnsavedTableId?.() ?? null,
+  table_id: serviceFilters?.getSelectedTableId?.() ?? null,
 }))
 </script>

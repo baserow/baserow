@@ -18,6 +18,13 @@ and optionally enable knowledge-base lookups through an embeddings server.
 - The assistant has been mostly tested with the `gpt-oss-120b` family. Other models can
   work as well.
 
+Open Kuma beside the input or action you want help with. You can choose a local
+example, type a request, or select **Chat about this** to continue in the right
+sidebar. The context chip identifies the editor the conversation applies to.
+
+- Runtime formulas update the open draft. Service filters follow their editor’s
+  save behavior.
+
 ## 2) Minimal enablement
 
 For a fresh setup, add a provider and its models under **Admin tools → AI providers**

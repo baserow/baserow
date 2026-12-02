@@ -1,7 +1,10 @@
 export default (client) => {
   return {
+    undoGroup(groupId) {
+      return client.patch(`/user/undo/${groupId}/`)
+    },
     undo(scopes) {
-      return client.patch(`/user/undo/`, {
+      return client.patch('/user/undo/', {
         scopes,
       })
     },

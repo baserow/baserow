@@ -1,3 +1,4 @@
+import { useNuxtApp } from '#app'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -57,6 +58,22 @@ describe('AssistantPanel', () => {
     })
     return { wrapper }
   }
+
+  test('returns to the open conversation and its unsent text after detaching an editor', async () => {
+    const { wrapper } = await mountWithRunningChat()
+    const chatId = store.getters['assistant/currentChatId']
+    const composer = wrapper.get('.assistant__input-textarea')
+    await composer.setValue('Finish my question')
+    const { target } = useNuxtApp().$kumaEditor
+    target.value = { id: 'formula', workspaceId: workspace.id }
+    await flushPromises()
+    expect(composer.isVisible()).toBe(false)
+    target.value = null
+    await flushPromises()
+    expect(composer.isVisible()).toBe(true)
+    expect(composer.element.value).toBe('Finish my question')
+    expect(store.getters['assistant/currentChatId']).toBe(chatId)
+  })
 
   test('sends a pending prompt in a fresh conversation and focuses the input', async () => {
     await testApp.mount(AssistantPanel, { props: { workspace } })

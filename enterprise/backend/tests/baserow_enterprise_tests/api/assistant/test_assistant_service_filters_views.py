@@ -247,6 +247,108 @@ def test_follow_up_after_the_selected_table_is_saved(
 @patch(f"{VIEWS}.check_lm_ready_or_raise")
 @patch(f"{VIEWS}.resolve_assistant_model")
 @patch("baserow_enterprise.assistant.service_filters.handler.run_service_filter_agent")
+def test_editor_revises_unsaved_filter_draft(
+    generate, mock_resolve, mock_check, api_client, enterprise_data_fixture
+):
+    user, token = enterprise_data_fixture.create_user_and_token()
+    source = _data_source(enterprise_data_fixture, user)
+    service = source.service.specific
+    field = enterprise_data_fixture.create_text_field(table=service.table, name="Name")
+    original = {
+        "id": "manual",
+        "field": field.id,
+        "type": "equal",
+        "group": "g",
+        "value": {"formula": "  A  ", "mode": "raw"},
+    }
+    draft = {
+        "filters": [original],
+        "filter_groups": [{"id": "g", "parent_group": None, "filter_type": "OR"}],
+        "filter_type": "AND",
+    }
+    params = dict(
+        action="draft_service_filters",
+        kind="builder_data_source",
+        id=source.id,
+        chat_uuid=uuid4(),
+        prompt="Add another condition",
+    )
+    generate.return_value = ServiceFilterChanges(
+        operations=[
+            FilterOperation(
+                op="add_group",
+                group_id="new_group",
+                parent_group="g",
+                filter_type="AND",
+            ),
+            FilterOperation(
+                op="add_filter",
+                field_id=field.id,
+                type="contains",
+                value="B",
+                group="new_group",
+            ),
+        ],
+        summary="Added a condition to the draft.",
+    )
+    first = _post(api_client, token, **params, draft=draft)
+    assert first.status_code == 200, first.data
+    assert not first.data["changed"]
+    updated = first.data["result"]["draft"]
+    assert updated["filters"][0] == original
+    original_group, new_group = updated["filter_groups"]
+    assert original_group == draft["filter_groups"][0]
+    assert new_group["parent_group"] == original_group["id"]
+    assert new_group["id"] != "new_group"
+    added = updated["filters"][1]
+    assert added["group"] == new_group["id"]
+    generate.return_value = ServiceFilterChanges(
+        operations=[
+            FilterOperation(op="update_filter", filter_id=added["id"], value="C")
+        ],
+        summary="Updated the draft.",
+    )
+    second = _post(api_client, token, **params, draft=updated)
+    assert second.status_code == 200, second.data
+    revised = second.data["result"]["draft"]["filters"]
+    assert revised[1]["id"] == added["id"]
+    assert revised[1]["value"]["formula"] == "C"
+    assert not service.service_filters.exists()
+    chat = AssistantChat.objects.get(uuid=params["chat_uuid"])
+    assert chat.messages.count() == 4
+    assert list_chat_messages(chat)[-1].undo is None
+
+    generate.return_value = ServiceFilterChanges(
+        operations=[],
+        summary="Which name should match?",
+        clarification_field_ids=[field.id, -1],
+    )
+    question = _post(api_client, token, **params, draft=second.data["result"]["draft"])
+    assert question.status_code == 200
+    assert question.data["result"]["clarification_field_ids"] == [field.id]
+    assert question.data["result"]["draft"]["filters"] == revised
+    assert not service.service_filters.exists()
+
+    saved = api_client.patch(
+        reverse("api:builder:data_source:item", kwargs={"data_source_id": source.id}),
+        question.data["result"]["draft"],
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert saved.status_code == 200, saved.data
+    added_filter = service.service_filters.get(type="contains")
+    assert added_filter.value["formula"] == "C"
+    assert (
+        added_filter.group.parent_group_id
+        == service.service_filters.get(type="equal").group_id
+    )
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch(f"{VIEWS}.check_lm_ready_or_raise")
+@patch(f"{VIEWS}.resolve_assistant_model")
+@patch("baserow_enterprise.assistant.service_filters.handler.run_service_filter_agent")
 def test_editor_rechecks_conversation_before_applying_filters(
     generate, mock_resolve, mock_check, api_client, enterprise_data_fixture
 ):

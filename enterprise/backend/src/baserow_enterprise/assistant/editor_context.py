@@ -26,7 +26,7 @@ def resolve_editor_location(ctx, action, target):
     """Read the saved resource through the acting user's current workspace permissions."""
 
     location = {"workspace": _named(ctx.workspace)}
-    if action == "update_service_filters":
+    if action in ("draft_service_filters", "update_service_filters"):
         service = resolve_service_filter_target(
             ctx,
             target["kind"],
@@ -47,6 +47,8 @@ def resolve_editor_location(ctx, action, target):
         elif service.kind == "dashboard_data_source":
             location["dashboard"] = _named(owner.dashboard)
         return location, service.name
+    if action == "generate_runtime_formula":
+        return location, ctx.workspace.name
     raise EditorGenerationFailed()
 
 

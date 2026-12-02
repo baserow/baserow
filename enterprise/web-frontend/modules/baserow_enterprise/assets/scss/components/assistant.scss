@@ -205,6 +205,14 @@
   flex-shrink: 0;
 }
 
+.assistant__status-spinner {
+  @include loading(16px, $palette-blue-600);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 .assistant__input-status-icon {
   color: $palette-blue-500;
   font-size: 14px;

@@ -6,9 +6,13 @@ from drf_spectacular.plumbing import force_instance
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
+from baserow.contrib.integrations.local_baserow.api.serializers import (
+    LocalBaserowTableServiceFilterGroupSerializer,
+)
 from baserow.contrib.integrations.local_baserow.service_filters.registries import (
     service_filter_target_type_registry,
 )
+from baserow.core.formula.serializers import BaserowFormulaObjectSerializer
 from baserow_enterprise.assistant.models import AssistantChat, AssistantChatPrediction
 from baserow_enterprise.assistant.types import (
     AssistantMessageType,
@@ -476,6 +480,30 @@ class OnboardingPromptSuggestionsSerializer(serializers.Serializer):
     suggestions = OnboardingPromptSuggestionSerializer(many=True)
 
 
+class DraftFilterValueSerializer(BaserowFormulaObjectSerializer):
+    formula = serializers.CharField(allow_blank=True, trim_whitespace=False)
+
+    def to_internal_value(self, data):
+        values = super().to_internal_value(data)
+        return {
+            key: value for key, value in values.items() if key in data or key == "mode"
+        }
+
+
+class DraftFilterSerializer(serializers.Serializer):
+    id = serializers.CharField()
+    field = serializers.IntegerField()
+    type = serializers.CharField()
+    value = DraftFilterValueSerializer()
+    group = serializers.CharField(allow_null=True, default=None)
+
+
+class FilterDraftSerializer(serializers.Serializer):
+    filters = DraftFilterSerializer(many=True)
+    filter_groups = LocalBaserowTableServiceFilterGroupSerializer(many=True)
+    filter_type = serializers.ChoiceField(choices=["AND", "OR"])
+
+
 class ServiceFiltersRequestSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(
         choices=[],
@@ -501,17 +529,50 @@ class ServiceFiltersRequestSerializer(serializers.Serializer):
         self.fields["kind"].choices = service_filter_target_type_registry.get_types()
 
 
+class DraftServiceFiltersRequestSerializer(ServiceFiltersRequestSerializer):
+    draft = FilterDraftSerializer()
+
+
+class RuntimeFormulaReferenceSerializer(serializers.Serializer):
+    path = serializers.CharField(max_length=1024)
+    name = serializers.CharField(max_length=255)
+    type = serializers.CharField(max_length=64)
+
+
+class RuntimeFormulaDraftSerializer(serializers.Serializer):
+    formula = serializers.CharField(
+        max_length=100000, allow_blank=True, trim_whitespace=False
+    )
+    mode = serializers.ChoiceField(choices=["simple", "advanced"])
+
+
+class RuntimeFormulaActionParameters(serializers.Serializer):
+    workspace_id = serializers.IntegerField(min_value=1)
+    draft = RuntimeFormulaDraftSerializer()
+    allow_advanced = serializers.BooleanField()
+    references = serializers.ListField(
+        child=RuntimeFormulaReferenceSerializer(), max_length=256
+    )
+
+
+ACTION_PARAMETERS = {
+    "update_service_filters": ServiceFiltersRequestSerializer,
+    "draft_service_filters": DraftServiceFiltersRequestSerializer,
+    "generate_runtime_formula": RuntimeFormulaActionParameters,
+}
+
+
 class AssistantActionRequestSerializer(serializers.Serializer):
     """Validate the common envelope and the selected action's parameters."""
 
     chat_uuid = serializers.UUIDField(required=False)
     workspace_id = serializers.IntegerField(min_value=1, required=False)
-    action = serializers.ChoiceField(choices=["update_service_filters"])
+    action = serializers.ChoiceField(choices=list(ACTION_PARAMETERS))
     prompt = serializers.CharField(max_length=2000)
     parameters = serializers.DictField()
 
     def validate(self, attrs):
-        serializer = ServiceFiltersRequestSerializer(
+        serializer = ACTION_PARAMETERS[attrs["action"]](
             data={**attrs["parameters"], "prompt": attrs["prompt"]}
         )
         serializer.is_valid(raise_exception=True)

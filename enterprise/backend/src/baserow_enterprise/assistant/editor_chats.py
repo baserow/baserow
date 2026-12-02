@@ -38,14 +38,17 @@ def _check_thread(chat, action, target):
 
 
 def run_editor_chat_action(action, ctx, prompt, parameters, profile, chat_uuid):
-    if action == "update_service_filters" and parameters.get("table_id") is None:
+    if (
+        action in ("draft_service_filters", "update_service_filters")
+        and parameters.get("table_id") is None
+    ):
         service = resolve_service_filter_target(
             ctx, parameters["kind"], parameters["id"], for_update=False
         )
         parameters = {**parameters, "table_id": service.table.pk}
     target = {
         key: parameters[key]
-        for key in ("table_id", "kind", "id")
+        for key in ("workspace_id", "table_id", "kind", "id")
         if parameters.get(key) is not None
     }
     handler = AssistantHandler()
@@ -116,7 +119,9 @@ def run_editor_chat_action(action, ctx, prompt, parameters, profile, chat_uuid):
             "editor": action,
             "target": target,
             "label": context["label"],
-            "result": output,
+            "result": output
+            if action == "generate_runtime_formula"
+            else {k: v for k, v in output.items() if k != "draft"},
             "persisted_change": result["changed"],
         }
         locked.message_history = append_turn(
