@@ -1459,7 +1459,9 @@ class AutomationWorkflowHandler:
             timeout=WORKFLOW_TEST_CLONE_REUSE_SECONDS,
             deferred=True,
         )
-        is_dirty = global_cache.get(is_dirty_key, default=True)
+        # A previous read in this request must not hide another worker's edit.
+        with local_cache.isolated():
+            is_dirty = global_cache.get(is_dirty_key, default=True)
 
         # Our own uncommitted edits are already visible to the clone query,
         # but their invalidations must remain invisible to other processes.
