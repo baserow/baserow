@@ -309,6 +309,54 @@ describe('form elements reading preceding form data', () => {
     expect(entry()).toMatchObject({ value: [], isValid: false })
   })
 
+  test('a multiple choice keeps the values its options still have', async () => {
+    const {
+      wrappers: [a, choice],
+      page,
+    } = await mountElements([
+      textInput(1),
+      choiceOfInput1(2, { required: true, multiple: true }),
+    ])
+    const entry = () => store.getters['formData/getElementFormEntry'](page, '2')
+
+    await a.get('input').setValue('one,two,three')
+    await nextTick()
+    await choice.vm.onSelectionChange(['one', 'two', 'three'])
+    await nextTick()
+    expect(entry()).toMatchObject({
+      value: ['one', 'two', 'three'],
+      isValid: true,
+    })
+
+    await a.get('input').setValue('one,three')
+    await nextTick()
+    expect(entry()).toMatchObject({ value: ['one', 'three'], isValid: true })
+    expect(choice.vm.inputValue).toEqual(['one', 'three'])
+  })
+
+  test('a multiple choice goes back to its default value when none of its values is left', async () => {
+    const {
+      wrappers: [a, choice],
+      page,
+    } = await mountElements([
+      textInput(1),
+      choiceOfInput1(2, {
+        multiple: true,
+        default_value: { formula: "'x'" },
+      }),
+    ])
+
+    await a.get('input').setValue('one,two,x')
+    await nextTick()
+    await choice.vm.onSelectionChange(['one', 'two'])
+    await nextTick()
+    expect(formDataValue(page, 2)).toEqual(['one', 'two'])
+
+    await a.get('input').setValue('x,y')
+    await nextTick()
+    expect(formDataValue(page, 2)).toEqual(['x'])
+  })
+
   test('a choice default value becomes valid once its options have it', async () => {
     const {
       wrappers: [a],
