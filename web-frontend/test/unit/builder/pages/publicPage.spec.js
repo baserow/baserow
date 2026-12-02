@@ -165,6 +165,48 @@ describe('PublicPage', () => {
     )
   })
 
+  test('restores the login of the cookie after forgetting one that ended in another tab', async () => {
+    const page = { id: 2 }
+    const builder = {
+      id: 42,
+      user_sources: [],
+      workspace: { id: 3, licenses: [] },
+    }
+    let authenticated = true
+    store.getters['application/getSelected'] = builder
+    store.getters['userSourceUser/isAuthenticated'] = () => authenticated
+    store.getters['page/getVisiblePages'] = () => [
+      { id: page.id, path: '/missing', query_params: [] },
+    ]
+    store.getters['page/getById'] = () => page
+    store.getters['auth/isAuthenticated'] = false
+    store.dispatch.mockImplementation((type) => {
+      if (type === 'userSourceUser/forgetLoginEndedElsewhere') {
+        authenticated = false
+        return true
+      }
+      if (type === 'userSourceUser/refreshAuth') {
+        authenticated = true
+      }
+    })
+    getTokenIfEnoughTimeLeft.mockResolvedValue('new-login-refresh-token')
+
+    await mountSuspended(PublicPage.default, {
+      props: { builderId: builder.id, mode: 'preview', pathMatch: 'missing' },
+    })
+    const loadPublicPage = useAsyncData.mock.calls[0][1]
+    await loadPublicPage()
+
+    const dispatched = store.dispatch.mock.calls.map(([type]) => type)
+    expect(dispatched.indexOf('userSourceUser/refreshAuth')).toBeGreaterThan(
+      dispatched.indexOf('userSourceUser/forgetLoginEndedElsewhere')
+    )
+    expect(store.dispatch).toHaveBeenCalledWith('userSourceUser/refreshAuth', {
+      application: builder,
+      token: 'new-login-refresh-token',
+    })
+  })
+
   test('restarts the home page after a data source logs out', async () => {
     route.fullPath = '/builder/preview/42/'
     route.params.pathMatch = undefined

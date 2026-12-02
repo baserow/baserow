@@ -167,6 +167,12 @@ const {
           : null,
     })
 
+    // The login may have ended in another tab since this one loaded a page. It's
+    // then forgotten, and a login in the cookie is restored below.
+    await store.dispatch('userSourceUser/forgetLoginEndedElsewhere', {
+      application: builder,
+    })
+
     let restoredAuthentication = false
     if (
       (!import.meta.server || import.meta.server) &&

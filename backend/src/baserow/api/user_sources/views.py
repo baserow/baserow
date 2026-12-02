@@ -660,7 +660,8 @@ class UserSourceBlacklistJSONWebToken(BlacklistJSONWebToken):
         operation_id="user_source_token_blacklist",
         description=(
             "Blacklists the provided user source token. "
-            "This can be used the sign the user off."
+            "This can be used the sign the user off. "
+            "The access tokens issued for the same login stop working too."
         ),
         responses={
             204: None,
