@@ -7,7 +7,8 @@ import pytest
 from botocore.stub import Stubber
 from pydantic_ai import BinaryContent, TextContent, UploadedFile
 from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
-from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.models.anthropic import AnthropicModelName
+from pydantic_ai.models.openai import OpenAIChatModel, OpenAIModelName
 from pydantic_ai.models.zai import ZaiModel
 from pydantic_ai.profiles.openai import OpenAIJsonSchemaTransformer
 
@@ -25,7 +26,10 @@ from baserow.core.generative_ai.generative_ai_model_types import (
     XaiGenerativeAIModelType,
     ZaiGenerativeAIModelType,
 )
-from baserow.core.generative_ai.registries import generative_ai_model_type_registry
+from baserow.core.generative_ai.registries import (
+    generative_ai_model_type_registry,
+    get_known_model_names,
+)
 from baserow.core.generative_ai.xai import XAI_BASE_URL, XaiChatProvider
 from baserow.core.generative_ai.zai import ZaiChatProvider
 from baserow.test_utils.sentry import make_openai_stream_error, raised_from
@@ -53,6 +57,24 @@ def test_google_and_groq_model_types_are_registered():
     assert isinstance(
         generative_ai_model_type_registry.get("groq"), GroqGenerativeAIModelType
     )
+
+
+@pytest.mark.parametrize(
+    ("provider_type", "curated_type", "older_model"),
+    [
+        ("openai", OpenAIModelName, "gpt-4.1-mini"),
+        ("anthropic", AnthropicModelName, "claude-opus-4-5"),
+    ],
+)
+def test_discovery_appends_older_sdk_models_after_curated_suggestions(
+    provider_type, curated_type, older_model
+):
+    models = AIProviderHandler.discover_models(provider_type)
+    curated = get_known_model_names(curated_type)
+
+    assert models[: len(curated)] == curated
+    assert older_model in models[len(curated) :]
+    assert len(models) == len(set(models))
 
 
 def test_openai_supports_files():

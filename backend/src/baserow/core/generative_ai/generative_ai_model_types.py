@@ -428,9 +428,10 @@ class OpenAIGenerativeAIModelType(BaseOpenAIGenerativeAIModelType):
         return WebSearchTool()
 
     def get_known_models(self) -> list[str]:
+        from openai.types import AllModels
         from pydantic_ai.models.openai import OpenAIModelName
 
-        return get_known_model_names(OpenAIModelName)
+        return get_known_model_names(OpenAIModelName, AllModels)
 
     @cached_property
     def file_handler(self) -> OpenAIFileHandler:
@@ -521,9 +522,10 @@ class AnthropicGenerativeAIModelType(GenerativeAIModelType):
         )
 
     def get_known_models(self) -> list[str]:
+        from anthropic.types import ModelParam
         from pydantic_ai.models.anthropic import AnthropicModelName
 
-        return get_known_model_names(AnthropicModelName)
+        return get_known_model_names(AnthropicModelName, ModelParam)
 
     def _prepare_model_settings(
         self, temperature: Optional[float] = None

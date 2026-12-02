@@ -16,9 +16,9 @@ Agent actions in the Application Builder and Automations, and the Kuma assistant
 Each page allows one provider per type: one OpenAI, one Anthropic, and so on. Other
 users see changes made in **Admin tools → AI providers** after they reload the page.
 
-The model picker suggests recent models for providers with a catalog. You can also
-enter a model ID manually if your provider supports it. A catalog update can change
-the suggestions and keeps your saved model selections.
+The model picker suggests recent models first. For OpenAI and Anthropic, you can
+also search for older models listed by the provider SDK. You can enter any model
+ID your provider supports. Updating the catalog preserves your saved selections.
 
 For every model you add, choose which features may use it under **Available for**,
 and use **Test model** before selecting it anywhere. A model that is not available
