@@ -10,6 +10,7 @@ import re
 from baserow.core.formula.parser.exceptions import BaserowFormulaException
 from baserow.core.formula.parser.generated.BaserowFormula import BaserowFormula
 from baserow.core.formula.parser.parser import get_parse_tree_for_formula
+from baserow.core.utils import to_path
 
 FORMULA_PREFIX = "$formula:"
 
@@ -101,6 +102,48 @@ def is_direct_variable_reference(value: str) -> bool:
         and len(expression.expr()) == 1
         and isinstance(expression.expr(0), BaserowFormula.StringLiteralContext)
     )
+
+
+def get_direct_reference_path(value: str) -> list[str] | None:
+    """
+    The path a formula reads when it is nothing but one get call with a literal
+    path, however it is spelled: ``get('a.b')``, ``GET("a.b")``, in brackets or
+    with spaces around it.
+
+    :param value: The formula.
+    :return: The path, or None when the formula is anything else.
+    """
+
+    try:
+        call = _unwrap(get_parse_tree_for_formula(value).expr())
+        if (
+            not isinstance(call, BaserowFormula.FunctionCallContext)
+            or call.func_name().getText().lower() != "get"
+            or len(call.expr()) != 1
+        ):
+            return None
+        argument = _unwrap(call.expr(0))
+        if not isinstance(argument, BaserowFormula.StringLiteralContext):
+            return None
+        quoted = argument.getText()[1:-1]
+        quote = "'" if argument.SINGLEQ_STRING_LITERAL() is not None else '"'
+        return to_path(re.sub(rf"\\([{quote}\\])", r"\1", quoted))
+    # A stored formula can make the parser raise anything.
+    except Exception:
+        return None
+
+
+def _unwrap(expr: BaserowFormula.ExprContext) -> BaserowFormula.ExprContext:
+    while isinstance(
+        expr,
+        (
+            BaserowFormula.BracketsContext,
+            BaserowFormula.LeftWhitespaceOrCommentsContext,
+            BaserowFormula.RightWhitespaceOrCommentsContext,
+        ),
+    ):
+        expr = expr.expr()
+    return expr
 
 
 def wrap_static_string(value: str) -> str:

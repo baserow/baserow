@@ -1803,5 +1803,34 @@
         "title": "Opravdu chcete odstranit „{name}“?",
         "description": "Šablona bude odstraněna pro všechny v této instanci. Kopie, které si lidé už nainstalovali do svých pracovních prostorů, tím nebudou ovlivněny.",
         "delete": "Odstranit šablonu"
+    },
+    "untrustedContentReviewModal": {
+        "title": "Zkontrolovat importovaný obsah",
+        "publishBlocked": "Před publikováním importovaný obsah zkontrolujte a označte jej za důvěryhodný.",
+        "description": "Importovaný obsah je zablokován, aby chránil vaše data a návštěvníky. Povolte jej pouze tehdy, pokud důvěřujete jeho zdroji a zkontrolovali jste, co dělá.",
+        "contents": "Obsah nalezený při importu",
+        "riskIframe": "Vkládá jinou stránku nebo HTML, které může zobrazovat zavádějící obsah nebo shromažďovat informace zadané návštěvníky.",
+        "riskCode": "Spouští kód, který může pomocí nastaveného přístupu pracovního postupu číst, měnit nebo odesílat data externím službám.",
+        "riskScript": "Spouští JavaScript v prohlížečích návštěvníků, který může přistupovat k datům stránky nebo odesílat informace externím službám.",
+        "riskStyles": "Mění vzhled stránky a může skrývat nebo maskovat obsah. Externí šablony stylů také kontaktují server třetí strany.",
+        "riskUnknown": "Může spouštět kód nebo načítat externí zdroje. Před povolením zkontrolujte jeho konfiguraci.",
+        "confirmation": "Tento seznam je snímek z importu a mohl se změnit. Označením obsahu za důvěryhodný povolíte veškerý aktuální vlastní obsah. Chcete-li jej povolit i v publikované verzi, znovu publikujte.",
+        "trust": "Označit obsah za důvěryhodný",
+        "empty": "Při importu nebyl zaznamenán žádný aktivní obsah. Před označením obsahu za důvěryhodný zkontrolujte aktuální obsah v editoru.",
+        "page": "Stránka: {name}",
+        "typeIframe": "IFrame",
+        "typeCodeAction": "Akce kódu",
+        "typeCodeNode": "Uzel kódu",
+        "typeCss": "Vlastní CSS",
+        "typeJs": "Vlastní JavaScript",
+        "typeScript": "Externí skript",
+        "typeStylesheet": "Externí šablona stylů",
+        "typeUnknown": "Aktivní obsah",
+        "errorTitle": "Obsah se nepodařilo označit za důvěryhodný",
+        "errorMessage": "Obsah je stále zablokován. Zkontrolujte svá oprávnění a zkuste to znovu."
+    },
+    "applicationUntrustedContentAlert": {
+        "title": "Nedůvěryhodný obsah zablokován",
+        "review": "Zkontrolovat a označit za důvěryhodný"
     }
 }

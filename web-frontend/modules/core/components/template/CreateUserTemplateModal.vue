@@ -135,15 +135,20 @@
 </template>
 
 <script>
+import { effectScope, watch } from 'vue'
 import modal from '@baserow/modules/core/mixins/modal'
 import error from '@baserow/modules/core/mixins/error'
 import job from '@baserow/modules/core/mixins/job'
 import JobService from '@baserow/modules/core/services/job'
+import { FINISHED_STATES } from '@baserow/modules/core/store/job'
 import { CreateUserTemplateJobType } from '@baserow/modules/core/jobTypes'
 import { DEFAULT_TEMPLATE_ICON } from '@baserow/modules/core/utils/templateIcons'
+import { notifyOncePerJob } from '@baserow/modules/core/utils/userTemplate'
 import UserTemplateContentForm from '@baserow/modules/core/components/template/UserTemplateContentForm'
 import UserTemplateDetailsForm from '@baserow/modules/core/components/template/UserTemplateDetailsForm'
 import UserTemplateVisibilityForm from '@baserow/modules/core/components/template/UserTemplateVisibilityForm'
+
+let lastToastedFailureId = null
 
 export default {
   name: 'CreateUserTemplateModal',
@@ -204,16 +209,28 @@ export default {
       )
     },
   },
+  beforeUnmount() {
+    if (this.jobIsRunning) {
+      this.toastWhenFailed(this.job)
+    }
+  },
   methods: {
     show(...args) {
       // A running job is shown again instead of an empty form, also one started
-      // from another wizard. A job that failed while the modal was closed is shown
-      // once with its error and inputs. A template still being sent keeps its
-      // inputs.
+      // from another wizard. The last failure only a toast announced is shown once
+      // with its error and inputs, by whichever wizard opens next. A template
+      // still being sent keeps its inputs.
       const runningJob = this.findRunningJob()
+      const failedJob = this.$store.getters['job/get'](lastToastedFailureId)
       if (runningJob && runningJob.id !== this.job?.id) {
         this.reset()
         this.restoreJob(runningJob)
+      } else if (failedJob && !this.jobIsRunning && !this.createLoading) {
+        lastToastedFailureId = null
+        this.reset()
+        this.restoreJob(failedJob)
+        this.showJobError(failedJob)
+        this.job = null
       } else if (this.job?.state === 'failed') {
         this.job = null
       } else if (!this.jobIsRunning && !this.createLoading) {
@@ -296,6 +313,9 @@ export default {
           }
         )
         await this.createAndMonitorJob(data)
+        if (this.$.isUnmounted && this.jobIsRunning) {
+          this.toastWhenFailed(this.job)
+        }
       } catch (error) {
         this.handleError(error)
       } finally {
@@ -308,23 +328,62 @@ export default {
       this.reset()
     },
     onJobFailed() {
-      if (this.job.revision) {
+      const job = this.job
+      if (job.revision) {
+        notifyOncePerJob(job, () => this.toastFailure(job))
+        this.onJobFinished()
+      } else if (this.$refs.modal?.open) {
+        notifyOncePerJob(job, () => null)
+        this.showJobError(job)
+      } else {
+        this.job = null
+        // After every wizard following the job reacted, so that an open one
+        // claims it without a toast.
+        this.$nextTick(() =>
+          notifyOncePerJob(job, () => this.toastFailure(job))
+        )
+      }
+    },
+    showJobError(job) {
+      this.showError(
+        this.$t('clientHandler.notCompletedTitle'),
+        job.human_readable_error
+      )
+    },
+    toastFailure(job) {
+      if (job.revision) {
         // It failed after the template was created, which is kept. It's handled
         // as created, so that the author doesn't create it again. Then making it
         // public is what failed, if that was asked.
-        const key = this.job.make_public
+        const key = job.make_public
           ? 'createUserTemplateModal.failedPublicAfterCreated'
           : 'createUserTemplateModal.failedAfterCreated'
-        this.$store.dispatch('toast/warning', {
+        return this.$store.dispatch('toast/warning', {
           title: this.$t(`${key}Title`),
           message: this.$t(`${key}Message`),
         })
-        this.onJobFinished()
-        return
       }
-      this.showError(
-        this.$t('clientHandler.notCompletedTitle'),
-        this.job.human_readable_error
+      lastToastedFailureId = job.id
+      return this.$store.dispatch('toast/error', {
+        title: this.$t('clientHandler.notCompletedTitle'),
+        message: job.human_readable_error,
+      })
+    },
+    toastWhenFailed(job) {
+      const scope = effectScope(true)
+      scope.run(() =>
+        watch(
+          () => job.state,
+          (state) => {
+            if (state === 'failed') {
+              notifyOncePerJob(job, () => this.toastFailure(job))
+            }
+            if (FINISHED_STATES.includes(state)) {
+              scope.stop()
+            }
+          },
+          { flush: 'post' }
+        )
       )
     },
     onJobCancelled() {

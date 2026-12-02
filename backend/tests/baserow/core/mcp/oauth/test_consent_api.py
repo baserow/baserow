@@ -44,26 +44,6 @@ def _post(api_client, token, query, workspace, tools=None, allow=True):
 
 
 @pytest.mark.django_db
-def test_consent_is_404_when_oauth_is_disabled(
-    client, api_client, data_fixture, settings
-):
-    # Resolving first loads the root urlconf with the OAuth routes mounted, so
-    # later tests in this process still have them.
-    url = reverse(URL)
-    settings.BASEROW_MCP_OAUTH_ENABLED = False
-    user, token = data_fixture.create_user_and_token()
-    workspace = data_fixture.create_workspace(user=user)
-    query = _query(client)
-
-    get = api_client.get(url, {"query": query}, HTTP_AUTHORIZATION=f"JWT {token}")
-    post = _post(api_client, token, query, workspace)
-
-    assert get.status_code == 404
-    assert post.status_code == 404
-    assert not MCPEndpoint.objects.filter(oauth_client_id__isnull=False).exists()
-
-
-@pytest.mark.django_db
 def test_invalid_body_uses_the_baserow_error_envelope(client, api_client, data_fixture):
     _, token = data_fixture.create_user_and_token()
     response = api_client.post(

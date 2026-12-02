@@ -106,7 +106,7 @@
     "sidebarItem": {
         "exportTable": "Esporta tabella",
         "importFile": "Importa file",
-        "webhooks": "Webhooks",
+        "webhooks": "Webhook",
         "notSynced": "Non sincronizzato",
         "lastSynced": "Ultima sincronizzazione",
         "sync": "Sincronizza tabella",
@@ -192,7 +192,7 @@
         "viewId": "Per impostazione predefinita nessuno dei filtri e degli ordinamenti al di fuori di quelli definiti nei parametri di query viene applicato. Puoi aggiungere i filtri e gli ordinamenti di una vista fornendo il suo `id` nel parametro GET `view_id`. Ad esempio se fornisci il seguente parametro GET `view_id=1` allora i filtri e gli ordinamenti definiti nella vista con id `1` verranno applicati. Puoi trovare il `view_id` nel menu contestuale di qualsiasi vista. È il numero tra parentesi dopo il nome della vista.\n\n #### Con `filter__{'{'}field{'}'}__{'{'}filter{'}'}`\n\nVerranno applicati sia il filtro fornito nel parametro di query sia i filtri definiti nella vista.\n\n #### Con `order_by`\n\nSe `order_by` viene fornito allora l'ordinamento definito nella vista verrà ignorato.",
         "filtersBuilder": "Apri il tool per preparare i tuoi filtri",
         "filters": "Facoltativamente, le righe possono essere filtrate utilizzando gli stessi filtri di visualizzazione disponibili per le visualizzazioni. Questo parametro accetta una stringa serializzata JSON contenente l'albero dei filtri da applicare a questa vista. L'albero dei filtri è una struttura nidificata contenente i filtri che devono essere applicati.\\n\\n#### Con `user_field_names`:\\n\\nUn esempio di albero di filtri valido è il seguente: `{'{'}\\\"filter_type\\\": \\\"AND\\\", \\\"filters\\\": [{'{'}\\\"field\\\": \\\"Name\\\", \\\"type\\\": \\\"equal\\\", \\\"value\\\": \\\"test\\\"{'}'}]{'}'}`.\\n\\n#### Senza `user_field_names`:\\n\\nAd esempio, se fornisci facoltativamente il seguente parametro GET: `{'{'}\\\"filter_type\\\": \\\"AND\\\", \\\"filters\\\": [{'{'}\\\"field\\\": 1, \\\"type\\\": \\\"equal\\\", \\\"value\\\": \\\"test\\\"{'}'}]{'}'}`\\n\\nTieni presente che se viene fornito questo parametro, tutti gli altri `filter__{'{'}field{'}'}__{'{'}filter{'}'}` verranno ignorati, così come il parametro filter_type.",
-        "join": "Rende possibile richiedere una ricerca dei valori dei campi da una tabella di destinazione attraverso i campi di riga di collegamento esistenti. Il nome del parametro deve essere il nome di un campo di riga di collegamento esistente, seguito da __join. Il valore dovrebbe essere una lista di nomi di campi per cui vogliamo cercare valori aggiuntivi. Puoi fornire uno o più campi di destinazione. Non è possibile cercare il valore di un campo di riga di collegamento nella tabella di destinazione.\n\n #### Con `user_field_names`:\n\n `join` dovrebbe essere una lista separata da virgole di nomi di campi da includere nei risultati. Ad esempio: Se fornisci il seguente parametro GET `LinkRowField__join=MyField,MyField2` allora i valori di `MyField` e `My Field2` nella tabella collegata da `LinkRowField` saranno inclusi nella risposta.\n\n#### Senza `user_field_names`:\n\n `join` dovrebbe essere una lista separata da virgole di `field_` seguita dall'id del campo da includere nei risultati. Ad esempio: Se fornisci il seguente parametro GET `field_1__join=field_2,field_3` allora i valori di `field_2` e `field_3` nella tabella collegata da `field_1` saranno inclusi nella risposta."
+        "join": "Rende possibile richiedere una ricerca dei valori dei campi da una tabella di destinazione attraverso i campi di riga di collegamento esistenti. Il nome del parametro deve essere il nome di un campo di riga di collegamento esistente, seguito da __join. Il valore dovrebbe essere una lista di nomi di campi per cui vogliamo cercare valori aggiuntivi. Puoi fornire uno o più campi di destinazione. Non è possibile cercare il valore di un campo di riga di collegamento nella tabella di destinazione. È necessario avere accesso in lettura alla tabella di destinazione.\n\n #### Con `user_field_names`:\n\n `join` dovrebbe essere una lista separata da virgole di nomi di campi da includere nei risultati. Ad esempio: Se fornisci il seguente parametro GET `LinkRowField__join=MyField,MyField2` allora i valori di `MyField` e `My Field2` nella tabella collegata da `LinkRowField` saranno inclusi nella risposta.\n\n#### Senza `user_field_names`:\n\n `join` dovrebbe essere una lista separata da virgole di `field_` seguita dall'id del campo da includere nei risultati. Ad esempio: Se fornisci il seguente parametro GET `field_1__join=field_2,field_3` allora i valori di `field_2` e `field_3` nella tabella collegata da `field_1` saranno inclusi nella risposta."
     },
     "apiDocsIntro": {
         "intro": "Il database {name} fornisce un modo semplice per integrare i dati con qualsiasi sistema esterno. L'API segue la semantica REST, usa JSON per codificare gli oggetti e si basa su codici HTTP standard, errori leggibili dalla macchina e dall'uomo per segnalare i risultati delle operazioni.",
@@ -876,8 +876,42 @@
         "descriptionLimits": "Puoi avere un massimo di {n} snapshot per progetto. | Puoi avere un massimo di {n} snapshot per progetto. | Puoi avere un massimo di {n} snapshot per progetto.",
         "create": "Crea uno snapshot",
         "cancel": "Cancella",
-        "noSnapshots": "Nessuno snapshot per questa applicazione.",
-        "nameAlreadyExists": "Esiste già uno snapshot con questo nome."
+        "noSnapshots": "Non ci sono ancora snapshot di {name}",
+        "nameAlreadyExists": "Esiste già uno snapshot con questo nome.",
+        "heading": "Snapshot di {name}",
+        "learnMore": "Come funzionano gli snapshot",
+        "workspaceUsage": "Quota di snapshot del progetto",
+        "usage": "{used} riservati su {limit}",
+        "usageWithoutLimit": "{used} riservati, nessun limite",
+        "usageDisabled": "Snapshot disattivati",
+        "overAllowance": "Il progetto ha riservato più snapshot di quanti ne consenta la sua quota. Per continuare a creare snapshot, riduci il limite di alcune applicazioni oppure passa a un piano superiore.",
+        "takeTitle": "Crea subito uno snapshot",
+        "disabledTitle": "Snapshot disattivati",
+        "disabled": "Gli snapshot sono disattivati per questo progetto.",
+        "maxSnapshotsZeroTitle": "Il limite di snapshot per {name} è 0",
+        "maxSnapshotsZero": "Aumenta il limite per creare uno snapshot.",
+        "allProtectedTitle": "Spazio insufficiente per un altro snapshot",
+        "allProtected": "Il limite è stato raggiunto e tutti gli snapshot sono protetti. Aumenta il limite oppure rimuovi la protezione da uno degli snapshot qui sotto o eliminalo.",
+        "blockedTitle": "Creazione degli snapshot sospesa",
+        "blocked": "Il progetto ha superato da troppo tempo la quota di snapshot che può riservare. Per riprendere la creazione, riduci il limite di alcune applicazioni oppure passa a un piano superiore.",
+        "askAnAdmin": "Chiedi a un amministratore di modificare il limite.",
+        "maxSnapshotsZeroRaise": "Creando uno snapshot, aumenterai il limite a {count}.",
+        "allProtectedRaise": "Il limite è stato raggiunto e tutti gli snapshot sono protetti. Se ne crei un altro, il limite salirà a {count}. In alternativa, libera spazio eliminando uno snapshot qui sotto o rimuovendone la protezione per consentirne la sostituzione.",
+        "allProtectedCantRaise": "Tutti gli snapshot ({count}) sono protetti. Rimuovi la protezione da uno snapshot oppure eliminalo per liberare spazio.",
+        "cantRaiseAboveMaximum": "Hai raggiunto il limite per applicazione, pari a {count} snapshot.",
+        "cantRaiseAllowance": "L'intera quota di snapshot del progetto è già riservata. Per aumentare questo limite, riduci prima quello di un'altra applicazione.",
+        "replaces": "Il limite è stato raggiunto. Un nuovo snapshot sostituirà «{name}», lo snapshot non protetto più vecchio.",
+        "confirmReplace": "Sostituire «{name}»? Verrà eliminato quando il nuovo snapshot sarà pronto.",
+        "replaceAndCreate": "Sostituisci e crea snapshot",
+        "nameLabel": "Nome",
+        "raiseAndCreate": "Crea snapshot e aumenta il limite a {count}",
+        "listTitle": "Snapshot",
+        "filterAll": "Tutti",
+        "filterAutomatic": "Automatici",
+        "filterManual": "Manuali",
+        "noSnapshotsDescription": "Crea uno snapshot per avere una copia da ripristinare.",
+        "noFilteredSnapshots": "Nessuno snapshot corrisponde a questo filtro.",
+        "expiry": "Gli snapshot vengono eliminati automaticamente {days} giorni dopo la creazione."
     },
     "deleteSnapshotModal": {
         "title": "Elimina snapshot",
@@ -885,12 +919,26 @@
         "confirm": "Elimina"
     },
     "snapshotListItem": {
-        "restore": "ripristina",
-        "delete": "elimina",
-        "created": "creato"
+        "restore": "Ripristina",
+        "delete": "Elimina snapshot",
+        "created": "creato",
+        "automatic": "Automatico",
+        "protected": "Protetto",
+        "protectedTooltip": "Questo snapshot è protetto. Non verrà mai eliminato per fare spazio a un nuovo snapshot.",
+        "protect": "Proteggi",
+        "unprotect": "Rimuovi protezione",
+        "moreActions": "Altre azioni per {name}",
+        "keptUntil": "Conservato fino al {date}",
+        "restoring": "Ripristino in corso · {percentage}%",
+        "restored": "Ripristino completato. Nella barra laterale trovi la nuova applicazione di tipo «{applicationTypeName}».",
+        "dismiss": "Chiudi",
+        "confirmDelete": "Eliminare «{name}»?",
+        "confirmDeleteDescription": "Lo snapshot verrà eliminato definitivamente. L'applicazione di tipo «{applicationTypeName}» rimarrà disponibile.",
+        "deleteConfirm": "Elimina"
     },
     "fieldmultipleCollaboratorsDropdown": {
-        "notFound": "Collaboratore non trovato"
+        "notFound": "Collaboratore non trovato",
+        "identities": "Identità"
     },
     "formViewHeader": {
         "mode": "Modalità",
@@ -1020,7 +1068,8 @@
         "updatedUndo": "ha annullato l'aggiornamento della riga",
         "deletedUndo": "ha annullato l'eliminazione della riga",
         "name": "Registro modifiche",
-        "empty": "Nessuna modifica finora. Qui troverai le modifiche fatte a questa riga."
+        "empty": "Nessuna modifica finora. Qui troverai le modifiche fatte a questa riga.",
+        "anonymousUser": "Utente anonimo"
     },
     "viewGroupByContext": {
         "groupBy": "Raggruppa",
@@ -1042,7 +1091,9 @@
         "deletedUser": "Un utente rimosso"
     },
     "fieldCollaboratorSubForm": {
-        "notifyUserWhenAdded": "Notifica gli utenti quando vengono aggiunti"
+        "notifyUserWhenAdded": "Notifica gli utenti quando vengono aggiunti",
+        "includeIdentities": "Consenti di assegnare identità",
+        "removesIdentities": "Se salvi, le identità già assegnate in questo campo verranno rimosse."
     },
     "viewFieldConditionsForm": {
         "addCondition": "Aggiungi condizione",
@@ -1160,7 +1211,7 @@
     "databaseScratchTrackFieldsStep": {
         "fieldDate": "Data",
         "fieldBoolean": "Finito",
-        "fieldRating": "Rating",
+        "fieldRating": "Valutazione",
         "fieldKickoffDate": "Data di inizio",
         "fieldBudget": "Budget",
         "fieldNotes": "Note",
@@ -1343,7 +1394,9 @@
         "startWorkflowMissing": "Impossibile trovare il flusso di lavoro di questa azione. Potrebbe essere stato eliminato o potresti non avervi accesso. Scegli un altro flusso di lavoro o chiedi a qualcuno che può vederlo.",
         "startWorkflowUnpublished": "Questo flusso di lavoro non è ancora stato pubblicato. Pubblicalo prima che il pulsante possa avviarlo.",
         "startWorkflowNotLive": "Questo flusso di lavoro è in pausa o disattivato. Riprendilo prima che il pulsante possa avviarlo.",
-        "smtpIntegrationIncomplete": "Questa integrazione SMTP non prevede un server. Inserisci il suo host prima di poter inviare il messaggio."
+        "smtpIntegrationIncomplete": "Questa integrazione SMTP non prevede un server. Inserisci il suo host prima di poter inviare il messaggio.",
+        "smtpWorkspaceIntegrationIncomplete": "Nell'integrazione SMTP del progetto manca il server. Un amministratore del progetto può inserire il nome host nella sezione Integrazioni delle impostazioni del progetto.",
+        "slackWorkspaceTokenMissing": "Questo bot del progetto non ha un token. Aggiungi un nuovo bot con il suo token oppure chiedi a un amministratore del progetto di inserire un token per questo bot nella sezione Integrazioni delle impostazioni del progetto."
     },
     "openUrlWorkflowActionForm": {
         "url": "URL",
@@ -1422,6 +1475,11 @@
         "ruleAlreadyExists": "La regola esiste già"
     },
     "hiddenRows": {
-        "updatedMessage": "La riga non corrisponde più ai filtri di questa vista, quindi è nascosta. | {count} righe non corrispondono più ai filtri di questa vista, quindi sono nascoste."
+        "updatedMessage": "La riga non corrisponde più ai filtri di questa vista, quindi è nascosta. | {count} righe non corrispondono più ai filtri di questa vista, quindi sono nascoste.",
+        "title": "Riga nascosta | Righe nascoste",
+        "createdMessage": "La nuova riga non è visibile perché non soddisfa i filtri della vista. Chiedi a chi configura la vista di impostare valori predefiniti che soddisfino i filtri. | Le {count} nuove righe non sono visibili perché non soddisfano i filtri della vista. Chiedi a chi configura la vista di impostare valori predefiniti che soddisfino i filtri."
+    },
+    "databaseSnapshotPermissions": {
+        "description": "Include i permessi impostati sul database, sulle sue tabelle e sulle sue viste."
     }
 }

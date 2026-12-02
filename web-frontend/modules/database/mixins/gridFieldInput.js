@@ -48,6 +48,10 @@ export default {
     cellElement.addEventListener('click', this.leftMouseDownListener)
   },
   beforeUnmount() {
+    // Not set when unmounted in the same render as mounted, see `gridField`.
+    if (!this.$refs.cell) {
+      return
+    }
     const cellElement = this.getRootCell()
     cellElement.removeEventListener('mousedown', this.leftMouseDownListener)
     cellElement.removeEventListener('click', this.leftMouseDownListener)

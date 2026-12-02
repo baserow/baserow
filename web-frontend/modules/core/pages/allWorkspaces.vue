@@ -119,9 +119,7 @@ import AllWorkspacesHeader from '@baserow/modules/core/components/allWorkspaces/
 import AllWorkspacesWorkspaceBox from '@baserow/modules/core/components/allWorkspaces/AllWorkspacesWorkspaceBox'
 import AllWorkspacesApplicationCard from '@baserow/modules/core/components/allWorkspaces/AllWorkspacesApplicationCard'
 import TemplateModal from '@baserow/modules/core/components/template/TemplateModal'
-import { FF_USER_TEMPLATES } from '@baserow/modules/core/plugins/featureFlags'
 import { getRoleTranslations } from '@baserow/modules/core/store/workspace'
-import { visibleApplications } from '@baserow/modules/core/utils/workspace'
 import { SIDEBAR_TYPES } from '@baserow/modules/core/utils/constants'
 import { CORE_ACTION_SCOPES } from '@baserow/modules/core/utils/undoRedoConstants'
 import { matchesQuery } from '@baserow/modules/core/utils/search'
@@ -254,10 +252,7 @@ function roleNameOf(workspace) {
 const applicationsByWorkspaceId = computed(() => {
   const grouped = new Map()
 
-  for (const application of visibleApplications(
-    nuxtApp,
-    store.getters['application/getAll']
-  )) {
+  for (const application of store.getters['application/getAll']) {
     const workspaceId = application.workspace.id
     if (!grouped.has(workspaceId)) {
       grouped.set(workspaceId, [])
@@ -383,13 +378,9 @@ function keydownCapture(event) {
 // The cards show relative dates that must keep ageing while the page is open.
 provideNow()
 
-const userTemplatesEnabled = nuxtApp.$featureFlagIsEnabled(FF_USER_TEMPLATES)
 const linkedTemplateSlug =
-  userTemplatesEnabled && typeof route.query.template === 'string'
-    ? route.query.template
-    : null
-const linkedOwnTemplates =
-  userTemplatesEnabled && route.query.templates === 'own'
+  typeof route.query.template === 'string' ? route.query.template : null
+const linkedOwnTemplates = route.query.templates === 'own'
 const templateModal = ref(null)
 
 onMounted(() => {

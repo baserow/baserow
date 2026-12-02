@@ -667,6 +667,12 @@ export default {
         }
       }
 
+      // No rows to refresh without a view, but the callback still applies the change.
+      if (!this.hasSelectedView) {
+        await callCallback()
+        return
+      }
+
       const includeFieldOptions =
         typeof event === 'object' ? event.includeFieldOptions : false
 

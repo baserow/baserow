@@ -81,10 +81,14 @@ export class AutomationApplicationType extends ApplicationType {
   }
 
   getTemplatePage(application) {
-    return {
-      automation: application,
-      page: application.workflows[0],
+    const [workflow] =
+      this.app.$store.getters['automationWorkflow/getOrderedWorkflows'](
+        application
+      )
+    if (!workflow) {
+      return null
     }
+    return { automation: application, workflow }
   }
 
   delete(application) {

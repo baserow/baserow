@@ -899,3 +899,452 @@ msgstr "Sposta sorgente utenti"
 #, python-format
 msgid "User source (%(user_source_id)s) moved"
 msgstr "Sorgente utenti (%(user_source_id)s) spostata"
+
+#: src/baserow/core/actions.py:654
+#, python-format
+msgid ""
+"Application (%(application_id)s) of type %(application_type)s "
+"\"%(application_name)s\" updated"
+msgstr ""
+"Applicazione «%(application_name)s» (%(application_id)s) di tipo "
+"%(application_type)s aggiornata"
+
+#: src/baserow/core/actions.py:1155
+msgid "Create workspace invitation link"
+msgstr "Crea link di invito al progetto"
+
+#: src/baserow/core/actions.py:1157
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) created to join \"%(group_name)s\" "
+"(%(group_id)s) as %(permissions)s."
+msgstr ""
+"Creato il link di invito (%(invitation_link_id)s) per accedere al progetto "
+"«%(group_name)s» (%(group_id)s) con i permessi %(permissions)s."
+
+#: src/baserow/core/actions.py:1248
+msgid "Password protection added."
+msgstr "Protezione con password aggiunta."
+
+#: src/baserow/core/actions.py:1249
+msgid "Password changed."
+msgstr "Password modificata."
+
+#: src/baserow/core/actions.py:1250
+msgid "Password protection removed."
+msgstr "Protezione con password rimossa."
+
+#: src/baserow/core/actions.py:1258
+msgid "Update workspace invitation link"
+msgstr "Aggiorna link di invito al progetto"
+
+#: src/baserow/core/actions.py:1260
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) to join \"%(group_name)s\" "
+"(%(group_id)s) changed from \"%(original_name)s\" as "
+"%(original_permissions)s to \"%(name)s\" as %(permissions)s."
+msgstr ""
+"Modificato il link di invito (%(invitation_link_id)s) al progetto "
+"«%(group_name)s» (%(group_id)s): da «%(original_name)s» con permessi "
+"%(original_permissions)s a «%(name)s» con permessi %(permissions)s."
+
+#: src/baserow/core/actions.py:1345
+msgid "Delete workspace invitation link"
+msgstr "Elimina link di invito al progetto"
+
+#: src/baserow/core/actions.py:1347
+#, python-format
+msgid ""
+"Invitation link \"%(name)s\" (%(invitation_link_id)s) to join "
+"\"%(group_name)s\" (%(group_id)s) as %(permissions)s deleted."
+msgstr ""
+"Eliminato il link di invito «%(name)s» (%(invitation_link_id)s) per accedere "
+"al progetto «%(group_name)s» (%(group_id)s) con i permessi %(permissions)s."
+
+#: src/baserow/core/actions.py:1398 src/baserow/core/actions.py:1405
+msgid "Join workspace via invitation link"
+msgstr "Accedi al progetto tramite link di invito"
+
+#: src/baserow/core/actions.py:1400
+#, python-format
+msgid ""
+"Joined \"%(group_name)s\" (%(group_id)s) through invitation link "
+"(%(invitation_link_id)s) as %(permissions)s."
+msgstr ""
+"Accesso al progetto «%(group_name)s» (%(group_id)s) tramite il link di "
+"invito (%(invitation_link_id)s) con i permessi %(permissions)s."
+
+#: src/baserow/core/actions.py:1407
+#, python-format
+msgid ""
+"Joined \"%(group_name)s\" (%(group_id)s) through invitation link "
+"(%(invitation_link_id)s) as %(permissions)s on \"%(scope_type_name)s\" "
+"(%(scope_id)s)."
+msgstr ""
+"Accesso al progetto «%(group_name)s» (%(group_id)s) tramite il link di "
+"invito (%(invitation_link_id)s) con i permessi %(permissions)s su "
+"«%(scope_type_name)s» (%(scope_id)s)."
+
+#: src/baserow/core/actions.py:1527
+msgid "Update settings"
+msgstr "Aggiorna impostazioni"
+
+#: src/baserow/core/actions.py:1528
+#, python-format
+msgid "Settings updated: %(settings)s"
+msgstr "Impostazioni aggiornate: %(settings)s"
+
+#: src/baserow/core/actions.py:1582
+msgctxt "setting value"
+msgid "on"
+msgstr "attivo"
+
+#: src/baserow/core/actions.py:1584
+msgctxt "setting value"
+msgid "off"
+msgstr "disattivato"
+
+#: src/baserow/core/actions.py:1586
+msgctxt "setting value"
+msgid "none"
+msgstr "nessuno"
+
+#: src/baserow/core/identities/trash_types.py:17
+msgid "identity"
+msgstr "identità"
+
+#: src/baserow/core/mcp/actions.py:113
+msgid "Change MCP tools"
+msgstr "Modifica strumenti MCP"
+
+#: src/baserow/core/mcp/actions.py:114
+#, python-format
+msgid "The tools of \"%(endpoint_name)s\" (%(endpoint_id)s) changed"
+msgstr "Strumenti di «%(endpoint_name)s» (%(endpoint_id)s) modificati"
+
+#: src/baserow/core/mcp/actions.py:224
+msgid "Connect app to MCP"
+msgstr "Collega app a MCP"
+
+#: src/baserow/core/mcp/actions.py:226
+#, python-format
+msgid ""
+"\"%(client_name)s\" was connected to the MCP server with %(tool_count)s tools"
+msgstr ""
+"«%(client_name)s» è stata collegata al server MCP con %(tool_count)s "
+"strumenti"
+
+#: src/baserow/core/mcp/actions.py:290
+msgid "Disconnect app from MCP"
+msgstr "Scollega app da MCP"
+
+#: src/baserow/core/mcp/actions.py:291
+#, python-format
+msgid "\"%(client_name)s\" was disconnected from the MCP server"
+msgstr "«%(client_name)s» è stata scollegata dal server MCP"
+
+#: src/baserow/core/snapshots/actions.py:219
+msgid "Update application max snapshots"
+msgstr "Aggiorna il numero massimo di snapshot dell'applicazione"
+
+#: src/baserow/core/snapshots/actions.py:221
+#, python-format
+msgid ""
+"Max snapshots of application \"%(application_name)s\" (%(application_id)s) "
+"changed from %(original_max_snapshots)s to %(max_snapshots)s, deleting "
+"%(deleted_count)s snapshot(s)."
+msgstr ""
+"Il numero massimo di snapshot dell'applicazione «%(application_name)s» "
+"(%(application_id)s) è passato da %(original_max_snapshots)s a "
+"%(max_snapshots)s. Snapshot eliminati: %(deleted_count)s."
+
+#: src/baserow/core/snapshots/actions.py:287
+msgid "Update workspace default max snapshots"
+msgstr "Aggiorna il numero massimo predefinito di snapshot del progetto"
+
+#: src/baserow/core/snapshots/actions.py:289
+#, python-format
+msgid ""
+"Default max snapshots of workspace \"%(group_name)s\" (%(group_id)s) changed "
+"from %(original_max_snapshots)s to %(max_snapshots)s, deleting "
+"%(deleted_count)s snapshot(s)."
+msgstr ""
+"Il numero massimo predefinito di snapshot del progetto «%(group_name)s» "
+"(%(group_id)s) è passato da %(original_max_snapshots)s a %(max_snapshots)s. "
+"Snapshot eliminati: %(deleted_count)s."
+
+#: src/baserow/core/snapshots/actions.py:350
+msgid "Update snapshot protection"
+msgstr "Aggiorna la protezione dello snapshot"
+
+#: src/baserow/core/snapshots/actions.py:352
+#, python-format
+msgid ""
+"Snapshot \"%(snapshot_name)s\" (%(snapshot_id)s) of application "
+"\"%(application_name)s\" (%(application_id)s) protected: %(protected)s."
+msgstr ""
+"Protezione dello snapshot «%(snapshot_name)s» (%(snapshot_id)s) "
+"dell'applicazione «%(application_name)s» (%(application_id)s): %(protected)s."
+
+#: src/baserow/core/tools/applications.py:190
+#, python-format
+msgid "Updating %(app_name)s..."
+msgstr "Aggiornamento di %(app_name)s…"
+
+#: src/baserow/core/user/actions.py:27
+#, python-format
+msgid ""
+"User \"%(user_email)s\" (%(user_id)s) created via \"%(auth_provider_type)s\" "
+"(%(auth_provider_id)s) auth provider (invitation: %(with_invitation_token)s, "
+"invitation link: %(with_invitation_link)s)"
+msgstr ""
+"Utente «%(user_email)s» (%(user_id)s) creato tramite il provider di "
+"autenticazione «%(auth_provider_type)s» (%(auth_provider_id)s). Invito: "
+"%(with_invitation_token)s. Link di invito: %(with_invitation_link)s."
+
+#: src/baserow/core/user_templates/actions.py:30
+msgid "Create template"
+msgstr "Crea modello"
+
+#: src/baserow/core/user_templates/actions.py:32
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) created from applications "
+"%(application_ids)s"
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) creato dalle applicazioni "
+"%(application_ids)s"
+
+#: src/baserow/core/user_templates/actions.py:138
+msgid "Update template"
+msgstr "Aggiorna modello"
+
+#: src/baserow/core/user_templates/actions.py:139
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) updated"
+msgstr "Modello «%(template_name)s» (%(template_id)s) aggiornato"
+
+#: src/baserow/core/user_templates/actions.py:289
+msgid "Delete template"
+msgstr "Elimina modello"
+
+#: src/baserow/core/user_templates/actions.py:290
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) deleted"
+msgstr "Modello «%(template_name)s» (%(template_id)s) eliminato"
+
+#: src/baserow/core/user_templates/actions.py:335
+msgid "Change template visibility"
+msgstr "Modifica la visibilità del modello"
+
+#: src/baserow/core/user_templates/actions.py:337
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) made public with revision "
+"%(revision_id)s, with the consent of the author to list it and their name"
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) reso pubblico nella revisione "
+"%(revision_id)s con il consenso dell'autore a pubblicare nel catalogo il "
+"modello e il proprio nome"
+
+#: src/baserow/core/user_templates/actions.py:406
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) made private"
+msgstr "Modello «%(template_name)s» (%(template_id)s) reso privato"
+
+#: src/baserow/core/user_templates/actions.py:413
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) sent to review with "
+"revision %(revision_id)s, with the consent of the author to list it and "
+"their name"
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) inviato in revisione nella "
+"versione %(revision_id)s con il consenso dell'autore a pubblicare nel "
+"catalogo il modello e il proprio nome"
+
+#: src/baserow/core/user_templates/actions.py:429
+msgid "Admin approved template"
+msgstr "L'amministratore ha approvato il modello"
+
+#: src/baserow/core/user_templates/actions.py:431
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) approved and listed with "
+"revision %(revision_id)s"
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) approvato e pubblicato nel "
+"catalogo nella revisione %(revision_id)s"
+
+#: src/baserow/core/user_templates/actions.py:506
+msgid "Admin rejected template"
+msgstr "L'amministratore ha rifiutato il modello"
+
+#: src/baserow/core/user_templates/actions.py:508
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) rejected with revision "
+"%(revision_id)s: \"%(reason)s\""
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) rifiutato nella revisione "
+"%(revision_id)s. Motivo: «%(reason)s»"
+
+#: src/baserow/core/user_templates/actions.py:514
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) rejected with revision "
+"%(revision_id)s and taken out of the listing: \"%(reason)s\""
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) rifiutato nella revisione "
+"%(revision_id)s e rimosso dal catalogo. Motivo: «%(reason)s»"
+
+#: src/baserow/core/user_templates/actions.py:590
+msgid "Admin blocked template"
+msgstr "L'amministratore ha bloccato il modello"
+
+#: src/baserow/core/user_templates/actions.py:591
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) blocked: \"%(reason)s\""
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) bloccato. Motivo: «%(reason)s»"
+
+#: src/baserow/core/user_templates/actions.py:638
+msgid "Admin unblocked template"
+msgstr "L'amministratore ha sbloccato il modello"
+
+#: src/baserow/core/user_templates/actions.py:639
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) unblocked"
+msgstr "Modello «%(template_name)s» (%(template_id)s) sbloccato"
+
+#: src/baserow/core/user_templates/actions.py:644
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) unblocked, now private"
+msgstr "Modello «%(template_name)s» (%(template_id)s) sbloccato e ora privato"
+
+#: src/baserow/core/user_templates/actions.py:649
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, now rejected"
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) sbloccato e ora contrassegnato "
+"come rifiutato"
+
+#: src/baserow/core/user_templates/actions.py:654
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, now in review"
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) sbloccato e ora in revisione"
+
+#: src/baserow/core/user_templates/actions.py:660
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) unblocked, now listed"
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) sbloccato e ora presente nel "
+"catalogo"
+
+#: src/baserow/core/user_templates/actions.py:667
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, listed, its edit "
+"now rejected"
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) sbloccato e presente nel "
+"catalogo. Le modifiche sono state rifiutate."
+
+#: src/baserow/core/user_templates/actions.py:673
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked, listed, its edit "
+"now in review"
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) sbloccato e presente nel "
+"catalogo. Le modifiche sono in revisione."
+
+#: src/baserow/core/user_templates/actions.py:680
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) unblocked and listed with "
+"revision %(listed_revision_id)s"
+msgstr ""
+"Modello «%(template_name)s» (%(template_id)s) sbloccato e pubblicato nel "
+"catalogo nella revisione %(listed_revision_id)s"
+
+#: src/baserow/core/user_templates/actions.py:746
+msgid "Change template private link"
+msgstr "Modifica il link privato del modello"
+
+#: src/baserow/core/user_templates/actions.py:747
+#, python-format
+msgid "Template \"%(template_name)s\" (%(template_id)s) private link created"
+msgstr ""
+"Creato il link privato del modello «%(template_name)s» (%(template_id)s)"
+
+#: src/baserow/core/user_templates/actions.py:790
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) private link turned off"
+msgstr ""
+"Disattivato il link privato del modello «%(template_name)s» (%(template_id)s)"
+
+#: src/baserow/core/user_templates/actions.py:802
+msgid "Regenerate template private link"
+msgstr "Rigenera il link privato del modello"
+
+#: src/baserow/core/user_templates/actions.py:803
+#, python-format
+msgid ""
+"Template \"%(template_name)s\" (%(template_id)s) private link regenerated"
+msgstr ""
+"Rigenerato il link privato del modello «%(template_name)s» (%(template_id)s)"
+
+#: src/baserow/core/identities/actions.py:24
+msgid "Create identity"
+msgstr "Crea identità"
+
+#: src/baserow/core/identities/actions.py:26
+#, python-format
+msgid ""
+"Identity \"%(identity_name)s\" (%(identity_id)s) created with role "
+"%(role_uid)s"
+msgstr ""
+"Identità «%(identity_name)s» (%(identity_id)s) creata con il ruolo "
+"%(role_uid)s"
+
+#: src/baserow/core/identities/actions.py:75
+msgid "Create identity with access to some applications"
+msgstr "Crea identità con accesso ad alcune applicazioni"
+
+#: src/baserow/core/identities/actions.py:77
+#, python-format
+msgid ""
+"Identity \"%(identity_name)s\" (%(identity_id)s) created without workspace "
+"access"
+msgstr ""
+"Identità «%(identity_name)s» (%(identity_id)s) creata senza accesso al "
+"progetto"
+
+#: src/baserow/core/identities/actions.py:123
+msgid "Update identity"
+msgstr "Aggiorna identità"
+
+#: src/baserow/core/identities/actions.py:125
+#, python-format
+msgid ""
+"Identity (%(identity_id)s) changed from \"%(original_identity_name)s\" with "
+"role %(original_role_uid)s to \"%(identity_name)s\" with role %(role_uid)s"
+msgstr ""
+"Identità (%(identity_id)s) modificata da «%(original_identity_name)s» con il "
+"ruolo %(original_role_uid)s a «%(identity_name)s» con il ruolo %(role_uid)s"
+
+#: src/baserow/core/identities/actions.py:187
+msgid "Delete identity"
+msgstr "Elimina identità"
+
+#: src/baserow/core/identities/actions.py:188
+#, python-format
+msgid "Identity \"%(identity_name)s\" (%(identity_id)s) deleted"
+msgstr "Identità «%(identity_name)s» (%(identity_id)s) eliminata"

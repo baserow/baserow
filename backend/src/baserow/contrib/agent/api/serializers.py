@@ -367,6 +367,15 @@ class AgentConfigurationUpdateSerializer(
         return values
 
 
+def _run_id_representation(run_id: UUID | None) -> str | None:
+    """
+    A method field's value skips field serialization, and realtime payloads cross
+    Celery, which keeps a ``UUID`` a ``UUID``, before msgpack, which can't pack one.
+    """
+
+    return serializers.UUIDField().to_representation(run_id) if run_id else None
+
+
 class AgentConversationUserSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(source="first_name", read_only=True)
@@ -453,8 +462,10 @@ class AgentConversationSerializer(serializers.ModelSerializer):
         )
 
     @extend_schema_field(serializers.UUIDField(allow_null=True))
-    def get_run_id(self, conversation: AgentConversation) -> UUID | None:
-        return self.context.get("conversation_runs", {}).get(conversation.id)
+    def get_run_id(self, conversation: AgentConversation) -> str | None:
+        return _run_id_representation(
+            self.context.get("conversation_runs", {}).get(conversation.id)
+        )
 
     @extend_schema_field(serializers.BooleanField())
     def get_last_reply_failed(self, conversation: AgentConversation) -> bool:
@@ -503,7 +514,7 @@ class AgentConversationSerializer(serializers.ModelSerializer):
 
 def get_listed_conversation_context(
     conversation_ids: list[int],
-    conversation_runs: dict[int, UUID | str] | None = None,
+    conversation_runs: dict[int, UUID] | None = None,
 ) -> dict[str, object]:
     """
     :param conversation_ids: The ids of the conversations to serialize.
@@ -629,8 +640,10 @@ class AgentMessageSerializer(serializers.ModelSerializer):
         read_only_fields = ("id",)
 
     @extend_schema_field(serializers.UUIDField(allow_null=True))
-    def get_run_id(self, message: AgentMessage) -> UUID | None:
-        return self.context.get("active_runs", {}).get(message.id)
+    def get_run_id(self, message: AgentMessage) -> str | None:
+        return _run_id_representation(
+            self.context.get("active_runs", {}).get(message.id)
+        )
 
     @extend_schema_field(OpenApiTypes.OBJECT)
     def get_plugin_data(self, message: AgentMessage) -> dict:

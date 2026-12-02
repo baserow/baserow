@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2024-01-18 13:32+0000\n"
-"PO-Revision-Date: 2026-10-30 22:20+0000\n"
+"PO-Revision-Date: 2026-11-20 20:51+0000\n"
 "Last-Translator: cuathro <cuathro@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/baserow/backend-"
 "core/es/>\n"
@@ -12,7 +12,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.11.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 #: src/baserow/core/action/scopes.py:9
 #, python-format
@@ -305,9 +305,9 @@ msgid ""
 "collaborate on projects, customers and more. It gives you the powers of a "
 "developer without leaving your browser."
 msgstr ""
-"Baserow es una herramienta de base de datos sin código de código abierto que "
-"le permite colaborar en proyectos, clientes y más. Te da los poderes de un "
-"desarrollador sin dejando su navegador."
+"Baserow es una herramienta de base de datos «no-code» de código abierto que "
+"te permite colaborar en proyectos, clientes y más. Te otorga los poderes de "
+"un desarrollador sin salir de tu navegador."
 
 #: src/baserow/core/templates/baserow/core/notifications_summary.html:146
 #, python-format

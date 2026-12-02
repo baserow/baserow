@@ -1,6 +1,6 @@
-Baserow is an open source no-code database tool and Airtable alternative. Easily create
-a relational database without any technical expertise. Build a table and define custom
-fields like text, number, file and many more.
+Baserow is an open-source no-code platform and Airtable alternative. Organize your data
+in a shared database, then build applications, dashboards, automations, and AI agents
+on top of it, all without any technical expertise.
 
 ## Application builder domains
 

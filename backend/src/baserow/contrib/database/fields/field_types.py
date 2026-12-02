@@ -149,6 +149,7 @@ from baserow.contrib.database.formula.types.formula_types import (
     BaserowFormulaURLType,
 )
 from baserow.contrib.database.models import Table
+from baserow.contrib.database.table.cache import prefetch_model_caches
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.contrib.database.types import SerializedRowHistoryFieldMetadata
 from baserow.contrib.database.validators import UnicodeRegexValidator
@@ -3945,6 +3946,34 @@ class LinkRowFieldType(
 
         return None
 
+    @staticmethod
+    def _related_model_key(table_id: int) -> str:
+        """
+        :param table_id: The linked table.
+        :return: The key of the linked table's model in `baserow_models`.
+        """
+
+        return Table.get_table_model_name(table_id).lower()
+
+    def _prefetch_related_model_caches(self, model: "GeneratedTableModel") -> None:
+        """
+        Reads the caches of every table the model links to at once, instead of one
+        table per link row field while their related models are built.
+
+        :param model: The model whose link row fields are being set up.
+        """
+
+        prefetch_model_caches(
+            [
+                field_object["field"].link_row_table_id
+                for field_object in model.get_field_objects(include_trash=True)
+                if isinstance(field_object["type"], LinkRowFieldType)
+                and field_object["field"].link_row_table_id is not None
+                and self._related_model_key(field_object["field"].link_row_table_id)
+                not in model.baserow_models
+            ]
+        )
+
     def after_model_generation(self, instance, model, field_name):
         # Store the current table's model into the manytomany_models object so that the
         # related ManyToMany field can use that one. Otherwise we end up in a recursive
@@ -3956,12 +3985,11 @@ class LinkRowFieldType(
         if instance.is_self_referencing:
             related_model = model
         else:
-            related_model_name = Table.get_table_model_name(
-                instance.link_row_table_id
-            ).lower()
+            related_model_name = self._related_model_key(instance.link_row_table_id)
             related_model = model.baserow_models.get(related_model_name)
             # If we do not have a related table model already we can generate a new one.
             if related_model is None:
+                self._prefetch_related_model_caches(model)
                 related_model = instance.link_row_table.get_model(
                     manytomany_models=model.baserow_models,
                     app_label=model._meta.app_label,

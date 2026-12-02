@@ -339,6 +339,7 @@ def admin(enterprise_data_fixture, enable_enterprise, synced_roles):
 def test_install_scopes_a_new_identity_to_the_template_applications(
     enterprise_data_fixture, admin, settings, tmp_path
 ):
+    settings.FEATURE_FLAGS = []
     template = sync_template(
         enterprise_data_fixture, settings, tmp_path, [WRITE_TOOLS], with_site=True
     )
@@ -1049,23 +1050,6 @@ def test_without_rbac_the_agent_waits_for_an_identity(
 
     assert job.state == JOB_FINISHED, job.human_readable_error
     assert_waits(AgentApplication.objects.get(workspace=workspace))
-    assert not IdentityHandler().get_queryset(workspace).exists()
-
-
-@pytest.mark.django_db(transaction=True)
-def test_without_the_agent_builder_the_agent_keeps_waiting(
-    enterprise_data_fixture, admin, settings, tmp_path
-):
-    template = sync_template(enterprise_data_fixture, settings, tmp_path, [WRITE_TOOLS])
-    workspace = enterprise_data_fixture.create_workspace(user=admin)
-    settings.FEATURE_FLAGS = []
-
-    job = install(admin, workspace, template)
-
-    assert job.state == JOB_FINISHED
-    assert_waits(
-        AgentApplication.objects.get(workspace=workspace), with_definition=False
-    )
     assert not IdentityHandler().get_queryset(workspace).exists()
 
 

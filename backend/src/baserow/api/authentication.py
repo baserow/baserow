@@ -12,7 +12,10 @@ from baserow.core.telemetry.utils import setup_user_in_baggage_and_spans
 from baserow.core.user.cache import get_cached_user, set_cached_user
 from baserow.core.user.exceptions import DeactivatedUserException
 from baserow.core.user.identity import is_human
-from baserow.core.user.utils import set_user_impersonated_from_token
+from baserow.core.user.utils import (
+    is_access_token_session_revoked,
+    set_user_impersonated_from_token,
+)
 
 from .sessions import set_user_session_data_from_request
 
@@ -64,6 +67,10 @@ class JSONWebTokenAuthentication(JWTAuthentication):
             user, token = auth_response
 
             if not is_human(user) or not user.profile.is_jwt_token_valid(token):
+                raise InvalidToken
+
+            # The user logged out of the session the token was issued for.
+            if is_access_token_session_revoked(token):
                 raise InvalidToken
 
             if not user.is_active:

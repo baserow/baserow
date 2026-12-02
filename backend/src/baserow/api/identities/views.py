@@ -38,7 +38,6 @@ from baserow.api.schemas import get_error_schema
 from baserow.api.serializers import get_example_pagination_serializer_class
 from baserow.core.action.registries import action_type_registry
 from baserow.core.exceptions import UserNotInWorkspace, WorkspaceDoesNotExist
-from baserow.core.feature_flags import FF_IDENTITIES, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.actions import (
     CreateIdentityActionType,
@@ -179,9 +178,6 @@ class WorkspaceIdentitiesView(APIView, SearchableViewMixin, SortableViewMixin):
     def post(self, request, data, workspace_id):
         """Creates a new identity in the workspace."""
 
-        feature_flag_is_enabled(
-            FF_IDENTITIES, user=request.user, raise_if_disabled=True
-        )
         workspace = CoreHandler().get_workspace(workspace_id)
         identity = action_type_registry.get_by_type(CreateIdentityActionType).do(
             request.user, workspace, **data

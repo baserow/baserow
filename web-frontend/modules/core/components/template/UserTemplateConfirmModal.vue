@@ -4,9 +4,14 @@
     class="user-template-modal-wrapper user-template-modal-wrapper--small"
     :box-padding="false"
     :close-button="false"
-    @hidden="emit('hidden')"
+    @hidden="hidden"
   >
-    <form class="user-template-modal" @submit.prevent="confirm">
+    <form
+      ref="form"
+      class="user-template-modal"
+      @submit.prevent="confirm"
+      @keydown.tab="keepFocusInside"
+    >
       <div class="user-template-modal__head">
         <h2 class="user-template-modal__title">{{ title }}</h2>
         <button
@@ -25,7 +30,12 @@
 
       <div class="user-template-modal__footer">
         <div class="user-template-modal__footer-actions">
-          <Button type="secondary" button-type="button" @click="hide()">
+          <Button
+            ref="cancelButton"
+            type="secondary"
+            button-type="button"
+            @click="hide()"
+          >
             {{ $t('action.cancel') }}
           </Button>
           <Button
@@ -43,9 +53,10 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 
 import { notifyIf } from '@baserow/modules/core/utils/error'
+import { useReturnFocus } from '@baserow/modules/core/composables/useReturnFocus'
 
 const props = defineProps({
   template: {
@@ -84,13 +95,44 @@ const props = defineProps({
 const emit = defineEmits(['done', 'hidden'])
 
 const modal = ref(null)
+const form = ref(null)
+const cancelButton = ref(null)
+const { remember: rememberFocus, restore: restoreFocus } = useReturnFocus()
 // The ids of the templates whose request runs.
 const pending = reactive(new Set())
 
 const loading = computed(() => pending.has(props.template.id))
 
-function show(...args) {
+async function show(...args) {
+  rememberFocus()
   modal.value.show(...args)
+  await nextTick()
+  const field = form.value?.querySelector('input, textarea')
+  if (field) {
+    field.focus()
+  } else {
+    cancelButton.value?.focus()
+  }
+}
+
+function hidden() {
+  restoreFocus()
+  emit('hidden')
+}
+
+function keepFocusInside(event) {
+  const focusable = [
+    ...form.value.querySelectorAll('button:not([disabled]), input, textarea'),
+  ]
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
+  }
 }
 
 function hide(...args) {

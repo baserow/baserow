@@ -295,7 +295,7 @@ msgstr "Architettura del computer"
 
 #: src/baserow/contrib/database/plugins.py:87
 msgid "Cellular Automata"
-msgstr "Cellular Automata"
+msgstr "Automi cellulari"
 
 #: src/baserow/contrib/database/rows/actions.py:84
 msgid "Create row"
@@ -873,3 +873,80 @@ msgstr "Clicca pulsante"
 msgid "Button \"%(field_name)s\" (%(field_id)s) clicked on row %(row_id)s"
 msgstr ""
 "Pulsante \"%(field_name)s\" (%(field_id)s) cliccato nella riga %(row_id)s"
+
+#: src/baserow/contrib/database/tools/databases.py:62
+#, python-format
+msgid "Creating database %(name)s..."
+msgstr "Creazione del database %(name)s…"
+
+#: src/baserow/contrib/database/tools/fields.py:1051
+#, python-format
+msgid "Creating field %(field_name)s..."
+msgstr "Creazione del campo %(field_name)s…"
+
+#: src/baserow/contrib/database/tools/fields.py:1227
+#, python-format
+msgid "Updating field %(field_id)s..."
+msgstr "Aggiornamento del campo %(field_id)s…"
+
+#: src/baserow/contrib/database/tools/fields.py:1276
+#, python-format
+msgid "Deleting field %(field_id)s..."
+msgstr "Eliminazione del campo %(field_id)s…"
+
+#: src/baserow/contrib/database/tools/tables.py:704
+#, python-format
+msgid "Creating table %(table_name)s..."
+msgstr "Creazione della tabella %(table_name)s…"
+
+#: src/baserow/contrib/database/tools/tables.py:884
+#, python-format
+msgid "Listing tables in %(database_names)s..."
+msgstr "Recupero delle tabelle in %(database_names)s…"
+
+#: src/baserow/contrib/database/tools/tables.py:974
+#, python-format
+msgid "Inspecting %(table_names)s schema..."
+msgstr "Analisi dello schema delle tabelle %(table_names)s…"
+
+#: src/baserow/contrib/database/tools/view_config.py:155
+#, python-format
+msgid "Sorting %(view_name)s..."
+msgstr "Ordinamento della vista %(view_name)s…"
+
+#: src/baserow/contrib/database/tools/view_config.py:222
+#, python-format
+msgid "Updating %(view_name)s..."
+msgstr "Aggiornamento della vista %(view_name)s…"
+
+#: src/baserow/contrib/database/tools/view_config.py:294
+msgid "Deleting views..."
+msgstr "Eliminazione delle viste…"
+
+#: src/baserow/contrib/database/tools/view_config.py:322
+msgid "Deleting filters..."
+msgstr "Eliminazione dei filtri…"
+
+#: src/baserow/contrib/database/tools/view_config.py:375
+#, python-format
+msgid "Colouring %(view_name)s..."
+msgstr "Applicazione dei colori alla vista %(view_name)s…"
+
+#: src/baserow/contrib/database/tools/view_config.py:421
+msgid "Removing row colours..."
+msgstr "Rimozione dei colori delle righe…"
+
+#: src/baserow/contrib/database/tools/views.py:285
+#, python-format
+msgid "Listing views in %(table_name)s..."
+msgstr "Recupero delle viste della tabella %(table_name)s…"
+
+#: src/baserow/contrib/database/tools/views.py:1094
+#, python-format
+msgid "Creating %(view_type)s view %(view_name)s"
+msgstr "Creazione della vista «%(view_name)s» di tipo %(view_type)s"
+
+#: src/baserow/contrib/database/tools/views.py:1214
+#, python-format
+msgid "Creating filters in %(view_name)s..."
+msgstr "Creazione dei filtri nella vista %(view_name)s…"

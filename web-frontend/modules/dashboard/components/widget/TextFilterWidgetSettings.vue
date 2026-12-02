@@ -17,6 +17,24 @@
         "
       />
     </FormGroup>
+    <FormGroup
+      v-if="widget.mode !== 'dropdown'"
+      small-label
+      :label="$t('textFilterWidget.inputFormat')"
+      class="margin-bottom-2"
+      required
+    >
+      <SegmentControl
+        :segments="[
+          { label: $t('textFilterWidget.textInputFormat') },
+          { label: $t('textFilterWidget.numberInputFormat') },
+        ]"
+        :active-index="numberInput ? 1 : 0"
+        @update:active-index="
+          updateSetting('input_format', $event === 1 ? 'number' : 'text')
+        "
+      />
+    </FormGroup>
     <!-- A dropdown shows its options, only a typed value needs a hint. -->
     <FormGroup
       v-if="widget.mode !== 'dropdown'"
@@ -64,6 +82,14 @@
     <FormGroup
       small-label
       :label="$t('textFilterWidget.defaultValue')"
+      :error-message="
+        defaultValueError ? $t('textFilterWidget.invalidNumber') : ''
+      "
+      :helper-text="
+        numberInput && defaultValueCleared && defaultValue === ''
+          ? $t('textFilterWidget.numberDefaultCleared')
+          : null
+      "
       class="margin-bottom-2"
       required
     >
@@ -107,9 +133,13 @@
       </Dropdown>
       <FormInput
         v-else
-        :model-value="defaultValue"
+        :key="numberInput"
+        :model-value="defaultValueDraft ?? defaultValue"
+        :error="defaultValueError"
         :placeholder="$t('textFilterWidget.defaultValuePlaceholder')"
-        @blur="updateSetting('default_value', $event.target.value)"
+        :maxlength="numberInput ? TEXT_FILTER_MAX_VALUE_LENGTH : null"
+        @update:model-value="updateDefaultDraft"
+        @blur="updateInputDefault($event.target.value)"
       />
     </FormGroup>
   </FilterWidgetSettings>
@@ -121,7 +151,12 @@ import { useFilterWidgetSettings } from '@baserow/modules/dashboard/composables/
 import isEqual from 'lodash/isEqual'
 import { useWidgetOptions } from '@baserow/modules/dashboard/composables/useWidgetOptions'
 import WidgetOptionsInput from '@baserow/modules/dashboard/components/widget/WidgetOptionsInput'
-import { getTextFilterDefaultValue } from '@baserow/modules/dashboard/utils/widgetFilters'
+import {
+  getTextFilterDefaultValue,
+  isTextFilterNumberInput,
+  normalizeTextFilterNumber,
+  TEXT_FILTER_MAX_VALUE_LENGTH,
+} from '@baserow/modules/dashboard/utils/widgetFilters'
 
 const props = defineProps({
   widget: { type: Object, required: true },
@@ -129,7 +164,16 @@ const props = defineProps({
   storePrefix: { type: String, default: '' },
 })
 const { optionState, options } = useWidgetOptions(props)
+const numberInput = computed(() => isTextFilterNumberInput(props.widget))
 const defaultValue = computed(() => getTextFilterDefaultValue(props.widget))
+const defaultValueDraft = ref(null)
+const defaultValueError = ref(false)
+const defaultValueCleared = ref(false)
+watch([() => props.widget.id, numberInput, defaultValue], () => {
+  defaultValueDraft.value = null
+  defaultValueError.value = false
+  defaultValueCleared.value = false
+})
 const hasDefaultValue = computed(() => defaultValue.value.length > 0)
 const defaultValueLabel = computed(() =>
   Array.isArray(defaultValue.value)
@@ -137,18 +181,44 @@ const defaultValueLabel = computed(() =>
     : defaultValue.value
 )
 
+function updateDefaultDraft(value) {
+  if (!numberInput.value) return
+  defaultValueDraft.value = value
+  defaultValueError.value = false
+  defaultValueCleared.value = false
+}
+
+function updateInputDefault(value) {
+  const normalized = numberInput.value
+    ? normalizeTextFilterNumber(value)
+    : value
+  defaultValueError.value = normalized === null
+  defaultValueCleared.value = false
+  if (normalized === null) return
+  defaultValueDraft.value = null
+  return updateSetting('default_value', normalized)
+}
+
 const { updateSettings } = useFilterWidgetSettings(props)
-function updateSetting(field, value) {
+async function updateSetting(field, value) {
   if (isEqual(value, props.widget[field])) return
+  const widgetId = props.widget.id
   const values = { [field]: value }
+  let clearedInvalidDefault = false
   if (field === 'options') {
     values.default_value = props.widget.multiple ? [] : ''
-  } else if (field === 'mode' || field === 'multiple') {
-    values.default_value = getTextFilterDefaultValue({
-      ...props.widget,
-      ...values,
-    })
+  } else if (['mode', 'multiple', 'input_format'].includes(field)) {
+    const nextWidget = { ...props.widget, ...values }
+    values.default_value = getTextFilterDefaultValue(nextWidget)
+    clearedInvalidDefault =
+      isTextFilterNumberInput(nextWidget) &&
+      values.default_value === '' &&
+      getTextFilterDefaultValue({ ...nextWidget, input_format: 'text' }) !== ''
   }
-  return updateSettings(values)
+  const saved = await updateSettings(values)
+  if (saved && clearedInvalidDefault && props.widget.id === widgetId) {
+    defaultValueCleared.value = true
+  }
+  return saved
 }
 </script>

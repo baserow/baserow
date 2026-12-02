@@ -1,0 +1,128 @@
+# French translations for the Baserow agent module.
+# This file is distributed under the same license as Baserow.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Baserow\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-13 16:38+0000\n"
+"PO-Revision-Date: 2026-12-01 00:00+0000\n"
+"Last-Translator: \n"
+"Language-Team: French\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n > 1;\n"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:24
+msgid "Create agent action"
+msgstr "Créer une action d'agent"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:26
+#, python-format
+msgid ""
+"Action (%(action_id)s) of type %(action_type)s created in agent "
+"(%(agent_id)s)."
+msgstr "Action (%(action_id)s) de type %(action_type)s créée dans l'agent (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/action_tools/actions.py:85
+msgid "Update agent action"
+msgstr "Mettre à jour une action d'agent"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:86
+#, python-format
+msgid "Action (%(action_id)s) updated in agent (%(agent_id)s)."
+msgstr "Action (%(action_id)s) mise à jour dans l'agent (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/action_tools/actions.py:152
+msgid "Delete agent action"
+msgstr "Supprimer une action d'agent"
+
+#: src/baserow/contrib/agent/action_tools/actions.py:153
+#, python-format
+msgid "Action (%(action_id)s) deleted in agent (%(agent_id)s)."
+msgstr "Action (%(action_id)s) supprimée dans l'agent (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:32
+msgid "Create agent conversation"
+msgstr "Créer une conversation d'agent"
+
+#: src/baserow/contrib/agent/actions.py:33
+#, python-format
+msgid "Conversation (%(conversation_id)s) created in agent (%(agent_id)s)."
+msgstr "Conversation (%(conversation_id)s) créée dans l'agent (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:84
+msgid "Create agent message"
+msgstr "Créer un message d'agent"
+
+#: src/baserow/contrib/agent/actions.py:85
+#, python-format
+msgid "Message (%(message_id)s) created in agent (%(agent_id)s)."
+msgstr "Message (%(message_id)s) créé dans l'agent (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:136
+msgid "Decide agent tool approvals"
+msgstr "Décider des approbations des outils de l'agent"
+
+#: src/baserow/contrib/agent/actions.py:137
+#, python-format
+msgid "Held steps of reply (%(reply_id)s) decided in agent (%(agent_id)s)."
+msgstr "Décisions prises pour les étapes en attente de la réponse (%(reply_id)s) dans l'agent (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:203
+msgid "Update agent conversation"
+msgstr "Mettre à jour une conversation d'agent"
+
+#: src/baserow/contrib/agent/actions.py:204
+#, python-format
+msgid "Conversation (%(conversation_id)s) updated in agent (%(agent_id)s)."
+msgstr "Conversation (%(conversation_id)s) mise à jour dans l'agent (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:277
+msgid "Delete agent conversation"
+msgstr "Supprimer une conversation d'agent"
+
+#: src/baserow/contrib/agent/actions.py:278
+#, python-format
+msgid "Conversation (%(conversation_id)s) deleted in agent (%(agent_id)s)."
+msgstr "Conversation (%(conversation_id)s) supprimée dans l'agent (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/actions.py:332
+msgid "Update agent configuration"
+msgstr "Mettre à jour la configuration de l'agent"
+
+#: src/baserow/contrib/agent/actions.py:333
+#, python-format
+msgid "Configuration updated for agent (%(agent_id)s)."
+msgstr "Configuration mise à jour pour l'agent (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/triggers/actions.py:24
+msgid "Create agent trigger"
+msgstr "Créer un déclencheur d'agent"
+
+#: src/baserow/contrib/agent/triggers/actions.py:26
+#, python-format
+msgid ""
+"Trigger (%(trigger_id)s) of type %(trigger_type)s created in agent "
+"(%(agent_id)s)."
+msgstr "Déclencheur (%(trigger_id)s) de type %(trigger_type)s créé dans l'agent (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/triggers/actions.py:107
+msgid "Update agent trigger"
+msgstr "Mettre à jour un déclencheur d'agent"
+
+#: src/baserow/contrib/agent/triggers/actions.py:108
+#, python-format
+msgid "Trigger (%(trigger_id)s) updated in agent (%(agent_id)s)."
+msgstr "Déclencheur (%(trigger_id)s) mis à jour dans l'agent (%(agent_id)s)."
+
+#: src/baserow/contrib/agent/triggers/actions.py:199
+msgid "Delete agent trigger"
+msgstr "Supprimer un déclencheur d'agent"
+
+#: src/baserow/contrib/agent/triggers/actions.py:200
+#, python-format
+msgid "Trigger (%(trigger_id)s) deleted in agent (%(agent_id)s)."
+msgstr "Déclencheur (%(trigger_id)s) supprimé dans l'agent (%(agent_id)s)."

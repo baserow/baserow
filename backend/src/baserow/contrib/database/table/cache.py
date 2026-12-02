@@ -31,8 +31,82 @@ if typing.TYPE_CHECKING:
 generated_models_cache = caches[settings.GENERATED_MODEL_CACHE_NAME]
 
 
+_NOT_PREFETCHED = object()
+
+
 def table_model_cache_entry_key(table_id: int) -> str:
     return f"full_table_model_{table_id}_{BASEROW_VERSION}"
+
+
+def table_model_local_key(table_id: int) -> str:
+    """
+    :param table_id: The table whose model is cached.
+    :return: The request-local key of the table's model. Every other local key of
+        the table starts with it, so invalidating the prefix clears them all.
+    """
+
+    return f"database_table_model_{table_id}"
+
+
+def refreshed_table_version_local_key(table_id: int) -> str:
+    return f"{table_model_local_key(table_id)}_refreshed"
+
+
+def _prefetched_cache_entry_local_key(table_id: int) -> str:
+    return f"{table_model_local_key(table_id)}_prefetched_cache_entry"
+
+
+def prefetch_model_caches(table_ids: list[int]) -> None:
+    """
+    Reads the versions and cached field attrs of the tables in one query and one
+    cache call, for the request-local cache to serve while their models are built
+    one by one, for example as the related models of link row fields.
+
+    :param table_ids: The tables whose models are about to be built.
+    """
+
+    from baserow.contrib.database.table.models import Table
+
+    if not settings.BASEROW_USE_LOCAL_CACHE or settings.BASEROW_DISABLE_MODEL_CACHE:
+        return
+
+    table_ids = [
+        table_id
+        for table_id in set(table_ids)
+        if local_cache.get_if_cached(refreshed_table_version_local_key(table_id))
+        is None
+    ]
+    if not table_ids:
+        return
+
+    versions = dict(
+        Table.objects_and_trash.filter(id__in=table_ids).values_list("id", "version")
+    )
+    entries = generated_models_cache.get_many(
+        [table_model_cache_entry_key(table_id) for table_id in versions]
+    )
+    for table_id, version in versions.items():
+        local_cache.get(refreshed_table_version_local_key(table_id), version)
+        local_cache.get(
+            _prefetched_cache_entry_local_key(table_id),
+            entries.get(table_model_cache_entry_key(table_id)),
+        )
+
+
+def _take_prefetched_cache_entry(table_id: int) -> Any:
+    """
+    Returns the prefetched cache entry once, because `_get_model` mutates the field
+    attrs it gets and every model needs its own copy, like a fresh cache read gives.
+
+    :param table_id: The table whose prefetched entry is taken.
+    :return: The prefetched entry, or `_NOT_PREFETCHED` if there is none.
+    """
+
+    key = _prefetched_cache_entry_local_key(table_id)
+    cache_entry = local_cache.get_if_cached(key, _NOT_PREFETCHED)
+    if cache_entry is not _NOT_PREFETCHED:
+        local_cache.delete(key)
+    return cache_entry
 
 
 def get_cached_model_field_attrs(
@@ -48,8 +122,9 @@ def get_cached_model_field_attrs(
     if version is None:
         version = table.version
 
-    cache_key = table_model_cache_entry_key(table.id)
-    cache_entry = generated_models_cache.get(cache_key)
+    cache_entry = _take_prefetched_cache_entry(table.id)
+    if cache_entry is _NOT_PREFETCHED:
+        cache_entry = generated_models_cache.get(table_model_cache_entry_key(table.id))
 
     if cache_entry and cache_entry["version"] == version:
         return cache_entry["field_attrs"]
@@ -100,7 +175,7 @@ def invalidate_table_in_model_cache(table_id: int):
     table_schema_changed.send(Table, table_id=table_id)
 
     # Delete model local cache
-    local_cache.delete(f"database_table_model_{table_id}*")
+    local_cache.delete(f"{table_model_local_key(table_id)}*")
 
     if settings.BASEROW_DISABLE_MODEL_CACHE:
         return None

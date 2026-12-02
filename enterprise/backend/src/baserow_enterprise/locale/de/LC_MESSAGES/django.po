@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 10:12+0000\n"
+"POT-Creation-Date: 2026-11-23 15:00+0000\n"
 "PO-Revision-Date: 2024-01-31 13:43+0000\n"
 "Last-Translator: SWEETGOOD <cs@sweetgood.de>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/baserow/"
@@ -19,430 +19,426 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: Weblate 5.4-dev\n"
 
-#: src/baserow_enterprise/application_users/notification_types.py:49
+#: baserow_enterprise/application_users/notification_types.py:56
+msgid "Application user limit of the instance reached"
+msgstr "Limit der Anwendungsbenutzer der Instanz erreicht"
+
+#: baserow_enterprise/application_users/notification_types.py:57
 msgid "Application user limit reached"
 msgstr "Limit für Anwendungsbenutzer erreicht"
 
-#: src/baserow_enterprise/application_users/notification_types.py:53
+#: baserow_enterprise/application_users/notification_types.py:64
+#, python-format
+msgid "%(usage)s of %(limit)s application users of the instance used"
+msgstr "%(usage)s von %(limit)s Anwendungsbenutzern der Instanz verwendet"
+
+#: baserow_enterprise/application_users/notification_types.py:67
 #, python-format
 msgid "%(usage)s of %(limit)s application users used"
 msgstr "%(usage)s von %(limit)s Anwendungsbenutzern verwendet"
 
-#: src/baserow_enterprise/assistant/tools/automation/agents.py:126
-#: src/baserow_enterprise/assistant/tools/automation/tools.py:130
-#: src/baserow_enterprise/assistant/tools/automation/tools.py:290
+#: baserow_enterprise/assistant/tools/automation/agents.py:517
 #, python-format
 msgid "Generating formulas for node '%(label)s'..."
 msgstr "Formeln für Knoten '%(label)s' werden generiert..."
 
-#: src/baserow_enterprise/assistant/tools/automation/helpers.py:187
-#, python-format
-msgid "Creating workflow '%(name)s'..."
-msgstr "Workflow '%(name)s' wird erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/automation/helpers.py:228
-#, python-format
-msgid "Creating node '%(label)s'..."
-msgstr "Knoten '%(label)s' wird erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/automation/helpers.py:278
-#, python-format
-msgid "Updating node '%(label)s'..."
-msgstr "Knoten '%(label)s' wird aktualisiert..."
-
-#: src/baserow_enterprise/assistant/tools/automation/tools.py:42
+#: baserow_enterprise/assistant/tools/automation/tools.py:38
 msgid "Listing workflows..."
 msgstr "Workflows werden aufgelistet..."
 
-#: src/baserow_enterprise/assistant/tools/automation/tools.py:74
+#: baserow_enterprise/assistant/tools/automation/tools.py:64
 msgid "Listing nodes..."
 msgstr "Knoten werden aufgelistet..."
 
-#: src/baserow_enterprise/assistant/tools/automation/tools.py:114
+#: baserow_enterprise/assistant/tools/automation/tools.py:111
 msgid "Adding nodes to workflow..."
 msgstr "Knoten werden zum Workflow hinzugefügt..."
 
-#: src/baserow_enterprise/assistant/tools/automation/tools.py:338
-#, python-format
-msgid "Deleting node %(node_id)s..."
-msgstr "Knoten %(node_id)s wird gelöscht..."
-
-#: src/baserow_enterprise/assistant/tools/builder/agents.py:405
-#, python-format
-msgid "Generating formulas for element '%(ref)s'..."
-msgstr "Formeln für Element '%(ref)s' werden generiert..."
-
-#: src/baserow_enterprise/assistant/tools/builder/agents.py:456
-#, python-format
-msgid "Generating formulas for data source '%(name)s'..."
-msgstr "Formeln für Datenquelle '%(name)s' werden generiert..."
-
-#: src/baserow_enterprise/assistant/tools/builder/agents.py:512
+#: baserow_enterprise/assistant/tools/builder/agents.py:45
 #, python-format
 msgid "Generating formulas for data source %(id)d..."
 msgstr "Formeln für Datenquelle %(id)d werden generiert..."
 
-#: src/baserow_enterprise/assistant/tools/builder/agents.py:603
+#: baserow_enterprise/assistant/tools/builder/agents.py:47
 #, python-format
 msgid "Generating formulas for element %(id)d..."
 msgstr "Formeln für Element %(id)d werden generiert..."
 
-#: src/baserow_enterprise/assistant/tools/builder/agents.py:679
+#: baserow_enterprise/assistant/tools/builder/agents.py:49
+#, python-format
+msgid "Generating formulas for data source '%(name)s'..."
+msgstr "Formeln für Datenquelle '%(name)s' werden generiert..."
+
+#: baserow_enterprise/assistant/tools/builder/agents.py:53
+#, python-format
+msgid "Generating formulas for element '%(ref)s'..."
+msgstr "Formeln für Element '%(ref)s' werden generiert..."
+
+#: baserow_enterprise/assistant/tools/builder/agents.py:59
 #, python-format
 msgid "Generating formulas for action on '%(ref)s'..."
 msgstr "Formeln für Aktion auf '%(ref)s' werden generiert..."
 
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:107
-#, python-format
-msgid "Listing pages in %(app_name)s..."
-msgstr "Seiten in %(app_name)s werden aufgelistet..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:176
-#, python-format
-msgid "Creating page %(name)s..."
-msgstr "Seite %(name)s wird erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:236
-#, python-format
-msgid "Updating page %(id)d..."
-msgstr "Seite %(id)d wird aktualisiert..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:273
-#, python-format
-msgid "Listing data sources on %(name)s..."
-msgstr "Datenquellen auf %(name)s werden aufgelistet..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:340
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:1160
-#, python-format
-msgid "Creating data source '%(name)s'..."
-msgstr "Datenquelle '%(name)s' wird erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:410
+#: baserow_enterprise/assistant/tools/builder/tools.py:527
 #, python-format
 msgid "Updating data source %(id)d..."
 msgstr "Datenquelle %(id)d wird aktualisiert..."
 
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:460
-#, python-format
-msgid "Listing elements on %(name)s..."
-msgstr "Elemente auf %(name)s werden aufgelistet..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:486
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:1208
-#, python-format
-msgid "Creating %(count)d elements on %(name)s..."
-msgstr "%(count)d Elemente werden auf %(name)s erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:806
+#: baserow_enterprise/assistant/tools/builder/tools.py:1017
 #, python-format
 msgid "Updating element %(id)d..."
 msgstr "Element %(id)d wird aktualisiert..."
 
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:875
-#, python-format
-msgid "Styling element %(id)d..."
-msgstr "Element %(id)d wird gestaltet..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:942
+#: baserow_enterprise/assistant/tools/builder/tools.py:1193
 #, python-format
 msgid "Moving %(count)d elements on %(name)s..."
 msgstr "%(count)d Elemente werden auf %(name)s verschoben..."
 
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:995
-#, python-format
-msgid "Listing actions on %(name)s..."
-msgstr "Aktionen auf %(name)s werden aufgelistet..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:1058
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:1270
-#, python-format
-msgid "Creating %(type)s action..."
-msgstr "%(type)s-Aktion wird erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:1112
-#, python-format
-msgid "Adding field mapping to action %(id)d..."
-msgstr "Feldzuordnung wird zu Aktion %(id)d hinzugefügt..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:1489
-msgid "Setting up user source..."
-msgstr "Benutzerquelle wird eingerichtet..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:1495
-msgid "Validating existing table..."
-msgstr "Bestehende Tabelle wird validiert..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:1500
-msgid "Creating users table..."
-msgstr "Benutzertabelle wird erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:1505
-msgid "Creating user source..."
-msgstr "Benutzerquelle wird erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:1515
-msgid "Creating login page..."
-msgstr "Anmeldeseite wird erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/builder/tools.py:1565
-#, python-format
-msgid "Applying %(theme)s theme to %(app)s..."
-msgstr "Theme %(theme)s wird auf %(app)s angewendet..."
-
-#: src/baserow_enterprise/assistant/tools/core/tools.py:43
+#: baserow_enterprise/assistant/tools/core/tools.py:59
 #, python-format
 msgid "Listing %(builder_types)ss..."
 msgstr "%(builder_types)ss werden aufgelistet..."
 
-#: src/baserow_enterprise/assistant/tools/core/tools.py:116
-#, python-format
-msgid "Creating %(builder_type)s %(builder_name)s..."
-msgstr "%(builder_type)s %(builder_name)s wird erstellt..."
+#: baserow_enterprise/assistant/tools/core/tools.py:126
+msgid "Searching the workspace..."
+msgstr "Arbeitsbereich wird durchsucht..."
 
-#: src/baserow_enterprise/assistant/tools/core/tools.py:204
-#, python-format
-msgid "Updating %(app_name)s..."
-msgstr "%(app_name)s wird aktualisiert..."
+#: baserow_enterprise/assistant/tools/core/tools.py:179
+msgid "Reading the audit log..."
+msgstr "Audit-Log wird gelesen..."
 
-#: src/baserow_enterprise/assistant/tools/database/agents.py:378
+#: baserow_enterprise/assistant/tools/dashboard/tools.py:45
+msgid "Listing widgets..."
+msgstr "Widgets werden aufgelistet..."
+
+#: baserow_enterprise/assistant/tools/dashboard/tools.py:72
+msgid "Reading widgets..."
+msgstr "Widgets werden gelesen..."
+
+#: baserow_enterprise/assistant/tools/database/agents.py:457
 #, python-format
 msgid "Fixing formula for %(name)s..."
 msgstr "Formel für %(name)s wird korrigiert..."
 
-#: src/baserow_enterprise/assistant/tools/database/agents.py:472
+#: baserow_enterprise/assistant/tools/database/agents.py:551
 msgid "Generating example rows for these new tables..."
 msgstr "Beispielzeilen für diese neuen Tabellen werden generiert..."
 
-#: src/baserow_enterprise/assistant/tools/database/helpers.py:158
-#, python-format
-msgid "Creating field %(field_name)s..."
-msgstr "Feld %(field_name)s wird erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/database/tools.py:195
-#, python-format
-msgid "Listing tables in %(database_names)s..."
-msgstr "Tabellen in %(database_names)s werden aufgelistet..."
-
-#: src/baserow_enterprise/assistant/tools/database/tools.py:247
-#, python-format
-msgid "Inspecting %(table_names)s schema..."
-msgstr "Schema von %(table_names)s wird untersucht..."
-
-#: src/baserow_enterprise/assistant/tools/database/tools.py:301
+#: baserow_enterprise/assistant/tools/database/tools.py:368
 #, python-format
 msgid "Listing rows in %(table_name)s "
 msgstr "Zeilen in %(table_name)s werden aufgelistet "
 
-#: src/baserow_enterprise/assistant/tools/database/tools.py:351
-#, python-format
-msgid "Listing views in %(table_name)s..."
-msgstr "Ansichten in %(table_name)s werden aufgelistet..."
-
-#: src/baserow_enterprise/assistant/tools/database/tools.py:385
-#, python-format
-msgid "Creating table %(table_name)s..."
-msgstr "Tabelle %(table_name)s wird erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/database/tools.py:647
-#, python-format
-msgid "Updating field %(field_id)s..."
-msgstr "Feld %(field_id)s wird aktualisiert..."
-
-#: src/baserow_enterprise/assistant/tools/database/tools.py:705
-#, python-format
-msgid "Deleting field %(field_id)s..."
-msgstr "Feld %(field_id)s wird gelöscht..."
-
-#: src/baserow_enterprise/assistant/tools/database/tools.py:802
-#, python-format
-msgid "Creating %(view_type)s view %(view_name)s"
-msgstr "%(view_type)s-Ansicht %(view_name)s wird erstellt"
-
-#: src/baserow_enterprise/assistant/tools/database/tools.py:914
-#, python-format
-msgid "Creating filters in %(view_name)s..."
-msgstr "Filter in %(view_name)s werden erstellt..."
-
-#: src/baserow_enterprise/assistant/tools/database/tools.py:994
+#: baserow_enterprise/assistant/tools/database/tools.py:986
 msgid "Generating formula..."
 msgstr "Formel wird generiert..."
 
-#: src/baserow_enterprise/assistant/tools/database/tools.py:1134
+#: baserow_enterprise/assistant/tools/database/tools.py:1132
 #, python-format
 msgid "Creating rows in %(table_name)s "
 msgstr "Zeilen werden in %(table_name)s erstellt "
 
-#: src/baserow_enterprise/assistant/tools/database/tools.py:1177
+#: baserow_enterprise/assistant/tools/database/tools.py:1186
 #, python-format
 msgid "Updating rows in %(table_name)s "
 msgstr "Zeilen in %(table_name)s werden aktualisiert "
 
-#: src/baserow_enterprise/assistant/tools/database/tools.py:1214
+#: baserow_enterprise/assistant/tools/database/tools.py:1224
 #, python-format
 msgid "Deleting rows in %(table_name)s "
 msgstr "Zeilen in %(table_name)s werden gelöscht "
 
-#: src/baserow_enterprise/assistant/tools/navigation/tools.py:46
+#: baserow_enterprise/assistant/tools/database/tools.py:1434
+msgid "Reading the comments..."
+msgstr "Kommentare werden gelesen..."
+
+#: baserow_enterprise/assistant/tools/database/tools.py:1473
+msgid "Searching the comments..."
+msgstr "Kommentare werden durchsucht..."
+
+#: baserow_enterprise/assistant/tools/database/tools.py:1513
+msgid "Posting the comments..."
+msgstr "Kommentare werden gepostet..."
+
+#: baserow_enterprise/assistant/tools/navigation/tools.py:46
 #, python-format
 msgid "Navigating to %(location)s..."
 msgstr "Navigation zu %(location)s..."
 
-#: src/baserow_enterprise/assistant/tools/search_user_docs/tools.py:150
+#: baserow_enterprise/assistant/tools/search_user_docs/tools.py:195
 msgid "Exploring the knowledge base..."
 msgstr "Wissensdatenbank wird durchsucht..."
 
-#: src/baserow_enterprise/assistant/types.py:207
+#: baserow_enterprise/assistant/types.py:211
 #, python-format
 msgid "table %(table_name)s"
 msgstr "Tabelle %(table_name)s"
 
-#: src/baserow_enterprise/assistant/types.py:219
+#: baserow_enterprise/assistant/types.py:223
 #, python-format
 msgid "view %(view_name)s"
 msgstr "Ansicht %(view_name)s"
 
-#: src/baserow_enterprise/assistant/types.py:226
+#: baserow_enterprise/assistant/types.py:230
 msgid "home"
 msgstr "Startseite"
 
-#: src/baserow_enterprise/assistant/types.py:236
+#: baserow_enterprise/assistant/types.py:240
 #, python-format
 msgid "workflow %(workflow_name)s"
 msgstr "Workflow %(workflow_name)s"
 
-#: src/baserow_enterprise/assistant/types.py:246
+#: baserow_enterprise/assistant/types.py:250
 #, python-format
 msgid "page %(page_name)s"
 msgstr "Seite %(page_name)s"
 
-#: src/baserow_enterprise/audit_log/job_types.py:36
-msgid "User Email"
-msgstr "Benutzer-E-Mail"
+#: baserow_enterprise/assistant/types.py:259
+#, python-format
+msgid "dashboard %(dashboard_name)s"
+msgstr "Dashboard %(dashboard_name)s"
 
-#: src/baserow_enterprise/audit_log/job_types.py:40
-msgid "User ID"
-msgstr "Benutzer-ID"
-
-#: src/baserow_enterprise/audit_log/job_types.py:44
+#: baserow_enterprise/audit_log/job_types.py:37
 msgid "Group Name"
 msgstr "Arbeitsbereichname"
 
-#: src/baserow_enterprise/audit_log/job_types.py:48
+#: baserow_enterprise/audit_log/job_types.py:41
 msgid "Group ID"
 msgstr "Arbeitsbereich-ID"
 
-#: src/baserow_enterprise/audit_log/job_types.py:52
+#: baserow_enterprise/audit_log/job_types.py:45
 msgid "Action Type"
 msgstr "Aktionstyp"
 
-#: src/baserow_enterprise/audit_log/job_types.py:56
+#: baserow_enterprise/audit_log/job_types.py:49
 msgid "Description"
 msgstr "Beschreibung"
 
-#: src/baserow_enterprise/audit_log/job_types.py:60
+#: baserow_enterprise/audit_log/job_types.py:53
 msgid "Timestamp"
 msgstr "Zeitstempel"
 
-#: src/baserow_enterprise/audit_log/job_types.py:64
+#: baserow_enterprise/audit_log/job_types.py:57
 msgid "IP Address"
 msgstr "IP-Adresse"
 
-#: src/baserow_enterprise/audit_log/models.py:30
+#: baserow_enterprise/audit_log/job_types.py:61
+msgid "Actor Type"
+msgstr "Akteurtyp"
+
+#: baserow_enterprise/audit_log/job_types.py:65
+msgid "Actor User Type"
+msgstr "Benutzertyp des Akteurs"
+
+#: baserow_enterprise/audit_log/job_types.py:69
+msgid "Actor Name"
+msgstr "Name des Akteurs"
+
+#: baserow_enterprise/audit_log/job_types.py:73
+msgid "Actor ID"
+msgstr "Akteur-ID"
+
+#: baserow_enterprise/audit_log/models.py:31
 msgid "DONE"
 msgstr "FERTIG"
 
-#: src/baserow_enterprise/audit_log/models.py:31
+#: baserow_enterprise/audit_log/models.py:32
 msgid "UNDONE"
 msgstr "RÜCKGÄNGIG"
 
-#: src/baserow_enterprise/audit_log/models.py:32
+#: baserow_enterprise/audit_log/models.py:33
 msgid "REDONE"
 msgstr "WIEDERHOLT"
 
-#: src/baserow_enterprise/automation/nodes/node_types.py:20
+#: baserow_enterprise/automatic_snapshots/actions.py:42
+msgid "Create workspace automatic snapshot schedule"
+msgstr "Zeitplan für automatische Snapshots des Arbeitsbereichs erstellen"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:44
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) created for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr ""
+"Zeitplan für automatische Snapshots (%(schedule_id)s) für Arbeitsbereich "
+"\"%(group_name)s\" (%(group_id)s) erstellt."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:89
+msgid "Update workspace automatic snapshot schedule"
+msgstr "Zeitplan für automatische Snapshots des Arbeitsbereichs aktualisieren"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:91
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) updated for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr ""
+"Zeitplan für automatische Snapshots (%(schedule_id)s) für Arbeitsbereich "
+"\"%(group_name)s\" (%(group_id)s) aktualisiert."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:141
+msgid "Delete workspace automatic snapshot schedule"
+msgstr "Zeitplan für automatische Snapshots des Arbeitsbereichs löschen"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:143
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) deleted for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr ""
+"Zeitplan für automatische Snapshots (%(schedule_id)s) für Arbeitsbereich "
+"\"%(group_name)s\" (%(group_id)s) gelöscht."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:183
+msgid "Create application automatic snapshot schedule"
+msgstr "Zeitplan für automatische Snapshots der Anwendung erstellen"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:185
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) created for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Zeitplan für automatische Snapshots (%(schedule_id)s) für Anwendung "
+"\"%(application_name)s\" (%(application_id)s) erstellt."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:237
+msgid "Update application automatic snapshot schedule"
+msgstr "Zeitplan für automatische Snapshots der Anwendung aktualisieren"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:239
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) updated for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Zeitplan für automatische Snapshots (%(schedule_id)s) für Anwendung "
+"\"%(application_name)s\" (%(application_id)s) aktualisiert."
+
+#: baserow_enterprise/automatic_snapshots/actions.py:293
+msgid "Delete application automatic snapshot schedule"
+msgstr "Zeitplan für automatische Snapshots der Anwendung löschen"
+
+#: baserow_enterprise/automatic_snapshots/actions.py:295
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) deleted for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Zeitplan für automatische Snapshots (%(schedule_id)s) für Anwendung "
+"\"%(application_name)s\" (%(application_id)s) gelöscht."
+
+#: baserow_enterprise/automation/nodes/node_types.py:50
 msgid "Code"
 msgstr "Code"
 
-#: src/baserow_enterprise/builder/elements/element_types.py:67
+#: baserow_enterprise/automation/nodes/node_types.py:104
+msgid "Row comment is posted"
+msgstr "Zeilenkommentar wird gepostet"
+
+#: baserow_enterprise/builder/elements/element_types.py:46
+msgid "HTML"
+msgstr "HTML"
+
+#: baserow_enterprise/builder/elements/element_types.py:116
 msgid "Auth form"
 msgstr "Authentifizierungsformular"
 
-#: src/baserow_enterprise/builder/elements/element_types.py:191
+#: baserow_enterprise/builder/elements/element_types.py:240
 msgid "File input"
 msgstr "Dateieingabe"
 
-#: src/baserow_enterprise/data_scanner/actions.py:18
+#: baserow_enterprise/builder/tools/user_sources.py:111
+msgid "Setting up user source..."
+msgstr "Benutzerquelle wird eingerichtet..."
+
+#: baserow_enterprise/builder/tools/user_sources.py:135
+msgid "Validating existing table..."
+msgstr "Bestehende Tabelle wird validiert..."
+
+#: baserow_enterprise/builder/tools/user_sources.py:140
+msgid "Creating users table..."
+msgstr "Benutzertabelle wird erstellt..."
+
+#: baserow_enterprise/builder/tools/user_sources.py:144
+msgid "Creating user source..."
+msgstr "Benutzerquelle wird erstellt..."
+
+#: baserow_enterprise/builder/tools/user_sources.py:153
+msgid "Creating login page..."
+msgstr "Anmeldeseite wird erstellt..."
+
+#: baserow_enterprise/data_scanner/actions.py:18
 msgid "Create data scan"
 msgstr "Datenscan erstellen"
 
-#: src/baserow_enterprise/data_scanner/actions.py:19
+#: baserow_enterprise/data_scanner/actions.py:19
 #, python-format
 msgid "Data scan \"%(scan_name)s\" (%(scan_id)s) created"
 msgstr "Datenscan \"%(scan_name)s\" (%(scan_id)s) erstellt"
 
-#: src/baserow_enterprise/data_scanner/actions.py:45
+#: baserow_enterprise/data_scanner/actions.py:45
 msgid "Update data scan"
 msgstr "Datenscan aktualisieren"
 
-#: src/baserow_enterprise/data_scanner/actions.py:46
+#: baserow_enterprise/data_scanner/actions.py:46
 #, python-format
 msgid "Data scan \"%(scan_name)s\" (%(scan_id)s) updated"
 msgstr "Datenscan \"%(scan_name)s\" (%(scan_id)s) aktualisiert"
 
-#: src/baserow_enterprise/data_scanner/actions.py:72
+#: baserow_enterprise/data_scanner/actions.py:72
 msgid "Delete data scan"
 msgstr "Datenscan löschen"
 
-#: src/baserow_enterprise/data_scanner/actions.py:73
+#: baserow_enterprise/data_scanner/actions.py:73
 #, python-format
 msgid "Data scan \"%(scan_name)s\" (%(scan_id)s) deleted"
 msgstr "Datenscan \"%(scan_name)s\" (%(scan_id)s) gelöscht"
 
-#: src/baserow_enterprise/data_scanner/job_types.py:34
+#: baserow_enterprise/data_scanner/job_types.py:34
 msgid "Scan Name"
 msgstr "Scan-Name"
 
-#: src/baserow_enterprise/data_scanner/job_types.py:38
+#: baserow_enterprise/data_scanner/job_types.py:38
 msgid "Workspace Name"
 msgstr "Arbeitsbereichname"
 
-#: src/baserow_enterprise/data_scanner/job_types.py:42
+#: baserow_enterprise/data_scanner/job_types.py:42
 msgid "Database Name"
 msgstr "Datenbankname"
 
-#: src/baserow_enterprise/data_scanner/job_types.py:46
+#: baserow_enterprise/data_scanner/job_types.py:46
 msgid "Table Name"
 msgstr "Tabellenname"
 
-#: src/baserow_enterprise/data_scanner/job_types.py:50
+#: baserow_enterprise/data_scanner/job_types.py:50
 msgid "Field Name"
 msgstr "Feldname"
 
-#: src/baserow_enterprise/data_scanner/job_types.py:54
+#: baserow_enterprise/data_scanner/job_types.py:54
 msgid "Row ID"
 msgstr "Zeilen-ID"
 
-#: src/baserow_enterprise/data_scanner/job_types.py:58
+#: baserow_enterprise/data_scanner/job_types.py:58
 msgid "Matched Value"
 msgstr "Übereinstimmender Wert"
 
-#: src/baserow_enterprise/data_scanner/job_types.py:62
+#: baserow_enterprise/data_scanner/job_types.py:62
 msgid "First Identified On"
 msgstr "Zuerst identifiziert am"
 
-#: src/baserow_enterprise/data_scanner/job_types.py:66
+#: baserow_enterprise/data_scanner/job_types.py:66
 msgid "Last Identified On"
 msgstr "Zuletzt identifiziert am"
 
-#: src/baserow_enterprise/data_scanner/notification_types.py:80
+#: baserow_enterprise/data_scanner/notification_types.py:79
 #, python-format
 msgid "%(count)d new result found for %(scan_name)s"
 msgid_plural "%(count)d new results found for %(scan_name)s"
 msgstr[0] "%(count)d neues Ergebnis für %(scan_name)s gefunden"
 msgstr[1] "%(count)d neue Ergebnisse für %(scan_name)s gefunden"
 
-#: src/baserow_enterprise/data_scanner/notification_types.py:92
+#: baserow_enterprise/data_scanner/notification_types.py:91
 #, python-format
 msgid ""
 "The data scanner \"%(scan_name)s\" found %(count)d new match during its "
@@ -459,22 +455,22 @@ msgstr[1] ""
 "%(count)d neue Übereinstimmungen gefunden. Überprüfen Sie die Ergebnisse im "
 "Administrationsbereich."
 
-#: src/baserow_enterprise/data_sync/actions.py:21
+#: baserow_enterprise/data_sync/actions.py:21
 msgid "Update periodic data sync interval"
 msgstr "Intervall der periodischen Datensynchronisation aktualisieren"
 
-#: src/baserow_enterprise/data_sync/actions.py:22
+#: baserow_enterprise/data_sync/actions.py:22
 #, python-format
 msgid "Data sync table \"%(table_name)s\" (%(table_id)s) updated"
 msgstr ""
 "Datensynchronisationstabelle \"%(table_name)s\" (%(table_id)s) aktualisiert"
 
-#: src/baserow_enterprise/data_sync/notification_types.py:106
+#: baserow_enterprise/data_sync/notification_types.py:106
 #, python-format
 msgid "%(name)s periodic data sync has been deactivated."
 msgstr "Periodische Datensynchronisation %(name)s wurde deaktiviert."
 
-#: src/baserow_enterprise/data_sync/notification_types.py:115
+#: baserow_enterprise/data_sync/notification_types.py:115
 msgid ""
 "The periodic data sync has been disabled because the workspace no longer has "
 "a valid license for data sync features. Please update your license to "
@@ -485,7 +481,7 @@ msgstr ""
 "besitzt. Bitte aktualisieren Sie Ihre Lizenz, um die automatische "
 "Synchronisation wiederherzustellen."
 
-#: src/baserow_enterprise/data_sync/notification_types.py:121
+#: baserow_enterprise/data_sync/notification_types.py:121
 #, python-format
 msgid ""
 "The periodic data sync failed more than %(max_failures)s consecutive times "
@@ -494,19 +490,19 @@ msgstr ""
 "Die periodische Datensynchronisation ist mehr als %(max_failures)s Mal "
 "hintereinander fehlgeschlagen und wurde daher deaktiviert."
 
-#: src/baserow_enterprise/data_sync/notification_types.py:150
+#: baserow_enterprise/data_sync/notification_types.py:150
 #, python-format
 msgid "%(table_name)s two-way sync update failed."
 msgstr ""
 "Aktualisierung der bidirektionalen Synchronisation von %(table_name)s ist "
 "fehlgeschlagen."
 
-#: src/baserow_enterprise/data_sync/notification_types.py:180
+#: baserow_enterprise/data_sync/notification_types.py:180
 #, python-format
 msgid "%(table_name)s two-way sync deactivated."
 msgstr "Bidirektionale Synchronisation von %(table_name)s deaktiviert."
 
-#: src/baserow_enterprise/data_sync/notification_types.py:187
+#: baserow_enterprise/data_sync/notification_types.py:187
 msgid ""
 "The two-way sync was deactivated because an update failed too many times "
 "consecutively. Please manually sync, and reactivate when the problem is "
@@ -517,11 +513,11 @@ msgstr ""
 "synchronisieren Sie manuell und reaktivieren Sie sie, sobald das Problem "
 "behoben ist."
 
-#: src/baserow_enterprise/field_permissions/actions.py:26
+#: baserow_enterprise/field_permissions/actions.py:26
 msgid "Update field permissions"
 msgstr "Feldberechtigungen aktualisieren"
 
-#: src/baserow_enterprise/field_permissions/actions.py:28
+#: baserow_enterprise/field_permissions/actions.py:28
 #, python-format
 msgid ""
 "Field \"%(field_name)s\" (%(field_id)s): permissions updated to role "
@@ -531,15 +527,15 @@ msgstr ""
 "\"%(role)s\" aktualisiert und \"in Formularen erlauben\" wurde auf "
 "\"%(allow_in_forms)s\" gesetzt"
 
-#: src/baserow_enterprise/role/actions.py:28
+#: baserow_enterprise/role/actions.py:35
 msgid "Assign multiple roles"
 msgstr "Mehrere Rollen zuweisen"
 
-#: src/baserow_enterprise/role/actions.py:29
+#: baserow_enterprise/role/actions.py:36
 msgid "Multiple roles have been assigned"
 msgstr "Es wurden mehrere Rollen zugewiesen"
 
-#: src/baserow_enterprise/role/actions.py:32
+#: baserow_enterprise/role/actions.py:39
 #, python-format
 msgid ""
 "Role %(role_uid)s assigned to subject type \"%(subject_type_name)s\" "
@@ -549,52 +545,191 @@ msgstr ""
 "(%(subject_id)s) auf dem Geltungsbereichstyp \"%(scope_type_name)s\" "
 "(%(scope_id)s) zugeordnet."
 
-#: src/baserow_enterprise/teams/actions.py:21
+#: baserow_enterprise/role/actions.py:137
+msgid "Create scoped invitation"
+msgstr "Bereichsbezogene Einladung erstellen"
+
+#: baserow_enterprise/role/actions.py:139
+#, python-format
+msgid ""
+"Invitation created for \"%(email)s\" to join \"%(group_name)s\" "
+"(%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" (%(scope_id)s)."
+msgstr ""
+"Einladung für \"%(email)s\" zum Beitritt zu \"%(group_name)s\" "
+"(%(group_id)s) als %(role_uid)s für \"%(scope_type_name)s\" (%(scope_id)s) "
+"erstellt."
+
+#: baserow_enterprise/role/actions.py:202
+msgid "Update scoped invitation"
+msgstr "Bereichsbezogene Einladung aktualisieren"
+
+#: baserow_enterprise/role/actions.py:204
+#, python-format
+msgid ""
+"Invitation (%(invitation_id)s) role for \"%(email)s\" on "
+"\"%(scope_type_name)s\" (%(scope_id)s) in \"%(group_name)s\" (%(group_id)s) "
+"changed from %(original_role_uid)s to %(role_uid)s."
+msgstr ""
+"Rolle der Einladung (%(invitation_id)s) für \"%(email)s\" für "
+"\"%(scope_type_name)s\" (%(scope_id)s) in \"%(group_name)s\" (%(group_id)s) "
+"von %(original_role_uid)s zu %(role_uid)s geändert."
+
+#: baserow_enterprise/role/actions.py:272
+msgid "Delete scoped invitation"
+msgstr "Bereichsbezogene Einladung löschen"
+
+#: baserow_enterprise/role/actions.py:274
+#, python-format
+msgid ""
+"Invitation (%(invitation_id)s) role %(role_uid)s for \"%(email)s\" on "
+"\"%(scope_type_name)s\" (%(scope_id)s) in \"%(group_name)s\" (%(group_id)s) "
+"revoked."
+msgstr ""
+"Einladung (%(invitation_id)s) mit Rolle %(role_uid)s für \"%(email)s\" für "
+"\"%(scope_type_name)s\" (%(scope_id)s) in \"%(group_name)s\" (%(group_id)s) "
+"widerrufen."
+
+#: baserow_enterprise/role/actions.py:331
+msgid "Create scoped invitation link"
+msgstr "Bereichsbezogenen Einladungslink erstellen"
+
+#: baserow_enterprise/role/actions.py:333
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) created to join \"%(group_name)s\" "
+"(%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" (%(scope_id)s)."
+msgstr ""
+"Einladungslink (%(invitation_link_id)s) zum Beitritt zu \"%(group_name)s\" "
+"(%(group_id)s) als %(role_uid)s für \"%(scope_type_name)s\" (%(scope_id)s) "
+"erstellt."
+
+#: baserow_enterprise/role/actions.py:398
+msgid "Update scoped invitation link"
+msgstr "Bereichsbezogenen Einladungslink aktualisieren"
+
+#: baserow_enterprise/role/actions.py:400
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) to join \"%(group_name)s\" "
+"(%(group_id)s) on \"%(scope_type_name)s\" (%(scope_id)s) changed from "
+"\"%(original_name)s\" as %(original_role_uid)s to \"%(name)s\" as "
+"%(role_uid)s."
+msgstr ""
+"Einladungslink (%(invitation_link_id)s) zum Beitritt zu \"%(group_name)s\" "
+"(%(group_id)s) für \"%(scope_type_name)s\" (%(scope_id)s) von "
+"\"%(original_name)s\" als %(original_role_uid)s zu \"%(name)s\" als "
+"%(role_uid)s geändert."
+
+#: baserow_enterprise/role/actions.py:486
+msgid "Delete scoped invitation link"
+msgstr "Bereichsbezogenen Einladungslink löschen"
+
+#: baserow_enterprise/role/actions.py:488
+#, python-format
+msgid ""
+"Invitation link \"%(name)s\" (%(invitation_link_id)s) to join "
+"\"%(group_name)s\" (%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" "
+"(%(scope_id)s) deleted."
+msgstr ""
+"Einladungslink \"%(name)s\" (%(invitation_link_id)s) zum Beitritt zu "
+"\"%(group_name)s\" (%(group_id)s) als %(role_uid)s für "
+"\"%(scope_type_name)s\" (%(scope_id)s) gelöscht."
+
+#: baserow_enterprise/teams/actions.py:22
 #, python-format
 msgid "in team \"%(team_name)s\" (%(team_id)s) "
 msgstr "im Team \"%(team_name)s\" (%(team_id)s) "
 
-#: src/baserow_enterprise/teams/actions.py:27
+#: baserow_enterprise/teams/actions.py:31
 msgid "Create team"
 msgstr "Team erstellen"
 
-#: src/baserow_enterprise/teams/actions.py:28
+#: baserow_enterprise/teams/actions.py:32
 #, python-format
 msgid "Team \"%(name)s\" (%(team_id)s) created."
 msgstr "Team \"%(name)s\" (%(team_id)s) erstellt."
 
-#: src/baserow_enterprise/teams/actions.py:105
+#: baserow_enterprise/teams/actions.py:88
 msgid "Update team"
 msgstr "Team aktualisieren"
 
-#: src/baserow_enterprise/teams/actions.py:106
+#: baserow_enterprise/teams/actions.py:89
 #, python-format
 msgid "Team \"%(name)s\" (%(team_id)s) updated."
 msgstr "Team \"%(name)s\" (%(team_id)s) aktualisiert."
 
-#: src/baserow_enterprise/teams/actions.py:203
+#: baserow_enterprise/teams/actions.py:165
 msgid "Delete team"
 msgstr "Team löschen"
 
-#: src/baserow_enterprise/teams/actions.py:204
+#: baserow_enterprise/teams/actions.py:166
 #, python-format
 msgid "Team \"%(team_name)s\" (%(team_id)s) deleted."
 msgstr "Team \"%(team_name)s\" (%(team_id)s) gelöscht."
 
-#: src/baserow_enterprise/teams/actions.py:253
+#: baserow_enterprise/teams/actions.py:206
 msgid "Create team subject"
 msgstr "Teambetreff erstellen"
 
-#: src/baserow_enterprise/teams/actions.py:253
+#: baserow_enterprise/teams/actions.py:206
 #, python-format
 msgid "Subject (%(subject_id)s) created"
 msgstr "Betreff (%(subject_id)s) erstellt"
 
-#: src/baserow_enterprise/teams/actions.py:338
+#: baserow_enterprise/teams/actions.py:264
 msgid "Delete team subject"
 msgstr "Teambetreff löschen"
 
-#: src/baserow_enterprise/teams/actions.py:339
+#: baserow_enterprise/teams/actions.py:265
 #, python-format
 msgid "Subject (%(subject_id)s) deleted"
 msgstr "Betreff (%(subject_id)s) gelöscht"
+
+#: baserow_enterprise/teams/actions.py:319
+msgid "Create team invitation"
+msgstr "Team-Einladung erstellen"
+
+#: baserow_enterprise/teams/actions.py:320
+#, python-format
+msgid "Invitation created for \"%(email)s\" to join the workspace"
+msgstr "Einladung für \"%(email)s\" zum Beitritt zum Arbeitsbereich erstellt"
+
+#: baserow_enterprise/teams/actions.py:369
+msgid "Delete team invitation"
+msgstr "Team-Einladung löschen"
+
+#: baserow_enterprise/teams/actions.py:370
+#, python-format
+msgid "Invitation (%(invitation_id)s) for \"%(email)s\" revoked"
+msgstr "Einladung (%(invitation_id)s) für \"%(email)s\" widerrufen"
+
+#: baserow_enterprise/teams/actions.py:420
+msgid "Create team invitation link"
+msgstr "Team-Einladungslink erstellen"
+
+#: baserow_enterprise/teams/actions.py:421
+#, python-format
+msgid "Invitation link \"%(name)s\" (%(invitation_link_id)s) created"
+msgstr "Einladungslink \"%(name)s\" (%(invitation_link_id)s) erstellt"
+
+#: baserow_enterprise/teams/actions.py:471
+msgid "Update team invitation link"
+msgstr "Team-Einladungslink aktualisieren"
+
+#: baserow_enterprise/teams/actions.py:473
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) renamed from \"%(original_name)s\" "
+"to \"%(name)s\""
+msgstr ""
+"Einladungslink (%(invitation_link_id)s) von \"%(original_name)s\" in "
+"\"%(name)s\" umbenannt"
+
+#: baserow_enterprise/teams/actions.py:551
+msgid "Delete team invitation link"
+msgstr "Team-Einladungslink löschen"
+
+#: baserow_enterprise/teams/actions.py:552
+#, python-format
+msgid "Invitation link \"%(name)s\" (%(invitation_link_id)s) deleted"
+msgstr "Einladungslink \"%(name)s\" (%(invitation_link_id)s) gelöscht"

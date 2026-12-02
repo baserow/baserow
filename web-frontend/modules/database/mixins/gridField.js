@@ -73,8 +73,10 @@ export default {
   },
   beforeUnmount() {
     // It could be that the cell has already been unselected, in that case we don't
-    // have to before unselect twice.
-    if (this.selected) {
+    // have to before unselect twice. A cell that is unmounted in the same render as
+    // it was mounted never got its `cell` ref nor ran `mounted`, so it wasn't
+    // selected either.
+    if (this.selected && this.$refs.cell) {
       this._beforeUnSelect()
     }
   },

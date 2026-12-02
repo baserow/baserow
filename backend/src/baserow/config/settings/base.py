@@ -722,7 +722,7 @@ SPECTACULAR_SETTINGS = {
         "name": "MIT",
         "url": "https://github.com/baserow/baserow/blob/develop/LICENSE",
     },
-    "VERSION": "2.4.3",
+    "VERSION": "3.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "REDOC_DIST": f"./{sidecar_version}",
     "TAGS": [
@@ -1023,10 +1023,6 @@ else:
     PUBLIC_WEB_FRONTEND_URL = os.getenv(
         "PUBLIC_WEB_FRONTEND_URL", "http://localhost:3000"
     )
-
-BASEROW_MCP_OAUTH_ENABLED = str_to_bool(
-    os.getenv("BASEROW_MCP_OAUTH_ENABLED") or "false"
-)
 
 
 def _canonical_url(url: str) -> str:

@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from typing import Any, cast
 
@@ -22,6 +23,7 @@ from baserow.core.formula import BaserowFormulaException
 from baserow.core.services.registries import service_type_registry
 from baserow.core.services.types import RuntimeFilterDate
 
+from .exceptions import InvalidNumberFilterValue
 from .mixins import DisplayWidgetTypeMixin, FilterWidgetTypeMixin
 from .models import DateFilterWidget, SummaryWidget, TextFilterWidget
 from .registries import WidgetType
@@ -31,6 +33,17 @@ from .types import WidgetGridLayout
 # on: every selected value becomes a separate condition in the query.
 TEXT_FILTER_MAX_SELECTED_VALUES = 100
 TEXT_FILTER_MAX_VALUE_LENGTH = 1000
+TEXT_FILTER_NUMBER_PATTERN = re.compile(r"[+-]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)")
+
+
+def normalize_text_filter_number(value: str) -> str | None:
+    """Normalize a decimal separator while keeping the full precision as text."""
+    if value == "":
+        return ""
+    value = value.strip()
+    if TEXT_FILTER_NUMBER_PATTERN.fullmatch(value) is None:
+        return None
+    return value.replace(",", ".")
 
 
 class SummaryWidgetType(DisplayWidgetTypeMixin, WidgetType):
@@ -236,6 +249,7 @@ class TextFilterWidgetType(FilterWidgetType):
     allowed_fields = [
         *FilterWidgetType.allowed_fields,
         "mode",
+        "input_format",
         "multiple",
         "options",
         "placeholder",
@@ -244,6 +258,7 @@ class TextFilterWidgetType(FilterWidgetType):
     serializer_field_names = [
         *FilterWidgetType.serializer_field_names,
         "mode",
+        "input_format",
         "multiple",
         "options",
         "placeholder",
@@ -252,6 +267,7 @@ class TextFilterWidgetType(FilterWidgetType):
     public_serializer_field_names = [
         "options",
         "mode",
+        "input_format",
         "multiple",
         "placeholder",
         "default_value",
@@ -269,6 +285,7 @@ class TextFilterWidgetType(FilterWidgetType):
 
     class SerializedDict(FilterWidgetType.SerializedDict):
         mode: str
+        input_format: str
         multiple: bool
         options: dict
         placeholder: str
@@ -286,19 +303,31 @@ class TextFilterWidgetType(FilterWidgetType):
                 values["options"] = field.run_validation(values["options"])
             except serializers.ValidationError as exc:
                 raise serializers.ValidationError({"options": exc.detail}) from exc
-        if instance is None or {"default_value", "mode", "multiple"}.intersection(
-            values
-        ):
+        if instance is None or {
+            "default_value",
+            "mode",
+            "multiple",
+            "input_format",
+        }.intersection(values):
             values["default_value"] = self.normalize_default_value(
                 values.get("default_value", getattr(instance, "default_value", "")),
                 values.get(
                     "mode", getattr(instance, "mode", TextFilterWidget.Mode.INPUT)
                 ),
                 values.get("multiple", getattr(instance, "multiple", False)),
+                values.get(
+                    "input_format",
+                    getattr(
+                        instance, "input_format", TextFilterWidget.InputFormat.TEXT
+                    ),
+                ),
+                clear_invalid_number="default_value" not in values,
             )
         return super().prepare_value_for_db(values, instance)
 
-    def normalize_default_value(self, value, mode, multiple):
+    def normalize_default_value(
+        self, value, mode, multiple, input_format, *, clear_invalid_number=False
+    ):
         """Store a list for multiple dropdowns and one string for other modes."""
         if not isinstance(value, str) and not (
             isinstance(value, list) and all(isinstance(item, str) for item in value)
@@ -321,20 +350,33 @@ class TextFilterWidgetType(FilterWidgetType):
             )
         if mode == TextFilterWidget.Mode.DROPDOWN and multiple:
             return defaults
-        return defaults[0] if defaults else ""
+        value = defaults[0] if defaults else ""
+        if (
+            mode == TextFilterWidget.Mode.INPUT
+            and input_format == TextFilterWidget.InputFormat.NUMBER
+        ):
+            normalized = normalize_text_filter_number(value)
+            if normalized is not None:
+                return normalized
+            if clear_invalid_number:
+                return ""
+            raise serializers.ValidationError(
+                {"default_value": "Enter a valid number."}
+            )
+        return value
 
     def get_dispatch_data(self, widget, values):
-        return values.get(
-            str(widget.id),
-            self.normalize_default_value(
-                widget.default_value, widget.mode, widget.multiple
-            ),
+        key = str(widget.id)
+        if key in values:
+            return values[key]
+        return self.normalize_default_value(
+            widget.default_value, widget.mode, widget.multiple, widget.input_format
         )
 
     def after_import(self, widget, id_mapping, **kwargs):
         updated_models = super().after_import(widget, id_mapping, **kwargs)
         widget.default_value = self.normalize_default_value(
-            widget.default_value, widget.mode, widget.multiple
+            widget.default_value, widget.mode, widget.multiple, widget.input_format
         )
         widget.options = import_widget_options(widget.options, id_mapping)
         updated_models.add(widget)
@@ -400,4 +442,12 @@ class TextFilterWidgetType(FilterWidgetType):
                 f"Filter values are limited to {TEXT_FILTER_MAX_VALUE_LENGTH} "
                 "characters."
             )
+        if (
+            widget.mode == TextFilterWidget.Mode.INPUT
+            and widget.input_format == TextFilterWidget.InputFormat.NUMBER
+        ):
+            normalized = normalize_text_filter_number(value)
+            if normalized is None:
+                raise InvalidNumberFilterValue()
+            return normalized
         return value

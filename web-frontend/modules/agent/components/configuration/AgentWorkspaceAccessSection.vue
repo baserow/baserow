@@ -77,7 +77,6 @@
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import ManageIdentityModal from '@baserow/modules/core/components/settings/identities/ManageIdentityModal'
-import { FF_IDENTITIES } from '@baserow/modules/core/plugins/featureFlags'
 import debounce from 'lodash/debounce'
 import { useI18n } from 'vue-i18n'
 import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdown'
@@ -95,8 +94,7 @@ const props = defineProps({
   editable: Boolean,
 })
 const emit = defineEmits(['change', 'flush'])
-const { $client, $registry, $hasPermission, $featureFlagIsEnabled } =
-  useNuxtApp()
+const { $client, $registry, $hasPermission } = useNuxtApp()
 const { t } = useI18n()
 const agent = inject('agentApplication')
 const templatePreview = inject('agentTemplatePreview', false)
@@ -112,7 +110,6 @@ const workspace = computed(() =>
 const canCreateIdentity = computed(
   () =>
     props.editable &&
-    $featureFlagIsEnabled(FF_IDENTITIES) &&
     workspace.value &&
     $hasPermission('identity.create', workspace.value, workspace.value.id)
 )

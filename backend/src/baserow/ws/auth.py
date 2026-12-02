@@ -58,6 +58,7 @@ async def _get_cached_authenticated_user(token):
     from rest_framework_simplejwt.tokens import AccessToken
 
     from baserow.api.user.jwt import user_is_valid_for_token
+    from baserow.core.user.utils import ais_access_token_session_revoked
 
     try:
         access_token = AccessToken(token)
@@ -67,6 +68,8 @@ async def _get_cached_authenticated_user(token):
 
     user = await aget_cached_user(user_id)
     if user is None or not user_is_valid_for_token(user, access_token):
+        return None
+    if await ais_access_token_session_revoked(access_token):
         return None
     return user
 

@@ -155,7 +155,6 @@ x-backend-variables:
   BASEROW_DJANGO_REQUEST_LOG_LEVEL:
   FEATURE_FLAGS:
   BASEROW_PRESENCE_VISIBLE_USERS:
-  BASEROW_MCP_OAUTH_ENABLED:
   BASEROW_MCP_OAUTH_CIMD_ENABLED:
   BASEROW_MCP_OAUTH_CIMD_ALLOWED_HOSTS:
   BASEROW_MCP_OAUTH_TOKEN_RATE_LIMITS:
@@ -386,7 +385,7 @@ services:
       local:
 
   backend:
-    image: baserow/backend:${BASEROW_VERSION:-2.4.3}
+    image: baserow/backend:${BASEROW_VERSION:-3.0.0}
     restart: unless-stopped
 
     environment:
@@ -400,7 +399,7 @@ services:
       local:
 
   web-frontend:
-    image: baserow/web-frontend:${BASEROW_VERSION:-2.4.3}
+    image: baserow/web-frontend:${BASEROW_VERSION:-3.0.0}
     restart: unless-stopped
     environment:
       BASEROW_PUBLIC_URL: ${BASEROW_PUBLIC_URL-http://localhost}
@@ -478,7 +477,7 @@ services:
       local:
 
   celery:
-    image: baserow/backend:${BASEROW_VERSION:-2.4.3}
+    image: baserow/backend:${BASEROW_VERSION:-3.0.0}
     restart: unless-stopped
     environment:
       <<: *backend-variables
@@ -500,7 +499,7 @@ services:
       local:
 
   celery-export-worker:
-    image: baserow/backend:${BASEROW_VERSION:-2.4.3}
+    image: baserow/backend:${BASEROW_VERSION:-3.0.0}
     restart: unless-stopped
     command: celery-exportworker
     # Lets Celery's warm shutdown finish most Kuma runs before the container is killed.
@@ -524,7 +523,7 @@ services:
       local:
 
   celery-beat-worker:
-    image: baserow/backend:${BASEROW_VERSION:-2.4.3}
+    image: baserow/backend:${BASEROW_VERSION:-3.0.0}
     restart: unless-stopped
     command: celery-beat
     healthcheck:
@@ -558,7 +557,7 @@ services:
   # present. Runs as root because mox binds its sockets as root and then drops
   # privileges itself.
   email-receiver:
-    image: baserow/backend:${BASEROW_VERSION:-2.4.3}
+    image: baserow/backend:${BASEROW_VERSION:-3.0.0}
     profiles: ["inbound-email"]
     restart: unless-stopped
     user: root

@@ -34,9 +34,10 @@
         "noSubjectsSelected": "Nadie tiene acceso a través de este equipo todavía.",
         "roleHelpText": "Los roles específicos de usuario siempre prevalecerán sobre los roles de equipo.",
         "submit": "Guardar",
-        "accessModalDescription": "Elige las personas y los agentes que pertenecen a este equipo.",
+        "accessModalDescription": "Elige a las personas e identidades que pertenecen a este equipo.",
         "accessModalTitle": "Gestionar el acceso del equipo",
-        "agentLabel": "Agente"
+        "agentLabel": "Agente",
+        "identityLabel": "Identidad"
     },
     "editTeamContext": {
         "edit": "Editar equipo",
@@ -50,7 +51,7 @@
         "subjectsColumn": "Miembros",
         "createdColumn": "Creado en",
         "roleColumn": "Rol por defecto",
-        "emptyDescription": "Agrupa a personas y agentes en equipos para gestionar su acceso conjuntamente. Crea un equipo para un departamento o proyecto, luego asigna su rol.",
+        "emptyDescription": "Agrupa personas e identidades en equipos para gestionar su acceso conjuntamente. Crea un equipo para un departamento o proyecto, luego asigna su rol.",
         "emptyTitle": "Aún no hay equipos",
         "search": "Buscar equipos"
     },
@@ -93,7 +94,8 @@
         "allActors": "Todos los actores",
         "agentsSection": "Agentes",
         "usersSection": "Usuarios",
-        "filterActorTitle": "Actor"
+        "filterActorTitle": "Actor",
+        "identitiesSection": "Identidades"
     },
     "auditLogExportModal": {
         "title": "Exportar a CSV",
@@ -172,7 +174,8 @@
         "errorSignupDisabled": "El administrador ha desactivado el registro.",
         "errorWorkspaceInvitationEmailMismatch": "su dirección de correo electrónico no coincide con la invitación.",
         "errorUnverifiedEmail": "el proveedor de identidad no ha verificado tu dirección de correo electrónico. Por favor, verifica tu correo con el proveedor e inténtalo de nuevo.",
-        "errorApplicationUserLimitReached": "El inicio de sesión no está disponible temporalmente. Por favor, contacta al propietario del sitio web o inténtalo de nuevo más tarde."
+        "errorApplicationUserLimitReached": "El inicio de sesión no está disponible temporalmente. Por favor, contacta al propietario del sitio web o inténtalo de nuevo más tarde.",
+        "errorInvitationLinkInvalid": "el enlace de invitación ya no es válido."
     },
     "roles": {
         "builder": {
@@ -359,7 +362,9 @@
         "xlsFileReader": "Lector de archivos XLS",
         "codeRunner": "Ejecutor de código",
         "builderGraphElementContent": "Muestra datos basados en fórmulas como un gráfico en páginas de aplicación.",
-        "builderGraphElement": "Elemento de gráfico"
+        "builderGraphElement": "Elemento de gráfico",
+        "semanticSearchContent": "Encuentra filas por el significado de su texto en lugar de palabras exactas, y usa los resultados en automatizaciones y aplicaciones.",
+        "semanticSearch": "Búsqueda semántica"
     },
     "chatwootSupportSidebarWorkspace": {
         "directSupport": "Soporte directo"
@@ -560,14 +565,18 @@
         "sources": "{count} fuente | {count} fuentes"
     },
     "assistantMessageList": {
-        "disclaimer": "Kuma puede cometer errores, por favor verifica las respuestas"
+        "disclaimer": "Kuma puede cometer errores, por favor verifica las respuestas",
+        "expandReasoning": "Expandir razonamiento",
+        "collapseReasoning": "Contraer razonamiento"
     },
     "assistantMessageActions": {
         "feedbackContextTitle": "Ayúdanos a mejorar",
         "copiedToClipboard": "Copiado al portapapeles",
         "feedbackContextPlaceholder": "¿En qué podemos mejorar? (opcional)",
         "copiedContentToast": "El contenido de la respuesta del Asistente se ha copiado en tu portapapeles",
-        "copyFailed": "Error al copiar al portapapeles"
+        "copyFailed": "Error al copiar al portapapeles",
+        "notHelpful": "Marcar respuesta como no útil",
+        "helpful": "Marcar respuesta como útil"
     },
     "configureDataSyncModal": {
         "periodicInterval": "Configuración periódica"
@@ -689,8 +698,8 @@
         "nobodyDescription": "Ningún usuario",
         "allowInForms": "Permitir que este campo se establezca en filas creadas mediante formularios",
         "linkRowWarning": "Este es un campo «Enlace a la tabla». Para asegurarte de que los valores no puedan cambiarse desde la tabla vinculada, por favor asegúrate de establecer también los permisos correctos en la tabla vinculada.",
-        "customDescription": "Solo los usuarios, agentes y miembros de equipos seleccionados que ya tengan un rol de Editor, Constructor o Administrador",
-        "customTitle": "Usuarios, agentes o equipos específicos"
+        "customDescription": "Solo los usuarios, identidades y miembros del equipo seleccionados que ya tienen un rol de Editor, Constructor o Administrador",
+        "customTitle": "Usuarios, identidades o equipos específicos"
     },
     "builderSettingTypes": {
         "customCode": "CSS/JS personalizados"
@@ -949,12 +958,12 @@
         "language": "Escribe todo lo que generes en el idioma con código ISO 639-1 \"{language}\"."
     },
     "fieldPermissionSubjectsSelector": {
-        "accessNote": "La selección no otorga acceso a la tabla. Un usuario seleccionado, un agente, o un miembro de un equipo seleccionado debe tener además un rol de Editor, Constructor o Administrador donde esta tabla se encuentra.",
-        "noSelectedSubjects": "Nadie está seleccionado todavía. Usa la búsqueda de arriba para añadir un usuario, agente o equipo.",
+        "accessNote": "La selección no concede acceso a la tabla. Un usuario seleccionado, una identidad o un miembro de un equipo seleccionado deben tener además un rol de Editor, Constructor o Administrador donde se encuentra esta tabla.",
+        "noSelectedSubjects": "Todavía no se ha seleccionado a nadie. Usa la búsqueda de arriba para añadir un usuario, identidad o equipo.",
         "teamSearchDescription": "Equipo · {count} miembro | Equipo · {count} miembros",
-        "canEdit": "Usuarios, agentes y equipos seleccionados",
-        "searchPlaceholder": "Buscar usuarios, agentes o equipos",
-        "addPeopleOrTeams": "Añadir usuarios, agentes o equipos",
+        "canEdit": "Usuarios, identidades y equipos seleccionados",
+        "searchPlaceholder": "Buscar usuarios, identidades o equipos",
+        "addPeopleOrTeams": "Añadir usuarios, identidades o equipos",
         "searchHint": "Buscar por nombre",
         "remove": "Quitar {subject}",
         "teamDescription": "Equipo"
@@ -1017,7 +1026,7 @@
         "searchPlaceholder": "Encontrar agentes..."
     },
     "shareScope": {
-        "noAccessSelectionDescription": "El miembro, equipo o agente seleccionado ya no tendrá acceso a este {type}, ni a nada dentro de él a menos que se le otorgue un rol allí. | Los {count} miembros, equipos y agentes seleccionados ya no tendrán acceso a este {type}, ni a nada dentro de él a menos que se les otorgue un rol allí.",
+        "noAccessSelectionDescription": "El miembro, equipo o identidad seleccionado ya no tendrá acceso a este {type}, ni a nada de su interior, salvo que se le asigne un rol allí. | Los {count} miembros, equipos e identidades seleccionados ya no tendrán acceso a este {type}, ni a nada de su interior, salvo que se les asigne un rol allí.",
         "scopeAdminHelpText": "Tiene acceso total a este {type} y a todo lo que contiene. Los roles establecidos en cualquier cosa dentro no tienen efecto sobre él. Para restringirlo, reduce primero este rol.",
         "inheritedAdminHelpText": "Administrador del {level}: siempre tiene acceso total a este {type}. El rol establecido aquí no tiene efecto. Para restringirlo, reduce primero su rol de {level}.",
         "alreadyInvited": "Ya hay una invitación pendiente en este {type}. \nPuedes cambiar su rol en la lista de abajo en lugar de invitar de nuevo.",
@@ -1058,7 +1067,8 @@
         "fromLevel": "Desde {level}",
         "inherited": "(heredado)",
         "adminHint": "Administrador",
-        "add": "Añadir"
+        "add": "Añadir",
+        "identityRoleCount": "{count} identidad {role} | {count} identidades {role}"
     },
     "subjectRoleAssignments": {
         "showMore": "Mostrar {count} rol más | Mostrar {count} roles más",
@@ -1075,6 +1085,26 @@
         "title": "Compartir {name}",
         "view": "Ver",
         "table": "Tabla",
-        "application": "Aplicación"
+        "application": "Aplicación",
+        "linkAdminWarning": "Cualquiera con este enlace se convierte en administrador de {name}, y los administradores pueden gestionar todo lo que hay en él, incluido quién tiene acceso a él y sus enlaces de invitación. Compártelo solo con personas de confianza.",
+        "linkDeleteWarning": "¿Seguro que quieres eliminar este enlace de invitación a {name}? Después de eliminarlo, no será posible obtener acceso a través de este enlace. Todos con quienes compartiste el enlace ya no podrán usarlo. Las personas que ya se unieron mediante él conservan su acceso."
+    },
+    "semanticSearchFieldSetting": {
+        "statusPaused": "La indexación está pausada porque el espacio de trabajo ya no tiene el plan avanzado.",
+        "statusUnavailable": "La indexación está pausada porque la búsqueda semántica ya no está configurada en esta instancia.",
+        "statusError": "Los valores no pudieron indexarse porque el servicio de `embeddings` falló. Se reintentará automáticamente.",
+        "unavailable": "La búsqueda semántica requiere que `pgvector` y un servicio de `embeddings` estén configurados en esta instancia.",
+        "statusIncompatible": "La indexación está pausada porque el valor de este campo ya no es texto, por ejemplo porque se eliminó un campo que usa. Continúa automáticamente cuando el valor vuelva a ser texto.",
+        "description": "Hace posible encontrar filas por el significado de los valores de este campo, incluso cuando no contienen las palabras exactas. Puede usarse en la acción de búsqueda semántica.",
+        "incompatible": "La búsqueda semántica no es compatible con este tipo de campo.",
+        "indexing": "Indexando valores para la búsqueda semántica...",
+        "label": "Búsqueda semántica"
+    },
+    "enterpriseIdentities": {
+        "teamsLoadError": "Los equipos no pudieron cargarse.",
+        "teamsLoadErrorDescription": "Comprueba la conexión e inténtalo de nuevo.",
+        "noTeams": "No hay equipos",
+        "teams": "Equipos",
+        "retry": "Reintentar"
     }
 }

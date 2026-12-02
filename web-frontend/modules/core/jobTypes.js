@@ -1,7 +1,6 @@
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { Registerable } from '@baserow/modules/core/registry'
 import SidebarApplicationPendingJob from '@baserow/modules/core/components/sidebar/SidebarApplicationPendingJob'
-import { FF_USER_TEMPLATES } from '@baserow/modules/core/plugins/featureFlags'
 import { triggerDownload } from '@baserow/modules/core/utils/download'
 import { signedInUserCheck } from '@baserow/modules/core/utils/auth'
 import TemplateService from '@baserow/modules/core/services/template'
@@ -221,7 +220,7 @@ export class InstallTemplateJobType extends JobType {
   }
 
   async onJobDone(job) {
-    const { $i18n: i18n, $store: store } = this.app
+    const { $store: store } = this.app
     // Installing a template has just created a couple of applications in the
     // workspace. The response contains those applications and we can add them to the
     // store so that the user can view the installed template right away.
@@ -230,59 +229,28 @@ export class InstallTemplateJobType extends JobType {
       for (const application of installedApplications) {
         await store.dispatch('application/forceCreate', application)
       }
-      if (!this.showsInstallToast()) {
-        store.dispatch('toast/info', {
-          title: i18n.t('InstallTemplateJobType.installedTitle'),
-          message: installedApplications[0].name,
-        })
-      }
     } catch (error) {
       notifyIf(error, 'application')
     } finally {
       // The template is installed even if adding the applications to the store
       // failed, and the toast mustn't keep showing the progress.
-      if (this.showsInstallToast()) {
-        await this.updateInstallToast(job)
-      }
+      await this.updateInstallToast(job)
       await store.dispatch('job/forceDelete', job)
     }
   }
 
   async onJobFailed(job) {
-    const { $i18n: i18n, $store: store } = this.app
-    if (this.showsInstallToast()) {
-      await this.updateInstallToast(job)
-    } else {
-      await store.dispatch(
-        'toast/error',
-        {
-          title: i18n.t('clientHandler.notCompletedTitle'),
-          message: i18n.t('clientHandler.notCompletedDescription'),
-        },
-        { root: true }
-      )
-    }
-    await store.dispatch('job/forceDelete', job)
-  }
-
-  async onJobCancelled(job) {
-    if (this.showsInstallToast()) {
-      const toast = this.findInstallToast(job)
-      if (toast) {
-        await this.app.$store.dispatch('toast/remove', toast)
-      }
-    }
-    // A cancelled install mustn't stay in the sidebar as a pending one.
+    await this.updateInstallToast(job)
     await this.app.$store.dispatch('job/forceDelete', job)
   }
 
-  /**
-   * The template browser behind the flag shows the progress and the result of an
-   * install in an install toast. The legacy one shows a toast with the name of the
-   * first installed application.
-   */
-  showsInstallToast() {
-    return this.app.$featureFlagIsEnabled(FF_USER_TEMPLATES)
+  async onJobCancelled(job) {
+    const toast = this.findInstallToast(job)
+    if (toast) {
+      await this.app.$store.dispatch('toast/remove', toast)
+    }
+    // A cancelled install mustn't stay in the sidebar as a pending one.
+    await this.app.$store.dispatch('job/forceDelete', job)
   }
 
   findInstallToast(job) {

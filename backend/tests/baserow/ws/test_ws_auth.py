@@ -1,9 +1,14 @@
 import uuid
 
+from django.test.utils import override_settings
+
 import pytest
 from channels.testing import WebsocketCommunicator
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from baserow.config.asgi import application
+from baserow.core.user.handler import UserHandler
+from baserow.core.user.utils import generate_session_tokens_for_user
 from baserow.ws.auth import ANONYMOUS_USER_TOKEN, get_user
 
 
@@ -109,4 +114,31 @@ async def test_web_socket_id_generated_when_absent_or_blank(data_fixture):
     json = await communicator.receive_json_from()
     assert json["success"] is True
     uuid.UUID(json["web_socket_id"])
+    await communicator.disconnect()
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.websockets
+@override_settings(BASEROW_CACHE_TTL_SECONDS=0)
+async def test_access_token_of_a_revoked_session_is_refused(data_fixture):
+    user = data_fixture.create_user()
+    tokens = generate_session_tokens_for_user(user, include_refresh_token=True)
+    access_token = tokens["access_token"]
+
+    u = await get_user(access_token)
+    assert u.id == user.id
+
+    UserHandler().revoke_refresh_token_session(RefreshToken(tokens["refresh_token"]))
+
+    assert await get_user(access_token) is None
+
+    communicator = WebsocketCommunicator(
+        application, f"ws/core/?jwt_token={access_token}&web_socket_id=ws-1"
+    )
+    connected, subprotocol = await communicator.connect()
+    assert connected
+    json = await communicator.receive_json_from()
+    assert json["type"] == "authentication"
+    assert json["success"] is False
     await communicator.disconnect()

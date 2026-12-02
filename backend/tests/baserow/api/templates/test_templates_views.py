@@ -489,10 +489,7 @@ def test_async_install_user_template_anonymous(api_client, data_fixture):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("state", ["public", "shared"])
-def test_async_install_user_template_with_flag_off(
-    api_client, data_fixture, settings, state
-):
-    settings.FEATURE_FLAGS = []
+def test_async_install_user_template(api_client, data_fixture, state):
     user_template = create_template(data_fixture, data_fixture.create_user(), state)
     user, token = data_fixture.create_user_and_token()
     workspace = data_fixture.create_workspace(user=user)

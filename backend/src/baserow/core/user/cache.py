@@ -13,6 +13,10 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractUser
 
 _KEY_PREFIX = "user:"
+_REVOKED_SESSION_KEY_PREFIX = "revoked_session:"
+# The keys of the default cache contain the Baserow version. A revoked session must
+# be found by a backend on any version, so its key uses this fixed version instead.
+_REVOKED_SESSION_KEY_VERSION = 1
 
 
 def _cache_key(user_id: int) -> str:
@@ -102,3 +106,67 @@ def invalidate_cached_user(user_id: int) -> None:
     if settings.BASEROW_CACHE_TTL_SECONDS <= 0:
         return
     cache.delete(_cache_key(user_id))
+
+
+def _revoked_session_cache_key(session_hash: str) -> str:
+    return f"{_REVOKED_SESSION_KEY_PREFIX}{session_hash}"
+
+
+def mark_session_revoked(session_hash: str) -> None:
+    """
+    Records that the login session with the given hash has been revoked, so that
+    its access tokens stop working. The record lives as long as the access tokens
+    of the session can. Unlike the user cache it's always written, because it's a
+    revocation record and not an optional cache, and it's readable by a backend on
+    another Baserow version.
+
+    :param session_hash: The hash of the revoked session.
+    """
+
+    cache.set(
+        _revoked_session_cache_key(session_hash),
+        True,
+        timeout=int(settings.ACCESS_TOKEN_LIFETIME.total_seconds()) + 60,
+        version=_REVOKED_SESSION_KEY_VERSION,
+    )
+
+
+def is_session_revoked(session_hash: str) -> bool:
+    """
+    :param session_hash: The hash of the session that must be checked.
+    :return: Whether the session has been revoked recently enough for its access
+        tokens to still be valid.
+    """
+
+    return (
+        cache.get(
+            _revoked_session_cache_key(session_hash),
+            version=_REVOKED_SESSION_KEY_VERSION,
+        )
+        is not None
+    )
+
+
+async def ais_session_revoked(session_hash: str) -> bool:
+    """
+    Async twin of :func:`is_session_revoked` that never blocks the event loop.
+
+    The key is read through the shared ``redis.asyncio`` pool with django-redis'
+    own key helper, like :func:`aget_cached_user` does.
+
+    :param session_hash: The hash of the session that must be checked.
+    :return: Whether the session has been revoked. When the cache can't be read,
+        ``True`` is returned, so that the caller falls back to the synchronous
+        check, which decides.
+    """
+
+    try:
+        redis = await get_async_cache_redis()
+        key = cache.client.make_key(
+            _revoked_session_cache_key(session_hash),
+            version=_REVOKED_SESSION_KEY_VERSION,
+        )
+        return bool(await redis.exists(key))
+    except Exception:
+        logger.opt(exception=True).debug("Reading the revoked session cache failed.")
+        return True

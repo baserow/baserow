@@ -346,7 +346,7 @@ msgstr "Data e ora"
 
 #: src/baserow_enterprise/audit_log/job_types.py:64
 msgid "IP Address"
-msgstr "IP Address"
+msgstr "Indirizzo IP"
 
 #: src/baserow_enterprise/audit_log/models.py:30
 msgid "DONE"
@@ -594,3 +594,350 @@ msgstr "Rimuovi membro dal team"
 #, python-format
 msgid "Subject (%(subject_id)s) deleted"
 msgstr "Membro del team (%(subject_id)s) rimosso"
+
+#: src/baserow_enterprise/application_users/notification_types.py:56
+msgid "Application user limit of the instance reached"
+msgstr "Raggiunto il limite di utenti delle applicazioni per l'istanza"
+
+#: src/baserow_enterprise/application_users/notification_types.py:64
+#, python-format
+msgid "%(usage)s of %(limit)s application users of the instance used"
+msgstr ""
+"Utenti delle applicazioni utilizzati nell'istanza: %(usage)s su %(limit)s"
+
+#: src/baserow_enterprise/assistant/tools/core/tools.py:129
+msgid "Searching the workspace..."
+msgstr "Ricerca nel progetto…"
+
+#: src/baserow_enterprise/assistant/tools/core/tools.py:189
+msgid "Reading the audit log..."
+msgstr "Lettura del registro attività…"
+
+#: src/baserow_enterprise/assistant/tools/dashboard/tools.py:45
+msgid "Listing widgets..."
+msgstr "Recupero dell'elenco dei widget…"
+
+#: src/baserow_enterprise/assistant/tools/dashboard/tools.py:72
+msgid "Reading widgets..."
+msgstr "Lettura dei widget…"
+
+#: src/baserow_enterprise/assistant/tools/database/tools.py:1434
+msgid "Reading the comments..."
+msgstr "Lettura dei commenti…"
+
+#: src/baserow_enterprise/assistant/tools/database/tools.py:1473
+msgid "Searching the comments..."
+msgstr "Ricerca nei commenti…"
+
+#: src/baserow_enterprise/assistant/tools/database/tools.py:1513
+msgid "Posting the comments..."
+msgstr "Pubblicazione dei commenti…"
+
+#: src/baserow_enterprise/assistant/types.py:274
+#, python-format
+msgid "dashboard %(dashboard_name)s"
+msgstr "dashboard %(dashboard_name)s"
+
+#: src/baserow_enterprise/audit_log/job_types.py:61
+msgid "Actor Type"
+msgstr "Tipo di autore"
+
+#: src/baserow_enterprise/audit_log/job_types.py:65
+msgid "Actor User Type"
+msgstr "Tipo di utente autore dell'azione"
+
+#: src/baserow_enterprise/audit_log/job_types.py:69
+msgid "Actor Name"
+msgstr "Nome dell'autore"
+
+#: src/baserow_enterprise/audit_log/job_types.py:73
+msgid "Actor ID"
+msgstr "ID dell'autore"
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:42
+msgid "Create workspace automatic snapshot schedule"
+msgstr "Crea pianificazione degli snapshot automatici del progetto"
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:44
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) created for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr ""
+"Pianificazione degli snapshot automatici (%(schedule_id)s) creata per il "
+"progetto «%(group_name)s» (%(group_id)s)."
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:89
+msgid "Update workspace automatic snapshot schedule"
+msgstr "Aggiorna pianificazione degli snapshot automatici del progetto"
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:91
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) updated for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr ""
+"Pianificazione degli snapshot automatici (%(schedule_id)s) aggiornata per il "
+"progetto «%(group_name)s» (%(group_id)s)."
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:141
+msgid "Delete workspace automatic snapshot schedule"
+msgstr "Elimina pianificazione degli snapshot automatici del progetto"
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:143
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) deleted for workspace "
+"\"%(group_name)s\" (%(group_id)s)."
+msgstr ""
+"Pianificazione degli snapshot automatici (%(schedule_id)s) eliminata per il "
+"progetto «%(group_name)s» (%(group_id)s)."
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:183
+msgid "Create application automatic snapshot schedule"
+msgstr "Crea pianificazione degli snapshot automatici dell'applicazione"
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:185
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) created for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Pianificazione degli snapshot automatici (%(schedule_id)s) creata per "
+"l'applicazione «%(application_name)s» (%(application_id)s)."
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:237
+msgid "Update application automatic snapshot schedule"
+msgstr "Aggiorna pianificazione degli snapshot automatici dell'applicazione"
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:239
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) updated for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Pianificazione degli snapshot automatici (%(schedule_id)s) aggiornata per "
+"l'applicazione «%(application_name)s» (%(application_id)s)."
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:293
+msgid "Delete application automatic snapshot schedule"
+msgstr "Elimina pianificazione degli snapshot automatici dell'applicazione"
+
+#: src/baserow_enterprise/automatic_snapshots/actions.py:295
+#, python-format
+msgid ""
+"Automatic snapshot schedule (%(schedule_id)s) deleted for application "
+"\"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+"Pianificazione degli snapshot automatici (%(schedule_id)s) eliminata per "
+"l'applicazione «%(application_name)s» (%(application_id)s)."
+
+#: src/baserow_enterprise/automation/nodes/node_types.py:104
+msgid "Row comment is posted"
+msgstr "Viene pubblicato un commento su una riga"
+
+#: src/baserow_enterprise/builder/elements/element_types.py:46
+msgid "HTML"
+msgstr "HTML"
+
+#: src/baserow_enterprise/role/actions.py:144
+msgid "Create scoped invitation"
+msgstr "Crea invito con accesso limitato a una risorsa"
+
+#: src/baserow_enterprise/role/actions.py:146
+#, python-format
+msgid ""
+"Invitation created for \"%(email)s\" to join \"%(group_name)s\" "
+"(%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" (%(scope_id)s)."
+msgstr ""
+"Creato un invito per «%(email)s» al progetto «%(group_name)s» (%(group_id)s) "
+"con il ruolo %(role_uid)s su «%(scope_type_name)s» (%(scope_id)s)."
+
+#: src/baserow_enterprise/role/actions.py:209
+msgid "Update scoped invitation"
+msgstr "Aggiorna invito con accesso limitato a una risorsa"
+
+#: src/baserow_enterprise/role/actions.py:211
+#, python-format
+msgid ""
+"Invitation (%(invitation_id)s) role for \"%(email)s\" on "
+"\"%(scope_type_name)s\" (%(scope_id)s) in \"%(group_name)s\" (%(group_id)s) "
+"changed from %(original_role_uid)s to %(role_uid)s."
+msgstr ""
+"Il ruolo dell'invito (%(invitation_id)s) per «%(email)s» su "
+"«%(scope_type_name)s» (%(scope_id)s) nel progetto «%(group_name)s» "
+"(%(group_id)s) è passato da %(original_role_uid)s a %(role_uid)s."
+
+#: src/baserow_enterprise/role/actions.py:279
+msgid "Delete scoped invitation"
+msgstr "Elimina invito con accesso limitato a una risorsa"
+
+#: src/baserow_enterprise/role/actions.py:281
+#, python-format
+msgid ""
+"Invitation (%(invitation_id)s) role %(role_uid)s for \"%(email)s\" on "
+"\"%(scope_type_name)s\" (%(scope_id)s) in \"%(group_name)s\" (%(group_id)s) "
+"revoked."
+msgstr ""
+"Revocato l'invito (%(invitation_id)s) con il ruolo %(role_uid)s per "
+"«%(email)s» su «%(scope_type_name)s» (%(scope_id)s) nel progetto "
+"«%(group_name)s» (%(group_id)s)."
+
+#: src/baserow_enterprise/role/actions.py:338
+msgid "Create scoped invitation link"
+msgstr "Crea link di invito con accesso limitato a una risorsa"
+
+#: src/baserow_enterprise/role/actions.py:340
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) created to join \"%(group_name)s\" "
+"(%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" (%(scope_id)s)."
+msgstr ""
+"Creato il link di invito (%(invitation_link_id)s) al progetto "
+"«%(group_name)s» (%(group_id)s) con il ruolo %(role_uid)s su "
+"«%(scope_type_name)s» (%(scope_id)s)."
+
+#: src/baserow_enterprise/role/actions.py:405
+msgid "Update scoped invitation link"
+msgstr "Aggiorna link di invito con accesso limitato a una risorsa"
+
+#: src/baserow_enterprise/role/actions.py:407
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) to join \"%(group_name)s\" "
+"(%(group_id)s) on \"%(scope_type_name)s\" (%(scope_id)s) changed from "
+"\"%(original_name)s\" as %(original_role_uid)s to \"%(name)s\" as "
+"%(role_uid)s."
+msgstr ""
+"Modificato il link di invito (%(invitation_link_id)s) al progetto "
+"«%(group_name)s» (%(group_id)s) su «%(scope_type_name)s» (%(scope_id)s): da "
+"«%(original_name)s» con il ruolo %(original_role_uid)s a «%(name)s» con il "
+"ruolo %(role_uid)s."
+
+#: src/baserow_enterprise/role/actions.py:493
+msgid "Delete scoped invitation link"
+msgstr "Elimina link di invito con accesso limitato a una risorsa"
+
+#: src/baserow_enterprise/role/actions.py:495
+#, python-format
+msgid ""
+"Invitation link \"%(name)s\" (%(invitation_link_id)s) to join "
+"\"%(group_name)s\" (%(group_id)s) as %(role_uid)s on \"%(scope_type_name)s\" "
+"(%(scope_id)s) deleted."
+msgstr ""
+"Eliminato il link di invito «%(name)s» (%(invitation_link_id)s) al progetto "
+"«%(group_name)s» (%(group_id)s) con il ruolo %(role_uid)s su "
+"«%(scope_type_name)s» (%(scope_id)s)."
+
+#: src/baserow_enterprise/teams/actions.py:319
+msgid "Create team invitation"
+msgstr "Crea invito al team"
+
+#: src/baserow_enterprise/teams/actions.py:320
+#, python-format
+msgid "Invitation created for \"%(email)s\" to join the workspace"
+msgstr "Creato un invito per «%(email)s» ad accedere al progetto"
+
+#: src/baserow_enterprise/teams/actions.py:369
+msgid "Delete team invitation"
+msgstr "Elimina invito al team"
+
+#: src/baserow_enterprise/teams/actions.py:370
+#, python-format
+msgid "Invitation (%(invitation_id)s) for \"%(email)s\" revoked"
+msgstr "Revocato l'invito (%(invitation_id)s) per «%(email)s»"
+
+#: src/baserow_enterprise/teams/actions.py:420
+msgid "Create team invitation link"
+msgstr "Crea link di invito al team"
+
+#: src/baserow_enterprise/teams/actions.py:421
+#, python-format
+msgid "Invitation link \"%(name)s\" (%(invitation_link_id)s) created"
+msgstr "Creato il link di invito «%(name)s» (%(invitation_link_id)s)"
+
+#: src/baserow_enterprise/teams/actions.py:471
+msgid "Update team invitation link"
+msgstr "Aggiorna link di invito al team"
+
+#: src/baserow_enterprise/teams/actions.py:473
+#, python-format
+msgid ""
+"Invitation link (%(invitation_link_id)s) renamed from \"%(original_name)s\" "
+"to \"%(name)s\""
+msgstr ""
+"Link di invito (%(invitation_link_id)s) rinominato da «%(original_name)s» a "
+"«%(name)s»"
+
+#: src/baserow_enterprise/teams/actions.py:551
+msgid "Delete team invitation link"
+msgstr "Elimina link di invito al team"
+
+#: src/baserow_enterprise/teams/actions.py:552
+#, python-format
+msgid "Invitation link \"%(name)s\" (%(invitation_link_id)s) deleted"
+msgstr "Eliminato il link di invito «%(name)s» (%(invitation_link_id)s)"
+
+#: src/baserow_enterprise/agent_permissions/actions.py:24
+msgid "Update agent permission"
+msgstr "Aggiorna permesso dell'agente"
+
+#: src/baserow_enterprise/agent_permissions/actions.py:25
+#, python-format
+msgid ""
+"Agent \"%(agent_name)s\" (%(agent_id)s): \"%(capability)s\" set to "
+"\"%(role)s\""
+msgstr ""
+"Agente «%(agent_name)s» (%(agent_id)s): «%(capability)s» impostato su "
+"«%(role)s»"
+
+#: src/baserow_enterprise/assistant/service_filters/handler.py:109
+#, python-format
+msgid "Updating the filters of %(name)s..."
+msgstr "Aggiornamento dei filtri di %(name)s…"
+
+#: src/baserow_enterprise/assistant/tools/agent/tools.py:1070
+msgid "Listing agents..."
+msgstr "Recupero dell'elenco degli agenti…"
+
+#: src/baserow_enterprise/assistant/tools/agent/tools.py:1095
+#, python-format
+msgid "Reading agent %(name)s..."
+msgstr "Lettura dell'agente %(name)s…"
+
+#: src/baserow_enterprise/assistant/tools/agent/tools.py:1114
+msgid "Listing what an agent can use..."
+msgstr "Recupero delle risorse disponibili per l'agente…"
+
+#: src/baserow_enterprise/assistant/tools/agent/tools.py:1153
+#, python-format
+msgid "Changing agent %(name)s..."
+msgstr "Modifica dell'agente %(name)s…"
+
+#: src/baserow_enterprise/assistant/tools/agent/tools.py:1155
+#, python-format
+msgid "Building agent %(name)s..."
+msgstr "Creazione dell'agente %(name)s…"
+
+#: src/baserow_enterprise/assistant/tools/agent/tools.py:1235
+#, python-format
+msgid "Test: %(prompt)s"
+msgstr "Test: %(prompt)s"
+
+#: src/baserow_enterprise/assistant/tools/agent/tools.py:1263
+#, python-format
+msgid "Testing agent %(name)s..."
+msgstr "Test dell'agente %(name)s…"
+
+#: src/baserow_enterprise/assistant/tools/agent/tools.py:1337
+msgid "Waiting for the agent's reply..."
+msgstr "In attesa della risposta dell'agente…"
+
+#: src/baserow_enterprise/assistant/tools/services/tools.py:61
+msgid "Listing data sources..."
+msgstr "Recupero delle sorgenti dati…"
+
+#: src/baserow_enterprise/assistant/types.py:285
+#, python-format
+msgid "agent %(agent_name)s"
+msgstr "agente %(agent_name)s"

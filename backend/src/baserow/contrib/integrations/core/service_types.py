@@ -189,8 +189,8 @@ class CoreHTTPRequestServiceType(CoreServiceType):
     # Where a credential on a request can sit. This service has no integration,
     # so there is nowhere else for one to be kept, and which header or field
     # holds it is not knowable: every value goes rather than a guess at the
-    # secret one. The keys stay, so an import says what has to be entered
-    # again. `url` is not here, since blanking it leaves an action that names
+    # secret one, unless it only points at data such as an action input. The
+    # keys stay, so an import says what has to be entered again. `url` is not here, since blanking it leaves an action that names
     # nothing at all; a key in its query string is the one placement an export
     # still carries.
     sensitive_fields = ["headers", "query_params", "form_data", "body_content"]

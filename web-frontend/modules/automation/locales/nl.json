@@ -70,12 +70,14 @@
         "integrationMessage": "Je kunt nieuwe integraties maken door een databron, actie of gebruikersauthenticatie toe te voegen."
     },
     "automationHeader": {
+        "untrustedContentWarning": "Nodes met aangepaste code zijn geblokkeerd. Bekijk het importrapport voordat je de inhoud van deze workflow vertrouwt.",
         "startTestRun": "Testrun starten",
         "stopTestRun": "Testrun stoppen",
         "publishBtn": "Publiceren",
         "settingsBtn": "Instellingen",
         "historyBtn": "Geschiedenis",
         "docsBtn": "Documentatie",
+        "descriptionBtn": "Beschrijving",
         "switchLabelDraft": "Concept",
         "switchLabelDisabled": "Uitgeschakeld",
         "switchLabelPaused": "Gepauzeerd",
@@ -84,11 +86,24 @@
     },
     "dataProviderType": {
         "currentIteration": "Huidige iteratie",
+        "currentNode": "Deze node",
         "item": "Item",
-        "previousNode": "Vorige node"
+        "previousNode": "Vorige node",
+        "requiresTesting": "Moet eerst worden getest"
     },
     "nodeSidePanel": {
-        "labelTitle": "Label"
+        "labelTitle": "Label",
+        "notePlaceholder": "Waar is deze stap voor?"
+    },
+    "nodeErrorHandlingForm": {
+        "title": "Foutafhandeling",
+        "onFailureLabel": "Bij een fout",
+        "stop": "Stoppen",
+        "retry": "Opnieuw proberen",
+        "conditionLabel": "Voorwaarde",
+        "conditionHelp": "Wordt na elke poging gecontroleerd op het resultaat van deze node. Als de voorwaarde waar is, telt de poging als mislukt en wordt de node opnieuw geprobeerd, bijvoorbeeld wanneer een HTTP-verzoek een bepaalde statuscode teruggeeft.",
+        "conditionPlaceholder": "get('current_node.status_code') = 429",
+        "retriesLabel": "Nieuwe pogingen"
     },
     "historySidePanel": {
         "title": "Geschiedenis",
@@ -111,11 +126,17 @@
         "statusSuccessBadge": "Voltooid",
         "statusErrorBadge": "Mislukt",
         "statusSkippedBadge": "Overgeslagen",
+        "statusRetriedBadge": "Opnieuw geprobeerd",
+        "statusWaitingBadge": "Wachten",
+        "statusRunningBadge": "Bezig",
+        "statusCancelledBadge": "Geannuleerd",
+        "waitingUntil": "Wachten tot {time}",
         "successfulRuns": "Geslaagde uitvoeringen",
         "failedRuns": "Mislukte uitvoeringen",
         "errorHideDetails": "Verberg details",
         "errorShowDetails": "Toon details",
         "runNumber": "Uitvoering {n}",
+        "retryNumber": "Nieuwe poging {n}",
         "runCount": "{n} uitvoeringen",
         "showResult": "Toon resultaat"
     },
@@ -136,6 +157,10 @@
         "gotoHistoryLabel": "{label} → {destination}",
         "responseLabel": "Antwoord",
         "iterationLabel": "Doorloop items",
+        "iteratorAliases": "lus, loop, for-lus, voor elk, for each, herhalen, itereren",
+        "gotoAliases": "while-lus, herhalen totdat, lus, loop, opnieuw proberen, springen, terug",
+        "waitNodeLabel": "Wachten",
+        "waitAliases": "vertraging, slapen, pauze, timer, delay, sleep",
         "routerDefaultEdgeLabelFallback": "Standaard",
         "routerWithOutputNodesDeleteError": "Kan niet worden verwijderd totdat de {outputCount} output-nodes zijn verwijderd.",
         "routerWithOutputNodesReplaceError": "Kan niet worden vervangen totdat de {outputCount} output-nodes zijn verwijderd.",
@@ -179,6 +204,20 @@
         "searchPlaceholderTrigger": "Zoek een event...",
         "searchPlaceholderActions": "Zoek acties...",
         "noResults": "Geen resultaten gevonden"
+    },
+    "nodeRecipe": {
+        "groupLabel": "Recepten",
+        "forLoopName": "For-lus",
+        "forLoopDescription": "Voegt een Iterator toe die zijn child-nodes 5 keer uitvoert. Wijzig het bereik om vaker of minder vaak te herhalen.",
+        "forLoopAliases": "lus, loop, voor elk, for each, herhalen, itereren",
+        "forLoopIteratorLabel": "5 keer herhalen",
+        "whileLoopName": "While-lus",
+        "whileLoopDescription": "Voegt een node Rijen opsommen toe en een node Ga naar die terugspringt zolang er rijen worden gevonden. Voeg daartussen nodes toe die deze rijen wijzigen, anders eindigt de lus nooit.",
+        "whileLoopAliases": "lus, loop, herhalen totdat, totdat, opnieuw proberen",
+        "whileLoopListRowsLabel": "Rijen zoeken om te verwerken",
+        "whileLoopGotoLabel": "Herhalen zolang er rijen worden gevonden",
+        "nodesLeftTitle": "Recept gedeeltelijk toegevoegd",
+        "nodesLeftMessage": "Het recept {recipe} kon niet worden voltooid en de nodes die het al had toegevoegd, konden niet worden verwijderd. Met Ongedaan maken verwijder je ze, of verwijder ze uit de workflow."
     },
     "serviceType": {
         "periodicTrigger": "Periodieke activering",
@@ -241,6 +280,9 @@
     "workflowGeneralSettings": {
         "titleOverview": "Workflow-instellingen",
         "nameLabel": "Workflownaam",
+        "descriptionLabel": "Beschrijving",
+        "descriptionPlaceholder": "Waar is deze workflow voor?",
+        "descriptionHelp": "Wordt getoond aan iedereen die deze workflow kan openen. Markdown wordt ondersteund.",
         "workflowDisabledRecipientsLabel": "Ontvangers van meldingen",
         "workflowDisabledRecipientsHelp": "Deze werkruimteleden krijgen een melding in de app als deze workflow automatisch wordt uitgeschakeld.",
         "selectWorkflowDisabledRecipients": "Selecteer ontvangers",

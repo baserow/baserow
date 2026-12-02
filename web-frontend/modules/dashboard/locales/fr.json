@@ -2,7 +2,8 @@
     "dashboard": {
         "descriptionPlaceholder": "Description",
         "addWidget": "Ajouter un widget",
-        "widgetsLoading": "Chargement de votre tableau de bord..."
+        "widgetsLoading": "Chargement de votre tableau de bord...",
+        "creatingWidget": "Ajout de {name}…"
     },
     "dashboardHeader": {
         "doneEditing": "Edition terminée"
@@ -16,13 +17,19 @@
         "editMode": "Mode édition"
     },
     "createWidgetModal": {
-        "title": "Ajouter un nouveau widget"
+        "title": "Ajouter un nouveau widget",
+        "searchPlaceholder": "Rechercher des widgets et des filtres",
+        "widgets": "Widgets",
+        "filters": "Filtres"
     },
     "widget": {
-        "fixConfiguration": "Corriger la configuration"
+        "fixConfiguration": "Corriger la configuration",
+        "filteredResults": "Les résultats de ce widget sont filtrés.",
+        "filteredBy": "Filtré par {filters}"
     },
     "summaryWidget": {
-        "name": "Résumé"
+        "name": "Résumé",
+        "description": "Un nombre unique résumant un champ"
     },
     "emptyDashboardSidebar": {
         "title": "Aucun élément sélectionné",
@@ -41,12 +48,147 @@
         "aggregationTypeLabel": "Résumé"
     },
     "widgetContext": {
-        "delete": "Supprimer"
+        "delete": "Supprimer",
+        "addFilter": "Ajouter un filtre pour ce widget"
     },
     "trashType": {
         "widget": "widget"
     },
     "lastViewedItemType": {
         "dashboard": "Tableau de bord"
+    },
+    "dashboardTableSelector": {
+        "confirmTitle": "Changer de table et réinitialiser les filtres ?",
+        "confirmMessage": "Changer de table effacera toutes les conditions de filtrage des widgets utilisant cette source, y compris celles provenant des filtres du tableau de bord.",
+        "confirmAction": "Changer et réinitialiser"
+    },
+    "shareDashboardLink": {
+        "shareDashboard": "Partager le tableau de bord",
+        "notSharedTitle": "Vous n'avez pas encore partagé ce tableau de bord",
+        "notSharedText": "Un lien privé de partage permet à toute personne qui le possède de voir les données de ce tableau de bord.",
+        "createPrivateLink": "Créer un lien privé",
+        "sharedTitle": "Ce tableau de bord est actuellement partagé via un lien privé",
+        "sharedDescription": "Les personnes qui possèdent le lien peuvent voir le tableau de bord.",
+        "copyURL": "Copier l'URL",
+        "generateNewUrl": "Générer une nouvelle URL",
+        "disableLink": "Désactiver le lien de partage",
+        "restrictWithPassword": "Restreindre l'accès avec un mot de passe",
+        "passwordProtected": "L'accès est protégé par un mot de passe",
+        "changePassword": "Modifier le mot de passe"
+    },
+    "dashboardRotateSlugModal": {
+        "title": "Renouveler l'URL de {dashboardName} ?",
+        "refreshWarning": "Après le renouvellement, une nouvelle URL sera générée et l'ancienne ne permettra plus d'accéder au tableau de bord. Toutes les personnes avec qui vous avez partagé l'URL ne pourront plus accéder au tableau de bord.",
+        "generateNewUrl": "Générer une nouvelle URL",
+        "success": "Nouvelle URL générée avec succès"
+    },
+    "dashboardEnablePasswordModal": {
+        "title": "Saisissez un mot de passe",
+        "description": "Le lien public ne sera accessible qu'après la saisie du mot de passe. Ce mot de passe doit comporter au moins 8 caractères et sera enregistré sous forme chiffrée.",
+        "setPassword": "Définir le mot de passe",
+        "changeTitle": "Modifier le mot de passe",
+        "changeDescription": "L'ancien mot de passe ne fonctionnera plus après ce changement. Le nouveau mot de passe doit comporter au moins 8 caractères et sera enregistré sous forme chiffrée.",
+        "changePassword": "Modifier le mot de passe",
+        "placeholder": "Mot de passe"
+    },
+    "dashboardDisablePasswordModal": {
+        "title": "Désactiver la protection par mot de passe de ce lien public ?",
+        "description": "Le mot de passe sera supprimé lors de la désactivation et ne pourra pas être récupéré.",
+        "disable": "Désactiver"
+    },
+    "publicDashboard": {
+        "noWidgets": "Ce tableau de bord n'a pas encore de widgets.",
+        "reportAbuse": "Signaler un abus"
+    },
+    "publicDashboardAuth": {
+        "title": "Mot de passe requis",
+        "description": "Vous avez besoin d'un mot de passe pour accéder à ce site.",
+        "passwordLabel": "Mot de passe",
+        "passwordPlaceholder": "Mot de passe...",
+        "continue": "Continuer",
+        "incorrectPasswordTitle": "Mot de passe invalide",
+        "incorrectPasswordText": "Le mot de passe fourni est invalide."
+    },
+    "textFilterWidget": {
+        "name": "Filtre",
+        "description": "Permet aux visiteurs de filtrer les autres widgets",
+        "filterType": "Type de filtre",
+        "input": "Saisie",
+        "dropdown": "Liste déroulante",
+        "selection": "Sélection",
+        "singleValue": "Valeur unique",
+        "multipleValues": "Valeurs multiples",
+        "filterValues": "Valeurs du filtre",
+        "filterValuesHelp": "Choisissez un champ pour utiliser ses options, ou utilisez une formule pour des valeurs personnalisées.",
+        "chooseOptionsField": "Choisir un champ avec des options",
+        "choiceSelector": "Sélecteur de choix",
+        "choiceSelectorDescription": "Filtrer les widgets à l'aide des choix d'un champ de table",
+        "optionsError": "Impossible de charger les valeurs du filtre. Vérifiez la source ou la formule.",
+        "clear": "Effacer la sélection",
+        "placeholder": "Texte provisoire",
+        "defaultValue": "Valeur par défaut",
+        "targets": "Widgets filtrés",
+        "configureFilters": "Modifier les conditions",
+        "emptyBehavior": "Lorsqu'aucune valeur n'est sélectionnée",
+        "apply_nothing": "Ignorer ce filtre",
+        "apply_alternative": "Utiliser d'autres conditions",
+        "permanentGroup": "Paramètres du widget",
+        "removeLink": "Retirer du filtre",
+        "incompatibleConditions": "Certaines conditions de saisie sont incompatibles avec la source sélectionnée. Modifiez leurs champs ou leurs opérateurs avant d'utiliser ce filtre.",
+        "configureSourceFirst": "Choisissez d'abord une source de données pour ce widget.",
+        "unsupportedTarget": "Ce widget ne dispose pas d'une source de données pouvant être filtrée.",
+        "targetsHelp": "Ouvrez un widget pour modifier ses conditions.",
+        "addWidgets": "Ajouter un widget",
+        "noTargets": "Ce filtre ne s'applique encore à aucun widget. Ajoutez des widgets existants ou créez-en un.",
+        "noAvailableTargets": "Aucun widget correspondant disponible.",
+        "setUpConditions": "Configurer les conditions",
+        "conditionCount": "1 condition | {count} conditions",
+        "targetDisabled": "Désactivé",
+        "applyToWidget": "Appliquer le filtre à {widget}",
+        "targetOptions": "Options de {widget}",
+        "otherConditions": "Autres conditions",
+        "editFilterConditions": "Modifiez ces conditions dans les paramètres du filtre {filter}.",
+        "editWidgetConditions": "Modifiez ces conditions dans les paramètres de la source de données du widget.",
+        "fieldsError": "Impossible de charger les champs. Réessayez.",
+        "howItLooks": "Apparence",
+        "notApplied": "Non appliqué",
+        "notAppliedHelp": "Ce filtre ne filtre encore aucun widget. Sélectionnez-le pour choisir ce qu'il filtre.",
+        "applyToNewWidgets": "Filtrer aussi les widgets ajoutés ultérieurement, à l'aide des conditions de leur table",
+        "createWidget": "Créer un widget",
+        "placeholderPlaceholder": "Par exemple : rechercher par nom",
+        "defaultValuePlaceholder": "Vide : les widgets affichent tout",
+        "defaultValueNone": "Aucune : les widgets affichent tout",
+        "conditionsFor": "Conditions pour « {widget} »",
+        "conditionsSubtitle": "Comment le filtre « {filter} » filtre ce widget.",
+        "withValueTitle": "Lorsque le filtre a une valeur",
+        "withValueHelp": "Le widget affiche les lignes qui correspondent à ces conditions.",
+        "whenEmptyTitle": "Lorsque le filtre est vide",
+        "whenEmptyNothingHelp": "Le widget affiche toutes ses lignes.",
+        "whenEmptyAlternativeHelp": "Le widget affiche alors les lignes qui correspondent à ces conditions.",
+        "inputDefaultPlaceholder": "Saisissez du texte pour filtrer…",
+        "filterValuesPlaceholder": "Par exemple : Brouillon, Publié, Archivé",
+        "editInFilter": "Modifier dans les paramètres de {filter}",
+        "conditionSummary": "{conditions}, {match}",
+        "anyCanMatch": "au moins une doit correspondre",
+        "allMustMatch": "toutes doivent correspondre",
+        "whenEmptyCount": "1 condition si vide | {count} conditions si vide"
+    },
+    "dashboardDataProviderType": {
+        "widgetData": "Widgets de filtre",
+        "tableContext": "Options de la table"
+    },
+    "dashboardServiceRefinementForms": {
+        "dashboardFilters": "Filtres du tableau de bord"
+    },
+    "configureFilterTargetModal": {
+        "title": "Ajouter un widget à « {filter} »",
+        "subtitle": "Choisissez ce que le widget affiche et comment le filtre « {filter} » le filtre.",
+        "widget": "Widget",
+        "widgetSummary": "{title} · {table}",
+        "conditionsSummary": "{conditions} · Si vide : {empty}",
+        "conditions": "Comment « {filter} » le filtre",
+        "conditionsHelp": "Elles reprennent initialement celles du premier widget auquel ce filtre s'applique sur la même table.",
+        "add": "Ajouter le widget",
+        "saveFailed": "Certaines modifications n'ont pas pu être enregistrées. Modifiez les paramètres concernés et réessayez."
     }
 }

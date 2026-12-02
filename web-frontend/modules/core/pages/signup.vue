@@ -30,7 +30,7 @@
           <template #title>{{ $t('signup.disabled') }}</template>
           <p>{{ $t('signup.disabledMessage') }}</p></Alert
         >
-        <Button tag="nuxt-link" :to="{ name: 'login' }" full-width>
+        <Button tag="nuxt-link" :to="loginRoute" full-width>
           {{ $t('action.backToLogin') }}</Button
         >
       </template>
@@ -82,6 +82,7 @@ import {
   unsetInvitationLinkToken,
 } from '@baserow/modules/core/utils/invitationLink'
 import { EMAIL_VERIFICATION_OPTIONS } from '@baserow/modules/core/enums'
+import { isRelativeUrl } from '@baserow/modules/core/utils/url'
 
 definePageMeta({
   layout: 'login',
@@ -168,11 +169,10 @@ const invitationLinkPath = computed(() =>
       }).href
     : null
 )
-const loginRoute = computed(() =>
-  invitationLinkPath.value
-    ? { name: 'login', query: { original: invitationLinkPath.value } }
-    : { name: 'login' }
-)
+const loginRoute = computed(() => {
+  const original = invitationLinkPath.value ?? route.query.original
+  return original ? { name: 'login', query: { original } } : { name: 'login' }
+})
 const loginActions = computed(
   () => store.getters['authProvider/getAllLoginActions']
 )
@@ -213,11 +213,15 @@ const next = (params) => {
   ) {
     displayEmailNotVerified.value = true
   } else {
+    const original = route.query.original
     const workspaceId =
       invitation.value?.workspace_id ?? invitationLink.value?.workspace_id
-    const to = workspaceId
-      ? { name: 'workspace', params: { workspaceId } }
-      : { name: 'all-workspaces' }
+    let to = { name: 'all-workspaces' }
+    if (typeof original === 'string' && original && isRelativeUrl(original)) {
+      to = original
+    } else if (workspaceId) {
+      to = { name: 'workspace', params: { workspaceId } }
+    }
     router.push(to).then(() => {
       store.dispatch('settings/hideAdminSignupPage')
     })

@@ -207,7 +207,6 @@
   },
   "InstallTemplateJobType": {
     "installing": "Installing",
-    "installedTitle": "Template installed",
     "installingTitle": "Installing “{name}”",
     "installedMessage": "Successfully installed “{name}”",
     "failedTitle": "“{name}” couldn’t be installed",
@@ -596,7 +595,9 @@
     "deleteWorkspace": "Delete workspace"
   },
   "workspaceSettingsModal": {
-    "title": "Workspace Settings"
+    "title": "Workspace Settings",
+    "emptyTitle": "No settings available",
+    "emptyMessage": "You don't have permission to view or change the settings of this workspace."
   },
   "workspaceSettingType": {
     "aiProviders": "AI providers",
@@ -742,6 +743,7 @@
     "noResults": "No templates found"
   },
   "templateCategoryNames": {
+    "Agents": "Agents",
     "Application Themes": "Application Themes",
     "Baserow": "Baserow",
     "Business Continuity": "Business Continuity",
@@ -771,10 +773,6 @@
     "noResultsTitle": "No templates found",
     "noResultsDescription": "No templates match “{query}”. Try a different search."
   },
-  "templateHeader": {
-    "use": "Use this template",
-    "selectWorkspace": "Choose workspace"
-  },
   "templateInstall": {
     "use": "Use this template",
     "selectWorkspace": "Choose workspace",
@@ -795,7 +793,7 @@
     "updateContent": "Update template content",
     "delete": "Delete",
     "you": "You",
-    "private": "Only you can see this template",
+    "private": "Only you, instance admins and people with its private link can see this template.",
     "makePublic": "Make public",
     "submitForReviewAgain": "Submit for review again",
     "makePrivate": "Make private",
@@ -829,7 +827,7 @@
   "userTemplateVisibilityForm": {
     "visibility": "Visibility",
     "private": "Private",
-    "privateDescription": "Hidden from the template browser. Only you can see and install it.",
+    "privateDescription": "Hidden from the template browser. Only you, instance admins and people with its private link can see and install it.",
     "public": "Public",
     "publicDescription": "This instance does not review templates, so it appears in the browser straight away.",
     "publicReviewDescription": "A public template is reviewed by an admin before it appears in the browser.",
@@ -900,7 +898,10 @@
     "regeneratedDescription": "The old link no longer works.",
     "removedTitle": "Private link disabled",
     "removedDescription": "The link no longer works. If the template is public, it stays public.",
-    "blocked": "This template is blocked, so its private link can't be changed."
+    "blocked": "This template is blocked, so its private link can't be changed.",
+    "confirmTitle": "Generate a new private link?",
+    "confirmText": "The old link stops working for everyone who has it.",
+    "confirmButton": "Generate new link"
   },
   "userTemplateDetailsForm": {
     "name": "Name",
@@ -1121,8 +1122,8 @@
     "title": "Dashboard",
     "alertTitle": "We need your help!",
     "alertText": "By sharing Baserow you are helping us to improve the product and to make it more useful for you.",
-    "tweetContent": "Check out {'@'}baserow an open source no-code database tool and Airtable alternative!",
-    "redditTitle": "'Baserow - An open source no-code database",
+    "tweetContent": "Check out {'@'}baserow, an open source no-code platform to build databases, applications, dashboards, automations, and AI agents!",
+    "redditTitle": "Baserow - An open source no-code platform and Airtable alternative",
     "becomeGithubSponsor": "Become a GitHub sponsor",
     "starOnGitHub": "Star us on GitHub",
     "shareOnTwitter": "Tweet about Baserow",
@@ -1224,7 +1225,6 @@
     "settingAllowNewAccountsName": "Allow creating new accounts",
     "settingAllowNewAccountsDescription": "By default, any user visiting your Baserow domain can sign up for a new account.",
     "settingAllowSignupsViaWorkspaceInvitationsName": "Allow signups via workspace invitations",
-    "settingAllowSignupsViaWorkspaceInvitationDescription": "Even if the creation of new accounts is disabled, this option permits directly invited users to still create an account.",
     "settingAllowSignupsViaWorkspaceInvitationOrLinkDescription": "Even if the creation of new accounts is disabled, this option permits directly invited users, and anyone who opens a workspace invite link, to still create an account.",
     "settingAllowNonStaffCreateWorkspaceOperation": "Allow everyone to create new workspaces",
     "settingAllowNonStaffCreateWorkspaceOperationDescription": "By default, everyone can create new workspaces. Disable this to only allow staff to create new workspaces.",

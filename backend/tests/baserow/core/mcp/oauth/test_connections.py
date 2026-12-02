@@ -47,7 +47,6 @@ def test_list_connections(client, api_client, data_fixture, settings):
     response = api_client.get(reverse(LIST_URL), HTTP_AUTHORIZATION=f"JWT {token}")
     assert response.status_code == 200
     data = response.json()
-    assert data["oauth_enabled"] is True
     assert data["mcp_url"] == settings.MCP_RESOURCE_URL
     assert [c["id"] for c in data["connections"]] == [
         full["endpoint_id"],
@@ -102,21 +101,6 @@ def test_list_connections_hides_grants_in_workspaces_the_user_left(
 
     response = api_client.get(reverse(LIST_URL), HTTP_AUTHORIZATION=f"JWT {token}")
     assert [c["id"] for c in response.json()["connections"]] == [kept_id]
-
-
-@pytest.mark.django_db
-def test_list_connections_when_oauth_disabled(api_client, data_fixture, settings):
-    url = reverse(LIST_URL)
-    settings.BASEROW_MCP_OAUTH_ENABLED = False
-    user, token = data_fixture.create_user_and_token()
-    data_fixture.create_mcp_endpoint(user=user, oauth_client_id="https://x/y.json")
-    response = api_client.get(url, HTTP_AUTHORIZATION=f"JWT {token}")
-    assert response.status_code == 200
-    assert response.json() == {
-        "oauth_enabled": False,
-        "mcp_url": None,
-        "connections": [],
-    }
 
 
 @pytest.mark.django_db

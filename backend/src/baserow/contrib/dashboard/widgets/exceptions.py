@@ -1,3 +1,6 @@
+from rest_framework.exceptions import ValidationError
+
+
 class WidgetDoesNotExist(Exception):
     """Raised when a widget does not exist."""
 
@@ -12,3 +15,9 @@ class WidgetImproperlyConfigured(Exception):
 
 class WidgetLayoutInvalid(Exception):
     """Raised when a dashboard widget layout is malformed or invalid."""
+
+
+class InvalidNumberFilterValue(ValidationError):
+    """Raised when a dispatched filter value is not a valid decimal number."""
+
+    default_detail = "Enter a valid number."

@@ -322,7 +322,8 @@
         "workspaceSettingsDescription": "이 통합은 기본적으로 작업공간의 AI 공급자 설정을 상속합니다. 공급자 재정의 설정은 독립적으로 적용되므로 자체 인증 정보 또는 호스트를 포함해야 합니다. 연결 필드는 상속된 인증 정보와 결합되지 않습니다.",
         "overrideWorkspaceSettings": "이 공급자에 대한 작업 공간 설정을 재정의합니다",
         "inherited": "상속받음",
-        "overridden": "재정의됨"
+        "overridden": "재정의됨",
+        "apiKeyKeepPlaceholder": "저장된 API 키를 유지하려면 비워 두세요"
     },
     "aiAgentServiceForm": {
         "integrationLabel": "통합",

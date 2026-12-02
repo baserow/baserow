@@ -28,7 +28,8 @@
         "submit": "Zapisz",
         "agentLabel": "Agent",
         "accessModalTitle": "Zarządzanie dostępem zespołu",
-        "accessModalDescription": "Wybierz osoby oraz agentów należących do tego zespołu."
+        "accessModalDescription": "Wybierz osoby oraz profile należące do tego zespołu.",
+        "identityLabel": "Profil"
     },
     "editTeamContext": {
         "edit": "Edytuj zespół",
@@ -41,7 +42,10 @@
         "createdColumn": "Utworzono",
         "roleHelpText": "Można nadpisać rolami na poziomie baz danych i tabel.",
         "subjectsColumn": "Członkowie",
-        "roleColumn": "Domyślna rola"
+        "roleColumn": "Domyślna rola",
+        "emptyTitle": "Nie ma jeszcze żadnych zespołów",
+        "emptyDescription": "Pogrupowanie użytkowników i profili w zespoły umożliwi Ci zbiorcze zarządzanie dostępem. Utwórz zespół obejmujący dział lub projekt, a następnie przypisz mu rolę.",
+        "search": "Wyszukaj zespoły"
     },
     "subjectSampleField": {
         "titleAttr": "{subjectCount} członków tego zespołu."
@@ -82,7 +86,8 @@
         "allActors": "Wszyscy aktorzy",
         "usersSection": "Użytkownicy",
         "agentsSection": "Agenci",
-        "actorDisplay": "{name} ({id})"
+        "actorDisplay": "{name} ({id})",
+        "identitiesSection": "Profile"
     },
     "manageTeamModals": {
         "subheading": "W ramach zespołów można zbiorczo nadawać lub ograniczać uprawnienia wielu użytkownikom równocześnie."
@@ -168,7 +173,8 @@
         "errorWorkspaceInvitationEmailMismatch": "twój adres e-mail nie jest zgodny z adresem w zaproszeniu.",
         "errorSignupDisabled": "rejestracja została wyłączona przez administratora.",
         "errorUnverifiedEmail": "Dostawca usług tożsamości nie zweryfikował twojego adresu e-mail. Proszę potwierdzić adres e-mail u dostawcy i spróbować ponownie.",
-        "errorApplicationUserLimitReached": "Logowanie jest chwilowo niedostępne. Skontaktuj się z właścicielem strony lub spróbuj ponownie później."
+        "errorApplicationUserLimitReached": "Logowanie jest chwilowo niedostępne. Skontaktuj się z właścicielem strony lub spróbuj ponownie później.",
+        "errorInvitationLinkInvalid": "link z zaproszeniem stracił ważność."
     },
     "roles": {
         "commenter": {
@@ -321,7 +327,8 @@
     },
     "membersRoleField": {
         "noAccessHelpText": "Ten użytkownik wymaga indywidualnie przyznanego dostępu do zasobów.",
-        "adminHelpText": "Administratorzy mogą ograniczać role innych administratorów."
+        "adminHelpText": "Administratorzy mogą ograniczać role innych administratorów.",
+        "adminFullAccessHelpText": "Administratorzy mają pełen dostęp w obrębie tego obszaru roboczego i ich rola w zakresie bazy danych, tabeli lub widoku nie może być ograniczona. Aby ograniczyć uprawnienia administratora, najpierw należy zmienić jego rolę w obrębie obszaru roboczego."
     },
     "membersPagePlugin": {
         "roleHelpText": "Może być zamieniony na role określone dla baz danych i tabel."
@@ -359,7 +366,9 @@
         "xlsFileReader": "Czytnik plików XLS",
         "xlsFileReaderContent": "Wczytuj wiersze z plików XLS i XLSX w węzłach automatyzacji oraz w operacjach wykonywanych przez aplikacje.",
         "builderGraphElement": "Element wykresu",
-        "builderGraphElementContent": "Na stronach aplikacji wyświetl wykresy danych opartych na formułach."
+        "builderGraphElementContent": "Na stronach aplikacji wyświetl wykresy danych opartych na formułach.",
+        "semanticSearch": "Wyszukiwanie semantyczne",
+        "semanticSearchContent": "Opcja umożliwia wyszukiwanie na podstawie ogólnego znaczenia, a nie dopasowania słów. Wyniki można wykorzystywać w automatyzacjach i aplikacjach."
     },
     "chatwootSupportSidebarWorkspace": {
         "directSupport": "Wsparcie"
@@ -724,14 +733,18 @@
         "loading": "Wczytywanie historii czatu..."
     },
     "assistantMessageList": {
-        "disclaimer": "Kuma może popełniać błędy, sprawdzaj wygenerowane odpowiedzi"
+        "disclaimer": "Kuma może popełniać błędy, sprawdzaj wygenerowane odpowiedzi",
+        "expandReasoning": "Pokaż tok rozumowania",
+        "collapseReasoning": "Schowaj tok rozumowania"
     },
     "assistantMessageActions": {
         "feedbackContextTitle": "Daj nam znać co możemy poprawić",
         "feedbackContextPlaceholder": "Co moglibyśmy poprawić? (opcjonalnie)",
         "copiedToClipboard": "Skopiowano do schowka",
         "copiedContentToast": "Odpowiedź asystenta została skopiowana do schowka",
-        "copyFailed": "Kopiowanie do schowka nie powiodło się"
+        "copyFailed": "Kopiowanie do schowka nie powiodło się",
+        "helpful": "Oceń odpowiedź jako pomocną",
+        "notHelpful": "Oceń odpowiedź jako nieużyteczną"
     },
     "pieChartWidget": {
         "name": "Wykres kołowy",
@@ -763,8 +776,8 @@
         "nobodyDescription": "Brak użytkowników",
         "allowInForms": "Zezwól aby to pole było wypełniane w wierszach tworzonych przy użyciu formularzy",
         "linkRowWarning": "To jest pole 'Tabeli powiązanej'. Aby wartości w obecnej tabeli nie mogły być aktualizowane za pośrednictwem tabeli powiązanej, sprawdź, czy w tabeli powiązanej nadane są odpowiednie uprawnienia.",
-        "customTitle": "Konkretni użytkownicy, agenci lub zespoły",
-        "customDescription": "Wyłącznie wybrani użytkownicy, agenci oraz członkowie zespołów, którym nadano już rolę Edytora, Konfiguratora lub Administratora"
+        "customTitle": "Konkretni użytkownicy, profile lub zespoły",
+        "customDescription": "Wyłącznie wybrani użytkownicy, profile oraz członkowie zespołów, którym nadano już rolę Edytora, Konfiguratora lub Administratora"
     },
     "builderSettingTypes": {
         "customCode": "Własny CSS/JS"
@@ -961,14 +974,15 @@
     },
     "subjectType": {
         "team": "Zespół",
-        "teams": "Zespoły"
+        "teams": "Zespoły",
+        "teamMembers": "{count} członków"
     },
     "fieldPermissionSubjectsSelector": {
-        "accessNote": "Wybór nie oznacza przyznania dostępu do tabeli. W miejscu, gdzie znajduje się tabela, wybrany użytkownik, agent lub członek wybranego zespołu musi również mieć nadaną rolę Edytora, Konfiguratora lub Administratora.",
-        "canEdit": "Wybrani użytkownicy, agenci i zespoły",
-        "noSelectedSubjects": "Jeszcze nie wybrano nikogo. Skorzystaj z wyszukiwania powyżej, aby dodać użytkownika, agenta lub zespół.",
-        "addPeopleOrTeams": "Dodaj użytkowników, agentów lub zespoły",
-        "searchPlaceholder": "Wyszukuj użytkowników, agentów lub zespoły",
+        "accessNote": "Wybór nie oznacza przyznania dostępu do tabeli. W miejscu, gdzie znajduje się tabela, wybrany użytkownik, profil lub członek wybranego zespołu musi również mieć nadaną rolę Edytora, Konfiguratora lub Administratora.",
+        "canEdit": "Wybrani użytkownicy, profile i zespoły",
+        "noSelectedSubjects": "Jeszcze nie wybrano nikogo. Skorzystaj z wyszukiwania powyżej, aby dodać użytkownika, profil lub zespół.",
+        "addPeopleOrTeams": "Dodaj użytkowników, profile lub zespoły",
+        "searchPlaceholder": "Wyszukuj użytkowników, profile lub zespoły",
         "searchHint": "Wyszukaj na podstawie nazwy",
         "teamDescription": "Zespół",
         "teamSearchDescription": "Zespół · {count} członek | Zespół · {count} członków",
@@ -1003,5 +1017,87 @@
         "title": "Co chciałbyć przygotować",
         "placeholder": "Skonfiguruj narzędzie do zarządzania zasobami firmy",
         "build": "Zbuduj to"
+    },
+    "inviteModal": {
+        "memberRoute": "Zaproś członków"
+    },
+    "scopeInvitationTarget": {
+        "title": "Udostęp {name}",
+        "application": "Aplikacja",
+        "table": "Tabela",
+        "view": "Widok",
+        "linkAdminWarning": "Sprawdź, komu udostępniasz ten link. Ktokolwiek go użyje, stanie się administratorem w obszarze {name}. Administratorzy zarządzają wszystkim, włącznie z dostępem innych użytkowników do niego i linkami z zaproszeniami.",
+        "linkDeleteWarning": "Czy na pewno chcesz usunąć ten link z zaproszeniem do obszaru {name}? Po usunięciu link przestanie działać. Osoby, którym udostępniłeś ten link, ale które jeszcze nie dołączyły do obszaru, nie będą mogły już z niego skorzystać. Osoby, które już dołączyły, zachowają swój dostęp."
+    },
+    "shareScope": {
+        "pendingNoWorkspaceRole": "Brak roli w obszarze",
+        "searchPlaceholder": "Wyszukaj {subjects} lub wpisz e-mail",
+        "searchSubjectsPlaceholder": "Wyszukaj {subjects}",
+        "workspaceInvitationRequired": "Zapraszanie nowych użytkowników wymaga uprawnień na poziomie obszaru roboczego. Nadal możesz jednak przyznawać dostęp już istniejącym członkom obszaru.",
+        "add": "Dodaj",
+        "addAs": "Dodaj {count} jako {role}",
+        "inviteEmailDescription": "Otrzyma rolę {role} wyłącznie w zakresie {type} - bez roli w obszarze roboczym",
+        "alreadyInvited": "Zaproszenie do {type} zostało już wysłane.\nZamiast wysłać ponowne zaproszenie, na liście poniżej możesz zmienić zakres roli.",
+        "alreadyAssigned": "Już ma rolę w zakresie {type}.\nMożesz ją zmienić, korzystając z listy poniżej.",
+        "alreadyAdmin": "Administrator na poziomie {level}: ma już pełen dostęp do {type}.\nAby je ograniczyć, najpierw zmień poziom {level} ich roli.",
+        "roleHere": "[role} tutaj",
+        "adminHint": "Administrator",
+        "noResults": "Żadne {subjects} nie zostały dopasowane. Wpisz pełen adres e-mail, aby zaprosić kogoś nowego.",
+        "noSubjectResults": "Żadne {subjects} nie zostały dopasowane.",
+        "directAccess": "Dostęp bezpośredni na tym zakresie {type}",
+        "emptyTitle": "Nikomu jeszcze nie przypisano roli w tym zakresie {type}.",
+        "emptyDescription": "Wszyscy poniżej dziedziczą uprawnienia dostępu od wyższych poziomów.",
+        "invitePending": "Zaproszenie oczekujące",
+        "noWorkspaceRole": "Bez roli w obszarze roboczym - wyłącznie ten zakres {type}",
+        "inheritedAdminHelpText": "Administrator na poziomie {level}: zawsze ma pełen dostęp do tego zakresu {type}. Ustawiona tutaj rola nie ma na to wpływu. Aby ograniczyć, najpierw zmień poziom {level} roli.",
+        "scopeAdminHelpText": "Ma pełen dostęp do tego zakresu {type} oraz wszystkiego w jego obrębie. Role ustawione wewnątrz nie mają żadnego wpływu. Aby je ograniczyć, najpierw obniż zakres roli.",
+        "inheritedAccess": "Ma również dostęp",
+        "inherited": "(odziedziczony)",
+        "everyoneAt": "Wszyscy w {name}",
+        "roleCount": "{count} {role}",
+        "fromWorkspace": "Z obszaru roboczego",
+        "fromWorkspaceExplanation": "W obrębie tego obszaru roboczego żadne role nie zostaną zmienione, w tym do tego {type}.",
+        "manageWorkspaceRoles": "Zarządzanie rolami w obszarze roboczym",
+        "agentRoleCount": "{count} agent mający rolę {role} | {count} agentów mających rolę {role}",
+        "noInheritedAccess": "Nikt inny nie ma dostępu do tego {type}.",
+        "everyoneWithRoleOn": "Wszyscy z rolami w {name}",
+        "fromLevel": "Od poziomu {level}",
+        "fromLevelExplanation": "O ile nie przyznano innej roli, w ramach poziomu {level} żadne role nie zmieniają się, w tym do tego {type}.",
+        "manageLevelRoles": "Zarządzanie rolami na poziomie {level}",
+        "noAccessTitle": "Nie zezwalać na dostęp?",
+        "noAccessDescription": "{name} nie będzie już mieć dostępu do zakresu {zakresu} ani do niczego w jego obrębie, o ile nie zostanie im przyznana tam jakaś rola.",
+        "noAccessSelectionDescription": "Wybrany członek, zespół lub profil nie będzie już miał dostępu do tego {type} ani do niczego w jego obrębie, o ile nie zostanie mu tam przypisana jakaś rola. | Wybranych {count} członków, zespołów lub profili nie będzie już miało dostępu do tego {type} ani do niczego w jego obrębie, o ile nie zostanie im tam przypisana jakaś rola.",
+        "noAccessConfirm": "Nie udzielić dostępu",
+        "error": {
+            "title": "Błąd pobrania danych",
+            "description": "W trakcie pobierania danych członków wystąpił błąd."
+        },
+        "identityRoleCount": "{count} profil typu {role} | liczba profili typu {role}: {count}"
+    },
+    "subjectRoleAssignments": {
+        "location": "{type} w {path}",
+        "application": "Aplikacja",
+        "table": "Tabela",
+        "view": "Widok",
+        "remove": "Usuń rolę na {name}",
+        "showMore": "Wyświetl kolejną {count} rolę | Wyświetl kolejne {count} role/ról"
+    },
+    "semanticSearchFieldSetting": {
+        "label": "Wyszukiwanie semantyczne",
+        "description": "Umożliwia wyszukiwanie wierszy na podst. ogólnego znaczenia zawartości tego pola, nawet, jeśli pole nie zawiera dokładnie tych samych słów. Opcję można wykorzystać w operacji wyszukiwania semantycznego.",
+        "unavailable": "Wyszukiwanie semantyczne wymaga skonfigurowania biblioteki pgvector oraz usługi embeddingu.",
+        "incompatible": "Opcja wyszukiwania semantycznego nie jest obsługiwana w przypadku tego typu pola.",
+        "indexing": "Trwa indeksacja wartości wyszukiwania semantycznego...",
+        "statusError": "Podane wartości nie zostały zindeksowane, ponieważ wystąpił błąd usługi embeddingu. Operacja zostanie ponowiona automatycznie.",
+        "statusPaused": "Indeksowanie zostało wstrzymane, ponieważ obszar roboczy nie ma już dostępu do wersji Advanced.",
+        "statusUnavailable": "Indeksowanie zostało wstrzymane, ponieważ wyszukiwanie semantyczne nie jest już skonfigurowane w tej instancji.",
+        "statusIncompatible": "Indeksowanie zostało wstrzymane, ponieważ wartość tego pola nie jest już tekstem; np. pole zostało usunięte. Operacja zostanie automatycznie wznowiona, gdy tekst pojawi się ponownie."
+    },
+    "enterpriseIdentities": {
+        "teams": "Zespoły",
+        "noTeams": "Brak zespołów",
+        "teamsLoadError": "Nie udało się wczytać zespołów.",
+        "teamsLoadErrorDescription": "Sprawdź połączenie i spróbuj ponownie.",
+        "retry": "Spróbuj ponownie"
     }
 }

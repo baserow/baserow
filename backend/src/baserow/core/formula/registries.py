@@ -238,5 +238,13 @@ class DataProviderTypeRegistry(
 
     name = "data_provider"
 
+    # The types registered in any data provider registry, so a formula can be
+    # told to read data without knowing which application it belongs to.
+    all_types: set[str] = set()
+
+    def register(self, instance: DataProviderTypeSubClass):
+        super().register(instance)
+        DataProviderTypeRegistry.all_types.add(instance.type)
+
 
 formula_runtime_function_registry = BaserowRuntimeFormulaFunctionRegistry()

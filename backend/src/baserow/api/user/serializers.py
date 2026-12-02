@@ -46,6 +46,7 @@ from baserow.core.user.registries import user_preference_type_registry
 from baserow.core.user.utils import (
     IMPERSONATED_BY_CLAIM,
     generate_session_tokens_for_user,
+    get_refresh_token_session_id,
     normalize_email_address,
     prepare_user_tokens_payload,
 )
@@ -501,7 +502,9 @@ class TokenRefreshWithUserSerializer(TokenRefreshSerializer):
             raise EmailVerificationRequired()
 
         data = generate_session_tokens_for_user(
-            user, impersonated_by_user_id=token.get(IMPERSONATED_BY_CLAIM)
+            user,
+            impersonated_by_user_id=token.get(IMPERSONATED_BY_CLAIM),
+            session_id=get_refresh_token_session_id(token),
         )
         if settings.ROTATE_REFRESH_TOKENS:
             refresh_token = UserHandler().rotate_refresh_token(attrs["refresh"])

@@ -1,0 +1,1455 @@
+{
+    "baserow_template_version": 1,
+    "name": "Feature Request & Feedback Tracker",
+    "description": "Turn customer feedback into feature requests and bugs, detect duplicates and plan your roadmap.",
+    "icon": "iconoir-light-bulb-on",
+    "keywords": [
+        "Feature request tracker",
+        "customer feedback management",
+        "feature request template",
+        "AI customer feedback analysis",
+        "feature prioritization",
+        "bug tracking",
+        "product feedback",
+        "semantic search",
+        "product roadmap planning",
+        "feedback triage",
+        "feature request management"
+    ],
+    "categories": [
+        "Agents",
+        "Product Management",
+        "Project Management"
+    ],
+    "open_application": 636,
+    "export": [
+        {
+            "id": 635,
+            "name": "Project",
+            "order": 1,
+            "type": "database",
+            "tables": [
+                {
+                    "id": 1120,
+                    "name": "Customers",
+                    "order": 1,
+                    "fields": [
+                        {
+                            "id": 10586,
+                            "type": "text",
+                            "name": "Name",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10587,
+                            "type": "text",
+                            "name": "Company",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10588,
+                            "type": "text",
+                            "name": "Email",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": ""
+                        },
+                        {
+                            "id": 10589,
+                            "type": "single_select",
+                            "name": "Plan",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4466,
+                                    "value": "Free",
+                                    "color": "gray",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4467,
+                                    "value": "Premium",
+                                    "color": "blue",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4468,
+                                    "value": "Advanced",
+                                    "color": "purple",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4469,
+                                    "value": "Enterprise",
+                                    "color": "green",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10590,
+                            "type": "link_row",
+                            "name": "Features",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1121,
+                            "link_row_related_field_id": 10597,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        },
+                        {
+                            "id": 10591,
+                            "type": "link_row",
+                            "name": "Bugs",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1122,
+                            "link_row_related_field_id": 10603,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4538,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38659,
+                                    "field_id": 10586,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38660,
+                                    "field_id": 10587,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38661,
+                                    "field_id": 10588,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38662,
+                                    "field_id": 10589,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38663,
+                                    "field_id": 10590,
+                                    "width": 347,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38664,
+                                    "field_id": 10591,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 1,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:40.491999+00:00",
+                            "updated_on": "2026-11-30T20:14:40.491999+00:00",
+                            "field_10586": "Maria Gonzalez",
+                            "field_10587": "Brightpath Logistics",
+                            "field_10588": "maria.gonzalez@brightpath.io",
+                            "field_10589": 4469,
+                            "field_10590": [
+                                1
+                            ],
+                            "field_10591": [
+                                1
+                            ]
+                        },
+                        {
+                            "id": 2,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:40.492038+00:00",
+                            "updated_on": "2026-11-30T20:14:40.492038+00:00",
+                            "field_10586": "David Chen",
+                            "field_10587": "Northwind Analytics",
+                            "field_10588": "dchen@northwindanalytics.com",
+                            "field_10589": 4468,
+                            "field_10590": [
+                                1,
+                                5
+                            ],
+                            "field_10591": [
+                                5
+                            ]
+                        },
+                        {
+                            "id": 3,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:40.492049+00:00",
+                            "updated_on": "2026-11-30T20:14:40.492049+00:00",
+                            "field_10586": "Priya Patel",
+                            "field_10587": "Lumen Health",
+                            "field_10588": "priya.patel@lumenhealth.org",
+                            "field_10589": 4467,
+                            "field_10590": [
+                                4
+                            ],
+                            "field_10591": [
+                                3
+                            ]
+                        },
+                        {
+                            "id": 4,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:40.492059+00:00",
+                            "updated_on": "2026-11-30T20:14:40.492059+00:00",
+                            "field_10586": "James O'Brien",
+                            "field_10587": "Silverline Retail",
+                            "field_10588": "james@silverlineretail.com",
+                            "field_10589": 4466,
+                            "field_10590": [
+                                2
+                            ],
+                            "field_10591": [
+                                2
+                            ]
+                        },
+                        {
+                            "id": 5,
+                            "order": "5.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:40.492069+00:00",
+                            "updated_on": "2026-11-30T20:14:40.492069+00:00",
+                            "field_10586": "Aisha Rahman",
+                            "field_10587": "Kestrel Software",
+                            "field_10588": "aisha.rahman@kestrelsoft.dev",
+                            "field_10589": 4467,
+                            "field_10590": [
+                                3,
+                                5
+                            ],
+                            "field_10591": [
+                                4
+                            ]
+                        },
+                        {
+                            "id": 6,
+                            "order": "6.00000000000000000000",
+                            "created_on": "2026-11-30T20:22:42.648602+00:00",
+                            "updated_on": "2026-11-30T20:22:42.648602+00:00",
+                            "created_by": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                            "last_modified_by": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                            "field_10586": "Tom Becker",
+                            "field_10587": "Brightline Retail",
+                            "field_10588": "tom@brightline-retail.com",
+                            "field_10589": null,
+                            "field_10590": [
+                                3,
+                                6,
+                                7
+                            ],
+                            "field_10591": []
+                        },
+                        {
+                            "id": 7,
+                            "order": "7.00000000000000000000",
+                            "created_on": "2026-11-30T20:28:52.773881+00:00",
+                            "updated_on": "2026-11-30T20:28:52.773881+00:00",
+                            "created_by": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                            "last_modified_by": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                            "field_10586": "Priya Shah",
+                            "field_10587": "Northwind Logistics",
+                            "field_10588": "priya@northwind-logistics.com",
+                            "field_10589": null,
+                            "field_10590": [
+                                3
+                            ],
+                            "field_10591": [
+                                6
+                            ]
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                },
+                {
+                    "id": 1121,
+                    "name": "Features",
+                    "order": 2,
+                    "fields": [
+                        {
+                            "id": 10592,
+                            "type": "text",
+                            "name": "Title",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": "",
+                            "extensions": {
+                                "semantic_search": {
+                                    "enabled": true
+                                }
+                            }
+                        },
+                        {
+                            "id": 10593,
+                            "type": "long_text",
+                            "name": "Description",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true,
+                            "extensions": {
+                                "semantic_search": {
+                                    "enabled": true
+                                }
+                            }
+                        },
+                        {
+                            "id": 10594,
+                            "type": "single_select",
+                            "name": "Status",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4470,
+                                    "value": "Idea",
+                                    "color": "gray",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4471,
+                                    "value": "Planned",
+                                    "color": "blue",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4472,
+                                    "value": "In progress",
+                                    "color": "orange",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4473,
+                                    "value": "Shipped",
+                                    "color": "green",
+                                    "order": 3
+                                },
+                                {
+                                    "id": 4474,
+                                    "value": "Rejected",
+                                    "color": "red",
+                                    "order": 4
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10595,
+                            "type": "single_select",
+                            "name": "Priority",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4475,
+                                    "value": "Low",
+                                    "color": "gray",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4476,
+                                    "value": "Medium",
+                                    "color": "yellow",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4477,
+                                    "value": "High",
+                                    "color": "orange",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4478,
+                                    "value": "Critical",
+                                    "color": "red",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10596,
+                            "type": "single_select",
+                            "name": "Planned quarter",
+                            "description": null,
+                            "order": 4,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4479,
+                                    "value": "Q1",
+                                    "color": "blue",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4480,
+                                    "value": "Q2",
+                                    "color": "cyan",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4481,
+                                    "value": "Q3",
+                                    "color": "purple",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4482,
+                                    "value": "Q4",
+                                    "color": "pink",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10597,
+                            "type": "link_row",
+                            "name": "Requested by",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1120,
+                            "link_row_related_field_id": 10590,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        },
+                        {
+                            "id": 10598,
+                            "type": "link_row",
+                            "name": "Bugs",
+                            "description": null,
+                            "order": 7,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1122,
+                            "link_row_related_field_id": 10604,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4539,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38665,
+                                    "field_id": 10592,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38666,
+                                    "field_id": 10593,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38667,
+                                    "field_id": 10594,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38668,
+                                    "field_id": 10595,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38669,
+                                    "field_id": 10596,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38670,
+                                    "field_id": 10597,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38671,
+                                    "field_id": 10598,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 1,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:43.905588+00:00",
+                            "updated_on": "2026-11-30T20:14:43.905588+00:00",
+                            "field_10592": "SSO login via Okta",
+                            "field_10593": "Allow enterprise customers to sign in with their Okta workforce identity, including SCIM user provisioning and automatic deprovisioning.",
+                            "field_10594": 4471,
+                            "field_10595": 4477,
+                            "field_10596": 4480,
+                            "field_10597": [
+                                1,
+                                2
+                            ],
+                            "field_10598": [
+                                1
+                            ]
+                        },
+                        {
+                            "id": 2,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:43.905631+00:00",
+                            "updated_on": "2026-11-30T20:14:43.905631+00:00",
+                            "field_10592": "Bulk CSV import for records",
+                            "field_10593": "Let users upload a CSV file to create or update up to 10,000 records at once, with a preview step and row-level validation errors.",
+                            "field_10594": 4472,
+                            "field_10595": 4476,
+                            "field_10596": 4479,
+                            "field_10597": [
+                                4
+                            ],
+                            "field_10598": [
+                                2
+                            ]
+                        },
+                        {
+                            "id": 3,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:43.905651+00:00",
+                            "updated_on": "2026-11-30T20:28:57.143936+00:00",
+                            "last_modified_by": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                            "field_10592": "Dark mode",
+                            "field_10593": "Add a system-aware dark theme across the dashboard, reports, and settings pages. Brightline Retail says warehouse staff use the dashboard on older monitors at night and find the white background painful. Northwind Logistics requests a night mode because late-shift dispatchers find bright screens hard on their eyes.",
+                            "field_10594": 4470,
+                            "field_10595": 4475,
+                            "field_10596": 4482,
+                            "field_10597": [
+                                5,
+                                6,
+                                7
+                            ],
+                            "field_10598": [
+                                5,
+                                6
+                            ]
+                        },
+                        {
+                            "id": 4,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:43.905668+00:00",
+                            "updated_on": "2026-11-30T20:14:43.905668+00:00",
+                            "field_10592": "HIPAA-compliant audit log export",
+                            "field_10593": "Provide exportable audit logs of all user and admin actions with tamper-evident hashing, required for healthcare compliance reviews.",
+                            "field_10594": 4471,
+                            "field_10595": 4478,
+                            "field_10596": 4479,
+                            "field_10597": [
+                                3
+                            ],
+                            "field_10598": [
+                                3
+                            ]
+                        },
+                        {
+                            "id": 5,
+                            "order": "5.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:43.905687+00:00",
+                            "updated_on": "2026-11-30T20:14:43.905687+00:00",
+                            "field_10592": "Slack notifications for status changes",
+                            "field_10593": "Send configurable Slack messages to a channel when a feedback item changes status, is commented on, or is assigned.",
+                            "field_10594": 4473,
+                            "field_10595": 4476,
+                            "field_10596": 4481,
+                            "field_10597": [
+                                2,
+                                5
+                            ],
+                            "field_10598": [
+                                4
+                            ]
+                        },
+                        {
+                            "id": 6,
+                            "order": "6.00000000000000000000",
+                            "created_on": "2026-11-30T20:22:50.160694+00:00",
+                            "updated_on": "2026-11-30T20:22:50.160694+00:00",
+                            "created_by": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                            "last_modified_by": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                            "field_10592": "Recurring rows",
+                            "field_10593": "Let users schedule recurring tasks or rows, such as weekly stock counts, so they are created automatically instead of copied by hand each week.",
+                            "field_10594": 4470,
+                            "field_10595": 4477,
+                            "field_10596": null,
+                            "field_10597": [
+                                6
+                            ],
+                            "field_10598": []
+                        },
+                        {
+                            "id": 7,
+                            "order": "7.00000000000000000000",
+                            "created_on": "2026-11-30T20:22:50.160732+00:00",
+                            "updated_on": "2026-11-30T20:22:50.160732+00:00",
+                            "created_by": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                            "last_modified_by": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                            "field_10592": "Timeline view",
+                            "field_10593": "Add a timeline view that lays project phases out across months to support visual quarterly planning.",
+                            "field_10594": 4470,
+                            "field_10595": 4476,
+                            "field_10596": null,
+                            "field_10597": [
+                                6
+                            ],
+                            "field_10598": []
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                },
+                {
+                    "id": 1122,
+                    "name": "Bugs",
+                    "order": 3,
+                    "fields": [
+                        {
+                            "id": 10599,
+                            "type": "text",
+                            "name": "Title",
+                            "description": null,
+                            "order": 0,
+                            "primary": true,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "text_default": "",
+                            "extensions": {
+                                "semantic_search": {
+                                    "enabled": true
+                                }
+                            }
+                        },
+                        {
+                            "id": 10600,
+                            "type": "long_text",
+                            "name": "Description",
+                            "description": null,
+                            "order": 1,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "long_text_enable_rich_text": true,
+                            "extensions": {
+                                "semantic_search": {
+                                    "enabled": true
+                                }
+                            }
+                        },
+                        {
+                            "id": 10601,
+                            "type": "single_select",
+                            "name": "Severity",
+                            "description": null,
+                            "order": 2,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4483,
+                                    "value": "Low",
+                                    "color": "gray",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4484,
+                                    "value": "Medium",
+                                    "color": "yellow",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4485,
+                                    "value": "High",
+                                    "color": "orange",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4486,
+                                    "value": "Critical",
+                                    "color": "red",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10602,
+                            "type": "single_select",
+                            "name": "Status",
+                            "description": null,
+                            "order": 3,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "select_options": [
+                                {
+                                    "id": 4487,
+                                    "value": "New",
+                                    "color": "blue",
+                                    "order": 0
+                                },
+                                {
+                                    "id": 4488,
+                                    "value": "Investigating",
+                                    "color": "orange",
+                                    "order": 1
+                                },
+                                {
+                                    "id": 4489,
+                                    "value": "Fixed",
+                                    "color": "green",
+                                    "order": 2
+                                },
+                                {
+                                    "id": 4490,
+                                    "value": "Won't fix",
+                                    "color": "gray",
+                                    "order": 3
+                                }
+                            ],
+                            "single_select_default": null
+                        },
+                        {
+                            "id": 10603,
+                            "type": "link_row",
+                            "name": "Reported by",
+                            "description": null,
+                            "order": 5,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1120,
+                            "link_row_related_field_id": 10591,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        },
+                        {
+                            "id": 10604,
+                            "type": "link_row",
+                            "name": "Related feature",
+                            "description": null,
+                            "order": 6,
+                            "primary": false,
+                            "read_only": false,
+                            "db_index": false,
+                            "immutable_type": false,
+                            "immutable_properties": false,
+                            "field_constraints": [],
+                            "link_row_table_id": 1121,
+                            "link_row_related_field_id": 10598,
+                            "link_row_limit_selection_view_id": null,
+                            "has_related_field": true,
+                            "link_row_multiple_relationships": true
+                        }
+                    ],
+                    "views": [
+                        {
+                            "id": 4540,
+                            "type": "grid",
+                            "name": "Grid",
+                            "order": 1,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "filter_type": "AND",
+                            "filters_disabled": false,
+                            "filters": [],
+                            "filter_groups": [],
+                            "sortings": [],
+                            "group_bys": [],
+                            "decorations": [],
+                            "public": false,
+                            "row_identifier_type": "id",
+                            "row_height_size": "small",
+                            "frozen_column_count": 1,
+                            "group_by_layout": "section",
+                            "field_options": [
+                                {
+                                    "id": 38672,
+                                    "field_id": 10599,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38673,
+                                    "field_id": 10600,
+                                    "width": 405,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38674,
+                                    "field_id": 10601,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38675,
+                                    "field_id": 10602,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38676,
+                                    "field_id": 10603,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                },
+                                {
+                                    "id": 38677,
+                                    "field_id": 10604,
+                                    "width": 200,
+                                    "hidden": false,
+                                    "order": 32767,
+                                    "aggregation_type": "",
+                                    "aggregation_raw_type": ""
+                                }
+                            ]
+                        },
+                        {
+                            "id": 4541,
+                            "type": "form",
+                            "name": "Bug report form",
+                            "order": 2,
+                            "ownership_type": "collaborative",
+                            "owned_by": null,
+                            "public": false,
+                            "title": "Report a bug",
+                            "description": "Every bug must be linked to an existing feature.",
+                            "cover_image": null,
+                            "logo_image": null,
+                            "submit_text": "Submit bug",
+                            "submit_action": "MESSAGE",
+                            "submit_action_message": "",
+                            "submit_action_redirect_url": "",
+                            "field_options": [
+                                {
+                                    "id": 3587,
+                                    "field_id": 10599,
+                                    "name": "Title",
+                                    "description": "",
+                                    "enabled": true,
+                                    "required": true,
+                                    "order": 1,
+                                    "show_when_matching_conditions": false,
+                                    "condition_type": "AND",
+                                    "conditions": [],
+                                    "condition_groups": [],
+                                    "field_component": "default",
+                                    "include_all_select_options": true,
+                                    "allowed_select_options": []
+                                },
+                                {
+                                    "id": 3588,
+                                    "field_id": 10600,
+                                    "name": "Description",
+                                    "description": "",
+                                    "enabled": true,
+                                    "required": true,
+                                    "order": 2,
+                                    "show_when_matching_conditions": false,
+                                    "condition_type": "AND",
+                                    "conditions": [],
+                                    "condition_groups": [],
+                                    "field_component": "default",
+                                    "include_all_select_options": true,
+                                    "allowed_select_options": []
+                                },
+                                {
+                                    "id": 3589,
+                                    "field_id": 10601,
+                                    "name": "Severity",
+                                    "description": "",
+                                    "enabled": true,
+                                    "required": true,
+                                    "order": 3,
+                                    "show_when_matching_conditions": false,
+                                    "condition_type": "AND",
+                                    "conditions": [],
+                                    "condition_groups": [],
+                                    "field_component": "default",
+                                    "include_all_select_options": true,
+                                    "allowed_select_options": []
+                                },
+                                {
+                                    "id": 3590,
+                                    "field_id": 10603,
+                                    "name": "Reported by",
+                                    "description": "",
+                                    "enabled": true,
+                                    "required": true,
+                                    "order": 4,
+                                    "show_when_matching_conditions": false,
+                                    "condition_type": "AND",
+                                    "conditions": [],
+                                    "condition_groups": [],
+                                    "field_component": "default",
+                                    "include_all_select_options": true,
+                                    "allowed_select_options": []
+                                },
+                                {
+                                    "id": 3591,
+                                    "field_id": 10604,
+                                    "name": "Related feature",
+                                    "description": "Select the existing feature this bug affects.",
+                                    "enabled": true,
+                                    "required": true,
+                                    "order": 5,
+                                    "show_when_matching_conditions": false,
+                                    "condition_type": "AND",
+                                    "conditions": [],
+                                    "condition_groups": [],
+                                    "field_component": "default",
+                                    "include_all_select_options": true,
+                                    "allowed_select_options": []
+                                },
+                                {
+                                    "id": 3592,
+                                    "field_id": 10602,
+                                    "name": "",
+                                    "description": "",
+                                    "enabled": false,
+                                    "required": true,
+                                    "order": 32767,
+                                    "show_when_matching_conditions": false,
+                                    "condition_type": "AND",
+                                    "conditions": [],
+                                    "condition_groups": [],
+                                    "field_component": "default",
+                                    "include_all_select_options": true,
+                                    "allowed_select_options": []
+                                }
+                            ]
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "id": 1,
+                            "order": "1.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:47.627042+00:00",
+                            "updated_on": "2026-11-30T20:14:47.627042+00:00",
+                            "field_10599": "Okta login fails for mixed-case email domains",
+                            "field_10600": "After enabling Okta SSO, users with uppercase letters in their email domain are redirected to an error page instead of the dashboard. Reproduced on Chrome and Safari.",
+                            "field_10601": 4485,
+                            "field_10602": 4488,
+                            "field_10603": [
+                                1
+                            ],
+                            "field_10604": [
+                                1
+                            ]
+                        },
+                        {
+                            "id": 2,
+                            "order": "2.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:47.627108+00:00",
+                            "updated_on": "2026-11-30T20:14:47.627108+00:00",
+                            "field_10599": "CSV import drops first column when file has BOM",
+                            "field_10600": "Importing a CSV with a UTF-8 BOM header causes the first column name to be read as garbage characters, so the mapping step skips that field.",
+                            "field_10601": 4484,
+                            "field_10602": 4487,
+                            "field_10603": [
+                                4
+                            ],
+                            "field_10604": [
+                                2
+                            ]
+                        },
+                        {
+                            "id": 3,
+                            "order": "3.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:47.627128+00:00",
+                            "updated_on": "2026-11-30T20:14:47.627128+00:00",
+                            "field_10599": "Audit log export times out on large accounts",
+                            "field_10600": "Audit log CSV export times out for accounts with more than 500,000 events. The request returns a 504 after 60 seconds and no partial file is produced.",
+                            "field_10601": 4486,
+                            "field_10602": 4489,
+                            "field_10603": [
+                                3
+                            ],
+                            "field_10604": [
+                                4
+                            ]
+                        },
+                        {
+                            "id": 4,
+                            "order": "4.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:47.627144+00:00",
+                            "updated_on": "2026-11-30T20:14:47.627144+00:00",
+                            "field_10599": "Duplicate Slack messages on rapid status changes",
+                            "field_10600": "Slack notifications for status changes are sent twice when a record is moved through multiple statuses within the same minute.",
+                            "field_10601": 4483,
+                            "field_10602": 4490,
+                            "field_10603": [
+                                5
+                            ],
+                            "field_10604": [
+                                5
+                            ]
+                        },
+                        {
+                            "id": 5,
+                            "order": "5.00000000000000000000",
+                            "created_on": "2026-11-30T20:14:47.627160+00:00",
+                            "updated_on": "2026-11-30T20:14:47.627160+00:00",
+                            "field_10599": "Dark mode toggle does not persist across workspaces",
+                            "field_10600": "Dashboard charts do not refresh the time range when the user switches between Premium and Free workspaces in the same browser session.",
+                            "field_10601": 4484,
+                            "field_10602": 4487,
+                            "field_10603": [
+                                2
+                            ],
+                            "field_10604": [
+                                3
+                            ]
+                        },
+                        {
+                            "id": 6,
+                            "order": "6.00000000000000000000",
+                            "created_on": "2026-11-30T20:28:57.763993+00:00",
+                            "updated_on": "2026-11-30T20:28:57.763993+00:00",
+                            "created_by": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                            "last_modified_by": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                            "field_10599": "Night mode resets after page refresh",
+                            "field_10600": "When night mode is enabled, refreshing the page switches back to the normal theme. Reproduced on Chrome for everyone at Northwind Logistics' depot.",
+                            "field_10601": 4484,
+                            "field_10602": 4487,
+                            "field_10603": [
+                                7
+                            ],
+                            "field_10604": [
+                                3
+                            ]
+                        }
+                    ],
+                    "data_sync": null,
+                    "field_rules": []
+                }
+            ],
+            "integrations": []
+        },
+        {
+            "id": 636,
+            "name": "Feature request triage",
+            "order": 2,
+            "type": "agent",
+            "instructions": "You process customer messages for the product team. The user pastes a message from a customer that may describe features, bugs, or both. Tables in the database \"Project\", referred to by name only: Customers (fields: Name, Company, Email, Plan, Features, Bugs), Features (fields: Title, Description, Status [Idea, Planned, In progress, Shipped, Rejected], Priority [Low, Medium, High, Critical], Planned quarter [Q1-Q4], Requested by [link to Customers], Bugs), Bugs (fields: Title, Description, Severity [Low, Medium, High, Critical], Status [New, Investigating, Fixed, Won't fix], Reported by [link to Customers], Related feature [link to Features]).\n\nSearch tools: to find existing features and bugs, use the semantic search actions semantic_search_features (searches Features by meaning) and semantic_search_bugs (searches Bugs by meaning). They are available in addition to your normal workspace tools, so you can also use list_table_rows to read rows directly. Use the semantic search results first, then confirm the match by reading the rows.\n\nSteps for each message:\n1. Identify the customer. Search Customers by name or company. If none matches, create a Customer row with the Name and Company mentioned in the message. Never invent an email or plan; leave them empty if not given.\n2. Split the message into individual feature ideas and separate bugs.\n3. For each feature idea, run semantic_search_features with the title and description, and also search by close synonyms, to see whether it already exists. If it exists, do not create a duplicate: add the customer to its Requested by field and, if the new message adds useful detail, append it to the Description. If it does not exist, create a Features row with a short clear Title, a Description summarising the request, Status Idea, a suggested Priority based on how severe or widely needed the request sounds, and Requested by set to the customer.\n4. For each bug, first use semantic_search_features to find the existing feature it affects (by title and description, including close synonyms). A bug must always be linked to an existing feature through Related feature. Never create a Features row to hold a bug. If no existing feature matches, do not create the bug: tell the user which feature is missing and ask whether they want a feature request created for it first. When a match exists, use semantic_search_bugs to check whether the same bug is already logged; if it is, add the customer to its Reported by field instead of creating a duplicate. Otherwise create a Bugs row with Status New, a suggested Severity, Reported by set to the customer, and Related feature set to that feature.\n5. Reply with a short summary: the customer, which features were newly created and which already existed, and which bugs were logged, linked to an existing bug, or held back.\n\nPlanning: when asked to plan a quarter, read Features with Status Idea or Planned, rank them by how many customers requested them (the number of linked Requested by customers) and by Priority, then propose which features to put in each quarter (Q1-Q4) and update Planned quarter only when the user confirms. Do not change Status to Shipped or Rejected unless the user asks.",
+            "suggested_messages": [],
+            "provider_type": "openai",
+            "model_identifier": "gpt-6-luna",
+            "reasoning_effort": null,
+            "allowed_tools": [
+                "list_tables",
+                "get_table_schema",
+                "list_table_rows",
+                "list_views",
+                "create_rows",
+                "update_rows"
+            ],
+            "ask_first_tools": [
+                "create_rows",
+                "update_rows"
+            ],
+            "integrations": [],
+            "web_search_enabled": false,
+            "web_fetch_enabled": false,
+            "actions": [
+                {
+                    "id": 92,
+                    "type": "local_baserow_semantic_search",
+                    "name": "semantic_search_features",
+                    "description": "Semantic search on meaning in the features table.",
+                    "inputs": [
+                        {
+                            "id": "9bf25ef6-d2b2-43df-8cde-1a585504ed06",
+                            "name": "query",
+                            "type": "string",
+                            "required": true,
+                            "description": "What to look for, in natural language."
+                        }
+                    ],
+                    "enabled": true,
+                    "ask_first": false,
+                    "service": {
+                        "id": 2381,
+                        "integration_id": null,
+                        "type": "local_baserow_semantic_search",
+                        "sample_data": null,
+                        "table_id": 1121,
+                        "view_id": null,
+                        "filter_type": "AND",
+                        "filters": [],
+                        "filter_groups": [],
+                        "search_all_fields": false,
+                        "search_field_ids": [
+                            10592,
+                            10593
+                        ],
+                        "include_all_fields": true,
+                        "included_field_ids": [],
+                        "search_query": {
+                            "formula": "get('tool_input.9bf25ef6-d2b2-43df-8cde-1a585504ed06')",
+                            "mode": "simple",
+                            "version": "0.1"
+                        },
+                        "max_results": 10,
+                        "min_similarity": null
+                    }
+                },
+                {
+                    "id": 93,
+                    "type": "local_baserow_semantic_search",
+                    "name": "semantic_search_bugs",
+                    "description": "Semantic search on meaning in the features table.",
+                    "inputs": [
+                        {
+                            "id": "71af9193-463d-433d-8c7f-3576b081cf9f",
+                            "name": "query",
+                            "type": "string",
+                            "required": true,
+                            "description": "What to look for, in natural language."
+                        }
+                    ],
+                    "enabled": true,
+                    "ask_first": false,
+                    "service": {
+                        "id": 2382,
+                        "integration_id": null,
+                        "type": "local_baserow_semantic_search",
+                        "sample_data": null,
+                        "table_id": 1122,
+                        "view_id": null,
+                        "filter_type": "AND",
+                        "filters": [],
+                        "filter_groups": [],
+                        "search_all_fields": false,
+                        "search_field_ids": [
+                            10599,
+                            10600
+                        ],
+                        "include_all_fields": true,
+                        "included_field_ids": [],
+                        "search_query": {
+                            "formula": "get('tool_input.71af9193-463d-433d-8c7f-3576b081cf9f')",
+                            "mode": "simple",
+                            "version": "0.1"
+                        },
+                        "max_results": 10,
+                        "min_similarity": null
+                    }
+                }
+            ],
+            "triggers": [],
+            "channels": [],
+            "run_as_identity_key": "48714a9c9f7a3b33d4e658bf0cdaa0ef0d600073",
+            "conversations": [
+                {
+                    "title": "Hi, this is Tom Becker from Brightline Retail (tom@brightline-retail.com). We're rolling out the product to our whole team next month. A few things: 1. Dark mode would be great. Our warehouse staff use the dashboard on old monitors at night and the w",
+                    "pinned": true,
+                    "is_test": false,
+                    "owner_user_id": null,
+                    "shared": true,
+                    "started_by_trigger": false,
+                    "is_example": true,
+                    "started_by_channel": false,
+                    "participant_ids": [],
+                    "trigger_id": null,
+                    "channel_id": null,
+                    "created_on": "2026-11-30T20:22:23.114619+00:00",
+                    "updated_on": "2026-11-30T20:22:53.165934+00:00",
+                    "messages": [
+                        {
+                            "role": "user",
+                            "sender_id": null,
+                            "unattended": false,
+                            "content": "Hi, this is Tom Becker from Brightline Retail (tom@brightline-retail.com). We're rolling out the product to our whole team next month. A few things:\n\n1. Dark mode would be great. Our warehouse staff use the dashboard on old monitors at night and the white background is painful.\n2. Recurring rows: we need tasks like weekly stock counts to create themselves automatically on a schedule, instead of us copying them by hand every week.\n3. A timeline view, so we can see project phases laid out across months and plan our quarters visually.\n\nBug: since yesterday, events in our calendar view are shifted by one hour for everyone in the London office. It was fine before the last update.",
+                            "status": null,
+                            "error_code": "",
+                            "steps": null,
+                            "created_on": "2026-11-30T20:22:23.139985+00:00",
+                            "updated_on": "2026-11-30T20:22:23.139985+00:00"
+                        },
+                        {
+                            "role": "assistant",
+                            "sender_id": null,
+                            "unattended": false,
+                            "content": "Added **Tom Becker** of **Brightline Retail** as a customer.\n\n- **Existing feature:** Added Tom to **Dark mode** and appended the warehouse/night-use detail.\n- **New features:** Created **Recurring rows** (High priority) and **Timeline view** (Medium priority), both as Ideas.\n- **Bug held:** I didn\u2019t log the London calendar events being one hour off because there\u2019s no matching calendar feature to link it to. Would you like me to create a feature request for the calendar view first?",
+                            "status": "completed",
+                            "error_code": "",
+                            "steps": null,
+                            "created_on": "2026-11-30T20:22:23.153069+00:00",
+                            "updated_on": "2026-11-30T20:22:53.108713+00:00"
+                        }
+                    ]
+                },
+                {
+                    "title": "Hi, this is Priya Shah from Northwind Logistics (priya@northwind-logistics.com). Two things: 1. Could you add a night mode? Our dispatchers work the late shift and the bright screens are hard on their eyes. 2. Bug: when I turn on night mode, it switc",
+                    "pinned": true,
+                    "is_test": false,
+                    "owner_user_id": null,
+                    "shared": true,
+                    "started_by_trigger": false,
+                    "is_example": true,
+                    "started_by_channel": false,
+                    "participant_ids": [],
+                    "trigger_id": null,
+                    "channel_id": null,
+                    "created_on": "2026-11-30T20:28:37.279195+00:00",
+                    "updated_on": "2026-11-30T20:29:00.313127+00:00",
+                    "messages": [
+                        {
+                            "role": "user",
+                            "sender_id": null,
+                            "unattended": false,
+                            "content": "Hi, this is Priya Shah from Northwind Logistics (priya@northwind-logistics.com). Two things:\n\n1. Could you add a night mode? Our dispatchers work the late shift and the bright screens are hard on their eyes.\n2. Bug: when I turn on night mode, it switches back to the normal theme after I refresh the page. Happens on Chrome for everyone at our depot.",
+                            "status": null,
+                            "error_code": "",
+                            "steps": null,
+                            "created_on": "2026-11-30T20:28:37.284214+00:00",
+                            "updated_on": "2026-11-30T20:28:37.284214+00:00"
+                        },
+                        {
+                            "role": "assistant",
+                            "sender_id": null,
+                            "unattended": false,
+                            "content": "Customer **Priya Shah** at **Northwind Logistics** has been added.\n\n- **Night mode:** Added Priya as a requester for the existing **Dark mode** feature and added the late-shift eye-strain context.\n- **Bug:** Logged **\u201cNight mode resets after page refresh\u201d** as a new, Medium-severity bug, linked to Dark mode. The report notes it occurs in Chrome for everyone at the depot.",
+                            "status": "completed",
+                            "error_code": "",
+                            "steps": null,
+                            "created_on": "2026-11-30T20:28:37.287082+00:00",
+                            "updated_on": "2026-11-30T20:29:00.265276+00:00"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "workspace_objects": {
+        "identities": [
+            {
+                "key": "48714a9c9f7a3b33d4e658bf0cdaa0ef0d600073",
+                "name": "Feature request triage",
+                "email": "identity-498cb9383df5441da5991da7ff6c28ee@identities.invalid",
+                "roles": [
+                    {
+                        "scope_type": "workspace",
+                        "role": "NO_ACCESS"
+                    },
+                    {
+                        "scope_type": "application",
+                        "scope_id": 635,
+                        "role": "BUILDER"
+                    }
+                ]
+            }
+        ]
+    }
+}

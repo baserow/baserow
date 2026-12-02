@@ -16,6 +16,8 @@ from redis.exceptions import ReadOnlyError as RedisReadOnlyError
 # failover), so the next command fails with "Connection closed by server". RESP2
 # restores the check. Fixed upstream in redis-py 8.2.0, after which this can go.
 ASYNC_REDIS_PROTOCOL = 2
+# redis-py 8 caps an unset asyncio pool at 100 and fails every command beyond it.
+ASYNC_REDIS_MAX_CONNECTIONS = 1000
 
 
 def async_redis_retry(*errors: type[Exception]) -> AsyncRetry:
@@ -47,6 +49,7 @@ def async_redis_pool_options() -> dict[str, Any]:
 
     return {
         "protocol": ASYNC_REDIS_PROTOCOL,
+        "max_connections": ASYNC_REDIS_MAX_CONNECTIONS,
         "checkout_retry": async_redis_retry(RedisConnectionError),
         "retry": async_redis_retry(RedisReadOnlyError),
     }

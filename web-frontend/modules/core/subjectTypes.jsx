@@ -2,7 +2,6 @@ import Avatar from '@baserow/modules/core/components/Avatar'
 import nameAbbreviation from '@baserow/modules/core/filters/nameAbbreviation'
 import { Registerable } from '@baserow/modules/core/registry'
 import IdentityService from '@baserow/modules/core/services/identity'
-import { FF_IDENTITIES } from '@baserow/modules/core/plugins/featureFlags'
 
 export class SubjectType extends Registerable {
   /** Component owning this subject type's avatar color, icon and shape. */
@@ -236,7 +235,6 @@ export class UserSubjectType extends SubjectType {
   async fetchAssignableSubjects(workspace) {
     const users = workspace.users || []
     if (
-      !this.app.$featureFlagIsEnabled?.(FF_IDENTITIES) ||
       !this.app.$hasPermission(
         'workspace.list_identities',
         workspace,

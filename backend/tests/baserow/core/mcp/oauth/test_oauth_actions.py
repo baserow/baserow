@@ -129,20 +129,23 @@ def test_disconnect_records_action(client, api_client, data_fixture, done_action
 
 @pytest.mark.django_db
 @override_settings(POSTHOG_ENABLED=True)
-def test_disconnect_sends_posthog_event_with_the_app(client, api_client, data_fixture):
+def test_disconnect_sends_posthog_event_with_the_app(
+    client, api_client, data_fixture, django_capture_on_commit_callbacks
+):
     user, token = data_fixture.create_user_and_token()
     workspace = data_fixture.create_workspace(user=user)
     client_id = cimd_client(client, client_name="My app")
     tokens = obtain_tokens(client, api_client, token, workspace, client_id=client_id)
 
     with patch("baserow.core.posthog.capture_user_event") as capture:
-        response = api_client.delete(
-            reverse(
-                "api:mcp:oauth_connection",
-                kwargs={"connection_id": tokens["endpoint_id"]},
-            ),
-            HTTP_AUTHORIZATION=f"JWT {token}",
-        )
+        with django_capture_on_commit_callbacks(execute=True):
+            response = api_client.delete(
+                reverse(
+                    "api:mcp:oauth_connection",
+                    kwargs={"connection_id": tokens["endpoint_id"]},
+                ),
+                HTTP_AUTHORIZATION=f"JWT {token}",
+            )
 
     assert response.status_code == 204
     capture.assert_called_once()

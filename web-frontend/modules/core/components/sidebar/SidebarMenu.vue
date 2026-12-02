@@ -69,6 +69,44 @@
         <NotificationPanel ref="notificationPanel" />
       </li>
 
+      <nuxt-link
+        v-if="
+          $hasPermission(
+            'workspace.list_workspace_users',
+            selectedWorkspace,
+            selectedWorkspace.id
+          )
+        "
+        v-slot="{ href, navigate, prefetch, shouldPrefetch }"
+        custom
+        prefetch-on="interaction"
+        :to="{
+          name: 'settings-members',
+          params: {
+            workspaceId: selectedWorkspace.id,
+          },
+        }"
+      >
+        <li class="tree__item" :class="{ active: isManagementPage }">
+          <div class="tree__action sidebar__action">
+            <a
+              :href="href"
+              class="tree__link"
+              :aria-current="isManagementPage ? 'page' : undefined"
+              @click="navigate"
+              @pointerenter="shouldPrefetch('interaction') && prefetch()"
+              @focus="shouldPrefetch('interaction') && prefetch()"
+            >
+              <i class="tree__icon baserow-icon-team" aria-hidden="true"></i>
+              <span class="tree__link-text">{{ $t('sidebar.members') }}</span>
+              <span v-if="membersCount" class="sidebar__item-count">{{
+                membersCount
+              }}</span>
+            </a>
+          </div>
+        </li>
+      </nuxt-link>
+
       <component
         :is="component"
         v-for="(component, index) in sidebarWorkspaceComponents"
@@ -217,6 +255,10 @@
 
 <script>
 import { mapGetters } from 'vuex'
+import {
+  canListIdentities,
+  getWorkspaceMembersCount,
+} from '@baserow/modules/core/utils/workspace'
 import { workspaceLearningResources } from '@baserow/modules/core/utils/workspaceLearningResources'
 import sidebarTabOrder from '@baserow/modules/core/directives/sidebarTabOrder'
 import NotificationPanel from '@baserow/modules/core/components/NotificationPanel'
@@ -253,13 +295,21 @@ export default {
     return { openMenu: null, workspaceLearningResources }
   },
   computed: {
-    isSettingsPage() {
+    membersCount() {
+      return getWorkspaceMembersCount(
+        this.selectedWorkspace,
+        canListIdentities(this, this.selectedWorkspace)
+      )
+    },
+    isManagementPage() {
       return [
         'settings-members',
         'settings-teams',
         'settings-identities',
-        'workspace-audit-log',
       ].includes(this.$route.name)
+    },
+    isSettingsPage() {
+      return this.$route.name === 'workspace-audit-log'
     },
     sidebarWorkspaceComponents() {
       return Object.values(this.$registry.getAll('plugin'))

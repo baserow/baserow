@@ -1,4 +1,63 @@
 {
+    "rowCommentTrigger": {
+        "name": "Rij-opmerking is geplaatst",
+        "description": "Wanneer een persoon een opmerking plaatst bij een rij in de geselecteerde tabel. Opmerkingen die door agents zijn geplaatst, worden genegeerd.",
+        "inTable": "Rij-opmerking is geplaatst in {tableName}",
+        "onlyWhenMentioned": "Alleen activeren wanneer {name} wordt genoemd",
+        "commentAccessRequired": "De integratie heeft toestemming nodig om rij-opmerkingen in deze tabel te lezen.",
+        "upgradeDescription": "Start een automatisering of agent wanneer iemand een rij-opmerking plaatst. Kies een tabel en vereis optioneel een vermelding van de verbonden gebruiker of agentidentiteit.",
+        "noMentionTarget": "Alleen activeren bij een vermelding",
+        "message": "{author} plaatste een opmerking bij rij {row} in tabel {table}: {text}"
+    },
+    "rowCommentTools": {
+        "listRowComments": "Rij-opmerkingen lezen",
+        "listRowCommentsDescription": "De opmerkingen van een rij lezen",
+        "listRowCommentsRequestedTable": "Opmerkingen lezen in {table}",
+        "listRowCommentsRunning": "Opmerkingen lezen",
+        "listRowCommentsDone": "Opmerkingen gelezen",
+        "listRowCommentsDoneTable": "Opmerkingen gelezen in {table}",
+        "listRowCommentsDoneCount": "{count} opmerking gelezen | {count} opmerkingen gelezen",
+        "listRowCommentsDoneCountTable": "{count} opmerking gelezen in {table} | {count} opmerkingen gelezen in {table}",
+        "searchRowComments": "Rij-opmerkingen doorzoeken",
+        "searchRowCommentsDescription": "Opmerkingen in een database zoeken op vermelding, auteur en datum",
+        "searchRowCommentsRunning": "Opmerkingen doorzoeken",
+        "searchRowCommentsDone": "Opmerkingen doorzocht",
+        "searchRowCommentsDoneCount": "{count} opmerking gevonden | {count} opmerkingen gevonden",
+        "createRowComments": "Rij-opmerkingen plaatsen",
+        "createRowCommentsDescription": "Opmerkingen toevoegen aan rijen",
+        "createRowCommentsRequestedCount": "{count} opmerking plaatsen | {count} opmerkingen plaatsen",
+        "createRowCommentsRequestedCountTable": "{count} opmerking plaatsen in {table} | {count} opmerkingen plaatsen in {table}",
+        "createRowCommentsRunning": "Opmerkingen plaatsen",
+        "createRowCommentsRunningCount": "{count} opmerking plaatsen | {count} opmerkingen plaatsen",
+        "createRowCommentsDoneCount": "{count} opmerking geplaatst | {count} opmerkingen geplaatst",
+        "createRowCommentsDoneCountTable": "{count} opmerking geplaatst in {table} | {count} opmerkingen geplaatst in {table}"
+    },
+    "agentPermissions": {
+        "section": "Machtigingen",
+        "sectionDescription": "Kies wie kan chatten, toolaanroepen kan goedkeuren en gesprekken kan voortzetten.",
+        "chat": "Wie kan chatten",
+        "approve": "Wie toolaanroepen kan goedkeuren",
+        "continue": "Wie geactiveerde gesprekken kan voortzetten",
+        "managePeople": "Personen en teams beheren ({count})",
+        "loadError": "De machtigingen van de agent konden niet worden geladen.",
+        "EDITOR": "Editors en hoger",
+        "CUSTOM": "Specifieke gebruikers of teams",
+        "NOBODY": "Niemand",
+        "EVERYONE": "Iedereen in de werkruimte",
+        "default": "Standaard",
+        "loading": "Laden…",
+        "chooseSubjects": "Kies minstens één persoon of team voor “{setting}”.",
+        "noApproverTitle": "Niemand zou kunnen goedkeuren",
+        "noApproverDescription": "Geen van deze personen of teamleden heeft Editor-toegang of hoger tot deze agent. Behoud er minstens één die dat wel heeft.",
+        "unlicensedNote": "Zonder Advanced of Enterprise kan elk lid chatten en toolaanroepen goedkeuren, en kan niemand gesprekken voortzetten die door triggers zijn gestart."
+    },
+    "agentPermissionSubjects": {
+        "accessNote": "Wijzigingen gaan direct in. Personen en teamleden hebben Editor-toegang of hoger tot deze agent nodig.",
+        "canEdit": "Geselecteerde personen en teams",
+        "noSelectedSubjects": "Kies minstens één persoon of team.",
+        "addPeopleOrTeams": "Personen of teams toevoegen",
+        "searchPlaceholder": "Zoek personen of teams"
+    },
     "enterprise": {
         "license": "Enterprise",
         "sidebarTooltip": "Je account heeft globaal toegang tot de enterprise functies",
@@ -38,20 +97,40 @@
         "accessModalDescription": "Kies de personen en agents die bij dit team horen."
     },
     "editTeamContext": {
+        "manageMembers": "Leden beheren",
         "remove": "Verwijder team",
         "edit": "Team bewerken"
     },
     "teamsTable": {
         "createNew": "Team maken",
+        "emptyTitle": "Nog geen teams",
+        "emptyDescription": "Groepeer personen en identiteiten in teams om hun toegang gezamenlijk te beheren. Maak een team voor een afdeling of project en wijs het daarna een rol toe.",
         "nameColumn": "Naam",
         "createdColumn": "Gemaakt op",
         "subjectsColumn": "Leden",
         "roleColumn": "Standaard rol",
         "title": "{teamCount} teams in {workspaceName}",
-        "roleHelpText": "Kan worden overschreven met rollen in databases en tabellen."
+        "roleHelpText": "Kan worden overschreven met rollen in databases en tabellen.",
+        "search": "Zoek teams"
+    },
+    "teamMembersSummary": {
+        "title": "Leden",
+        "empty": "Er zit nog niemand in dit team",
+        "twoNames": "{first} en {second}",
+        "moreNames": "{first}, {second} en nog {count}",
+        "manage": "Leden beheren",
+        "add": "Leden toevoegen"
     },
     "subjectSampleField": {
-        "titleAttr": "{subjectCount} leden in dit team."
+        "titleAttr": "{subjectCount} leden in dit team.",
+        "manageMembers": "Leden beheren"
+    },
+    "enterpriseIdentities": {
+        "teams": "Teams",
+        "noTeams": "Geen teams",
+        "teamsLoadError": "De teams konden niet worden geladen.",
+        "teamsLoadErrorDescription": "Controleer de verbinding en probeer het opnieuw.",
+        "retry": "Opnieuw proberen"
     },
     "enterpriseAgents": {
         "teams": "Teams",
@@ -71,11 +150,13 @@
     "auditLog": {
         "title": "Audit log",
         "filterUserTitle": "Gebruiker",
+        "filterActorTitle": "Actor",
         "filterWorkspaceTitle": "Werkruimte",
         "filterActionTypeTitle": "Type evenement",
         "filterToTimestampTitle": "Tot Datum",
         "filterToTimestamp": "Tot Datum",
-        "user": "Gebruiker",
+        "user": "Actor",
+        "actorType": "Type actor",
         "workspace": "Werkruimte",
         "actionType": "Type event",
         "description": "Beschrijving",
@@ -83,12 +164,16 @@
         "ip_address": "IP adres",
         "clearFilters": "Wis",
         "allUsers": "Alle gebruikers",
+        "allActors": "Alle actoren",
+        "usersSection": "Gebruikers",
+        "identitiesSection": "Identiteiten",
         "filterFromTimestampTitle": "Van Datum",
         "filterFromTimestamp": "Van Datum",
         "exportToCsv": "Exporteren naar CSV",
         "exportModalTitle": "Exporteren naar CSV",
         "allWorkspaces": "Alle werkruimtes",
         "allActionTypes": "Alle soorten events",
+        "actorDisplay": "{name} ({id})",
         "workspaceTitle": "Audit log - {workspaceName}",
         "adminTitle": "Audit log"
     },
@@ -164,6 +249,7 @@
         "errorSsoFeatureNotActive": "De SSO-functie is niet actief. Neem contact op met je beheerder.",
         "errorInvalidSamlResponse": "SAML antwoord is ongeldig.",
         "errorSignupDisabled": "aanmelden is uitgeschakeld door de beheerder.",
+        "errorInvitationLinkInvalid": "de uitnodigingslink is niet meer geldig.",
         "errorApplicationUserLimitReached": "Inloggen is tijdelijk niet mogelijk. Neem contact op met de eigenaar van de website of probeer het later opnieuw.",
         "errorInvalidSamlRequest": "SAML verzoek is ongeldig.",
         "errorUserDeactivated": "gebruiker is uitgeschakeld."
@@ -196,6 +282,105 @@
         "commenter": {
             "name": "Commentator",
             "description": "Kan alleen lezen en commentaar geven op data."
+        }
+    },
+    "inviteModal": {
+        "memberRoute": "Leden uitnodigen"
+    },
+    "teamInvitationTarget": {
+        "title": "Leden van {name} beheren",
+        "subtitle": "Team in {workspace}",
+        "subtitleWithRole": "Team in {workspace} • {role}",
+        "navigationLabel": "team",
+        "linkRoleHelpText": "Personen die nieuw zijn in de werkruimte krijgen de rol van het team, die je kunt wijzigen in de instellingen van het team. Bestaande leden behouden hun eigen werkruimterol.",
+        "linkAdminWarning": "Iedereen met deze link wordt lid van {name}, wat beheerderstoegang geeft tot de hele werkruimte, inclusief de leden en uitnodigingslinks. Deel de link alleen met mensen die je vertrouwt.",
+        "linkDeleteWarning": "Weet je zeker dat je deze uitnodigingslink voor {name} wilt verwijderen? Na het verwijderen is het niet meer mogelijk om via deze link lid te worden van het team. Iedereen met wie je de link hebt gedeeld, kan deze niet meer gebruiken. Personen die er al via zijn toegetreden, blijven in het team.",
+        "targetName": "Team: {name}"
+    },
+    "teamMembersRoute": {
+        "name": "Teamleden",
+        "placeholder": "Zoek leden om toe te voegen",
+        "placeholderWithEmail": "Zoek leden om toe te voegen of typ een e-mailadres",
+        "noResults": "Geen leden komen overeen met je zoekopdracht.",
+        "noResultsWithEmail": "Geen leden gevonden. Typ een volledig e-mailadres om iemand nieuw uit te nodigen.",
+        "emailRequiresInvitePermission": "Voor het uitnodigen van nieuwe personen is de machtiging voor werkruimte-uitnodigingen nodig. Je kunt nog wel bestaande werkruimteleden toevoegen.",
+        "inviteEmailDescription": "Wordt via dit team lid van de werkruimte als {role}",
+        "inviteEmailDescriptionNoRole": "Wordt via dit team lid van de werkruimte, zonder rol",
+        "alreadyInvited": "Er staat al een uitnodiging voor dit team open.\nJe kunt deze intrekken in de lijst hieronder.",
+        "invitePending": "Uitnodiging in afwachting",
+        "invitedSubtitle": "Geen werkruimterol - alleen dit team",
+        "invitationRevokedTitle": "Teamuitnodiging ingetrokken",
+        "invitationRevokedMessage": "{email} wordt niet meer aan dit team toegevoegd, maar is nog wel uitgenodigd voor de werkruimte. Trek ook de werkruimte-uitnodiging in om te voorkomen dat deze persoon lid wordt.",
+        "add": "Toevoegen",
+        "addCount": "{count} toevoegen",
+        "alreadyInTeam": "Is al lid van dit team",
+        "inTeamHint": "In team",
+        "membersTitle": "Leden",
+        "emptyTitle": "Dit team heeft nog geen leden.",
+        "emptyDescription": "Leden krijgen de rol van het team op alles waartoe het toegang heeft."
+    },
+    "scopeInvitationTarget": {
+        "title": "{name} delen",
+        "application": "Applicatie",
+        "table": "Tabel",
+        "view": "Weergave",
+        "linkAdminWarning": "Iedereen met deze link wordt beheerder van {name}, en beheerders kunnen alles daarin beheren, inclusief wie er toegang toe heeft en de uitnodigingslinks. Deel de link alleen met mensen die je vertrouwt.",
+        "linkDeleteWarning": "Weet je zeker dat je deze uitnodigingslink voor {name} wilt verwijderen? Na het verwijderen is het niet meer mogelijk om via deze link toegang te krijgen. Iedereen met wie je de link hebt gedeeld, kan deze niet meer gebruiken. Personen die er al via zijn toegetreden, behouden hun toegang.",
+        "targetName": "{type}: {name}"
+    },
+    "invitationDataType": {
+        "scopeTarget": "{name} ({type}, {role})",
+        "teamTarget": "{name} (team)",
+        "scopeTypeApplication": "applicatie",
+        "scopeTypeTable": "tabel",
+        "scopeTypeView": "weergave",
+        "scopeTypeOther": "object"
+    },
+    "shareScope": {
+        "pendingNoWorkspaceRole": "Geen werkruimterol",
+        "searchPlaceholder": "Zoek {subjects} of typ een e-mailadres",
+        "searchSubjectsPlaceholder": "Zoek {subjects}",
+        "workspaceInvitationRequired": "Voor het uitnodigen van nieuwe personen is de machtiging voor werkruimte-uitnodigingen nodig. Je kunt nog wel toegang geven aan bestaande werkruimteleden.",
+        "add": "Toevoegen",
+        "addAs": "{count} toevoegen als {role}",
+        "inviteEmailDescription": "Krijgt de rol {role} alleen op deze {type} - geen werkruimterol",
+        "alreadyInvited": "Er staat al een uitnodiging open voor deze {type}.\nJe kunt de rol wijzigen in de lijst hieronder in plaats van opnieuw uit te nodigen.",
+        "alreadyAssigned": "Heeft al een rol op deze {type}.\nJe kunt deze wijzigen in de lijst hieronder.",
+        "alreadyAdmin": "Beheerder van de {level}: heeft al volledige toegang tot deze {type}.\nVerlaag eerst de rol op de {level} om de toegang te beperken.",
+        "roleHere": "{role} hier",
+        "adminHint": "Beheerder",
+        "noResults": "Geen {subjects} gevonden. Typ een volledig e-mailadres om iemand nieuw uit te nodigen.",
+        "noSubjectResults": "Geen {subjects} gevonden.",
+        "directAccess": "Directe toegang tot deze {type}",
+        "roleHeading": "Rol",
+        "emptyTitle": "Er heeft nog niemand een rol op deze {type}.",
+        "emptyDescription": "Iedereen hieronder erft toegang van hogere niveaus.",
+        "invitePending": "Uitnodiging in afwachting",
+        "invitationRevokedTitle": "Uitnodiging ingetrokken",
+        "invitationRevokedMessage": "{email} krijgt geen rol meer op deze {type}, maar is nog wel uitgenodigd voor de werkruimte. Trek ook de werkruimte-uitnodiging in om te voorkomen dat deze persoon lid wordt.",
+        "noWorkspaceRole": "Geen werkruimterol - alleen deze {type}",
+        "inheritedAdminHelpText": "Beheerder van de {level}: heeft altijd volledige toegang tot deze {type}. De rol die hier is ingesteld heeft geen effect. Verlaag eerst de rol op de {level} om de toegang te beperken.",
+        "scopeAdminHelpText": "Heeft volledige toegang tot deze {type} en alles daarin. Rollen die op iets daarbinnen zijn ingesteld, hebben voor deze persoon geen effect. Verlaag eerst deze rol om de toegang te beperken.",
+        "inheritedAccess": "Heeft ook toegang",
+        "inherited": "(geërfd)",
+        "everyoneAt": "Iedereen bij {name}",
+        "roleCount": "{count} {role}",
+        "fromWorkspace": "Vanuit de werkruimte",
+        "fromWorkspaceExplanation": "Iedereen behoudt zijn werkruimterol op alles in de werkruimte, ook op deze {type}.",
+        "manageWorkspaceRoles": "Werkruimterollen beheren",
+        "identityRoleCount": "{count} {role}-identiteit | {count} {role}-identiteiten",
+        "noInheritedAccess": "Niemand anders heeft toegang tot deze {type}.",
+        "everyoneWithRoleOn": "Iedereen met een rol op {name}",
+        "fromLevel": "Vanuit {level}",
+        "fromLevelExplanation": "Iedereen behoudt zijn rol op deze {level} op alles daarin, ook op deze {type}, tenzij daar een andere rol is toegekend.",
+        "manageLevelRoles": "Rollen van {level} beheren",
+        "noAccessTitle": "Geen toegang geven?",
+        "noAccessDescription": "{name} heeft dan geen toegang meer tot deze {type}, en ook niet tot iets daarbinnen, tenzij daar een rol is toegekend.",
+        "noAccessSelectionDescription": "Het geselecteerde lid, team of de geselecteerde identiteit heeft dan geen toegang meer tot deze {type}, en ook niet tot iets daarbinnen, tenzij daar een rol is toegekend. | De {count} geselecteerde leden, teams en identiteiten hebben dan geen toegang meer tot deze {type}, en ook niet tot iets daarbinnen, tenzij daar een rol is toegekend.",
+        "noAccessConfirm": "Geen toegang geven",
+        "error": {
+            "title": "Kon gegevens niet ophalen",
+            "description": "Er is een fout opgetreden bij het ophalen van de ledengegevens."
         }
     },
     "memberRolesTab": {
@@ -261,7 +446,8 @@
     },
     "subjectType": {
         "team": "Team",
-        "teams": "Teams"
+        "teams": "Teams",
+        "teamMembers": "{count} leden"
     },
     "selectSubjectsListFooter": {
         "invite": "Nodig {count} {type} uit",
@@ -275,6 +461,9 @@
     },
     "membersRoleField": {
         "noAccessHelpText": "Deze gebruiker vereist expliciete toegang tot middelen.",
+        "adminFullAccessHelpText": "Beheerders hebben volledige toegang tot alles in deze werkruimte. Hun rol op een database, tabel of weergave kan niet worden verlaagd. Verlaag eerst de werkruimterol van een beheerder om de toegang te beperken.",
+        "teamRole": "{role}, via team {teams} | {role}, via teams {teams}",
+        "teamRoleHiddenTeams": "{role}, via hun teams",
         "adminHelpText": "Beheerders kunnen rollen van andere beheerders beperken."
     },
     "oauthSettingsForm": {
@@ -333,13 +522,18 @@
         "dateDependencyContent": "Je kunt een afhankelijkheid definiëren tussen twee datums en een duur als begin/einddatum en duur. Met datumafhankelijkheid worden andere waarden aangepast als een waarde verandert.",
         "dataScanner": "Datascanner",
         "dataScannerContent": "Scan alle gegevens in uw Baserow-instantie op gevoelige patronen zoals IBAN-nummers of medische ID's, of vergelijk met lijsten van bekende waarden. Stel automatische scanschema's in en bekijk gedetailleerde resultaten.",
+        "semanticSearch": "Semantisch zoeken",
+        "semanticSearchContent": "Vind rijen op de betekenis van hun tekst in plaats van op exacte woorden, en gebruik de resultaten in automatiseringen, applicaties en agents.",
+        "automaticSnapshots": "Automatische snapshots",
+        "automaticSnapshotsContent": "Maak volgens een schema snapshots van je applicaties, voor de hele werkruimte of per applicatie, zodat er altijd een recente kopie is om naar terug te gaan. De oudste onbeschermde snapshots worden vervangen wanneer er nieuwe worden gemaakt.",
         "codeRunner": "Code runner",
         "codeRunnerContent": "Voer JavaScript-code uit in automatiseringsknooppunten en workflow-acties van de application builder.",
         "xlsFileReader": "XLS-bestandslezer",
         "xlsFileReaderContent": "Lees rijen uit XLS- en XLSX-bestanden in automatiseringsknooppunten en workflow-acties van de application builder."
     },
     "chatwootSupportSidebarWorkspace": {
-        "directSupport": "Directe ondersteuning"
+        "directSupport": "Directe ondersteuning",
+        "loadError": "Directe ondersteuning kon niet worden geopend. Probeer het opnieuw."
     },
     "userTeamsField": {
         "no_records": "Geen teams"
@@ -371,6 +565,14 @@
     "memberRolesTableContexItem": {
         "label": "Leden beheren",
         "additionalRoles": "Extra rollen"
+    },
+    "subjectRoleAssignments": {
+        "location": "{type} in {path}",
+        "application": "Applicatie",
+        "table": "Tabel",
+        "view": "Weergave",
+        "remove": "De rol op {name} verwijderen",
+        "showMore": "Nog {count} rol tonen | Nog {count} rollen tonen"
     },
     "membersPagePlugin": {
         "roleHelpText": "Kan worden overschreven met rollen in databases en tabellen."
@@ -583,7 +785,9 @@
     "chartWidget": {
         "name": "Grafiek",
         "bar": "Staafdiagram",
-        "line": "Lijndiagram"
+        "barDescription": "Vergelijkt waarden als staven",
+        "line": "Lijndiagram",
+        "lineDescription": "Toont als lijn hoe waarden veranderen"
     },
     "fileInputElementForm": {
         "helpTextTitle": "Help-tekst",
@@ -615,8 +819,8 @@
         "builderDescription": "Gebruikers met de rollen Builder en Admin",
         "adminTitle": "Alleen admins",
         "adminDescription": "Gebruikers met admin rollen",
-        "customTitle": "Specifieke gebruikers, agents of teams",
-        "customDescription": "Alleen geselecteerde gebruikers, agents en teamleden die al een rol als Editor, Builder of Admin hebben",
+        "customTitle": "Specifieke gebruikers, identiteiten of teams",
+        "customDescription": "Alleen geselecteerde gebruikers, identiteiten en teamleden die al een rol als Editor, Builder of Admin hebben",
         "allowInForms": "Sta toe dat dit veld wordt ingesteld in rijen die zijn gemaakt via formulieren",
         "nobodyTitle": "Niemand",
         "description": "Kies wie waarden in {fieldName} kan bewerken.",
@@ -624,11 +828,11 @@
         "linkRowWarning": "Dit is een 'Link naar tabel' veld. Om ervoor te zorgen dat waarden niet kunnen worden gewijzigd vanuit de gekoppelde tabel, moet je ervoor zorgen dat je ook de juiste rechten instelt op de gekoppelde tabel."
     },
     "fieldPermissionSubjectsSelector": {
-        "accessNote": "Een selectie geeft geen toegang tot de tabel. Een geselecteerde gebruiker, agent of lid van een geselecteerd team moet ook een rol als Editor, Builder of Admin hebben op de plek waar deze tabel staat.",
-        "canEdit": "Geselecteerde gebruikers, agents en teams",
-        "noSelectedSubjects": "Er is nog niemand geselecteerd. Gebruik de zoekfunctie hierboven om een gebruiker, agent of team toe te voegen.",
-        "addPeopleOrTeams": "Gebruikers, agents of teams toevoegen",
-        "searchPlaceholder": "Gebruikers, agents of teams zoeken",
+        "accessNote": "Een selectie geeft geen toegang tot de tabel. Een geselecteerde gebruiker, identiteit of lid van een geselecteerd team moet ook een rol als Editor, Builder of Admin hebben op de plek waar deze tabel staat.",
+        "canEdit": "Geselecteerde gebruikers, identiteiten en teams",
+        "noSelectedSubjects": "Er is nog niemand geselecteerd. Gebruik de zoekfunctie hierboven om een gebruiker, identiteit of team toe te voegen.",
+        "addPeopleOrTeams": "Gebruikers, identiteiten of teams toevoegen",
+        "searchPlaceholder": "Gebruikers, identiteiten of teams zoeken",
         "searchHint": "Zoeken op naam",
         "teamDescription": "Team",
         "teamSearchDescription": "Team · {count} lid | Team · {count} leden",
@@ -642,17 +846,22 @@
         "openSubscriptions": "Open abonnementen voor meer seats"
     },
     "builderSettingTypes": {
-        "customCode": "Aangepaste CSS/JS"
+        "customCode": "Aangepaste code"
     },
     "customCodeSettingForm": {
         "customCSS": "Aangepaste CSS",
         "customJS": "Aangepaste JavaScript",
+        "customHtml": "Aangepaste HTML in head",
+        "customHtmlSaveError": "De HTML kon niet worden opgeslagen. Bewerk het veld om het opnieuw te proberen.",
+        "customHtmlNotInPreview": "Head-HTML wordt op deze instantie niet getoond in Voorbeeld. Het wordt wel toegevoegd aan gepubliceerde sites.",
         "customCSSPlaceholder": "Voer wat aangepaste CSS-code in...",
         "customJSPlaceholder": "Voer wat aangepaste JS-code in...",
+        "customHtmlPlaceholder": "Voer wat aangepaste HTML-code in...",
         "externalScripts": "Externe scripts / stylesheets",
         "noScript": "Je applicatie verbeteren met externe scripts of stylesheets",
         "customCodeTitle": "Aangepaste code",
         "customCodeHelp": "Aangepaste code is alleen zichtbaar in preview- of gepubliceerde applicaties, de resultaten zijn niet zichtbaar in de editor.",
+        "customCodeHelpRestricted": "Aangepaste CSS is zichtbaar in het voorbeeld en in gepubliceerde applicaties. Aangepaste JavaScript, head-HTML en externe scripts worden alleen uitgevoerd in gepubliceerde applicaties, omdat voorbeelden op deze instantie het domein van de editor delen. De resultaten zijn niet zichtbaar in de editor.",
         "addExternalScript": "Een extern script toevoegen"
     },
     "customCodeSettingScriptForm": {
@@ -671,7 +880,16 @@
         "crossoriginTypeAnonymous": "Anoniem",
         "crossoriginTypeCredentials": "Gebruik referenties"
     },
+    "htmlElement": {
+        "source": "HTML-bron",
+        "sourceHelp": "Voeg HTML toe voor aangepaste inhoud, lay-outs of widgets. Scripts in de HTML worden in de gepubliceerde applicatie uitgevoerd telkens wanneer het element wordt getoond, en ook in Voorbeeld, tenzij JavaScript daar is beperkt. Gebruik voor JavaScript dat door elke pagina wordt gedeeld de applicatie-instellingen → Aangepaste CSS/JS.",
+        "placeholder": "Lege HTML-bron...",
+        "previewTitle": "HTML-voorbeeld"
+    },
     "elementType": {
+        "html": "HTML",
+        "htmlDescription": "Plaats HTML rechtstreeks op de pagina voor aangepaste lay-outs en widgetintegraties.",
+        "errorHtmlContentMissing": "Ontbrekende HTML-inhoud",
         "graph": "Grafiek",
         "graphDescription": "Toon gegevens op basis van formules als grafiek.",
         "errorUserSourceHasNoLoginOption": "De geselecteerde gebruikersbron heeft geen aanmeldingsoptie",
@@ -701,7 +919,9 @@
     "pieChartWidget": {
         "name": "Cirkeldiagram",
         "pie": "Cirkeldiagram",
+        "pieDescription": "Toont het aandeel van elke waarde in het geheel",
         "doughnut": "Donut diagram",
+        "doughnutDescription": "Een cirkeldiagram met een gat in het midden",
         "polarArea": "Poolgebiedgrafiek"
     },
     "twoWaySyncUpdateFailed": {
@@ -780,6 +1000,19 @@
     "assistant": {
         "statusThinking": "Denken...",
         "statusAnswering": "Antwoorden...",
+        "runLimitReached": "Kuma beantwoordt al zoveel van je berichten als het aankan. Verstuur dit bericht wanneer een daarvan klaar is.",
+        "runFailedToStart": "Kuma kon niet beginnen met het beantwoorden van dit bericht. Probeer het opnieuw.",
+        "statusWaitingForWorker": "Wachten op een vrije worker...",
+        "statusWaitingForOutput": "Wachten op het opgeslagen antwoord...",
+        "statusStopping": "Stoppen...",
+        "runStopped": "Je hebt Kuma gestopt. Wijzigingen die al zijn opgeslagen, blijven behouden.",
+        "runErrorInterrupted": "Kuma is onderbroken. Mogelijk zijn er al wijzigingen aangebracht, dus controleer ze en vertel Kuma daarna hoe het verder moet.",
+        "runErrorNotStarted": "Kuma kon niet aan dit bericht beginnen omdat geen enkele worker het heeft opgepakt. Er is niets gewijzigd.",
+        "runErrorTimeout": "Kuma had niet genoeg tijd om het af te ronden. Mogelijk zijn er al wijzigingen aangebracht.",
+        "runErrorFailed": "Er is iets misgegaan terwijl Kuma bezig was. Mogelijk zijn er al wijzigingen aangebracht.",
+        "runErrorPersistFailed": "Kuma is klaar, maar het antwoord kon niet worden opgeslagen. De aangebrachte wijzigingen blijven behouden.",
+        "runErrorModelUnavailable": "Het AI-model van Kuma is op dit moment niet beschikbaar, dus er is niets gewijzigd.",
+        "runErrorAccessLost": "Je bent de toegang tot Kuma kwijtgeraakt voordat het aan dit bericht begon, dus er is niets gewijzigd.",
         "statusCancelling": "Annuleren...",
         "messageCancelled": "Bericht geannuleerd"
     },
@@ -789,6 +1022,8 @@
     "assistantMessageActions": {
         "feedbackContextTitle": "Help ons te verbeteren",
         "feedbackContextPlaceholder": "Wat kunnen we verbeteren? (optioneel)",
+        "helpful": "Antwoord als nuttig markeren",
+        "notHelpful": "Antwoord als niet nuttig markeren",
         "copiedToClipboard": "Gekopieerd naar klembord",
         "copiedContentToast": "De inhoud van het antwoord van de assistent is gekopieerd naar je klembord",
         "copyFailed": "Kopiëren naar klembord mislukt"
@@ -805,6 +1040,8 @@
         "invalidDurationMismatch": "Duur waarde mismatch"
     },
     "assistantMessageList": {
+        "expandReasoning": "Redenering uitklappen",
+        "collapseReasoning": "Redenering inklappen",
         "disclaimer": "Kuma kan fouten maken, controleer antwoorden dubbel"
     },
     "viewOwnershipType": {
@@ -872,6 +1109,179 @@
         "title": "Vertel ons wat je wilt maken",
         "placeholder": "Maak een tracker voor bedrijfsmiddelen",
         "build": "Bouwen"
+    },
+    "madeWithBaserow": {
+        "reportAbuse": "Misbruik melden"
+    },
+    "automaticSnapshots": {
+        "title": "Automatische snapshots",
+        "modalTitle": "Automatische snapshots van {name}",
+        "enterpriseBadge": "Advanced",
+        "upsell": "Maak volgens een schema snapshots van {name} en bewaar de meest recente.",
+        "learnMore": "Meer informatie",
+        "badgeOwn": "Eigen schema",
+        "badgeOff": "Uit",
+        "badgeWorkspace": "Werkruimteschema",
+        "off": "Er worden geen automatische snapshots van {name} gemaakt. Het werkruimteschema is er niet op van toepassing.",
+        "none": "Maak volgens een schema snapshots van {name} en bewaar de meest recente kopieën, zodat een fout ongedaan kan worden gemaakt.",
+        "nextRun": "Volgende: {date}",
+        "edit": "Schema bewerken",
+        "customise": "Aanpassen voor {name}",
+        "setByWorkspace": "Ingesteld door een werkruimtebeheerder",
+        "resetToWorkspace": "Werkruimteschema gebruiken",
+        "remove": "Schema verwijderen",
+        "setUp": "Een schema instellen",
+        "loadFailed": "De schema's voor automatische snapshots konden niet worden geladen.",
+        "save": "Schema opslaan",
+        "repeatLabel": "Herhalen",
+        "repeatMinutes": "Minuten",
+        "repeatHourly": "Elk uur",
+        "repeatDaily": "Dagelijks",
+        "repeatWeekly": "Wekelijks",
+        "repeatMonthly": "Maandelijks",
+        "weekdayLabel": "Op",
+        "dayOfMonthLabel": "Dag van de maand",
+        "dayOfMonthHelper": "Kortere maanden gebruiken hun laatste dag.",
+        "timeLabel": "Tijd",
+        "timeFormatError": "Voer een tijd in zoals 02:00.",
+        "everyMinutesLabel": "Om de hoeveel minuten",
+        "minutePastLabel": "Minuten na het hele uur (UTC)",
+        "timezoneLabel": "Tijdzone",
+        "maxSnapshotsNote": "Elke applicatie bewaart snapshots tot het eigen maximum aantal snapshots, dat is ingesteld in het snapshotvenster of als werkruimtestandaard. Zodra dat is bereikt, vervangt een nieuwe snapshot de oudste onbeschermde. Applicaties met een maximum van 0 worden overgeslagen.",
+        "everyMinutes": "Elke minuut | Elke {minutes} minuten",
+        "everyHour": "Elk uur op minuut {minute} (UTC)",
+        "everyDay": "Elke dag om {time}",
+        "everyWeek": "Elke {day} om {time}",
+        "everyMonth": "Elke maand op dag {day} om {time}",
+        "blockedDisabled": "Uitvoeringen mislukken: snapshots zijn uitgeschakeld.",
+        "blockedMaxSnapshotsZero": "Uitvoeringen slaan deze over: het maximum aantal snapshots is 0.",
+        "blockedFullOfProtected": "Uitvoeringen slaan deze over: het maximum van {count} is bereikt en elke snapshot is beschermd.",
+        "lastRun": "Laatste uitvoering: {status}",
+        "executionFailed": "Mislukt",
+        "executionSucceeded": "Geslaagd",
+        "scheduleBlocked": "Geplande snapshots worden pas gemaakt als er ruimte is."
+    },
+    "automaticSnapshotsSettings": {
+        "title": "Automatische snapshots",
+        "intro": "Maak volgens een schema snapshots van de applicaties in deze werkruimte. Elke applicatie volgt het werkruimteschema, heeft een eigen schema of is uitgeschakeld.",
+        "upsell": "Maak volgens een schema snapshots van elke applicatie in deze werkruimte en bewaar de meest recente kopieën.",
+        "workspaceSchedule": "Werkruimteschema",
+        "workspaceScheduleOff": "Het werkruimteschema is uitgeschakeld, dus van applicaties zonder eigen schema worden geen snapshots gemaakt.",
+        "workspaceScheduleNone": "Stel één schema in voor elke applicatie in deze werkruimte, ook voor applicaties die later worden aangemaakt. Applicaties kunnen nog steeds een eigen schema hebben.",
+        "setUpWorkspace": "Een werkruimteschema instellen",
+        "removeWorkspace": "Werkruimteschema verwijderen",
+        "covers": "Applicaties die het volgen: {count}",
+        "nextRun": "Volgende: {date}",
+        "applications": "Schema per applicatie",
+        "searchPlaceholder": "Zoek applicaties",
+        "selected": "Geselecteerd: {count}",
+        "applySchedule": "Een schema toepassen",
+        "clearSelection": "Selectie wissen",
+        "selectAll": "Alle applicaties selecteren",
+        "columnApplication": "Applicatie",
+        "columnFollows": "Volgt",
+        "columnSchedule": "Schema",
+        "columnActions": "Acties",
+        "badgeNotScheduled": "Niet gepland",
+        "rowActions": "Acties voor {name}",
+        "noApplications": "Deze werkruimte heeft nog geen applicaties.",
+        "noSearchResults": "Geen applicaties komen overeen met je zoekopdracht.",
+        "customise": "Een eigen schema geven",
+        "turnOff": "Uitschakelen",
+        "turnOn": "Inschakelen",
+        "bulkTitle": "Schema voor de geselecteerde applicaties"
+    },
+    "automaticSnapshotFailedNotification": {
+        "title": "Automatische snapshot van {name} is mislukt.",
+        "description": "{error} Open het snapshotvenster van de applicatie voor details."
+    },
+    "kumaInlinePrompt": {
+        "createWithKuma": "Maken met Kuma AI",
+        "working": "Bezig…",
+        "workingHint": "Duurt meestal een paar seconden",
+        "keyboardHint": "Enter om te versturen · Shift + Enter voor een nieuwe regel",
+        "tryAgain": "Opnieuw proberen",
+        "tryAgainHint": "Pas je verzoek aan en probeer het opnieuw",
+        "undo": "Ongedaan maken",
+        "close": "Sluiten",
+        "dismiss": "Sluiten"
+    },
+    "serviceFilterKumaPrompt": {
+        "title": "Een filter maken met Kuma AI",
+        "placeholder": "Beschrijf welke rijen je wilt tonen, bijv. alleen taken die klaar zijn",
+        "submit": "Filter maken",
+        "working": "De tabel lezen en je filter schrijven…",
+        "unsavedChanges": "Kuma werkt met de opgeslagen filters. Sla je filterwijzigingen op, of sluit dit en maak ze ongedaan, voordat je Kuma iets vraagt.",
+        "unsavedTable": "Kuma werkt met de opgeslagen tabel. Sla de nieuwe tabel op, of sluit dit en kies de opgeslagen tabel opnieuw, voordat je Kuma iets vraagt.",
+        "suggestion_pageParameter": "Een paginaparameter gebruiken",
+        "suggestion_pageParameter_prompt": "Toon alleen rijen waarbij [veld] gelijk is aan de paginaparameter [naam]",
+        "suggestion_user": "Alleen de rijen van de ingelogde gebruiker",
+        "suggestion_user_prompt": "Toon alleen de rijen die bij de ingelogde gebruiker horen",
+        "suggestion_previousNode": "De waarde van een vorige stap gebruiken",
+        "suggestion_previousNode_prompt": "Alleen rijen waarbij [veld] gelijk is aan het [veld] van de trigger",
+        "suggestion_change": "Een filter wijzigen of verwijderen",
+        "suggestion_change_prompt": "Wijzig het filter op [veld] naar "
+    },
+    "publicAgentChat": {
+        "passwordTitle": "Deze chat is beveiligd met een wachtwoord",
+        "passwordDescription": "Voer het wachtwoord in om een gesprek te starten.",
+        "enter": "Invoeren",
+        "wrongPassword": "Het wachtwoord is onjuist.",
+        "messagePlaceholder": "Schrijf een bericht",
+        "newConversation": "Nieuw gesprek",
+        "waiting": "Wachten tot het team een stap goedkeurt.",
+        "failed": "Er is iets misgegaan. Verstuur je bericht opnieuw.",
+        "unavailable": "Deze chat is niet meer beschikbaar.",
+        "restoreFailed": "Je gesprek kon niet worden geladen. Nieuwe poging…",
+        "stopped": "Gestopt.",
+        "poweredBy": "Mogelijk gemaakt door"
+    },
+    "agentChannels": {
+        "section": "Kanalen",
+        "sectionDescription": "Laat mensen buiten je werkruimte met de agent praten.",
+        "addChannel": "Kanaal toevoegen",
+        "loadError": "De kanalen konden niet worden geladen.",
+        "empty": "Nog niemand buiten je werkruimte kan met deze agent praten.",
+        "publicChat": "Openbare chat",
+        "publicChatDescription": "Een pagina met een eigen link.",
+        "websiteWidget": "Websitewidget",
+        "websiteWidgetDescription": "Een chatknop op je website.",
+        "settings": "Instellingen van {name}",
+        "channelEnabled": "Kanaal ingeschakeld",
+        "publicLink": "Openbare link",
+        "publicLinkNote": "Iedereen met de link kan de agent vragen om alles wat deze kan lezen, en de agent kan elke tool gebruiken die niet eerst om goedkeuring vraagt.",
+        "copyURL": "URL kopiëren",
+        "embedCode": "Insluitcode",
+        "embedCodeNote": "Voeg deze toe aan elke pagina van je website waarop de knop moet verschijnen. Iedereen die deze pagina's bezoekt kan de agent vragen om alles wat deze kan lezen, en de agent kan elke tool gebruiken die niet eerst om goedkeuring vraagt.",
+        "copyCode": "Code kopiëren",
+        "buttonText": "Knoptekst",
+        "accentColorButtonNote": "Ook de kleur van de knop.",
+        "buttonPosition": "Positie van de knop",
+        "left": "Links",
+        "right": "Rechts",
+        "restrictWithPassword": "Toegang beperken met een wachtwoord",
+        "passwordProtected": "Toegang is beveiligd met een wachtwoord",
+        "changePassword": "Wachtwoord wijzigen",
+        "password": "Wachtwoord",
+        "passwordTitle": "Voer een wachtwoord in",
+        "passwordDescription": "De openbare link is alleen toegankelijk na het invoeren van het wachtwoord. Dit wachtwoord moet uit 8 of meer tekens bestaan en wordt veilig opgeslagen.",
+        "changePasswordDescription": "Als je het wachtwoord wijzigt, werkt het vorige niet meer. Dit wachtwoord moet uit 8 of meer tekens bestaan en wordt veilig opgeslagen.",
+        "setPassword": "Wachtwoord instellen",
+        "disablePasswordTitle": "Wachtwoordbeveiliging voor deze openbare link uitschakelen?",
+        "disablePasswordDescription": "Bij het uitschakelen wordt het wachtwoord verwijderd en kan het niet meer worden hersteld.",
+        "disablePassword": "Uitschakelen",
+        "title": "Titel",
+        "welcomeText": "Welkomsttekst",
+        "welcomeTextTooLong": "De welkomsttekst mag maximaal {max} tekens bevatten.",
+        "deleteChannel": "Kanaal verwijderen",
+        "appearance": "Uiterlijk",
+        "accentColor": "Accentkleur",
+        "background": "Achtergrond",
+        "backgroundPlain": "Effen",
+        "backgroundGradient": "Verloop",
+        "backgroundColor": "Achtergrondkleur",
+        "resetColor": "Herstellen",
+        "automatic": "Automatisch"
     },
     "dataScanner": {
         "title": "Datascanner",
@@ -962,7 +1372,9 @@
     },
     "applicationUserLimitNotification": {
         "titleWarning": "{workspaceName} heeft {usage} van de {limit} beschikbare applicatiegebruikers gebruikt.",
-        "titleReached": "{workspaceName} heeft de limiet van {limit} applicatiegebruikers bereikt. Upgrade alsjeblieft.",
+        "titleReached": "{workspaceName} heeft de limiet van {limit} applicatiegebruikers bereikt. Zodra die wordt overschreden, kan niemand meer inloggen op de gepubliceerde apps ervan totdat je upgradet.",
+        "titleWarningInstance": "Deze instantie heeft {usage} van de {limit} beschikbare applicatiegebruikers gebruikt. De limiet wordt gedeeld door alle werkruimtes, waaronder {workspaceName}.",
+        "titleReachedInstance": "Deze instantie heeft de limiet van {limit} applicatiegebruikers bereikt. Zodra die wordt overschreden, kan niemand meer inloggen op de gepubliceerde apps van welke werkruimte dan ook, waaronder {workspaceName}, totdat de licentie is geüpgraded.",
         "titleReachedEnforced": "{workspaceName} heeft de limiet van {limit} applicatiegebruikers bereikt. Zodra deze wordt overschreden, kan niemand meer inloggen op de gepubliceerde apps totdat je upgradet."
     },
     "serviceType": {
@@ -971,7 +1383,11 @@
         "coreXLSFileReader": "Een XLS-bestand lezen",
         "coreXLSFileReaderDescription": "Leest rijen uit een XLS- of XLSX-bestand.",
         "errorCodeMissing": "Code-eigenschap ontbreekt",
-        "errorXLSFileMissing": "XLS-bestand-eigenschap ontbreekt"
+        "errorXLSFileMissing": "XLS-bestand-eigenschap ontbreekt",
+        "errorSearchQueryMissing": "Ontbrekende eigenschap zoekopdracht",
+        "localBaserowSemanticSearch": "Semantisch zoeken",
+        "localBaserowSemanticSearchDescription": "Vindt de rijen die het best aansluiten bij de betekenis van een zoekopdracht.",
+        "semanticSearchUnavailable": "Semantisch zoeken is niet geconfigureerd op deze instantie"
     },
     "coreCodeServiceForm": {
         "codeLabel": "Code",
@@ -997,7 +1413,47 @@
     },
     "nodeType": {
         "codeLabel": "Code uitvoeren",
-        "xlsFileReaderLabel": "Een XLS-bestand lezen"
+        "xlsFileReaderLabel": "Een XLS-bestand lezen",
+        "localBaserowSemanticSearchLabel": "Semantisch zoeken in {tableName}"
+    },
+    "semanticSearchFieldSetting": {
+        "label": "Semantisch zoeken",
+        "description": "Maakt het mogelijk om rijen te vinden op de betekenis van de waarden van dit veld, ook als ze niet precies die woorden bevatten. Kan worden gebruikt in de actie Semantisch zoeken.",
+        "unavailable": "Voor semantisch zoeken moeten pgvector en een embeddingsservice op deze instantie zijn geconfigureerd.",
+        "incompatible": "Semantisch zoeken wordt niet ondersteund voor dit veldtype.",
+        "indexing": "Waarden indexeren voor semantisch zoeken...",
+        "statusError": "De waarden konden niet worden geïndexeerd omdat de embeddingsservice een fout gaf. Er wordt automatisch een nieuwe poging gedaan.",
+        "statusPaused": "Het indexeren is gepauzeerd omdat de werkruimte het Advanced-plan niet meer heeft.",
+        "statusUnavailable": "Het indexeren is gepauzeerd omdat semantisch zoeken niet meer is geconfigureerd op deze instantie.",
+        "statusIncompatible": "Het indexeren is gepauzeerd omdat de waarde van dit veld geen tekst meer is, bijvoorbeeld omdat een veld dat het gebruikt is verwijderd. Het gaat automatisch verder zodra de waarde weer tekst is."
+    },
+    "localBaserowSemanticSearchForm": {
+        "fields": "Velden om in te zoeken",
+        "fieldsPlaceholder": "Alle velden met semantisch zoeken",
+        "fieldsHelper": "Laat leeg om in elk veld met semantisch zoeken te zoeken.",
+        "searchFieldsGone": "In geen van de gekozen velden kan nog worden gezocht. Kies de velden om in te zoeken.",
+        "noFieldsTitle": "In deze tabel kan nog geen enkel veld op betekenis worden doorzocht",
+        "noFields": "Open in de tabel de instellingen van een tekstveld, ga naar Geavanceerd en schakel Semantisch zoeken in. De rijen kunnen worden doorzocht zodra het indexeren klaar is.",
+        "searchQuery": "Zoekopdracht",
+        "searchQueryHelper": "Rijen worden gerangschikt op hoe dicht hun betekenis bij deze tekst ligt.",
+        "searchQueryTooltip": "De score van een resultaat hangt vooral af van hoe sterk de betekenis lijkt op de zoekopdracht, en deels van de vraag of het de woorden van de zoekopdracht bevat. Elke rij wordt één keer teruggegeven, met het veld dat het best overeenkomt.",
+        "searchQueryPlaceholder": "Bijvoorbeeld: Hoe maak ik een veld aan?",
+        "includedFields": "Teruggegeven velden",
+        "includedFieldsHelper": "Laat leeg om elk veld terug te geven.",
+        "includedFieldsPlaceholder": "Alle velden",
+        "includedFieldsGone": "Geen van de gekozen velden bestaat nog, dus er worden geen waarden teruggegeven. Kies de velden die moeten worden teruggegeven.",
+        "maxResults": "Maximum aantal resultaten",
+        "maxResultsHelper": "Maximaal {max}.",
+        "minSimilarity": "Minimale gelijkenis",
+        "minSimilarityHelper": "Van 0 tot 1. Zwakkere overeenkomsten worden weggelaten.",
+        "minSimilarityTooltip": "Rijen waarvan de betekenis minder op de zoekopdracht lijkt, worden weggelaten, ook als ze de woorden ervan bevatten. Dit wordt vergeleken met de waarde Gelijkenis van elk resultaat.",
+        "minSimilarityPlaceholder": "Geen minimum"
+    },
+    "agentSemanticSearch": {
+        "tool": "Rijen zoeken op betekenis",
+        "toolRunning": "Rijen zoeken op betekenis…",
+        "toolDone": "Rijen gezocht op betekenis",
+        "filters": "Filters"
     },
     "restrictedViewFilterContext": {
         "matchTitle": "Standaardwaarden van de weergave komen overeen met de filters",

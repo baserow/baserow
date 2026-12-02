@@ -3,6 +3,7 @@ import flushPromises from 'flush-promises'
 
 import Table from '@baserow/modules/database/pages/table'
 import { RefreshCancelledError } from '@baserow/modules/core/errors'
+import { registerRealtimeEvents } from '@baserow/modules/database/realtime'
 import { test, vi } from 'vitest'
 
 describe('Table Component Tests', () => {
@@ -239,6 +240,59 @@ describe('Table Component Tests', () => {
 
     viewType.refresh.mockRestore()
   })
+
+  test.each([
+    ['field_created', (field) => ({ field, related_fields: [] })],
+    ['field_restored', (field) => ({ field, related_fields: [] })],
+  ])(
+    'A %s realtime event adds the field on a table without views',
+    async (eventName, eventData) => {
+      const { table, tableComponent } = await givenAMountedTableWithoutViews()
+      const field = {
+        id: 99,
+        table_id: table.id,
+        name: 'New field',
+        type: 'text',
+        primary: false,
+        read_only: false,
+      }
+
+      await realtimeHandlers()[eventName](
+        { store: testApp.store, app: testApp._app },
+        eventData(field)
+      )
+      await flushPromises()
+
+      expect(testApp.store.getters['field/get'](field.id)).toBeDefined()
+      expect(tableComponent.find('.loading-overlay').exists()).toBe(false)
+    }
+  )
+
+  function realtimeHandlers() {
+    const handlers = {}
+    registerRealtimeEvents({
+      registerEvent: (name, handler) => {
+        handlers[name] = handler
+      },
+    })
+    return handlers
+  }
+
+  async function givenAMountedTableWithoutViews() {
+    mockServer.fakeSettings()
+    mockServer.fakeAuthentication()
+    const table = mockServer.createTable()
+    mockServer.mock.onGet(`/database/field-rules/${table.id}/`).reply(200, [])
+    const { application } = await mockServer.createAppAndWorkspace(table)
+    mockServer.mock.onGet(`/database/views/table/${table.id}/`).reply(200, [])
+    mockServer.createFields(application, table, [
+      { name: 'Name', type: 'text', primary: true, read_only: false },
+    ])
+    const tableComponent = await testApp.mount(Table, {
+      route: `/database/${application.id}/table/${table.id}?token=fake`,
+    })
+    return { table, tableComponent }
+  }
 
   async function givenAMountedTable() {
     const { application, table, gridView } =

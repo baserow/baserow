@@ -466,7 +466,8 @@
         "allowSameOriginHelp": "Włącz wyłącznie w przypadku zaufanych adresów URL. Opcja umożliwia ramce iframe korzystanie z plików cookie, pamięci oraz innych funkcji tego samego pochodzenia w podglądach i opublikowanych aplikacjach.",
         "warningTitle": "Użyj wyłącznie zaufanych treści",
         "warningMessage": "Zawartość ramki iframe jest odizolowana w edytorze, gdzie osadzony kod HTML ma możliwość uruchamiania skryptów. W podglądach i opublikowanych aplikacjach osadzony kod HTML nie podlega ograniczeniom, natomiast zewnętrzne adresy URL mogą wykonywać skrypty, wysyłać formularze i otwierać okienka typu pop-up.",
-        "editorPreviewPlaceholder": "Tej ramki iFrame nie widać w edytorze.\nSkorzystaj z podglądu, aby sprawdzić wygląd w aplikacji."
+        "editorPreviewPlaceholder": "Tej ramki iFrame nie widać w edytorze.\nSkorzystaj z podglądu, aby sprawdzić wygląd w aplikacji.",
+        "untrustedContent": "Treści osadzone są zablokowane. Aby je sprawdzić i odblokować, użyj opcji \"Przejrzyj i zastosuj\" w nagłówku aplikacji lub \"Ustawienia ogólne\"."
     },
     "backgroundTypes": {
         "none": "Brak",
@@ -1251,5 +1252,8 @@
     },
     "lastViewedItemType": {
         "builderPage": "Strona"
+    },
+    "builderUntrustedContent": {
+        "warning": "Kod własny i treści osadzone są zablokowane. Zapoznaj się z raportem importu, zanim je wykorzystasz."
     }
 }

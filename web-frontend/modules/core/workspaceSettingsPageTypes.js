@@ -1,5 +1,4 @@
 import { Registerable } from '@baserow/modules/core/registry'
-import { FF_IDENTITIES } from '@baserow/modules/core/plugins/featureFlags'
 
 /**
  * Returns the route to open instead of one that isn't among the pages the user
@@ -128,13 +127,10 @@ export class IdentitiesWorkspaceSettingsPageType extends WorkspaceSettingsPageTy
   }
 
   hasPermission(workspace) {
-    return (
-      this.app.$featureFlagIsEnabled(FF_IDENTITIES) &&
-      this.app.$hasPermission(
-        'workspace.list_identities',
-        workspace,
-        workspace.id
-      )
+    return this.app.$hasPermission(
+      'workspace.list_identities',
+      workspace,
+      workspace.id
     )
   }
 

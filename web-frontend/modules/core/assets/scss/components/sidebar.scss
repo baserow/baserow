@@ -631,6 +631,11 @@ $sidebar-home-inset: calc(($sidebar-home-size - $sidebar-brand-height) / 2);
   }
 }
 
+.sidebar__item-count {
+  margin-left: auto;
+  color: $palette-neutral-700;
+}
+
 .sidebar__search {
   margin-bottom: 10px;
   display: block;

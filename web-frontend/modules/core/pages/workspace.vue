@@ -233,7 +233,6 @@
 import { ref, computed, watchEffect, onMounted } from 'vue'
 import { useRoute, useNuxtApp, createError } from '#app'
 import { workspaceLearningResources } from '@baserow/modules/core/utils/workspaceLearningResources'
-import { visibleApplications } from '@baserow/modules/core/utils/workspace'
 import { createWhenMounted } from '@baserow/modules/core/utils/whenMounted'
 import { useHead } from '#imports'
 import { usePageAsyncData } from '@baserow/modules/core/composables/usePageAsyncData'
@@ -242,7 +241,7 @@ import { StoreItemLookupError } from '@baserow/modules/core/errors'
 
 import CreateApplicationContext from '@baserow/modules/core/components/application/CreateApplicationContext'
 import RecentlyViewed from '@baserow/modules/core/components/recentlyViewed/RecentlyViewed'
-import TemplateModal from '@baserow/modules/core/components/template/TemplateModalSwitch'
+import TemplateModal from '@baserow/modules/core/components/template/TemplateModal'
 import DashboardHelp from '@baserow/modules/core/components/dashboard/DashboardHelp'
 
 definePageMeta({
@@ -364,10 +363,7 @@ useHead(() => ({
 }))
 
 const getAllOfWorkspace = (ws) =>
-  visibleApplications(
-    nuxtApp,
-    $store.getters['application/getAllOfWorkspace'](ws)
-  )
+  $store.getters['application/getAllOfWorkspace'](ws)
 
 const dashboardHelpComponents = computed(() =>
   Object.values($registry.getAll('plugin'))

@@ -11,7 +11,17 @@
     },
     "localBaserowIntegrationType": {
         "localBaserowSummary": "Lokales Baserow - {name}, {username}",
-        "localBaserowNoUser": "Lokales Baserow - Nicht konfiguriert",
+        "localBaserowNoUser": "Nicht konfiguriert",
+        "localBaserowWorkspaceHint": "Wird in allen Anwendungen dieses Arbeitsbereichs als {name} ausgeführt",
+        "localBaserowWorkspaceSubjectHint": "Wird in allen Anwendungen dieses Arbeitsbereichs als {name} ({type}) ausgeführt",
+        "localBaserowPromotionHint": "Sie wird in allen Anwendungen dieses Arbeitsbereichs in Ihrem Namen ausgeführt.",
+        "localBaserowPromotionReauthorizeHint": "Sie wird in allen Anwendungen dieses Arbeitsbereichs in Ihrem Namen statt als {name} ausgeführt. Wenn Sie dies rückgängig machen, wird sie nicht wieder als {name} ausgeführt.",
+        "localBaserowPromotionSubjectHint": "Sie wird in allen Anwendungen dieses Arbeitsbereichs weiterhin als {name} ({type}) ausgeführt.",
+        "localBaserowPromotionUnauthorizedHint": "Bisher hat sie niemand autorisiert, daher wird sie in allen Anwendungen dieses Arbeitsbereichs in Ihrem Namen ausgeführt.",
+        "localBaserowPromotionAccessHint": "Ersteller jeder Anwendung in diesem Arbeitsbereich können dann in den Tabellen, die sie öffnen können, in Ihrem Namen Zeilen lesen und ändern.",
+        "localBaserowPromotionSubjectAccessHint": "Ersteller jeder Anwendung in diesem Arbeitsbereich können dann in den Tabellen, die sie öffnen können, als {name} Zeilen lesen und ändern.",
+        "errorTrashedIdentity": "Die autorisierte Identität wurde in den Papierkorb verschoben",
+        "errorNoUser": "Kein Benutzer und keine Identität hat diese Integration autorisiert.",
         "localBaserowWarning": "Wenn Sie Ihr Konto autorisieren, hat jeder mit Bearbeitungsrechten für die Anwendung auch vollen Zugriff auf die Daten, auf welche Sie Zugriff haben. Es ist möglich einen zweiten Benutzer zu erstellen, diesem die passenden Berechtigungen zu geben und stattdessen diesen zu verwenden."
     },
     "aiIntegrationType": {
@@ -23,14 +33,16 @@
         "aiAgentDescription": "Führen Sie KI-Agent-Aktionen in Workflows der Automatisierung und des Application Builders aus."
     },
     "slackBotIntegrationType": {
-        "slackBotSummary": "Slack-Bot",
-        "slackBotNoToken": "Slack-Bot – Nicht konfiguriert",
+        "slackBotSummary": "Bot-Token festgelegt",
+        "slackBotNoToken": "Nicht konfiguriert",
+        "errorNoToken": "Es wurde kein Bot-Token festgelegt.",
         "slackBotWarning": "Jeder, der in dieser Anwendung bauen kann, kann über diesen Bot Nachrichten senden und dessen Token ersetzen. Verwenden Sie einen Bot, dessen Zugriff Sie bedenkenlos teilen können."
     },
     "serviceType": {
         "localBaserowRowsCreatedInTable": "Zeilen werden in {tableName} erstellt",
         "localBaserowRowsUpdatedInTable": "Zeilen werden in {tableName} aktualisiert",
         "localBaserowRowsDeletedInTable": "Zeilen werden in {tableName} gelöscht",
+        "eventTable": "Tabelle",
         "localBaserowGetRow": "Einzelne Zeile abfragen",
         "localBaserowGetRowDescription": "Eine einzelne Zeile aus einer Baserow-Tabelle lesen.",
         "localBaserowListRows": "Mehrere Zeilen auflisten",
@@ -55,6 +67,8 @@
         "inboundEmailTriggerDescription": "Wird ausgelöst, wenn eine E-Mail an der generierten E-Mail-Adresse empfangen wird.",
         "coreHTTPRequest": "Eine HTTP-Anfrage senden",
         "coreHTTPRequestDescription": "Sendet eine HTTP-Anfrage an einen angegebenen Endpunkt.",
+        "coreHTTPDataSource": "HTTP-Anfrage",
+        "coreHTTPDataSourceDescription": "Liest die JSON-Antwort einer GET-Anfrage an einen Endpunkt.",
         "coreSMTPEmail": "E-Mail versenden",
         "coreRouter": "Router",
         "coreRouterEdgesRequired": "Mindestens eine Verzweigung ist erforderlich",
@@ -62,25 +76,35 @@
         "coreRouterEdgeConditionRequired": "Eine Zweigbedingung ist erforderlich.",
         "coreRouterDescription": "Leitet den Workflow basierend auf einer Bedingung zum nächsten Zweig weiter.",
         "coreGoto": "Gehe zu",
-        "coreGotoDescription": "Springt zu einem anderen Punkt im Workflow, wenn eine Bedingung wahr ist.",
+        "coreGotoDescription": "Springt zu einem früheren Knoten zurück, solange eine Bedingung wahr ist, um Schritte zu wiederholen oder erneut zu versuchen.",
         "coreGotoDestinationRequired": "Ein Ziel ist erforderlich.",
+        "coreWait": "Warten",
+        "coreWaitDescription": "Pausiert den Workflow für eine Anzahl von Sekunden, bevor der nächste Knoten ausgeführt wird.",
+        "coreWaitSecondsRequired": "Die Anzahl der Sekunden, die gewartet werden soll, ist erforderlich.",
         "coreSMTPEmailDescription": "Sendet eine E-Mail unter Verwendung der SMTP-Konfiguration.",
         "coreIteration": "Iterator",
-        "coreIterationDescription": "Über Elemente iterieren.",
+        "coreIterationDescription": "Durchläuft jedes Element einer Liste und führt seine untergeordneten Knoten einmal pro Element aus.",
         "errorFromEmailMissing": "Fehlende E-Mail-Eigenschaft \"From\"",
         "errorToEmailsMissing": "Fehlende E-Mail-Eigenschaft \"To\"",
         "misconfigured": "Fehlkonfiguriert",
         "trashedField": "Verworfenes Feld",
         "errorUrlMissing": "Fehlende URL-Eigenschaft",
+        "errorHTTPDataSourceNotTested": "Testen Sie die Anfrage, um ihre Felder zu sehen",
         "errorNoTableSelected": "Keine Tabelle ausgewählt",
         "errorMisconfiguredIntegration": "Die Integration fehlt oder wurde in den Papierkorb verschoben",
+        "errorViewUnusable": "Die ausgewählte Ansicht kann nicht verwendet werden, wählen Sie eine andere",
         "errorFilterInError": "Mindestens ein Filter ist falsch konfiguriert",
         "errorSortingInError": "Mindestens eine Sortierung ist falsch konfiguriert",
         "errorNoFieldSelected": "Keine Felder ausgewählt",
         "errorNoAggregationTypeSelected": "Kein Aggregationstyp ausgewählt",
         "corePeriodic": "Periodischer Auslöser",
-        "corePeriodicDescription": "Löst den Workflow in regelmäßigen Abständen zu festgelegten Zeitpunkten aus",
+        "corePeriodicDescription": "Wird periodisch in festgelegten Intervallen ausgeführt.",
         "corePeriodicErrorIntervalMissing": "Ein Intervall ist erforderlich.",
+        "corePeriodicNameMinute": "Jede Minute | Alle {count} Minuten",
+        "corePeriodicNameHour": "Jede Stunde zur Minute {minute}",
+        "corePeriodicNameDay": "Jeden Tag um {time}",
+        "corePeriodicNameWeek": "Jeden {day} um {time}",
+        "corePeriodicNameMonth": "Am {day}. Tag jedes Monats um {time}",
         "errorIterationSourceMissing": "Fehlende Quell-Eigenschaft",
         "aiAgent": "KI-Prompt",
         "aiAgentDescription": "Führt KI-Prompts mithilfe konfigurierter generativer KI-Modelle aus.",
@@ -109,6 +133,7 @@
         "coreStartWorkflowDescription": "Startet einen Automatisierungs-Workflow.",
         "coreResponse": "Antwort",
         "coreResponseDescription": "Gibt die Workflow-Antwort nur zurück, wenn der Auslöser das Warten auf Antworten unterstützt und das Warten aktiviert ist.",
+        "errorResponseBodyMissing": "Der JSON-Antwort-Body darf nicht leer sein.",
         "errorNoRowsSelected": "Keine Zeilen ausgewählt",
         "errorNoRowIdSelected": "Keine Zeilen-ID ausgewählt",
         "errorCSVFileMissing": "Fehlende CSV-Datei-Eigenschaft",
@@ -120,6 +145,13 @@
         "localBaserow": "Baserow-Tabellen-Authentifizierung"
     },
     "localBaserowForm": {
+        "subject": "Authentifizieren als",
+        "currentUser": "Mein Benutzerkonto",
+        "currentUserDescription": "Warnung: Wenn Sie Ihr Konto verwenden, erhalten alle, die Bearbeitungsrechte für die Anwendung haben, vollen Zugriff auf die Daten, auf die Sie Zugriff haben.",
+        "identityRole": "Rolle im Arbeitsbereich: {role}",
+        "noIdentities": "Sie haben noch keine Identitäten",
+        "addIdentity": "Identität hinzufügen",
+        "subjectMessage": "Aktionen verwenden die Berechtigungen des ausgewählten Benutzers oder der ausgewählten Identität. Aktionen von Identitäten werden im Audit-Log als solche gekennzeichnet.",
         "user": "Benutzer",
         "userMessage": "Mit dieser Verbindung autorisieren Sie die Anwendung, Ihr Konto zu verwenden, um Änderungen in Ihrem lokalen Baserow-Arbeitsbereich vorzunehmen."
     },
@@ -129,7 +161,8 @@
         "workspaceSettingsDescription": "Diese Integration übernimmt standardmäßig die Einstellungen des KI-Anbieters aus Ihrem Arbeitsbereich. Eine Anbieter-Überschreibung ist in sich geschlossen: Geben Sie eigene Zugangsdaten oder einen eigenen Host an, da Verbindungsfelder nie mit übernommenen Zugangsdaten kombiniert werden.",
         "overrideWorkspaceSettings": "Einstellungen des Arbeitsbereichs für diesen Anbieter überschreiben",
         "inherited": "Übernommen",
-        "overridden": "Überschrieben"
+        "overridden": "Überschrieben",
+        "apiKeyKeepPlaceholder": "Leer lassen, um den gespeicherten API-Schlüssel zu behalten"
     },
     "aiAgentServiceForm": {
         "integrationLabel": "Integration",
@@ -166,7 +199,7 @@
         "noTableChosenForSorting": "Wählen Sie eine Tabelle um die Datenquellen-Sortierung zu nutzen.",
         "advancedConfig": "Erweitert",
         "defaultResultCount": "Standardanzahl der Ergebnisse",
-        "defaultResultCountHelp": "Die Standardanzahl der Datensätze, die diese Datenquelle auf Ihrer Seite abruft. Wenn Sie den Wert auf 0 setzen und ihn für ein Sammelelement verwenden, wird die Leistung beim Laden der Seite verbessert, da die Datensätze nur abgerufen werden, wenn das Element paginiert ist.",
+        "defaultResultCountHelp": "Wie viele Zeilen standardmäßig abgerufen werden.",
         "defaultResultCountPlaceholder": "Standardwert..."
     },
     "serviceRefinementForms": {
@@ -178,7 +211,18 @@
         "noTableChosenForFiltering": "Wählen Sie eine Tabelle aus, um mit der Verwendung von Datenquellen-Filtern zu beginnen.",
         "noTableChosenForGrouping": "Wählen Sie eine Tabelle, um die Datenquellen-Gruppierung zu verwenden.",
         "noTableChosenForSorting": "Wählen Sie eine Tabelle aus, um mit der Verwendung von Datenquellen-Sortierungen zu beginnen.",
-        "refinements": "Verfeinerungen"
+        "refinements": "Zeilen eingrenzen",
+        "filterPopoverTitle": "Zeilen filtern",
+        "filterPopoverDescription": "Es werden nur Zeilen verwendet, die den Filtern entsprechen.",
+        "noFiltersTitle": "Noch keine Filter",
+        "noFiltersDescription": "Es werden alle Zeilen der Tabelle verwendet.",
+        "groupPopoverTitle": "Zeilen gruppieren",
+        "sortPopoverTitle": "Zeilen sortieren",
+        "sortPopoverDescription": "Legen Sie fest, in welcher Reihenfolge die Zeilen zurückgegeben werden.",
+        "noSortsTitle": "Noch keine Sortierung",
+        "noSortsDescription": "Die Zeilen werden in der Standardreihenfolge der Tabelle zurückgegeben.",
+        "searchPopoverTitle": "Zeilen durchsuchen",
+        "searchPopoverDescription": "Es werden nur Zeilen verwendet, die diesen Text in einem beliebigen Feld enthalten."
     },
     "localBaserowAggregateRowsForm": {
         "aggregationFieldLabel": "Feld",
@@ -238,10 +282,47 @@
         "nameFieldInvalid": "Der Name darf nur alphanumerische Zeichen, Bindestriche oder Unterstriche enthalten und darf nicht mit einem Bindestrich oder einem Unterstrich beginnen.",
         "timeout": "Zeitlimit"
     },
+    "coreHTTPDataSourceServiceForm": {
+        "test": "Testen",
+        "response": "Antwort",
+        "settings": "Einstellungen",
+        "oneRecord": "Ein Datensatz",
+        "oneRecordDescription": "Für Überschriften, Texte und andere Einzelelemente.",
+        "listOfRecords": "Eine Liste von Datensätzen",
+        "listOfRecordsDescription": "Für Tabellen, Wiederholungen und andere Sammelelemente.",
+        "aList": "Eine Liste",
+        "queryParamsHelp": "Abfrageparameter werden als ?name=wert an die URL angehängt.",
+        "headersHelp": "Header-Werte werden beim Export der Anwendung weggelassen.",
+        "timeoutHelper": "Bis zu {max} Sekunden.",
+        "listPath": "Pfad zur Liste",
+        "listPathPlaceholder": "data.items",
+        "listPathHelper": "Wo sich die Liste in der Antwort befindet, mit Punkten zwischen den Schlüsseln. Leer lassen, wenn die Antwort selbst die Liste ist.",
+        "responseHelp": "Wählen Sie die Datensätze in der Antwort des letzten Tests: Die gesamte Antwort ist ein Datensatz, eine darin enthaltene Liste ist eine Liste von Datensätzen.",
+        "testToChoose": "Testen Sie die Anfrage, um die Datensätze in ihrer Antwort auszuwählen, oder legen Sie sie hier ohne Test fest.",
+        "listNotInResponse": "Die Liste der Datensätze ist in der Antwort des letzten Tests nicht mehr enthalten. Wählen Sie unten aus, wo sich die Datensätze darin befinden."
+    },
+    "httpResponsePicker": {
+        "response": "Antwort",
+        "oneRecord": "Ein Datensatz",
+        "aList": "Eine Liste",
+        "expand": "Ausklappen",
+        "collapse": "Einklappen"
+    },
     "slackBotForm": {
         "tokenLabel": "Bot-User-Token",
         "tokenPlaceholder": "xoxb-1234-...",
         "tokenMustStartWith": "Token muss mit \"xoxb-\" beginnen",
+        "heading": "Slack verbinden",
+        "intro": "Sie haben bereits eine Slack-App, die Nachrichten schreiben kann? Fahren Sie mit Schritt 3 fort.",
+        "createApp": "Slack-App erstellen",
+        "stepCreateTitle": "Die Slack-App erstellen",
+        "stepCreateDescription": "Wählen Sie Ihren Slack-Workspace, prüfen Sie die Angaben und klicken Sie dann auf „Create“. Die Berechtigungen werden für Sie festgelegt.",
+        "stepCreateAdmin": "Sie können in Ihrem Slack-Workspace keine Apps erstellen? Bitten Sie einen Slack-Administrator, diesen Schritt durchzuführen.",
+        "stepInstallTitle": "In Ihrem Slack-Workspace installieren",
+        "stepInstallDescription": "Öffnen Sie in der Seitenleiste der App „Install App“.",
+        "stepTokenTitle": "Das Bot User OAuth Token einfügen",
+        "stepTokenDescription": "Slack zeigt es auf der Seite „Install App“ an, sobald die App installiert ist.",
+        "privateChannels": "Sie posten in einen privaten Kanal? Laden Sie den Bot zuerst dorthin ein: {command}",
         "supportHeading": "Brauchen Sie Hilfe?",
         "supportDescription": "Wenn Sie Unterstützung bei der Kopplung mit Ihrer Slack-App benötigen, lesen Sie bitte die unten stehenden Schritte.",
         "supportSetupHeading": "1. Einrichtung der App",
@@ -276,13 +357,18 @@
         "twoWayDataSyncedTableDescription": "Zweiseitig synchronisiert"
     },
     "smtpIntegrationType": {
-        "smtpSummary": "SMTP - {host}:{port}"
+        "smtpSummary": "{host}:{port}",
+        "errorNoHost": "Es wurde kein SMTP-Host festgelegt."
     },
     "smtpForm": {
         "host": "SMTP-Server",
         "hostPlaceholder": "smtp.gmail.com",
         "port": "SMTP-Port",
         "portPlaceholder": "587",
+        "security": "Sicherheit",
+        "securityStartTls": "STARTTLS (meist Port 587)",
+        "securitySsl": "SSL/TLS (meist Port 465)",
+        "securityNone": "Keine",
         "useTls": "TLS verwenden",
         "username": "Benutzername",
         "usernamePlaceholder": "ihre-email{'@'}beispiel.de",
@@ -334,7 +420,7 @@
     },
     "periodicForm": {
         "intervalLabel": "Intervall",
-        "intervalHelper": "Wählen Sie aus, wie oft dieser Workflow ausgeführt werden soll",
+        "intervalHelper": "Wählen Sie aus, wie oft dieser Auslöser ausgeführt wird",
         "everyMinute": "Alle {minute} Minuten",
         "everyMinuteDefault": "Alle festgelegten Minuten",
         "everyHour": "Jede Stunde",
@@ -352,11 +438,11 @@
         "minutePlaceholder": "0-59",
         "minuteFrequencyPlaceholder": "15",
         "dayOfMonthPlaceholder": "1-31",
-        "minuteHelper": "Dieser Workflow wird in den festgelegten Minutenabständen ausgeführt",
-        "hourHelper": "Dieser Workflow wird jede Stunde zur angegebenen Minute ausgeführt",
-        "dayHelper": "Dieser Workflow wird jeden Tag zur angegebenen Zeit ausgeführt",
-        "weekHelper": "Dieser Workflow wird jede Woche am angegebenen Tag und zur angegebenen Zeit ausgeführt",
-        "monthHelper": "Dieser Workflow wird jeden Monat am angegebenen Tag und zur angegebenen Zeit ausgeführt",
+        "minuteHelper": "Wird jeweils nach der festgelegten Anzahl von Minuten ausgeführt",
+        "hourHelper": "Wird jede Stunde zur angegebenen Minute ausgeführt",
+        "dayHelper": "Wird jeden Tag zur angegebenen Zeit ausgeführt",
+        "weekHelper": "Wird jede Woche am angegebenen Tag und zur angegebenen Zeit ausgeführt",
+        "monthHelper": "Wird jeden Monat am angegebenen Tag und zur angegebenen Zeit ausgeführt",
         "deactivatedTitle": "Periodischer Auslöser deaktiviert",
         "deactivatedText": "Dieser periodische Auslöser wurde aufgrund aufeinanderfolgender Fehler automatisch deaktiviert."
     },
@@ -413,6 +499,11 @@
         "destinationDescription": "Der Knoten, zu dem gesprungen wird, wenn die Bedingung wahr ist.",
         "destinationPlaceholder": "Wählen Sie einen Zielknoten..."
     },
+    "coreWaitServiceForm": {
+        "secondsLabel": "Sekunden",
+        "secondsDescription": "Der Workflow pausiert für diese Anzahl ganzer Sekunden, bevor der nächste Knoten ausgeführt wird. Maximal {max} Sekunden.",
+        "secondsPlaceholder": "Anzahl der Sekunden, z. B. 60"
+    },
     "localBaserowDeleteRowServiceForm": {
         "rowIdLabel": "Zeilen-ID(s)",
         "rowIdPlaceholder": "Wählen Sie eine Zeilen-ID oder ein Array von Zeilen-IDs",
@@ -427,5 +518,47 @@
         "rowsLabel": "Zeilen",
         "rowsPlaceholder": "Wählen Sie eine Liste von Zeilenobjekten mit IDs",
         "rowsHelper": "Der Ausdruck muss ein Array von Zeilenobjekten zurückgeben oder eine JSON-Zeichenkette, die zu einem solchen geparst werden kann. Jedes Objekt muss eine id-Eigenschaft enthalten. Verwenden Sie Feldnamen oder Feld-IDs als Objektschlüssel. Es können bis zu {limit} Zeilen gleichzeitig aktualisiert werden."
+    },
+    "oauthAccountIntegrationType": {
+        "summary": "{provider} - {email}",
+        "notConnectedSummary": "{provider} - Nicht verbunden",
+        "errorNotConnected": "Das {provider}-Konto muss erneut verbunden werden."
+    },
+    "oauthAccountForm": {
+        "intro": "Melden Sie sich mit dem {provider}-Konto an, das Baserow verwenden soll. Bei der ersten Verwendung einer Aktion werden Sie gebeten, die dafür benötigten Berechtigungen zu erteilen.",
+        "signIn": "Mit {provider} anmelden",
+        "reconnect": "Erneut verbinden",
+        "disconnect": "Trennen",
+        "connected": "Verbunden",
+        "disconnected": "Nicht verbunden",
+        "connectedBy": "Verbunden von {name} am {date}",
+        "actsAsNote": "Aktionen, die diese Integration verwenden, handeln im Namen des Kontos, mit dem Sie sich anmelden, unabhängig davon, wer sie auslöst.",
+        "reconnectNote": "Wenn Sie die Verbindung mit einem anderen Konto neu herstellen, handeln Aktionen von nun an im Namen dieses Kontos.",
+        "reconnectSameAccountNote": "Stellen Sie die Verbindung mit demselben Konto wieder her. Um ein anderes Konto zu verwenden, erstellen Sie eine weitere Integration.",
+        "publishedNote": "Veröffentlichte Anwendungen und Workflows verwenden dieses Konto weiter, bis sie erneut veröffentlicht werden, auch nachdem Sie es getrennt haben.",
+        "reconnectNeeded": "{provider} akzeptiert die Anmeldung dieses Kontos nicht mehr, oder es wurde getrennt. Verbinden Sie es erneut, um es wieder zu verwenden.",
+        "notConfiguredTitle": "{provider} ist nicht eingerichtet",
+        "notConfigured": "Ein Administrator dieser Baserow-Installation muss eine App bei {provider} registrieren, bevor {provider}-Konten verbunden werden können.",
+        "redirectUri": "Zu registrierende Redirect-URI:",
+        "signInFailedTitle": "Das Konto wurde nicht verbunden",
+        "copyLink": "Link kopieren",
+        "linkCopied": "Link kopiert"
+    },
+    "oauthAccountCallback": {
+        "connecting": "Ihr {provider}-Konto wird verbunden...",
+        "connected": "Ihr {provider}-Konto ist verbunden. Sie können dieses Fenster schließen.",
+        "adminApproved": "Baserow ist für Ihre Organisation genehmigt. Schließen Sie dieses Fenster und melden Sie sich erneut an."
+    },
+    "oauthAccountErrors": {
+        "notConfigured": "Diese Baserow-Installation ist nicht für das Verbinden von {provider}-Konten eingerichtet.",
+        "stateInvalid": "Diese Anmeldung ist abgelaufen oder wurde an anderer Stelle gestartet. Versuchen Sie es erneut.",
+        "cancelled": "Die Anmeldung wurde abgebrochen.",
+        "adminConsentRequired": "In Ihrer Organisation darf nur ein Administrator Baserow genehmigen. Senden Sie diesen Link an Ihren {provider}-Administrator und melden Sie sich nach der Genehmigung erneut an.",
+        "tenantNotAllowed": "Diese Baserow-Installation akzeptiert keine Konten Ihrer Organisation.",
+        "clientRejected": "{provider} hat die App abgelehnt, über die sich diese Integration anmeldet, möglicherweise weil ihr Secret abgelaufen ist. Wenden Sie sich an Ihren Baserow-Administrator.",
+        "accountMismatch": "Sie haben sich mit einem anderen Konto angemeldet als dem verbundenen. Erstellen Sie eine weitere Integration, um es zu verbinden.",
+        "serviceTypeNotAllowed": "Das Konto kann für diese Aktion nicht verbunden werden.",
+        "failed": "Die Anmeldung bei {provider} wurde nicht abgeschlossen. Versuchen Sie es erneut.",
+        "popupBlocked": "Ihr Browser hat das Anmeldefenster von {provider} blockiert. Erlauben Sie Pop-ups für Baserow und versuchen Sie es dann erneut."
     }
 }

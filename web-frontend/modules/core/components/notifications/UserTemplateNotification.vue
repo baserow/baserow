@@ -5,9 +5,7 @@
       :to="route"
       @click="markAsReadAndHandleClick"
     >
-      <div
-        class="notification-panel__notification-content-title user-template-notification__title"
-      >
+      <div class="notification-panel__notification-content-title">
         <i18n-t scope="global" :keypath="titleKey" tag="span">
           <template #author>
             <strong>{{ notification.data.author_name }}</strong>

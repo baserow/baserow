@@ -74,7 +74,6 @@ import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdow
 import DropdownSection from '@baserow/modules/core/components/DropdownSection'
 import IdentityService from '@baserow/modules/core/services/identity'
 import ManageIdentityModal from '@baserow/modules/core/components/settings/identities/ManageIdentityModal'
-import { FF_IDENTITIES } from '@baserow/modules/core/plugins/featureFlags'
 import { UserSubjectType } from '@baserow/modules/core/subjectTypes.jsx'
 
 export default {
@@ -122,7 +121,6 @@ export default {
     canCreateIdentity() {
       return (
         this.canBindIdentities &&
-        this.$featureFlagIsEnabled(FF_IDENTITIES) &&
         !!this.workspace &&
         this.$hasPermission(
           'identity.create',

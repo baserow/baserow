@@ -1,5 +1,4 @@
 import { Registerable } from '@baserow/modules/core/registry'
-import { FF_USER_TEMPLATES } from '@baserow/modules/core/plugins/featureFlags'
 
 /**
  * An admin type is visible in the sidebar under the admin menu item. All
@@ -213,10 +212,6 @@ export class TemplatesAdminType extends AdminType {
 
   getOrder() {
     return 45
-  }
-
-  isVisible() {
-    return this.app.$featureFlagIsEnabled(FF_USER_TEMPLATES)
   }
 
   /**

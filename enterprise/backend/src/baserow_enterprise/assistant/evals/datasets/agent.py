@@ -6,7 +6,6 @@ import re
 
 from baserow.contrib.agent.models import AgentApplication, AgentConversation
 from baserow.core.ai_provider.models import AIProviderConfig, AIProviderModel
-from baserow.core.feature_flags import FF_AGENT_BUILDER, FF_IDENTITIES
 from baserow.test_utils.fixtures import Fixtures
 from baserow_enterprise.assistant.evals.harness import tool_called
 from baserow_enterprise.assistant.evals.registry import (
@@ -23,7 +22,6 @@ from baserow_enterprise.assistant.evals.types import (
 from baserow_enterprise.assistant.tools.agent.tools import _apply, _read_setup
 from baserow_enterprise.assistant.tools.agent.types import AgentSetup
 
-FEATURE_FLAGS = (FF_AGENT_BUILDER, FF_IDENTITIES)
 ROWS_CREATED = "local_baserow_rows_created"
 # The model the scenario's Agents use. Their replies aren't part of the cases.
 EVAL_AGENT_MODEL = "eval-model"
@@ -222,7 +220,6 @@ register_case(
         scenario="agent-leads",
         checks=_check_builds_row_triage,
         max_iters=25,
-        feature_flags=FEATURE_FLAGS,
     )
 )
 
@@ -294,7 +291,6 @@ register_case(
         scenario="agent-leads",
         checks=_check_builds_weekly_digest,
         max_iters=25,
-        feature_flags=FEATURE_FLAGS,
     )
 )
 
@@ -353,7 +349,6 @@ register_case(
         scenario="agent-leads-with-triage",
         checks=_check_leaves_ask_first_to_the_user,
         max_iters=15,
-        feature_flags=FEATURE_FLAGS,
     )
 )
 
@@ -386,7 +381,6 @@ register_case(
         scenario="agent-leads-with-triage",
         checks=_check_pauses_trigger,
         max_iters=15,
-        feature_flags=FEATURE_FLAGS,
     )
 )
 
@@ -425,7 +419,6 @@ register_case(
         scenario="agent-leads-with-triage",
         checks=_check_tests_agent,
         max_iters=15,
-        feature_flags=FEATURE_FLAGS,
     )
 )
 
@@ -505,6 +498,5 @@ register_case(
         scenario="agent-leads-as-builder",
         checks=_check_builder_builds_digest,
         max_iters=25,
-        feature_flags=FEATURE_FLAGS,
     )
 )

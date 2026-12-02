@@ -92,7 +92,7 @@
 
 <script>
 import TrashModal from '@baserow/modules/core/components/trash/TrashModal'
-import TemplateModal from '@baserow/modules/core/components/template/TemplateModalSwitch'
+import TemplateModal from '@baserow/modules/core/components/template/TemplateModal'
 import whenMounted from '@baserow/modules/core/mixins/whenMounted'
 
 export default {

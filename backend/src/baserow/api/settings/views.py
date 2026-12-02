@@ -12,7 +12,6 @@ from baserow.core.action.registries import action_type_registry
 from baserow.core.actions import UpdateAdminSettingsActionType
 from baserow.core.db import atomic_with_retry_on_deadlock
 from baserow.core.exceptions import DeadlockException
-from baserow.core.feature_flags import FF_USER_TEMPLATES, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 
 from .serializers import InstanceIdSerializer, SettingsSerializer
@@ -83,10 +82,6 @@ class UpdateSettingsView(APIView):
         Updates the provided config settings if the user has admin permissions.
         """
 
-        if data.keys() & {"user_templates_require_approval", "allow_user_templates"}:
-            feature_flag_is_enabled(
-                FF_USER_TEMPLATES, user=request.user, raise_if_disabled=True
-            )
         settings = action_type_registry.get_by_type(UpdateAdminSettingsActionType).do(
             request.user, **data
         )

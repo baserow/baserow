@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 10:12+0000\n"
+"POT-Creation-Date: 2026-11-10 11:53+0000\n"
 "PO-Revision-Date: 2024-01-31 13:43+0000\n"
 "Last-Translator: SWEETGOOD <cs@sweetgood.de>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/baserow/backend-"
@@ -80,7 +80,7 @@ msgstr ""
 "Datenbank \"%(installed_application_name)s\" (%(installed_application_id)s) "
 "aus Airtable-Share-ID \"%(airtable_share_id)s\" importiert"
 
-#: src/baserow/contrib/database/application_types.py:412
+#: src/baserow/contrib/database/application_types.py:430
 msgid "Table"
 msgstr "Tabelle"
 
@@ -113,7 +113,7 @@ msgid "The data sync synchronized"
 msgstr "Die Datensynchronisation wurde durchgeführt"
 
 #: src/baserow/contrib/database/data_sync/handler.py:262
-#: src/baserow/contrib/database/table/handler.py:476
+#: src/baserow/contrib/database/table/handler.py:477
 msgid "Grid"
 msgstr "Gitter"
 
@@ -219,12 +219,12 @@ msgstr ""
 "Das Primärfeld der Tabelle %(table_name)s wurde in "
 "%(new_primary_field_name)s geändert"
 
-#: src/baserow/contrib/database/fields/models.py:493
-#: src/baserow/contrib/database/fields/models.py:705
+#: src/baserow/contrib/database/fields/models.py:511
+#: src/baserow/contrib/database/fields/models.py:723
 msgid "The format of the duration."
 msgstr "Das Format der Dauer."
 
-#: src/baserow/contrib/database/fields/notification_types.py:53
+#: src/baserow/contrib/database/fields/notification_types.py:56
 #, python-format
 msgid ""
 "%(sender)s assigned you to %(field_name)s in row %(row_name)s in "
@@ -233,11 +233,12 @@ msgstr ""
 "%(sender)s hat Sie dem Feld %(field_name)s in Zeile %(row_name)s in "
 "%(table_name)s zugewiesen."
 
-#: src/baserow/contrib/database/fields/notification_types.py:57
+#: src/baserow/contrib/database/fields/notification_types.py:60
+#: src/baserow/contrib/database/fields/notification_types.py:190
 msgid "An unknown user"
 msgstr "Ein unbekannter Benutzer"
 
-#: src/baserow/contrib/database/fields/notification_types.py:183
+#: src/baserow/contrib/database/fields/notification_types.py:186
 #, python-format
 msgid ""
 "%(sender)s mentioned you in %(field_name)s in row %(row_name)s in "
@@ -257,8 +258,8 @@ msgstr "Kunden"
 
 #: src/baserow/contrib/database/plugins.py:55
 #: src/baserow/contrib/database/plugins.py:77
-#: src/baserow/contrib/database/table/handler.py:572
-#: src/baserow/contrib/database/table/handler.py:585
+#: src/baserow/contrib/database/table/handler.py:573
+#: src/baserow/contrib/database/table/handler.py:586
 msgid "Name"
 msgstr "Name"
 
@@ -267,13 +268,13 @@ msgid "Last name"
 msgstr "Nachname"
 
 #: src/baserow/contrib/database/plugins.py:57
-#: src/baserow/contrib/database/table/handler.py:573
+#: src/baserow/contrib/database/table/handler.py:574
 msgid "Notes"
 msgstr "Anmerkungen"
 
 #: src/baserow/contrib/database/plugins.py:58
 #: src/baserow/contrib/database/plugins.py:79
-#: src/baserow/contrib/database/table/handler.py:574
+#: src/baserow/contrib/database/table/handler.py:575
 msgid "Active"
 msgstr "Aktiv"
 
@@ -425,7 +426,7 @@ msgstr ""
 "Tabelle \"%(table_name)s\" (%(table_id)s) dupliziert von "
 "\"%(original_table_name)s\" (%(original_table_id)s) "
 
-#: src/baserow/contrib/database/table/handler.py:534
+#: src/baserow/contrib/database/table/handler.py:535
 #, python-format
 msgid "Field %d"
 msgstr "Feld %d"
@@ -485,6 +486,83 @@ msgstr "DB-Token löschen"
 #, python-format
 msgid "The Database Token \"%(token_name)s\" (%(token_id)s) has been deleted"
 msgstr "Der Datenbank-Token \"%(token_name)s\" (%(token_id)s) wurde gelöscht"
+
+#: src/baserow/contrib/database/tools/databases.py:32
+#, python-format
+msgid "Creating database %(name)s..."
+msgstr "Datenbank %(name)s wird erstellt..."
+
+#: src/baserow/contrib/database/tools/fields.py:1048
+#, python-format
+msgid "Creating field %(field_name)s..."
+msgstr "Feld %(field_name)s wird erstellt..."
+
+#: src/baserow/contrib/database/tools/fields.py:1220
+#, python-format
+msgid "Updating field %(field_id)s..."
+msgstr "Feld %(field_id)s wird aktualisiert..."
+
+#: src/baserow/contrib/database/tools/fields.py:1266
+#, python-format
+msgid "Deleting field %(field_id)s..."
+msgstr "Feld %(field_id)s wird gelöscht..."
+
+#: src/baserow/contrib/database/tools/tables.py:704
+#, python-format
+msgid "Creating table %(table_name)s..."
+msgstr "Tabelle %(table_name)s wird erstellt..."
+
+#: src/baserow/contrib/database/tools/tables.py:883
+#, python-format
+msgid "Listing tables in %(database_names)s..."
+msgstr "Tabellen in %(database_names)s werden aufgelistet..."
+
+#: src/baserow/contrib/database/tools/tables.py:972
+#, python-format
+msgid "Inspecting %(table_names)s schema..."
+msgstr "Schema von %(table_names)s wird untersucht..."
+
+#: src/baserow/contrib/database/tools/view_config.py:154
+#, python-format
+msgid "Sorting %(view_name)s..."
+msgstr "%(view_name)s wird sortiert..."
+
+#: src/baserow/contrib/database/tools/view_config.py:220
+#, python-format
+msgid "Updating %(view_name)s..."
+msgstr "%(view_name)s wird aktualisiert..."
+
+#: src/baserow/contrib/database/tools/view_config.py:291
+msgid "Deleting views..."
+msgstr "Ansichten werden gelöscht..."
+
+#: src/baserow/contrib/database/tools/view_config.py:318
+msgid "Deleting filters..."
+msgstr "Filter werden gelöscht..."
+
+#: src/baserow/contrib/database/tools/view_config.py:370
+#, python-format
+msgid "Colouring %(view_name)s..."
+msgstr "%(view_name)s wird eingefärbt..."
+
+#: src/baserow/contrib/database/tools/view_config.py:415
+msgid "Removing row colours..."
+msgstr "Zeilenfarben werden entfernt..."
+
+#: src/baserow/contrib/database/tools/views.py:284
+#, python-format
+msgid "Listing views in %(table_name)s..."
+msgstr "Ansichten in %(table_name)s werden aufgelistet..."
+
+#: src/baserow/contrib/database/tools/views.py:1090
+#, python-format
+msgid "Creating %(view_type)s view %(view_name)s"
+msgstr "%(view_type)s-Ansicht %(view_name)s wird erstellt"
+
+#: src/baserow/contrib/database/tools/views.py:1209
+#, python-format
+msgid "Creating filters in %(view_name)s..."
+msgstr "Filter in %(view_name)s werden erstellt..."
 
 #: src/baserow/contrib/database/views/actions.py:59
 msgid "Create a view filter"

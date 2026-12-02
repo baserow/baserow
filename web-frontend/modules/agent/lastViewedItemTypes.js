@@ -29,11 +29,4 @@ export class AgentLastViewedItemType extends ApplicationLastViewedItemType {
       params: { agentId: entry.item.id },
     }
   }
-
-  getFilterOptions() {
-    // Hidden while the rollout flag disables creating agents.
-    return this.getApplicationType().canBeCreated()
-      ? super.getFilterOptions()
-      : []
-  }
 }

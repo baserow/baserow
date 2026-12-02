@@ -9,7 +9,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.models import Q
-from django.db.models.query import Prefetch
+from django.db.models.query import Prefetch, prefetch_related_objects
 from django.utils.functional import lazy
 
 from baserow.contrib.database.fields.field_filters import (
@@ -339,14 +339,29 @@ class View(
         # in-efficient because this rarely happens. The most important part
         # is that the check is fast.
         existing_field_ids = [options.field_id for options in existing_field_options]
-        new_field_options = through_model.objects.bulk_create(
-            [
-                view_type.prepare_field_options(self, field.id)
-                for field in fields
-                if field.id not in existing_field_ids
-            ],
-            ignore_conflicts=True,
+
+        # `prepare_field_options` reads all the field options of the view for every
+        # missing field. Nothing is created until the end, so fetch them once.
+        related_name = f"{through_model._meta.model_name}_set"
+        already_prefetched = related_name in getattr(
+            self, "_prefetched_objects_cache", {}
         )
+        if not already_prefetched:
+            prefetch_related_objects([self], related_name)
+
+        try:
+            new_field_options = through_model.objects.bulk_create(
+                [
+                    view_type.prepare_field_options(self, field.id)
+                    for field in fields
+                    if field.id not in existing_field_ids
+                ],
+                ignore_conflicts=True,
+            )
+        finally:
+            # The fetched options don't include the new ones anymore.
+            if not already_prefetched:
+                self._prefetched_objects_cache.pop(related_name, None)
         return new_field_options
 
 

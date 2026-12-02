@@ -3,7 +3,6 @@ from urllib.parse import urlparse
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count
-from django.http import Http404
 
 from oauth2_provider.exceptions import OAuthToolkitError
 from oauth2_provider.models import get_application_model
@@ -45,11 +44,6 @@ from baserow.core.service import CoreService
 from .errors import ERROR_MCP_ENDPOINT_DOES_NOT_EXIST, ERROR_MCP_TOOLS_NOT_AVAILABLE
 from .oauth_serializers import ConsentSerializer
 from .serializers import UpdateAllowedToolsSerializer
-
-
-def _require_oauth_enabled():
-    if not settings.BASEROW_MCP_OAUTH_ENABLED:
-        raise Http404()
 
 
 def _loopback_only(application) -> bool:
@@ -189,7 +183,6 @@ class MCPOAuthConsentView(APIView):
     throttle_classes = (*APIView.throttle_classes, MCPOAuthConsentRateThrottle)
 
     def get(self, request):
-        _require_oauth_enabled()
         query = request.query_params.get("query", "")
         try:
             authorize_request, credentials = validate_query(
@@ -283,7 +276,6 @@ class MCPOAuthConsentView(APIView):
     )
     @validate_body(ConsentSerializer)
     def post(self, request, data):
-        _require_oauth_enabled()
         # Validated outside the transaction, because validation may fetch the
         # client's metadata document over HTTP. The library re-checks the client
         # when it issues the code, which only refetches a stale document.
@@ -371,11 +363,6 @@ class MCPOAuthConnectionsView(APIView):
         endpoint, with the URL MCP clients connect to.
         """
 
-        if not settings.BASEROW_MCP_OAUTH_ENABLED:
-            return Response(
-                {"oauth_enabled": False, "mcp_url": None, "connections": []}
-            )
-
         endpoints = list(
             # A grant in a workspace the user left can't be used.
             MCPEndpoint.objects.filter(
@@ -393,7 +380,6 @@ class MCPOAuthConnectionsView(APIView):
         tools = mcp_tool_registry.get_enabled_tools()
         return Response(
             {
-                "oauth_enabled": True,
                 "mcp_url": settings.MCP_RESOURCE_URL,
                 "connections": [
                     _serialize_connection(
@@ -426,7 +412,6 @@ class MCPOAuthConnectionView(APIView):
         gets the new tools on its next request.
         """
 
-        _require_oauth_enabled()
         endpoint = MCPEndpointHandler().get_oauth_grant(
             request.user,
             connection_id,
@@ -460,7 +445,6 @@ class MCPOAuthConnectionView(APIView):
         its tokens. Only needs the grant to be the user's, like listing it.
         """
 
-        _require_oauth_enabled()
         endpoint = MCPEndpointHandler().get_oauth_grant(request.user, connection_id)
         DisconnectMCPOAuthClientActionType.do(request.user, endpoint)
         return Response(status=status.HTTP_204_NO_CONTENT)

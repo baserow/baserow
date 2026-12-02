@@ -61,6 +61,9 @@ from baserow.contrib.database.api.fields.errors import (
     ERROR_TABLE_HAS_NO_PRIMARY_FIELD,
     ERROR_VIEW_NOT_SUPPORTED,
 )
+from baserow.contrib.database.api.formula.serializers import (
+    get_formula_select_options,
+)
 from baserow.contrib.database.api.rows.errors import ERROR_ROW_DOES_NOT_EXIST
 from baserow.contrib.database.api.tables.errors import (
     ERROR_FAILED_TO_LOCK_TABLE_DUE_TO_CONFLICT,
@@ -270,8 +273,10 @@ class FieldsView(RealtimeRecoveryPrimaryReadMixin, APIView):
             ),
         )
 
+        fields = list(fields)
+        context = {"formula_select_options": get_formula_select_options(fields)}
         data = [
-            field_type_registry.get_serializer(field, FieldSerializer).data
+            field_type_registry.get_serializer(field, FieldSerializer, context).data
             for field in fields
         ]
         return Response(data)

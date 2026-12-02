@@ -364,7 +364,8 @@
         "settingsVerifyImportSignature": "Verificar la firma de importación",
         "settingsVerifyImportSignatureDescription": "Cuando está activada, la firma de los datos importados se verifica para garantizar que los datos no han sido manipulados.",
         "settingAllowReportingAbuseDescription": "Cuando está activado, los visitantes de vistas y formularios compartidos públicamente pueden denunciarlos por abuso, y todos los administradores de la instancia son notificados sobre el informe.",
-        "settingAllowReportingAbuseName": "Permitir reportar abusos"
+        "settingAllowReportingAbuseName": "Permitir reportar abusos",
+        "settingAllowSignupsViaWorkspaceInvitationOrLinkDescription": "Incluso si la creación de cuentas nuevas está deshabilitada, esta opción permite que los usuarios invitados directamente, y cualquiera que abra un enlace de invitación a un espacio de trabajo, aún puedan crear una cuenta."
     },
     "copyingNotification": {
         "title": "Copiando...",
@@ -1598,7 +1599,9 @@
         "user": "Usuario",
         "users": "Usuarios",
         "anonymousUser": "Usuario anónimo",
-        "members": "Miembros"
+        "members": "Miembros",
+        "identities": "Identidades",
+        "identity": "Identidad"
     },
     "abuseReportCreatedNotification": {
         "title": "{resourceName} ha sido reportado por abuso por {reporterEmail}",
@@ -1730,11 +1733,18 @@
         "linkTitle": "Invita miembros con un enlace",
         "emailTitle": "Invitar a los miembros por correo electrónico",
         "emailRoute": "Invitación por correo electrónico",
-        "linkRoute": "Crear enlace",
+        "linkRoute": "Enlaces de invitación",
         "pendingEmptyDescription": "Las invitaciones aparecen aquí hasta que son aceptadas.",
         "pendingEmptyTitle": "No hay invitaciones pendientes.",
         "backTo": "Volver a {level}: {title}",
-        "pendingTitle": "Invitaciones pendientes"
+        "pendingTitle": "Invitaciones pendientes",
+        "linkNamePlaceholder": "ej.: Equipo de Ventas",
+        "linkAdd": "Añadir enlace",
+        "linkInviteAs": "Invitar como",
+        "linkCopy": "Copiar enlace",
+        "linkDelete": "Eliminar enlace",
+        "linkName": "Nombre",
+        "linkColumn": "Enlace"
     },
     "templateInstall": {
         "copyLink": "Copiar enlace para compartir",
@@ -1744,14 +1754,19 @@
         "noWorkspaceAskInvite": "No eres miembro de ningún espacio de trabajo. Una plantilla se instala en un espacio de trabajo, por lo que primero deberás ser invitado a un espacio de trabajo por un administrador.",
         "noWorkspace": "Una plantilla se instala en un espacio de trabajo. Crea primero un espacio de trabajo, luego instala la plantilla en él.",
         "workspaceNoPermission": "No tienes permiso para añadir aplicaciones a este espacio de trabajo.",
-        "createWorkspace": "Crear espacio de trabajo"
+        "createWorkspace": "Crear espacio de trabajo",
+        "download": "Descargar"
     },
     "templateDetails": {
         "back": "Volver a Plantillas",
         "contents": "Qué hay dentro",
         "updateContent": "Actualizar el contenido de la plantilla",
         "editDetails": "Editar detalles",
-        "delete": "Eliminar"
+        "delete": "Eliminar",
+        "private": "Solo tú puedes ver esta plantilla",
+        "makePrivate": "Hacer privado",
+        "makePublic": "Hacer público",
+        "you": "Tú"
     },
     "updateUserTemplateModal": {
         "invalidKeptDetails": "El ícono o una categoría de la plantilla ya no se pueden usar. Cámbialos primero con «Editar detalles», luego actualiza el contenido.",
@@ -1763,7 +1778,8 @@
         "contentTitle": "Actualizar contenido",
         "save": "Guardar cambios",
         "update": "Actualizar plantilla",
-        "updated": "Plantilla actualizada"
+        "updated": "Plantilla actualizada",
+        "failedPublicAfterUpdated": "La plantilla se actualizó, pero no se pudo hacer pública, así que permanece privada. Puedes hacerla pública desde «Tus plantillas»."
     },
     "userTemplateContentForm": {
         "noticeReferences": "Conexiones a bases de datos que no están incluidas. Los orígenes de datos, filtros y disparadores que las usan deben configurarse de nuevo.",
@@ -1781,10 +1797,10 @@
     },
     "userTemplateList": {
         "noContent": "Una plantilla se crea a partir del contenido de un espacio de trabajo. Añade primero una base de datos, una aplicación o una automatización.",
-        "emptyDescription": "Convierte tu trabajo en una plantilla que puedes previsualizar y compartir más adelante.",
+        "emptyDescription": "Convierte tu trabajo en una plantilla que cualquiera en esta instancia puede instalar con un clic.",
         "noWorkspace": "Una plantilla se crea a partir de un espacio de trabajo. Crea o únete a un espacio de trabajo primero.",
         "count": "0 plantillas | 1 plantilla | {count} plantillas",
-        "emptyTitle": "Todavía no has creado ninguna plantilla",
+        "emptyTitle": "Todavía no has compartido ninguna plantilla",
         "errorDescription": "Algo salió mal al cargar tus plantillas.",
         "errorTitle": "Tus plantillas no se pudieron cargar",
         "usedTimes": "{count} vez | {count} veces",
@@ -1804,7 +1820,10 @@
         "statePrivate": "Privado",
         "visibility": "Visibilidad",
         "used": "Usado",
-        "delete": "Eliminar"
+        "delete": "Eliminar",
+        "makePublic": "Hacer público",
+        "makePrivate": "Hacer privado",
+        "download": "Descargar"
     },
     "deleteUserTemplateModal": {
         "description": "La plantilla se elimina para todos en esta instancia. Las copias que las personas ya hayan instalado en sus espacios de trabajo no se ven afectadas.",
@@ -1829,12 +1848,13 @@
     "createUserTemplateModal": {
         "contentDescription": "Elige el espacio de trabajo del que tomar el contenido, luego elige qué debe incluir la plantilla.",
         "cannotBeCancelled": "No es posible cancelar, porque la plantilla ya se ha creado.",
-        "detailsDescription": "Guarda una copia reutilizable de tu trabajo como plantilla privada.",
+        "detailsDescription": "Publica una copia reutilizable de tu trabajo para otras personas en esta instancia.",
         "failedAfterCreated": "La plantilla se creó, pero algo salió mal después.",
         "contentTitle": "Elegir el contenido de la plantilla",
         "detailsTitle": "Nueva plantilla",
         "create": "Crear plantilla",
-        "continue": "Continuar"
+        "continue": "Continuar",
+        "failedPublicAfterCreated": "La plantilla se creó, pero no se pudo hacer pública, así que permanece privada. Puedes hacerla pública desde «Tus plantillas»."
     },
     "crudTable": {
         "noResults": "No se encontraron resultados. Intenta ajustar tu búsqueda o filtros.",
@@ -1873,7 +1893,15 @@
         "areaDatabase": "Bases de datos",
         "overwrites": "Sobrescribe",
         "deletes": "Elimina",
-        "none": "Ninguno"
+        "none": "Ninguno",
+        "dashboardRead": "Leer tableros y widgets",
+        "auditLogRead": "Leer el registro de auditoría",
+        "dashboardEdit": "Crear y cambiar",
+        "workspaceRead": "Buscar en el espacio de trabajo",
+        "areaAuditLog": "Registro de auditoría",
+        "areaWorkspace": "Espacio de trabajo",
+        "areaDashboard": "Paneles",
+        "dashboardDelete": "Eliminar"
     },
     "templateIconSelectContext": {
         "noResults": "No se encontraron iconos",
@@ -1884,9 +1912,121 @@
     },
     "templateModal": {
         "officialTemplates": "Plantillas oficiales",
-        "yourTemplates": "Tus plantillas"
+        "yourTemplates": "Tus plantillas",
+        "unavailableDescription": "Esta plantilla ya no está compartida. La lista muestra las plantillas compartidas tal como están ahora.",
+        "unavailableTitle": "Plantilla no disponible",
+        "publicTemplates": "Plantillas compartidas"
     },
     "managementPages": {
         "you": "Tú"
+    },
+    "untrustedContentReviewModal": {
+        "confirmation": "Esta lista es una instantánea de la importación y puede haber cambiado. Marcar como confiable, activa todo el contenido personalizado actual. Publica de nuevo para habilitarlo en la versión publicada.",
+        "description": "El contenido importado está bloqueado para proteger tus datos y a los visitantes. Solo habilítalo si confías en su origen y has revisado lo que hace.",
+        "riskCode": "Ejecuta código que puede leer, cambiar o enviar datos a servicios externos usando el acceso configurado del flujo de trabajo.",
+        "empty": "No se registró ningún contenido activo en la importación. Revisa el contenido actual en el editor antes de marcarlo como confiable.",
+        "riskStyles": "Cambia la apariencia de la página y puede ocultar o camuflar contenido. Las hojas de estilo externas también contactan con un servidor de terceros.",
+        "riskScript": "Ejecuta JavaScript en los navegadores de los visitantes, el cual puede acceder a los datos de la página o enviar información a servicios externos.",
+        "riskIframe": "Incrusta otra página o HTML que puede mostrar contenido engañoso o recopilar información introducida por los visitantes.",
+        "riskUnknown": "Podría ejecutar código o cargar recursos externos. Revisa su configuración antes de habilitarlo.",
+        "errorMessage": "El contenido sigue bloqueado. Verifica tus permisos e inténtalo de nuevo.",
+        "typeIframe": "IFrame",
+        "publishBlocked": "Revisa y confía en el contenido importado antes de publicar.",
+        "errorTitle": "No se pudo confiar en el contenido",
+        "contents": "Contenido encontrado durante la importación",
+        "typeCss": "CSS personalizado",
+        "typeJs": "JavaScript personalizado",
+        "typeScript": "Script externo",
+        "typeStylesheet": "Hoja de estilo externa",
+        "typeUnknown": "Contenido activo",
+        "typeCodeNode": "Nodo de código",
+        "page": "Página: {name}",
+        "trust": "Confiar en el contenido",
+        "title": "Revisar el contenido importado",
+        "typeCodeAction": "Acción de código"
+    },
+    "applicationUntrustedContentAlert": {
+        "review": "Revisar y confiar",
+        "title": "Contenido no confiable bloqueado"
+    },
+    "publicTemplateList": {
+        "emptyDescription": "Las plantillas que las personas de esta instancia hacen públicas se enumeran aquí.",
+        "errorDescription": "Algo salió mal al cargar las plantillas compartidas.",
+        "emptyCategoryTitle": "No hay plantillas compartidas en esta categoría",
+        "errorTitle": "No se pudieron cargar las plantillas compartidas",
+        "emptyTitle": "Todavía no hay plantillas compartidas",
+        "title": "Plantillas compartidas",
+        "updated": "Actualizado {ago}",
+        "you": "Tú",
+        "retry": "Reintentar"
+    },
+    "userTemplateVisibilityForm": {
+        "privateDescription": "Oculta del explorador de plantillas. Solo tú puedes verla e instalarla.",
+        "publicDescription": "Esta instancia no revisa las plantillas, así que aparece en el explorador de inmediato.",
+        "consent": "Listada en el explorador de plantillas para todos en esta instancia. También reconoces que el nombre de tu cuenta, {author}, se comparte como autor.",
+        "visibility": "Visibilidad",
+        "private": "Privado",
+        "public": "Público"
+    },
+    "identities": {
+        "roleHelpText": "Empieza con «Sin acceso», luego concede acceso a bases de datos, tablas o vistas específicas según sea necesario.",
+        "emptyDescription": "Crea una identidad para conectar herramientas de IA a tu espacio de trabajo. Elige su rol y sus equipos para controlar a qué puede acceder.",
+        "mcpServerPlaceholder": "La configuración del servidor MCP estará disponible aquí.",
+        "title": "{count} identidades en {workspace}",
+        "invalidNameTitle": "Nombre de identidad no permitido",
+        "emptyTitle": "Todavía no hay identidades",
+        "lastActive": "Última actividad",
+        "search": "Buscar identidades",
+        "saved": "Cambios guardados",
+        "workspaceRole": "Rol en el espacio de trabajo",
+        "create": "Crear identidad",
+        "createTitle": "Crear identidad",
+        "updateTitle": "Editar identidad",
+        "edit": "Editar identidad",
+        "save": "Guardar cambios",
+        "delete": "Eliminar identidad",
+        "tabTitle": "Identidades",
+        "general": "General",
+        "name": "Nombre",
+        "new": "Nuevo"
+    },
+    "invitationLinkJoin": {
+        "upgradeRole": "Ya eres miembro de este espacio de trabajo. Tu rol cambiará de {from} a {to}.",
+        "upgradeScopeRole": "Ya eres miembro de {workspace}. Tu rol en {name} cambiará de {from} a {to}.",
+        "invalidLinkMessage": "Este enlace de invitación ya no es válido. Pide uno nuevo a la persona que lo compartió.",
+        "joinAs": "Te unirás como {email}. Los miembros del espacio de trabajo podrán ver tu nombre y tu dirección de correo electrónico.",
+        "failedMessage": "Algo salió mal al unirse al espacio de trabajo. Inténtalo de nuevo, por favor.",
+        "upgradeTitle": "Cambia tu rol en {workspace}",
+        "upgradeScopeTitle": "Cambia tu rol en {name}",
+        "failed": "No se pudo unir al espacio de trabajo",
+        "scopeIn": "{name} en {workspace}",
+        "upgrade": "Cambiar mi rol",
+        "title": "Unirse a {workspace}",
+        "join": "Unirse al espacio de trabajo"
+    },
+    "makeTemplatePublicModal": {
+        "description": "«{name}» se listará en el explorador de plantillas para todos en esta instancia, y el nombre de tu cuenta, {author}, se comparte como autor. Puedes volver a hacerla privada más adelante.",
+        "title": "¿Hacer público «{name}»?",
+        "makePublic": "Hacer público"
+    },
+    "invitationLinkAdminConfirmModal": {
+        "message": "Cualquiera con este enlace puede unirse al espacio de trabajo como administrador, y los administradores pueden gestionar todo lo que hay en él, incluidos sus miembros y enlaces de invitación. Compártelo solo con personas de confianza.",
+        "title": "¿Invitar como administrador mediante un enlace?",
+        "confirm": "Invitar como administrador"
+    },
+    "invitationLinkDeleteModal": {
+        "deleteWarning": "¿Seguro que quieres eliminar este enlace de invitación a {workspaceName}? Después de eliminarlo, no será posible unirse al espacio de trabajo mediante este enlace. Todos con quienes compartiste el enlace ya no podrán usarlo. Las personas que ya se unieron a través de él conservan su acceso.",
+        "delete": "Eliminar enlace",
+        "title": "Eliminar enlace"
+    },
+    "invitationLinkMessage": "Has sido invitado a unirte a {workspace}.",
+    "downloadTemplateToast": {
+        "preparingMessage": "Exportando «{name}» como archivo de espacio de trabajo",
+        "readyMessage": "«{name}» está listo para descargar",
+        "readyTitle": "Descarga lista",
+        "preparingTitle": "Preparando la descarga…",
+        "failedTitle": "Falló la descarga",
+        "download": "Descargar",
+        "dismiss": "Descartar"
     }
 }

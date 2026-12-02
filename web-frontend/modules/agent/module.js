@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import {
   defineNuxtModule,
   addPlugin,
@@ -31,7 +32,9 @@ export default defineNuxtModule({
     nuxt.hook('i18n:registerModule', (register) => {
       register({
         langDir: resolve('./locales'),
-        locales: locales.filter(({ code }) => code === 'en'),
+        locales: locales.filter(({ file }) =>
+          existsSync(resolve('./locales', file))
+        ),
       })
     })
   },

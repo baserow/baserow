@@ -18,6 +18,7 @@ from baserow.core.exceptions import WorkspaceDoesNotExist
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Workspace
 from baserow.core.usage.handler import UsageHandler
+from baserow.core.user_templates.handler import UserTemplateHandler
 
 from .errors import ERROR_CANNOT_DELETE_A_TEMPLATE_GROUP
 from .serializers import (
@@ -55,6 +56,7 @@ class WorkspacesAdminView(AdminListingView):
                 },
             )
             .exclude(template_count__gt=0)
+            .exclude(id__in=UserTemplateHandler().get_workspaces_held_by_jobs())
         )
 
     @extend_schema(
@@ -135,6 +137,9 @@ class WorkspaceAdminView(APIView):
             workspace_id,
             base_queryset=Workspace.objects.select_for_update(of=("self",)),
         )
+        if UserTemplateHandler().is_workspace_held_by_job(workspace):
+            raise CannotDeleteATemplateGroupError()
+
         handler = WorkspacesAdminHandler()
         handler.delete_workspace(request.user, workspace)
 

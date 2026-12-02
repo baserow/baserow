@@ -63,6 +63,9 @@
     "workflowGeneralSettings": {
         "titleOverview": "Workflow-Einstellungen",
         "nameLabel": "Workflow-Name",
+        "descriptionLabel": "Beschreibung",
+        "descriptionPlaceholder": "Wofür ist dieser Workflow gedacht?",
+        "descriptionHelp": "Wird allen angezeigt, die diesen Workflow öffnen können. Markdown wird unterstützt.",
         "workflowDisabledRecipientsLabel": "Benachrichtigungsempfänger",
         "workflowDisabledRecipientsHelp": "Diese Arbeitsbereichsmitglieder erhalten eine In-App-Benachrichtigung, wenn dieser Workflow automatisch deaktiviert wird.",
         "selectWorkflowDisabledRecipients": "Empfänger auswählen",
@@ -79,12 +82,14 @@
         "integrationMessage": "Sie können neue Integrationen erstellen, indem Sie eine Datenquelle, Aktion oder Benutzer-Authentifizierung hinzufügen."
     },
     "automationHeader": {
+        "untrustedContentWarning": "Knoten mit benutzerdefiniertem Code sind blockiert. Prüfen Sie den Importbericht, bevor Sie den Inhalten dieses Workflows vertrauen.",
         "startTestRun": "Testlauf starten",
         "stopTestRun": "Testlauf stoppen",
         "publishBtn": "Veröffentlichen",
         "settingsBtn": "Einstellungen",
         "historyBtn": "Verlauf",
         "docsBtn": "Dokumentation",
+        "descriptionBtn": "Beschreibung",
         "switchLabelDraft": "Entwurf",
         "switchLabelDisabled": "Deaktiviert",
         "switchLabelPaused": "Pausiert",
@@ -93,11 +98,24 @@
     },
     "dataProviderType": {
         "currentIteration": "Aktuelle Iteration",
+        "currentNode": "Dieser Knoten",
         "item": "Element",
-        "previousNode": "Vorheriger Knoten"
+        "previousNode": "Vorheriger Knoten",
+        "requiresTesting": "Test erforderlich"
     },
     "nodeSidePanel": {
-        "labelTitle": "Bezeichnung"
+        "labelTitle": "Bezeichnung",
+        "notePlaceholder": "Wofür ist dieser Schritt gedacht?"
+    },
+    "nodeErrorHandlingForm": {
+        "title": "Fehlerbehandlung",
+        "onFailureLabel": "Bei einem Fehler",
+        "stop": "Stoppen",
+        "retry": "Erneut versuchen",
+        "conditionLabel": "Bedingung",
+        "conditionHelp": "Wird nach jedem Versuch anhand des Ergebnisses dieses Knotens geprüft. Ist sie wahr, gilt der Versuch als fehlgeschlagen und der Knoten wird erneut ausgeführt, zum Beispiel wenn eine HTTP-Anfrage einen bestimmten Statuscode zurückgibt.",
+        "conditionPlaceholder": "get('current_node.status_code') = 429",
+        "retriesLabel": "Wiederholungsversuche"
     },
     "historySidePanel": {
         "title": "Verlauf",
@@ -110,6 +128,11 @@
         "statusSuccessBadge": "Abgeschlossen",
         "statusErrorBadge": "Fehlgeschlagen",
         "statusSkippedBadge": "Übersprungen",
+        "statusRetriedBadge": "Wiederholt",
+        "statusWaitingBadge": "Wartet",
+        "statusRunningBadge": "Wird ausgeführt",
+        "statusCancelledBadge": "Abgebrochen",
+        "waitingUntil": "Wartet bis {time}",
         "statusDisabled": "Von Baserow deaktiviert",
         "startedBy": "Gestartet von {name}",
         "successfulRuns": "Erfolgreiche Ausführungen",
@@ -124,6 +147,7 @@
         "errorHideDetails": "Details ausblenden",
         "errorShowDetails": "Details anzeigen",
         "runNumber": "Ausführung {n}",
+        "retryNumber": "Wiederholungsversuch {n}",
         "runCount": "{n} Ausführungen",
         "testRun": "Test",
         "showResult": "Ergebnis anzeigen"
@@ -145,6 +169,10 @@
         "gotoHistoryLabel": "{label} → {destination}",
         "responseLabel": "Antwort",
         "iterationLabel": "Über Elemente iterieren",
+        "iteratorAliases": "Schleife, For-Schleife, für jedes, wiederholen, iterieren, loop, for loop, for each, repeat, iterate",
+        "gotoAliases": "While-Schleife, wiederholen bis, Schleife, erneut versuchen, springen, zurück, while loop, repeat until, loop, retry, jump, back",
+        "waitNodeLabel": "Warten",
+        "waitAliases": "Verzögerung, schlafen, Pause, Timer, delay, sleep, pause, timer",
         "defaultEdgeLabelFallback": "Standard",
         "routerWithOutputNodesDeleteError": "Kann nicht gelöscht werden, bis seine {outputCount} Ausgabeknoten entfernt sind.",
         "routerWithOutputNodesReplaceError": "Kann nicht ersetzt werden, bis seine {outputCount} Ausgabeknoten entfernt sind.",
@@ -187,6 +215,20 @@
         "searchPlaceholderTrigger": "Nach einem Ereignis suchen...",
         "searchPlaceholderActions": "Nach Aktionen suchen...",
         "noResults": "Keine Ergebnisse gefunden"
+    },
+    "nodeRecipe": {
+        "groupLabel": "Rezepte",
+        "forLoopName": "For-Schleife",
+        "forLoopDescription": "Fügt einen Iterator hinzu, der seine untergeordneten Knoten 5-mal ausführt. Ändern Sie den Bereich, um mehr oder weniger Durchläufe zu erhalten.",
+        "forLoopAliases": "Schleife, für jedes, wiederholen, iterieren, loop, for each, repeat, iterate",
+        "forLoopIteratorLabel": "5-mal wiederholen",
+        "whileLoopName": "While-Schleife",
+        "whileLoopDescription": "Fügt einen Knoten „Liste der Zeilen“ und einen Knoten „Gehe zu“ hinzu, der zurückspringt, solange Zeilen gefunden werden. Fügen Sie dazwischen Knoten hinzu, die diese Zeilen ändern, sonst endet die Schleife nie.",
+        "whileLoopAliases": "Schleife, wiederholen bis, bis, erneut versuchen, loop, repeat until, until, retry",
+        "whileLoopListRowsLabel": "Zu verarbeitende Zeilen suchen",
+        "whileLoopGotoLabel": "Wiederholen, solange Zeilen gefunden werden",
+        "nodesLeftTitle": "Rezept teilweise hinzugefügt",
+        "nodesLeftMessage": "Das Rezept {recipe} konnte nicht vollständig hinzugefügt werden, und die bereits hinzugefügten Knoten konnten nicht entfernt werden. Mit „Rückgängig“ werden sie entfernt, oder löschen Sie sie aus dem Workflow."
     },
     "serviceType": {
         "periodicTrigger": "Periodischer Auslöser",

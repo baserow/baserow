@@ -15,6 +15,7 @@ from baserow.core.exceptions import PermissionDenied, UserNotInWorkspace
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Application
 from baserow.core.user.exceptions import UserNotFound
+from baserow.core.user.utils import is_access_token_session_revoked
 from baserow.core.user_sources.constants import USER_SOURCE_CLAIM
 from baserow.core.user_sources.exceptions import UserSourceDoesNotExist
 from baserow.core.user_sources.handler import UserSourceHandler
@@ -95,6 +96,11 @@ class UserSourceJSONWebTokenAuthentication(JWTAuthentication):
             user_id = validated_token[jwt_settings.USER_ID_CLAIM]
         except (TokenError, KeyError):
             # Probably not a user source token let's skip this auth backend
+            return None
+
+        # The user logged out of the session the token was issued for, it's
+        # skipped like an expired token.
+        if is_access_token_session_revoked(validated_token):
             return None
 
         try:
