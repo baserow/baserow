@@ -14,6 +14,20 @@
   flex-direction: column;
 }
 
+.filters__footer {
+  display: flex;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.filters__footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
 .context__footer.filters__footer {
   flex-wrap: wrap;
   height: auto;

@@ -792,6 +792,7 @@ class BackgroundAssistant(Assistant):
 
         self._deps.mode = _mode_for_ui_context(ui_context, self._deps.permitted_tools)
         self._tool_helpers.request_context["ui_context"] = ui_context.format()
+        self._tool_helpers.request_context["service_filter"] = ui_context.service_filter
         self._loaded_history = await self._load_message_history() or []
 
         queue: asyncio.Queue[AssistantQueueEvent] = asyncio.Queue()

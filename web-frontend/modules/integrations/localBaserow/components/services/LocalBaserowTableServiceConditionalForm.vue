@@ -37,6 +37,8 @@
       :placeholder="
         $t('localBaserowTableServiceConditionalForm.textFilterInputPlaceholder')
       "
+      @pointerdown.capture="priorFilters = null"
+      @keydown.capture="priorFilters = null"
       @add-filter="addFilter($event)"
       @add-filter-group="addFilterGroup($event)"
       @delete-filter="deleteFilter($event)"
@@ -91,34 +93,38 @@
     </ViewFieldConditionsForm>
     <!-- Shown under the conditions, above the add buttons. -->
     <slot name="before-footer" />
-    <div v-if="!readOnly" class="filters_footer">
-      <slot name="actions" v-bind="{ addFilter, addFilterGroup }">
-        <ButtonText
-          type="secondary"
-          size="small"
-          icon="iconoir-plus"
-          class="filters__add"
-          :disabled="frozen"
-          @click.prevent="addFilter()"
-        >
-          {{ $t('localBaserowTableServiceConditionalForm.addFilter') }}
-        </ButtonText>
-        <ButtonText
-          type="secondary"
-          size="small"
-          icon="iconoir-plus"
-          class="filters__add"
-          :disabled="frozen"
-          @click.prevent="addFilterGroup()"
-        >
-          {{ $t('localBaserowTableServiceConditionalForm.addFilterGroup') }}
-        </ButtonText>
-      </slot>
-      <component
-        :is="component"
-        v-for="(component, index) in footerComponents"
-        :key="index"
-      />
+    <div v-if="!readOnly" class="filters__footer">
+      <div class="filters__footer-actions">
+        <slot name="actions" v-bind="{ addFilter, addFilterGroup }">
+          <ButtonText
+            type="secondary"
+            size="small"
+            icon="iconoir-plus"
+            class="filters__add"
+            :disabled="frozen"
+            @click.prevent="addFilter()"
+          >
+            {{ $t('localBaserowTableServiceConditionalForm.addFilter') }}
+          </ButtonText>
+          <ButtonText
+            type="secondary"
+            size="small"
+            icon="iconoir-plus"
+            class="filters__add"
+            :disabled="frozen"
+            @click.prevent="addFilterGroup()"
+          >
+            {{ $t('localBaserowTableServiceConditionalForm.addFilterGroup') }}
+          </ButtonText>
+        </slot>
+      </div>
+      <div v-if="footerComponents.length" class="filters__footer-end">
+        <component
+          :is="component"
+          v-for="(component, index) in footerComponents"
+          :key="index"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -149,10 +155,21 @@ export default {
       availableViewFilterTypes: computed(() => this.filterTypes),
       dataProvidersAllowed:
         this.filterDataProvidersAllowed ?? this.dataProvidersAllowed,
-      // Lets a footer component, like Kuma's prompt, work with the filters.
       serviceFilterForm: {
-        // Freezes the filters, e.g. while Kuma is asked to change them, so
-        // they can't change underneath the request.
+        getFields: () => this.fields,
+        getDraft: () => ({
+          filters: this.modelValue,
+          filter_groups: this.filterGroups,
+          filter_type: this.filterType,
+        }),
+        applyDraft: (draft) => {
+          this.$emit('update:filterGroups', draft.filter_groups)
+          this.$emit('update:filterType', draft.filter_type)
+          this.$emit('update:modelValue', draft.filters)
+        },
+        highlightChangesSince: (filters) => {
+          this.priorFilters = filters
+        },
         setFrozen: (frozen) => {
           this.frozen = frozen
         },
@@ -189,6 +206,7 @@ export default {
   data() {
     return {
       frozen: false,
+      priorFilters: null,
     }
   },
   computed: {
@@ -233,10 +251,24 @@ export default {
       // The `value` prop is an array of filters with a formula object value.
       // The `ViewFieldConditionsForm` expects the filter value itself to be a
       // string, so we keep the mode alongside the flattened formula string.
+      const key = (filter) => {
+        const { formula, mode } = this.normalizeFormulaObject(filter)
+        return JSON.stringify([
+          filter.field,
+          filter.type,
+          formula,
+          mode,
+          filter.group ?? null,
+        ])
+      }
+      const previous = this.priorFilters && new Set(this.priorFilters.map(key))
       return this.modelValue.map((filterConf) => {
         const formulaObject = this.normalizeFormulaObject(filterConf)
         return {
           ...filterConf,
+          ...(previous && !previous.has(key(filterConf))
+            ? { highlighted: true }
+            : {}),
           value: formulaObject.formula,
           mode: formulaObject.mode,
         }

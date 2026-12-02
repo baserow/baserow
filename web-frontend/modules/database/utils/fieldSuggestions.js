@@ -32,16 +32,41 @@ const relativeDates = {
   today: 'today',
 }
 
-function filterSuggestions(fields, filters, filterTypes, t) {
+export function filterSuggestions(
+  fields,
+  filters,
+  filterTypes,
+  t,
+  {
+    asCondition = false,
+    hasUserSource = false,
+    pageParameters = [],
+    clarification = [],
+  } = {}
+) {
   const used = new Set(filters.map(({ field }) => field))
   const examples = []
   const fallback = []
   for (const field of fields) {
-    if (field.trashed || used.has(field.id)) continue
+    if (
+      field.trashed ||
+      (clarification.length
+        ? !clarification.includes(field.id)
+        : used.has(field.id))
+    )
+      continue
     const choices = []
-    const add = (operator, key, value = '', display = value) => {
+    const add = (operator, key, values = {}, value = values.value ?? '') => {
       const type = filterTypes[operator]
       if (type && !type.isDeprecated() && type.fieldIsCompatible(field)) {
+        const label = t('fieldSuggestions.' + key, {
+          field: field.name,
+          ...values,
+        })
+        if (!asCondition) {
+          choices.push(label)
+          return
+        }
         if (operator === 'date_is') {
           value = prepareMultiStepDateValue(
             '',
@@ -50,29 +75,47 @@ function filterSuggestions(fields, filters, filterTypes, t) {
           )
         }
         choices.push({
-          label: t('fieldSuggestions.' + key, {
-            field: field.name,
-            ...(display !== '' ? { value: display } : {}),
-          }),
+          label,
           field,
           values: { field: field.id, type: operator, value: String(value) },
         })
       }
     }
     const options = field.select_options?.filter(({ value }) => value?.trim())
-    for (const option of sampleSize(options, 1)) {
-      add('single_select_equal', 'isOption', option.id, option.value)
-      add('multiple_select_has', 'hasOption', option.id, option.value)
+    for (const option of sampleSize(options, clarification.length ? 3 : 1)) {
+      add('single_select_equal', 'isOption', { value: option.value }, option.id)
+      add(
+        'multiple_select_has',
+        'hasOption',
+        { value: option.value },
+        option.id
+      )
     }
     if (field.type === 'text' && field.text_default?.trim()) {
-      add('equal', 'isOption', field.text_default)
+      add('equal', 'isOption', { value: field.text_default })
     }
     add('date_is', sample(Object.keys(relativeDates)))
     const checked = sample([true, false])
-    add('boolean', checked ? 'checked' : 'unchecked', checked, '')
-    add('higher_than', 'over', sample([0, 10, 100]))
+    add('boolean', checked ? 'checked' : 'unchecked', {}, checked)
+    add('has_file_type', sample(['hasImage', 'hasDocument']))
+    if (field.type === 'rating') {
+      add('higher_than_or_equal', 'atLeast', {
+        value: Math.max(1, field.max_value - 1),
+      })
+    } else {
+      add('higher_than', 'over', { value: sample([0, 10, 100]) })
+    }
+    if (hasUserSource && field.type === 'email') add('equal', 'myEmail')
+    const parameter = sample(
+      pageParameters.filter(
+        ({ type }) =>
+          (type === 'numeric' && field.type === 'number') ||
+          (type === 'text' && field.type === 'text')
+      )
+    )
+    if (parameter) add('equal', 'parameter', { parameter: parameter.name })
     if (choices.length) {
-      examples.push(sample(choices))
+      examples.push(...sampleSize(choices, clarification.length === 1 ? 3 : 1))
     } else {
       add('not_empty', 'notEmpty')
       add('empty', 'empty')
@@ -94,7 +137,9 @@ export function viewConditionSuggestions(fields, filters, filterTypes, t) {
     }
     return ['text', 'number', 'boolean', 'date'].includes(field.type)
   })
-  return filterSuggestions(supported, filters, filterTypes, t)
+  return filterSuggestions(supported, filters, filterTypes, t, {
+    asCondition: true,
+  })
 }
 
 export function viewOrderingSuggestions(

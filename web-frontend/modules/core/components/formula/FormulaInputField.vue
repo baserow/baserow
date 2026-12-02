@@ -1,5 +1,5 @@
 <template>
-  <div ref="formulaInputRoot">
+  <div ref="formulaInputRoot" data-editor-prompt-host>
     <div class="formula-input-field__container">
       <div
         v-if="!isRawMode"
@@ -67,6 +67,25 @@
           @click="toggleRawMode"
         />
       </slot>
+      <EditorPrompt
+        v-if="showEditorPrompt"
+        action="generate_runtime_formula"
+        :title="$t('formulaInputField.promptTitle')"
+        :link-label="$t('formulaInputField.promptTooltip')"
+        :placeholder="$t('formulaInputField.promptPlaceholder')"
+        :workspace-id="workspaceId"
+        :label="placeholder || ''"
+        :parameters="{
+          workspace_id: workspaceId,
+          draft: { formula: value, mode: activeMode },
+          allow_advanced: enabledModes.includes('advanced'),
+          references: promptReferences,
+        }"
+        :suggestions="promptSuggestions"
+        @opened="promptOpen = true"
+        @dismissed="promptOpen = false"
+        @completed="applyFormulaDraft($event.draft)"
+      />
     </div>
 
     <FormulaInputErrorContext
@@ -118,6 +137,11 @@
 </template>
 
 <script>
+import EditorPrompt from '@baserow/modules/core/components/EditorPrompt'
+import {
+  getFormulaPromptReferences,
+  runtimeFormulaSuggestions,
+} from '@baserow/modules/core/formula/prompt'
 import { Editor, EditorContent, Node } from '@tiptap/vue-3'
 import { Document } from '@tiptap/extension-document'
 import { Text } from '@tiptap/extension-text'
@@ -241,6 +265,7 @@ const HELP_TOOLTIP_HIDE_DELAY = 250
 export default {
   name: 'FormulaInputField',
   components: {
+    EditorPrompt,
     FormulaInputErrorContext,
     FormulaInputExplorerContext,
     EditorContent,
@@ -374,6 +399,7 @@ export default {
   emits: ['input', 'update:mode', 'update:format', 'update:invalid', 'blur'],
   data() {
     return {
+      promptOpen: false,
       editor: null,
       content: null,
       isFormulaInvalid: false,
@@ -397,6 +423,32 @@ export default {
     }
   },
   computed: {
+    workspaceId() {
+      return this.$store.getters['workspace/getSelected']?.id
+    },
+    showEditorPrompt() {
+      return (
+        !this.readOnly &&
+        !this.disabled &&
+        !this.isRawMode &&
+        !this.isFormulaInvalid &&
+        this.workspaceId
+      )
+    },
+    promptReferences() {
+      return this.promptOpen
+        ? getFormulaPromptReferences(this.nodesHierarchy)
+        : []
+    },
+    promptSuggestions() {
+      return this.promptOpen
+        ? runtimeFormulaSuggestions(
+            this.promptReferences,
+            this.enabledModes.includes('advanced'),
+            this.$t
+          )
+        : []
+    },
     showErrorContext() {
       return this.isFocused && !this.readOnly && this.isFormulaInvalid
     },
@@ -647,9 +699,7 @@ export default {
         this.isFormulaInvalid = false
         this.formulaErrorContext = { scope: null, title: '', message: '' }
       } else {
-        // Raw mode has no editor. A parent reusing this input for a value
-        // that is not raw, like another widget's settings, needs a new one.
-        this.recreateEditor()
+        this.recreateEditor(this.isFormulaInvalid ? null : this.value)
       }
     },
 
@@ -840,6 +890,10 @@ export default {
     },
     onUpdate() {
       this.emitChange()
+    },
+    applyFormulaDraft({ formula, mode }) {
+      this.$emit('update:mode', mode)
+      this.$emit('input', formula)
     },
     emitRawValue(value) {
       this.$emit('input', value)
