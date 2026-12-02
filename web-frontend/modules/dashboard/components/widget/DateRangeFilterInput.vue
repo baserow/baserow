@@ -33,7 +33,6 @@
       :aria-label="$t('dateFilterWidget.range')"
       class="dashboard-date-range__context"
       @shown="fields?.focus()"
-      @hidden="resetDraft"
       @keydown.esc.stop.prevent="close"
     >
       <div
@@ -98,19 +97,21 @@ const canClear = computed(
   () => props.modelValue || draft.start !== '' || draft.end !== ''
 )
 
-function resetDraft() {
-  draft.start = props.modelValue?.start || ''
-  draft.end = props.modelValue?.end || ''
+// Match each input's draft when it is reformatted, remounted or updated remotely.
+// A change to the other bound must preserve the text currently being edited.
+for (const endpoint of ['start', 'end']) {
+  watch(
+    [
+      () => props.modelValue?.[endpoint],
+      () => props.dateFormat,
+      () => context.value?.open,
+    ],
+    ([value]) => {
+      draft[endpoint] = value || ''
+    },
+    { immediate: true }
+  )
 }
-watch(
-  [
-    () => props.modelValue?.start,
-    () => props.modelValue?.end,
-    () => props.dateFormat,
-  ],
-  resetDraft,
-  { immediate: true }
-)
 
 function update(endpoint, value) {
   draft[endpoint] = value

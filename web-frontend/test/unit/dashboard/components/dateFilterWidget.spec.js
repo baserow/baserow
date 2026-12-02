@@ -171,6 +171,41 @@ test('applies both range endpoints together and retains the last valid range whi
   expect(selection()).toBe('')
 })
 
+test('preserves an unfinished start when the default end changes remotely', async () => {
+  const range = {
+    ...widget,
+    mode: 'range',
+    default_value: '2026-03-01',
+    default_end_date: '2026-03-10',
+  }
+  const store = testApp.store
+  await store.dispatch('dashboardApplication/forceSetWidgets', [range])
+  const type = store.$registry.get('dashboardWidget', range.type)
+  const wrapper = await testApp.mount(type.component, {
+    props: { widget: range },
+    global: { stubs: { teleport: false } },
+  })
+  await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+  const [start, end] = new DOMWrapper(document.body)
+    .get('[role=dialog]')
+    .findAll('input.form-input__input')
+  const selection = () =>
+    store.getters['dashboardApplication/getWidgetValues'][range.id]
+
+  await start.setValue('')
+  await store.dispatch('dashboardApplication/handleWidgetUpdated', {
+    ...range,
+    default_end_date: '2026-03-15',
+  })
+  expect(start.element.value).toBe('')
+  expect(end.element.value).toBe('2026-03-15')
+
+  await end.setValue('2026-03-20')
+  expect(selection()).toEqual({ start: '2026-03-01', end: '2026-03-15' })
+  await start.setValue('2026-03-05')
+  expect(selection()).toEqual({ start: '2026-03-05', end: '2026-03-20' })
+})
+
 test.each([
   ['clearStartDate', 0, '2026-12-25', '2026-12-24'],
   ['clearEndDate', 1, '2026-12-23', '2026-12-26'],
