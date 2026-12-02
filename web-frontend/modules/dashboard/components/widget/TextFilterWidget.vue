@@ -194,8 +194,10 @@ const inputValue = computed({
       return
     }
     numberDraft.value = draft
-    numberInputError.value = false
     const normalized = normalizeTextFilterNumber(draft)
+    // Wait until blur if adding a digit would complete the number.
+    numberInputError.value =
+      normalized === null && normalizeTextFilterNumber(`${draft}0`) === null
     if (normalized !== null && normalized !== value.value) {
       value.value = normalized
     }
