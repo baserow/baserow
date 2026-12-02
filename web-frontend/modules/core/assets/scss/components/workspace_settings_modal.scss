@@ -1,0 +1,5 @@
+// Keeps the modal from being short while its pages are loading and growing once
+// they are there, without making it taller than a small window allows.
+.workspace-settings-modal .modal__box {
+  min-height: min(520px, calc(100% - 80px));
+}

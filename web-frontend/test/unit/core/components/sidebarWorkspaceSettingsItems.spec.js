@@ -70,6 +70,8 @@ describe('Sidebar workspace settings tabs', () => {
       .find((button) => button.text() === integration.getName())
     expect(integrations.find('.iconoir-puzzle').exists()).toBe(true)
     await integrations.trigger('click')
+    // The page shows once the permissions of the workspace are loaded.
+    await flushPromises()
     const modal = app.body.get('.modal__wrapper')
     expect(modal.get('.modal-sidebar__nav-link.active').text()).toBe(
       integration.getName()

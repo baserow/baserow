@@ -595,7 +595,9 @@
     "deleteWorkspace": "Delete workspace"
   },
   "workspaceSettingsModal": {
-    "title": "Workspace Settings"
+    "title": "Workspace Settings",
+    "emptyTitle": "No settings available",
+    "emptyMessage": "You don't have permission to view or change the settings of this workspace."
   },
   "workspaceSettingType": {
     "aiProviders": "AI providers",
