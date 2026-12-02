@@ -2490,6 +2490,15 @@ def test_public_view_aggregations_hidden_field_query_filter(api_client, data_fix
     assert response.status_code == HTTP_400_BAD_REQUEST
     assert response_json["error"] == "ERROR_FILTER_FIELD_NOT_FOUND"
 
+    for value in ["a", "b"]:
+        RowHandler().create_row(user, table, values={hidden_field.db_column: value})
+    response = api_client.get(
+        reverse("api:database:views:grid:field-aggregations", args=[grid.id]),
+        {f"filter__field_{hidden_field.id}__contains": "a"},
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.json() == {public_field.db_column: 1}
+
 
 @pytest.mark.django_db
 def test_public_view_aggregations_hidden_field_advanced_filter(
