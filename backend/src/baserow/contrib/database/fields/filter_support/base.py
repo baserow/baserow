@@ -1,6 +1,6 @@
 import re
-import zoneinfo
-from datetime import date, datetime
+from datetime import date, datetime, tzinfo
+from datetime import timezone as fixed_timezone
 from typing import TYPE_CHECKING, Any, Dict, List, Type
 
 from django.contrib.postgres.fields import JSONField
@@ -417,7 +417,7 @@ def get_jsonb_has_exact_value_filter_expr(
 
 def get_jsonb_has_date_value_filter_expr(
     model_field: DjangoField,
-    timezone: zoneinfo.ZoneInfo,
+    timezone: tzinfo,
     gte_of: date | datetime | None = None,
     lt_of: date | datetime | None = None,
 ) -> OptionallyAnnotatedQ:
@@ -441,6 +441,10 @@ def get_jsonb_has_date_value_filter_expr(
     if lt_of is None and gte_of is None:
         raise ValueError("At least one of the bounds must be provided.")
 
+    # PostgreSQL interprets a signed zone name using the opposite (POSIX) sign.
+    sql_timezone = str(timezone)
+    if isinstance(timezone, fixed_timezone):
+        sql_timezone = str(fixed_timezone(-timezone.utcoffset(None)))
     where_clauses, where_params = [], []
 
     if gte_of:
@@ -448,14 +452,14 @@ def get_jsonb_has_date_value_filter_expr(
         where_clauses.append(
             f"((elem->>'value')::timestamptz AT time zone %s)::{data_type} >= %s::{data_type}"
         )
-        where_params.extend([str(timezone), gte_of.isoformat()])
+        where_params.extend([sql_timezone, gte_of.isoformat()])
 
     if lt_of:
         data_type = "date" if isinstance(lt_of, date) else "timestamptz"
         where_clauses.append(
             f"((elem->>'value')::timestamptz AT time zone %s)::{data_type} < %s::{data_type}"
         )
-        where_params.extend([str(timezone), lt_of.isoformat()])
+        where_params.extend([sql_timezone, lt_of.isoformat()])
 
     field_name = model_field.name
     raw_sql = f"""

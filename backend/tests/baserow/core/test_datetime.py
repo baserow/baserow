@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 import pytest
 
-from baserow.core.datetime import FormattedDate, FormattedDateTime
+from baserow.core.datetime import FormattedDate, FormattedDateTime, parse_timezone
 
 
 @pytest.mark.parametrize(
@@ -47,3 +47,9 @@ def test_formatted_datetime(value, date_format, expected):
     else:
         with pytest.raises(ValueError):
             FormattedDateTime(value, date_format)
+
+
+@pytest.mark.parametrize("value", ["+24:00", "-01:60", "+08", "Unknown/Zone"])
+def test_parse_timezone_rejects_invalid_browser_timezones(value):
+    with pytest.raises(ValueError):
+        parse_timezone(value)

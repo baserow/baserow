@@ -102,9 +102,17 @@ def test_import_date_filter_without_date_format(data_fixture):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("public", [True, False])
-@pytest.mark.parametrize("field_timezone,expected", [(None, "6"), ("UTC", "3")])
+@pytest.mark.parametrize(
+    "viewer_timezone,field_timezone,expected",
+    [
+        ("America/New_York", None, "22"),
+        ("America/New_York", "UTC", "19"),
+        ("+05:45", None, "51"),
+        ("-04:30", None, "16"),
+    ],
+)
 def test_filter_orders_by_local_day(
-    api_client, data_fixture, public, field_timezone, expected
+    api_client, data_fixture, public, viewer_timezone, field_timezone, expected
 ):
     user, token = data_fixture.create_user_and_token()
     workspace = data_fixture.create_workspace(user=user)
@@ -122,8 +130,11 @@ def test_filter_orders_by_local_day(
         [
             {ordered_on.db_column: when, amount.db_column: price}
             for when, price in [
+                ("2026-10-31T18:14:59Z", 64),
+                ("2026-10-31T18:15:00Z", 32),
                 ("2026-11-01T03:59:59Z", 1),
                 ("2026-11-01T04:00:00Z", 2),
+                ("2026-11-01T04:30:00Z", 16),
                 ("2026-11-02T04:59:59Z", 4),
                 ("2026-11-02T05:00:00Z", 8),
             ]
@@ -210,7 +221,7 @@ def test_filter_orders_by_local_day(
     ]:
         response = api_client.post(
             dispatch_url,
-            {"widget_data": widget_data, "timezone": "America/New_York"},
+            {"widget_data": widget_data, "timezone": viewer_timezone},
             format="json",
             **dispatch_headers,
         )

@@ -525,12 +525,13 @@ def test_changing_the_password_invalidates_public_dashboard_tokens(
 
 
 @pytest.mark.django_db
-def test_dispatch_public_dashboard_data_source(api_client, data_fixture):
+@pytest.mark.parametrize("payload", [{}, {"timezone": "+08:00"}])
+def test_dispatch_public_dashboard_data_source(api_client, data_fixture, payload):
     user, token = data_fixture.create_user_and_token()
     dashboard, data_source, _ = create_shared_dashboard(data_fixture, user, public=True)
 
     response = api_client.post(
-        public_dispatch_url(dashboard.slug, data_source.id), format="json"
+        public_dispatch_url(dashboard.slug, data_source.id), data=payload, format="json"
     )
 
     assert response.status_code == HTTP_200_OK
@@ -539,6 +540,7 @@ def test_dispatch_public_dashboard_data_source(api_client, data_fixture):
     # Visitors get exactly what a member gets.
     authenticated_response = api_client.post(
         authenticated_dispatch_url(data_source.id),
+        data=payload,
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",
     )

@@ -74,7 +74,7 @@ from baserow.contrib.database.formula.types.formula_types import (
     BaserowFormulaSingleSelectType,
     BaserowFormulaURLType,
 )
-from baserow.core.datetime import get_timezones
+from baserow.core.datetime import get_timezones, parse_timezone
 from baserow.core.formula.validator import ensure_string
 from baserow.core.identities.import_export import imported_identity_emails
 from baserow.core.models import WorkspaceUser
@@ -2002,7 +2002,7 @@ class BaseDateMultiStepViewFilterType(ViewFilterType):
 
     def split_combined_value(
         self, field, filter_value, separator=DATE_FILTER_TIMEZONE_SEPARATOR
-    ) -> Tuple[zoneinfo.ZoneInfo, str, str]:
+    ) -> Tuple[datetime_module.tzinfo, str, str]:
         """
         Splits the timezone and the value from the provided value. If the value does not
         contain a timezone then the default timezone will be used.
@@ -2021,9 +2021,7 @@ class BaseDateMultiStepViewFilterType(ViewFilterType):
             operator,
         ) = self._split_combined_value(field, filter_value, separator)
 
-        python_timezone = zoneinfo.ZoneInfo(
-            user_timezone_str if user_timezone_str else "UTC"
-        )
+        python_timezone = parse_timezone(user_timezone_str or "UTC")
 
         validated_filter_value = (
             parsed_filter_value
@@ -2050,7 +2048,7 @@ class BaseDateMultiStepViewFilterType(ViewFilterType):
         model_field: DjangoField[Any, Any],
         lower_bound: date | datetime,
         upper_bound: date | datetime,
-        timezone: zoneinfo.ZoneInfo,
+        timezone: datetime_module.tzinfo,
     ) -> OptionallyAnnotatedQ:
         """
         Returns an OptionallyAnnotatedQ object that can be used to filter the provided
@@ -2118,7 +2116,7 @@ class BaseDateMultiStepViewFilterType(ViewFilterType):
         model_field: DjangoField[Any, Any],
         filter_date: date,
         operator: DateFilterOperators,
-        timezone: zoneinfo.ZoneInfo,
+        timezone: datetime_module.tzinfo,
     ) -> OptionallyAnnotatedQ:
         lower_bound, upper_bound = DATE_FILTER_OPERATOR_BOUNDS[operator](filter_date)
         return self.get_filter_expression(
@@ -2141,7 +2139,7 @@ class DateMultiStepViewFilterType(BaseDateMultiStepViewFilterType):
         model_field: DjangoField[Any, Any],
         filter_date: date,
         operator: DateFilterOperators,
-        timezone: zoneinfo.ZoneInfo,
+        timezone: datetime_module.tzinfo,
     ) -> OptionallyAnnotatedQ:
         if (
             operator == DateFilterOperators.EXACT_DATE
@@ -2175,7 +2173,7 @@ class DateMultiStepViewFilterType(BaseDateMultiStepViewFilterType):
         model_field: DjangoField[Any, Any],
         lower_bound: date | datetime,
         upper_bound: date | datetime | None,
-        timezone: zoneinfo.ZoneInfo,
+        timezone: datetime_module.tzinfo,
     ) -> OptionallyAnnotatedQ:
         annotation = {}
         query_field_name = field_name
