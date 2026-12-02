@@ -259,6 +259,9 @@ export default {
   },
   methods: {
     hide() {},
+    // Called by CreateTableModal when the chosen type changes. The
+    // `chosenType` watcher already resets the form state.
+    reset() {},
     loadRunningJob() {
       const runningJob = this.$store.getters['job/getUnfinishedJobs'].find(
         (j) =>
