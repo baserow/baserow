@@ -55,7 +55,7 @@ The Docker dev environment runs these services:
 |---------|-------------|------|
 | `web-frontend` | Nuxt.js frontend with hot reload | 3000 |
 | `backend` | Django API server with hot reload | 8000 |
-| `celery` | Background task worker for every queue, with beat running inside it | - |
+| `celery` | Background task worker for every queue, with embedded beat. See [threads pool and time limits](running-the-dev-env-locally.md#celery-pool). | - |
 | `db` | PostgreSQL database | 5432 |
 | `redis` | Redis cache and message broker | 6379 |
 | `caddy` | Reverse proxy for media files | 4000 |

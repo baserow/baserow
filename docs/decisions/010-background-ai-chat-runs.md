@@ -56,8 +56,10 @@ Enforce one active run per conversation, per-user limits, execution deadlines,
 a not-started timeout for queued runs no worker picks up, atomic claims and
 terminal transitions. The run engine never restarts failed or interrupted runs or
 replays their tool effects. Provider-request and validation retries within a
-live run remain product behavior. Stop is run-scoped and finishes after active
-tools drain; committed changes remain.
+live run remain product behavior. Stop is run-scoped. The runner waits for active
+tools until the run's deadline plus its 60-second grace period. After a timeout
+the chat can accept the next message while an earlier synchronous tool is
+still running and can make changes. Committed changes remain.
 
 ### 2. Stream and replay over HTTP
 
