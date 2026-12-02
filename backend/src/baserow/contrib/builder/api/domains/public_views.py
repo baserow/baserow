@@ -605,6 +605,7 @@ class PublicDispatchDataSourcesView(APIView):
         operation_id="dispatch_public_builder_page_data_sources",
         description="Dispatches the service of the related page data_sources",
         responses={
+            400: get_error_schema(["ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN"]),
             404: get_error_schema(
                 [
                     "ERROR_DATA_DOES_NOT_EXIST",
@@ -617,6 +618,7 @@ class PublicDispatchDataSourcesView(APIView):
         {
             PageDoesNotExist: ERROR_PAGE_DOES_NOT_EXIST,
             DoesNotExist: ERROR_DATA_DOES_NOT_EXIST,
+            DataSourceRefinementForbidden: ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN,
         }
     )
     @require_request_data_type(dict)
