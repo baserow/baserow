@@ -1,5 +1,6 @@
 from collections import defaultdict
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any, Dict, List, Optional, Tuple
 from zipfile import ZipFile
 
@@ -1419,6 +1420,15 @@ class AutomationWorkflowHandler:
             .count()
         )
 
+    def mark_workflow_changed(self, workflow_id: int) -> None:
+        """
+        Invalidate the test clone only once its source changes have committed.
+        A rollback discards the callback and leaves the existing clone reusable.
+        """
+
+        cache_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow_id)
+        transaction.on_commit(partial(global_cache.invalidate, cache_key))
+
     def _ensure_published_for_run(
         self, workflow: AutomationWorkflow
     ) -> AutomationWorkflow:
@@ -1426,9 +1436,14 @@ class AutomationWorkflowHandler:
         Ensure an up-to-date cloned automation exists for test runs.
 
         The cloned workflow is used by the history, which decouples the
-        history's workflow from the draft or published workflow.
+        history's workflow from the draft or published workflow. The caller must
+        provide a transaction, which holds the workflow lock until commit.
         """
 
+        is_dirty_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
+        # Keep competing cloners waiting until the outer transaction commits,
+        # so they never reuse a clone that can still be rolled back.
+        workflow = self.get_workflow(workflow.id, for_update=True)
         latest_clone = (
             AutomationWorkflow.objects.filter(
                 state=WorkflowState.TEST_CLONE, automation__published_from=workflow
@@ -1437,10 +1452,28 @@ class AutomationWorkflowHandler:
             .first()
         )
 
-        is_dirty_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
         # A missing flag counts as a change. The flags expire, and a copy that may
         # be older than the workflow must not be tested in its place.
+        # Capture before reading: an invalidation during either operation
+        # must prevent the later clean callback from hiding that change.
+        mark_clean = global_cache.update(
+            is_dirty_key,
+            lambda _: False,
+            timeout=WORKFLOW_TEST_CLONE_REUSE_SECONDS,
+            deferred=True,
+        )
         is_dirty = global_cache.get(is_dirty_key, default=True)
+
+        # Our own uncommitted edits are already visible to the clone query,
+        # but their invalidations must remain invisible to other processes.
+        # Django drops these callbacks on savepoint/transaction rollback too.
+        pending_change = any(
+            isinstance(callback, partial)
+            and callback.func == global_cache.invalidate
+            and callback.args == (is_dirty_key,)
+            for _, callback, _ in transaction.get_connection().run_on_commit
+        )
+        is_dirty = is_dirty or pending_change
 
         # If the clone exists and the workflow hasn't been updated since,
         # use that existing clone's workflow.
@@ -1451,11 +1484,7 @@ class AutomationWorkflowHandler:
                 workflow, WorkflowState.TEST_CLONE
             )
             cloned_workflow = cloned_automation.workflows.first()
-            global_cache.update(
-                is_dirty_key,
-                lambda _: False,
-                timeout=WORKFLOW_TEST_CLONE_REUSE_SECONDS,
-            )
+            transaction.on_commit(mark_clean)
 
         return cloned_workflow
 
@@ -1659,17 +1688,14 @@ class AutomationWorkflowHandler:
             # We create an history entry only if we don't have a value in the cache
             # It limits the number of created history entry to one every
             # AUTOMATION_WORKFLOW_HISTORY_RATE_LIMIT_CACHE_EXPIRY_SECONDS seconds
-            if global_cache.get(
-                history_cache_key, default=True, timeout=history_cache_timeout
-            ):
-                # Set the value to prevent next executions
-                global_cache.update(
-                    history_cache_key,
-                    lambda v: False,
-                    timeout=history_cache_timeout,
-                )
-            else:
-                create_history_entry = False
+            create_history_entry = global_cache.update(
+                history_cache_key,
+                lambda _: False,
+                default_value=True,
+                timeout=history_cache_timeout,
+                return_previous=True,
+                condition=bool,
+            )
         except AutomationWorkflowTooManyErrors as e:
             error = str(e)
             history_status = HistoryStatusChoices.DISABLED
