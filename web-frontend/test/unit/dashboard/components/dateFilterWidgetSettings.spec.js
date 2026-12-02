@@ -98,7 +98,7 @@ test('switching widgets discards the previous default date draft', async () => {
   expect(wrapper.find('.form-input--error').exists()).toBe(false)
 })
 
-test('converts a default day when selecting range mode and saves complete default ranges', async () => {
+test('sends only the mode on a switch and both dates when editing a default range', async () => {
   const widget = {
     id: 2,
     type: 'date_filter',
@@ -115,8 +115,9 @@ test('converts a default day when selecting range mode and saves complete defaul
   await wrapper.get('button[title="dateFilterWidget.range"]').trigger('click')
   expect(dispatch).toHaveBeenCalledWith('dashboardApplication/updateWidget', {
     widgetId: widget.id,
-    values: { mode: 'range', default_end_date: '2026-03-04' },
-    originalValues: { mode: 'date', default_end_date: null },
+    values: { mode: 'range' },
+    originalValues: { mode: 'date' },
+    optimistic: false,
   })
   const range = { ...widget, mode: 'range', default_end_date: '2026-03-04' }
   await wrapper.setProps({ widget: range })
@@ -148,11 +149,8 @@ test('converts a default day when selecting range mode and saves complete defaul
   await wrapper.get('button[title="dateFilterWidget.date"]').trigger('click')
   expect(dispatch).toHaveBeenCalledWith('dashboardApplication/updateWidget', {
     widgetId: widget.id,
-    values: { mode: 'date', default_value: null, default_end_date: null },
-    originalValues: {
-      mode: 'range',
-      default_value: '2026-03-05',
-      default_end_date: '2026-03-08',
-    },
+    values: { mode: 'date' },
+    originalValues: { mode: 'range' },
+    optimistic: false,
   })
 })

@@ -12,6 +12,7 @@
           { label: $t('dateFilterWidget.range') },
         ]"
         :active-index="widget.mode === 'range' ? 1 : 0"
+        :disabled="changingMode"
         @update:active-index="changeMode($event === 1 ? 'range' : 'date')"
       />
     </FormGroup>
@@ -30,6 +31,8 @@
       small-label
       required
       :label="$t('textFilterWidget.defaultValue')"
+      :inert="changingMode"
+      :aria-busy="changingMode"
       class="margin-bottom-2"
     >
       <component
@@ -47,7 +50,6 @@
 import DateFormatDropdown from '@baserow/modules/database/components/field/DateFormatDropdown'
 import DateFilterInput from '@baserow/modules/dashboard/components/widget/DateFilterInput'
 import DateRangeFilterInput from '@baserow/modules/dashboard/components/widget/DateRangeFilterInput'
-import { convertDateFilterValue } from '@baserow/modules/dashboard/utils/widgetFilters'
 import FilterWidgetSettings from '@baserow/modules/dashboard/components/widget/FilterWidgetSettings'
 import { useFilterWidgetSettings } from '@baserow/modules/dashboard/composables/useFilterWidgetSettings'
 
@@ -57,6 +59,7 @@ const props = defineProps({
   storePrefix: { type: String, default: '' },
 })
 const { updateSetting, updateSettings } = useFilterWidgetSettings(props)
+const changingMode = ref(false)
 const { $registry } = useNuxtApp()
 const defaultValue = computed(() =>
   $registry
@@ -74,12 +77,13 @@ function saveDefault(value) {
   return updateSetting('default_value', value || null)
 }
 
-function changeMode(mode) {
-  const converted = convertDateFilterValue(defaultValue.value, mode)
-  return updateSettings({
-    mode,
-    default_value: (mode === 'range' ? converted.start : converted) || null,
-    default_end_date: converted.end || null,
-  })
+async function changeMode(mode) {
+  changingMode.value = true
+  try {
+    // The server converts the defaults that are current when it saves the mode.
+    await updateSettings({ mode }, { optimistic: false })
+  } finally {
+    changingMode.value = false
+  }
 }
 </script>

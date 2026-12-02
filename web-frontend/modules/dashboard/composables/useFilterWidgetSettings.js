@@ -7,7 +7,7 @@ export function useFilterWidgetSettings(props) {
 
   const updateSetting = (field, value) => updateSettings({ [field]: value })
 
-  async function updateSettings(changes) {
+  async function updateSettings(changes, options) {
     const values = Object.fromEntries(
       Object.entries(changes).filter(
         ([key, value]) => !isEqual(value, props.widget[key])
@@ -21,6 +21,7 @@ export function useFilterWidgetSettings(props) {
       await $store.dispatch(
         `${props.storePrefix}dashboardApplication/updateWidget`,
         {
+          ...options,
           widgetId: props.widget.id,
           values,
           originalValues,
