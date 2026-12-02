@@ -120,6 +120,12 @@ class UIContextSerializer(serializers.Serializer):
 
 
 class AssistantMessageRequestSerializer(serializers.Serializer):
+    web_tools = serializers.ListField(
+        child=serializers.ChoiceField(choices=("web_fetch", "web_search")),
+        default=list,
+        max_length=2,
+        help_text="The web tools enabled for this reply.",
+    )
     content = serializers.CharField(
         help_text="The content of the message.",
     )

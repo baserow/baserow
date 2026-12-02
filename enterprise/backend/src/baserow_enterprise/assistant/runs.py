@@ -22,6 +22,7 @@ class AssistantRunContext(TypedDict):
     ui_context: dict[str, Any]
     origin_tab_id: str
     generate_title: bool
+    web_tools: list[str]
 
 
 @dataclass(frozen=True)

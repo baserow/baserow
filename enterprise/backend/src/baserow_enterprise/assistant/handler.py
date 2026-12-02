@@ -240,6 +240,7 @@ class AssistantHandler:
         content: str,
         ui_context: UIContext,
         tab_id: str,
+        web_tools: list[str] | None = None,
     ) -> tuple[ChatRun, dict[str, Any]]:
         """
         Saves a human message and starts the background run that answers it, in
@@ -253,6 +254,7 @@ class AssistantHandler:
             chat.
         :param content: The message.
         :param ui_context: What the user was looking at when sending it.
+        :param web_tools: The web tools requested for this reply.
         :param tab_id: The sending tab, the only one that receives Kuma's
             navigation.
         :return: The run, and the saved message as clients show it.
@@ -275,6 +277,7 @@ class AssistantHandler:
                 "ui_context": ui_context.model_dump(mode="json"),
                 "origin_tab_id": tab_id,
                 "generate_title": generate_title,
+                "web_tools": web_tools or [],
             }
             run = ChatRunHandler().start_run(
                 ASSISTANT_RUN_TYPE,

@@ -23,6 +23,19 @@
           @keydown.enter="handleEnter"
         ></textarea>
 
+        <ButtonIcon
+          v-if="webToolsLabel"
+          v-tooltip:[webTooltipOptions]="webToolsLabel"
+          tooltip-position="top"
+          icon="iconoir-globe"
+          size="small"
+          class="assistant__web-tools"
+          :aria-label="webToolsLabel"
+          :aria-pressed="webToolsEnabled"
+          :active="webToolsEnabled"
+          @click="webToolsEnabled = !webToolsEnabled"
+        />
+
         <button
           class="assistant__send-button"
           :class="{
@@ -61,6 +74,10 @@ export default {
       type: Object,
       default: () => ({}),
     },
+    webTools: {
+      type: Array,
+      default: () => [],
+    },
     isRunning: {
       type: Boolean,
       default: false,
@@ -77,9 +94,27 @@ export default {
   data() {
     return {
       currentMessage: '',
+      webToolsEnabled: false,
+      webTooltipOptions: { showOnFocus: true },
       minRows: 1,
       maxRows: 6,
     }
+  },
+  computed: {
+    webToolsLabel() {
+      const search = this.webTools.includes('web_search')
+      const fetch = this.webTools.includes('web_fetch')
+      if (search && fetch)
+        return this.$t('assistantInputMessage.searchAndFetch')
+      if (search) return this.$t('assistantInputMessage.searchWeb')
+      if (fetch) return this.$t('assistantInputMessage.fetchPages')
+      return ''
+    },
+  },
+  watch: {
+    webTools() {
+      this.webToolsEnabled = false
+    },
   },
   mounted() {
     this.calculateLineHeight()
@@ -118,7 +153,11 @@ export default {
       const message = this.currentMessage.trim()
       if (!message || this.isRunning) return
 
-      this.$emit('send-message', message)
+      this.$emit(
+        'send-message',
+        message,
+        this.webToolsEnabled ? this.webTools : []
+      )
 
       this.clear()
     },

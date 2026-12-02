@@ -246,6 +246,7 @@ class AssistantChatView(APIView):
             data["content"],
             ui_context,
             data["tab_id"],
+            web_tools=data["web_tools"],
         )
         response = StreamingHttpResponse(
             stream_run_messages(

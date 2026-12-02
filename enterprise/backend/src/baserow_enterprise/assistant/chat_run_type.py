@@ -162,6 +162,7 @@ class AssistantChatRunType(ChatRunType):
                 restored.model_profile,
                 journal,
                 run.context["origin_tab_id"],
+                web_tools=run.context.get("web_tools", []),
             )
             return await assistant.answer(
                 restored.human_message.content,

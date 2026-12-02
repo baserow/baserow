@@ -8,7 +8,12 @@ from typing import TYPE_CHECKING, Any
 from django.contrib.auth.models import AbstractUser
 
 from loguru import logger
-from pydantic_ai import Agent, UnexpectedModelBehavior, capture_run_messages
+from pydantic_ai import (
+    Agent,
+    UnexpectedModelBehavior,
+    WebSearchTool,
+    capture_run_messages,
+)
 from pydantic_ai._thinking_part import split_content_into_text_and_thinking
 from pydantic_ai.messages import (
     AgentStreamEvent,
@@ -27,9 +32,15 @@ from pydantic_ai.messages import (
 from pydantic_ai.models import Model
 from pydantic_ai.run import AgentRunResult, AgentRunResultEvent
 from pydantic_ai.tool_manager import ToolManager
-from pydantic_ai.toolsets import AbstractToolset
+from pydantic_ai.toolsets import AbstractToolset, FunctionToolset
 from pydantic_ai.usage import UsageLimits
 
+from baserow.contrib.agent.constants import (
+    WEB_FETCH_INSTRUCTIONS,
+    WEB_FETCH_TOOL_NAME,
+    WEB_SEARCH_INSTRUCTIONS,
+)
+from baserow.contrib.agent.web_fetch import web_fetch_tool
 from baserow.core.chat_runs.constants import (
     ChatRunErrorCode,
     ChatRunEventKind,
@@ -41,6 +52,7 @@ from baserow.core.generative_ai.exceptions import (
     ignore_provider_faults_in_sentry,
     is_provider_fault,
 )
+from baserow.core.generative_ai.web_tools import web_search_capability
 from baserow.core.models import Workspace
 from baserow.core.sentry import was_sent_to_sentry
 from baserow.core.utils import exception_capturer
@@ -64,6 +76,7 @@ from baserow_enterprise.assistant.model_profiles import (
     ORCHESTRATOR,
     TITLE,
     ResolvedAssistantModelProfile,
+    get_kuma_web_search_tool,
     resolve_assistant_model,
 )
 from baserow_enterprise.assistant.runs import (
@@ -314,6 +327,8 @@ class Assistant:
         self,
         chat: AssistantChat,
         model_profile: ResolvedAssistantModelProfile | None = None,
+        *,
+        web_tools: list[str] | None = None,
     ) -> None:
         """Initialize an assistant from one resolved model snapshot.
 
@@ -329,6 +344,7 @@ class Assistant:
             workspace=self._workspace
         )
         self._model = self._model_profile.create_model()
+        self._web_tools = web_tools or []
         self._agent_messages: list[ModelMessage] = []
         self._tool_helpers = self._build_tool_helpers()
         self._telemetry = PosthogTracingCallback()
@@ -529,6 +545,23 @@ class Assistant:
         :return: The final answer and run result, or ``None`` if no result arrives.
         """
 
+        toolsets = [self._toolset]
+        instructions = []
+        capabilities = []
+        if WEB_FETCH_TOOL_NAME in self._web_tools:
+            toolsets.append(FunctionToolset([web_fetch_tool()]))
+            instructions.append(WEB_FETCH_INSTRUCTIONS)
+        if (
+            WebSearchTool.kind in self._web_tools
+            and WebSearchTool in self._model.profile.get("supported_native_tools", ())
+        ):
+            search = get_kuma_web_search_tool(
+                self._model_profile.model_string,
+                legacy=self._model_profile.source != "database",
+            )
+            if search is not None:
+                capabilities.append(web_search_capability(search))
+                instructions.append(WEB_SEARCH_INSTRUCTIONS)
         with ToolManager.parallel_execution_mode("sequential"):
             async with main_agent.run_stream_events(
                 user_prompt=user_prompt,
@@ -536,7 +569,9 @@ class Assistant:
                 model=self._model,
                 message_history=message_history,
                 usage_limits=UsageLimits(request_limit=200),
-                toolsets=[self._toolset],
+                toolsets=toolsets,
+                instructions=instructions,
+                capabilities=capabilities,
                 model_settings=self._model_profile.get_settings(ORCHESTRATOR),
             ) as events:
                 return await self._consume_agent_events(events, queue)
@@ -657,6 +692,8 @@ class BackgroundAssistant(Assistant):
         model_profile: ResolvedAssistantModelProfile,
         journal: "ChatRunJournal",
         origin_tab_id: str,
+        *,
+        web_tools: list[str] | None = None,
     ) -> None:
         """
         :param chat: The chat of the run.
@@ -674,7 +711,7 @@ class BackgroundAssistant(Assistant):
         self._title: str | None = None
         self._onboarding_target: dict[str, Any] | None = None
         self._tool_executor = ToolExecutor()
-        super().__init__(chat, model_profile=model_profile)
+        super().__init__(chat, model_profile=model_profile, web_tools=web_tools)
         self._toolset = ShieldedToolset(
             self._toolset, self._tool_executor, before_call=journal.raise_if_stopping
         )

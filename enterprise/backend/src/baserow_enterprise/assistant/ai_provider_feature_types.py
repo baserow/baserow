@@ -2,6 +2,9 @@ from typing import Literal
 
 from django.conf import settings
 
+from pydantic_ai import WebSearchTool
+
+from baserow.contrib.agent.constants import WEB_FETCH_TOOL_NAME
 from baserow.core.ai_provider.constants import (
     AI_PROVIDER_FEATURE_KUMA,
     AI_PROVIDER_MODEL_CAPABILITY_TEXT,
@@ -15,6 +18,8 @@ from baserow.core.ai_provider.resolution import (
     get_ai_provider_state,
 )
 from baserow.core.models import Workspace
+
+from .model_profiles import get_kuma_web_search_tool
 
 KumaModelSource = Literal["database", "legacy", "disabled", "unavailable"]
 
@@ -80,10 +85,23 @@ class KumaAIProviderModelFeatureType(AIProviderModelFeatureType):
 
         if state is None:
             state = get_ai_provider_state(workspace)
-        _, source = self.resolve_model(state)
+        model, source = self.resolve_model(state)
         if source == "legacy":
-            return {
-                "is_enabled": bool(settings.BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL),
+            model_string = settings.BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL
+            availability = {
+                "is_enabled": bool(model_string),
                 "state": "legacy",
             }
-        return super().get_workspace_availability(workspace, state=state)
+        else:
+            availability = super().get_workspace_availability(workspace, state=state)
+            if model is None:
+                return availability
+            model_string = (
+                f"{model.provider_config.provider_type}:{model.model_identifier}"
+            )
+        if availability["is_enabled"]:
+            tools = [WEB_FETCH_TOOL_NAME]
+            if get_kuma_web_search_tool(model_string, legacy=source == "legacy"):
+                tools.append(WebSearchTool.kind)
+            availability["web_tools"] = tools
+        return availability
