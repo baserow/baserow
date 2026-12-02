@@ -1,9 +1,10 @@
 import { useRuntimeConfig, useAppConfig, useRouter } from '#imports'
 import { makeFakeTransport } from './modules/core/utils/sentryFakeTransport'
 import {
-  SILENCED_API_ERRORS,
   SILENCED_ERROR_PATTERNS,
+  filterAndRedactEvent,
 } from './modules/core/utils/sentryErrors'
+import { mergeSentryConfig } from './modules/core/utils/sentryConfig'
 import {
   addReplayOutsidePrivateLinks,
   redactPrivateLinks,
@@ -44,53 +45,18 @@ if (dsn && dsn !== '') {
       parseFloat(config.public.sentryReplaysOnErrorSampleRate) || 0,
     ...(isDev ? { transport: makeFakeTransport } : {}),
     beforeSend(event, hint) {
-      const err = hint?.originalException
-      if (err?.fatal === false) {
-        return null
-      } else if (err?.fatal === true && err?.data?.report === false) {
-        return null
-      }
-      // Filter out axios errors without a response like
-      // network error, timeout, aborted, cancelled requests
-      if (err?.name === 'AxiosError' && !err?.response) {
+      const kept = filterAndRedactEvent(event, hint)
+      if (isDev && kept) {
+        console.error('[Sentry captured error]', `${hint?.originalException}`)
         return null
       }
-
-      // Filter known API errors that are handled by the application (e.g. forceLogoff).
-      const status = err?.response?.status || err?.statusCode
-      const errorCode = err?.response?.data?.error || err?.data?.error
-      if (SILENCED_API_ERRORS[status]?.includes(errorCode)) {
-        return null
-      }
-
-      if (isDev) {
-        console.error('[Sentry captured error]', `${err}`)
-        return null
-      } else {
-        return redactPrivateLinks(event)
-      }
+      return kept
     },
     beforeSendTransaction: (event) =>
       redactPrivateLinks(dropRouteParams(event)),
   }
 
-  // Merge with user-provided configuration from app config
-  // appConfig.sentry.config can be used to extend or override defaults
-  const userConfig = appConfig.sentry?.config || {}
-  let finalIntegrations = defaultConfig.integrations
-  if (userConfig.integrations) {
-    finalIntegrations = [
-      ...defaultConfig.integrations,
-      ...userConfig.integrations,
-    ]
-    delete userConfig.integrations
-  }
-
-  const finalConfig = {
-    ...defaultConfig,
-    ...userConfig,
-    integrations: finalIntegrations,
-  }
+  const finalConfig = mergeSentryConfig(defaultConfig, appConfig.sentry?.config)
 
   Sentry.init(finalConfig)
 

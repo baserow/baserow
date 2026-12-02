@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Keep the default Sentry error filters when the Sentry config is extended",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-02"
+}
