@@ -20,7 +20,7 @@ dependencies = [
     "djangorestframework==3.18.3",
     "djangorestframework-simplejwt==5.5.1",
     "psycopg2-binary==2.9.13",
-    "faker==40.1.0",
+    "faker==40.63.0",
     "gunicorn==23.0.0",
     "uvicorn[standard]==0.52.4",
     "websockets==16.0.0",
