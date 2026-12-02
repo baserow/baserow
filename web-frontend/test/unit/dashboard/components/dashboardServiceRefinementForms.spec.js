@@ -153,6 +153,31 @@ test.each([true, false])(
   }
 )
 
+test('shows both the date condition and its text fallback in the read-only summary', async () => {
+  const date = owner({ type: 'date_filter', title: 'Order date' })
+  const link = date.target_filters[0]
+  Object.assign(link.group.filters[0], {
+    field: 8,
+    type: 'date_is',
+    value: { formula: "get('widget_data.2')", mode: 'simple' },
+  })
+  link.empty_behavior = 'apply_alternative'
+  link.alternative_group = conditionGroup('France')
+  testApp.store.commit('dashboardApplication/SET_WIDGETS', [date])
+
+  const { filters } = await mountRefinements({
+    tableFields: [
+      { id: 7, name: 'Country', type: 'text' },
+      { id: 8, name: 'Ordered on', type: 'date' },
+    ],
+  })
+
+  const inherited = filters.get('.dashboard-widget-filters__other')
+  expect(inherited.get('.tiptap').text()).toContain('Order date')
+  expect(inherited.get('input[disabled]').element.value).toBe('France')
+  expect(inherited.find('.filters__add').exists()).toBe(false)
+})
+
 test('follows owner renames, condition changes, unlinking and deletion', async () => {
   const country = owner()
   testApp.store.commit('dashboardApplication/SET_WIDGETS', [country])

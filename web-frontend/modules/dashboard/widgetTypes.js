@@ -259,6 +259,11 @@ export class FilterWidgetType extends WidgetType {
     return value
   }
 
+  /** How the target editor seeds a new condition for this widget. */
+  getTargetConditionOptions() {
+    return { useWidgetValue: true }
+  }
+
   getValueSchema(widget) {
     throw new Error('Filter types must define their value schema.')
   }
@@ -474,6 +479,29 @@ export class DateFilterWidgetType extends FilterWidgetType {
 
   getDefaultValue(widget) {
     return widget.default_value || ''
+  }
+
+  getTargetConditionOptions(whenEmpty) {
+    if (whenEmpty) return { useWidgetValue: false }
+    const operators = [
+      'date_is',
+      'date_is_not',
+      'date_is_before',
+      'date_is_on_or_before',
+      'date_is_after',
+      'date_is_on_or_after',
+    ]
+    return {
+      useWidgetValue: true,
+      filterTypes: Object.fromEntries(
+        operators.map((type) => [
+          type,
+          this.app.$registry.get('viewFilter', type),
+        ])
+      ),
+      chooseFieldLabel: this.app.$i18n.t('dateFilterWidget.chooseDateField'),
+      noFieldsLabel: this.app.$i18n.t('dateFilterWidget.noDateFields'),
+    }
   }
 
   getDisplayValue(widget, value) {

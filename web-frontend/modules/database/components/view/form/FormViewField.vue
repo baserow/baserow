@@ -185,6 +185,7 @@ import { clone } from '@baserow/modules/core/utils/object'
 import { DEFAULT_FORM_VIEW_FIELD_COMPONENT_KEY } from '@baserow/modules/database/constants'
 import ViewFieldConditionsForm from '@baserow/modules/database/components/view/ViewFieldConditionsForm'
 import { createFiltersTree } from '@baserow/modules/database/utils/view'
+import { getFirstCompatibleFilterType } from '@baserow/modules/database/utils/field'
 import FormViewDescription from '@baserow/modules/database/components/view/form/FormViewDescription'
 
 export default {
@@ -352,10 +353,9 @@ export default {
       const field =
         this.allowedConditionalFields[this.allowedConditionalFields.length - 1]
       const viewFilterTypes = this.$registry.getAll('viewFilter')
-      const compatibleType = Object.values(viewFilterTypes).find(
-        (viewFilterType) => {
-          return viewFilterType.fieldIsCompatible(field)
-        }
+      const compatibleType = getFirstCompatibleFilterType(
+        field,
+        viewFilterTypes
       )
       const newCondition = {
         id: 0,

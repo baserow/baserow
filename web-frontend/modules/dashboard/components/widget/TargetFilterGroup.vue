@@ -5,7 +5,7 @@
     :filter-groups="localGroup.filter_groups"
     :filter-type="localGroup.filter_type"
     :fields="selectableFields"
-    :allowed-filter-types="isDateFilter ? dateFilterTypes : null"
+    :allowed-filter-types="allowedFilterTypes"
     :default-filter-value="defaultFilterValue"
     :read-only="readOnly"
     :show-empty-state="false"
@@ -13,12 +13,12 @@
     @update:filter-groups="update('filter_groups', $event)"
     @update:filter-type="update('filter_type', $event)"
   >
-    <template v-if="chooseFirstDateField" #actions="{ addFilter }">
+    <template v-if="chooseFirstField" #actions="{ addFilter }">
       <Dropdown
         v-if="selectableFields.length"
         :model-value="null"
-        :placeholder="$t('dateFilterWidget.chooseDateField')"
-        :aria-label="$t('dateFilterWidget.chooseDateField')"
+        :placeholder="conditionOptions.chooseFieldLabel"
+        :aria-label="conditionOptions.chooseFieldLabel"
         @update:model-value="addFilter({ field: $event })"
       >
         <DropdownItem
@@ -28,7 +28,7 @@
           :value="field"
         />
       </Dropdown>
-      <p v-else>{{ $t('dateFilterWidget.noDateFields') }}</p>
+      <p v-else>{{ conditionOptions.noFieldsLabel }}</p>
     </template>
   </LocalBaserowTableServiceConditionalForm>
 </template>
@@ -36,45 +36,47 @@
 <script setup>
 import LocalBaserowTableServiceConditionalForm from '@baserow/modules/integrations/localBaserow/components/services/LocalBaserowTableServiceConditionalForm'
 import DashboardFormulaInput from '@baserow/modules/dashboard/components/DashboardFormulaInput'
+import { hasCompatibleFilterTypes } from '@baserow/modules/database/utils/field'
 
 const props = defineProps({
   group: { type: Object, required: true },
   fields: { type: Array, required: true },
   dashboard: { type: Object, required: true },
   owner: { type: Object, default: null },
+  whenEmpty: { type: Boolean, default: false },
   readOnly: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update'])
 const { $registry } = useNuxtApp()
-const dateFilterTypes = [
-  'date_is',
-  'date_is_not',
-  'date_is_before',
-  'date_is_on_or_before',
-  'date_is_after',
-  'date_is_on_or_after',
-]
-const isDateFilter = computed(
-  () => props.owner?.type === 'date_filter' && !props.readOnly
+const conditionOptions = computed(() =>
+  props.owner
+    ? $registry
+        .get('dashboardWidget', props.owner.type)
+        .getTargetConditionOptions(props.whenEmpty)
+    : {}
+)
+const allowedFilterTypes = computed(() =>
+  props.readOnly ? null : conditionOptions.value.filterTypes
 )
 const selectableFields = computed(() =>
-  isDateFilter.value
+  allowedFilterTypes.value
     ? props.fields.filter((field) =>
-        $registry.get('viewFilter', 'date_is').fieldIsCompatible(field)
+        hasCompatibleFilterTypes(field, allowedFilterTypes.value)
       )
     : props.fields
 )
 const defaultFilterValue = computed(() =>
-  props.owner
+  conditionOptions.value.useWidgetValue
     ? { formula: `get('widget_data.${props.owner.id}')`, mode: 'simple' }
     : { formula: '', mode: 'raw' }
 )
 const form = ref(null)
 const storePrefix = inject('storePrefix', ref(''))
 const localGroup = ref(props.group)
-const chooseFirstDateField = computed(
+const chooseFirstField = computed(
   () =>
-    isDateFilter.value &&
+    !props.readOnly &&
+    conditionOptions.value.chooseFieldLabel &&
     !localGroup.value.filters.length &&
     !localGroup.value.filter_groups?.length
 )
@@ -88,7 +90,11 @@ watch(
 provide('formulaComponent', DashboardFormulaInput)
 provide(
   'dataProvidersAllowed',
-  computed(() => (props.owner ? ['widget_data'] : []))
+  computed(() =>
+    conditionOptions.value.useWidgetValue || (props.readOnly && props.owner)
+      ? ['widget_data']
+      : []
+  )
 )
 provide(
   'dashboardFormulaContext',
@@ -118,7 +124,7 @@ const update = (key, value) => {
 function addFirstFilter() {
   if (
     props.readOnly ||
-    chooseFirstDateField.value ||
+    chooseFirstField.value ||
     !form.value?.getFirstCompatibleField(selectableFields.value)
   )
     return

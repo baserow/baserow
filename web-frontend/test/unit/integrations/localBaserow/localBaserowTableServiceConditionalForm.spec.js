@@ -111,6 +111,33 @@ describe('LocalBaserowTableServiceConditionalForm', () => {
     expect(filters[0].field).toBe(fields[0].id)
   })
 
+  test('seeds the first allowed operator compatible with the selected field', async () => {
+    const dateField = {
+      id: 2,
+      name: 'Order date',
+      type: 'date',
+      primary: false,
+    }
+    const { equal, date_is_before, date_is } = testApp
+      .getRegistry()
+      .getAll('viewFilter')
+    const wrapper = await mountComponent({
+      fields: [...fields, dateField],
+      allowedFilterTypes: { equal, date_is_before, date_is },
+    })
+
+    wrapper.findComponent(ViewFieldConditionsForm).vm.$emit('addFilter', {
+      field: dateField,
+    })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.emitted('update:modelValue').at(-1)[0][0]).toMatchObject({
+      field: dateField.id,
+      type: 'date_is_before',
+      value: { formula: '', mode: 'raw' },
+    })
+  })
+
   test('adding a nested filter group carries the parent group id', async () => {
     const wrapper = await mountComponent({
       filterGroups: [{ id: 'group-1', filter_type: 'AND', parent_group: null }],
