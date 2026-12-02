@@ -11,7 +11,23 @@ from baserow.contrib.database.rows.handler import RowHandler
 from baserow.core.generative_ai.exceptions import GenerativeAIPromptError
 from baserow.core.storage import get_default_storage
 from baserow.core.user_files.handler import UserFileHandler
+from baserow_premium.config.settings.settings import setup
 from baserow_premium.fields.job_types import AIValueGenerator
+
+
+@pytest.mark.parametrize(
+    "configured,expected", [("0", 1), ("-1", 1), ("1", 1), ("3", 3), ("invalid", 5)]
+)
+def test_ai_generation_concurrency_setting(monkeypatch, configured, expected, mocker):
+    monkeypatch.setenv("BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS", configured)
+    warn = mocker.patch("baserow_premium.config.settings.settings.logger.warning")
+    config = SimpleNamespace()
+    setup(config)
+    assert config.BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS == expected
+    if configured in ("0", "-1"):
+        assert "BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS" in warn.call_args.args[0]
+    else:
+        warn.assert_not_called()
 
 
 @pytest.mark.django_db
