@@ -52,17 +52,18 @@ const dataSourceRefreshes = new WeakMap()
 const getWidgetSaveSourceIds = (state, registry, widget, values) => {
   const type = widget && registry?.get?.('dashboardWidget', widget.type)
   if (type?.isFilterWidget) {
+    const updatedWidget = { ...widget, ...values }
     // Every dispatch includes all viewer values, and the API validates all of
-    // them. A scalar/list change must therefore wait even on unrelated sources.
+    // them. Changes to their shape or validation also affect unrelated sources.
     if (
-      type.getValueSchema(widget).type !==
-      type.getValueSchema({ ...widget, ...values }).type
+      type.getDispatchValueFormat(widget) !==
+      type.getDispatchValueFormat(updatedWidget)
     ) {
       return state.dataSources.map(({ id }) => id)
     }
     const targets = new Set([
       ...type.getTargetWidgetIds(widget),
-      ...type.getTargetWidgetIds({ ...widget, ...values }),
+      ...type.getTargetWidgetIds(updatedWidget),
     ])
     return state.widgets.flatMap((target) => {
       const targetType = registry.get('dashboardWidget', target.type)
@@ -100,6 +101,7 @@ const ensureDataSourceRefresh = (state, dispatch) => {
     }, 300)
     dataSourceRefreshes.set(state, refresh)
   }
+  return dataSourceRefreshes.get(state)
 }
 
 const cancelDataSourceRefresh = (state) => {
@@ -842,6 +844,55 @@ export const actions = {
     applyWidgetCollection(context, this.$registry, widgets)
     commit('SET_DATA_SOURCES', dataSources)
   },
+  /** Reconcile an open public dashboard after the server rejects a filter value. */
+  async refreshPublicDashboardConfiguration(context) {
+    const { state, commit, dispatch } = context
+    const { $client, $registry } = this
+    const { dashboardId, dashboardGeneration, publicSlug, publicAuthToken } =
+      state
+    const refresh = ensureDataSourceRefresh(state, dispatch)
+    if (!refresh.publicConfiguration) {
+      refresh.publicConfiguration = PublicDashboardService($client)
+        .fetchInfo(publicSlug, publicAuthToken)
+        .then(({ data }) => {
+          if (
+            !isDashboardRequestCurrent(state, {
+              dashboardId,
+              dashboardGeneration,
+            }) ||
+            state.publicSlug !== publicSlug ||
+            state.publicAuthToken !== publicAuthToken
+          ) {
+            return
+          }
+          const previousWidgets = new Map(
+            state.widgets.map((widget) => [widget.id, widget])
+          )
+          const filterFormatChanged = data.widgets.some((widget) => {
+            const previousWidget = previousWidgets.get(widget.id)
+            const type = $registry.get('dashboardWidget', widget.type)
+            return (
+              type.isFilterWidget &&
+              previousWidget?.type === widget.type &&
+              type.getDispatchValueFormat(previousWidget) !==
+                type.getDispatchValueFormat(widget)
+            )
+          })
+          if (filterFormatChanged) {
+            commit('SET_DATA_SOURCES', data.data_sources)
+            applyWidgetCollection(context, $registry, data.widgets)
+            dispatch(
+              'refreshDataSources',
+              state.dataSources.map(({ id }) => id)
+            )
+          }
+        })
+        .finally(() => {
+          delete refresh.publicConfiguration
+        })
+    }
+    return refresh.publicConfiguration
+  },
   /**
    * Remembers the token that the public auth endpoint handed out for the right
    * password: in a cookie keyed by the slug, so that it survives a reload, and
@@ -1074,7 +1125,7 @@ export const actions = {
     applyWidgetCreate(context, this.$registry, widget)
     return widget
   },
-  async dispatchDataSource({ state, commit }, requestValues) {
+  async dispatchDataSource({ state, commit, dispatch }, requestValues) {
     if (state.withoutLiveData) {
       return
     }
@@ -1153,10 +1204,18 @@ export const actions = {
       if (!isDataSourceDispatchCurrent(state, request)) {
         return
       }
-      commit('UPDATE_DATA', {
-        dataSourceId: request.dataSourceId,
-        values: { _error: true },
-      })
+      if (
+        state.publicSlug !== null &&
+        error.response?.data?.error === 'ERROR_INVALID_DASHBOARD_FILTER_VALUE'
+      ) {
+        await dispatch('refreshPublicDashboardConfiguration').catch(() => {})
+      }
+      if (isDataSourceDispatchCurrent(state, request)) {
+        commit('UPDATE_DATA', {
+          dataSourceId: request.dataSourceId,
+          values: { _error: true },
+        })
+      }
     }
   },
   async deleteWidget({ state, commit, dispatch }, widgetId) {

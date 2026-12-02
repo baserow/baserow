@@ -9,12 +9,13 @@ export default defineNuxtPlugin({
     const getLoadingIndicator = () =>
       nuxtApp.runWithContext(() => useLoadingIndicator())
 
+    // Public pages can set the browser locale directly after plugin setup.
+    $i18n.fallbackLocale.value = 'en'
     moment.locale($i18n.locale.value)
 
     const loadFallbackIfNeeded = async (locale) => {
       if (locale !== 'en') {
         try {
-          $i18n.fallbackLocale.value = 'en'
           await $i18n.loadLocaleMessages('en')
         } catch (error) {
           console.warn('Failed to load fallback locale messages:', error)

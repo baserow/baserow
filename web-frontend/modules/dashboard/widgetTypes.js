@@ -2,6 +2,7 @@ import isEqual from 'lodash/isEqual'
 import {
   refreshWidgetSources,
   getTextFilterDefaultValue,
+  isTextFilterNumberInput,
 } from '@baserow/modules/dashboard/utils/widgetFilters'
 import TextFilterWidgetSvg from '@baserow/modules/dashboard/assets/images/widgets/text_filter_widget.svg?url'
 import TextFilterWidget from '@baserow/modules/dashboard/components/widget/TextFilterWidget'
@@ -249,6 +250,12 @@ export class FilterWidgetType extends WidgetType {
   getValueSchema(widget) {
     throw new Error('Filter types must define their value schema.')
   }
+
+  /** Accepted input format, which can be stricter than the formula schema. */
+  getDispatchValueFormat(widget) {
+    return this.getValueSchema(widget).type
+  }
+
   afterCreate(widget, context) {
     if (!Object.hasOwn(context.state.widgetValues, widget.id)) {
       this.valueChanged(widget, context, this.getDefaultValue(widget))
@@ -338,7 +345,13 @@ export class TextFilterWidgetType extends FilterWidgetType {
   getValueAfterUpdate(widget, previousWidget, value) {
     // A configured default only fills an empty filter, never an active selection.
     if (value?.length) {
-      return this.getDefaultValue({ ...widget, default_value: value })
+      const selection = this.getDefaultValue({
+        ...widget,
+        default_value: value,
+      })
+      return isTextFilterNumberInput(widget) && selection === ''
+        ? this.getDefaultValue(widget)
+        : selection
     }
     // Normalizing the default for a new mode must not replace the viewer's selection.
     if (
@@ -389,6 +402,13 @@ export class TextFilterWidgetType extends FilterWidgetType {
       ? { type: 'array', items: { type: 'string' }, title: widget.title }
       : { type: 'string', title: widget.title }
   }
+
+  getDispatchValueFormat(widget) {
+    return isTextFilterNumberInput(widget)
+      ? 'number'
+      : super.getDispatchValueFormat(widget)
+  }
+
   static getType() {
     return 'text_filter'
   }
