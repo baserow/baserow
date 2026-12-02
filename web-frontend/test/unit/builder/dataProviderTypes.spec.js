@@ -834,6 +834,57 @@ describe('Builder data provider types', () => {
     editor.unmount()
   })
 
+  // Input 3 is offered no form data and input 4 is offered input 3.
+  test.each([3, 4])(
+    'a form element %s general panel shows a deleted form element as missing',
+    async (selectedId) => {
+      const context = formContainerPage()
+      // No element of the page has the id 96: it was deleted.
+      context.page.elementMap[selectedId].label = {
+        formula: "get('form_data.96')",
+      }
+      const editor = await mountGeneralSidePanel(context, selectedId)
+      await flushPromises()
+
+      const chip = editor.find('.get-formula-component')
+      expect(chip.classes()).toContain('get-formula-component--error')
+      expect(chip.find('.get-formula-component__source').text()).toBe(
+        'dataProviderType.formData'
+      )
+      expect(chip.find('.get-formula-component__leaf').text()).toBe(
+        'formDataProviderType.nodeMissing'
+      )
+      editor.unmount()
+    }
+  )
+
+  test('a form element general panel follows the deletion of the element it reads', async () => {
+    const context = formContainerPage()
+    const { page, builder } = context
+    page.elementMap[4].label = { formula: "get('form_data.3')" }
+    const editor = await mountGeneralSidePanel(context, 4)
+    await flushPromises()
+    const chip = editor.find('.get-formula-component')
+    expect(chip.classes()).not.toContain('get-formula-component--error')
+    expect(chip.find('.get-formula-component__leaf').text()).not.toBe(
+      'formDataProviderType.nodeMissing'
+    )
+
+    const store = useNuxtApp().$store
+    await store.dispatch('element/graphRemove', {
+      page,
+      element: page.elementMap[3],
+    })
+    await store.dispatch('element/forceDelete', { builder, page, elementId: 3 })
+    await flushPromises()
+
+    expect(chip.classes()).toContain('get-formula-component--error')
+    expect(chip.find('.get-formula-component__leaf').text()).toBe(
+      'formDataProviderType.nodeMissing'
+    )
+    editor.unmount()
+  })
+
   test.each([
     ['after form', ['3', '4']],
     ['before form', null],

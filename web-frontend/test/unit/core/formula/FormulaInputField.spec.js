@@ -919,6 +919,29 @@ describe('FormulaInputField reveals clicked nodes in the explorer', () => {
     expect(chip.text()).not.toContain('Previous node')
   })
 
+  it('names a part its nodes do not have with getMissingNodeName', async () => {
+    const props = { value: "get('form_data.96')", mode: 'advanced' }
+    const raw = await testApp.mount(FormulaInputField, { props })
+    await raw.vm.$nextTick()
+    expect(raw.find('.get-formula-component__source').text()).toBe('form_data')
+    expect(raw.find('.get-formula-component__leaf').text()).toBe('96')
+
+    // Only the second part is named, so the first one stays raw.
+    const names = { 'form_data.96': 'Missing' }
+    const wrapper = await testApp.mount(FormulaInputField, {
+      props: {
+        ...props,
+        getMissingNodeName: (pathParts) => names[pathParts.join('.')],
+      },
+    })
+    await wrapper.vm.$nextTick()
+
+    const chip = wrapper.find('.get-formula-component')
+    expect(chip.classes()).toContain('get-formula-component--error')
+    expect(chip.find('.get-formula-component__source').text()).toBe('form_data')
+    expect(chip.find('.get-formula-component__leaf').text()).toBe('Missing')
+  })
+
   it('shows a provider that is its own source by its short name', async () => {
     const nodesHierarchy = [
       {

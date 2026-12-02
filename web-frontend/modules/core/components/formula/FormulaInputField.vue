@@ -243,7 +243,10 @@ export default {
   },
 
   provide() {
-    return { nodesHierarchy: computed(() => this.nodesHierarchy) }
+    return {
+      nodesHierarchy: computed(() => this.nodesHierarchy),
+      getMissingNodeName: (pathParts) => this.getMissingNodeName?.(pathParts),
+    }
   },
   inject: {
     forInput: { from: 'forInput', default: null },
@@ -281,6 +284,16 @@ export default {
       type: Array,
       required: false,
       default: () => [],
+    },
+    /**
+     * Names a part of a data path that `nodesHierarchy` doesn't have, like a
+     * deleted source, from the path up to that part: `(pathParts) => String`.
+     * A data chip shows the raw part when this isn't given or returns nothing.
+     */
+    getMissingNodeName: {
+      type: Function,
+      required: false,
+      default: null,
     },
     allowNodeSelection: {
       type: String,
