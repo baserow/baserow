@@ -473,6 +473,9 @@ class RowsView(APIView):
             f"field_{link_row_join.link_row_field_id}": {"link_row_join": link_row_join}
             for link_row_join in link_row_joins
         }
+        field_ids = None
+        if fields is not None:
+            field_ids = list(fields.values_list("id", flat=True)) or None
 
         if view_id:
             view_handler = ViewHandler()
@@ -493,10 +496,7 @@ class RowsView(APIView):
             queryset = view_handler.apply_filters(view, queryset)
             queryset = view_handler.apply_ordering(view, queryset)
         else:
-            model = table.get_model(
-                fields=fields,
-                field_ids=[] if fields else None,
-            )
+            model = table.get_model(field_ids=field_ids)
             queryset = model.objects.all().enhance_by_fields(**field_kwargs)
 
         adhoc_filters = AdHocFilters.from_request(
@@ -517,7 +517,7 @@ class RowsView(APIView):
             model,
             RowSerializer,
             is_response=True,
-            field_ids=[f.id for f in fields] if fields else None,
+            field_ids=field_ids,
             user_field_names=user_field_names,
             field_kwargs=field_kwargs,
         )
