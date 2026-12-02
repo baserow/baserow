@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fixes an error when a linked row's cell or modal is closed while the linked row is opening",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-02"
+}
