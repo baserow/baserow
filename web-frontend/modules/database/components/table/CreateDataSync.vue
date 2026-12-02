@@ -251,6 +251,9 @@ export default {
         this.syncedProperties = null
         this.creatingTable = false
         this.createdTable = null
+        this.autoAddNewProperties = false
+        this.deleteUnmatchedRows = true
+        this.twoWaySync = false
       }
     },
   },
