@@ -110,6 +110,7 @@ def test_capture_event_action_done(
         {"must_be_kept": "yes", "action_source": "browser"},
         workspace=None,
         session="session",
+        has_person_profile=True,
     )
 
 
@@ -191,13 +192,33 @@ def test_capture_event_action_done_sends_an_identity_without_a_person_profile(
     mock_capture_event.assert_called_once_with(
         identity,
         "test",
-        {
-            "must_be_kept": "yes",
-            "action_source": "agent",
-            "$process_person_profile": False,
-        },
+        {"must_be_kept": "yes", "action_source": "agent"},
         workspace=workspace,
         session=None,
+        has_person_profile=False,
+    )
+
+
+@pytest.mark.django_db
+@override_settings(POSTHOG_ENABLED=True)
+def test_capture_event_without_a_person_profile_leaves_out_the_email(data_fixture):
+    posthog = get_posthog_client()
+    posthog.capture = MagicMock()
+    workspace = data_fixture.create_workspace()
+    identity = data_fixture.create_identity(workspace=workspace, name="Writer")
+
+    capture_user_event(
+        identity, "test", {}, workspace=workspace, has_person_profile=False
+    )
+
+    posthog.capture.assert_called_once_with(
+        distinct_id=identity.id,
+        event="test",
+        properties={
+            "user_email": None,
+            "workspace_id": workspace.id,
+            "$process_person_profile": False,
+        },
     )
 
 

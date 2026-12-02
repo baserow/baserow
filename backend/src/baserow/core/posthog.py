@@ -84,6 +84,7 @@ def capture_user_event(
     properties: dict,
     session: Optional[str] = None,
     workspace: Optional[Workspace] = None,
+    has_person_profile: bool = True,
 ):
     """
     Captures a Posthog event of a user in a consistent property format.
@@ -96,6 +97,8 @@ def capture_user_event(
     :param session: A unique session id that identifies the user throughout their
         session.
     :param workspace: Optionally the workspace related to the event.
+    :param has_person_profile: False for a subject that isn't a person, like an
+        identity, whose event then gets no person profile and no email.
     """
 
     if user is None or user.is_anonymous:
@@ -104,9 +107,11 @@ def capture_user_event(
         user_email = None
     else:
         user_id = user.id
-        user_email = user.email
+        user_email = user.email if has_person_profile else None
 
     properties["user_email"] = user_email
+    if not has_person_profile:
+        properties["$process_person_profile"] = False
 
     if session is not None:
         properties["user_session"] = session
@@ -146,11 +151,14 @@ def capture_event_action_done(
     ):
         properties = action_type.get_analytics_properties(deepcopy(action_params))
         properties["action_source"] = source
-        if not is_person:
-            properties["$process_person_profile"] = False
         transaction.on_commit(
             lambda: capture_user_event(
-                user, action_type.type, properties, workspace=workspace, session=session
+                user,
+                action_type.type,
+                properties,
+                workspace=workspace,
+                session=session,
+                has_person_profile=is_person,
             ),
             robust=True,
         )

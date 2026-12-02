@@ -174,6 +174,7 @@ def test_a_decision_sends_its_labelled_tools_and_wait_to_posthog(
         },
         workspace=agent.workspace,
         session=ANY,
+        has_person_profile=True,
     )
 
 
