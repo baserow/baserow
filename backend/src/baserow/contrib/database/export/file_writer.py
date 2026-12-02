@@ -93,6 +93,7 @@ class PaginatedExportJobFileWriter(FileWriter):
         super().__init__(file)
         self.job = job
         self.last_check = None
+        self.progress_percentage = 0
 
     def update_check(self):
         self.last_check = time.perf_counter()
@@ -175,10 +176,13 @@ class PaginatedExportJobFileWriter(FileWriter):
             else:
                 # min is used here because in case of files we get total size from
                 # files, but for progress measurement we use size of chunks that might
-                # be slightly bigger than the total size of the files
-                self.job.progress_percentage = min(
-                    current_row / total_rows * progress_weight, 100
+                # be slightly bigger than the total size of the files. max keeps
+                # the progress from going back when a writer reads the rows again.
+                self.progress_percentage = max(
+                    self.progress_percentage,
+                    min(current_row / total_rows * progress_weight, 100),
                 )
+                self.job.progress_percentage = self.progress_percentage
                 self.job.save()
 
 

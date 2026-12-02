@@ -1,3 +1,4 @@
+import sys
 import zipfile
 from io import BytesIO
 from unittest.mock import MagicMock, patch
@@ -21,6 +22,7 @@ from baserow.test_utils.helpers import (
     get_form_view_edit_row_url,
     setup_interesting_test_table,
 )
+from baserow_premium.export.exporter_types import excel_cell_text
 from baserow_premium.license.exceptions import FeaturesNotAvailableError
 
 
@@ -1747,7 +1749,7 @@ class PanicException(BaseException):
 @patch("baserow.core.storage.get_default_storage")
 @pytest.mark.parametrize(
     "error",
-    [PanicException("boom"), RuntimeError("Excel write error")],
+    [PanicException("boom"), ValueError("Excel write error")],
 )
 def test_excel_export_falls_back_to_openpyxl_when_the_rust_writer_fails(
     get_storage_mock, premium_data_fixture, error
@@ -1775,6 +1777,295 @@ def test_excel_export_falls_back_to_openpyxl_when_the_rust_writer_fails(
     assert job.state == EXPORT_JOB_FINISHED_STATUS
     rows = list(load_workbook(filename=BytesIO(wb_bytes)).active.values)
     assert rows == [("Name",), ("value",)]
+
+
+def _write_one_row_then_fail(path, rows, **kwargs):
+    next(iter(rows))
+    # The Rust writer drops the rows when it fails, which closes the generator.
+    del rows
+    raise ValueError("Row or column exceeds Excel's allowed limits")
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_falls_back_to_openpyxl_when_the_rust_writer_fails_midway(
+    get_storage_mock, premium_data_fixture
+):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "value"
+    )
+
+    # A plain function rather than a mock, whose call_args would keep the rows
+    # alive.
+    with patch("baserow_xlsx.write_sheet", new=_write_one_row_then_fail):
+        job, wb_bytes = run_export_job_with_mock_storage(
+            table,
+            grid_view,
+            storage_mock,
+            user,
+            {
+                "exporter_type": "excel",
+                "export_charset": None,
+                "excel_include_header": True,
+                "include_row_id": False,
+            },
+        )
+
+    assert job.state == EXPORT_JOB_FINISHED_STATUS
+    rows = list(load_workbook(filename=BytesIO(wb_bytes)).active.values)
+    assert rows == [("Name",), ("value",)]
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_uses_openpyxl_when_the_rust_writer_cant_be_loaded(
+    get_storage_mock, premium_data_fixture, monkeypatch
+):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "line1\r\nline2"
+    )
+
+    # A None entry makes `import baserow_xlsx` raise ImportError.
+    monkeypatch.setitem(sys.modules, "baserow_xlsx", None)
+    job, wb_bytes = run_export_job_with_mock_storage(
+        table,
+        grid_view,
+        storage_mock,
+        user,
+        {
+            "exporter_type": "excel",
+            "export_charset": None,
+            "excel_include_header": True,
+            "include_row_id": False,
+        },
+    )
+
+    assert job.state == EXPORT_JOB_FINISHED_STATUS
+    rows = list(load_workbook(filename=BytesIO(wb_bytes)).active.values)
+    assert rows == [("Name",), ("line1\nline2",)]
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_keeps_trailing_empty_rows(get_storage_mock, premium_data_fixture):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "value"
+    )
+    RowHandler().create_row(user, table, {})
+    RowHandler().create_row(user, table, {})
+
+    _, wb_bytes = run_export_job_with_mock_storage(
+        table,
+        grid_view,
+        storage_mock,
+        user,
+        {
+            "exporter_type": "excel",
+            "export_charset": None,
+            "excel_include_header": True,
+            "include_row_id": False,
+        },
+    )
+
+    # Read only mode reads the rows and the sheet's dimension as Excel does.
+    sheet = load_workbook(filename=BytesIO(wb_bytes), read_only=True).active
+    assert sheet.max_row == 4
+    assert list(sheet.values) == [("Name",), ("value",), (None,), (None,)]
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+@pytest.mark.parametrize("threshold,large_file", [(0, True), (10_000_000, False)])
+def test_excel_export_uses_zip64_only_for_very_large_sheets(
+    get_storage_mock, premium_data_fixture, threshold, large_file
+):
+    import baserow_xlsx
+
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "value"
+    )
+
+    with (
+        patch("baserow_premium.export.exporter_types.ZIP64_CELL_THRESHOLD", threshold),
+        patch(
+            "baserow_xlsx.write_sheet", wraps=baserow_xlsx.write_sheet
+        ) as write_sheet,
+    ):
+        _, wb_bytes = run_export_job_with_mock_storage(
+            table,
+            grid_view,
+            storage_mock,
+            user,
+            {
+                "exporter_type": "excel",
+                "export_charset": None,
+                "excel_include_header": True,
+                "include_row_id": False,
+            },
+        )
+
+    assert write_sheet.call_args.kwargs["large_file"] is large_file
+    rows = list(load_workbook(filename=BytesIO(wb_bytes)).active.values)
+    assert rows == [("Name",), ("value",)]
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_stops_when_the_time_limit_passes_while_the_rust_writer_saves(
+    get_storage_mock, premium_data_fixture
+):
+    from celery.exceptions import SoftTimeLimitExceeded
+
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "value"
+    )
+
+    def read_rows_then_time_out(path, rows, **kwargs):
+        list(rows)
+        raise SoftTimeLimitExceeded()
+
+    with patch("baserow_xlsx.write_sheet", new=read_rows_then_time_out):
+        with pytest.raises(SoftTimeLimitExceeded):
+            run_export_job_with_mock_storage(
+                table,
+                grid_view,
+                storage_mock,
+                user,
+                {
+                    "exporter_type": "excel",
+                    "export_charset": None,
+                    "excel_include_header": True,
+                },
+            )
+
+    assert ExportJob.objects.get(table=table).state == EXPORT_JOB_FAILED_STATUS
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_writes_again_as_zip64_when_the_sheet_needs_it(
+    get_storage_mock, premium_data_fixture
+):
+    import baserow_xlsx
+
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "value"
+    )
+    write_sheet = baserow_xlsx.write_sheet
+    large_file_calls = []
+
+    def fail_without_zip64(path, rows, **kwargs):
+        large_file_calls.append(kwargs["large_file"])
+        if not kwargs["large_file"]:
+            list(rows)
+            raise ValueError(
+                "i/o error: Large file option has not been set - use "
+                ".large_file(true) in options"
+            )
+        return write_sheet(path, rows, **kwargs)
+
+    with patch("baserow_xlsx.write_sheet", new=fail_without_zip64):
+        job, wb_bytes = run_export_job_with_mock_storage(
+            table,
+            grid_view,
+            storage_mock,
+            user,
+            {
+                "exporter_type": "excel",
+                "export_charset": None,
+                "excel_include_header": True,
+                "include_row_id": False,
+            },
+        )
+
+    assert large_file_calls == [False, True]
+    assert job.state == EXPORT_JOB_FINISHED_STATUS
+    rows = list(load_workbook(filename=BytesIO(wb_bytes)).active.values)
+    assert rows == [("Name",), ("value",)]
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_writes_the_same_cells_with_and_without_the_rust_writer(
+    get_storage_mock, premium_data_fixture, monkeypatch
+):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "#N/A"
+    )
+    for value in ["_x0041_", "#REF!", "=1+1", "a\r\nb"]:
+        RowHandler().create_row(
+            user, table, {f"field_{table.field_set.get().id}": value}
+        )
+    options = {
+        "exporter_type": "excel",
+        "export_charset": None,
+        "excel_include_header": True,
+        "include_row_id": False,
+    }
+
+    _, rust_bytes = run_export_job_with_mock_storage(
+        table, grid_view, storage_mock, user, dict(options)
+    )
+    monkeypatch.setitem(sys.modules, "baserow_xlsx", None)
+    _, openpyxl_bytes = run_export_job_with_mock_storage(
+        table, grid_view, storage_mock, user, dict(options)
+    )
+
+    def cells(wb_bytes):
+        sheet = load_workbook(filename=BytesIO(wb_bytes)).active
+        return [(cell.value, cell.data_type) for row in sheet.rows for cell in row]
+
+    assert cells(openpyxl_bytes) == cells(rust_bytes)
+    assert cells(rust_bytes) == [
+        ("Name", "s"),
+        ("#N/A", "s"),
+        ("_x005F_x0041_", "s"),
+        ("#REF!", "s"),
+        ("=1+1", "s"),
+        ("a\nb", "s"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "plain",
+        "",
+        "a\r\nb\rc\nd",
+        "a\r\x01\nb",
+        "x\x00y\x0bz\x1f\tw",
+        "=SUM(A1)",
+        "a" * 40000,
+        "\u00e9" * 32767,
+        "\U0001f600" * 20000,
+        "a" + "\U0001f600" * 16383,
+    ],
+)
+def test_excel_cell_text_matches_the_rust_writer(value):
+    from baserow_xlsx import cell_text
+
+    assert excel_cell_text(value) == cell_text(value)
 
 
 @pytest.mark.django_db

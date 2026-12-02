@@ -180,6 +180,8 @@ RUN --mount=type=cache,target=$UV_CACHE_DIR,sharing=locked,uid=$UID,gid=$GID \
     --mount=type=bind,source=backend/uv.lock,target=/baserow/backend/uv.lock \
     --mount=type=bind,source=backend/pyproject.toml,target=/baserow/backend/pyproject.toml \
     --mount=type=bind,source=backend/rust,target=/baserow/backend/rust \
+    --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,uid=$UID,gid=$GID \
+    --mount=type=cache,target=/tmp/cargo-target,sharing=locked,uid=$UID,gid=$GID \
     --mount=type=bind,source=premium/LICENSE,target=/baserow/premium/LICENSE \
     --mount=type=bind,source=premium/backend/pyproject.toml,target=/baserow/premium/backend/pyproject.toml \
     --mount=type=bind,source=enterprise/LICENSE,target=/baserow/enterprise/LICENSE \
@@ -213,6 +215,8 @@ RUN --mount=type=cache,target=$UV_CACHE_DIR,sharing=locked,uid=$UID,gid=$GID \
     --mount=type=bind,source=backend/uv.lock,target=/baserow/backend/uv.lock \
     --mount=type=bind,source=backend/pyproject.toml,target=/baserow/backend/pyproject.toml \
     --mount=type=bind,source=backend/rust,target=/baserow/backend/rust \
+    --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,uid=$UID,gid=$GID \
+    --mount=type=cache,target=/tmp/cargo-target,sharing=locked,uid=$UID,gid=$GID \
     --mount=type=bind,source=premium/backend/pyproject.toml,target=/baserow/premium/backend/pyproject.toml \
     --mount=type=bind,source=enterprise/backend/pyproject.toml,target=/baserow/enterprise/backend/pyproject.toml \
     uv sync --frozen --no-install-workspace --no-install-project \
@@ -425,6 +429,8 @@ RUN --mount=type=cache,target=$UV_CACHE_DIR,sharing=locked,uid=$UID,gid=$GID \
     --mount=type=bind,source=backend/uv.lock,target=/baserow/backend/uv.lock \
     --mount=type=bind,source=backend/pyproject.toml,target=/baserow/backend/pyproject.toml \
     --mount=type=bind,source=backend/rust,target=/baserow/backend/rust \
+    --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,uid=$UID,gid=$GID \
+    --mount=type=cache,target=/tmp/cargo-target,sharing=locked,uid=$UID,gid=$GID \
     --mount=type=bind,source=premium/backend/pyproject.toml,target=/baserow/premium/backend/pyproject.toml \
     --mount=type=bind,source=enterprise/backend/pyproject.toml,target=/baserow/enterprise/backend/pyproject.toml \
     uv sync --frozen --no-install-workspace --no-install-project

@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import tempfile
 from collections import OrderedDict
@@ -23,6 +24,39 @@ from baserow_premium.license.handler import LicenseHandler
 
 from .serializers import ExcelExporterOptionsSerializer, FileExporterOptionsSerializer
 from .utils import get_unique_name, safe_xml_tag_name, to_xml
+
+# Excel holds at most this many UTF-16 code units in one cell.
+EXCEL_MAX_CELL_UTF16_UNITS = 32767
+
+# Above this many cells a sheet's XML can pass 4 GiB, so the Rust writer stores
+# the file as ZIP64. Smaller files stay plain ZIP, which every reader opens. A
+# sheet of long texts that passes 4 GiB below it is written again as ZIP64.
+ZIP64_CELL_THRESHOLD = 10_000_000
+
+# Part of the error the Rust writer raises when a sheet needs ZIP64.
+ZIP64_NEEDED_ERROR = "Large file option has not been set"
+
+# Excel reads text matching this as an escaped character.
+EXCEL_ESCAPE_RE = re.compile(r"_x[0-9A-Fa-f]{4}_")
+
+
+def excel_cell_text(value: str) -> str:
+    """
+    Prepares a value for one Excel cell the way `baserow_xlsx.cell_text` does,
+    so that the openpyxl fallback writes the same file without the extension:
+    removes XML-illegal characters, turns "\\r\\n" and "\\r" into "\\n", and cuts
+    the text to what fits in one cell without splitting a character.
+    """
+
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+    value = ILLEGAL_CHARACTERS_RE.sub("", value)
+    value = value.replace("\r\n", "\n").replace("\r", "\n")
+    # A string never has more UTF-16 units than twice its length.
+    if len(value) * 2 > EXCEL_MAX_CELL_UTF16_UNITS:
+        encoded = value.encode("utf-16-le")[: EXCEL_MAX_CELL_UTF16_UNITS * 2]
+        value = encoded.decode("utf-16-le", "ignore")
+    return value
 
 
 class PremiumTableExporter(TableExporter):
@@ -195,8 +229,6 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
         Excel file.
         """
 
-        from baserow_xlsx import cell_text
-
         headers = [str(value) for value in self.headers.values()]
         row_count, rows = file_writer.iter_rows(self.queryset)
 
@@ -204,33 +236,48 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
         # past Excel's last row, where openpyxl writes a file that Excel opens
         # with a warning, so those exports keep using openpyxl.
         if row_count < 1048576:
-            values = (
-                [
-                    str(field_serializer(row)[2])
-                    for field_serializer in self.field_serializers
-                ]
-                for row, _ in rows
-            )
             header = headers if excel_include_header else None
-            if self._write_with_rust_writer(file_writer, values, header):
-                return
-            # The rows were consumed, so read them again.
-            _, rows = file_writer.iter_rows(self.queryset)
+            large_file = row_count * len(self.field_serializers) > ZIP64_CELL_THRESHOLD
+            while True:
+                values = (
+                    [
+                        str(field_serializer(row)[2])
+                        for field_serializer in self.field_serializers
+                    ]
+                    for row, _ in rows
+                )
+                error = self._write_with_rust_writer(
+                    file_writer, values, header, large_file
+                )
+                if error is None:
+                    return
+                # The rows were consumed, so read them again.
+                _, rows = file_writer.iter_rows(self.queryset)
+                # A sheet of long texts can pass 4 GiB below the threshold, so
+                # write it again as ZIP64 rather than with the slower openpyxl.
+                if large_file or ZIP64_NEEDED_ERROR not in str(error):
+                    break
+                large_file = True
 
         from openpyxl import Workbook
-        from openpyxl.cell.cell import WriteOnlyCell
+        from openpyxl.cell.cell import ERROR_CODES, WriteOnlyCell
 
         workbook = Workbook(write_only=True)
         worksheet = workbook.create_sheet()
 
         def text_cell(value):
             # Prepare the value as the Rust writer does, so both write the same.
-            value = cell_text(str(value))
+            value = excel_cell_text(str(value))
+            # Excel reads "_xHHHH_" as an escaped character, and openpyxl
+            # doesn't escape it, so escape the underscore as the Rust writer
+            # does.
+            value = EXCEL_ESCAPE_RE.sub(r"_x005F\g<0>", value)
             # openpyxl types a string that starts with "=" as a live formula
             # cell, so a user defined field name or cell value could carry a
-            # formula injection (CWE-1236). Force those to an explicit string
-            # cell; everything else takes openpyxl's fast path unchanged.
-            if value.startswith("="):
+            # formula injection (CWE-1236), and a string such as "#N/A" as an
+            # error cell. Force those to an explicit string cell; everything
+            # else takes openpyxl's fast path unchanged.
+            if value.startswith("=") or value in ERROR_CODES:
                 cell = WriteOnlyCell(worksheet, value=value)
                 cell.data_type = "s"
                 return cell
@@ -250,16 +297,30 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
         workbook.save(file_writer._file)
 
     def _write_with_rust_writer(
-        self, file_writer: FileWriter, rows, header: Optional[List[str]]
-    ) -> bool:
+        self,
+        file_writer: FileWriter,
+        rows,
+        header: Optional[List[str]],
+        large_file: bool,
+    ) -> Optional[BaseException]:
         """
-        Writes the rows with `baserow_xlsx`, our Rust xlsx writer. Returns False,
-        having written nothing, if the writer itself fails, so that the caller
-        can use openpyxl instead. Errors raised while reading the rows, such as
-        a cancelled job, are raised as they are.
+        Writes the rows with `baserow_xlsx`, our Rust xlsx writer. Returns None
+        if it did, or the error, having written nothing, if the writer can't be
+        loaded or fails, so that the caller can use openpyxl instead. Errors
+        raised while reading the rows, such as a cancelled job or a task time
+        limit, are raised as they are.
         """
 
-        from baserow_xlsx import write_sheet
+        try:
+            from baserow_xlsx import write_sheet
+        except ImportError as exc:
+            # The extension is part of the backend, so this means a broken
+            # install. Log it as an error so that it gets noticed.
+            logger.error(
+                "The Rust Excel writer can't be loaded, using openpyxl instead: {}",
+                exc,
+            )
+            return exc
 
         reading_failed = False
 
@@ -267,6 +328,10 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
             nonlocal reading_failed
             try:
                 yield from rows
+            except GeneratorExit:
+                # Raised when the writer fails and drops this generator. That
+                # is the writer's error, not a reading one.
+                raise
             except BaseException:
                 reading_failed = True
                 raise
@@ -276,20 +341,27 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
         # "="-leading value never becomes a formula.
         with tempfile.NamedTemporaryFile(suffix=".xlsx") as tmp:
             try:
-                write_sheet(tmp.name, checked_rows(), header=header, sheet_name="Sheet")
+                write_sheet(
+                    tmp.name,
+                    checked_rows(),
+                    header=header,
+                    sheet_name="Sheet",
+                    large_file=large_file,
+                )
             except BaseException as exc:
-                # A Rust panic surfaces as pyo3's PanicException, which derives
-                # from BaseException, so it is caught here as well.
+                # Only the writer's own errors fall back. Anything else, such
+                # as Celery's SoftTimeLimitExceeded arriving while the writer
+                # saves, must stop the export. A Rust panic surfaces as pyo3's
+                # PanicException, which derives from BaseException.
                 if reading_failed or not (
-                    isinstance(exc, Exception) or type(exc).__name__ == "PanicException"
+                    isinstance(exc, (ValueError, TypeError, OSError))
+                    or type(exc).__name__ == "PanicException"
                 ):
                     raise
-                logger.warning(
-                    "The Rust Excel writer failed, using openpyxl instead: {}", exc
-                )
-                return False
+                logger.warning("The Rust Excel writer failed: {}", exc)
+                return exc
             shutil.copyfileobj(tmp, file_writer._file)
-        return True
+        return None
 
 
 class ExcelTableExporter(PremiumTableExporter):

@@ -1,0 +1,9 @@
+{
+    "type": "breaking_change",
+    "message": "Building the backend from source, or a custom image that runs uv sync on it, now needs a Rust toolchain for the Excel export writer",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-02"
+}

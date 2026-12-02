@@ -43,3 +43,20 @@ def test_iter_rows_stops_when_the_job_is_cancelled(data_fixture):
     assert next(rows) is not None
     with pytest.raises(ExportJobCanceledException):
         next(rows)
+
+
+@pytest.mark.django_db
+def test_iter_rows_progress_never_goes_back_when_reading_again(data_fixture):
+    queryset = _table_with_rows(data_fixture, 3)
+    job = MagicMock()
+    job.is_cancelled_or_expired.return_value = False
+    writer = PaginatedExportJobFileWriter(BytesIO(), job)
+    writer.EXPORT_JOB_UPDATE_FREQUENCY_SECONDS = -1
+    list(writer.iter_rows(queryset)[1])
+    assert job.progress_percentage == 100
+
+    _, rows = writer.iter_rows(queryset)
+    next(rows)
+    next(rows)
+
+    assert job.progress_percentage == 100
