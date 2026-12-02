@@ -183,6 +183,7 @@ def test_consent_sends_posthog_event_after_commit(
             "workspace_id": workspace.id,
             "client_name": "Test MCP client",
             "client_host": "claude.ai",
+            "action_source": "api",
         },
         workspace=workspace,
         session=None,

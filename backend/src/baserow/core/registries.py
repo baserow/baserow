@@ -1762,7 +1762,7 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
     can execute an operation.
     """
 
-    # Interactive users can persist undoable actions and emit product analytics.
+    # Interactive users persist undoable actions and get a product analytics person.
     is_interactive_user: bool = False
 
     display_name_field: Optional[str] = None

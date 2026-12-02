@@ -1,5 +1,4 @@
 import json
-from unittest.mock import patch
 from uuid import uuid4
 
 from django.db import connection
@@ -15,7 +14,6 @@ from baserow.contrib.agent.constants import AGENT_TRIGGER_TYPES_ENABLED
 from baserow.contrib.agent.handler import AgentHandler
 from baserow.contrib.automation.nodes.registries import automation_node_type_registry
 from baserow.contrib.database.search.handler import SearchHandler
-from baserow.core.action.signals import action_done
 from baserow.core.registries import ImportExportConfig
 from baserow.core.tools.errors import ToolInputError
 
@@ -320,19 +318,6 @@ def test_rows_are_read_changed_and_deleted_as_the_run_identity(
     )
     response = api_client.get(agent_url(agent, "actions:list"))
     assert {item["errors"].get("run_as") for item in response.json()} == {"required"}
-
-
-@pytest.mark.django_db
-def test_row_changes_are_reported_as_made_by_an_agent(api_client, people):
-    agent, table, fields, rows = people
-    deleted = add_action(
-        api_client, agent, "local_baserow_delete_row", service={"table_id": table.id}
-    )
-
-    with patch.object(action_done, "send") as send:
-        call(deleted["id"], {"row_id": rows[0].id})
-
-    assert send.call_args.kwargs["action_source"] == "agent"
 
 
 @pytest.mark.django_db

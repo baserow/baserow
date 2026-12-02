@@ -17,30 +17,32 @@ PUBLIC_ACTION_SOURCE = "public"
 SCHEDULED_ACTION_SOURCE = "scheduled"
 
 
-def set_action_source(user: AbstractUser, source: str | None) -> None:
+def set_action_source(user: AbstractUser | None, source: str | None) -> None:
     """
     Names the channel the user's next actions come from, like an AI assistant,
     for what listens to `action_done`, such as analytics.
 
-    :param user: The user doing the actions.
+    :param user: The user doing the actions. Without one, the actions are public
+        and nothing is set.
     :param source: The channel, or None to tell it from the client session again.
     """
 
-    setattr(user, ACTION_SOURCE_USER_ATTR, source)
+    if user is not None:
+        setattr(user, ACTION_SOURCE_USER_ATTR, source)
 
 
 def get_action_source(user: AbstractUser | None) -> str:
     """
     :param user: The user doing the actions.
-    :return: The channel set for the user, else a public page for an anonymous
-        visitor, else the browser when the request named a client session, else
-        the API.
+    :return: The channel set for the user, else a public page for no user or an
+        anonymous visitor, else the browser when the request named a client
+        session, else the API.
     """
 
     source = getattr(user, ACTION_SOURCE_USER_ATTR, None)
     if source is not None:
         return source
-    if user is not None and user.is_anonymous:
+    if user is None or user.is_anonymous:
         return PUBLIC_ACTION_SOURCE
     if get_untrusted_client_session_id(user) is not None:
         return BROWSER_ACTION_SOURCE

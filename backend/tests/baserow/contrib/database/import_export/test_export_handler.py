@@ -39,6 +39,8 @@ from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.views.exceptions import ViewNotInTable
 from baserow.contrib.database.views.models import GridView, GridViewFieldOptions
+from baserow.core.action.context import set_action_source
+from baserow.core.action.signals import action_done
 from baserow.core.cache import local_cache
 from baserow.core.exceptions import PermissionDenied, UserNotInWorkspace
 from baserow.test_utils.helpers import (
@@ -82,6 +84,30 @@ def test_hidden_fields_are_excluded(get_storage_mock, data_fixture):
     bom = "\ufeff"
     expected = bom + f"id,text_field\r\n1,Something\r\n"
     assert contents == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "session_id,source,expected",
+    [("session-1", None, "browser"), (None, "mcp", "mcp")],
+)
+@patch("baserow.core.storage.get_default_storage")
+def test_an_export_is_reported_from_the_channel_that_started_it(
+    get_storage_mock, data_fixture, session_id, source, expected
+):
+    get_storage_mock.return_value = MagicMock()
+    user = data_fixture.create_user(session_id=session_id)
+    set_action_source(user, source)
+    table = data_fixture.create_database_table(user=user)
+    created = ExportHandler().create_pending_export_job(
+        user, table, None, {"exporter_type": "csv", "export_charset": "utf-8"}
+    )
+    job = ExportJob.objects.select_related("user").get(id=created.id)
+
+    with patch.object(action_done, "send") as send:
+        ExportHandler().run_export_job(job)
+
+    assert send.call_args.kwargs["action_source"] == expected
 
 
 @pytest.mark.django_db

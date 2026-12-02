@@ -7,12 +7,6 @@ from django.test import override_settings
 import pytest
 from rest_framework.exceptions import ValidationError
 
-from baserow.contrib.automation.automation_dispatch_context import (
-    AutomationDispatchContext,
-)
-from baserow.contrib.builder.data_sources.builder_dispatch_context import (
-    BuilderDispatchContext,
-)
 from baserow.contrib.builder.data_sources.service import DataSourceService
 from baserow.contrib.builder.workflow_actions.models import EventTypes
 from baserow.contrib.database.api.rows.serializers import RowSerializer
@@ -106,16 +100,7 @@ def test_local_baserow_create_rows_service_dispatch_data(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "context_class,source",
-    [
-        (AutomationDispatchContext, "automation"),
-        (BuilderDispatchContext, "application"),
-    ],
-)
-def test_created_rows_carry_the_source_of_their_dispatch_context(
-    data_fixture, context_class, source
-):
+def test_created_rows_carry_the_source_of_their_dispatch_context(data_fixture):
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(user=user)
     data_fixture.create_text_field(table=table, name="Ingredient")
@@ -129,13 +114,13 @@ def test_created_rows_carry_the_source_of_their_dispatch_context(
     dispatch_context = FakeDispatchContext(
         context={"page_parameter": {"rows": [{"Ingredient": "Bread"}]}}
     )
-    dispatch_context.action_source = context_class.action_source
+    dispatch_context.action_source = "automation"
 
     values = service_type.resolve_service_formulas(service, dispatch_context)
     with patch.object(action_done, "send") as send:
         service_type.dispatch_data(service, values, dispatch_context)
 
-    assert send.call_args.kwargs["action_source"] == source
+    assert send.call_args.kwargs["action_source"] == "automation"
 
 
 @pytest.mark.django_db

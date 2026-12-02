@@ -112,8 +112,6 @@ def capture_user_event(
         user_email = user.email if has_person_profile else None
 
     properties["user_email"] = user_email
-    if not has_person_profile:
-        properties["$process_person_profile"] = False
 
     if session is not None:
         properties["user_session"] = session
@@ -121,7 +119,10 @@ def capture_user_event(
     if workspace is not None:
         properties["workspace_id"] = workspace.id
 
-    capture_event(user_id, event, properties)
+    if has_person_profile:
+        capture_event(user_id, event, properties)
+    else:
+        capture_event_without_person(user_id, event, properties)
 
 
 @receiver(action_done)

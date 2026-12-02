@@ -209,8 +209,7 @@ class EnterpriseDataSyncHandler:
             return False
 
         authorized_user = periodic_data_sync.authorized_user
-        if authorized_user is not None:
-            set_action_source(authorized_user, SCHEDULED_ACTION_SOURCE)
+        set_action_source(authorized_user, SCHEDULED_ACTION_SOURCE)
         data_sync_id = periodic_data_sync.data_sync_id
 
         # The job runs outside a transaction.
