@@ -4,6 +4,8 @@ import {
   makeErrorResponseInterceptor,
   ResponseErrorMessage,
 } from '@baserow/modules/core/plugins/clientHandler'
+import AuthService from '@baserow/modules/core/services/auth'
+import UserSourceService from '@baserow/modules/core/services/userSource'
 
 function errorInterceptorWithStubAppAndStore(
   storeDispatches = [],
@@ -198,11 +200,14 @@ describe('test error handling', () => {
       ])
     }
   })
-  test('an invalid user source refresh token is handled by the caller', async () => {
+  test.each([
+    [(client) => UserSourceService(client).refreshAuth('token')],
+    [(client) => AuthService(client).blacklistToken('token')],
+  ])('an invalid refresh token is handled by the caller %#', async (send) => {
     const actualStoreDispatches = []
     const errorPageData = {}
     const error = {
-      config: { isUserSourceAuth: true },
+      config: send({ post: (url, data, config) => config }),
       response: {
         data: { error: 'ERROR_INVALID_REFRESH_TOKEN' },
         status: 401,

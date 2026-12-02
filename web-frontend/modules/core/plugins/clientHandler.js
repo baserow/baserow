@@ -554,11 +554,9 @@ export function makeErrorResponseInterceptor(
   return (error) => {
     const rspData = error.response?.data
 
-    // A regular Baserow user session expired. User source sessions use the same
-    // error code, but their callers must clear the user source session instead.
     if (
       rspData?.error === 'ERROR_INVALID_REFRESH_TOKEN' &&
-      !error.config?.isUserSourceAuth
+      !error.config?.skipSessionExpired
     ) {
       store.dispatch('auth/forceLogoff')
       nuxtErrorHandler(

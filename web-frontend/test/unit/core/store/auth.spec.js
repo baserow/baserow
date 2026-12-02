@@ -264,6 +264,25 @@ describe('Auth store', () => {
     )
   })
 
+  test.each([
+    [400, 'ERROR_REFRESH_TOKEN_ALREADY_BLACKLISTED', 'fulfilled'],
+    [401, 'ERROR_INVALID_REFRESH_TOKEN', 'fulfilled'],
+    [500, 'ERROR_UNKNOWN', 'rejected'],
+  ])(
+    'the log out revoke after a %i %s answer is %s',
+    async (status, error, outcome) => {
+      testApp.mock.onPost('/user/token-blacklist/').reply(status, { error })
+      const timeouts = vi.spyOn(globalThis, 'setTimeout').mockReturnValue(0)
+
+      store.dispatch('auth/logoff', { invalidateToken: true })
+      const revoke = timeouts.mock.lastCall[0]
+      timeouts.mockRestore()
+      const [{ status: settled }] = await Promise.allSettled([revoke()])
+
+      expect(settled).toBe(outcome)
+    }
+  )
+
   test('clears the finished install and download toasts on logout, and keeps the other toasts', async () => {
     // The install and the download finished and their result toasts are still
     // shown when the user logs out. The next user must not see them.

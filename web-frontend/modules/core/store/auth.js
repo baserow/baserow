@@ -206,15 +206,29 @@ export const actions = {
    */
   logoff({ getters, dispatch }, { invalidateToken = false }) {
     const refreshToken = getters.refreshToken
-    const $client = this.$client
 
     dispatch('forceLogoff')
 
     if (invalidateToken) {
       // Invalidate the token async because we don't have to wait for that.
-      setTimeout(() => {
-        AuthService($client).blacklistToken(refreshToken)
-      })
+      setTimeout(() => dispatch('revokeRefreshToken', refreshToken))
+    }
+  },
+  /**
+   * A 400 means another tab already rotated or revoked the token, a 401 that it
+   * expired or is invalid. Either way the session is already over.
+   */
+  async revokeRefreshToken(context, refreshToken) {
+    try {
+      await AuthService(this.$client).blacklistToken(refreshToken)
+    } catch (error) {
+      const alreadyRevoked = [
+        'ERROR_REFRESH_TOKEN_ALREADY_BLACKLISTED',
+        'ERROR_INVALID_REFRESH_TOKEN',
+      ].includes(error.response?.data?.error)
+      if (!alreadyRevoked) {
+        throw error
+      }
     }
   },
   async forceLogoff({ commit }) {
