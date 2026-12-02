@@ -17,6 +17,7 @@ from baserow.contrib.builder.data_providers.path_context import (
     FormulaPathContext,
     FormulaPathNotReadable,
     PathDataSource,
+    listed,
 )
 from baserow.contrib.builder.data_providers.registries import (
     builder_data_provider_type_registry,
@@ -306,11 +307,18 @@ class BuilderFormulaContext:
         return self._scoped_context(self.context_metadata)
 
     def _scoped_context(self, values: dict[str, Any]) -> dict[str, Any]:
-        return {
+        scoped = {
             key: value
             for key, value in values.items()
             if key != f"data_source.{self._row_scoped_data_source}"
         }
+        if self.form_element_id is not None and "form_data" in scoped:
+            # A form element's own formulas are only offered the inputs before it.
+            readable, _ = self._form_inputs_split()
+            scoped["form_data"] = {name: scoped["form_data"][name] for name in readable}
+            if not readable:
+                del scoped["form_data"]
+        return scoped
 
     def path_context(self, allow_previous_action: bool = False) -> FormulaPathContext:
         """
@@ -403,7 +411,14 @@ class BuilderFormulaContext:
                     f"Available: {[k for k in self.context if k.startswith('data_source.')]}"
                 )
             return self.context[ds_key], parts[2:]
-        return self.context, parts
+        if len(parts) >= 2 and parts[0] == "form_data":
+            readable, later = self._form_inputs_split()
+            if parts[1] in later:
+                raise KeyError(
+                    f"'{key}' can't be read: a form element reads only the form "
+                    f"elements placed before it. Those before it: {listed(readable)}."
+                )
+        return self._scoped_context(self.context), parts
 
     def _traverse_path(self, key: str, value: Any, parts: list[str]) -> Any:
         """Walk through *parts*, handling dicts, lists, and ``*`` wildcards."""

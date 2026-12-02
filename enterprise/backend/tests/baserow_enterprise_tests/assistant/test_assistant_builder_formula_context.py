@@ -496,6 +496,71 @@ def test_record_selector_default_formula_reports_saved_value(
 
 
 @pytest.mark.django_db
+def test_generated_form_element_default_reads_only_the_form_inputs_before_it(
+    data_fixture, monkeypatch
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    builder = data_fixture.create_builder_application(workspace=workspace)
+    page = data_fixture.create_builder_page(builder=builder)
+    earlier = data_fixture.create_builder_input_text_element(
+        page=page, default_value=formula_object("'Original'")
+    )
+    later = data_fixture.create_builder_input_text_element(page=page)
+    ctx = make_test_ctx(user, workspace)
+    reads_earlier = f"get('form_data.{earlier.id}')"
+    reads_later = f"get('form_data.{later.id}')"
+    prompts = []
+
+    def generate(_agent, prompt, **kwargs):
+        prompts.append(prompt)
+        # The model insists on the later input, then settles for the earlier one.
+        formula = reads_later if len(prompts) < 5 else reads_earlier
+        return SimpleNamespace(
+            output=shared_agents.FormulaGeneratorOutput(
+                generated_formulas={"default_value": formula}
+            )
+        )
+
+    monkeypatch.setattr(shared_agents, "run_agent_sync_with_model", generate)
+
+    refused = update_element(
+        ctx,
+        page_id=page.id,
+        element=ElementUpdate(element_id=earlier.id, default_value=reads_later),
+        thought="Default the first input to the second one.",
+    )
+
+    earlier.refresh_from_db()
+    assert earlier.default_value["formula"] == "'Original'"
+    assert refused["status"] == "error"
+    assert refused["updated_fields"] == []
+    assert "reads only the form elements placed before it" in refused["errors"][0]
+    # The first input is offered no form input, not even itself.
+    assert len(prompts) == 3
+    assert not any("'form_data':" in prompt for prompt in prompts)
+
+    stored = update_element(
+        ctx,
+        page_id=page.id,
+        element=ElementUpdate(
+            element_id=later.id, default_value="$formula: what the first input holds"
+        ),
+        thought="Default the second input to the first one.",
+    )
+
+    later.refresh_from_db()
+    assert later.default_value["formula"] == reads_earlier
+    assert stored["updated_fields"] == ["default_value"]
+    assert not stored.get("errors")
+    # The second input's formula can read only the first input, not itself.
+    assert len(prompts) == 5
+    assert f"'form_data': {{'{earlier.id}': 'string'}}" in prompts[3]
+    assert f"'{later.id}': 'string'" not in prompts[3]
+    assert "placed before it" in prompts[4]
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("column_type", ["text", "button"])
 def test_new_table_column_rejects_implicit_generation_before_changes(
     repeated_rows: tuple, column_type: str

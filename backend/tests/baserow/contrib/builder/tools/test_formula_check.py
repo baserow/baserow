@@ -433,3 +433,29 @@ def test_other_elements_read_every_form_input(data_fixture, site):
 
     for field in (site["form_field"], later):
         assert problem_of_element(site, heading, f"get('form_data.{field.id}')") is None
+
+
+@pytest.mark.django_db
+def test_a_form_element_is_offered_only_the_form_inputs_before_it(data_fixture, site):
+    earlier = site["form_field"]
+    later = data_fixture.create_builder_input_text_element(page=site["page"])
+    context = page_formula_context(site["page"])
+    both = [str(earlier.id), str(later.id)]
+
+    with earlier_form_inputs_of(context, "element", later):
+        assert list(context.get_formula_context()["form_data"]) == [str(earlier.id)]
+        assert list(context.get_context_metadata()["form_data"]) == [str(earlier.id)]
+        assert context[f"form_data.{earlier.id}"] == "string"
+        assert str(later.id) not in context["form_data"]
+        with pytest.raises(KeyError, match="placed before it"):
+            context[f"form_data.{later.id}"]
+
+    with earlier_form_inputs_of(context, "element", earlier):
+        assert "form_data" not in context.get_formula_context()
+        assert "form_data" not in context.get_context_metadata()
+        with pytest.raises(KeyError, match="Those before it: none"):
+            context[f"form_data.{earlier.id}"]
+
+    assert list(context.get_formula_context()["form_data"]) == both
+    assert list(context.get_context_metadata()["form_data"]) == both
+    assert context[f"form_data.{later.id}"] == "string"
