@@ -534,14 +534,16 @@ export class DateFilterWidgetType extends FilterWidgetType {
     if (widget.mode === 'range') {
       // The whole range is still valid inside formulas that extract one day.
       return references.some(
-        ({ path, isResult }) => isResult && path === widgetPath
+        ({ path, usage }) => path === widgetPath && usage === 'result'
       )
         ? this.app.$i18n.t('dateRangeConditions.chooseBound')
         : null
     }
     return references.some(
-      ({ path }) =>
-        path === `${widgetPath}.start` || path === `${widgetPath}.end`
+      ({ path, usage }) =>
+        path === `${widgetPath}.start` ||
+        path === `${widgetPath}.end` ||
+        (path === widgetPath && usage === 'object')
     )
       ? this.app.$i18n.t('dateRangeConditions.chooseDate')
       : null

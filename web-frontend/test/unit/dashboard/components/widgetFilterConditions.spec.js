@@ -113,6 +113,29 @@ test.each([
   ['date', 'concat(get("widget_data.2.end"), \'\')', true],
   ['range', "get('widget_data.2.start')", false],
   ['range', "get_property(get('widget_data.2'), 'start')", false],
+  ['date', "get_property(get('widget_data.2'), 'end')", true],
+  ['range', "if(true, get('widget_data.2'), '2026-12-01')", true],
+  ['range', "if(false, get('widget_data.2'), '2026-12-01')", false],
+  [
+    'range',
+    "if(is_empty(get('widget_data.2')), '2026-12-01', get('widget_data.2.end'))",
+    false,
+  ],
+  [
+    'range',
+    "if(is_empty(get('widget_data.2')), '2026-12-01', get('widget_data.2'))",
+    true,
+  ],
+  [
+    'date',
+    "get_property(if(true, get('widget_data.2'), get('widget_data.2')), 'end')",
+    true,
+  ],
+  [
+    'range',
+    "get_property(if(true, get('widget_data.2'), get('widget_data.2')), 'end')",
+    false,
+  ],
   ['date', "'widget_data.2.end'", false],
 ])(
   'checks date condition operands in %s mode for %s',

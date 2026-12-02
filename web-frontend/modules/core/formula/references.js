@@ -3,26 +3,46 @@ import BaserowFormula from '@baserow/modules/core/formula/parser/generated/Baser
 import BaserowFormulaVisitor from '@baserow/modules/core/formula/parser/generated/BaserowFormulaVisitor'
 import BaserowFormulaExecutionVisitor from '@baserow/modules/core/formula/parser/formulaExecutionVisitor'
 
+function wrapsExpression(ctx) {
+  return (
+    ctx instanceof BaserowFormula.BracketsContext ||
+    ctx instanceof BaserowFormula.LeftWhitespaceOrCommentsContext ||
+    ctx instanceof BaserowFormula.RightWhitespaceOrCommentsContext
+  )
+}
+
+function unwrap(expression) {
+  while (wrapsExpression(expression)) expression = expression.expr()
+  return expression
+}
+
+/** Follow a value through wrappers and the possible result branches of if(). */
+function referenceUsage(expression) {
+  const parent = expression.parentCtx
+  if (parent instanceof BaserowFormula.RootContext) return 'result'
+  if (wrapsExpression(parent)) return referenceUsage(parent)
+  if (!(parent instanceof BaserowFormula.FunctionCallContext)) return null
+
+  const name = parent.func_name().getText().toLowerCase()
+  const [first, whenTrue, whenFalse] = parent.expr()
+  if (name === 'get_property' && expression === first) return 'object'
+  if (name !== 'if' || (expression !== whenTrue && expression !== whenFalse))
+    return null
+
+  const predicate = unwrap(first)
+  if (
+    predicate instanceof BaserowFormula.BooleanLiteralContext &&
+    expression !== (predicate.TRUE() ? whenTrue : whenFalse)
+  )
+    return null
+  return referenceUsage(parent)
+}
+
 class FormulaReferenceVisitor extends BaserowFormulaVisitor {
   constructor() {
     super()
     this.references = []
-    // Only literals/wrappers can resolve here: no function registry or context.
     this.literalVisitor = new BaserowFormulaExecutionVisitor(null)
-  }
-
-  visitRoot(ctx) {
-    let expression = ctx.expr()
-    // Parentheses, whitespace and comments preserve the expression's value.
-    while (
-      expression instanceof BaserowFormula.BracketsContext ||
-      expression instanceof BaserowFormula.LeftWhitespaceOrCommentsContext ||
-      expression instanceof BaserowFormula.RightWhitespaceOrCommentsContext
-    ) {
-      expression = expression.expr()
-    }
-    this.rootExpression = expression
-    return this.visitChildren(ctx)
   }
 
   visitFunctionCall(ctx) {
@@ -30,18 +50,13 @@ class FormulaReferenceVisitor extends BaserowFormulaVisitor {
       ctx.func_name().getText().toLowerCase() === 'get' &&
       ctx.expr().length === 1
     ) {
-      let path
-      try {
-        path = ctx.expr()[0].accept(this.literalVisitor)
-      } catch {
-        // Only static paths identify an input without executing the formula.
-      }
-      if (typeof path === 'string') {
+      const literal = unwrap(ctx.expr()[0])
+      if (literal instanceof BaserowFormula.StringLiteralContext) {
         this.references.push({
-          path,
+          path: this.literalVisitor.visitStringLiteral(literal),
           start: ctx.start.start,
           end: ctx.stop.stop + 1,
-          isResult: ctx === this.rootExpression,
+          usage: referenceUsage(ctx),
         })
         return
       }
