@@ -33,6 +33,10 @@ from rest_framework import serializers
 
 from advocate.connection import UnacceptableAddressException
 from baserow.config.celery import app as celery_app
+from baserow.contrib.database.fields.utils import (
+    field_pattern,
+    get_field_id_from_field_key,
+)
 from baserow.contrib.integrations.core.api.inbound_email.views import (
     CoreInboundEmailWebhookView,
 )
@@ -3935,6 +3939,30 @@ class CoreIteratorServiceType(ListServiceTypeMixin, ServiceType):
         data: Any,
     ) -> DispatchResult:
         return DispatchResult(data=data)
+
+    def import_context_path(
+        self, path: List[str], id_mapping: Dict[str, Any], **kwargs
+    ) -> List[str]:
+        """
+        Updates the field id of an item path, e.g. `["item", "field_1"]`, when the
+        iterator goes over rows of a table imported alongside it. Any other key of
+        the item, and a field missing from the mapping, keeps its reference.
+        """
+
+        if len(path) < 2 or path[0] != "item":
+            return path
+
+        item, key, *rest = path
+        if not field_pattern.match(str(key)):
+            return path
+
+        new_field_id = id_mapping.get("database_fields", {}).get(
+            get_field_id_from_field_key(key)
+        )
+        if new_field_id is None:
+            return path
+
+        return [item, f"field_{new_field_id}", *rest]
 
 
 class CoreCSVFileReaderServiceType(ListServiceTypeMixin, CoreServiceType):
