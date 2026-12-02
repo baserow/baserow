@@ -14,7 +14,7 @@
 </template>
 
 <script>
-import { defineComponent, ref } from 'vue'
+import { computed, defineComponent, ref } from 'vue'
 import LocalBaserowServiceForm from '@baserow/modules/integrations/localBaserow/components/services/LocalBaserowServiceForm'
 
 export default defineComponent({
@@ -52,8 +52,10 @@ export default defineComponent({
   },
   emits: ['values-changed'],
   setup(props, { emit }) {
-    const defaultValues = ref({})
-    defaultValues.value = { ...props.service }
+    // Follows the service rather than copying it once, so resetting the form,
+    // as the side panel does on a realtime update of the node, restores the
+    // saved values instead of the ones the form was opened with.
+    const defaultValues = computed(() => ({ ...props.service }))
 
     const emitServiceChange = (newValues) => {
       emit('values-changed', newValues)

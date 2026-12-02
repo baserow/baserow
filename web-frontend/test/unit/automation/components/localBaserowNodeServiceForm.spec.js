@@ -1,6 +1,8 @@
+import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import LocalBaserowNodeServiceForm from '@baserow/modules/automation/components/workflow/LocalBaserowNodeServiceForm'
 import LocalBaserowUpsertRowServiceForm from '@baserow/modules/integrations/localBaserow/components/services/LocalBaserowUpsertRowServiceForm'
+import LocalBaserowSignalTriggerServiceForm from '@baserow/modules/integrations/localBaserow/components/services/LocalBaserowSignalTriggerServiceForm'
 
 const INTEGRATION_ID = 7
 const DATABASES = [
@@ -80,4 +82,39 @@ describe('LocalBaserowNodeServiceForm', () => {
       wrapper.findComponent({ name: 'LocalBaserowServiceForm' }).exists()
     ).toBe(false)
   })
+
+  test.each([
+    ['a trigger', LocalBaserowSignalTriggerServiceForm],
+    ['an action', LocalBaserowUpsertRowServiceForm],
+  ])(
+    'resetting %s form after its table was saved keeps that table',
+    async (_, formComponent) => {
+      await seedIntegration()
+      const service = { id: 3, integration_id: INTEGRATION_ID, table_id: null }
+      const wrapper = await testApp.mount(LocalBaserowNodeServiceForm, {
+        props: {
+          application,
+          serviceType: { ...serviceType, formComponent },
+          service,
+          defaultValues: service,
+        },
+      })
+      const selector = () =>
+        wrapper.findComponent({ name: 'LocalBaserowTableSelector' })
+
+      await selector().vm.$emit('update:modelValue', 1)
+      await wrapper.vm.$nextTick()
+
+      // The node is saved, then replaced by a realtime update of it, e.g. the
+      // one sent when the node is tested, and the side panel resets the form.
+      const saved = { ...service, table_id: 1 }
+      await wrapper.setProps({ service: saved, defaultValues: saved })
+      await wrapper.vm.reset(true)
+      await flushPromises()
+
+      expect(selector().props('modelValue')).toBe(1)
+      const emitted = wrapper.emitted('values-changed') || []
+      expect(emitted.some(([values]) => values.table_id === null)).toBe(false)
+    }
+  )
 })

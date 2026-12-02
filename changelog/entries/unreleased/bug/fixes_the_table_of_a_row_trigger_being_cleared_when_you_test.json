@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fixes the table of a row trigger being cleared when you test the trigger",
+    "issue_origin": "github",
+    "issue_number": 7005,
+    "domain": "automation",
+    "bullet_points": [],
+    "created_at": "2026-12-02"
+}
