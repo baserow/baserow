@@ -9,6 +9,8 @@ import ApplicationBuilderFormulaInput from '@baserow/modules/builder/components/
 import FormulaInputField from '@baserow/modules/core/components/formula/FormulaInputField.vue'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { DATA_SCOPES } from '@baserow/modules/builder/constants'
+import { isFormulaValid } from '@baserow/modules/core/formula'
+import { RuntimeFunctionCollection } from '@baserow/modules/core/functionCollection'
 import TableElement from '@baserow/modules/builder/components/elements/components/TableElement'
 import RecordSelectorElement from '@baserow/modules/builder/components/elements/components/RecordSelectorElement'
 
@@ -692,6 +694,168 @@ describe('Builder data provider types', () => {
       rendered.unmount()
     }
   )
+
+  /**
+   * Mounts the General side panel of `selectedId` on the form container page.
+   * The `extraElements` must already be placed in `page.graph`.
+   */
+  const mountGeneralSidePanel = async (context, selectedId, extraElements) => {
+    const { page, builder, workspace } = context
+    builder.theme = {}
+    builder.pages = [page, { id: 2, shared: true, dataSources: [] }]
+    page.dataSources = []
+    const store = useNuxtApp().$store
+    store.commit('element/SET_ITEMS', {
+      builder,
+      page,
+      elements: [...page.orderedElements, ...(extraElements || [])],
+    })
+    for (const element of page.orderedElements) {
+      await store.dispatch('element/_setElementNamespacePath', {
+        page,
+        element,
+      })
+    }
+    builder.selectedElement = page.elementMap[selectedId]
+    const applicationContext = {
+      page,
+      builder,
+      workspace,
+      element: builder.selectedElement,
+      mode: 'editing',
+      dataScope: DATA_SCOPES.EXCLUDE_TARGET_SUBTREE,
+    }
+    return await mountSuspended(GeneralSidePanel, {
+      global: {
+        provide: {
+          builder,
+          workspace,
+          currentPage: page,
+          elementPage: page,
+          mode: 'editing',
+          formulaComponent: ApplicationBuilderFormulaInput,
+          applicationContext,
+        },
+        stubs: { CustomStyleButton: true },
+      },
+    })
+  }
+
+  /** The form data node offered by a formula input, if any. */
+  const formDataNodeOf = (formulaInput) =>
+    formulaInput
+      .props('nodesHierarchy')
+      .flatMap((group) => group.nodes || [])
+      .find((node) => node.identifier === 'form_data')
+
+  const formDataIdentifiersOf = (formulaInput) =>
+    formDataNodeOf(formulaInput).nodes.map((node) => node.identifier)
+
+  test('a form element general panel offers only the form elements before it', async () => {
+    const context = formContainerPage()
+    const editor = await mountGeneralSidePanel(context, 4)
+
+    const formulaInputs = editor.findAllComponents(FormulaInputField)
+    expect(formulaInputs.length).toBeGreaterThan(0)
+    for (const formulaInput of formulaInputs) {
+      expect(formDataIdentifiersOf(formulaInput)).toEqual(['3'])
+    }
+    editor.unmount()
+  })
+
+  test('the first form element general panel offers no form data', async () => {
+    const context = formContainerPage()
+    const editor = await mountGeneralSidePanel(context, 3)
+
+    const formulaInputs = editor.findAllComponents(FormulaInputField)
+    expect(formulaInputs.length).toBeGreaterThan(0)
+    for (const formulaInput of formulaInputs) {
+      expect(formDataNodeOf(formulaInput)).toBeUndefined()
+    }
+    editor.unmount()
+  })
+
+  test.each([
+    [3, "get('form_data.4')", false],
+    [3, "get('form_data.3')", false],
+    [4, "get('form_data.3')", true],
+  ])(
+    'a form element %s general panel validates %s as %s',
+    async (selectedId, formula, valid) => {
+      const context = formContainerPage()
+      const editor = await mountGeneralSidePanel(context, selectedId)
+
+      const validationContext = editor
+        .findComponent(FormulaInputField)
+        .props('validationContext')
+      expect(validationContext.applicationContext.dataScope).toBe(
+        DATA_SCOPES.PRECEDING_FORM_DATA
+      )
+      const functions = new RuntimeFunctionCollection(testApp.getRegistry())
+      expect(
+        isFormulaValid(formula, functions, false, validationContext).valid
+      ).toBe(valid)
+      editor.unmount()
+    }
+  )
+
+  test.each([
+    ['after form', ['3', '4']],
+    ['before form', null],
+  ])(
+    'a rating input %s offers only the form elements before it',
+    async (position, expectedIdentifiers) => {
+      const context = formContainerPage()
+      const { page } = context
+      const rating = {
+        id: 5,
+        type: 'rating_input',
+        page_id: page.id,
+        label: { formula: '' },
+        value: { formula: '' },
+        required: false,
+        max_value: 5,
+        color: 'primary',
+        rating_style: 'star',
+        styles: {},
+      }
+      if (position === 'before form') {
+        page.graph[0] = 5
+        page.graph[5] = { next: { '': [2] } }
+      } else {
+        page.graph[2].next = { '': [5] }
+        page.graph[5] = {}
+      }
+      const editor = await mountGeneralSidePanel(context, 5, [rating])
+
+      const formulaInputs = editor.findAllComponents(FormulaInputField)
+      // The label and the value formulas.
+      expect(formulaInputs).toHaveLength(2)
+      for (const formulaInput of formulaInputs) {
+        if (expectedIdentifiers) {
+          expect(formDataIdentifiersOf(formulaInput)).toEqual(
+            expectedIdentifiers
+          )
+        } else {
+          expect(formDataNodeOf(formulaInput)).toBeUndefined()
+        }
+      }
+      editor.unmount()
+    }
+  )
+
+  test('a form element general panel offers no form data on a shared page', async () => {
+    const context = formContainerPage()
+    context.page.shared = true
+    const editor = await mountGeneralSidePanel(context, 4)
+
+    const formulaInputs = editor.findAllComponents(FormulaInputField)
+    expect(formulaInputs.length).toBeGreaterThan(0)
+    for (const formulaInput of formulaInputs) {
+      expect(formDataNodeOf(formulaInput)).toBeUndefined()
+    }
+    editor.unmount()
+  })
 
   test('current record dispatch preserves nested row indexes', () => {
     const dataProvider = testApp

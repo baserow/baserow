@@ -30,15 +30,28 @@
 <script>
 import elementSidePanel from '@baserow/modules/builder/mixins/elementSidePanel'
 import CustomStyleForm from '@baserow/modules/builder/components/elements/components/forms/style/CustomStyleForm'
+import { DATA_SCOPES } from '@baserow/modules/builder/constants'
 
 export default {
   name: 'GeneralSidePanel',
   components: { CustomStyleForm },
   mixins: [elementSidePanel],
   provide() {
-    return {
+    const provided = {
       openCustomStyleForm: this.handleOpenCustomStyleForm,
     }
+    if (this.elementType?.isFormElement) {
+      provided.applicationContext = {
+        ...this.applicationContext,
+        element: this.element,
+        page: this.elementPage,
+        // The formulas edited here are the form element's own, so they read
+        // only the form elements placed before it, never itself or a later
+        // one.
+        dataScope: DATA_SCOPES.PRECEDING_FORM_DATA,
+      }
+    }
+    return provided
   },
   data() {
     return {
