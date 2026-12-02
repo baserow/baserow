@@ -114,7 +114,13 @@
                 v-if="isFailed(message)"
                 class="chat-message__bubble chat-message__bubble--error"
               >
-                {{ $t('publicAgentChat.failed') }}
+                {{
+                  $t(
+                    message.timed_out
+                      ? 'agent.replyTimedOut'
+                      : 'publicAgentChat.failed'
+                  )
+                }}
               </div>
               <div v-if="isStopped(message)" class="chat-message__bubble">
                 {{ $t('publicAgentChat.stopped') }}

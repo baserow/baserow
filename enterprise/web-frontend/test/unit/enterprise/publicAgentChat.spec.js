@@ -410,26 +410,33 @@ describe('usePublicAgentChat', () => {
     wrapper.unmount()
   })
 
-  test('a conversation shows the title in a header and a stopped reply without text as stopped', async () => {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ conversationToken: 'conversation' })
-    )
-    mocks.service.getConversation.mockResolvedValue({
-      data: { messages: [visitor, reply('cancelled')], run_id: null },
-    })
-    const wrapper = await mountSuspended(PublicAgentChatPage, {
-      route: `/public/agent-chat/${SLUG}`,
-    })
-    await flushPromises()
+  test.each([
+    [reply('cancelled'), 'publicAgentChat.stopped'],
+    [reply('failed'), 'publicAgentChat.failed'],
+    [{ ...reply('failed'), timed_out: true }, 'agent.replyTimedOut'],
+  ])(
+    'shows the title and the notice for a saved reply %j',
+    async (message, notice) => {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ conversationToken: 'conversation' })
+      )
+      mocks.service.getConversation.mockResolvedValue({
+        data: { messages: [visitor, message], run_id: null },
+      })
+      const wrapper = await mountSuspended(PublicAgentChatPage, {
+        route: `/public/agent-chat/${SLUG}`,
+      })
+      await flushPromises()
 
-    expect(
-      wrapper.findAll('.chat-message__bubble').map((bubble) => bubble.text())
-    ).toEqual(['Hello', 'publicAgentChat.stopped'])
-    expect(wrapper.get('.public-agent-chat__title').text()).toBe('Support')
-    expect(wrapper.find('.public-agent-chat__intro').exists()).toBe(false)
-    wrapper.unmount()
-  })
+      expect(
+        wrapper.findAll('.chat-message__bubble').map((bubble) => bubble.text())
+      ).toEqual(['Hello', notice])
+      expect(wrapper.get('.public-agent-chat__title').text()).toBe('Support')
+      expect(wrapper.find('.public-agent-chat__intro').exists()).toBe(false)
+      wrapper.unmount()
+    }
+  )
 
   test('a stored conversation is restored and followed; a refused one is forgotten', async () => {
     localStorage.setItem(

@@ -5,7 +5,7 @@
     "issue_number": 6931,
     "domain": "core",
     "bullet_points": [
-        "AI replies stop 60s after their 15 min deadline",
+        "AI replies have 60 seconds to finish after their 15-minute deadline. A tool already running may still finish after the chat is available again.",
         "Notification, invite and password reset emails time out after 60 seconds",
         "Airtable requests time out after 3 minutes"
     ],

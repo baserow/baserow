@@ -726,7 +726,7 @@ class BackgroundAssistant(Assistant):
     ) -> ChatRunOutcome:
         """
         Answers the prompt until it is done or the journal asks the run to stop.
-        It returns only once every tool call it started has ended.
+        It waits for tools already running until the runner's drain deadline.
 
         :param prompt: The human message the run answers.
         :param ui_context: What the user was looking at when sending it.
@@ -757,9 +757,9 @@ class BackgroundAssistant(Assistant):
     async def _wind_down(self, work: asyncio.Task[None]) -> None:
         """
         Stops the agent: tools see the cancel flag and the agent task is
-        cancelled. Then it waits for every tool call the agent started, with no
-        time limit, so the run never reports that it stopped while a tool can
-        still write. The worker's hard time limit is the backstop.
+        cancelled. Wait for tools already running. If the runner's drain deadline
+        expires, it ends this wait and releases the chat. A synchronous tool
+        already running on its own thread can still finish a write.
 
         :param work: The task producing the answer.
         """
