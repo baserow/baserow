@@ -13,9 +13,11 @@ from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 
 from baserow.config.celery import (
     ThreadsPool,
+    _TaskRun,
     app,
     recover_from_open_db_transaction,
 )
+from baserow.core.models import Workspace
 
 
 @pytest.mark.django_db
@@ -271,13 +273,15 @@ def _query():
 
 
 def _query_until_the_soft_limit_then_clean_up():
+    deadline = time.monotonic() + 3
     try:
-        while True:
+        while time.monotonic() < deadline:
             _query()
             time.sleep(0.01)
     except SoftTimeLimitExceeded:
         _query()
         return "soft"
+    return "no soft limit"
 
 
 def _query_ignoring_the_soft_limit_until_the_hard_limit():
@@ -350,13 +354,22 @@ def test_threads_pool_raises_the_hard_time_limit_whatever_the_soft_one(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_threads_pool_applies_the_worker_default_time_limits(monkeypatch):
+@pytest.mark.parametrize(
+    "defaults,task,expected",
+    [
+        ({"soft_timeout": 0.1}, _query_until_the_soft_limit_then_clean_up, "soft"),
+        ({"timeout": 0.1}, _query_ignoring_the_soft_limit_until_the_hard_limit, "hard"),
+    ],
+)
+def test_threads_pool_applies_the_worker_default_time_limits(
+    monkeypatch, defaults, task, expected
+):
     monkeypatch.setattr("baserow.config.celery._TIME_LIMIT_CHECK_INTERVAL", 0.01)
-    pool = ThreadsPool(limit=1, soft_timeout=0.1, timeout=5)
+    pool = ThreadsPool(limit=1, **defaults)
     try:
-        results = _apply(pool, _query_until_the_soft_limit_then_clean_up)
+        results = _apply(pool, task)
 
-        assert results.get(timeout=5) == "soft"
+        assert results.get(timeout=5) == expected
     finally:
         pool.on_stop()
 
@@ -376,22 +389,42 @@ def test_threads_pool_cancels_the_query_running_at_the_hard_limit(threads_pool):
     assert results.get(timeout=10) < 5
 
 
+def test_threads_pool_reports_a_query_free_task_without_interrupting_it(
+    threads_pool, monkeypatch
+):
+    reported = threading.Event()
+    monkeypatch.setattr("baserow.config.celery._OVERDUE_AFTER_SECONDS", 0.01)
+    monkeypatch.setattr("sentry_sdk.capture_message", lambda *a, **kw: reported.set())
+
+    results = _apply(
+        threads_pool, lambda: reported.wait(3), soft_timeout=0.1, timeout=0.2
+    )
+
+    assert results.get(timeout=5) is True
+
+
 @pytest.mark.django_db(transaction=True)
-def test_threads_pool_time_limit_releases_the_locks_of_the_task(threads_pool):
-    lock = threading.Lock()
+def test_pending_soft_limit_allows_a_nested_transaction_to_roll_back():
+    run = _TaskRun("nested_transaction")
+    run.set_time_limits(1, None, None)
 
-    def query_holding_a_lock():
-        try:
-            while True:
-                with lock:
-                    _query()
-        except SoftTimeLimitExceeded:
-            return "soft"
+    def task():
+        with transaction.atomic():
+            Workspace.objects.create(name="kept")
+            try:
+                with transaction.atomic():
+                    Workspace.objects.create(name="rolled back")
+                    run.check_time_limits(float("inf"))
+                    raise ValueError("abort the inner transaction")
+            except (ValueError, SoftTimeLimitExceeded):
+                pass
 
-    results = _apply(threads_pool, query_holding_a_lock, soft_timeout=0.1, timeout=5)
+    run.call(task)
 
-    assert results.get(timeout=5) == "soft"
-    assert not lock.locked()
+    names = Workspace.objects.filter(name__in=["kept", "rolled back"]).values_list(
+        "name", flat=True
+    )
+    assert list(names) == ["kept"]
 
 
 @pytest.mark.django_db(transaction=True)
