@@ -825,6 +825,9 @@ class AutomationWorkflowHandler:
             reduce_disk_space_usage=False,
             exclude_sensitive_data=False,
             is_publishing=True,
+            # A test run's copy must not take the published version's webhook
+            # URL or inbound address, nor be scheduled.
+            is_test_run_copy=state == WorkflowState.TEST_CLONE,
         )
         default_storage = get_default_storage()
         application_type = workflow.automation.get_type()

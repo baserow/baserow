@@ -42,6 +42,7 @@ from baserow.contrib.automation.workflows.exceptions import (
     AutomationWorkflowTooManyErrors,
 )
 from baserow.contrib.automation.workflows.handler import AutomationWorkflowHandler
+from baserow.contrib.integrations.core.inbound_email import InboundEmail
 from baserow.contrib.integrations.core.models import (
     HTTPFormData,
     HTTPHeader,
@@ -52,6 +53,7 @@ from baserow.core.cache import global_cache, local_cache
 from baserow.core.notifications.models import Notification, NotificationRecipient
 from baserow.core.registries import ImportExportConfig
 from baserow.core.services.models import Service
+from baserow.core.services.registries import service_type_registry
 from baserow.core.subjects import UserSubjectType
 from baserow.core.trash.handler import TrashHandler
 from tests.baserow.contrib.automation.history.utils import assert_history
@@ -3025,3 +3027,73 @@ def test_import_workflow_cuts_a_description_that_is_too_long(data_fixture):
     )
 
     assert workflow.description == "a" * WORKFLOW_DESCRIPTION_MAX_LEN
+
+
+HTTP_TRIGGER_REQUEST = {
+    "method": "POST",
+    "headers": {},
+    "query_params": {},
+    "body": {"order": 1},
+    "raw_body": '{"order": 1}',
+    "remote_addr": "",
+    "user_agent": "",
+}
+
+
+def _start_test_run(workflow):
+    workflow.refresh_from_db()
+    workflow.allow_test_run_until = timezone.now() + datetime.timedelta(minutes=5)
+    workflow.save(update_fields=["allow_test_run_until"])
+    # A missing flag counts as an edit, so the test run makes a fresh copy.
+    global_cache.invalidate(WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id))
+
+
+@pytest.mark.django_db
+def test_test_run_after_publishing_keeps_the_http_trigger_url_on_the_live_version(
+    data_fixture,
+):
+    trigger = data_fixture.create_core_http_trigger_node()
+    workflow = trigger.workflow
+    uid = trigger.service.uid
+    service_type = service_type_registry.get("http_trigger")
+    AutomationWorkflowHandler().publish(workflow)
+
+    _start_test_run(workflow)
+    _, test_history = service_type.process_webhook_request(
+        uid, dict(HTTP_TRIGGER_REQUEST), simulate=True
+    )
+    assert test_history.workflow.state == WorkflowState.TEST_CLONE
+
+    service, history = service_type.process_webhook_request(
+        uid, dict(HTTP_TRIGGER_REQUEST), simulate=False
+    )
+
+    assert history is not None
+    assert history.workflow.state == WorkflowState.LIVE
+    assert service.automation_workflow_node.workflow.state == WorkflowState.LIVE
+
+
+@pytest.mark.django_db
+def test_test_run_after_publishing_keeps_the_inbound_email_on_the_live_version(
+    data_fixture,
+):
+    trigger = data_fixture.create_core_inbound_email_trigger_node()
+    workflow = trigger.workflow
+    token = trigger.service.token
+    service_type = service_type_registry.get("email_trigger")
+    AutomationWorkflowHandler().publish(workflow)
+
+    _start_test_run(workflow)
+    service_type.process_inbound_email(
+        token, InboundEmail(rcpt_to=f"test-{token}@example.com"), simulate=True
+    )
+
+    with patch.object(
+        service_type, "on_event", wraps=service_type.on_event
+    ) as on_event:
+        service_type.process_inbound_email(
+            token, InboundEmail(rcpt_to=f"{token}@example.com"), simulate=False
+        )
+
+    (services, _), _ = on_event.call_args
+    assert services[0].automation_workflow_node.workflow.state == WorkflowState.LIVE

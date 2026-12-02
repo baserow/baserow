@@ -132,6 +132,23 @@ class ImportExportConfig:
     it is necessary to know whether the action is specifically publishing.
     """
 
+    is_test_run_copy: bool = False
+    """
+    Whether the publish makes the private copy a test run executes instead of
+    the version that goes live. Triggers of that copy get their own address and
+    aren't armed: the newest public trigger with an address receives its real
+    events, so a copy keeping the address would take them from the live version.
+    """
+
+    @property
+    def arms_triggers(self) -> bool:
+        """
+        Whether imported trigger services keep their public address and start
+        receiving real events: only when publishing the version that goes live.
+        """
+
+        return self.is_publishing and not self.is_test_run_copy
+
     only_structure: bool = False
     """
     Whether or not the export should include the user data

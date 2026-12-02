@@ -1,4 +1,5 @@
 from datetime import timedelta
+from uuid import uuid4
 
 from django.utils import timezone
 
@@ -177,3 +178,116 @@ def test_0015_forwards_fill_state_paused(
     # The migrated/updated workflow's state should be populated
     # with the correct value (not the default, which is 'draft').
     assert updated_workflow.state == expected_state
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0047_release_test_run_copy_trigger_addresses(migrator):
+    migrate_from = [
+        ("automation", "0046_node_history_read_table_ids"),
+        ("integrations", "0046_mcpserverintegration_enabled"),
+    ]
+    migrate_to = [
+        ("automation", "0047_release_test_run_copy_trigger_addresses"),
+    ]
+
+    old_state = migrator.migrate(migrate_from)
+
+    ContentType = old_state.apps.get_model("contenttypes", "ContentType")
+    Workspace = old_state.apps.get_model("core", "Workspace")
+    Automation = old_state.apps.get_model("automation", "Automation")
+    AutomationWorkflow = old_state.apps.get_model("automation", "AutomationWorkflow")
+
+    workspace = Workspace.objects.create(name="Workspace")
+    automation_content_type = ContentType.objects.get(
+        app_label="automation", model="automation"
+    )
+
+    def create_trigger(state, node_model_name, service_model_name, **service_kwargs):
+        automation = Automation.objects.create(
+            order=1,
+            name="Automation",
+            workspace=workspace,
+            content_type=automation_content_type,
+        )
+        workflow = AutomationWorkflow.objects.create(
+            order=1, name="Workflow", automation=automation, state=state
+        )
+        service_model = old_state.apps.get_model("integrations", service_model_name)
+        node_model = old_state.apps.get_model("automation", node_model_name)
+        service = service_model.objects.create(
+            content_type=ContentType.objects.get_for_model(service_model),
+            **service_kwargs,
+        )
+        node_model.objects.create(
+            workflow=workflow,
+            service=service,
+            content_type=ContentType.objects.get_for_model(node_model),
+        )
+        return service
+
+    uid = uuid4()
+    live_http = create_trigger(
+        WorkflowState.LIVE,
+        "CoreHTTPTriggerNode",
+        "CoreHTTPTriggerService",
+        uid=uid,
+        is_public=True,
+    )
+    copy_http = create_trigger(
+        WorkflowState.TEST_CLONE,
+        "CoreHTTPTriggerNode",
+        "CoreHTTPTriggerService",
+        uid=uid,
+        is_public=True,
+    )
+    token = "a" * 32
+    live_email = create_trigger(
+        WorkflowState.LIVE,
+        "CoreInboundEmailTriggerNode",
+        "CoreInboundEmailTriggerService",
+        token=token,
+        is_public=True,
+    )
+    copy_email = create_trigger(
+        WorkflowState.TEST_CLONE,
+        "CoreInboundEmailTriggerNode",
+        "CoreInboundEmailTriggerService",
+        token=token,
+        is_public=True,
+    )
+    next_run_at = timezone.now() + timedelta(hours=1)
+    live_periodic = create_trigger(
+        WorkflowState.LIVE,
+        "CorePeriodicTriggerNode",
+        "CorePeriodicService",
+        next_run_at=next_run_at,
+    )
+    copy_periodic = create_trigger(
+        WorkflowState.TEST_CLONE,
+        "CorePeriodicTriggerNode",
+        "CorePeriodicService",
+        next_run_at=next_run_at,
+    )
+
+    new_state = migrator.migrate(migrate_to)
+
+    HTTPTrigger = new_state.apps.get_model("integrations", "CoreHTTPTriggerService")
+    EmailTrigger = new_state.apps.get_model(
+        "integrations", "CoreInboundEmailTriggerService"
+    )
+    Periodic = new_state.apps.get_model("integrations", "CorePeriodicService")
+
+    live_http = HTTPTrigger.objects.get(id=live_http.id)
+    assert (live_http.uid, live_http.is_public) == (uid, True)
+    copy_http = HTTPTrigger.objects.get(id=copy_http.id)
+    assert copy_http.uid != uid
+    assert copy_http.is_public is False
+
+    live_email = EmailTrigger.objects.get(id=live_email.id)
+    assert (live_email.token, live_email.is_public) == (token, True)
+    copy_email = EmailTrigger.objects.get(id=copy_email.id)
+    assert copy_email.token != token
+    assert copy_email.is_public is False
+
+    assert Periodic.objects.get(id=live_periodic.id).next_run_at == next_run_at
+    assert Periodic.objects.get(id=copy_periodic.id).next_run_at is None
