@@ -302,11 +302,14 @@ RUN apt-get update && \
     xmlsec1 \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# The venv comes ready from builder-ci, so `uv run` must not re-sync it: that
+# rebuilds baserow-xlsx, which needs the Rust toolchain this image doesn't have.
 ENV DOCKER_USER=baserow_docker_user \
     BASEROW_IMAGE_TYPE="backend" \
     PYTHONUNBUFFERED=1 \
     UV_PROJECT_ENVIRONMENT=/baserow/venv \
     UV_CACHE_DIR=/tmp/baserow_uv_cache \
+    UV_NO_SYNC=1 \
     PATH="/baserow/venv/bin:$PATH" \
     PYTHONPATH="/baserow/backend/src:/baserow/premium/backend/src:/baserow/enterprise/backend/src:/baserow/backend/tests:/baserow/premium/backend/tests:/baserow/enterprise/backend/tests" \
     DJANGO_SETTINGS_MODULE='baserow.config.settings.test'
