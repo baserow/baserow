@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fixed a server error when loading data sources for an element the user cannot access.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-02"
+}
