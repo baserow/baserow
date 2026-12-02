@@ -106,19 +106,28 @@ class PaginatedExportJobFileWriter(FileWriter):
             that must use some of the progress.
         """
 
+        results = []
+        for row, is_last_row in self.iter_rows(queryset, progress_weight):
+            result = write_row(row, is_last_row)
+            if result is not None:
+                results.append(result)
+        return results
+
+    def iter_rows(self, queryset, progress_weight=100):
+        """
+        Yields `(row, is_last_row)` for every row of the queryset, for writers
+        that pull rows instead of receiving them through a callback. Checks for
+        cancellation and updates the job progress like `write_rows`.
+        """
+
         self.update_check()
         paginator = Paginator(queryset.all(), 2000)
         i = 0
-        results = []
         for page in paginator.page_range:
             for row in paginator.page(page).object_list:
                 i = i + 1
-                is_last_row = i == paginator.count
-                result = write_row(row, is_last_row)
-                if result is not None:
-                    results.append(result)
+                yield row, i == paginator.count
                 self._check_and_update_job(i, paginator.count, progress_weight)
-        return results
 
     def _check_and_update_job(self, current_row, total_rows, progress_weight=100):
         """

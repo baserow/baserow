@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.14.*"
 resolution-markers = [
     "platform_python_implementation == 'PyPy' and sys_platform == 'linux'",
@@ -313,6 +313,7 @@ dependencies = [
     { name = "requests-futures" },
     { name = "requests-oauthlib" },
     { name = "rich" },
+    { name = "rustpy-xlsxwriter" },
     { name = "sentry-sdk" },
     { name = "service-identity" },
     { name = "tqdm" },
@@ -454,6 +455,7 @@ requires-dist = [
     { name = "requests-futures", specifier = ">=1.1.0" },
     { name = "requests-oauthlib", specifier = "==2.0.0" },
     { name = "rich", specifier = "==15.0.0" },
+    { name = "rustpy-xlsxwriter", specifier = "==0.9.2" },
     { name = "sentry-sdk", specifier = "==2.52.0" },
     { name = "service-identity", specifier = "==24.2.0" },
     { name = "tqdm", specifier = "==4.70.1" },
@@ -3867,6 +3869,38 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/48/85/53c6ee2b9cdbbe1bd43cd0f8096036c29e9e6ba2d3d6344206c490e2ce18/rust_just-1.46.0-py3-none-musllinux_1_2_armv7l.whl", hash = "sha256:657ab85882c124b0fbcd75763035d0dbd20b06c582cc6d4f55017d7b517d5a89", size = 1685664, upload-time = "2026-01-03T02:03:05.514Z" },
     { url = "https://files.pythonhosted.org/packages/33/04/1ad3a66bef0d0f554f0f9971b048bbaf7b3955458f3fda47b48fbf8ff009/rust_just-1.46.0-py3-none-musllinux_1_2_i686.whl", hash = "sha256:644b71bfe68863b71ee2618a88dbfd446ea70e2dcfa7b0e5eaec7b6dc4faceca", size = 1838231, upload-time = "2026-01-03T02:03:07.618Z" },
     { url = "https://files.pythonhosted.org/packages/ab/75/33c2e887a68e57b356cda74d325d6ebe406bb72ad8c4e2d067d4fa9b697b/rust_just-1.46.0-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:e9d8a879fb86eb1c7f7f83953999ae4ce53ea4e5c0ca531cf6ff09e1e9335ff7", size = 1900319, upload-time = "2026-01-03T02:03:09.873Z" },
+]
+
+[[package]]
+name = "rustpy-xlsxwriter"
+version = "0.9.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/fd/61/c077b5463e230cd899aedc66d5d314b8949d3d7546e6f04b5c3b6324e13b/rustpy_xlsxwriter-0.9.2.tar.gz", hash = "sha256:28a7f17e441d98853fe177d3eb1b7ded5add4f10c1a11a96494a77799ece12ba", size = 222591, upload-time = "2026-11-20T02:27:27.181Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/77/c8/70032698ad8b016cd87d93206681f5f5a8e924b6e37477c852bec611846b/rustpy_xlsxwriter-0.9.2-cp314-cp314-macosx_10_12_x86_64.whl", hash = "sha256:1c76a43593ad804f67de6b5e7f1231e128f1d65018069b7e4a79924cc5b4e69f", size = 1512596, upload-time = "2026-11-20T02:26:01.169Z" },
+    { url = "https://files.pythonhosted.org/packages/34/b2/5054ccb43929e3ef4444c72863e2656f1d5bc81eb58949a533070da762eb/rustpy_xlsxwriter-0.9.2-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:81f8f96c1117011fa5a0f30c241f74d4abb814e473799d55ea5d12a9c83da7dc", size = 1459431, upload-time = "2026-11-20T02:26:02.207Z" },
+    { url = "https://files.pythonhosted.org/packages/41/e2/b7dee157126cda674951a77cf64b6805ffe7100a5536ff9dc7a3161f2670/rustpy_xlsxwriter-0.9.2-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:4ff5ddb237967099a23fe9cc0ffaa0f5330839f570ff43c3a95023da8944642c", size = 1499407, upload-time = "2026-11-20T02:26:03.273Z" },
+    { url = "https://files.pythonhosted.org/packages/11/c2/bb649a0db8489d14fe38c54aeec8a268bf14039bcb023a705882571676e0/rustpy_xlsxwriter-0.9.2-cp314-cp314-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:c678885d83320eeb79e3c83968cda9e8d7e5f84ec68a753efcf4406e343047c8", size = 1528994, upload-time = "2026-11-20T02:26:04.487Z" },
+    { url = "https://files.pythonhosted.org/packages/d0/88/546eca7f884ca02bd7dae3eeaa5d9405a70dde2934f404a3cbc14c785cfb/rustpy_xlsxwriter-0.9.2-cp314-cp314-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:2dcda46fbde6b01081d323268f62d0615bea10228284f869a97d1cdcabab2455", size = 1662277, upload-time = "2026-11-20T02:26:05.535Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/df/ec67c592909a1dfb36e9e70671faffb8707c5a49a5a6a475db58cd63f094/rustpy_xlsxwriter-0.9.2-cp314-cp314-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:02451946180bd5eccdac6ed59f7e0a43cb07406718f85336fcbd60e4e4e432b5", size = 1676947, upload-time = "2026-11-20T02:26:06.588Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/16/ec41b31bb703bdcf799022f59bab70eae6179464923e4f604741d192dad7/rustpy_xlsxwriter-0.9.2-cp314-cp314-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:dfc0fe5bb7f620a88bb2b0eed71aa92b3251d44d6d06bdd5efbeb98c0816dc8e", size = 1733702, upload-time = "2026-11-20T02:26:07.68Z" },
+    { url = "https://files.pythonhosted.org/packages/89/34/fda4911cfc9ce6348c5c9ca590808872dcd1634c1a2d8a68e0884d7c40fb/rustpy_xlsxwriter-0.9.2-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:1433434cc2c42f87b705608c2ad2a1bbca70fc267a7c0c346afb308180af768a", size = 1574711, upload-time = "2026-11-20T02:26:08.76Z" },
+    { url = "https://files.pythonhosted.org/packages/29/06/540fb457b3f47a03cf6d43c7b13af093ed993993d35db9cb97a97b42ae66/rustpy_xlsxwriter-0.9.2-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:a3b363d8fb905693fa03405e430938b0eb8094d34cc1a8c6bf9b105b56949bc4", size = 1678417, upload-time = "2026-11-20T02:26:09.712Z" },
+    { url = "https://files.pythonhosted.org/packages/86/1e/b1ec964e97d7e8929077fbbebab607ede0e0bbc441d673765e88c3062941/rustpy_xlsxwriter-0.9.2-cp314-cp314-musllinux_1_2_armv7l.whl", hash = "sha256:bdc7f22d022bf914095f6f11f79de4e97903d571773568cef701cf78cfab54c0", size = 1804814, upload-time = "2026-11-20T02:26:10.697Z" },
+    { url = "https://files.pythonhosted.org/packages/29/63/c27430599c84b92ea1f914a0592c1ef9b1849f3347b42f9854e20300dd20/rustpy_xlsxwriter-0.9.2-cp314-cp314-musllinux_1_2_i686.whl", hash = "sha256:23410c8feafb2f91dd7874153fe9dee4c61efbab892028d1245cc5b6f938b2cd", size = 1832602, upload-time = "2026-11-20T02:26:11.911Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/af/ced4f872244aca957f25b19036ad0df0616fdba075c8299e3b4eff6720b4/rustpy_xlsxwriter-0.9.2-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:d3dca9e94d36743b67668aae42e611f522c754f67f23884c3e581817a6a697b9", size = 1793699, upload-time = "2026-11-20T02:26:13.017Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/eb/8673bc530dfa2e00e013d83c2592a3975c47d17b260507ed912d10a77391/rustpy_xlsxwriter-0.9.2-cp314-cp314t-macosx_10_12_x86_64.whl", hash = "sha256:1c7f32b8131e610916646ddff80d5cc3cf21ebc158b3528121b0534e3523ab53", size = 1511158, upload-time = "2026-11-20T02:26:16.068Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/36/3da0c4f2dc9b734083a0b6f29cc66c567bc2554d67d2f2e54f23620e8d0f/rustpy_xlsxwriter-0.9.2-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:05f1053d054e76442650cc1a6319a8d13fedefc4ff105e0c1ac142963496d3d7", size = 1457988, upload-time = "2026-11-20T02:26:16.985Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/50/10ebc698e08d66b87c52700b4c646eaf5f92fa5f19b376493a680170de8e/rustpy_xlsxwriter-0.9.2-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:3457ed9393775ee76e5ebf3e9a1b473fe1d29e1c5d0cf6638e8abff22a8de801", size = 1499115, upload-time = "2026-11-20T02:26:18.009Z" },
+    { url = "https://files.pythonhosted.org/packages/5a/ec/ecc55e962ff085408a9a7024ca9b5fd53b85f3145fa9a3d618b9c35c36f4/rustpy_xlsxwriter-0.9.2-cp314-cp314t-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:8acf09b9d6ccff0bee221b78f37b02af2728dacbb372970303883769995b22bd", size = 1525972, upload-time = "2026-11-20T02:26:19.189Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/f5/e239b04f7786607d463b8fa01f91cd29a491f278ac842cd962cc547ce473/rustpy_xlsxwriter-0.9.2-cp314-cp314t-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:b252d85468cae84444490276724da8df6c6eca20b6647ed346290f0973e041d3", size = 1658862, upload-time = "2026-11-20T02:26:20.643Z" },
+    { url = "https://files.pythonhosted.org/packages/73/f6/bd4cc31b8ef05925972ad99c30496647b648ceb39863c7cf918c9fa5554b/rustpy_xlsxwriter-0.9.2-cp314-cp314t-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:f1a85c8cee214c5c92abe81db96529789192878f4e924492d61a393ab477157e", size = 1676137, upload-time = "2026-11-20T02:26:21.659Z" },
+    { url = "https://files.pythonhosted.org/packages/27/46/51b2e3f5a2c453a623a7c1bce24a18ad478646bfeaa42546ef9923fcfc99/rustpy_xlsxwriter-0.9.2-cp314-cp314t-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:e10c4c3a4993851de679f408b9bb7b0c46871e65c01f74946816aeecc53604b0", size = 1732080, upload-time = "2026-11-20T02:26:22.667Z" },
+    { url = "https://files.pythonhosted.org/packages/a2/b8/46df267161ccba55f78979f3a05befc10400ee4fb91953538b40c69bbfb5/rustpy_xlsxwriter-0.9.2-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:d967bda438b6baa9ec6eff78750bf182f8e1d5cc7c8d381ce4ce69a956ca3654", size = 1575891, upload-time = "2026-11-20T02:26:23.854Z" },
+    { url = "https://files.pythonhosted.org/packages/20/8d/a91b4afcd76d0694874141ad6cbe58bd4bc75074fba706e2ab972a850423/rustpy_xlsxwriter-0.9.2-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:92c8138eeaf5c0d41dda8820c8cb59adde0a46707f447f63e104edb075f460a5", size = 1678217, upload-time = "2026-11-20T02:26:24.946Z" },
+    { url = "https://files.pythonhosted.org/packages/95/eb/0b27d1aeebe7354f55340625566c0a0b3b99dfa5a24b5ee1d59aaab4b0b5/rustpy_xlsxwriter-0.9.2-cp314-cp314t-musllinux_1_2_armv7l.whl", hash = "sha256:8b45308104e543276b5c385fd6af6f3156f940e41bb2ff52331fce2039225b0b", size = 1802482, upload-time = "2026-11-20T02:26:26.038Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/89/93d67d790efd1461a70496594b1a5643d5ad873a0b9a01f13fc9599c3318/rustpy_xlsxwriter-0.9.2-cp314-cp314t-musllinux_1_2_i686.whl", hash = "sha256:7d2d6b14e8ac37991f24e810649752aaf1e77a491af93f8892e575c9f0f76f8a", size = 1831396, upload-time = "2026-11-20T02:26:27.176Z" },
+    { url = "https://files.pythonhosted.org/packages/97/e7/82e31ba6fb7f9ec80e984b2466170df7f66af46e67c8a77e333e6807aeff/rustpy_xlsxwriter-0.9.2-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:26ef9299d0e1813e760d6d29597fafc1a0dfa76956f4b48c567aadb31765e48d", size = 1795277, upload-time = "2026-11-20T02:26:28.413Z" },
 ]
 
 [[package]]

@@ -1,0 +1,9 @@
+{
+    "type": "refactor",
+    "message": "Speed up Excel exports with a Rust-based xlsx writer",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-02"
+}

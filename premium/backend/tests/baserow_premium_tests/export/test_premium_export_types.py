@@ -1523,3 +1523,66 @@ def test_excel_export_strips_xml_illegal_control_characters(
     assert worksheet.cell(row=3, column=1).value == "keep\tme\nplease"
     assert worksheet.cell(row=4, column=1).value == "=SUM(A1)"
     assert worksheet.cell(row=4, column=1).data_type == "s"
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_truncates_values_longer_than_an_excel_cell(
+    get_storage_mock, premium_data_fixture
+):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user = premium_data_fixture.create_user(has_active_premium_license=True)
+    table = premium_data_fixture.create_database_table(user=user)
+    field = premium_data_fixture.create_long_text_field(
+        table=table, name="Notes", primary=True
+    )
+    grid_view = premium_data_fixture.create_grid_view(table=table)
+    # The emoji takes two of Excel's 32,767 UTF-16 units per cell.
+    RowHandler().create_row(user, table, {f"field_{field.id}": "👍" + "ab" * 20000})
+
+    _, wb_bytes = run_export_job_with_mock_storage(
+        table,
+        grid_view,
+        storage_mock,
+        user,
+        {
+            "exporter_type": "excel",
+            "export_charset": None,
+            "excel_include_header": True,
+            "include_row_id": False,
+        },
+    )
+
+    worksheet = load_workbook(filename=BytesIO(wb_bytes)).active
+    assert worksheet.cell(row=2, column=1).value == "👍" + ("ab" * 20000)[:32765]
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_of_empty_table_writes_header(
+    get_storage_mock, premium_data_fixture
+):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user = premium_data_fixture.create_user(has_active_premium_license=True)
+    table = premium_data_fixture.create_database_table(user=user)
+    premium_data_fixture.create_text_field(table=table, name="Name", primary=True)
+    grid_view = premium_data_fixture.create_grid_view(table=table)
+
+    _, wb_bytes = run_export_job_with_mock_storage(
+        table,
+        grid_view,
+        storage_mock,
+        user,
+        {
+            "exporter_type": "excel",
+            "export_charset": None,
+            "excel_include_header": True,
+        },
+    )
+
+    rows = list(load_workbook(filename=BytesIO(wb_bytes)).active.values)
+    assert rows == [("id", "Name")]

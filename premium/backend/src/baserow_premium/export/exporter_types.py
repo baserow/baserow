@@ -1,4 +1,6 @@
 import json
+import shutil
+import tempfile
 from collections import OrderedDict
 from typing import List, Optional, Type
 
@@ -192,15 +194,63 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
         Excel file.
         """
 
+        from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+        def clean_text(value):
+            # Strip XML-illegal control chars that crash openpyxl's check_string.
+            return ILLEGAL_CHARACTERS_RE.sub("", str(value))
+
+        def excel_cell_text(value):
+            # Excel limits a cell to 32,767 UTF-16 code units, and the Rust
+            # writer refuses longer strings, so cut them to fit. Characters
+            # such as emoji take two units each.
+            value = clean_text(value)
+            if len(value) > 32767 // 2:
+                value = value.encode("utf-16-le")[: 32767 * 2].decode(
+                    "utf-16-le", "ignore"
+                )
+            return value
+
+        headers = [clean_text(value) for value in self.headers.values()]
+
+        # The Rust writer is several times faster, but it keys each row dict by
+        # header and writes those keys as the header row. That needs a header,
+        # headers that are still unique once cleaned, and at least one row, as
+        # it takes the header from the first row. It also refuses rows past
+        # Excel's last row, where openpyxl writes a file Excel can still open.
+        if (
+            excel_include_header
+            and len(set(headers)) == len(headers)
+            and 0 < self.queryset.count() < 1048576
+        ):
+            from rustpy_xlsxwriter import FastExcel
+
+            def records():
+                for row, _ in file_writer.iter_rows(self.queryset):
+                    yield {
+                        header: excel_cell_text(field_serializer(row)[2])
+                        for header, field_serializer in zip(
+                            headers, self.field_serializers
+                        )
+                    }
+
+            # Given a file object, the writer builds the whole file in memory.
+            # Given a path, it streams it to disk, so write to a temporary file
+            # and copy that over. It writes every value as a text cell, so a
+            # "="-leading value never becomes a formula.
+            with tempfile.NamedTemporaryFile(suffix=".xlsx") as tmp:
+                FastExcel(tmp.name).sheet("Sheet", records()).save()
+                shutil.copyfileobj(tmp, file_writer._file)
+            return
+
         from openpyxl import Workbook
-        from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, WriteOnlyCell
+        from openpyxl.cell.cell import WriteOnlyCell
 
         workbook = Workbook(write_only=True)
         worksheet = workbook.create_sheet()
 
         def text_cell(value):
-            # Strip XML-illegal control chars that crash openpyxl's check_string.
-            value = ILLEGAL_CHARACTERS_RE.sub("", value)
+            value = clean_text(value)
             # openpyxl types a string that starts with "=" as a live formula
             # cell, so a user defined field name or cell value could carry a
             # formula injection (CWE-1236). Force those to an explicit string
@@ -212,13 +262,13 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
             return value
 
         if excel_include_header:
-            worksheet.append([text_cell(str(value)) for value in self.headers.values()])
+            worksheet.append([text_cell(value) for value in headers])
 
         def write_row(row, _):
             data = []
             for field_serializer in self.field_serializers:
                 _, _, field_human_value = field_serializer(row)
-                data.append(text_cell(str(field_human_value)))
+                data.append(text_cell(field_human_value))
             worksheet.append(data)
 
         file_writer.write_rows(self.queryset, write_row)
