@@ -449,9 +449,8 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
           rows: data.results,
         })
       } catch (error) {
-        if (axios.isCancel(error)) {
-          throw new RefreshCancelledError()
-        } else {
+        // Only a refresh cancels this fetch, and it loads the visible rows itself.
+        if (!axios.isCancel(error)) {
           lastRequestController = null
           throw error
         }

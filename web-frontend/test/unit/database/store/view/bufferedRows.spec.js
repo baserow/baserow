@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import axios from 'axios'
 import flushPromises from 'flush-promises'
 import bufferedRows from '@baserow/modules/database/store/view/bufferedRows'
 import viewStore from '@baserow/modules/database/store/view'
@@ -262,6 +263,45 @@ describe('Buffered rows view store helper', () => {
     expect(rowsInStore[17]).toBe(null)
     expect(rowsInStore[18]).toBe(null)
     expect(rowsInStore[19]).toBe(null)
+  })
+
+  test('a range fetch cancelled by a refresh resolves and the refresh loads the rows', async () => {
+    let holdNextFetch = true
+    const service = () => ({
+      fetchRows({ limit, offset, signal }) {
+        if (holdNextFetch) {
+          holdNextFetch = false
+          return new Promise((resolve, reject) => {
+            signal.addEventListener('abort', () =>
+              reject(new axios.CanceledError())
+            )
+          })
+        }
+        const results = Array.from({ length: limit }, (_, index) => ({
+          id: offset + index + 1,
+        }))
+        return { data: { results } }
+      },
+      fetchCount: () => ({ data: { count: 10 } }),
+    })
+    const populateRow = (row) => {
+      row._ = {}
+      return row
+    }
+    const store = createStore(
+      { service, populateRow },
+      { requestSize: 10, viewId: 1, rows: Array(10).fill(null) }
+    )
+
+    const rangeFetch = store.dispatch('test/fetchMissingRowsInNewRange', {
+      startIndex: 0,
+      endIndex: 5,
+    })
+    await store.dispatch('test/refresh', {})
+
+    await expect(rangeFetch).resolves.toBeUndefined()
+    const rowIds = store.getters['test/getRows'].map((row) => row?.id)
+    expect(rowIds.slice(0, 5)).toEqual([1, 2, 3, 4, 5])
   })
 
   test('refresh with less', async () => {
