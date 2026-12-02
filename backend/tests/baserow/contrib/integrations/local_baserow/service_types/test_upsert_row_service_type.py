@@ -108,7 +108,7 @@ def test_local_baserow_create_rows_service_dispatch_data(
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "context_class,source",
-    [(AutomationDispatchContext, "automation"), (BuilderDispatchContext, "builder")],
+    [(AutomationDispatchContext, "automation"), (BuilderDispatchContext, "application")],
 )
 def test_created_rows_carry_the_source_of_their_dispatch_context(
     data_fixture, context_class, source

@@ -42,7 +42,7 @@ class BuilderDispatchContext(DispatchContext):
         "workspace",
     ]
 
-    action_source = "builder"
+    action_source = "application"
 
     # The answer and the body have always had a whole timeout each in a workflow
     # action, so its external request keeps both until #6117 settles a stricter
