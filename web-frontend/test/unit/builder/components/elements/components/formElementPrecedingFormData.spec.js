@@ -211,24 +211,7 @@ describe('form elements reading preceding form data', () => {
   test('choice options read an earlier input', async () => {
     const {
       wrappers: [a, choice],
-    } = await mountElements([
-      textInput(1),
-      {
-        id: 2,
-        type: 'choice',
-        label: { formula: '' },
-        default_value: { formula: '' },
-        placeholder: { formula: '' },
-        required: false,
-        multiple: false,
-        show_as_dropdown: false,
-        option_type: 'formulas',
-        options: [],
-        formula_value: { formula: "get('form_data.1')" },
-        formula_name: { formula: "get('form_data.1')" },
-        styles: {},
-      },
-    ])
+    } = await mountElements([textInput(1), choiceOfInput1(2)])
 
     await a.get('input').setValue('one,two,three')
     await nextTick()
