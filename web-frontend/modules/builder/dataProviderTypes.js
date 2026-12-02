@@ -753,8 +753,15 @@ export class FormDataProviderType extends DataProviderType {
    *            * Can access `InputRoot`
    *            * Can access `InputContainer`
    *
+   * When the `dataScope` has `onlyPrecedingFormData`, only the form elements
+   * placed before the target in page order are kept, never the target or a
+   * later one. Nothing is returned when the page is shared (a header or footer
+   * form element stores its value on the shared page, which the page being
+   * shown does not read) or when the target is not on the page.
+   *
    * @param {Object} applicationContext - The application context object. Its
-   *   `dataScope` controls whether the target subtree is available.
+   *   `dataScope` controls whether the target subtree is available and whether
+   *   only the form elements placed before the target are.
    * @param {Object} targetElement - The target element object.
    * @returns {Array} The filtered array of form elements in the same namespace as the target.
    */
@@ -762,12 +769,24 @@ export class FormDataProviderType extends DataProviderType {
     const { page, dataScope = DATA_SCOPES.INCLUDE_TARGET_ELEMENT } =
       applicationContext
 
+    if (dataScope.onlyPrecedingFormData && page.shared) {
+      return []
+    }
+
     const targetNamespacePath =
       this.app.$store.getters['element/getElementNamespacePath'](
         targetElement
       ).join('.')
 
-    const elements = this.app.$store.getters['element/getElementsOrdered'](page)
+    let elements = this.app.$store.getters['element/getElementsOrdered'](page)
+    if (dataScope.onlyPrecedingFormData) {
+      // A form element's own formulas read only the form elements placed
+      // before it, so two of them can never read each other.
+      const targetIndex = elements.findIndex(
+        ({ id }) => id === targetElement.id
+      )
+      elements = targetIndex === -1 ? [] : elements.slice(0, targetIndex)
+    }
     // A scope that excludes the target subtree is used when evaluating a
     // dependency that must exist before the target element is rendered. Normal
     // formulas, including a form container's submit event, retain access to the

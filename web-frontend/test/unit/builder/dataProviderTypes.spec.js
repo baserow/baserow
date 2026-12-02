@@ -463,6 +463,154 @@ describe('Builder data provider types', () => {
     ).toEqual([siblingId])
   })
 
+  /** Build a text input at the root of the page, not yet placed in its graph. */
+  const rootInput = (id, namespacePath = []) => ({
+    id,
+    type: 'input_text',
+    page_id: 1,
+    _: { elementNamespacePath: namespacePath },
+    label: { formula: '' },
+    default_value: { formula: '' },
+    placeholder: { formula: '' },
+  })
+
+  const formDataSchemaKeys = (provider, applicationContext) =>
+    Object.keys(provider.getDataSchema(applicationContext).properties)
+
+  test('preceding form data scope reads only the inputs before the target', () => {
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'form_data')
+    const context = formContainerPage()
+    context.dataScope = DATA_SCOPES.PRECEDING_FORM_DATA
+
+    context.element = context.page.elementMap[4]
+    expect(provider.getDataChunk(context, ['3'])).toBe('Ada')
+    expect(provider.getDataChunk(context, ['4'])).toBeNull()
+    expect(formDataSchemaKeys(provider, context)).toEqual(['3'])
+    expect(provider.isValid(['3'], context)).toBe(true)
+    expect(provider.isValid(['4'], context)).toBe(false)
+
+    context.element = context.page.elementMap[3]
+    expect(provider.getDataSchema(context).properties).toEqual({})
+    expect(provider.isValid(['4'], context)).toBe(false)
+    expect(provider.getDataChunk(context, ['4'])).toBeNull()
+  })
+
+  test.each([
+    ['after', ['3', '4']],
+    ['before', []],
+  ])(
+    'a root input %s the form container reads its preceding inputs',
+    (position, expectedKeys) => {
+      const provider = testApp
+        .getRegistry()
+        .get('builderDataProvider', 'form_data')
+      const context = formContainerPage()
+      const { page } = context
+      const input = rootInput(5)
+      page.elementMap[5] = input
+      if (position === 'after') {
+        page.orderedElements.push(input)
+        page.graph[2].next = { '': [5] }
+        page.graph[5] = {}
+      } else {
+        page.orderedElements.unshift(input)
+        page.graph[0] = 5
+        page.graph[5] = { next: { '': [2] } }
+      }
+      context.element = input
+      context.dataScope = DATA_SCOPES.PRECEDING_FORM_DATA
+
+      expect(formDataSchemaKeys(provider, context)).toEqual(expectedKeys)
+      expect(provider.getDataContent(context)).toEqual(
+        position === 'after' ? { 3: 'Ada', 4: 'ada@example.com' } : {}
+      )
+    }
+  )
+
+  test('preceding form data scope keeps the repeat namespace rule', () => {
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'form_data')
+    const context = formContainerPage()
+    const { page } = context
+    // Page order: input 7, repeat 5 (inputs 8 then 9), input 10, then the
+    // form container 2 with its inputs 3 and 4.
+    const repeat = {
+      id: 5,
+      page_id: 1,
+      type: 'repeat',
+      data_source_id: 1,
+      _: { elementNamespacePath: [] },
+    }
+    const beforeRepeat = rootInput(7)
+    const firstInRepeat = rootInput(8, [5])
+    const secondInRepeat = rootInput(9, [5])
+    const afterRepeat = rootInput(10)
+    page.dataSources = [
+      {
+        id: 1,
+        type: 'csv_file_reader',
+        schema: {
+          type: 'array',
+          items: { type: 'object', properties: {} },
+        },
+      },
+    ]
+    for (const element of [
+      repeat,
+      beforeRepeat,
+      firstInRepeat,
+      secondInRepeat,
+      afterRepeat,
+    ]) {
+      page.elementMap[element.id] = element
+    }
+    page.orderedElements.unshift(
+      beforeRepeat,
+      repeat,
+      firstInRepeat,
+      secondInRepeat,
+      afterRepeat
+    )
+    page.graph[0] = 7
+    page.graph[7] = { next: { '': [5] } }
+    page.graph[5] = { children: { '': [8] }, next: { '': [10] } }
+    page.graph[8] = { next: { '': [9] } }
+    page.graph[9] = {}
+    page.graph[10] = { next: { '': [2] } }
+    context.dataScope = DATA_SCOPES.PRECEDING_FORM_DATA
+
+    context.element = secondInRepeat
+    expect(formDataSchemaKeys(provider, context)).toEqual(['7', '8'])
+    expect(provider.isValid(['8'], context)).toBe(true)
+    expect(provider.isValid(['7'], context)).toBe(true)
+    expect(provider.isValid(['10'], context)).toBe(false)
+
+    context.element = afterRepeat
+    expect(formDataSchemaKeys(provider, context)).toEqual(['7'])
+    expect(provider.isValid(['8'], context)).toBe(false)
+    expect(provider.isValid(['9'], context)).toBe(false)
+  })
+
+  test('preceding form data scope reads nothing on a shared page or off the page', () => {
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'form_data')
+    const context = formContainerPage()
+    context.dataScope = DATA_SCOPES.PRECEDING_FORM_DATA
+    context.element = context.page.elementMap[4]
+
+    context.page.shared = true
+    expect(provider.getDataSchema(context).properties).toEqual({})
+    expect(provider.isValid(['3'], context)).toBe(false)
+
+    context.page.shared = false
+    context.element = rootInput(42)
+    expect(provider.getDataSchema(context).properties).toEqual({})
+  })
+
   test.each(['before form', 'after form', 'inside form'])(
     'a heading %s can select and render form inputs',
     async (position) => {
