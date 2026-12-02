@@ -36,6 +36,7 @@ describe('Auth store', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     testApp.afterEach()
   })
 
@@ -263,6 +264,32 @@ describe('Auth store', () => {
       JSON.stringify({ refresh_token: refreshToken(256) })
     )
   })
+
+  test.each([
+    [400, 'ERROR_REFRESH_TOKEN_ALREADY_BLACKLISTED', 'fulfilled'],
+    [401, 'ERROR_INVALID_REFRESH_TOKEN', 'fulfilled'],
+    [500, 'ERROR_UNKNOWN', 'rejected'],
+  ])(
+    'the log out revoke after a %i %s answer is %s',
+    async (status, error, outcome) => {
+      const refreshToken = [encode({ alg: 'none' }), encode({}), ''].join('.')
+      store.dispatch('auth/forceSetUserData', {
+        ...fakeUserData,
+        refresh_token: refreshToken,
+      })
+      testApp.mock.onPost('/user/token-blacklist/').reply(status, { error })
+      const timeouts = vi.spyOn(globalThis, 'setTimeout').mockReturnValue(0)
+
+      await store.dispatch('auth/logoff', { invalidateToken: true })
+      const revoke = timeouts.mock.lastCall[0]
+      const [{ status: settled }] = await Promise.allSettled([revoke()])
+
+      expect(testApp.mock.history.post[0].data).toBe(
+        JSON.stringify({ refresh_token: refreshToken })
+      )
+      expect(settled).toBe(outcome)
+    }
+  )
 
   test('clears the finished install and download toasts on logout, and keeps the other toasts', async () => {
     // The install and the download finished and their result toasts are still

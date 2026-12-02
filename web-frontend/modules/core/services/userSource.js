@@ -59,7 +59,7 @@ export default (client) => {
         },
         {
           skipAuthRefresh: true,
-          isUserSourceAuth: true,
+          skipSessionExpired: true,
         }
       )
     },
@@ -70,7 +70,7 @@ export default (client) => {
         {
           refresh_token: refreshToken,
         },
-        { skipAuthRefresh: true, isUserSourceAuth: true }
+        { skipAuthRefresh: true, skipSessionExpired: true }
       )
     },
   }

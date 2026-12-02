@@ -5,6 +5,7 @@ import UserSourceService from '@baserow/modules/core/services/userSource'
 import {
   getRefreshTokenSessionId,
   getToken,
+  isRefreshTokenAlreadyRevoked,
   setToken,
   unsetToken,
   userSourceCookieTokenName,
@@ -216,10 +217,7 @@ export const actions = {
       try {
         await UserSourceService(this.$client).blacklistToken(refreshToken)
       } catch (e) {
-        // blacklistToken() could return a 401 ERROR_INVALID_REFRESH_TOKEN
-        // error if the refresh token has already expired. We swallow the
-        // error here because the user source session has already been cleared.
-        if (e.response?.status !== 401) {
+        if (!isRefreshTokenAlreadyRevoked(e)) {
           throw e
         }
       }
