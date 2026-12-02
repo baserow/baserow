@@ -192,11 +192,17 @@ def test_refused_call_to_an_unrevealed_tool_is_not_counted_as_a_failed_tool_call
     )
 
     assert any(
-        is_retry(part) and "not available yet" in str(part.content)
+        is_retry(part) and part.retry and part.retry.cause == "unavailable_tool"
         for message in result.all_messages()
         for part in message.parts
     )
     assert count_tool_errors(result) == (0, "")
+    assert [
+        entry["outcome"]
+        for entry in harness.format_message_history(result)
+        if entry["type"] == "ToolReturnPart"
+        and entry["tool_name"] == "create_workflows"
+    ] == ["retried", "success"]
 
 
 @pytest.fixture(autouse=True)
@@ -384,17 +390,26 @@ class TestCountToolErrors:
 
         assert count_tool_errors(result) == (0, "")
 
-    def test_real_tool_validation_error_still_counts(self):
-        from baserow_enterprise.assistant.evals.harness import count_tool_errors
-
+    @pytest.mark.parametrize(
+        ("cause", "content", "expected_count"),
+        [
+            ("unknown_tool", "Choose another tool", 0),
+            ("unavailable_tool", "Search before calling this tool", 0),
+            ("validation_error", "Invalid field value: Unknown tool name", 1),
+        ],
+    )
+    def test_tool_errors_are_classified_by_retry_cause(
+        self, cause, content, expected_count
+    ):
         result = SimpleNamespace(
             all_messages=lambda: [
                 ModelRequest(
                     parts=[
                         ToolReturnPart(
                             outcome="retried",
-                            content="update_row requires row_id",
+                            content=content,
                             tool_name="create_workflows",
+                            retry=RetryInfo(cause=cause),
                         )
                     ]
                 )
@@ -402,8 +417,8 @@ class TestCountToolErrors:
         )
 
         count, hint = count_tool_errors(result)
-        assert count == 1
-        assert "create_workflows" in hint
+        assert count == expected_count
+        assert hint == (f"  - create_workflows: {content}" if expected_count else "")
 
     def test_router_redirect_is_recognised_from_the_router_itself(self):
         """The harness must not carry its own copy of the redirect wording."""

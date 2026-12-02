@@ -1,6 +1,6 @@
 {
     "type": "feature",
-    "message": "Choose newer models such as GPT-6.2, Claude Fable 5.2, Gemini 4 and Grok 4.7 when configuring AI providers.",
+    "message": "Choose newer models such as GPT-6.2, Claude Fable 5.2, Gemini 4 and Grok 4.7 when configuring AI providers. You can still enter an older model by name if your provider supports it.",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "core",

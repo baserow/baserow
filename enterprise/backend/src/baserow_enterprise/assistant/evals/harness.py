@@ -20,7 +20,7 @@ from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
 from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
-    RetryFeedbackPart,
+    ToolReturnPart,
     is_retry,
 )
 from pydantic_ai.models import Model
@@ -119,6 +119,7 @@ def format_message_history(result: Any) -> list[dict]:
     - content: text content (if any)
     - tool_calls: list of tool call info (if any)
     - tool_name: name of tool that returned this result (for tool results)
+    - outcome: the SDK outcome for a tool return
     - timestamp: message timestamp (if available)
     """
     messages = getattr(result, "all_messages", lambda: [])() or []
@@ -138,6 +139,8 @@ def format_message_history(result: Any) -> list[dict]:
                     entry["tool_call_id"] = part.tool_call_id
                 if hasattr(part, "timestamp"):
                     entry["timestamp"] = str(part.timestamp)
+                if isinstance(part, ToolReturnPart):
+                    entry["outcome"] = part.outcome
 
                 formatted.append(entry)
 
@@ -204,24 +207,18 @@ def count_tool_errors(result: Any) -> tuple[int, str]:
         if isinstance(msg, ModelRequest):
             for part in msg.parts:
                 if is_retry(part):
-                    content = str(part.content)
-                    if (
-                        "Unknown tool name" in content
-                        or "is not available yet" in content
-                        or is_mode_redirect(content)
-                    ):
+                    if part.retry is not None and part.retry.cause in {
+                        "unknown_tool",
+                        "unavailable_tool",
+                        "no_output",
+                    }:
                         continue
-                    # pydantic-ai's nudge after an empty model response, which it
-                    # recovers from on its own — not a tool failure.
-                    if (
-                        isinstance(part, RetryFeedbackPart)
-                        and part.retry.cause == "no_output"
-                    ):
+                    if is_mode_redirect(part.content):
                         continue
                     retry_errors.append(
                         {
                             "tool_name": getattr(part, "tool_name", None),
-                            "content": content,
+                            "content": str(part.content),
                         }
                     )
     hint = "\n".join(f"  - {e['tool_name']}: {e['content']}" for e in retry_errors)
