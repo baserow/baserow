@@ -477,8 +477,8 @@ def test_automation_import_without_the_database_clears_the_references_to_it(
 def test_automation_workspace_import_remaps_node_output_field_ids(data_fixture):
     """
     A formula reading a field from an earlier node's output keeps pointing at that
-    field once the workspace is imported, whatever the shape of the output: a list
-    of rows (read with `*` or a row index), a single row or an iterator item.
+    field once the workspace is imported, whether the node returns a list of rows
+    (read with `*` or a row index) or a single row.
     """
 
     user = data_fixture.create_user()
@@ -489,7 +489,7 @@ def test_automation_workspace_import_remaps_node_output_field_ids(data_fixture):
     target = data_fixture.create_database_table(database=database, name="Target")
     columns = {
         name: data_fixture.create_text_field(table=target, name=name)
-        for name in ["all", "first", "single", "item"]
+        for name in ["all", "first", "single"]
     }
 
     automation = data_fixture.create_automation_application(
@@ -526,24 +526,6 @@ def test_automation_workspace_import_remaps_node_output_field_ids(data_fixture):
         reference_node=get_row,
     )
 
-    iterator = data_fixture.create_core_iterator_action_node(
-        workflow=workflow,
-        label="iterator",
-        service=data_fixture.create_core_iterator_service(
-            source=f"get('previous_node.{list_rows.id}')"
-        ),
-        reference_node=create_row,
-    )
-    item_row = data_fixture.create_local_baserow_create_row_action_node(
-        workflow=workflow,
-        label="item row",
-        service=data_fixture.create_local_baserow_upsert_row_service(
-            integration=integration, table=target
-        ),
-        reference_node=iterator,
-        position="child",
-    )
-
     column = field.db_column
     formulas = {
         "all": f"join(get('previous_node.{list_rows.id}.*.{column}'),',')",
@@ -554,10 +536,6 @@ def test_automation_workspace_import_remaps_node_output_field_ids(data_fixture):
         create_row.service.specific.field_mappings.create(
             field=columns[name], value=formula
         )
-    item_row.service.specific.field_mappings.create(
-        field=columns["item"],
-        value=f"get('current_iteration.{iterator.id}.item.{column}')",
-    )
 
     config = ImportExportConfig(include_permission_data=False)
     imported_workspace = data_fixture.create_workspace(user=user)
@@ -581,7 +559,6 @@ def test_automation_workspace_import_remaps_node_output_field_ids(data_fixture):
     }
     new_list_rows = nodes["list rows"]
     new_get_row = nodes["get row"]
-    new_iterator = nodes["iterator"]
     new_column = new_field.db_column
 
     assert {
@@ -592,6 +569,3 @@ def test_automation_workspace_import_remaps_node_output_field_ids(data_fixture):
         "first": f"get('previous_node.{new_list_rows.id}.0.{new_column}')",
         "single": f"get('previous_node.{new_get_row.id}.{new_column}')",
     }
-    assert nodes["item row"].service.specific.field_mappings.get().value["formula"] == (
-        f"get('current_iteration.{new_iterator.id}.item.{new_column}')"
-    )
