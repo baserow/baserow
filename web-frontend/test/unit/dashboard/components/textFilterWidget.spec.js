@@ -333,7 +333,7 @@ describe('TextFilterWidget input', () => {
       props: { widget: config },
     })
     const input = wrapper.get('input')
-    const field = wrapper.get('.dashboard-text-filter-widget__input')
+    const field = wrapper.get('.form-input')
     expect(input.element.value).toBe('0')
 
     await input.setValue('-12345678901234567890,05')

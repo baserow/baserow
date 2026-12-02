@@ -116,6 +116,7 @@ describe('Dashboard filter dispatch', () => {
     await vi.advanceTimersByTimeAsync(300)
     expect(requests.map(({ payload }) => payload)).toEqual(
       Array(4).fill({
+        timezone,
         widget_data: { 12: 'ORD-1042', 13: 'Keep this selection' },
       })
     )
@@ -143,7 +144,10 @@ describe('Dashboard filter dispatch', () => {
 
     await vi.advanceTimersByTimeAsync(300)
     expect(requests.map(({ payload }) => payload)).toEqual(
-      Array(4).fill({ widget_data: { 12: '', 13: 'Keep this selection' } })
+      Array(4).fill({
+        timezone,
+        widget_data: { 12: '', 13: 'Keep this selection' },
+      })
     )
     await settle()
     expect(Object.values(state.data)).toEqual(
