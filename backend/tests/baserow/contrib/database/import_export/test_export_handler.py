@@ -112,6 +112,26 @@ def test_an_export_is_reported_from_the_channel_that_started_it(
 
 @pytest.mark.django_db
 @patch("baserow.core.storage.get_default_storage")
+def test_a_public_view_export_is_reported_as_public(get_storage_mock, data_fixture):
+    get_storage_mock.return_value = MagicMock()
+    table = data_fixture.create_database_table()
+    grid_view = data_fixture.create_grid_view(
+        table=table, public=True, allow_public_export=True
+    )
+    created = ExportHandler().create_pending_export_job(
+        None, table, grid_view, {"exporter_type": "csv", "export_charset": "utf-8"}
+    )
+    job = ExportJob.objects.get(id=created.id)
+
+    with patch.object(action_done, "send") as send:
+        ExportHandler().run_export_job(job)
+
+    assert job.action_source == "public"
+    assert send.call_args.kwargs["action_source"] == "public"
+
+
+@pytest.mark.django_db
+@patch("baserow.core.storage.get_default_storage")
 def test_csv_is_sorted_by_sorts(get_storage_mock, data_fixture):
     storage_mock = MagicMock()
     get_storage_mock.return_value = storage_mock
