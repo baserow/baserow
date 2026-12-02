@@ -410,6 +410,9 @@ kill -9 $(lsof -i :3000 | awk 'NR==2 {print $2}')
 
 ### Celery Pool
 
+For the rollout decision and the contract for new tasks, see
+[ADR 018](../decisions/018-celery-threads-and-task-time-limits.md).
+
 The dev worker runs concurrent tasks in one Python process. Threads share the
 memory used to load Django and let other tasks run while one waits for I/O.
 They also avoid fork crashes on macOS. With `prefork`, each task slot has its
