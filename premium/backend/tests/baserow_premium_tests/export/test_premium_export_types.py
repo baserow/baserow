@@ -7,8 +7,14 @@ from django.test.utils import override_settings
 import pytest
 from openpyxl import load_workbook
 
+from baserow.contrib.database.export.exceptions import ExportJobCanceledException
+from baserow.contrib.database.export.file_writer import PaginatedExportJobFileWriter
 from baserow.contrib.database.export.handler import ExportHandler
-from baserow.contrib.database.export.models import EXPORT_JOB_FINISHED_STATUS
+from baserow.contrib.database.export.models import (
+    EXPORT_JOB_FAILED_STATUS,
+    EXPORT_JOB_FINISHED_STATUS,
+    ExportJob,
+)
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.core.storage import get_default_storage
 from baserow.test_utils.helpers import (
@@ -1528,8 +1534,9 @@ def test_excel_export_strips_xml_illegal_control_characters(
 @pytest.mark.django_db
 @override_settings(DEBUG=True)
 @patch("baserow.core.storage.get_default_storage")
+@pytest.mark.parametrize("include_header", [True, False])
 def test_excel_export_truncates_values_longer_than_an_excel_cell(
-    get_storage_mock, premium_data_fixture
+    get_storage_mock, premium_data_fixture, include_header
 ):
     storage_mock = MagicMock()
     get_storage_mock.return_value = storage_mock
@@ -1550,13 +1557,14 @@ def test_excel_export_truncates_values_longer_than_an_excel_cell(
         {
             "exporter_type": "excel",
             "export_charset": None,
-            "excel_include_header": True,
+            "excel_include_header": include_header,
             "include_row_id": False,
         },
     )
 
     worksheet = load_workbook(filename=BytesIO(wb_bytes)).active
-    assert worksheet.cell(row=2, column=1).value == "👍" + ("ab" * 20000)[:32765]
+    row = 2 if include_header else 1
+    assert worksheet.cell(row=row, column=1).value == "👍" + ("ab" * 20000)[:32765]
 
 
 @pytest.mark.django_db
@@ -1586,3 +1594,218 @@ def test_excel_export_of_empty_table_writes_header(
 
     rows = list(load_workbook(filename=BytesIO(wb_bytes)).active.values)
     assert rows == [("id", "Name")]
+
+
+def _excel_table_with_one_text_row(premium_data_fixture, value, field_name="Name"):
+    user = premium_data_fixture.create_user(has_active_premium_license=True)
+    table = premium_data_fixture.create_database_table(user=user)
+    field = premium_data_fixture.create_text_field(
+        table=table, name=field_name, primary=True
+    )
+    grid_view = premium_data_fixture.create_grid_view(table=table)
+    RowHandler().create_row(user, table, {f"field_{field.id}": value})
+    return user, table, grid_view
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+@pytest.mark.parametrize("include_header", [True, False])
+def test_excel_export_writes_carriage_returns_as_line_feeds(
+    get_storage_mock, premium_data_fixture, include_header
+):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "line1\r\nline2\rline3", field_name="Total\r\nprice"
+    )
+
+    _, wb_bytes = run_export_job_with_mock_storage(
+        table,
+        grid_view,
+        storage_mock,
+        user,
+        {
+            "exporter_type": "excel",
+            "export_charset": None,
+            "excel_include_header": include_header,
+            "include_row_id": False,
+        },
+    )
+
+    rows = list(load_workbook(filename=BytesIO(wb_bytes)).active.values)
+    assert rows[-1] == ("line1\nline2\nline3",)
+    if include_header:
+        assert rows[0] == ("Total\nprice",)
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_with_headers_that_are_equal_once_cleaned(
+    get_storage_mock, premium_data_fixture
+):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "first"
+    )
+    second = premium_data_fixture.create_text_field(table=table, name="Name\x1f")
+    model = table.get_model()
+    model.objects.update(**{f"field_{second.id}": "second"})
+
+    _, wb_bytes = run_export_job_with_mock_storage(
+        table,
+        grid_view,
+        storage_mock,
+        user,
+        {
+            "exporter_type": "excel",
+            "export_charset": None,
+            "excel_include_header": True,
+            "include_row_id": False,
+        },
+    )
+
+    rows = list(load_workbook(filename=BytesIO(wb_bytes)).active.values)
+    assert rows == [("Name", "Name"), ("first", "second")]
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_writes_header_when_rows_disappear_after_the_count(
+    get_storage_mock, premium_data_fixture
+):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "value"
+    )
+
+    with patch.object(
+        PaginatedExportJobFileWriter, "iter_rows", return_value=(1, iter(()))
+    ):
+        _, wb_bytes = run_export_job_with_mock_storage(
+            table,
+            grid_view,
+            storage_mock,
+            user,
+            {
+                "exporter_type": "excel",
+                "export_charset": None,
+                "excel_include_header": True,
+                "include_row_id": False,
+            },
+        )
+
+    rows = list(load_workbook(filename=BytesIO(wb_bytes)).active.values)
+    assert rows[0] == ("Name",)
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_stops_when_cancelled_while_writing_rows(
+    get_storage_mock, premium_data_fixture
+):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "value"
+    )
+
+    with patch.object(
+        PaginatedExportJobFileWriter,
+        "_check_and_update_job",
+        side_effect=ExportJobCanceledException(),
+    ) as check:
+        job, contents = run_export_job_with_mock_storage(
+            table,
+            grid_view,
+            storage_mock,
+            user,
+            {
+                "exporter_type": "excel",
+                "export_charset": None,
+                "excel_include_header": True,
+            },
+        )
+
+    assert check.called
+    job.refresh_from_db()
+    assert job.state != EXPORT_JOB_FINISHED_STATUS
+    assert contents == b""
+
+
+class PanicException(BaseException):
+    """Stands in for pyo3's PanicException, which is not importable."""
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+@pytest.mark.parametrize(
+    "error",
+    [PanicException("boom"), RuntimeError("Excel write error")],
+)
+def test_excel_export_falls_back_to_openpyxl_when_the_rust_writer_fails(
+    get_storage_mock, premium_data_fixture, error
+):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "value"
+    )
+
+    with patch("rustpy_xlsxwriter.FastExcel", side_effect=error):
+        job, wb_bytes = run_export_job_with_mock_storage(
+            table,
+            grid_view,
+            storage_mock,
+            user,
+            {
+                "exporter_type": "excel",
+                "export_charset": None,
+                "excel_include_header": True,
+                "include_row_id": False,
+            },
+        )
+
+    assert job.state == EXPORT_JOB_FINISHED_STATUS
+    rows = list(load_workbook(filename=BytesIO(wb_bytes)).active.values)
+    assert rows == [("Name",), ("value",)]
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@patch("baserow.core.storage.get_default_storage")
+def test_excel_export_fails_when_reading_a_row_fails(
+    get_storage_mock, premium_data_fixture
+):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user, table, grid_view = _excel_table_with_one_text_row(
+        premium_data_fixture, "value"
+    )
+
+    with patch.object(
+        PaginatedExportJobFileWriter,
+        "_check_and_update_job",
+        # Only the first read fails, so falling back to openpyxl would hide it.
+        side_effect=[RuntimeError("database gone")] + [None] * 10,
+    ):
+        with pytest.raises(RuntimeError, match="database gone"):
+            run_export_job_with_mock_storage(
+                table,
+                grid_view,
+                storage_mock,
+                user,
+                {
+                    "exporter_type": "excel",
+                    "export_charset": None,
+                    "excel_include_header": True,
+                },
+            )
+
+    assert ExportJob.objects.get(table=table).state == EXPORT_JOB_FAILED_STATUS

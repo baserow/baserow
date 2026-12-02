@@ -1,6 +1,6 @@
 import abc
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Iterator, Tuple
 
 from django.core.paginator import Paginator
 from django.db.models import QuerySet
@@ -18,8 +18,9 @@ class FileWriter(abc.ABC):
     """
     A simple file wrapping abstract class which expects it's users to not interact
     with the file but instead write to it via the provided methods. Crucially any
-    querysets to be written to the file must be done so via the write_rows method
-    as FileWriter implementations perform optimizations when writing querysets in bulk.
+    querysets to be written to the file must be done so via the write_rows or
+    iter_rows methods as FileWriter implementations perform optimizations when
+    writing querysets in bulk.
     """
 
     def __init__(self, file):
@@ -60,6 +61,20 @@ class FileWriter(abc.ABC):
             percentage if there is some post-processing after writing to the rows
             that must use some of the progress.
         """
+
+    def iter_rows(
+        self, queryset: QuerySet, progress_weight: int = 100
+    ) -> Tuple[int, Iterator[Tuple[Any, bool]]]:
+        """
+        Like `write_rows`, but for writers that pull rows instead of receiving
+        them through a callback.
+
+        :param queryset: The queryset to read the rows from.
+        :param progress_weight: See `write_rows`.
+        :return: The number of rows, and an iterator of `(row, is_last_row)`.
+        """
+
+        raise NotImplementedError()
 
     def get_csv_dict_writer(self, headers, **kwargs):
         return csv.DictWriter(self._file, headers, **kwargs)
@@ -107,7 +122,8 @@ class PaginatedExportJobFileWriter(FileWriter):
         """
 
         results = []
-        for row, is_last_row in self.iter_rows(queryset, progress_weight):
+        _, rows = self.iter_rows(queryset, progress_weight)
+        for row, is_last_row in rows:
             result = write_row(row, is_last_row)
             if result is not None:
                 results.append(result)
@@ -115,13 +131,16 @@ class PaginatedExportJobFileWriter(FileWriter):
 
     def iter_rows(self, queryset, progress_weight=100):
         """
-        Yields `(row, is_last_row)` for every row of the queryset, for writers
-        that pull rows instead of receiving them through a callback. Checks for
-        cancellation and updates the job progress like `write_rows`.
+        Returns the number of rows and an iterator of `(row, is_last_row)`. The
+        iterator checks for cancellation and updates the job progress like
+        `write_rows`.
         """
 
         self.update_check()
         paginator = Paginator(queryset.all(), 2000)
+        return paginator.count, self._iter_pages(paginator, progress_weight)
+
+    def _iter_pages(self, paginator, progress_weight):
         i = 0
         for page in paginator.page_range:
             for row in paginator.page(page).object_list:
