@@ -3576,7 +3576,8 @@ class ViewHandler:
             defined, we don't use the cache so we recompute aggregation on the fly.
         :param search_mode: the search mode that the search is using.
         :param skip_perm_check: If permission checks should be skipped,
-            e.g. for public aggregations. Otherwise the fields the view ownership
+            e.g. for public aggregations, whose ad hoc filters may then only use
+            the fields the view shows. Otherwise the fields the view ownership
             type hides from the user are left out even when the view shows them.
         :raises FieldAggregationNotSupported: When the view type doesn't support
             field aggregation.
@@ -3610,7 +3611,14 @@ class ViewHandler:
         if not adhoc_filters:
             adhoc_filters = AdHocFilters()
 
-        adhoc_filters.only_filter_by_field_ids = visible_field_ids
+        if skip_perm_check:
+            adhoc_filters.only_filter_by_field_ids = visible_field_ids
+        elif hidden_field_ids and adhoc_filters.has_any_filters:
+            if model is None:
+                model = view.table.get_model()
+            adhoc_filters.only_filter_by_field_ids = get_visible_field_ids(
+                model, hidden_field_ids
+            )
 
         (
             values,
