@@ -54,6 +54,15 @@ const inheritedGroups = computed(() =>
     $registry
   )
 )
+provide(
+  'inheritedServiceFilters',
+  computed(() =>
+    inheritedGroups.value.flatMap(({ group, alternativeGroup }) => [
+      ...(group?.filters || []),
+      ...(alternativeGroup?.filters || []),
+    ])
+  )
+)
 const filterCount = computed(
   () =>
     (props.values.filters?.length || 0) +

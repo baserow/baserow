@@ -2,132 +2,186 @@
   <div
     v-if="isAvailable"
     class="kuma-inline-prompt"
-    :class="{ 'kuma-inline-prompt--open': isCardShown }"
+    :class="{
+      'kuma-inline-prompt--open': isCardShown && !inlineHost && !sidebar,
+    }"
   >
-    <template v-if="!isCardShown">
-      <span
-        v-if="withDivider"
-        class="kuma-inline-prompt__divider"
-        aria-hidden="true"
-      ></span>
+    <template v-if="!isCardShown || sidebar || inlineHost">
       <button
+        ref="trigger"
+        v-tooltip="iconOnly && !isCardShown ? buttonLabel : null"
         type="button"
+        :aria-label="iconOnly ? buttonLabel : undefined"
+        :aria-expanded="isCardShown"
         class="kuma-inline-prompt__link"
-        @click="openPrompt()"
+        @click="isCardShown ? closePrompt() : openPrompt()"
       >
         <i class="iconoir-sparks kuma-inline-prompt__sparks"></i>
-        {{ linkLabel || $t('kumaInlinePrompt.createWithKuma') }}
+        <span v-if="!iconOnly">{{ buttonLabel }}</span>
       </button>
     </template>
 
-    <div v-if="state === 'done'" role="status" class="kuma-inline-prompt__done">
-      <span class="kuma-inline-prompt__done-summary">
-        <i class="iconoir-sparks kuma-inline-prompt__sparks"></i>
-        {{ summary }}
-      </span>
-      <span class="kuma-inline-prompt__done-actions">
-        <ButtonText v-if="changed" type="primary" size="small" @click="undo()">
-          {{ $t('kumaInlinePrompt.undo') }}
-        </ButtonText>
-        <ButtonIcon
-          icon="iconoir-xmark"
-          type="secondary"
-          size="small"
-          :aria-label="$t('kumaInlinePrompt.dismiss')"
-          @click="dismiss()"
-        ></ButtonIcon>
-      </span>
-    </div>
-
-    <div v-if="isCardShown" class="kuma-inline-prompt__card">
-      <div class="kuma-inline-prompt__header">
-        <span class="kuma-inline-prompt__title">
+    <Teleport :to="outlet || 'body'" :disabled="!outlet">
+      <div
+        v-if="state === 'done'"
+        role="status"
+        class="kuma-inline-prompt__done"
+      >
+        <span class="kuma-inline-prompt__done-summary">
           <i class="iconoir-sparks kuma-inline-prompt__sparks"></i>
-          {{ title }}
+          {{ summary }}
         </span>
-        <ButtonIcon
-          v-if="state === 'open'"
-          icon="iconoir-xmark"
-          type="secondary"
-          size="small"
-          :aria-label="$t('kumaInlinePrompt.close')"
-          @click="closePrompt()"
-        ></ButtonIcon>
-      </div>
-
-      <template v-if="state === 'open'">
-        <FormTextarea
-          ref="textarea"
-          v-model="prompt"
-          class="kuma-inline-prompt__textarea"
-          auto-expandable
-          :min-rows="2"
-          :max-rows="6"
-          :aria-label="placeholder"
-          :placeholder="placeholder"
-          @keydown.enter.exact.prevent="submit()"
-          @keydown.esc.prevent="closePrompt()"
-        />
-        <div v-if="suggestions.length" class="kuma-inline-prompt__suggestions">
-          <button
-            v-for="suggestion in suggestions"
-            :key="suggestion.key"
-            type="button"
-            class="kuma-inline-prompt__suggestion"
-            @click="useSuggestion(suggestion)"
-          >
-            {{ suggestion.label }}
-          </button>
-        </div>
-        <div
-          v-if="blockedMessage"
-          class="kuma-inline-prompt__notice kuma-inline-prompt__notice--warning"
-        >
-          <i class="iconoir-warning-triangle"></i>
-          {{ blockedMessage }}
-        </div>
-        <div
-          v-if="errorMessage"
-          class="kuma-inline-prompt__notice kuma-inline-prompt__notice--error"
-        >
-          <i class="iconoir-warning-circle"></i>
-          {{ errorMessage }}
-        </div>
-      </template>
-
-      <template v-else>
-        <p class="kuma-inline-prompt__request">{{ prompt }}</p>
-        <div role="status" class="kuma-inline-prompt__working">
-          <span class="kuma-inline-prompt__dots" aria-hidden="true">
-            <span></span><span></span><span></span>
-          </span>
-          {{ workingLabel }}
-        </div>
-      </template>
-
-      <div class="kuma-inline-prompt__footer">
-        <span class="kuma-inline-prompt__hint">
-          {{ hint }}
-        </span>
-        <span class="kuma-inline-prompt__actions">
-          <Button
+        <span class="kuma-inline-prompt__done-actions">
+          <ButtonText
+            v-if="undoGroup"
+            button-type="button"
             type="primary"
             size="small"
-            icon="iconoir-sparks"
-            :loading="state === 'working'"
-            :disabled="!canSubmit"
-            @click="submit()"
+            @click="undo()"
           >
-            {{ submitButtonLabel }}
-          </Button>
+            {{ $t('kumaInlinePrompt.undo') }}
+          </ButtonText>
+          <ButtonIcon
+            icon="iconoir-xmark"
+            type="secondary"
+            size="small"
+            :aria-label="$t('kumaInlinePrompt.dismiss')"
+            button-type="button"
+            @click="dismiss()"
+          ></ButtonIcon>
         </span>
       </div>
-    </div>
+
+      <div v-if="isCardShown" class="kuma-inline-prompt__card">
+        <div class="kuma-inline-prompt__header">
+          <span class="kuma-inline-prompt__title">
+            <i class="iconoir-sparks kuma-inline-prompt__sparks"></i>
+            {{ [title, label].filter(Boolean).join(' · ') }}
+          </span>
+          <ButtonIcon
+            v-if="state === 'open'"
+            icon="iconoir-xmark"
+            type="secondary"
+            size="small"
+            :aria-label="$t('kumaInlinePrompt.close')"
+            button-type="button"
+            @click.prevent="closePrompt()"
+          ></ButtonIcon>
+        </div>
+
+        <div v-if="turns.length" role="log" class="kuma-inline-prompt__turns">
+          <template
+            v-for="(turn, index) in sidebar ? turns : turns.slice(-1)"
+            :key="index"
+          >
+            <p v-if="sidebar">{{ turn.message }}</p>
+            <p>{{ turn.summary }}</p>
+          </template>
+          <ButtonText
+            v-if="canUndoDraft"
+            button-type="button"
+            @click="undoDraft"
+          >
+            {{ $t('kumaInlinePrompt.undo') }}
+          </ButtonText>
+        </div>
+        <template v-if="state === 'open'">
+          <FormTextarea
+            ref="textarea"
+            v-model="prompt"
+            class="kuma-inline-prompt__textarea"
+            auto-expandable
+            :min-rows="2"
+            :max-rows="6"
+            :aria-label="placeholder"
+            :placeholder="placeholder"
+            :maxlength="2000"
+            @keydown.enter.exact="handleEnter"
+            @keydown.esc.prevent="closePrompt()"
+          />
+          <div
+            v-if="suggestions.length"
+            class="kuma-inline-prompt__suggestions"
+          >
+            <button
+              v-for="suggestion in suggestions"
+              :key="suggestion"
+              type="button"
+              class="kuma-inline-prompt__suggestion"
+              @click="submit(suggestion)"
+            >
+              {{ suggestion }}
+            </button>
+          </div>
+          <div
+            v-if="blockedMessage"
+            class="kuma-inline-prompt__notice kuma-inline-prompt__notice--warning"
+          >
+            <i class="iconoir-warning-triangle"></i>
+            {{ blockedMessage }}
+          </div>
+          <div
+            v-if="errorMessage"
+            class="kuma-inline-prompt__notice kuma-inline-prompt__notice--error"
+          >
+            <i class="iconoir-warning-circle"></i>
+            {{ errorMessage }}
+          </div>
+        </template>
+
+        <template v-else>
+          <p class="kuma-inline-prompt__request">{{ prompt }}</p>
+          <div role="status" class="kuma-inline-prompt__working">
+            <span class="kuma-inline-prompt__dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+            {{ workingLabel || $t('kumaInlinePrompt.working') }}
+          </div>
+        </template>
+
+        <div class="kuma-inline-prompt__footer">
+          <ButtonText
+            v-if="canChat && !sidebar && state === 'open'"
+            button-type="button"
+            icon="iconoir-chat-lines"
+            :disabled="!!blockedMessage"
+            @click="handoff"
+            >{{ $t('kumaInlinePrompt.chatAboutThis') }}</ButtonText
+          >
+          <span v-else class="kuma-inline-prompt__hint">{{ hint }}</span>
+          <span class="kuma-inline-prompt__actions">
+            <Button
+              button-type="button"
+              type="primary"
+              size="small"
+              icon="iconoir-sparks"
+              :loading="state === 'working'"
+              :disabled="!canSubmit"
+              @click="submit()"
+            >
+              {{ submitButtonLabel }}
+            </Button>
+          </span>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import {
+  computed,
+  inject,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useId,
+  watch,
+} from 'vue'
+import cloneDeep from 'lodash/cloneDeep'
+import isEqual from 'lodash/isEqual'
 import { useStore } from 'vuex'
 import AssistantService from '@baserow_enterprise/services/assistant'
 import { isAssistantAvailable } from '@baserow_enterprise/utils/assistant'
@@ -149,10 +203,9 @@ const props = defineProps({
   linkLabel: { type: String, default: '' },
   title: { type: String, required: true },
   placeholder: { type: String, required: true },
-  submitLabel: { type: String, required: true },
+  submitLabel: { type: String, default: '' },
   /** Shown while Kuma works on the request. */
-  workingLabel: { type: String, required: true },
-  /** `{ key, label, prompt }` filling the textarea with `prompt` when clicked. */
+  workingLabel: { type: String, default: '' },
   suggestions: { type: Array, default: () => [] },
   /** Why the request can't be sent yet. Disables the submit button. */
   blockedMessage: { type: String, default: '' },
@@ -166,12 +219,13 @@ const props = defineProps({
   parameters: { type: Object, default: () => ({}) },
   /** The name of the error messages to show, see `getMessage`. */
   errorName: { type: String, default: null },
-  /** Separates the link from the links before it in the same row. */
-  withDivider: { type: Boolean, default: false },
+  canChat: Boolean,
+  iconOnly: Boolean,
+  workspace: { type: Object, default: null },
+  label: { type: String, default: '' },
 })
 
-/** `active` is emitted with whether the card is shown, e.g. to freeze a form. */
-const emit = defineEmits(['active'])
+const emit = defineEmits(['active', 'chat', 'completed', 'opened', 'dismissed'])
 
 const app = useNuxtApp()
 const store = useStore()
@@ -182,11 +236,43 @@ const state = ref('idle')
 const prompt = ref('')
 const errorMessage = ref('')
 const summary = ref('')
-const changed = ref(false)
+const undoGroup = ref(null)
 const textarea = ref(null)
 
+const trigger = ref(null)
+const inlineHost = shallowRef(null)
+const turns = ref([])
+const undoState = shallowRef(null)
+const canUndoDraft = computed(
+  () =>
+    state.value === 'open' &&
+    undoState.value &&
+    isEqual(props.parameters, undoState.value.after)
+)
+const { target, panel } = app.$kumaEditor
+const id = useId()
+const sidebar = computed(() => target.value === id)
+const outlet = computed(
+  () => (sidebar.value && panel.value) || inlineHost.value
+)
+const buttonLabel = computed(
+  () => props.linkLabel || t('kumaInlinePrompt.createWithKuma')
+)
+const isOverlayOpen = inject('isOverlayOpen', () => true)
+const register = inject('registerChild', null)
+const unregister = inject('unregisterChild', null)
+const child = {
+  getTeleportedElement: () => (sidebar.value ? panel.value : null),
+}
+onMounted(() => register?.(child))
+onBeforeUnmount(() => {
+  closePrompt()
+  unregister?.(child)
+})
+let revision = 0
+
 const isAvailable = computed(() => {
-  const workspace = store.getters['workspace/getSelected']
+  const workspace = props.workspace || store.getters['workspace/getSelected']
   return Boolean(
     props.enabled && workspace?.id && isAssistantAvailable(app, workspace)
   )
@@ -203,15 +289,26 @@ const canSubmit = computed(
     !props.blockedMessage
 )
 
-watch(isCardShown, (shown) => emit('active', shown))
-
-// When Kuma stops being available, e.g. its model is switched off, close the card
-// so the host isn't left waiting for it.
-watch(isAvailable, (available) => {
-  if (!available) {
-    state.value = 'idle'
-  }
+watch(
+  () => state.value === 'working',
+  (busy) => emit('active', busy),
+  { flush: 'sync' }
+)
+watch(
+  () => isAvailable.value && isOverlayOpen(),
+  (visible) => {
+    if (!visible) closePrompt()
+  },
+  { flush: 'sync' }
+)
+watch(
+  () => (props.workspace || store.getters['workspace/getSelected'])?.id,
+  closePrompt
+)
+watch(sidebar, (open, wasOpen) => {
+  if (wasOpen && !open) closePrompt()
 })
+watch(outlet, focusTextarea)
 
 const hint = computed(() => {
   if (state.value === 'working') {
@@ -230,7 +327,7 @@ const submitButtonLabel = computed(() => {
   if (errorMessage.value) {
     return t('kumaInlinePrompt.tryAgain')
   }
-  return props.submitLabel
+  return props.submitLabel || t('kumaInlinePrompt.send')
 })
 
 async function focusTextarea() {
@@ -239,12 +336,21 @@ async function focusTextarea() {
 }
 
 function openPrompt() {
+  inlineHost.value = trigger.value?.closest('[data-editor-prompt-host]')
   state.value = 'open'
+  emit('opened')
   errorMessage.value = ''
   focusTextarea()
 }
 
 function closePrompt() {
+  revision++
+  prompt.value = ''
+  if (state.value !== 'idle') emit('dismissed')
+  if (sidebar.value) target.value = null
+  turns.value = []
+  undoState.value = null
+  inlineHost.value = null
   state.value = 'idle'
   errorMessage.value = ''
 }
@@ -256,16 +362,37 @@ function dismiss() {
   }
 }
 
-function useSuggestion(suggestion) {
-  prompt.value = suggestion.prompt
-  focusTextarea()
+function handoff() {
+  if (props.parameters.draft) {
+    target.value = id
+    app.$bus.$emit('toggle-right-sidebar', true)
+    focusTextarea()
+  } else {
+    emit('chat', prompt.value)
+    closePrompt()
+  }
 }
 
-async function submit() {
-  if (!canSubmit.value) {
+function handleEnter(event) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  submit()
+}
+
+function undoDraft() {
+  if (!canUndoDraft.value) return
+  emit('completed', { draft: undoState.value.before }, true)
+  undoState.value = null
+}
+
+async function submit(text = prompt.value) {
+  if (state.value !== 'open' || props.blockedMessage || !text.trim()) {
     return
   }
-  const message = prompt.value.trim()
+  const message = text.trim()
+  if (!prompt.value.trim()) prompt.value = message
+  const current = revision
+  const parameters = cloneDeep(props.parameters)
 
   state.value = 'working'
   errorMessage.value = ''
@@ -273,13 +400,38 @@ async function submit() {
     const result = await AssistantService(app.$client).runAction(
       props.action,
       message,
-      props.parameters
+      parameters.draft && turns.value.length
+        ? { ...parameters, previous_turns: turns.value.slice(-4) }
+        : parameters
     )
+    if (current !== revision) return
+    if (result.result?.draft && !isEqual(parameters, props.parameters)) {
+      state.value = 'open'
+      errorMessage.value = t('kumaInlinePrompt.draftChanged')
+      return
+    }
+    emit('completed', result.result || {})
+    await nextTick()
+    if (current !== revision) return
+    if (result.result?.draft) {
+      turns.value.push({ message, summary: result.summary.slice(0, 2000) })
+      undoState.value = !isEqual(props.parameters, parameters)
+        ? {
+            before: parameters.draft,
+            after: cloneDeep(props.parameters),
+          }
+        : null
+      if (prompt.value.trim() === message) prompt.value = ''
+      state.value = 'open'
+      focusTextarea()
+      return
+    }
     summary.value = result.summary
-    changed.value = result.changed
+    undoGroup.value = result.changed ? result.actionGroupId : null
     prompt.value = ''
     state.value = 'done'
   } catch (error) {
+    if (current !== revision) return
     state.value = 'open'
     if (!error.handler) {
       throw error
@@ -291,7 +443,11 @@ async function submit() {
 
 async function undo() {
   state.value = 'idle'
-  await store.dispatch('undoRedo/undo', { showLoadingToast: true })
+  await store.dispatch('undoRedo/undo', {
+    showLoadingToast: true,
+    expectedActionGroupId: undoGroup.value,
+  })
+  undoGroup.value = null
 }
 
 defineExpose({ dismiss })

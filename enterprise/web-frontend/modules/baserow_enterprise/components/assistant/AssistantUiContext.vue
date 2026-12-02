@@ -24,6 +24,12 @@ export default {
       return this.$registry.get('application', applicationType).getIconClass()
     },
     contextDisplay() {
+      if (this.uiContext.service_filter) {
+        const { name, id } = this.uiContext.service_filter
+        return this.$t('kumaInlinePrompt.filterContext', {
+          name: name || '#' + id,
+        })
+      }
       if (this.uiContext.view) {
         return this.uiContext.table.name + ' - ' + this.uiContext.view.name
       } else if (this.uiContext.table) {

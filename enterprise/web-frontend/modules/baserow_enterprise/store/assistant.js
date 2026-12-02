@@ -255,9 +255,9 @@ export const actions = {
     commit('SET_CHATS_REQUEST_ID', null)
   },
 
-  createChat({ commit }) {
+  createChat({ commit }, context) {
     const id = uuidv4()
-    commit('ADD_CHAT', { id, title: '' })
+    commit('ADD_CHAT', { id, title: '', serviceFilter: context?.serviceFilter })
     commit('CLEAR_MESSAGES')
     commit('SET_CURRENT_CHAT_ID', id)
 
@@ -774,6 +774,9 @@ export const getters = {
       table && scope.view ? rootGetters['view/get'](scope.view) : null
 
     const uiContext = {
+      ...(getters.currentChat?.serviceFilter && {
+        service_filter: getters.currentChat.serviceFilter,
+      }),
       applicationType: application?.type || null,
       // The workspace can be missing on workspace agnostic pages like the all
       // workspaces homepage.
