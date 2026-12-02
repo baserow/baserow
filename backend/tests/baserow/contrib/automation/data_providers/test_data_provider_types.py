@@ -132,6 +132,33 @@ def test_previous_node_data_provider_import_path(data_fixture):
 
 
 @pytest.mark.django_db
+def test_previous_node_data_provider_import_path_remaps_table_fields(data_fixture):
+    data_provider = PreviousNodeProviderType()
+
+    list_rows = data_fixture.create_automation_node(type="local_baserow_list_rows")
+    get_row = data_fixture.create_local_baserow_get_row_action_node()
+    id_mapping = {
+        "automation_workflow_nodes": {1: list_rows.id, 2: get_row.id},
+        "database_fields": {10: 20},
+    }
+
+    assert data_provider.import_path(["1", "*", "field_10"], id_mapping) == [
+        str(list_rows.id),
+        "*",
+        "field_20",
+    ]
+    assert data_provider.import_path(["1", "0", "field_10"], id_mapping) == [
+        str(list_rows.id),
+        "0",
+        "field_20",
+    ]
+    assert data_provider.import_path(["2", "field_10"], id_mapping) == [
+        str(get_row.id),
+        "field_20",
+    ]
+
+
+@pytest.mark.django_db
 def test_current_iteration_data_provider_get_data_chunk(data_fixture):
     workflow = data_fixture.create_automation_workflow()
     workflow_history = AutomationHistoryHandler().create_workflow_history(
@@ -202,6 +229,11 @@ def test_current_iteration_data_provider_import_path(data_fixture):
         "item",
         "field_1",
     ]
+
+    # The field of an item is remapped with the table it belongs to.
+    assert data_provider.import_path(
+        path, {**valid_id_mapping, "database_fields": {1: 2}}
+    ) == [str(node.id), "item", "field_2"]
 
 
 @pytest.mark.django_db
