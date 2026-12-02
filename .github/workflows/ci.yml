@@ -209,10 +209,11 @@ jobs:
 
       - name: Run ruff
         working-directory: backend
-        # Ruff doesn't need the Rust package, so don't compile it.
+        # Ruff doesn't need the Rust package, so install everything but it.
         run: |
-          uv run --no-install-package baserow-xlsx ruff check src/ ../premium/backend/src/ ../enterprise/backend/src/ tests/ ../premium/backend/tests/ ../enterprise/backend/tests/
-          uv run --no-install-package baserow-xlsx ruff format --check src/ ../premium/backend/src/ ../enterprise/backend/src/ tests/ ../premium/backend/tests/ ../enterprise/backend/tests/
+          uv sync --frozen --no-install-package baserow-xlsx
+          uv run --no-sync ruff check src/ ../premium/backend/src/ ../enterprise/backend/src/ tests/ ../premium/backend/tests/ ../enterprise/backend/tests/
+          uv run --no-sync ruff format --check src/ ../premium/backend/src/ ../enterprise/backend/src/ tests/ ../premium/backend/tests/ ../enterprise/backend/tests/
 
       - name: Check and test the Rust packages
         working-directory: backend/rust/baserow_xlsx
