@@ -2,10 +2,12 @@ import pytest
 from rest_framework.reverse import reverse
 from rest_framework.status import (
     HTTP_200_OK,
+    HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
     HTTP_404_NOT_FOUND,
 )
 
+from baserow.contrib.dashboard.widgets.models import DateFilterWidget
 from baserow.contrib.database.api.constants import PUBLIC_PLACEHOLDER_ENTITY_ID
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.core.handler import CoreHandler
@@ -546,6 +548,46 @@ def test_dispatch_public_dashboard_data_source(api_client, data_fixture, payload
     )
     assert authenticated_response.status_code == HTTP_200_OK
     assert response.json() == authenticated_response.json()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "initial_mode,new_mode", [("date", "range"), ("range", "date")]
+)
+def test_public_dispatch_signals_a_changed_date_filter_mode(
+    api_client, data_fixture, initial_mode, new_mode
+):
+    user, token = data_fixture.create_user_and_token()
+    dashboard, source, _ = create_shared_dashboard(data_fixture, user, public=True)
+    widget = DateFilterWidget.objects.create(
+        dashboard=dashboard, title="Order dates", mode=initial_mode
+    )
+    selections = {
+        "date": "2026-03-01",
+        "range": {"start": "2026-03-01", "end": "2026-03-03"},
+    }
+
+    def dispatch(selection):
+        return api_client.post(
+            public_dispatch_url(dashboard.slug, source.id),
+            {"widget_data": {str(widget.id): selection}},
+            format="json",
+        )
+
+    # Each source receives all selections, even if this filter does not target it.
+    assert dispatch(selections[initial_mode]).status_code == HTTP_200_OK
+    response = api_client.patch(
+        reverse("api:dashboard:widgets:item", kwargs={"widget_id": widget.id}),
+        {"mode": new_mode},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == HTTP_200_OK, response.json()
+
+    response = dispatch(selections[initial_mode])
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_INVALID_DASHBOARD_FILTER_VALUE"
+    assert dispatch(selections[new_mode]).json() == {"result": "60"}
 
 
 @pytest.mark.django_db

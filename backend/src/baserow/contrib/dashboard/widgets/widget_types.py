@@ -23,7 +23,7 @@ from baserow.contrib.integrations.local_baserow.service_types import (
 from baserow.core.formula import BaserowFormulaException
 from baserow.core.services.registries import service_type_registry
 
-from .exceptions import InvalidNumberFilterValue
+from .exceptions import InvalidDashboardFilterValue
 from .mixins import DisplayWidgetTypeMixin, FilterWidgetTypeMixin
 from .models import DateFilterWidget, SummaryWidget, TextFilterWidget
 from .registries import WidgetType
@@ -295,10 +295,12 @@ class DateFilterWidgetType(FilterWidgetType):
             return ""
         if widget.mode == DateFilterWidget.Mode.RANGE:
             if not isinstance(value, dict) or value.keys() != {"start", "end"}:
-                raise serializers.ValidationError(
+                raise InvalidDashboardFilterValue(
                     "Expected a date range with a start and an end."
                 )
             return validate_date_range(value["start"], value["end"])
+        if isinstance(value, dict):
+            raise InvalidDashboardFilterValue("Expected a single date.")
         return DashboardDateField().run_validation(value).isoformat()
 
     def serialize_property(
@@ -513,6 +515,6 @@ class TextFilterWidgetType(FilterWidgetType):
         ):
             normalized = normalize_text_filter_number(value)
             if normalized is None:
-                raise InvalidNumberFilterValue()
+                raise InvalidDashboardFilterValue("Enter a valid number.")
             return normalized
         return value
