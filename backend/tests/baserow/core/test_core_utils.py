@@ -30,6 +30,7 @@ from baserow.core.utils import (
     get_value_at_path,
     grouper,
     is_hostname_safe,
+    is_storable_string,
     random_string,
     rate_limit_window_exceeded,
     remove_duplicates,
@@ -146,6 +147,24 @@ def test_split_comma_separated_string():
 def test_split_comma_separated_string_with_unquoted_newline_raises_value_error():
     with pytest.raises(ValueError):
         split_comma_separated_string('[\n  {\n    "name": ""\n  }\n]')
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("", True),
+        ("abc", True),
+        ("\U0001f600", True),
+        ("a\x00b", False),
+        ("\ud800", False),
+        ("a\udfffb", False),
+        (1, False),
+        (None, False),
+        (b"abc", False),
+    ],
+)
+def test_is_storable_string(value, expected):
+    assert is_storable_string(value) is expected
 
 
 def test_remove_invalid_surrogate_characters():
