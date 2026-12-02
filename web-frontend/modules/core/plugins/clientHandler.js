@@ -554,6 +554,8 @@ export function makeErrorResponseInterceptor(
   return (error) => {
     const rspData = error.response?.data
 
+    // A request with skipSessionExpired handles ERROR_INVALID_REFRESH_TOKEN
+    // itself: its caller ends that session.
     if (
       rspData?.error === 'ERROR_INVALID_REFRESH_TOKEN' &&
       !error.config?.skipSessionExpired

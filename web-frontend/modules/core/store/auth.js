@@ -6,6 +6,7 @@ import AuthService from '@baserow/modules/core/services/auth'
 import WorkspaceService from '@baserow/modules/core/services/workspace'
 import {
   getToken,
+  isRefreshTokenAlreadyRevoked,
   setToken,
   setUserSessionCookie,
   unsetToken,
@@ -214,19 +215,11 @@ export const actions = {
       setTimeout(() => dispatch('revokeRefreshToken', refreshToken))
     }
   },
-  /**
-   * A 400 means another tab already rotated or revoked the token, a 401 that it
-   * expired or is invalid. Either way the session is already over.
-   */
   async revokeRefreshToken(context, refreshToken) {
     try {
       await AuthService(this.$client).blacklistToken(refreshToken)
     } catch (error) {
-      const alreadyRevoked = [
-        'ERROR_REFRESH_TOKEN_ALREADY_BLACKLISTED',
-        'ERROR_INVALID_REFRESH_TOKEN',
-      ].includes(error.response?.data?.error)
-      if (!alreadyRevoked) {
+      if (!isRefreshTokenAlreadyRevoked(error)) {
         throw error
       }
     }

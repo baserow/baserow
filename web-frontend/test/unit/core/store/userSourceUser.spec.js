@@ -165,4 +165,28 @@ describe('User source user store', () => {
       true
     )
   })
+
+  test.each([
+    [400, 'ERROR_REFRESH_TOKEN_ALREADY_BLACKLISTED', 'fulfilled'],
+    [401, 'ERROR_INVALID_REFRESH_TOKEN', 'fulfilled'],
+    [400, 'ERROR_REQUEST_BODY_VALIDATION', 'rejected'],
+    [500, 'ERROR_UNKNOWN', 'rejected'],
+  ])(
+    'the log out revoke after a %i %s answer is %s',
+    async (status, error, outcome) => {
+      await login(token({ jti: 'login' }))
+      testApp.dontFailOnErrorResponses()
+      testApp.mock
+        .onPost('/user-source-token-blacklist/', {
+          refresh_token: token({ jti: 'login' }),
+        })
+        .reply(status, { error })
+
+      const [{ status: settled }] = await Promise.allSettled([
+        store.dispatch('userSourceUser/logoff', { application }),
+      ])
+
+      expect(settled).toBe(outcome)
+    }
+  )
 })

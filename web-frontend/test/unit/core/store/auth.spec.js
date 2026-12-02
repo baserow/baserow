@@ -36,6 +36,7 @@ describe('Auth store', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     testApp.afterEach()
   })
 
@@ -271,14 +272,21 @@ describe('Auth store', () => {
   ])(
     'the log out revoke after a %i %s answer is %s',
     async (status, error, outcome) => {
+      const refreshToken = [encode({ alg: 'none' }), encode({}), ''].join('.')
+      store.dispatch('auth/forceSetUserData', {
+        ...fakeUserData,
+        refresh_token: refreshToken,
+      })
       testApp.mock.onPost('/user/token-blacklist/').reply(status, { error })
       const timeouts = vi.spyOn(globalThis, 'setTimeout').mockReturnValue(0)
 
-      store.dispatch('auth/logoff', { invalidateToken: true })
+      await store.dispatch('auth/logoff', { invalidateToken: true })
       const revoke = timeouts.mock.lastCall[0]
-      timeouts.mockRestore()
       const [{ status: settled }] = await Promise.allSettled([revoke()])
 
+      expect(testApp.mock.history.post[0].data).toBe(
+        JSON.stringify({ refresh_token: refreshToken })
+      )
       expect(settled).toBe(outcome)
     }
   )

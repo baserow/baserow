@@ -1,9 +1,0 @@
-{
-    "type": "bug",
-    "message": "Signing out with an expired session now opens the login page instead of the \"User session expired\" error page.",
-    "issue_origin": "github",
-    "issue_number": null,
-    "domain": "core",
-    "bullet_points": [],
-    "created_at": "2026-12-02"
-}

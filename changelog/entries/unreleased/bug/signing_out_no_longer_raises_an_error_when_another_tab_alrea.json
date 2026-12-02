@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Signing out no longer raises an error when another tab already renewed or ended the session, and signing out with an expired session opens the login page instead of the \"User session expired\" error page",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-02"
+}

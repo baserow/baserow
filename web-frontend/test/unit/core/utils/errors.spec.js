@@ -203,6 +203,7 @@ describe('test error handling', () => {
   test.each([
     [(client) => UserSourceService(client).refreshAuth('token')],
     [(client) => AuthService(client).blacklistToken('token')],
+    [(client) => UserSourceService(client).blacklistToken('token')],
   ])('an invalid refresh token is handled by the caller %#', async (send) => {
     const actualStoreDispatches = []
     const errorPageData = {}

@@ -14,6 +14,16 @@ const cookieTokenName = 'jwt_token'
 export const userSourceCookieTokenName = USER_SOURCE_COOKIE_TOKEN_NAME
 export const userSessionCookieName = 'user_session'
 
+/**
+ * Whether a refused refresh token revoke means the session is already over: the
+ * token was already revoked or rotated (400), or it expired or is invalid (401).
+ */
+export const isRefreshTokenAlreadyRevoked = (error) =>
+  [
+    'ERROR_REFRESH_TOKEN_ALREADY_BLACKLISTED',
+    'ERROR_INVALID_REFRESH_TOKEN',
+  ].includes(error.response?.data?.error)
+
 export const setToken = (
   appOrContext,
   token,
