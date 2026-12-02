@@ -1,7 +1,10 @@
 import asyncio
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
+
+from django.db import connections
 
 import pytest
 from asgiref.sync import async_to_sync, sync_to_async
@@ -10,6 +13,7 @@ from pydantic_ai.models.function import FunctionModel
 from baserow.contrib.database.models import Database
 from baserow.core.chat_runs.constants import ChatRunErrorCode
 from baserow.core.chat_runs.handler import ChatRunHandler
+from baserow.core.chat_runs.journal import ChatRunJournal
 from baserow.core.chat_runs.models import ChatRunStatus
 from baserow.core.chat_runs.tasks import execute_chat_run
 from baserow.core.models import Workspace
@@ -67,43 +71,63 @@ def test_a_stopped_run_finishes_only_after_its_running_tool_ends(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_expired_drain_releases_the_chat_while_a_started_tool_can_still_write(
-    assistant_run, kuma_model, mocker, monkeypatch
+@pytest.mark.parametrize("user_stopped", [False, True], ids=["deadline", "stop"])
+def test_expired_drain_releases_the_chat_but_keeps_the_task_until_the_tool_exits(
+    assistant_run, kuma_model, mocker, monkeypatch, fast_journal, user_stopped
 ):
     run = assistant_run(content="Create a database")
-    started, release, finished = threading.Event(), threading.Event(), threading.Event()
+    release, published = threading.Event(), threading.Event()
 
     def slow_tool(ctx, builder_type, name):
-        started.set()
-        try:
-            if release.wait(10):
-                Workspace.objects.filter(pk=run.workspace_id).update(name=name)
-        finally:
-            finished.set()
+        if user_stopped:
+            ChatRunHandler().request_cancel(run.id)
+        if release.wait(10):
+            Workspace.objects.filter(pk=run.workspace_id).update(name=name)
 
+    publish_finished = ChatRunJournal.publish_finished
+
+    async def record_publication(journal, snapshot):
+        await publish_finished(journal, snapshot)
+        published.set()
+
+    def run_task():
+        try:
+            execute_chat_run(str(run.id))
+        finally:
+            connections.close_all()
+
+    mocker.patch.object(ChatRunJournal, "publish_finished", record_publication)
     mocker.patch(
         "baserow_enterprise.assistant.tools.core.helpers.find_builder",
         side_effect=slow_tool,
     )
     kuma_model(create_a_database)
-    monkeypatch.setattr("baserow.core.chat_runs.runner.RUN_DEADLINE_SECONDS", 2)
+    monkeypatch.setattr(
+        "baserow.core.chat_runs.runner.RUN_DEADLINE_SECONDS", 60 if user_stopped else 2
+    )
     monkeypatch.setattr("baserow.core.chat_runs.runner.RUN_DRAIN_SECONDS", 0.1)
-    try:
-        execute_chat_run(str(run.id))
-        run.refresh_from_db()
-        assert (run.status, run.error_code) == (
-            ChatRunStatus.FAILED,
-            ChatRunErrorCode.TIMEOUT,
-        )
-        assert started.is_set() and not finished.is_set()
-        next_run = ChatRunHandler().create_run(
-            run.run_type, run.chat_id, run.workspace, run.created_by, run.context
-        )
-        assert next_run.status == ChatRunStatus.QUEUED
-    finally:
-        release.set()
-        if started.is_set():
-            assert finished.wait(5)
+    with ThreadPoolExecutor(1) as worker:
+        task = worker.submit(run_task)
+        try:
+            assert published.wait(6)
+            run.refresh_from_db()
+            expected = (
+                (ChatRunStatus.CANCELLED, "")
+                if user_stopped
+                else (ChatRunStatus.FAILED, ChatRunErrorCode.TIMEOUT)
+            )
+            assert (run.status, run.error_code) == expected
+            assert (run.outcome["run_status"], run.outcome["error_code"]) == expected
+            next_run = ChatRunHandler().create_run(
+                run.run_type, run.chat_id, run.workspace, run.created_by, run.context
+            )
+            assert next_run.status == ChatRunStatus.QUEUED
+            with pytest.raises(TimeoutError):
+                task.result(timeout=0.1)
+        finally:
+            release.set()
+        task.result(timeout=5)
+
     run.workspace.refresh_from_db()
     assert run.workspace.name == "Kuma DB"
 

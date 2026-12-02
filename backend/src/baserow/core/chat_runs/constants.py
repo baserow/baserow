@@ -55,7 +55,7 @@ FLUSH_INTERVAL_SECONDS = 0.25
 LEASE_RENEW_INTERVAL_SECONDS = 2.0
 LEASE_DURATION = timedelta(seconds=60)
 RUN_DEADLINE_SECONDS = 900
-# A run that doesn't stop this long after the deadline is cancelled.
+# Grace for started tools after the worker observes Stop or reaches its deadline.
 RUN_DRAIN_SECONDS = 60
 # Room to save the outcome after the drain.
 RUN_TIME_LIMIT_SECONDS = RUN_DEADLINE_SECONDS + RUN_DRAIN_SECONDS + 60

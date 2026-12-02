@@ -96,11 +96,13 @@ Stop is a separate HTTP request: `POST /api/chat-runs/<id>/cancel/` calls
 `ChatRunHandler.request_cancel`. A queued run ends immediately. A running run
 gets a cancellation flag, which the worker observes through `keep_alive`.
 
-At 15 minutes the runner asks the adapter to stop starting work. It allows
-60 more seconds for tools to finish before cancelling the wait. Once the timed-out
-run is saved, the chat accepts another message. A synchronous tool already running
-on its own thread can still make changes, so its blocking calls need their own
-timeouts.
+At 15 minutes the runner asks the adapter to stop starting work. A user can also
+press Stop. From the first stop signal, tools have 60 seconds to finish. If that
+grace expires, the runner saves the original reason (stopped or timed out) and
+the chat accepts another message. The Celery task keeps its slot while Kuma
+drains tools it already started. Prefork can still kill the child at the task's
+17-minute hard limit. On threads a tool can keep running, so its blocking calls
+need their own timeouts.
 
 Some adapter hooks have more than one caller context. `on_run_not_started` can
 run in an HTTP request that cancels a queued run or fails to enqueue it, or in

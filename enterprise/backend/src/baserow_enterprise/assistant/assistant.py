@@ -726,7 +726,7 @@ class BackgroundAssistant(Assistant):
     ) -> ChatRunOutcome:
         """
         Answers the prompt until it is done or the journal asks the run to stop.
-        It waits for tools already running until the runner's drain deadline.
+        It waits for started tools even if the runner has already saved the outcome.
 
         :param prompt: The human message the run answers.
         :param ui_context: What the user was looking at when sending it.
@@ -740,12 +740,24 @@ class BackgroundAssistant(Assistant):
             await asyncio.wait({work, stop}, return_when=asyncio.FIRST_COMPLETED)
         finally:
             stop.cancel()
-            await asyncio.gather(stop, return_exceptions=True)
-
-        if work.done():
-            await self._tool_executor.drain()
-        else:
-            await self._wind_down(work)
+            stop_started = None
+            if not work.done():
+                stop_started = time.monotonic()
+                self._tool_helpers.cancel()
+                work.cancel()
+            drain = self._tool_executor.drain()
+            try:
+                # A released chat can still have a tool running in this worker.
+                await asyncio.shield(drain)
+            finally:
+                await drain
+                await asyncio.gather(work, stop, return_exceptions=True)
+                if stop_started is not None:
+                    logger.info(
+                        "The tools of chat run {} stopped {:.2f}s after the run was asked to stop",
+                        self._journal.run.id,
+                        time.monotonic() - stop_started,
+                    )
         if not work.cancelled() and work.exception() is not None:
             logger.warning(
                 "Kuma could not answer in chat {} ({})",
@@ -753,27 +765,6 @@ class BackgroundAssistant(Assistant):
                 type(work.exception()).__name__,
             )
         return self._outcome(prompt)
-
-    async def _wind_down(self, work: asyncio.Task[None]) -> None:
-        """
-        Stops the agent: tools see the cancel flag and the agent task is
-        cancelled. Wait for tools already running. If the runner's drain deadline
-        expires, it ends this wait and releases the chat. A synchronous tool
-        already running on its own thread can still finish a write.
-
-        :param work: The task producing the answer.
-        """
-
-        self._tool_helpers.cancel()
-        work.cancel()
-        stop_started = time.monotonic()
-        await self._tool_executor.drain()
-        await asyncio.gather(work, return_exceptions=True)
-        logger.info(
-            "The tools of chat run {} stopped {:.2f}s after the run was asked to stop",
-            self._journal.run.id,
-            time.monotonic() - stop_started,
-        )
 
     async def _produce(
         self, prompt: str, ui_context: UIContext, generate_title: bool
