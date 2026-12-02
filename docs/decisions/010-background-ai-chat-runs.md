@@ -56,10 +56,12 @@ Enforce one active run per conversation, per-user limits, execution deadlines,
 a not-started timeout for queued runs no worker picks up, atomic claims and
 terminal transitions. The run engine never restarts failed or interrupted runs or
 replays their tool effects. Provider-request and validation retries within a
-live run remain product behavior. Stop is run-scoped. The runner waits for active
-tools until the run's deadline plus its 60-second grace period. After a timeout
-the chat can accept the next message while an earlier synchronous tool is
-still running and can make changes. Committed changes remain.
+live run remain product behavior. Stop is run-scoped. When the worker observes
+Stop or reaches the run's deadline, whichever comes first, it gives active tools
+up to 60 seconds to finish. If that grace period expires, the runner records the
+run as stopped or timed out and the chat can accept the next message. The Celery
+task keeps its worker slot while a previously started tool finishes. That tool
+can still make changes after the chat reopens. Committed changes remain.
 
 ### 2. Stream and replay over HTTP
 
