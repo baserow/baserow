@@ -143,10 +143,15 @@ test('applies both range endpoints together and retains the last valid range whi
   const selection = () =>
     store.getters['dashboardApplication/getWidgetValues'][widget.id]
   await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
-  const [start, end] = new DOMWrapper(document.body)
-    .get('[role=dialog].dashboard-date-range__context')
-    .findAll('input.form-input__input')
+  const dialog = new DOMWrapper(document.body).get(
+    '[role=dialog].dashboard-date-range__context'
+  )
+  const [start, end] = dialog.findAll('input.form-input__input')
+  expect(dialog.findAll('.form-input__suffix')).toHaveLength(0)
   await start.setValue('29/02/2024')
+  expect(
+    dialog.find('button[aria-label="dateFilterWidget.clearStartDate"]').exists()
+  ).toBe(true)
   expect(selection()).toBe('')
   await end.setValue('28/02/2024')
   expect(selection()).toBe('')
@@ -165,6 +170,56 @@ test('applies both range endpoints together and retains the last valid range whi
   await clears[0].trigger('click')
   expect(selection()).toBe('')
 })
+
+test.each([
+  ['clearStartDate', 0, '2026-12-25', '2026-12-24'],
+  ['clearEndDate', 1, '2026-12-23', '2026-12-26'],
+])(
+  'clears only that range field with %s',
+  async (label, index, otherDate, replacement) => {
+    const range = {
+      ...widget,
+      mode: 'range',
+      default_value: '2026-12-23',
+      default_end_date: '2026-12-25',
+    }
+    const store = testApp.store
+    await store.dispatch('dashboardApplication/forceSetWidgets', [range])
+    const type = store.$registry.get('dashboardWidget', range.type)
+    const wrapper = await testApp.mount(type.component, {
+      props: { widget: range },
+      global: { stubs: { teleport: false } },
+    })
+    await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+    const dialog = new DOMWrapper(document.body).get('[role=dialog]')
+    const fields = dialog.findAll('.form-input')
+    const field = fields[index]
+    const input = field.get('input')
+    const otherInput = fields[1 - index].get('input')
+    const clearButton = `button[aria-label="dateFilterWidget.${label}"]`
+    await field.get(clearButton).trigger('click')
+
+    expect(input.element.value).toBe('')
+    expect(otherInput.element.value).toBe(otherDate)
+    expect(field.find(clearButton).exists()).toBe(false)
+    expect(field.find('.form-input__suffix').exists()).toBe(false)
+    expect(
+      store.getters['dashboardApplication/getWidgetValues'][range.id]
+    ).toEqual({
+      start: '2026-12-23',
+      end: '2026-12-25',
+    })
+
+    await input.setValue(replacement)
+    expect(field.find(clearButton).exists()).toBe(true)
+    expect(
+      store.getters['dashboardApplication/getWidgetValues'][range.id]
+    ).toEqual({
+      start: index === 0 ? replacement : otherDate,
+      end: index === 1 ? replacement : otherDate,
+    })
+  }
+)
 
 test('selects both calendar endpoints and displays the edited range in the configured format', async () => {
   const range = {

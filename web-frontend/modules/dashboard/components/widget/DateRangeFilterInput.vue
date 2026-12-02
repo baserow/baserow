@@ -51,7 +51,7 @@
             :model-value="modelValue?.start"
             :date-format="dateFormat"
             :open-date="draft.end || ''"
-            :clearable="false"
+            :clear-label="$t('dateFilterWidget.clearStartDate')"
             @draft="update('start', $event)"
           />
         </FormGroup>
@@ -65,7 +65,7 @@
             :model-value="modelValue?.end"
             :date-format="dateFormat"
             :open-date="draft.start || ''"
-            :clearable="false"
+            :clear-label="$t('dateFilterWidget.clearEndDate')"
             @draft="update('end', $event)"
           />
         </FormGroup>

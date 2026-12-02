@@ -21,16 +21,17 @@
   .form-input__wrapper {
     min-width: 0;
   }
+}
 
-  .form-input__suffix {
-    flex-shrink: 0;
-    padding: 0 16px 0 4px;
-    border-left: 0;
-    background: transparent;
+.dashboard-filter-widget .form-input__suffix,
+.dashboard-date-range__fields .form-input__suffix {
+  flex-shrink: 0;
+  padding: 0 16px 0 4px;
+  border-left: 0;
+  background: transparent;
 
-    &:empty {
-      display: none;
-    }
+  &:empty {
+    display: none;
   }
 }
 

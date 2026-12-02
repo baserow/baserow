@@ -11,7 +11,7 @@
       'form-input--small': size === 'small',
       'form-input--large': size === 'large',
       'form-input--xlarge': size === 'xlarge',
-      'form-input--suffix': hasSuffixSlot,
+      'form-input--suffix': !!$slots.suffix,
       'form-input--no-controls': removeNumberInputControls,
       'form-input--can-clear': canClear,
     }"
@@ -69,14 +69,14 @@
       </a>
     </div>
 
-    <div v-if="hasSuffixSlot" class="form-input__suffix">
+    <div v-if="$slots.suffix" class="form-input__suffix">
       <slot name="suffix"></slot>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, inject } from 'vue'
+import { ref, inject } from 'vue'
 import vPreHydrationInput from '@baserow/modules/core/directives/preHydrationInput'
 
 const props = defineProps({
@@ -176,9 +176,6 @@ function focus() {
 function blur() {
   input.value?.blur()
 }
-
-const slots = useSlots()
-const hasSuffixSlot = computed(() => !!slots.suffix)
 
 defineExpose({ focus, blur })
 </script>

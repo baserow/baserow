@@ -15,14 +15,14 @@
       @keydown.enter.prevent="finishEditing"
       @keydown.esc="calendar.hide()"
     >
-      <template #suffix>
+      <template v-if="draft || $slots.suffix" #suffix>
         <ButtonText
-          v-if="clearable && (draft || modelValue)"
+          v-if="draft"
           button-type="button"
           type="secondary"
           size="small"
           icon="iconoir-cancel"
-          :aria-label="$t('textFilterWidget.clear')"
+          :aria-label="clearLabel || $t('textFilterWidget.clear')"
           @click.stop="clear"
         />
         <slot name="suffix" />
@@ -56,7 +56,7 @@ import { formatDateFilterValue } from '@baserow/modules/dashboard/utils/widgetFi
 const props = defineProps({
   modelValue: { type: String, default: '' },
   dateFormat: { type: String, default: 'ISO' },
-  clearable: { type: Boolean, default: true },
+  clearLabel: { type: String, default: null },
   openDate: { type: String, default: '' },
 })
 const emit = defineEmits(['update:modelValue', 'draft'])
