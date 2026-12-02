@@ -195,10 +195,10 @@ class LocalBaserowServiceType(ServiceType):
         Returns the subject whose permissions and identity this dispatch runs under.
 
         With an integration, that integration's `authorized_subject` acts, as in the
-        builder, automation and dashboard, and its changes are reported as made by
-        the dispatch context's `action_source`. Without one, the dispatch context's
-        actor acts instead. This is the only place a Local Baserow service type
-        may resolve its subject.
+        builder, automation and dashboard. Without one, the dispatch context's
+        actor acts instead. Either way, its changes are reported as made by the
+        dispatch context's `action_source` when it has one. This is the only place
+        a Local Baserow service type may resolve its subject.
 
         :param service: The service being dispatched.
         :param dispatch_context: The context this dispatch runs in.
@@ -221,16 +221,17 @@ class LocalBaserowServiceType(ServiceType):
                 raise ServiceImproperlyConfiguredDispatchException(
                     "The integration has no authorized subject"
                 )
-            if dispatch_context.action_source is not None:
-                set_action_source(authorized_subject, dispatch_context.action_source)
-            return authorized_subject
-
-        if dispatch_context.actor is None:
+            acting_user = authorized_subject
+        elif dispatch_context.actor is None:
             raise ServiceImproperlyConfiguredDispatchException(
                 "No integration selected"
             )
+        else:
+            acting_user = dispatch_context.actor
 
-        return dispatch_context.actor
+        if dispatch_context.action_source is not None:
+            set_action_source(acting_user, dispatch_context.action_source)
+        return acting_user
 
     def requires_integration(self, service: ServiceSubClass) -> bool:
         """
