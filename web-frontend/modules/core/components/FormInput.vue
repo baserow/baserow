@@ -42,6 +42,8 @@
         :required="required"
         :autocomplete="autocomplete"
         :maxlength="maxlength"
+        :aria-invalid="error || undefined"
+        :aria-describedby="error ? errorDescriptionId : undefined"
         @blur="onBlur"
         @click="$emit('click', $event)"
         @focus="$emit('focus', $event)"
@@ -79,6 +81,7 @@ import vPreHydrationInput from '@baserow/modules/core/directives/preHydrationInp
 
 const props = defineProps({
   error: Boolean,
+  errorDescriptionId: { type: String, default: null },
   label: { type: String, default: '' },
   size: {
     type: String,
