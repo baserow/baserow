@@ -1,26 +1,69 @@
-const LIST_OPTIONS = ['integrations', 'ignoreErrors', 'denyUrls']
-const HOOK_OPTIONS = ['beforeSend', 'beforeSendTransaction']
+import {
+  filterAndRedactEvent,
+  SILENCED_ERROR_PATTERNS,
+} from '@baserow/modules/core/utils/sentryErrors'
+import { makeFakeTransport } from '@baserow/modules/core/utils/sentryFakeTransport'
+import { dropRouteParams } from '@baserow/modules/core/utils/sentryTransactions'
+import { redactPrivateLinks } from '@baserow/modules/core/utils/templatePrivateLink'
 
-const chainHooks = (first, second) =>
-  first && second
-    ? (event, hint) => {
-        const kept = first(event, hint)
-        return kept && second(kept, hint)
-      }
-    : first || second
+const redactTransaction = (event) => redactPrivateLinks(dropRouteParams(event))
 
-/**
- * Merges the Sentry config of the app config into the default one of Baserow.
- * Lists are joined and hooks run the default one first, so the app config can add
- * filters but can't skip the ones of Baserow, like the redaction of private links.
- */
-export const mergeSentryConfig = (defaultConfig, userConfig = {}) => {
-  const merged = { ...defaultConfig, ...userConfig }
-  for (const key of LIST_OPTIONS) {
-    merged[key] = [...(defaultConfig[key] || []), ...(userConfig[key] || [])]
+const withAppHook = (prepare, appHook, redact) => {
+  if (!appHook) {
+    return prepare
   }
-  for (const key of HOOK_OPTIONS) {
-    merged[key] = chainHooks(defaultConfig[key], userConfig[key])
+  return async (event, hint) => {
+    const prepared = prepare(event, hint)
+    if (prepared === null) {
+      return null
+    }
+    const result = await appHook(prepared, hint)
+    // An app hook can add fresh URLs or route parameters to an already redacted event.
+    return result === null ? null : redact(result)
   }
-  return merged
+}
+
+export const buildSentryConfig = ({
+  publicConfig,
+  tracingIntegration,
+  userConfig,
+  isDev,
+}) => {
+  const app = userConfig ?? {}
+  const fakeDsn = publicConfig.sentryDsn === 'fake'
+  const fakeTransport = isDev && fakeDsn
+  const defaults = {
+    dsn: fakeDsn ? 'https://fake@localhost/1' : publicConfig.sentryDsn,
+    release: `baserow-web-frontend@${publicConfig.version}`,
+    environment: publicConfig.sentryEnvironment || 'production',
+    integrations: [tracingIntegration],
+    ignoreErrors: SILENCED_ERROR_PATTERNS,
+    tracesSampleRate: parseFloat(publicConfig.sentryTracesSampleRate) || 0,
+    replaysSessionSampleRate: 0,
+    replaysOnErrorSampleRate:
+      parseFloat(publicConfig.sentryReplaysOnErrorSampleRate) || 0,
+  }
+  const beforeSend = (event, hint) => {
+    const kept = filterAndRedactEvent(event, hint)
+    if (fakeTransport && kept) {
+      console.error('[Sentry captured error]', `${hint?.originalException}`)
+    }
+    return kept
+  }
+
+  const config = {
+    ...defaults,
+    ...app,
+    beforeSend: withAppHook(beforeSend, app.beforeSend, redactPrivateLinks),
+    beforeSendTransaction: withAppHook(
+      redactTransaction,
+      app.beforeSendTransaction,
+      redactTransaction
+    ),
+    ...(fakeTransport ? { transport: makeFakeTransport } : {}),
+  }
+  for (const key of ['integrations', 'ignoreErrors', 'denyUrls']) {
+    config[key] = [...(defaults[key] ?? []), ...(app[key] ?? [])]
+  }
+  return config
 }

@@ -1,15 +1,6 @@
 import { useRuntimeConfig, useAppConfig, useRouter } from '#imports'
-import { makeFakeTransport } from './modules/core/utils/sentryFakeTransport'
-import {
-  SILENCED_ERROR_PATTERNS,
-  filterAndRedactEvent,
-} from './modules/core/utils/sentryErrors'
-import { mergeSentryConfig } from './modules/core/utils/sentryConfig'
-import {
-  addReplayOutsidePrivateLinks,
-  redactPrivateLinks,
-} from './modules/core/utils/templatePrivateLink'
-import { dropRouteParams } from './modules/core/utils/sentryTransactions'
+import { buildSentryConfig } from './modules/core/utils/sentryConfig'
+import { addReplayOutsidePrivateLinks } from './modules/core/utils/templatePrivateLink'
 import {
   getReplayOptions,
   isPublishedSite,
@@ -18,45 +9,16 @@ import * as Sentry from '@sentry/nuxt'
 
 const config = useRuntimeConfig()
 const appConfig = useAppConfig()
-const dsn =
-  config.public.sentryDsn === 'fake'
-    ? 'https://fake@localhost/1'
-    : config.public.sentryDsn
-const isDev = import.meta.dev && config.public.sentryDsn === 'fake'
 
-if (dsn && dsn !== '') {
-  const defaultConfig = {
-    dsn,
-    release: `baserow-web-frontend@${config.public.version}`,
-    environment: config.public.sentryEnvironment || 'production',
-    ignoreErrors: SILENCED_ERROR_PATTERNS,
-    integrations: [
-      Sentry.browserTracingIntegration({
-        router: useRouter(),
-      }),
-    ],
-    // Sample rate for performance tracing, configurable via the
-    // SENTRY_TRACES_SAMPLE_RATE env var (shared with the backend).
-    tracesSampleRate: parseFloat(config.public.sentryTracesSampleRate) || 0,
-    replaysSessionSampleRate: 0,
-    // Sample rate for saving a session replay on error, configurable via the
-    // SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE env var to cap replay volume.
-    replaysOnErrorSampleRate:
-      parseFloat(config.public.sentryReplaysOnErrorSampleRate) || 0,
-    ...(isDev ? { transport: makeFakeTransport } : {}),
-    beforeSend(event, hint) {
-      const kept = filterAndRedactEvent(event, hint)
-      if (isDev && kept) {
-        console.error('[Sentry captured error]', `${hint?.originalException}`)
-        return null
-      }
-      return kept
-    },
-    beforeSendTransaction: (event) =>
-      redactPrivateLinks(dropRouteParams(event)),
-  }
-
-  const finalConfig = mergeSentryConfig(defaultConfig, appConfig.sentry?.config)
+if (config.public.sentryDsn) {
+  const finalConfig = buildSentryConfig({
+    publicConfig: config.public,
+    tracingIntegration: Sentry.browserTracingIntegration({
+      router: useRouter(),
+    }),
+    userConfig: appConfig.sentry?.config,
+    isDev: import.meta.dev,
+  })
 
   Sentry.init(finalConfig)
 
