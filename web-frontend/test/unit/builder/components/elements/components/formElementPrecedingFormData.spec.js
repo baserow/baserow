@@ -41,6 +41,24 @@ describe('form elements reading preceding form data', () => {
     ...overrides,
   })
 
+  /** A choice whose options are the comma-separated values of input 1. */
+  const choiceOfInput1 = (id, overrides = {}) => ({
+    id,
+    type: 'choice',
+    label: { formula: '' },
+    default_value: { formula: '' },
+    placeholder: { formula: '' },
+    required: false,
+    multiple: false,
+    show_as_dropdown: false,
+    option_type: 'formulas',
+    options: [],
+    formula_value: { formula: "get('form_data.1')" },
+    formula_name: { formula: "get('form_data.1')" },
+    styles: {},
+    ...overrides,
+  })
+
   /**
    * Creates the given elements at the root of one page, in this order, and
    * mounts a component for each with its own application context and no data
@@ -197,6 +215,94 @@ describe('form elements reading preceding form data', () => {
       ['two', 'two'],
       ['three', 'three'],
     ])
+  })
+
+  test.each([
+    { required: true, isValid: false },
+    { required: false, isValid: true },
+  ])(
+    'a choice drops a value its options no longer have (required: $required)',
+    async ({ required, isValid }) => {
+      const {
+        wrappers: [a, choice],
+        page,
+      } = await mountElements([textInput(1), choiceOfInput1(2, { required })])
+      const entry = () =>
+        store.getters['formData/getElementFormEntry'](page, '2')
+
+      await a.get('input').setValue('one,two')
+      await nextTick()
+      await choice.vm.onSelectionChange('one')
+      await nextTick()
+      expect(entry()).toMatchObject({ value: 'one', isValid: true })
+
+      await a.get('input').setValue('x,y')
+      await nextTick()
+      expect(entry()).toMatchObject({ value: null, isValid })
+      expect(choice.vm.inputValue).toBe(null)
+    }
+  )
+
+  test('a choice keeps a value its options still have', async () => {
+    const {
+      wrappers: [a, choice],
+      page,
+    } = await mountElements([
+      textInput(1),
+      choiceOfInput1(2, { required: true }),
+    ])
+
+    await a.get('input').setValue('one,two')
+    await nextTick()
+    await choice.vm.onSelectionChange('two')
+    await nextTick()
+
+    await a.get('input').setValue('two,three')
+    await nextTick()
+    expect(
+      store.getters['formData/getElementFormEntry'](page, '2')
+    ).toMatchObject({ value: 'two', isValid: true })
+  })
+
+  test('a multiple choice drops the values its options no longer have', async () => {
+    const {
+      wrappers: [a, choice],
+      page,
+    } = await mountElements([
+      textInput(1),
+      choiceOfInput1(2, { required: true, multiple: true }),
+    ])
+    const entry = () => store.getters['formData/getElementFormEntry'](page, '2')
+
+    await a.get('input').setValue('one,two')
+    await nextTick()
+    await choice.vm.onSelectionChange(['one'])
+    await nextTick()
+    expect(entry()).toMatchObject({ value: ['one'], isValid: true })
+
+    await a.get('input').setValue('x,y')
+    await nextTick()
+    expect(entry()).toMatchObject({ value: [], isValid: false })
+  })
+
+  test('a choice default value becomes valid once its options have it', async () => {
+    const {
+      wrappers: [a],
+      page,
+    } = await mountElements([
+      textInput(1),
+      choiceOfInput1(2, { required: true, default_value: { formula: "'x'" } }),
+    ])
+    const entry = () => store.getters['formData/getElementFormEntry'](page, '2')
+    expect(entry()).toMatchObject({ value: 'x', isValid: false })
+
+    await a.get('input').setValue('x,y')
+    await nextTick()
+    expect(entry()).toMatchObject({ value: 'x', isValid: true })
+
+    await a.get('input').setValue('y,z')
+    await nextTick()
+    expect(entry()).toMatchObject({ value: 'x', isValid: false })
   })
 
   test('a rating input value reads an earlier input only', async () => {

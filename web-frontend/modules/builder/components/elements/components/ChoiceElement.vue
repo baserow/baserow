@@ -114,6 +114,7 @@
 <script>
 import { useId } from 'vue'
 
+import _ from 'lodash'
 import changeableFormElement from '@baserow/modules/builder/mixins/changeableFormElement'
 import { ensureString } from '@baserow/modules/core/utils/validator'
 
@@ -183,6 +184,27 @@ export default {
   watch: {
     'element.multiple'() {
       this.setFormData(this.resolvedDefaultValue)
+    },
+    /**
+     * The options can change after a value was chosen, for instance when
+     * their formulas read an earlier form element. A value that is not among
+     * them anymore goes back to the default value, and the validity is
+     * computed again as it depends on the options.
+     */
+    optionsResolved(newOptions, oldOptions) {
+      if (_.isEqual(newOptions, oldOptions)) {
+        return
+      }
+      const optionValues = newOptions.map(({ value }) => value)
+      const selectedValues = Array.isArray(this.inputValue)
+        ? this.inputValue
+        : [this.inputValue]
+      const stillOffered = selectedValues.every(
+        (value) => _.isNil(value) || optionValues.includes(value)
+      )
+      this.setFormData(
+        stillOffered ? this.inputValue : this.resolvedDefaultValue
+      )
     },
   },
   methods: {
