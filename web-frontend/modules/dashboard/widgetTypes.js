@@ -1,5 +1,6 @@
 import isEqual from 'lodash/isEqual'
 import {
+  convertDateFilterValue,
   formatDateFilterValue,
   refreshWidgetSources,
   getTextFilterDefaultValue,
@@ -288,6 +289,11 @@ export class FilterWidgetType extends WidgetType {
       : this.getDefaultValue(widget)
   }
 
+  /** Restore a viewer selection in the mode that survived a failed settings save. */
+  normalizeSelection(widget, value) {
+    return this.getDefaultValue({ ...widget, default_value: value })
+  }
+
   /** Reconcile viewer values; editing links refreshes both old and new targets. */
   afterUpdate(widget, context, previousWidget) {
     this.valueChanged(
@@ -478,6 +484,11 @@ export class DateFilterWidgetType extends FilterWidgetType {
   }
 
   getDefaultValue(widget) {
+    if (widget.mode === 'range') {
+      return widget.default_value && widget.default_end_date
+        ? { start: widget.default_value, end: widget.default_end_date }
+        : ''
+    }
     return widget.default_value || ''
   }
 
@@ -509,13 +520,31 @@ export class DateFilterWidgetType extends FilterWidgetType {
   }
 
   getValueSchema(widget) {
-    return { type: 'string', format: 'date', title: widget.title }
+    const date = { type: 'string', format: 'date' }
+    if (widget.mode === 'range') {
+      return {
+        type: 'object',
+        title: widget.title,
+        properties: {
+          start: {
+            ...date,
+            title: this.app.$i18n.t('dateFilterWidget.startDate'),
+          },
+          end: { ...date, title: this.app.$i18n.t('dateFilterWidget.endDate') },
+        },
+      }
+    }
+    return { ...date, title: widget.title }
+  }
+
+  normalizeSelection(widget, value) {
+    return convertDateFilterValue(value, widget.mode)
   }
 
   getValueAfterUpdate(widget, previousWidget, value, selection) {
     // Clearing the date is an explicit selection until the dashboard is reopened.
-    return selection
-      ? value
-      : super.getValueAfterUpdate(widget, previousWidget, value)
+    if (selection) return this.normalizeSelection(widget, value)
+    if (widget.mode !== previousWidget.mode) return this.getDefaultValue(widget)
+    return super.getValueAfterUpdate(widget, previousWidget, value)
   }
 }

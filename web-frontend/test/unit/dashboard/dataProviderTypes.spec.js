@@ -82,6 +82,39 @@ test('multiple filter values expose an array and support whole-list and index pa
   store.commit('dashboardApplication/RESET')
 })
 
+test('range formulas expose the two inclusive dates and clear both endpoints', async () => {
+  const store = testApp.store
+  const widget = {
+    id: 3,
+    type: 'date_filter',
+    title: 'Ordered',
+    mode: 'range',
+    default_value: '2026-11-29',
+    default_end_date: '2026-12-01',
+  }
+  await store.dispatch('dashboardApplication/forceSetWidgets', [widget])
+  const provider = store.$registry.get('dashboardDataProvider', 'widget_data')
+  expect(provider.isValid(['3', 'start'])).toBe(true)
+  expect(provider.isValid(['3', 'end'])).toBe(true)
+  expect(provider.isValid(['3', 'other'])).toBe(false)
+  const schema = provider.getDataSchema({}).properties[3]
+  expect(schema.type).toBe('object')
+  expect(schema.properties.start.format).toBe('date')
+  expect(schema.properties.end.format).toBe('date')
+  expect(provider.getDataChunk({}, ['3', 'start'])).toBe('2026-11-29')
+  expect(provider.getDataChunk({}, ['3', 'end'])).toBe('2026-12-01')
+  expect(provider.getDataSourceDispatchContext({})[3]).toEqual({
+    start: '2026-11-29',
+    end: '2026-12-01',
+  })
+  await store.dispatch('dashboardApplication/setWidgetValue', {
+    widgetId: 3,
+    value: '',
+  })
+  expect(provider.getDataChunk({}, ['3', 'start'])).toBeNull()
+  expect(provider.getDataChunk({}, ['3', 'end'])).toBeNull()
+})
+
 test('new filter types supply their own formula schema', () => {
   class NumberFilterWidgetType extends FilterWidgetType {
     static getType() {

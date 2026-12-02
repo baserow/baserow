@@ -94,13 +94,23 @@ export const getTextFilterDefaultValue = (widget) => {
     : single
 }
 
-/** Format the canonical calendar day for the input and its target widgets. */
-export const formatDateFilterValue = (value, dateFormat = 'ISO') =>
-  value
-    ? moment
-        .utc(value, 'YYYY-MM-DD', true)
-        .format(getDateMomentFormat(dateFormat))
-    : ''
+/** Only a single-day selection can be carried back into Date mode. */
+export function convertDateFilterValue(value, mode) {
+  if (!value) return ''
+  if (typeof value === 'string') {
+    return mode === 'range' ? { start: value, end: value } : value
+  }
+  if (mode === 'range') return value
+  return value.start === value.end ? value.start : ''
+}
+
+export function formatDateFilterValue(value, dateFormat = 'ISO') {
+  if (!value) return ''
+  const format = getDateMomentFormat(dateFormat)
+  const formatDay = (day) => moment.utc(day, 'YYYY-MM-DD', true).format(format)
+  if (typeof value === 'string') return formatDay(value)
+  return `${formatDay(value.start)} – ${formatDay(value.end)}`
+}
 
 /** Matches the backend limit on a dispatched filter value. */
 export const TEXT_FILTER_MAX_VALUE_LENGTH = 1000
