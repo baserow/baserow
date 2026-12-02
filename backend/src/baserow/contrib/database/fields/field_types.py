@@ -3552,6 +3552,11 @@ class LinkRowFieldType(
             )
         )
 
+    def enhance_field_queryset_for_dependencies(
+        self, queryset: QuerySet[Field], field_model: Type[Field]
+    ) -> QuerySet[Field]:
+        return queryset.select_related("link_row_table")
+
     def prepare_value_for_db(self, instance, value):
         return self.prepare_value_for_db_in_bulk(
             instance, {0: value}, continue_on_error=False
@@ -5185,8 +5190,12 @@ class SelectOptionBaseFieldType(FieldType):
     _db_column_fields = []
 
     def enhance_field_queryset(self, queryset, field):
-        # Prefetch the options so the generated model's select fields can build their
-        # serializer help text without a query per field.
+        return self.enhance_field_queryset_for_dependencies(queryset, field)
+
+    def enhance_field_queryset_for_dependencies(
+        self, queryset: QuerySet[Field], field_model: Type[Field]
+    ) -> QuerySet[Field]:
+        # Model generation validates configured defaults against the field's options.
         return queryset.prefetch_related("select_options")
 
     def _get_select_option_display_map(self, field):

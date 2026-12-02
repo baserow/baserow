@@ -44,6 +44,10 @@ class FieldDependencyHandler:
         :return: The specific dependency fields, nearest first.
         """
 
+        def enhance_dependencies(model, queryset):
+            field_type = field_type_registry.get_by_model(model)
+            return field_type.enhance_field_queryset_for_dependencies(queryset, model)
+
         known_names = {field.name for field in fields}
         dependencies = []
         dependant_ids = [field.id for field in fields]
@@ -56,7 +60,9 @@ class FieldDependencyHandler:
                 table_id=table_id, pk__in=direct_ids.union(via_ids, all=True)
             ).select_related("table__database__workspace", "content_type")
             dependant_ids = []
-            for field in specific_iterator(level):
+            for field in specific_iterator(
+                level, per_content_type_queryset_hook=enhance_dependencies
+            ):
                 if field.name not in known_names:
                     known_names.add(field.name)
                     dependencies.append(field)

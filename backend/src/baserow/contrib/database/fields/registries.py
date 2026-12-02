@@ -502,6 +502,16 @@ class FieldType(
 
         return queryset
 
+    def enhance_field_queryset_for_dependencies(
+        self, queryset: QuerySet[Field], field_model: Type[Field]
+    ) -> QuerySet[Field]:
+        """
+        Load relations used to build a table model when fields of this type are
+        included as dependencies of the requested fields.
+        """
+
+        return queryset
+
     def enhance_field_queryset_for_serialization(
         self, queryset: QuerySet[Field], field: Field
     ) -> QuerySet[Field]:

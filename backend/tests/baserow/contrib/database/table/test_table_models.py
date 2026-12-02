@@ -1537,3 +1537,38 @@ def test_a_field_subset_model_adds_dependencies_in_a_fixed_number_of_queries(
     )
     assert len(many_names) == 3 + 2 * 6
     assert many_queries == few_queries
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_type", ["single_select", "multiple_select"])
+def test_select_dependencies_batch_option_queries_for_model_defaults(
+    data_fixture, field_type
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    handler = FieldHandler()
+    formula_ids = []
+    defaults = {}
+    for i in range(3):
+        field = handler.create_field(user, table, field_type, name=f"Select {i}")
+        option = data_fixture.create_select_option(field=field)
+        default = option.id if field_type == "single_select" else [option.id]
+        handler.update_field(user, field, **{f"{field_type}_default": default})
+        defaults[field.db_column] = default
+        formula = handler.create_field(
+            user,
+            table,
+            "formula",
+            name=f"Formula {i}",
+            formula=f"field('{field.name}')",
+        )
+        formula_ids.append(formula.id)
+
+    with local_cache.context(), CaptureQueriesContext(connection) as few:
+        table.get_model(field_ids=formula_ids[:1])
+    with local_cache.context(), CaptureQueriesContext(connection) as many:
+        model = table.get_model(field_ids=formula_ids)
+
+    assert len(many) == len(few)
+    for column, default in defaults.items():
+        assert model._meta.get_field(column).default == default
