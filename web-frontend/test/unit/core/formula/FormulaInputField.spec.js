@@ -214,6 +214,90 @@ describe('FormulaInputField validates on display', () => {
   })
 })
 
+// ── Validation follows what can be read ─────────────────────────────
+// What a formula can read may change while the formula stays the same, for
+// example when a builder element is moved above the one it reads. The
+// displayed formula is validated again each time the nodes it can read change.
+
+describe('FormulaInputField validates again when its nodes change', () => {
+  let testApp = null
+
+  beforeEach(() => {
+    testApp = new TestApp()
+  })
+
+  afterEach(async () => {
+    await testApp.afterEach()
+  })
+
+  /** Mounts a field whose `page` provider accepts only the `readable` paths. */
+  async function mountField(value, readable = []) {
+    const provider = {
+      getType: () => 'page',
+      isValid: ([name]) => readable.includes(name),
+    }
+    const wrapper = await testApp.mount(FormulaInputField, {
+      props: {
+        value,
+        mode: 'advanced',
+        validationContext: { dataProviderRegistry: [provider] },
+      },
+    })
+    await wrapper.vm.$nextTick()
+    return wrapper
+  }
+
+  async function changeNodes(wrapper) {
+    await wrapper.setProps({ nodesHierarchy: [] })
+    await flushPromises()
+  }
+
+  it('follows a reference that stops and starts being readable', async () => {
+    const readable = ['name']
+    const wrapper = await mountField("get('page.name')", readable)
+    expect(wrapper.vm.isFormulaInvalid).toBe(false)
+
+    readable.pop()
+    await changeNodes(wrapper)
+    expect(wrapper.vm.isFormulaInvalid).toBe(true)
+    expect(wrapper.emitted('update:invalid').at(-1)).toEqual([true])
+    expect(wrapper.emitted('input')).toBeUndefined()
+
+    readable.push('name')
+    await changeNodes(wrapper)
+    expect(wrapper.vm.isFormulaInvalid).toBe(false)
+    expect(wrapper.emitted('update:invalid').at(-1)).toEqual([false])
+  })
+
+  it('keeps the error of an edit that was not emitted', async () => {
+    // The value stays the valid `now()`, only the editor holds `now()(`.
+    const wrapper = await mountField('now()')
+    wrapper.vm.editor.commands.insertContent('(')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.isFormulaInvalid).toBe(true)
+
+    await changeNodes(wrapper)
+    expect(wrapper.vm.isFormulaInvalid).toBe(true)
+  })
+
+  it('keeps the error of a value the editor cannot render', async () => {
+    const wrapper = await mountField('$formula: now()')
+    expect(wrapper.vm.isFormulaInvalid).toBe(true)
+
+    await changeNodes(wrapper)
+    expect(wrapper.vm.isFormulaInvalid).toBe(true)
+  })
+
+  it('stays valid in raw mode', async () => {
+    const wrapper = await mountField("get('page.name')")
+    await wrapper.setProps({ mode: 'raw' })
+    expect(wrapper.vm.isFormulaInvalid).toBe(false)
+
+    await changeNodes(wrapper)
+    expect(wrapper.vm.isFormulaInvalid).toBe(false)
+  })
+})
+
 describe('FormulaInputField mode changes', () => {
   let testApp = null
 

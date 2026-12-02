@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import resolveFormulaMixin from '@baserow/modules/builder/mixins/resolveFormula'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import HeadingElement from '@baserow/modules/builder/components/elements/components/HeadingElement.vue'
@@ -798,6 +799,40 @@ describe('Builder data provider types', () => {
       editor.unmount()
     }
   )
+
+  test('a form element general panel follows a move of the selected element', async () => {
+    const context = formContainerPage()
+    const { page } = context
+    page.elementMap[4].label = { formula: "get('form_data.3')" }
+    const editor = await mountGeneralSidePanel(context, 4)
+    const labelInput = editor.findComponent(FormulaInputField)
+    expect(labelInput.vm.isFormulaInvalid).toBe(false)
+
+    // Input 4 is moved above input 3, which its label reads, and stays
+    // selected, so the panel is not mounted again.
+    const store = useNuxtApp().$store
+    await store.dispatch('element/forceMove', {
+      page,
+      elementId: 4,
+      referenceElementId: 3,
+      position: 'north',
+    })
+    await flushPromises()
+    expect(page.orderedElements.map(({ id }) => id)).toEqual([2, 4, 3])
+    expect(formDataNodeOf(labelInput)).toBeUndefined()
+    expect(labelInput.vm.isFormulaInvalid).toBe(true)
+
+    await store.dispatch('element/forceMove', {
+      page,
+      elementId: 4,
+      referenceElementId: 3,
+      position: 'south',
+    })
+    await flushPromises()
+    expect(formDataIdentifiersOf(labelInput)).toEqual(['3'])
+    expect(labelInput.vm.isFormulaInvalid).toBe(false)
+    editor.unmount()
+  })
 
   test.each([
     ['after form', ['3', '4']],
