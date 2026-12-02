@@ -1,9 +1,5 @@
 <template>
-  <div
-    v-if="activeGuidedTours.length > 0"
-    class="guided-tour-step__container"
-    @click.stop
-  >
+  <div v-if="currentStep" class="guided-tour-step__container" @click.stop>
     <Highlight
       ref="highlight"
       :get-parent="getParent"
@@ -43,6 +39,7 @@ export default {
     return {
       stepIndex: 0,
       showRequestId: 0,
+      shownStep: null,
     }
   },
   computed: {
@@ -96,9 +93,17 @@ export default {
         }
       }
     },
-    activeGuidedTours(value) {
-      if (this.stepIndex > value.length) {
-        this.goto(value.length)
+    allSteps(steps) {
+      if (
+        !this.shownStep ||
+        steps[this.stepIndex]?.constructor === this.shownStep.constructor
+      ) {
+        return
+      }
+      if (steps.length === 0) {
+        this.hide()
+      } else {
+        this.goto(Math.min(this.stepIndex, steps.length - 1))
       }
     },
   },
@@ -119,8 +124,7 @@ export default {
       await this.goto(this.stepIndex + 1)
     },
     async goto(index) {
-      const step = this.allSteps[this.stepIndex]
-      await step.afterShow()
+      await this.shownStep?.afterShow()
 
       this.stepIndex = index
       this.show()
@@ -132,6 +136,7 @@ export default {
       if (requestId !== this.showRequestId || !this.$refs.highlight) {
         return
       }
+      this.shownStep = step
       await step.beforeShow(this.getParent())
       await this.$nextTick()
       // A sidebar transition can finish after the user leaves this step.
@@ -141,7 +146,8 @@ export default {
     },
     async hide() {
       this.showRequestId++
-      await this.currentStep.afterShow()
+      await this.shownStep?.afterShow()
+      this.shownStep = null
       this.$refs.highlight?.hide()
       this.stepIndex = 0
     },
