@@ -1,3 +1,4 @@
+import _ from 'lodash'
 import { mapActions } from 'vuex'
 import element from '@baserow/modules/builder/mixins/element'
 import { FormContainerElementType } from '@baserow/modules/builder/elementTypes'
@@ -145,9 +146,17 @@ export default {
         this.inputValue = newValue
       },
     },
+    /**
+     * The default value is computed again each time data its formulas could
+     * read changes, and an array or an object is then a new one with the same
+     * content. The field only goes back to its default value when that value
+     * really changed, otherwise it would lose what the visitor entered.
+     */
     resolvedDefaultValue: {
-      handler(newValue) {
-        this.inputValue = newValue
+      handler(newValue, oldValue) {
+        if (!_.isEqual(newValue, oldValue)) {
+          this.inputValue = newValue
+        }
       },
       immediate: true,
     },

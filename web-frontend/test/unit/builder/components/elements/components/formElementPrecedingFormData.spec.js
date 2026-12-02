@@ -1,5 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { reactive, nextTick } from 'vue'
+import flushPromises from 'flush-promises'
 
 describe('form elements reading preceding form data', () => {
   let store
@@ -76,9 +77,21 @@ describe('form elements reading preceding form data', () => {
       id: 1,
       elements: [],
       workflowActions: [],
+      dataSources: [],
       graph,
     })
-    const builder = { id: 1, theme: { primary_color: '#ccc' }, pages: [page] }
+    const sharedPage = {
+      id: 2,
+      shared: true,
+      elements: [],
+      workflowActions: [],
+      dataSources: [],
+    }
+    const builder = {
+      id: 1,
+      theme: { primary_color: '#ccc' },
+      pages: [sharedPage, page],
+    }
     const mode = 'public'
     const reactiveElements = elements.map((element) =>
       reactive({ page_id: page.id, ...element })
@@ -314,6 +327,110 @@ describe('form elements reading preceding form data', () => {
     await a.get('input').setValue('y,z')
     await nextTick()
     expect(entry()).toMatchObject({ value: 'x', isValid: false })
+  })
+
+  /** A choice with several values whose options are one, two and three. */
+  const multipleChoice = (id, overrides = {}) =>
+    choiceOfInput1(id, {
+      multiple: true,
+      option_type: 'manual',
+      options: ['one', 'two', 'three'].map((value, index) => ({
+        id: index + 1,
+        value,
+        name: value,
+      })),
+      ...overrides,
+    })
+
+  test.each([
+    {
+      reads: 'its default value reads',
+      choice: { default_value: { formula: "get('form_data.1')" } },
+      input1: 'one',
+    },
+    {
+      reads: 'its options read',
+      choice: { option_type: 'formulas', options: [] },
+      input1: 'one,two,three',
+    },
+  ])(
+    'a multiple choice keeps its values when an earlier input changes that is not the one $reads',
+    async ({ choice: overrides, input1 }) => {
+      const {
+        wrappers: [a, b, choice],
+        page,
+      } = await mountElements([
+        textInput(1),
+        textInput(2),
+        multipleChoice(3, overrides),
+      ])
+
+      await a.get('input').setValue(input1)
+      await nextTick()
+      await choice.vm.onSelectionChange(['one', 'three'])
+      await nextTick()
+      expect(formDataValue(page, 3)).toEqual(['one', 'three'])
+
+      await b.get('input').setValue('hello')
+      await nextTick()
+      expect(formDataValue(page, 3)).toEqual(['one', 'three'])
+      expect(choice.vm.inputValue).toEqual(['one', 'three'])
+    }
+  )
+
+  test('a multiple choice takes its default value again when it changes', async () => {
+    const {
+      wrappers: [a, choice],
+      page,
+    } = await mountElements([
+      textInput(1),
+      multipleChoice(2, { default_value: { formula: "get('form_data.1')" } }),
+    ])
+
+    await a.get('input').setValue('one')
+    await nextTick()
+    expect(formDataValue(page, 2)).toEqual(['one'])
+    await choice.vm.onSelectionChange(['one', 'three'])
+    await nextTick()
+    expect(formDataValue(page, 2)).toEqual(['one', 'three'])
+
+    await a.get('input').setValue('two')
+    await nextTick()
+    expect(formDataValue(page, 2)).toEqual(['two'])
+  })
+
+  test('a multiple record selector keeps its values when an earlier input changes that its default value does not read', async () => {
+    const {
+      wrappers: [a, b, recordSelector],
+      page,
+    } = await mountElements([
+      textInput(1),
+      textInput(2),
+      {
+        id: 3,
+        type: 'record_selector',
+        data_source_id: null,
+        items_per_page: 5,
+        label: { formula: '' },
+        default_value: { formula: "get('form_data.1')" },
+        placeholder: { formula: '' },
+        option_name_suffix: { formula: '' },
+        required: false,
+        multiple: true,
+        styles: {},
+      },
+    ])
+
+    await a.get('input').setValue('1,2')
+    await flushPromises()
+    expect(formDataValue(page, 3)).toEqual([1, 2])
+    await recordSelector.vm.onSelectionChange([1, 3])
+    await nextTick()
+    expect(formDataValue(page, 3)).toEqual([1, 3])
+
+    await b.get('input').setValue('hello')
+    await flushPromises()
+    expect(formDataValue(page, 3)).toEqual([1, 3])
   })
 
   test('a rating input value reads an earlier input only', async () => {

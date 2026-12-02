@@ -20,6 +20,7 @@
 </template>
 
 <script>
+import _ from 'lodash'
 import formElement from '@baserow/modules/builder/mixins/formElement'
 import { ensureString } from '@baserow/modules/core/utils/validator'
 import UserFileService from '@baserow/modules/core/services/userFile'
@@ -124,11 +125,15 @@ export default {
     // override the default mixin method because we want to use the one with metadata
     resolvedDefaultValue() {},
     resolvedDefaultValueWithMetadata: {
-      handler(value) {
+      handler(value, oldValue) {
         if (import.meta.client) {
           this.updatedMetadata()
         }
-        this.inputValue = value
+        // Like the mixin, only go back to the default value when it really
+        // changed, to keep the files the visitor added.
+        if (!_.isEqual(value, oldValue)) {
+          this.inputValue = value
+        }
       },
       immediate: true,
     },
