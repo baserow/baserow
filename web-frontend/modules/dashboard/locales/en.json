@@ -116,7 +116,13 @@
   },
   "dateFilterWidget": {
     "name": "Date filter",
-    "description": "Filter widgets by a selected date",
+    "description": "Filter widgets by a date or date range",
+    "date": "Date",
+    "range": "Date range",
+    "selectRange": "Select date range",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "reversedRange": "The end date must be on or after the start date.",
     "chooseDateField": "Choose a date field",
     "noDateFields": "This table has no date fields you can filter."
   },

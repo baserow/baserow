@@ -17,7 +17,7 @@
     >
       <template #suffix>
         <ButtonText
-          v-if="draft || modelValue"
+          v-if="clearable && (draft || modelValue)"
           button-type="button"
           type="secondary"
           size="small"
@@ -34,7 +34,7 @@
           inline
           monday-first
           :model-value="pickerDate"
-          :open-date="pickerDate || new Date()"
+          :open-date="pickerDate || calendarStart"
           :language="datePickerLanguage"
           class="datepicker"
           @update:model-value="chooseDate"
@@ -56,8 +56,10 @@ import { formatDateFilterValue } from '@baserow/modules/dashboard/utils/widgetFi
 const props = defineProps({
   modelValue: { type: String, default: '' },
   dateFormat: { type: String, default: 'ISO' },
+  clearable: { type: Boolean, default: true },
+  openDate: { type: String, default: '' },
 })
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'draft'])
 const { datePickerLanguage } = useDatePickerLanguage()
 
 const calendar = ref(null)
@@ -71,9 +73,14 @@ const valid = computed(
 // The calendar uses browser-local days. Keep the selected day independent
 // of the timezone used to compare the target field's timestamps.
 const pickerDate = computed(() =>
-  props.modelValue
-    ? moment(props.modelValue, 'YYYY-MM-DD', true).toDate()
+  draft.value && valid.value
+    ? moment(draft.value, inputFormat.value, true).toDate()
     : null
+)
+const calendarStart = computed(() =>
+  props.openDate
+    ? moment(props.openDate, 'YYYY-MM-DD', true).toDate()
+    : new Date()
 )
 watch(
   [() => props.modelValue, () => props.dateFormat],
@@ -93,13 +100,15 @@ function openCalendar(event) {
 function update(value) {
   draft.value = value
   touched.value = false
-  if (value && valid.value) {
-    emit('update:modelValue', parsed.value.format('YYYY-MM-DD'))
-  }
+  const day = value && valid.value ? parsed.value.format('YYYY-MM-DD') : ''
+  // A range needs to know when its other endpoint is unfinished or invalid.
+  emit('draft', valid.value ? day : null)
+  if (day) emit('update:modelValue', day)
 }
 function clear() {
   draft.value = ''
   touched.value = false
+  emit('draft', '')
   emit('update:modelValue', '')
 }
 function finishEditing() {

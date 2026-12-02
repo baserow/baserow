@@ -109,3 +109,36 @@
     color: $palette-neutral-700;
   }
 }
+
+.dashboard-date-range__trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: $palette-neutral-1200;
+  font: inherit;
+  cursor: pointer;
+
+  span {
+    @extend %ellipsis;
+  }
+
+  i {
+    flex-shrink: 0;
+    color: $palette-neutral-700;
+  }
+}
+
+.dashboard-date-range__context {
+  width: min(280px, calc(100vw - 24px));
+  padding: 16px;
+}
+
+.dashboard-date-range__fields {
+  display: grid;
+  gap: 12px;
+}

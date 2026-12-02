@@ -1,3 +1,4 @@
+import { DOMWrapper } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import DashboardWidget from '@baserow/modules/dashboard/components/widget/DashboardWidget'
 
@@ -123,3 +124,102 @@ test.each(['keydown.enter', 'blur'])(
     ).toBe('')
   }
 )
+
+test('applies both range endpoints together and retains the last valid range while editing', async () => {
+  const rangeWidget = {
+    ...widget,
+    mode: 'range',
+    date_format: 'EU',
+    default_value: null,
+    default_end_date: null,
+  }
+  const store = testApp.store
+  await store.dispatch('dashboardApplication/forceSetWidgets', [rangeWidget])
+  const type = store.$registry.get('dashboardWidget', widget.type)
+  const wrapper = await testApp.mount(type.component, {
+    props: { widget: rangeWidget },
+    global: { stubs: { teleport: false } },
+  })
+  const selection = () =>
+    store.getters['dashboardApplication/getWidgetValues'][widget.id]
+  await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+  const [start, end] = new DOMWrapper(document.body)
+    .get('[role=dialog].dashboard-date-range__context')
+    .findAll('input.form-input__input')
+  await start.setValue('29/02/2024')
+  expect(selection()).toBe('')
+  await end.setValue('28/02/2024')
+  expect(selection()).toBe('')
+  await end.setValue('29/02/2024')
+  expect(selection()).toEqual({ start: '2024-02-29', end: '2024-02-29' })
+  await start.setValue('31/02/2024')
+  await end.setValue('02/03/2024')
+  expect(selection()).toEqual({ start: '2024-02-29', end: '2024-02-29' })
+  await start.setValue('01/03/2024')
+  expect(selection()).toEqual({ start: '2024-03-01', end: '2024-03-02' })
+  await end.setValue('')
+  await end.trigger('blur')
+  expect(selection()).toEqual({ start: '2024-03-01', end: '2024-03-02' })
+  const clears = wrapper.findAll('button[aria-label="textFilterWidget.clear"]')
+  expect(clears).toHaveLength(1)
+  await clears[0].trigger('click')
+  expect(selection()).toBe('')
+})
+
+test('selects both calendar endpoints and displays the edited range in the configured format', async () => {
+  const range = {
+    ...widget,
+    mode: 'range',
+    date_format: 'US',
+    default_value: '2024-02-10',
+    default_end_date: '2024-02-20',
+  }
+  const store = testApp.store
+  await store.dispatch('dashboardApplication/forceSetWidgets', [range])
+  const type = store.$registry.get('dashboardWidget', range.type)
+  const wrapper = await testApp.mount(type.component, {
+    props: { widget: range },
+    global: {
+      stubs: {
+        teleport: false,
+        DatePicker: {
+          template:
+            '<button v-for="day in [12, 29]" @click="chooseDay(day)">{{ day }}</button>',
+          emits: ['update:modelValue'],
+          methods: {
+            chooseDay(day) {
+              this.$emit('update:modelValue', new Date(2024, 1, day))
+            },
+          },
+        },
+      },
+    },
+  })
+  const body = new DOMWrapper(document.body)
+  const button = wrapper.get('button[aria-haspopup="dialog"]')
+  expect(button.text()).toBe('02/10/2024 – 02/20/2024')
+  await button.trigger('click')
+  const dialog = body.get('[role=dialog].dashboard-date-range__context')
+  expect(dialog.element.contains(document.activeElement)).toBe(true)
+  const [start, end] = dialog.findAll('input.form-input__input')
+  const chooseDay = async (input, day) => {
+    await input.trigger('focus')
+    const calendar = body.get('.datepicker-context:not(.visibility-hidden)')
+    await calendar
+      .findAll('button')
+      .find((cell) => cell.text() === day)
+      .trigger('click')
+  }
+  await chooseDay(start, '12')
+  await chooseDay(end, '29')
+  expect(
+    store.getters['dashboardApplication/getWidgetValues'][range.id]
+  ).toEqual({
+    start: '2024-02-12',
+    end: '2024-02-29',
+  })
+  expect(button.text()).toBe('02/12/2024 – 02/29/2024')
+  await end.trigger('keydown.esc')
+  expect(button.attributes('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(button.element)
+})
