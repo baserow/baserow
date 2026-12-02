@@ -1,8 +1,8 @@
-# ADR 016: Workspace-level integrations
+# ADR 017: Workspace-level integrations
 
 |              |                                                |
 | ------------ | ---------------------------------------------- |
-| Status       | Proposed                                       |
+| Status       | Accepted                                       |
 | Date         | 2026-10-29                                     |
 | Issue        | https://github.com/baserow/baserow/issues/6015 |
 | Author       | Tsering Paljor (@paljort)                      |
