@@ -560,6 +560,12 @@ class CoreHTTPTriggerService(Service):
         help_text="The maximum time to wait for the workflow response in seconds.",
     )
 
+    class Meta:
+        indexes = [
+            # Every incoming webhook request looks its trigger up by uid.
+            models.Index(fields=["uid"], name="integ_http_trigger_uid_idx"),
+        ]
+
 
 class CoreInboundEmailTriggerService(Service):
     """
