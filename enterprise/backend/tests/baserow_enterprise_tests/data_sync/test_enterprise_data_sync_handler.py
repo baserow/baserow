@@ -841,6 +841,7 @@ END:VCALENDAR""",
     assert job.data_sync_id == periodic_data_sync.data_sync_id
     assert job.triggered_by == DATA_SYNC_JOB_TRIGGERED_BY_PERIODIC
     assert job.state == JOB_FINISHED
+    assert job.action_source == "scheduled"
 
 
 @pytest.mark.django_db(transaction=True)

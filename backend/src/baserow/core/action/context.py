@@ -13,6 +13,8 @@ from baserow.api.sessions import (
 ACTION_SOURCE_USER_ATTR = "action_source"
 BROWSER_ACTION_SOURCE = "browser"
 API_ACTION_SOURCE = "api"
+PUBLIC_ACTION_SOURCE = "public"
+SCHEDULED_ACTION_SOURCE = "scheduled"
 
 
 def set_action_source(user: AbstractUser, source: str | None) -> None:
@@ -30,13 +32,16 @@ def set_action_source(user: AbstractUser, source: str | None) -> None:
 def get_action_source(user: AbstractUser | None) -> str:
     """
     :param user: The user doing the actions.
-    :return: The channel set for the user, else the browser when the request
-        named a client session, else the API.
+    :return: The channel set for the user, else a public page for an anonymous
+        visitor, else the browser when the request named a client session, else
+        the API.
     """
 
     source = getattr(user, ACTION_SOURCE_USER_ATTR, None)
     if source is not None:
         return source
+    if user is not None and user.is_anonymous:
+        return PUBLIC_ACTION_SOURCE
     if get_untrusted_client_session_id(user) is not None:
         return BROWSER_ACTION_SOURCE
     return API_ACTION_SOURCE

@@ -1,5 +1,7 @@
 from unittest.mock import patch
 
+from django.contrib.auth.models import AnonymousUser
+
 import pytest
 
 from baserow.api.sessions import set_untrusted_client_session_id
@@ -22,6 +24,10 @@ def test_the_source_follows_the_client_session_unless_one_is_set(data_fixture):
 
     set_action_source(user, "assistant")
     assert get_action_source(user) == "assistant"
+
+
+def test_an_anonymous_visitor_acts_from_a_public_page():
+    assert get_action_source(AnonymousUser()) == "public"
 
 
 @pytest.mark.django_db
