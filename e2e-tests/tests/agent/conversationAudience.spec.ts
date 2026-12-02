@@ -170,7 +170,7 @@ test("a support team can approve privately after the author leaves", async ({
       .filter({ hasText: "Who can approve tool calls" });
     await approval
       .locator(".dropdown__selected")
-      .getByText("Editors and higher", { exact: true })
+      .getByText("Editor role and higher", { exact: true })
       .click();
     await approval
       .getByText("Specific users or teams", { exact: true })
@@ -264,7 +264,7 @@ test("a triggered conversation appears shared and a teammate can continue it onc
           response.request().method() === "PUT"
       );
       await continuing.locator(".dropdown__selected").click();
-      await continuing.getByText("Editors and higher", { exact: true }).click();
+      await continuing.getByText("Editor role and higher", { exact: true }).click();
       expect((await saved).ok()).toBe(true);
       const { data: trigger } = await getClient(user).post(
         `agent/${agent.id}/triggers/`,

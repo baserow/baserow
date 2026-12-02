@@ -11,14 +11,14 @@
   },
   "localBaserowIntegrationType": {
     "localBaserowNoUser": "Not configured",
-    "localBaserowWorkspaceHint": "Runs as {name} in all applications in this workspace",
-    "localBaserowWorkspaceSubjectHint": "Runs as {name} ({type}) in all applications in this workspace",
-    "localBaserowPromotionHint": "It will run as you in all applications in this workspace.",
-    "localBaserowPromotionReauthorizeHint": "It will run as you instead of {name} in all applications in this workspace. Undoing this won't make it run as {name} again.",
-    "localBaserowPromotionSubjectHint": "It will keep running as {name} ({type}) in all applications in this workspace.",
-    "localBaserowPromotionUnauthorizedHint": "Nobody has authorized it yet, so it will run as you in all applications in this workspace.",
-    "localBaserowPromotionAccessHint": "Builders of any application in this workspace can then read and change rows as you, in the tables they can open.",
-    "localBaserowPromotionSubjectAccessHint": "Builders of any application in this workspace can then read and change rows as {name}, in the tables they can open.",
+    "localBaserowWorkspaceHint": "Runs as {name} in all builders in this workspace",
+    "localBaserowWorkspaceSubjectHint": "Runs as {name} ({type}) in all builders in this workspace",
+    "localBaserowPromotionHint": "It will run as you in all builders in this workspace.",
+    "localBaserowPromotionReauthorizeHint": "It will run as you instead of {name} in all builders in this workspace. Undoing this won't make it run as {name} again.",
+    "localBaserowPromotionSubjectHint": "It will keep running as {name} ({type}) in all builders in this workspace.",
+    "localBaserowPromotionUnauthorizedHint": "Nobody has authorized it yet, so it will run as you in all builders in this workspace.",
+    "localBaserowPromotionAccessHint": "Anyone who can configure a builder in this workspace can then read and change rows as you, in the tables they can open.",
+    "localBaserowPromotionSubjectAccessHint": "Anyone who can configure a builder in this workspace can then read and change rows as {name}, in the tables they can open.",
     "errorTrashedIdentity": "The authorized identity has been trashed",
     "errorNoUser": "No user or identity has authorized this integration."
   },
@@ -34,7 +34,7 @@
     "slackBotSummary": "Bot token set",
     "slackBotNoToken": "Not configured",
     "errorNoToken": "No bot token has been set.",
-    "slackBotWarning": "Anyone who can build in this application can send messages through this bot, and can replace its token. Use a bot whose access you are happy to share."
+    "slackBotWarning": "Anyone who can configure this builder can send messages through this bot, and can replace its token. Use a bot whose access you are happy to share."
   },
   "serviceType": {
     "localBaserowGetRow": "Get a single row",
@@ -145,7 +145,7 @@
   "localBaserowForm": {
     "subject": "Authenticate as",
     "currentUser": "My user account",
-    "currentUserDescription": "Warning: using your account gives everyone who has edit permissions to the application full access to the data you have access to.",
+    "currentUserDescription": "Warning: using your account gives everyone who can configure this builder full access to the data you have access to.",
     "identityRole": "Workspace role: {role}",
     "noIdentities": "You do not have any identities yet",
     "addIdentity": "Add identity",
@@ -289,7 +289,7 @@
     "listOfRecordsDescription": "For tables, repeats and other collection elements.",
     "aList": "A list",
     "queryParamsHelp": "Query parameters are added to the URL as ?name=value.",
-    "headersHelp": "Header values are left out when the application is exported.",
+    "headersHelp": "Header values are left out when the builder is exported.",
     "timeoutHelper": "Up to {max} seconds.",
     "listPath": "Path to the list",
     "listPathPlaceholder": "data.items",

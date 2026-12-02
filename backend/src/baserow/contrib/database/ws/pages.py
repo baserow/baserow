@@ -18,6 +18,7 @@ from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.registries import view_type_registry
 from baserow.core.exceptions import PermissionDenied, UserNotInWorkspace
 from baserow.core.handler import CoreHandler
+from baserow.core.utils import is_storable_string
 from baserow.ws.registries import PageType, PresenceFocusType
 
 
@@ -85,6 +86,18 @@ def table_presence_space_name(table_id: int) -> str | None:
 class PublicViewPageType(PageType):
     type = "view"
     parameters = ["slug", "token"]
+
+    def clean_parameters(self, slug=None, token=None, **kwargs):
+        """
+        :return: The slug and the optional token, or None when the slug is not a
+            valid string or the token is neither a valid string nor null.
+        """
+
+        if not is_storable_string(slug) or not (
+            token is None or is_storable_string(token)
+        ):
+            return None
+        return {"slug": slug, "token": token}
 
     def get_presence_space_name(self, slug=None, token=None, **kwargs) -> str | None:
         if not slug:

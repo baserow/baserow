@@ -274,6 +274,46 @@ def test_template_family_helpers(data_fixture):
 
 
 @pytest.mark.django_db
+def test_old_revision_workspace_ids_leave_out_latest_listed_and_reviewed_revisions(
+    data_fixture, django_assert_num_queries
+):
+    data_fixture.create_template()
+    listed_then_in_review = data_fixture.create_user_template()
+    data_fixture.set_user_template_revision_states(
+        listed_then_in_review, ["private", "public", "in_review"]
+    )
+    private = data_fixture.create_user_template()
+    data_fixture.set_user_template_revision_states(private, ["private"] * 3)
+    shared = private.revisions.get(version=3).workspace
+    data_fixture.create_user_template_revision(private, workspace=shared)
+    rejected = data_fixture.create_user_template()
+    data_fixture.set_user_template_revision_states(rejected, ["rejected", "private"])
+    listed_blocked = data_fixture.create_user_template()
+    data_fixture.set_user_template_revision_states(
+        listed_blocked, ["public_blocked", "private"]
+    )
+    deleted = data_fixture.create_user_template()
+    data_fixture.set_user_template_revision_states(deleted, ["public", "private"])
+    data_fixture.set_user_template_state(deleted, "marked")
+    data_fixture.create_user_template().workspace.delete()
+    roots = [listed_then_in_review, private, rejected, listed_blocked, deleted]
+    for root in roots:
+        root.refresh_from_db()
+        root.full_clean(exclude=["open_application"])
+
+    with django_assert_num_queries(1):
+        old = set(Template.objects.old_revision_workspace_ids())
+
+    assert old == {
+        listed_then_in_review.workspace_id,
+        private.workspace_id,
+        private.revisions.get(version=2).workspace_id,
+        deleted.workspace_id,
+        deleted.revisions.get().workspace_id,
+    }
+
+
+@pytest.mark.django_db
 def test_user_templates_require_approval_by_default():
     assert CoreHandler().get_settings().user_templates_require_approval is True
 

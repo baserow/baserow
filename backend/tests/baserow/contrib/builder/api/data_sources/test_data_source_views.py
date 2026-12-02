@@ -3681,3 +3681,104 @@ def test_dispatch_data_source_refuses_table_of_another_workspace(
     )
     assert response.status_code == HTTP_400_BAD_REQUEST
     assert response.json() == expected
+
+
+def _create_data_source_and_foreign_element(data_fixture):
+    """
+    Returns a token, a page with a list rows data source, and an element of a
+    workspace the user is not a member of.
+    """
+
+    user, token = data_fixture.create_user_and_token()
+    builder = data_fixture.create_builder_application(user=user)
+    page = data_fixture.create_builder_page(builder=builder)
+    integration = data_fixture.create_local_baserow_integration(
+        application=builder, authorized_user=user, name="test"
+    )
+    table, _, _ = data_fixture.build_table(
+        user=user,
+        database=data_fixture.create_database_application(workspace=builder.workspace),
+        columns=[("Name", "text")],
+        rows=[["Peter"]],
+    )
+    data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
+        user=user, page=page, integration=integration, table=table
+    )
+
+    other_user = data_fixture.create_user()
+    other_builder = data_fixture.create_builder_application(user=other_user)
+    other_page = data_fixture.create_builder_page(builder=other_builder)
+    foreign_element = data_fixture.create_builder_table_element(page=other_page)
+
+    return token, page, data_source, foreign_element
+
+
+REFINEMENT_FORBIDDEN_RESPONSE = {
+    "error": "ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN",
+    "detail": "Data source filter, search and/or sort fields error: The data "
+    "source is not available for the dispatched element.",
+}
+
+
+@pytest.mark.django_db
+def test_dispatch_data_sources_with_element_of_another_workspace(
+    api_client, data_fixture
+):
+    token, page, _, foreign_element = _create_data_source_and_foreign_element(
+        data_fixture
+    )
+
+    response = api_client.post(
+        reverse("api:builder:data_source:dispatch-all", kwargs={"page_id": page.id}),
+        {"metadata": {"data_source": {"element": foreign_element.id}}},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json() == REFINEMENT_FORBIDDEN_RESPONSE
+
+
+@pytest.mark.django_db
+def test_simulate_dispatch_data_source_with_element_of_another_workspace(
+    api_client, data_fixture
+):
+    token, _, data_source, foreign_element = _create_data_source_and_foreign_element(
+        data_fixture
+    )
+
+    response = api_client.post(
+        reverse(
+            "api:builder:data_source:simulate-dispatch",
+            kwargs={"data_source_id": data_source.id},
+        ),
+        {"metadata": {"data_source": {"element": foreign_element.id}}},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json() == REFINEMENT_FORBIDDEN_RESPONSE
+
+
+@pytest.mark.django_db
+def test_get_record_names_with_element_of_another_workspace(api_client, data_fixture):
+    token, _, data_source, foreign_element = _create_data_source_and_foreign_element(
+        data_fixture
+    )
+    url = reverse(
+        "api:builder:data_source:record-names",
+        kwargs={"data_source_id": data_source.id},
+    )
+    body = {"metadata": {"data_source": {"element": foreign_element.id}}}
+
+    response = api_client.generic(
+        "GET",
+        f"{url}?record_ids=1",
+        data=json.dumps(body),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json() == REFINEMENT_FORBIDDEN_RESPONSE

@@ -5,8 +5,10 @@
     small-label
     required
   >
-    <template v-if="isNotApplied" #after-label>
+    <template v-if="isNotApplied || $slots['after-label']" #after-label>
+      <slot name="after-label" />
       <Badge
+        v-if="isNotApplied"
         v-tooltip="$t('textFilterWidget.notAppliedHelp')"
         color="yellow"
         size="small"

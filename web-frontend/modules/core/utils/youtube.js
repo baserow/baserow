@@ -48,21 +48,27 @@ export function loadYouTubeIframeApi() {
 
 /**
  * Creates a player that immediately starts playing and calls `onEnded` when the video
- * has finished.
+ * has finished. Resolves once the player is ready, because its methods, like
+ * `loadVideoById`, only exist from then on.
  */
 export async function createYouTubePlayer(element, videoId, onEnded) {
   const YT = await loadYouTubeIframeApi()
-  return new YT.Player(element, {
-    host: PLAYER_HOST,
-    videoId,
-    playerVars: { autoplay: 1, rel: 0, modestbranding: 1 },
-    events: {
-      onReady: (event) => event.target.playVideo(),
-      onStateChange: (event) => {
-        if (event.data === YT.PlayerState.ENDED) {
-          onEnded()
-        }
+  return await new Promise((resolve) => {
+    new YT.Player(element, {
+      host: PLAYER_HOST,
+      videoId,
+      playerVars: { autoplay: 1, rel: 0, modestbranding: 1 },
+      events: {
+        onReady: (event) => {
+          event.target.playVideo()
+          resolve(event.target)
+        },
+        onStateChange: (event) => {
+          if (event.data === YT.PlayerState.ENDED) {
+            onEnded()
+          }
+        },
       },
-    },
+    })
   })
 }

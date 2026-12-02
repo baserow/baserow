@@ -325,7 +325,7 @@ describe('TextFilterWidget', () => {
 })
 
 describe('TextFilterWidget input', () => {
-  test('applies decimal input live, keeps the previous value on error, and clears', async () => {
+  test('applies numbers live and distinguishes incomplete drafts from invalid input', async () => {
     const config = { ...widget, input_format: 'number', default_value: '0' }
     const store = testApp.store
     await store.dispatch('dashboardApplication/forceSetWidgets', [config])
@@ -334,6 +334,8 @@ describe('TextFilterWidget input', () => {
     })
     const input = wrapper.get('input')
     const field = wrapper.get('.form-input')
+    const errorHint =
+      '.control__label .dashboard-text-filter-widget__input-error'
     expect(input.element.value).toBe('0')
 
     await input.setValue('-12345678901234567890,05')
@@ -342,20 +344,46 @@ describe('TextFilterWidget input', () => {
       '-12345678901234567890.05'
     )
 
-    for (const invalid of ['-', '12,', 'abc']) {
-      await input.setValue(invalid)
-      expect(field.classes('form-input--error')).toBe(false)
+    for (const [draft, showErrorWhileTyping] of [
+      ['abc', true],
+      ['-', false],
+      ['12,', false],
+      ['+.', false],
+    ]) {
+      await input.setValue(draft)
+      expect(field.classes('form-input--error')).toBe(showErrorWhileTyping)
+      expect(wrapper.find(errorHint).exists()).toBe(showErrorWhileTyping)
+      expect(input.attributes('aria-invalid')).toBe(
+        showErrorWhileTyping ? 'true' : undefined
+      )
+      expect(store.getters['dashboardApplication/getWidgetValues'][1]).toBe(
+        '-12345678901234567890.05'
+      )
       await input.trigger('blur')
       expect(field.classes('form-input--error')).toBe(true)
+      expect(input.attributes('aria-invalid')).toBe('true')
+      const descriptionId = input.attributes('aria-describedby')
+      const hint = wrapper.get(errorHint)
+      expect(hint.attributes('tabindex')).toBe('0')
+      expect(hint.attributes('aria-describedby')).toBe(descriptionId)
+      expect(wrapper.get(`#${descriptionId}`).text()).toBe(
+        'textFilterWidget.invalidNumber'
+      )
       expect(wrapper.find('.control__messages').exists()).toBe(false)
       expect(store.getters['dashboardApplication/getWidgetValues'][1]).toBe(
         '-12345678901234567890.05'
       )
     }
 
-    await input.setValue('')
-    await input.trigger('blur')
+    await input.setValue('12,25')
     expect(field.classes('form-input--error')).toBe(false)
+    expect(input.attributes('aria-invalid')).toBeUndefined()
+    expect(wrapper.find(errorHint).exists()).toBe(false)
+    expect(store.getters['dashboardApplication/getWidgetValues'][1]).toBe(
+      '12.25'
+    )
+
+    await input.setValue('')
     expect(store.getters['dashboardApplication/getWidgetValues'][1]).toBe('')
     store.commit('dashboardApplication/RESET')
   })

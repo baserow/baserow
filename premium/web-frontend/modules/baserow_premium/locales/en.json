@@ -236,7 +236,7 @@
     "applicationUsers": "Application users",
     "applicationUsersDescription": "The total number of application users in published application builder user sources.",
     "licensedTo": "Licensed to",
-    "applications": "Applications / databases",
+    "applications": "Builders",
     "unlimited": "Unlimited",
     "rowUsage": "Row usage",
     "storeUsage": "Storage usage",

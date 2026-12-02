@@ -1,5 +1,23 @@
 <template>
   <FilterWidgetFormGroup :widget="widget" :store-prefix="storePrefix">
+    <template v-if="numberInputError" #after-label>
+      <span
+        v-tooltip:[numberErrorTooltipOptions]="
+          $t('textFilterWidget.invalidNumber')
+        "
+        class="dashboard-text-filter-widget__input-error"
+        tabindex="0"
+        :aria-describedby="numberErrorId"
+        tooltip-position="top"
+        @pointerdown.stop
+        @mousedown.stop
+      >
+        <i class="iconoir-warning-circle" aria-hidden="true" />
+        <span :id="numberErrorId" hidden>
+          {{ $t('textFilterWidget.invalidNumber') }}
+        </span>
+      </span>
+    </template>
     <div
       v-if="widget.mode === 'dropdown'"
       class="dashboard-text-filter-widget__dropdown-wrapper"
@@ -67,6 +85,7 @@
       v-else
       v-model="inputValue"
       :error="numberInputError"
+      :error-description-id="numberErrorId"
       class="dashboard-filter-widget__input"
       :class="{ 'dashboard-filter-widget__input--active': value !== '' }"
       icon-left="iconoir-filter"
@@ -86,7 +105,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import {
   isTextFilterNumberInput,
   normalizeTextFilterNumber,
@@ -111,6 +130,8 @@ const value = useFilterWidgetValue(props)
 const numberInput = computed(() => isTextFilterNumberInput(props.widget))
 const numberDraft = ref(null)
 const numberInputError = ref(false)
+const numberErrorId = useId()
+const numberErrorTooltipOptions = { showOnFocus: true }
 const inputValue = computed({
   get: () =>
     numberInput.value ? (numberDraft.value ?? value.value) : value.value,
@@ -120,8 +141,10 @@ const inputValue = computed({
       return
     }
     numberDraft.value = draft
-    numberInputError.value = false
     const normalized = normalizeTextFilterNumber(draft)
+    // Wait until blur if adding a digit would complete the number.
+    numberInputError.value =
+      normalized === null && normalizeTextFilterNumber(`${draft}0`) === null
     if (normalized !== null && normalized !== value.value) {
       value.value = normalized
     }

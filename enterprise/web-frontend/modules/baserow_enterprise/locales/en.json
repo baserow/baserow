@@ -40,7 +40,7 @@
     "continue": "Who can continue triggered conversations",
     "managePeople": "Manage people and teams ({count})",
     "loadError": "Couldn’t load agent permissions.",
-    "EDITOR": "Editors and higher",
+    "EDITOR": "Editor role and higher",
     "CUSTOM": "Specific users or teams",
     "NOBODY": "Nobody",
     "EVERYONE": "Everyone in the workspace",
@@ -425,15 +425,15 @@
   "roles": {
     "admin": {
       "name": "Admin",
-      "description": "Can fully configure and edit workspaces and applications."
+      "description": "Can fully configure and edit workspaces and builders."
     },
     "builder": {
       "name": "Builder",
-      "description": "Can fully configure and edit applications."
+      "description": "Can fully configure and edit builders."
     },
     "editor": {
       "name": "Editor",
-      "description": "Can fully edit data but not configure applications or workspaces."
+      "description": "Can fully edit data but not configure builders or workspaces."
     },
     "commenter": {
       "name": "Commenter",
@@ -489,7 +489,7 @@
   },
   "scopeInvitationTarget": {
     "title": "Share {name}",
-    "application": "Application",
+    "application": "Builder",
     "table": "Table",
     "view": "View",
     "linkAdminWarning": "Anyone with this link becomes an admin of {name}, and admins can manage everything in it, including who has access to it and its invite links. Only share it with people you trust.",
@@ -497,9 +497,9 @@
     "targetName": "{type}: {name}"
   },
   "invitationDataType": {
-    "scopeTarget": "{name} ({type}, {role})",
+    "scopeTarget": "{name} ({type}, {role} role)",
     "teamTarget": "{name} (team)",
-    "scopeTypeApplication": "application",
+    "scopeTypeApplication": "builder",
     "scopeTypeTable": "table",
     "scopeTypeView": "view",
     "scopeTypeOther": "object"
@@ -561,7 +561,7 @@
   },
   "subjectRoleAssignments": {
     "location": "{type} in {path}",
-    "application": "Application",
+    "application": "Builder",
     "table": "Table",
     "view": "View",
     "remove": "Remove the role on {name}",
@@ -624,7 +624,7 @@
     "advancedWebhooks": "Advanced webhooks",
     "advancedWebhooksContent": "Trigger webhooks when a row enters a specific view — great for automating workflows based on filter conditions.",
     "fieldLevelPermissions": "Field-level permissions",
-    "fieldLevelPermissionsContent": "Control who can edit specific fields in a table. Set permissions for editors, builders, admins, or completely disable modifications to field values.",
+    "fieldLevelPermissionsContent": "Control who can edit specific fields in a table. Set permissions for the editor, builder and admin roles, or completely disable modifications to field values.",
     "builderBranding": "Application branding",
     "builderBrandingContent": "White label the branding of your application by removing the 'Made with Baserow' branding in the footer of your application.",
     "builderFileInputElement": "File input element",
@@ -644,7 +644,7 @@
     "semanticSearch": "Semantic search",
     "semanticSearchContent": "Find rows by the meaning of their text instead of exact words, and use the results in automations, applications and agents.",
     "automaticSnapshots": "Automatic snapshots",
-    "automaticSnapshotsContent": "Snapshot your applications on a schedule, for the whole workspace or one application at a time, so there's always a recent copy to go back to. The oldest unprotected snapshots are replaced as new ones are taken."
+    "automaticSnapshotsContent": "Snapshot your builders on a schedule, for the whole workspace or one builder at a time, so there's always a recent copy to go back to. The oldest unprotected snapshots are replaced as new ones are taken."
   },
   "assistantSidebarItem": {
     "title": "Kuma AI"
@@ -726,7 +726,7 @@
     "no_records": "No teams"
   },
   "exportWorkspaceModalWarning": {
-    "message": "Please be aware that an export will not include any permissions set on the application and its tables."
+    "message": "Please be aware that an export will not include any permissions set on the builder and its tables."
   },
   "auditLogSidebarWorkspace": {
     "title": "Audit log"
@@ -953,11 +953,11 @@
     "title": "Edit field permissions",
     "description": "Choose who can edit values in {fieldName}.",
     "question": "Who can edit this field?",
-    "editorTitle": "Editors and higher (default)",
+    "editorTitle": "Editor role and higher (default)",
     "editorDescription": "Users with Editor, Builder, and Admin roles",
-    "builderTitle": "Builders and higher",
+    "builderTitle": "Builder role and higher",
     "builderDescription": "Users with Builder and Admin roles",
-    "adminTitle": "Admins only",
+    "adminTitle": "Admin role only",
     "adminDescription": "Users with Admin roles",
     "customTitle": "Specific users, identities, or teams",
     "customDescription": "Only selected users, identities, and team members who already have an Editor, Builder, or Admin role",
@@ -1184,7 +1184,7 @@
     "everyMinutesLabel": "Every how many minutes",
     "minutePastLabel": "Minutes past the hour (UTC)",
     "timezoneLabel": "Timezone",
-    "maxSnapshotsNote": "Each application keeps up to its max snapshots, set in the snapshots modal or as the workspace default. Once it's reached, a new snapshot replaces the oldest unprotected one. Applications with a max of 0 are skipped.",
+    "maxSnapshotsNote": "Each builder keeps up to its max snapshots, set in the snapshots modal or as the workspace default. Once it's reached, a new snapshot replaces the oldest unprotected one. Builders with a max of 0 are skipped.",
     "everyMinutes": "Every minute | Every {minutes} minutes",
     "everyHour": "Every hour at minute {minute} (UTC)",
     "everyDay": "Every day at {time}",
@@ -1200,37 +1200,37 @@
   },
   "automaticSnapshotsSettings": {
     "title": "Automatic snapshots",
-    "intro": "Snapshot this workspace's applications on a schedule. Each one follows the workspace schedule, has its own, or is turned off.",
-    "upsell": "Snapshot every application in this workspace on a schedule, and keep the most recent copies.",
+    "intro": "Snapshot this workspace's builders on a schedule. Each one follows the workspace schedule, has its own, or is turned off.",
+    "upsell": "Snapshot every builder in this workspace on a schedule, and keep the most recent copies.",
     "workspaceSchedule": "Workspace schedule",
-    "workspaceScheduleOff": "The workspace schedule is turned off, so applications without their own schedule aren't snapshotted.",
-    "workspaceScheduleNone": "Set up one schedule for every application in this workspace, including the ones created later. Applications can still have their own.",
+    "workspaceScheduleOff": "The workspace schedule is turned off, so builders without their own schedule aren't snapshotted.",
+    "workspaceScheduleNone": "Set up one schedule for every builder in this workspace, including the ones created later. Builders can still have their own.",
     "setUpWorkspace": "Set up a workspace schedule",
     "removeWorkspace": "Remove workspace schedule",
-    "covers": "Applications following it: {count}",
+    "covers": "Builders following it: {count}",
     "nextRun": "Next: {date}",
-    "applications": "Schedule per application",
-    "searchPlaceholder": "Search applications",
+    "applications": "Schedule per builder",
+    "searchPlaceholder": "Search builders",
     "selected": "Selected: {count}",
     "applySchedule": "Apply a schedule",
     "clearSelection": "Clear selection",
-    "selectAll": "Select all applications",
-    "columnApplication": "Application",
+    "selectAll": "Select all builders",
+    "columnApplication": "Builder",
     "columnFollows": "Follows",
     "columnSchedule": "Schedule",
     "columnActions": "Actions",
     "badgeNotScheduled": "Not scheduled",
     "rowActions": "Actions for {name}",
-    "noApplications": "This workspace has no applications yet.",
-    "noSearchResults": "No applications match your search.",
+    "noApplications": "This workspace has no builders yet.",
+    "noSearchResults": "No builders match your search.",
     "customise": "Give it its own schedule",
     "turnOff": "Turn off",
     "turnOn": "Turn on",
-    "bulkTitle": "Schedule for the selected applications"
+    "bulkTitle": "Schedule for the selected builders"
   },
   "automaticSnapshotFailedNotification": {
     "title": "Automatic snapshot of {name} failed.",
-    "description": "{error} Open the application's snapshots modal for details."
+    "description": "{error} Open the builder's snapshots modal for details."
   },
   "kumaInlinePrompt": {
     "createWithKuma": "Create with Kuma AI",
