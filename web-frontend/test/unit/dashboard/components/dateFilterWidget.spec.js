@@ -22,7 +22,9 @@ test.each([
 ])('displays and reads dates in %s format', async (format, initial, entry) => {
   const formattedWidget = { ...widget, date_format: format }
   const store = testApp.store
-  await store.dispatch('dashboardApplication/forceSetWidgets', [formattedWidget])
+  await store.dispatch('dashboardApplication/forceSetWidgets', [
+    formattedWidget,
+  ])
   const type = store.$registry.get('dashboardWidget', widget.type)
   const wrapper = await testApp.mount(type.component, {
     props: { widget: formattedWidget },
