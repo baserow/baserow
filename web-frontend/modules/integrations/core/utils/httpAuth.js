@@ -180,32 +180,40 @@ export function getBaseUrlOfRequest(url) {
   }
 }
 
+// A word that can be a scheme, like `Bearer` or `Token`: a header token.
+const SCHEME = /^([!#$%&'*+.^_`|~0-9A-Za-z-]+)\s+/
+
+// The schemes the form lists, in the case it lists them.
+const KNOWN_SCHEMES = ['Bearer', 'Token']
+
 /**
  * The values to create an HTTP authentication with, taken from a request
- * sending its key in an `Authorization` header: Bearer when its value starts
- * with `Bearer `, the header itself otherwise. The key is only taken when the
- * value is only text, as a data reference isn't a key that can be stored.
+ * sending its key in an `Authorization` header. It's always the Authorization
+ * header type: a first word followed by a space becomes the scheme, like
+ * `Bearer` or `Token`, and a value without one is the key alone. The key is
+ * only taken when the value is only text, as a data reference isn't a key
+ * that can be stored.
  *
  * @param {object} url The URL of the request, a formula value.
  * @param {object} header The `Authorization` header row.
  * @returns {object} The values of the new integration.
  */
 export function getHTTPAuthPrefillValues(url, header) {
-  const values = { base_url: getBaseUrlOfRequest(url) }
+  const values = { base_url: getBaseUrlOfRequest(url), auth_type: 'bearer' }
   const plainText = getFormulaPlainText(header?.value)
-  const isBearer = /^bearer\s/i.test(
-    plainText ?? getFormulaLeadingText(header?.value)
-  )
-  if (isBearer) {
-    values.auth_type = 'bearer'
-  } else {
-    values.auth_type = 'header'
-    values.key_name = 'Authorization'
+  const text = (plainText ?? getFormulaLeadingText(header?.value)).trimStart()
+  if (plainText !== null && !text.trim()) {
+    // Nothing typed yet: the type's own default scheme.
+    return values
   }
+  const word = text.match(SCHEME)?.[1]
+  values.scheme = word
+    ? KNOWN_SCHEMES.find(
+        (known) => known.toLowerCase() === word.toLowerCase()
+      ) || word
+    : ''
   if (plainText !== null) {
-    const key = (
-      isBearer ? plainText.replace(/^bearer\s+/i, '') : plainText
-    ).trim()
+    const key = (word ? text.replace(SCHEME, '') : text).trim()
     if (key) {
       values.key = key
     }
