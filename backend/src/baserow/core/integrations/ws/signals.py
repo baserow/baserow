@@ -14,7 +14,10 @@ from baserow.core.integrations.operations import (
     ReadIntegrationOperationType,
 )
 from baserow.core.integrations.registries import integration_type_registry
-from baserow.core.integrations.tasks import broadcast_to_workspace_integration_users
+from baserow.core.integrations.tasks import (
+    broadcast_to_application_integration_users,
+    broadcast_to_workspace_integration_users,
+)
 from baserow.core.models import Application
 from baserow.core.object_scopes import ApplicationObjectScopeType
 from baserow.ws.tasks import broadcast_to_permitted_users
@@ -29,6 +32,7 @@ def _broadcast_on_commit(
     scope_id: int,
     integration_type: str | None,
     previous_application: Application | None = None,
+    integration: Integration | None = None,
 ):
     """
     Broadcasts an event about an integration of the given application once the
@@ -67,6 +71,10 @@ def _broadcast_on_commit(
                 web_socket_id,
                 integration_type=integration_type,
             )
+        elif integration is not None:
+            broadcast_to_application_integration_users.delay(
+                workspace_id, integration.id, get_payload(), web_socket_id
+            )
         else:
             broadcast_to_permitted_users.delay(
                 workspace_id,
@@ -98,6 +106,7 @@ def integration_created(
         IntegrationObjectScopeType.type,
         integration.id,
         integration.get_type().type,
+        integration=integration,
     )
 
 
@@ -123,6 +132,7 @@ def integration_updated(
         integration.id,
         integration.get_type().type,
         previous_application=previous_application,
+        integration=integration,
     )
 
 

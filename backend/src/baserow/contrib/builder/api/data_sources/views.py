@@ -159,11 +159,12 @@ class DataSourcesView(APIView):
                 service_type_registry.get_serializer(
                     data_source.service,
                     DataSourceSerializer,
-                    context={"data_source": data_source},
+                    context={"data_source": data_source, "user": request.user},
                 ).data
                 if data_source.service
                 else DataSourceSerializer(
-                    data_source, context={"data_source": data_source}
+                    data_source,
+                    context={"data_source": data_source, "user": request.user},
                 ).data
             )
             for data_source in data_sources
@@ -237,11 +238,11 @@ class DataSourcesView(APIView):
             serializer = service_type_registry.get_serializer(
                 data_source.service,
                 DataSourceSerializer,
-                context={"data_source": data_source},
+                context={"data_source": data_source, "user": request.user},
             )
         else:
             serializer = DataSourceSerializer(
-                data_source, context={"data_source": data_source}
+                data_source, context={"data_source": data_source, "user": request.user}
             )
         return Response(serializer.data)
 
@@ -372,11 +373,12 @@ class DataSourceView(APIView):
             serializer = service_type_registry.get_serializer(
                 data_source_updated.service,
                 DataSourceSerializer,
-                context={"data_source": data_source_updated},
+                context={"data_source": data_source_updated, "user": request.user},
             )
         else:
             serializer = DataSourceSerializer(
-                data_source_updated, context={"data_source": data_source_updated}
+                data_source_updated,
+                context={"data_source": data_source_updated, "user": request.user},
             )
 
         return Response(serializer.data)
@@ -485,7 +487,7 @@ class MoveDataSourceView(APIView):
         serializer = service_type_registry.get_serializer(
             moved_data_source.service,
             DataSourceSerializer,
-            context={"data_source": moved_data_source},
+            context={"data_source": moved_data_source, "user": request.user},
         )
         return Response(serializer.data)
 
@@ -628,7 +630,7 @@ class SimulateDispatchDataSourceView(APIView):
         serializer = service_type_registry.get_serializer(
             data_source.service,
             DataSourceSerializer,
-            context={"data_source": data_source},
+            context={"data_source": data_source, "user": request.user},
         )
 
         return Response(serializer.data)

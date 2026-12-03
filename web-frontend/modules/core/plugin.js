@@ -91,6 +91,7 @@ import { CloudflareTurnstileCaptchaProviderType } from '@baserow/modules/core/ca
 
 import { DefaultErrorPageType } from '@baserow/modules/core/errorPageTypes'
 import {
+  UsagePermissionsIdentitySettingsType,
   GeneralIdentitySettingsType,
   McpServerIdentitySettingsType,
 } from '@baserow/modules/core/identitySettingsTypes'
@@ -229,6 +230,10 @@ export default defineNuxtPlugin({
     registry.register(
       'identitySettings',
       new GeneralIdentitySettingsType(context)
+    )
+    registry.register(
+      'identitySettings',
+      new UsagePermissionsIdentitySettingsType(context)
     )
     registry.register(
       'identitySettings',

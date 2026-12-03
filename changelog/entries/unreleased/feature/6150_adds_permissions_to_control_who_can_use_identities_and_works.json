@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Adds permissions to control who can use identities and workspace integrations",
+    "issue_origin": "github",
+    "issue_number": 6150,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-03"
+}

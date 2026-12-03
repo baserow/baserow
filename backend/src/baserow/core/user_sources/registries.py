@@ -80,7 +80,7 @@ class UserSourceType(
         :return: The updated values.
         """
 
-        return self.prepare_integration_values(values)
+        return self.check_usage_permissions(values, user, instance)
 
     def after_create(self, user, user_source, values):
         """

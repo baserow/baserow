@@ -629,9 +629,7 @@ def test_the_tab_that_started_the_sign_in_isnt_sent_the_real_time_update(
 ):
     user, token = data_fixture.create_user_and_token()
     application = data_fixture.create_builder_application(user=user)
-    broadcast = mocker.patch(
-        "baserow.core.integrations.ws.signals.broadcast_to_permitted_users.delay"
-    )
+    broadcast = mocker.patch("baserow.ws.tasks.broadcast_to_users")
 
     response = api_client.post(
         url("start"),
@@ -646,9 +644,9 @@ def test_the_tab_that_started_the_sign_in_isnt_sent_the_real_time_update(
     complete(api_client, token, state, code="code")
 
     [call] = broadcast.call_args_list
-    assert call.args[4]["type"] == "integration_created"
-    assert call.args[4]["integration"]["connected"] is True
-    assert call.args[5] == "opener-tab"
+    assert call.args[1]["type"] == "integration_created"
+    assert call.args[1]["integration"]["connected"] is True
+    assert call.kwargs["ignore_web_socket_id"] == "opener-tab"
 
 
 @pytest.mark.django_db

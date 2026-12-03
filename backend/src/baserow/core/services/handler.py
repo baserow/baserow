@@ -354,6 +354,7 @@ class ServiceHandler:
         """
 
         self._check_service_integration(service, application_id)
+        dispatch_context.check_service_usage_permissions(service)
         return service.get_type().get_record_names(
             service, record_ids, dispatch_context
         )

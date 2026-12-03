@@ -1,5 +1,6 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import IntegrationCreateEditModal from '@baserow/modules/core/components/integrations/IntegrationCreateEditModal'
+import IntegrationEditForm from '@baserow/modules/core/components/integrations/IntegrationEditForm'
 import OAuthAccountForm from '@baserow/modules/integrations/oauthAccount/components/OAuthAccountForm'
 import {
   TEST_OAUTH_TYPE,
@@ -88,7 +89,12 @@ describe('IntegrationCreateEditModal', () => {
 
   test('a type whose form creates the integration hides the create button', async () => {
     const unregister = registerTestOAuthType(testApp)
-    const application = { id: 1, workspace: { id: 1 }, integrations: [] }
+    const application = {
+      id: 1,
+      type: 'shared',
+      workspace: { id: 1 },
+      integrations: [],
+    }
     testApp.mock.onGet('/integrations/oauth/test_oauth/config/').reply(200, {
       configured: true,
       redirect_uri: 'https://b.io/integrations/test_oauth/oauth-callback',
@@ -108,6 +114,9 @@ describe('IntegrationCreateEditModal', () => {
     await wrapper.vm.$nextTick()
     await wrapper.vm.$nextTick()
 
+    expect(
+      wrapper.findComponent(IntegrationEditForm).props('hiddenFormFields')
+    ).toEqual(['usage_permissions'])
     const buttons = document.body.querySelectorAll('.actions--right button')
     expect([...buttons].map((b) => b.textContent.trim())).not.toContain(
       'action.create'

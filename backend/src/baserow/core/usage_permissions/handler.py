@@ -1,0 +1,187 @@
+"""Shared storage access, validation and evaluation of delegation policies."""
+
+from django.contrib.auth.models import AbstractUser
+from django.db.models import Model, QuerySet
+
+from rest_framework import serializers
+
+from baserow.core.exceptions import PermissionDenied
+from baserow.core.models import Workspace
+from baserow.core.registries import subject_type_registry
+from baserow.core.usage_permissions.models import UsagePermissionsPolicy
+from baserow.core.usage_permissions.types import UsagePolicy, UsageSubject
+
+USAGE_SUBJECT_TYPES = {"auth.User", "baserow_enterprise.Team"}
+
+
+class UsagePermissions:
+    """Evaluate delegation policies; owner-specific subclasses configure storage."""
+
+    policy_model: type[UsagePermissionsPolicy]
+
+    @staticmethod
+    def list_subjects(
+        workspace: Workspace, search: str = ""
+    ) -> QuerySet[Model, UsageSubject]:
+        """Build a searchable queryset of eligible workspace people and teams.
+
+        Identity accounts are excluded. Results remain lazy and are ordered by
+        display name, subject type and ID for deterministic pagination.
+
+        :param workspace: The workspace containing the candidate delegates.
+        :param search: Search text handled by each registered subject type.
+        :return: Rows containing subject_type, subject_id and subject_name.
+        """
+        options = []
+        for type_name in sorted(USAGE_SUBJECT_TYPES):
+            subject_type = subject_type_registry.registry.get(type_name)
+            if subject_type is None:
+                continue
+            queryset = subject_type.get_options_queryset(workspace, search=search)
+            if type_name == "auth.User":
+                queryset = queryset.filter(profile__user_type="human")
+            options.append(
+                queryset.values("subject_type", "subject_id", "subject_name")
+            )
+        return (
+            options[0]
+            .union(*options[1:])
+            .order_by("subject_name", "subject_type", "subject_id")
+        )
+
+    @classmethod
+    def get(cls, owner: Model) -> UsagePolicy:
+        """Read the owner's policy using the configured policy model.
+
+        :param owner: The object referenced by the configured policy model.
+        :return: Explicit delegates, or None when everyone may use the owner.
+        """
+        return cls.policy_model.objects.get_for(owner)
+
+    @classmethod
+    def set(cls, owner: Model, policy: UsagePolicy) -> None:
+        """Store the owner's policy using the configured policy model.
+
+        An absent or empty policy removes the restriction. Cached policy reads
+        on this owner are invalidated by the policy manager.
+
+        :param owner: The object referenced by the configured policy model.
+        :param policy: Explicit delegates, or None to restore Everyone.
+        """
+        cls.policy_model.objects.set_for(owner, policy)
+
+    @staticmethod
+    def subjects(policy: list[UsageSubject]) -> dict[tuple[str, int], Model]:
+        """Resolve allowlist subjects in one query per registered subject type.
+
+        :param policy: Delegate references to resolve, without validating access.
+        :return: Existing subjects indexed by type and ID; missing references
+            and unregistered subject types are omitted.
+        """
+        subjects = {}
+        for type_name in USAGE_SUBJECT_TYPES:
+            subject_type = subject_type_registry.registry.get(type_name)
+            ids = {
+                entry["subject_id"]
+                for entry in policy
+                if entry["subject_type"] == type_name
+            }
+            if subject_type is not None and ids:
+                subjects.update(
+                    {
+                        (type_name, subject.id): subject
+                        for subject in subject_type.get_queryset().filter(pk__in=ids)
+                    }
+                )
+        return subjects
+
+    @classmethod
+    def validate(cls, policy: UsagePolicy, workspace: Workspace) -> None:
+        """Validate delegate references against their authoritative workspace.
+
+        An absent or empty policy allows everyone. Explicit policies may contain
+        only existing people or teams from this workspace, excluding identities.
+
+        :param policy: The proposed delegate references.
+        :param workspace: The workspace whose members may be selected.
+        :raises serializers.ValidationError: If any reference is ineligible.
+        """
+        if not policy:
+            return
+        subjects = cls.subjects(policy)
+        valid = len(subjects) == len(
+            {(entry["subject_type"], entry["subject_id"]) for entry in policy}
+        )
+        for type_name in USAGE_SUBJECT_TYPES:
+            subject_type = subject_type_registry.registry.get(type_name)
+            selected = [
+                subject for (kind, _), subject in subjects.items() if kind == type_name
+            ]
+            if not selected:
+                continue
+            valid = valid and all(subject_type.are_in_workspace(selected, workspace))
+            if type_name == "auth.User":
+                valid = valid and all(
+                    subject.profile.user_type == "human" for subject in selected
+                )
+        if not valid:
+            raise serializers.ValidationError(
+                {
+                    "usage_permissions": "Select existing people or teams in this workspace."
+                }
+            )
+
+    @staticmethod
+    def allows(
+        policy: UsagePolicy, user: AbstractUser | None, workspace: Workspace
+    ) -> bool:
+        """Evaluate a policy using current workspace and team membership.
+
+        Empty policies allow everyone; callers enforce general access separately.
+        Explicit policies require an active authenticated workspace member, either
+        named directly or included in a selected team. Grants are not cached.
+
+        :param policy: The restriction to evaluate, or None for Everyone.
+        :param user: The actor requesting access, if one is available.
+        :param workspace: The workspace owning the delegated resource.
+        :return: Whether this policy permits the actor.
+        """
+        if not policy:
+            return True
+        if user is None or not user.is_authenticated or not user.is_active:
+            return False
+        user_type = subject_type_registry.get("auth.User")
+        if not user_type.is_in_workspace(user, workspace):
+            return False
+        for entry in policy:
+            if entry["subject_type"] == "auth.User":
+                if entry["subject_id"] == user.id:
+                    return True
+            elif entry["subject_type"] == "baserow_enterprise.Team":
+                subject_type = subject_type_registry.registry.get(entry["subject_type"])
+                if subject_type is None:
+                    continue
+                team = (
+                    subject_type.get_queryset().filter(pk=entry["subject_id"]).first()
+                )
+                if (
+                    team is not None
+                    and subject_type.is_in_workspace(team, workspace)
+                    and user in subject_type.get_users_included_in_subject(team)
+                ):
+                    return True
+        return False
+
+    @classmethod
+    def check(
+        cls, policy: UsagePolicy, user: AbstractUser | None, workspace: Workspace
+    ) -> None:
+        """Enforce a usage policy without replacing general access checks.
+
+        :param policy: The restriction to evaluate, or None for Everyone.
+        :param user: The actor requesting access, if one is available.
+        :param workspace: The workspace owning the delegated resource.
+        :raises PermissionDenied: If the policy excludes the actor.
+        """
+        if not cls.allows(policy, user, workspace):
+            raise PermissionDenied(user)

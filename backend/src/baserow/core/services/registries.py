@@ -22,6 +22,7 @@ from loguru import logger
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from baserow.core.exceptions import PermissionException
 from baserow.core.formula import resolve_formula
 from baserow.core.formula.exceptions import (
     InvalidFormulaContext,
@@ -303,7 +304,7 @@ class ServiceType(
         :return: The updated values.
         """
 
-        return self.prepare_integration_values(values)
+        return self.check_usage_permissions(values, user, instance)
 
     def export_prepared_values(self, instance: Service):
         """
@@ -553,7 +554,7 @@ class ServiceType(
             except BaserowFormulaException as e:
                 message = f"Error in formula for {label}: {str(e)}"
                 raise ServiceImproperlyConfiguredDispatchException(message) from e
-            except DispatchException:
+            except (DispatchException, PermissionException):
                 raise
             except Exception as e:
                 logger.exception(f"Unexpected error for {label}")
@@ -676,6 +677,8 @@ class ServiceType(
         :param dispatch_context: The context used for the dispatch.
         :return: The service dispatch result if any.
         """
+
+        dispatch_context.check_service_usage_permissions(service)
 
         # If simulated, try to return existing sample data
         if (

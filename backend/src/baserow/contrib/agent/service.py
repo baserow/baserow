@@ -24,6 +24,7 @@ from baserow.core.exceptions import PermissionDenied
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.handler import IdentityHandler
 from baserow.core.identities.service import IdentityService
+from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.integrations.operations import UpdateIntegrationOperationType
 from baserow.core.models import UserProfile
 from baserow.core.operations import (
@@ -33,6 +34,8 @@ from baserow.core.operations import (
 from baserow.core.signals import application_pending_count_updated, application_updated
 from baserow.core.subjects import UserSubjectType
 from baserow.core.types import PermissionCheck
+from baserow.core.usage_permissions.handler import UsagePermissions
+from baserow.core.user.identity import is_identity
 
 from .action_tools.handler import AgentActionHandler
 from .action_tools.signals import agent_action_updated
@@ -177,6 +180,9 @@ class AgentService:
             identities = identities.none()
         if search := search.strip():
             identities = identities.filter(first_name__icontains=search)
+        identities = IdentityUsagePermissionsHandler.filter_queryset(
+            identities, user, agent.workspace
+        )
         return identities.values("id", name=F("first_name"))
 
     @transaction.atomic
@@ -213,6 +219,16 @@ class AgentService:
         current_run_as = [getattr(agent, field) for field in self.handler.run_as_fields]
         if any(run_as) and run_as != current_run_as:
             IdentityService().check_can_bind(user, agent.workspace)
+        resulting_run_as = [
+            values.get(field, getattr(agent, field))
+            for field in self.handler.run_as_fields
+        ]
+        if all(resulting_run_as):
+            subject = self.handler.get_run_as_subject(*resulting_run_as)
+            if is_identity(subject):
+                UsagePermissions.check(
+                    IdentityUsagePermissionsHandler.get(subject), user, agent.workspace
+                )
         allowed_tools = values.get("allowed_tools") or []
         for name in allowed_tools:
             agent_tool_type_registry.get(name).raise_if_deactivated(agent.workspace)

@@ -15,7 +15,11 @@ from baserow.contrib.builder.data_sources.models import DataSource
 from baserow.contrib.builder.elements.handler import ElementHandler
 from baserow.contrib.builder.handler import BuilderHandler
 from baserow.contrib.builder.pages.models import Page
+from baserow.core.integrations.usage_permissions import (
+    IntegrationUsagePermissionsHandler,
+)
 from baserow.core.services.dispatch_context import DispatchContext
+from baserow.core.services.models import Service
 from baserow.core.services.utils import ServiceAdhocRefinements
 
 if TYPE_CHECKING:
@@ -101,6 +105,18 @@ class BuilderDispatchContext(DispatchContext):
 
         # Early call to quickly trigger a validation error
         self.request_data
+
+    def check_service_usage_permissions(self, service: Service) -> None:
+        """Enforce current delegation in drafts, including nested and cached reads.
+
+        Published builders have no workspace of their own and intentionally keep
+        executing under the published integration's authorization.
+        """
+
+        if self.page.builder.workspace_id is not None and service.integration_id:
+            IntegrationUsagePermissionsHandler.check_usage(
+                service.integration, getattr(self.request, "user", None)
+            )
 
     @cached_property
     def element(self) -> "Element":
