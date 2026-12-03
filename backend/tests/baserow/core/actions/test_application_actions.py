@@ -1,9 +1,12 @@
+from unittest.mock import patch
+
 from django.db import transaction
 
 import pytest
 from pytest_unordered import unordered
 
 from baserow.core.action.handler import ActionHandler
+from baserow.core.action.models import Action
 from baserow.core.action.registries import action_type_registry
 from baserow.core.action.scopes import WorkspaceActionScopeType
 from baserow.core.actions import (
@@ -309,6 +312,24 @@ def test_can_redo_builder_creation(data_fixture):
 
     CreateApplicationActionType.redo(user, params, None)
     assert Application.objects.filter(id=builder.id).exists()
+
+
+@pytest.mark.django_db
+@patch("baserow.core.action.signals.action_done.send")
+def test_builder_creation_is_signalled_without_an_undoable_action(
+    action_done_mock, data_fixture
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+
+    builder = CreateApplicationActionType.do(user, workspace, "builder", name="Site")
+
+    [done] = action_done_mock.call_args_list
+    assert done.kwargs["action_type"] is CreateApplicationActionType
+    assert done.kwargs["workspace"] == workspace
+    assert done.kwargs["action_params"]["application_type"] == "builder"
+    assert done.kwargs["action_params"]["application_id"] == builder.id
+    assert not Action.objects.exists()
 
 
 @pytest.mark.django_db

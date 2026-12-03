@@ -443,20 +443,21 @@ class CreateApplicationActionType(UndoableActionType):
             application.specific_class
         )
 
-        # Only register an action if this application type supports actions.
-        # At the moment, the builder application doesn't use actions and need
-        # to bypass registering.
+        params = cls.Params(
+            workspace.id,
+            workspace.name,
+            application_type.type,
+            application.id,
+            application.name,
+            init_with_data,
+        )
+        scope = cls.scope(workspace.id)
         if application_type.supports_actions:
-            params = cls.Params(
-                workspace.id,
-                workspace.name,
-                application_type.type,
-                application.id,
-                application.name,
-                init_with_data,
-            )
-            cls.register_action(
-                user, params, scope=cls.scope(workspace.id), workspace=workspace
+            cls.register_action(user, params, scope=scope, workspace=workspace)
+        else:
+            # Not stored so it can't be undone, yet analytics and audit log see it.
+            cls.send_action_done_signal(
+                user, dataclasses.asdict(params), scope, workspace
             )
 
         return application
