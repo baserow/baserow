@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from pydantic_ai import ToolReturn
 
 from baserow.contrib.agent import database_previews
+from baserow.contrib.agent.constants import TOOL_MAX_RESULT_CHARACTERS
 from baserow.contrib.agent.database_previews import table_reference
 from baserow.contrib.agent.previews import StepPreview
 from baserow.contrib.agent.registries import AgentToolType, agent_tool_type_registry
@@ -37,6 +38,7 @@ from baserow.core.tools.errors import (
     ToolErrorCode,
     ToolInputError,
 )
+from baserow.core.tools.results import json_length
 
 from .utils import agent_url
 
@@ -453,6 +455,27 @@ def test_agent_form_creation_does_not_notify_user_with_same_id(
         recipient=user, notification__type="form_submitted"
     ).exists()
     assert not form.users_to_notify_on_submit.exists()
+
+
+@pytest.mark.django_db
+def test_listed_rows_too_long_for_the_model_are_cut_to_the_first_ones(workspace_data):
+    model = workspace_data.table.get_model()
+    name = workspace_data.table.field_set.get(primary=True)
+    model.objects.bulk_create(
+        model(**{f"field_{name.id}": "x" * 3_000}) for _ in range(10)
+    )
+
+    listed = call_tool(
+        agent_tool_type_registry.get("list_table_rows"),
+        workspace_data.ctx,
+        {"table_id": workspace_data.table.id},
+    )
+
+    result = listed.return_value
+    assert (result["count"], result["truncated"]) == (11, True)
+    assert 0 < len(result["results"]) < 11
+    assert json_length(result) <= TOOL_MAX_RESULT_CHARACTERS
+    assert listed.metadata == {"facts": {"count": len(result["results"])}}
 
 
 @pytest.mark.django_db
