@@ -1,12 +1,9 @@
-from unittest.mock import patch
-
 from django.db import transaction
 
 import pytest
 from pytest_unordered import unordered
 
 from baserow.core.action.handler import ActionHandler
-from baserow.core.action.models import Action
 from baserow.core.action.registries import action_type_registry
 from baserow.core.action.scopes import WorkspaceActionScopeType
 from baserow.core.actions import (
@@ -19,6 +16,7 @@ from baserow.core.actions import (
 )
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Application
+from baserow.core.registries import application_type_registry
 from baserow.test_utils.helpers import assert_undo_redo_actions_are_valid
 
 
@@ -271,13 +269,16 @@ def test_can_undo_redo_duplicate_simple_application(data_fixture):
     )
 
 
-# The builder registers no actions, see `test_can_redo_builder_creation`.
-TYPES_WITH_ACTIONS = ["database", "automation", "dashboard"]
+APPLICATION_TYPES = [
+    app_type.type
+    for app_type in application_type_registry.get_all()
+    if app_type.is_user_managed
+]
 
 
 @pytest.mark.django_db
 @pytest.mark.undo_redo
-@pytest.mark.parametrize("application_type", TYPES_WITH_ACTIONS)
+@pytest.mark.parametrize("application_type", APPLICATION_TYPES)
 def test_can_undo_redo_create_application_of_each_type(data_fixture, application_type):
     session_id = "session-id"
     user = data_fixture.create_user(session_id=session_id)
@@ -299,42 +300,8 @@ def test_can_undo_redo_create_application_of_each_type(data_fixture, application
 
 
 @pytest.mark.django_db
-def test_can_redo_builder_creation(data_fixture):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    builder = CreateApplicationActionType.do(user, workspace, "builder", name="Site")
-    params = CreateApplicationActionType.Params(
-        workspace.id, workspace.name, "builder", builder.id, builder.name, False
-    )
-
-    CreateApplicationActionType.undo(user, params, None)
-    assert not Application.objects.filter(id=builder.id).exists()
-
-    CreateApplicationActionType.redo(user, params, None)
-    assert Application.objects.filter(id=builder.id).exists()
-
-
-@pytest.mark.django_db
-@patch("baserow.core.action.signals.action_done.send")
-def test_builder_creation_is_signalled_without_an_undoable_action(
-    action_done_mock, data_fixture
-):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-
-    builder = CreateApplicationActionType.do(user, workspace, "builder", name="Site")
-
-    [done] = action_done_mock.call_args_list
-    assert done.kwargs["action_type"] is CreateApplicationActionType
-    assert done.kwargs["workspace"] == workspace
-    assert done.kwargs["action_params"]["application_type"] == "builder"
-    assert done.kwargs["action_params"]["application_id"] == builder.id
-    assert not Action.objects.exists()
-
-
-@pytest.mark.django_db
 @pytest.mark.undo_redo
-@pytest.mark.parametrize("application_type", [*TYPES_WITH_ACTIONS, "builder"])
+@pytest.mark.parametrize("application_type", APPLICATION_TYPES)
 def test_can_undo_redo_delete_application_of_each_type(data_fixture, application_type):
     session_id = "session-id"
     user = data_fixture.create_user(session_id=session_id)

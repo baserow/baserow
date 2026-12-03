@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Creating an application is now recorded in the audit log",
+    "message": "Creating and updating an Application Builder app can now be undone and redone, and both actions appear in the audit log",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "builder",
