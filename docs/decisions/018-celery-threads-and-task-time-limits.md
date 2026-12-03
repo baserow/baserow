@@ -9,8 +9,8 @@
 
 ## Summary
 
-Run the development queues and beat in one threaded Celery worker. Offer threads
-as a production opt-in in the next rollout step. Prefork remains the production
+Run the development queues and beat in one threaded Celery worker. Production workers can opt
+in with `BASEROW_CELERY_POOL=threads`. Prefork remains the production
 default and the appropriate choice when a task requires forced termination.
 
 ## Context
@@ -64,4 +64,4 @@ Threads also share CPU and the worker's process memory limit. A process crash
 loses all active tasks in that worker, and increasing concurrency can open more
 database connections. Before changing the production default, use the opt-in
 rollout to evaluate overdue tasks, worker memory, connection use and queue wait
-times. [Rollout plan](https://github.com/baserow/baserow/issues/6931)
+times. [Deployment and rollback steps](../installation/configuration.md#rolling-out-threads)

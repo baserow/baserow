@@ -86,8 +86,7 @@ is remembered but indexing pauses, and full-text search keeps working.
 - **The shared engine is a shared dependency.** Changes to it must keep both types
   working, and must preserve full-text behaviour and its rolling deploy compatibility.
 - **Semantic search has operating costs.** Embedding calls and vector storage take
-  resources. Both types run on the same export queue workers, so separate tasks don't
-  reserve separate capacity.
+  resources. Both types use the maintenance queue and share the export worker's task slots.
 - **The setting is a compatibility contract.** It's kept through duplication, trash,
   undo/redo, snapshots and export/import, also where the feature isn't available.
 - **A different embedding model isn't detected automatically.** Unchanged cells are

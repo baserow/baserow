@@ -183,29 +183,89 @@ Baserow can throttle the number of concurrent requests a single user (or, option
 | REDIS\_URL            | Alternatively to setting the individual REDIS\_ parameters above instead you can provide one standard redis connection string in the format of: redis://:\[password\]@\[redishost\]:\[redisport\] |                                                                                                                                                                                       |
 
 ### Celery Configuration
-| Name                                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                                         | Defaults                                                                                                                              |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| BASEROW\_CELERY\_BEAT\_STARTUP\_DELAY      | The number of seconds the celery beat worker sleeps before starting up.                                                                                                                                                                                                                                                                                                                                                                             | 15                                                                                                                                    |
-| BASEROW\_CELERY\_BEAT\_DEBUG\_LEVEL        | The logging level for the celery beat service.                                                                                                                                                                                                                                                                                                                                                                                                      | INFO                                                                                                                                  |
-| BASEROW\_AMOUNT\_OF\_WORKERS               | The number of concurrent celery worker processes used to process asynchronous tasks, or threads with `BASEROW_CELERY_POOL=threads`. If not set will default to the number of available cores. Each celery process uses memory, to reduce Baserow's memory footprint consider setting and reducing this variable. The export worker also runs AI assistant replies, one per process, so with 1 a reply waits for running exports and replies. Raise it if several people use the assistant at once. | 1 for the All-in-one, Heroku and Cloudron images. Defaults to empty and hence the number of available cores in the standalone images. |
-| BASEROW\_CELERY\_POOL                      | How the Celery workers run tasks. `prefork` runs each task in its own process. `threads` runs all tasks of a worker as threads of one process, which uses much less memory: `BASEROW_AMOUNT_OF_WORKERS` then sets the number of threads, for example 20, and `BASEROW_RUN_MINIMAL` alone runs a single worker for every queue. `threads` is still being validated.                                                                                  | prefork                                                                                                                               |
-| BASEROW\_RUN\_MINIMAL                      | When BASEROW\_AMOUNT\_OF\_WORKERS is 1 and this is set to a non empty value Baserow will not run the export-worker but instead run both the celery export and normal tasks on the normal celery worker. Set this to lower the memory usage of Baserow in expense of performance. AI assistant replies then also run on that worker, so other background tasks, including real-time updates, wait while a reply is generated.                        |                                                                                                                                       |
-| BASEROW\_MAX\_HEALTHY\_CELERY\_QUEUE\_SIZE | Used as maximum values in the `/api/_health/celery-queue/?queue=celery&queue=export` endpoint. If the number of tasks in the queue exceeds this value, then the health check fails.                                                                                                                                                                                                                                                                 | 10                                                                                                                                    |
 
-Tasks run on these queues, so workers can be split by how soon a task must start:
+| Name | Description | Default |
+| ---- | ----------- | ------- |
+| BASEROW_CELERY_BEAT_STARTUP_DELAY | Seconds celery beat waits before starting. | 15 |
+| BASEROW_CELERY_BEAT_DEBUG_LEVEL | Log level for celery beat. | INFO |
+| BASEROW_AMOUNT_OF_WORKERS | Concurrent task slots **per worker**. Each slot is a child process on prefork or a thread on threads. | 1 on all-in-one, Heroku, Render and Cloudron. Standalone images use the available CPU count. |
+| BASEROW_CELERY_POOL | Pool for the Docker `celery-worker` and `celery-exportworker` commands. Set to `threads` to opt in to Baserow's threaded pool. | prefork |
+| BASEROW_RUN_MINIMAL | Any nonempty value runs one worker for all queues on threads. On prefork this also requires `BASEROW_AMOUNT_OF_WORKERS=1`. Set this consistently on both worker services. | Unset in standalone images |
+| BASEROW_MAX_HEALTHY_CELERY_QUEUE_SIZE | `/api/_health/celery-queue/?queue=realtime&queue=maintenance` returns 503 when any requested queue reaches this many waiting tasks. | 10 |
 
-| Queue                 | Tasks                                                        | Consumed by           |
-| --------------------- | ------------------------------------------------------------ | --------------------- |
-| `realtime`            | Real-time updates sent to browsers.                          | `celery-worker`       |
-| `celery`              | Short tasks started by a user action, like emails.           | `celery-worker`       |
-| `automation_workflow` | Automation workflow runs.                                    | `celery-worker`       |
-| `export`              | Long jobs like imports, exports, snapshots and webhooks.     | `celery-exportworker` |
-| `maintenance`         | Periodic cleanups, usage counts and search index updates.    | `celery-exportworker` |
-| `chat_run`            | AI assistant and agent replies.                              | `celery-exportworker` |
+| Queue | Examples | Default consumer |
+| ----- | -------- | ---------------- |
+| `realtime` | WebSocket broadcasts and in-app notification delivery | `celery-worker` |
+| `celery` | Tasks without an explicit route, including table usage updates | `celery-worker` |
+| `automation_workflow` | Automation workflow execution | `celery-worker` |
+| `export` | Bulk jobs such as imports, exports and snapshots, plus outbound database webhooks | `celery-exportworker` |
+| `maintenance` | Periodic cleanup, usage calculations and search index updates | `celery-exportworker` |
+| `chat_run` | Kuma, agent and public chat runs | `celery-exportworker` |
 
-A custom worker command with its own `-Q` list must include every queue, or the tasks on a missing queue wait forever.
+Queues on the same worker share its slots. A separate queue lets you measure its
+backlog or give it dedicated workers when its wait time matters. For example, a
+worker dedicated to `realtime` can still serve browser updates while every
+general-purpose slot is busy. The broker name `export` also appears in custom
+worker commands and health checks. Database webhooks run there because each
+delivery can wait on an external HTTP endpoint and retry. If webhook delivery
+misses its latency target during bulk jobs, a dedicated webhook queue and worker
+would let the two workloads scale independently.
 
-On threads, each task a worker runs at once can hold a database connection, so PostgreSQL's `max_connections` must cover every worker's threads plus the backend's connections.
+Custom worker subscriptions must cover all six queues **across the deployment**.
+Also cover any configured queue overrides. Storage usage, Premium role usage and
+periodic field updates default to `maintenance`. Their overrides are
+`BASEROW_GROUP_STORAGE_USAGE_QUEUE`, `BASEROW_ROLE_USAGE_QUEUE` and
+`BASEROW_PERIODIC_FIELD_UPDATE_QUEUE_NAME`. If you previously used the storage
+override for both storage and role usage, set both variables to retain that routing.
+
+#### Rolling out threads
+
+1. **Deploy the queue changes on prefork first.** Upgrade consumers before the
+   API, beat and other task producers. Keep subscriptions to the existing queues
+   during the upgrade. Run `celery -A baserow inspect active_queues` and match
+   each queue in the table to a live consumer. Record peak queue wait, task
+   failures, worker memory and PostgreSQL and Redis connection use under normal load.
+2. **Canary one queue at the existing concurrency.** For example, start one
+   additional `celery-worker -Q realtime` container with
+   `BASEROW_CELERY_POOL=threads` and an explicit `BASEROW_AMOUNT_OF_WORKERS`.
+   Give it a unique hostname and leave minimal mode off. The existing prefork
+   consumers can keep serving that queue. The broker shares work between them
+   without a fixed traffic percentage. Check `celery -A baserow inspect stats`
+   for `baserow.config.celery:ThreadsPool` on the canary and verify it completes
+   broadcasts. Keep one beat scheduler. For a raw Celery command, select
+   `-P custom` with `CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool`.
+   On a single all-in-one instance the pool switch takes effect on restart and
+   applies to all its workers. Rehearse that switch and rollback in staging.
+3. **Expand one worker group at a time.** Compare publish-to-start wait for
+   realtime and chat, export throughput, webhook delivery failures and retries,
+   worker RSS/CPU, and connection headroom with the prefork baseline. Include
+   peak traffic and scheduled maintenance. Each busy thread can open a connection
+   per database alias it uses. Budget for web processes, nested task work and
+   overlapping replicas during rollouts. On Heroku and Render, pin
+   `BASEROW_AMOUNT_OF_GUNICORN_WORKERS` before raising Celery concurrency if
+   the web worker count should stay fixed.
+4. **Gate the default change on production evidence.** Observe at least a week of
+   representative production traffic, including long exports, chat runs and
+   slow webhook receivers. Investigate every increase of
+   `baserow.celery.task.time_limit` with `limit=overdue` or Sentry fingerprint
+   `celery-task-overdue`. These identify a task still occupying its slot 60
+   seconds after its hard limit. Expand only while queue wait and failure rates
+   meet your existing targets and connections and memory stay within budget.
+   Work that needs forced termination can keep dedicated prefork capacity.
+5. **Roll back a pool independently of routing.** Start prefork replacements
+   from the same release with the previous concurrency and queue subscriptions.
+   Verify consumption, then cancel each canary subscription, for example with
+   `celery -A baserow control cancel_consumer realtime -d <canary-node>`.
+   Check the canary's active, reserved and scheduled tasks before stopping it. Set the shutdown grace
+   to cover the work in flight. A stuck thread may outlive that grace. Check
+   side effects before retrying interrupted jobs or webhook deliveries. If also
+   reverting the application version, revert producers first and keep consumers
+   for the new queues until queued tasks, scheduled retries and in-flight work
+   have drained.
+
+For the time-limit semantics and the decision about future defaults, see
+[ADR 018](../decisions/018-celery-threads-and-task-time-limits.md) and
+[the rollout issue](https://github.com/baserow/baserow/issues/6931).
 
 ### Webhook Configuration
 | Name                                                   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Defaults   |
