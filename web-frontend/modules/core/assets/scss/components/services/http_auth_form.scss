@@ -1,0 +1,126 @@
+// The four ways an HTTP authentication can send its key, as cards.
+.http-auth-form__types {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+// A request's URL, with the base URL of its HTTP authentication before it.
+.http-url-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.http-url-field__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.http-base-url {
+  @extend %http-request-tag;
+
+  max-width: 45%;
+  font-family: inherit;
+  font-weight: 400;
+
+  @extend %ellipsis;
+}
+
+// The inputs that say where the key goes and the key itself, side by side,
+// shaped like what's sent: a scheme and the key, a name and the key, or a
+// username and a password.
+.http-auth-form__credentials {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+
+  .form-group {
+    min-width: 0;
+  }
+}
+
+.http-auth-form__credentials--scheme {
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+
+.http-auth-form__credentials--three {
+  grid-template-columns: 130px 120px minmax(0, 1fr);
+}
+
+.http-auth-form__credentials--named {
+  grid-template-columns: 200px minmax(0, 1fr);
+}
+
+.http-auth-form__credentials--halves {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.http-auth-form__mono .form-input__input {
+  font-family: monospace;
+}
+
+// A saved key, which can't be shown: in the key's place, a note and a way
+// to replace it.
+.http-auth-form__saved-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 4px 0 12px;
+  border: 1px solid $palette-green-200;
+  background-color: $palette-green-50;
+  color: $palette-green-1100;
+  font-size: 13px;
+
+  @include rounded($rounded);
+}
+
+.http-auth-form__saved-key-icon {
+  flex: none;
+}
+
+.http-auth-form__saved-key-text {
+  flex: 1;
+  min-width: 0;
+
+  @extend %ellipsis;
+}
+
+// What the request sends, the key masked.
+.http-auth-form__preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background-color: $palette-neutral-50;
+
+  @include rounded($rounded);
+}
+
+.http-auth-form__preview-label {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: $palette-neutral-900;
+}
+
+.http-auth-form__preview-value {
+  min-width: 0;
+  font-family: monospace;
+  font-size: 12px;
+  color: $palette-neutral-1200;
+
+  @extend %ellipsis;
+}
+
+.http-auth-form__note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: $palette-neutral-900;
+}

@@ -1,4 +1,4 @@
-import { defineComponent, nextTick, reactive } from 'vue'
+import { computed, defineComponent, nextTick, reactive } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 
@@ -367,5 +367,63 @@ describe('CoreHTTPDataSourceServiceForm', () => {
     expect(
       findButton(withoutTest, 'coreHTTPDataSourceServiceForm.test')
     ).toBeUndefined()
+  })
+})
+
+describe('CoreHTTPDataSourceServiceForm HTTP authentication', () => {
+  const integration = {
+    id: 7,
+    type: 'http_auth',
+    name: 'My API',
+    base_url: 'https://api.example.com',
+    auth_type: 'bearer',
+    key_name: '',
+  }
+
+  async function mountWithHeaderChoice(chosenId, savedId) {
+    const { HTTPAuthIntegrationType } =
+      await import('@baserow/modules/integrations/core/integrationTypes')
+    const app = { $i18n: { t: (key) => key } }
+    return await mountSuspended(CoreHTTPDataSourceServiceForm, {
+      props: {
+        defaultValues: { url: { formula: "'/users'", mode: 'simple' } },
+        service: { integration_id: savedId },
+        application: { id: 1 },
+      },
+      global: {
+        // What the data source form provides: the choice in its header.
+        provide: { dataSourceIntegrationId: computed(() => chosenId) },
+        stubs: {
+          FormGroup: FormGroupStub,
+          InjectedFormulaInput: InjectedFormulaInputStub,
+        },
+        mocks: {
+          $t: (key) => key,
+          $store: {
+            getters: {
+              'integration/getIntegrationById': (application, id) =>
+                id === integration.id ? integration : null,
+            },
+          },
+          $registry: { get: () => new HTTPAuthIntegrationType({ app }) },
+        },
+      },
+    })
+  }
+
+  test('the locked row follows the authentication chosen, before saving', async () => {
+    const wrapper = await mountWithHeaderChoice(7, null)
+    await openTab(wrapper, 'coreHTTPRequestServiceForm.headers')
+
+    expect(wrapper.find('.http-key-value-list__locked-row').exists()).toBe(true)
+  })
+
+  test('choosing no authentication removes the saved one', async () => {
+    const wrapper = await mountWithHeaderChoice(null, 7)
+    await openTab(wrapper, 'coreHTTPRequestServiceForm.headers')
+
+    expect(wrapper.find('.http-key-value-list__locked-row').exists()).toBe(
+      false
+    )
   })
 })

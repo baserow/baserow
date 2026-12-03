@@ -20,7 +20,10 @@ import CoreIteratorServiceForm from '@baserow/modules/integrations/core/componen
 import CoreCSVFileReaderServiceForm from '@baserow/modules/integrations/core/components/services/CoreCSVFileReaderServiceForm'
 import CorePeriodicTriggerServiceForm from '@baserow/modules/integrations/core/components/services/CorePeriodicTriggerServiceForm.vue'
 import CoreStartWorkflowServiceForm from '@baserow/modules/integrations/core/components/services/CoreStartWorkflowServiceForm.vue'
-import { SMTPIntegrationType } from '@baserow/modules/integrations/core/integrationTypes'
+import {
+  HTTPAuthIntegrationType,
+  SMTPIntegrationType,
+} from '@baserow/modules/integrations/core/integrationTypes'
 import CoreResponseServiceForm from '@baserow/modules/integrations/core/components/services/CoreResponseServiceForm.vue'
 import CoreHTTPDataSourceServiceForm from '@baserow/modules/integrations/core/components/services/CoreHTTPDataSourceServiceForm'
 import httpRequestImage from '@baserow/modules/integrations/core/assets/images/httpRequest.svg?url'
@@ -96,6 +99,17 @@ export class CoreHTTPRequestServiceType extends WorkflowActionServiceTypeMixin(
     return getHTTPGroup(this.app)
   }
 
+  get integrationType() {
+    return this.app.$registry.get(
+      'integration',
+      HTTPAuthIntegrationType.getType()
+    )
+  }
+
+  get integrationIsOptional() {
+    return true
+  }
+
   get name() {
     return this.app.$i18n.t('serviceType.coreHTTPRequest')
   }
@@ -104,7 +118,8 @@ export class CoreHTTPRequestServiceType extends WorkflowActionServiceTypeMixin(
     return this.app.$i18n.t('serviceType.coreHTTPRequestDescription')
   }
 
-  getErrorMessage({ service }) {
+  getErrorMessage(args) {
+    const { service } = args
     // We check undefined because the url is not returned in public mode the
     // property is just ignored
     if (
@@ -115,7 +130,8 @@ export class CoreHTTPRequestServiceType extends WorkflowActionServiceTypeMixin(
       return this.app.$i18n.t('serviceType.errorUrlMissing')
     }
 
-    return super.getErrorMessage({ service })
+    // With the application, an HTTP authentication without a key is reported.
+    return super.getErrorMessage(args)
   }
 
   getDataSchema(service) {
@@ -652,6 +668,17 @@ export class CoreHTTPDataSourceServiceType extends DataSourceServiceTypeMixin(
     return getHTTPGroup(this.app)
   }
 
+  get integrationType() {
+    return this.app.$registry.get(
+      'integration',
+      HTTPAuthIntegrationType.getType()
+    )
+  }
+
+  get integrationIsOptional() {
+    return true
+  }
+
   get canBeTested() {
     return true
   }
@@ -667,7 +694,8 @@ export class CoreHTTPDataSourceServiceType extends DataSourceServiceTypeMixin(
     return url ? `GET ${url}` : this.name
   }
 
-  getErrorMessage({ service }) {
+  getErrorMessage(args) {
+    const { service } = args
     // The url isn't returned in public mode, where nothing is checked.
     if (service?.url === undefined) {
       return super.getErrorMessage({ service })
@@ -682,7 +710,7 @@ export class CoreHTTPDataSourceServiceType extends DataSourceServiceTypeMixin(
       return this.app.$i18n.t('serviceType.errorHTTPDataSourceNotTested')
     }
 
-    return super.getErrorMessage({ service })
+    return super.getErrorMessage(args)
   }
 
   getDataSchema(service) {

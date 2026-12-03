@@ -18,7 +18,8 @@
   gap: 8px;
 }
 
-.http-data-source-form__method {
+// A grey box before a request's URL: its method, or the base URL it's joined to.
+%http-request-tag {
   display: flex;
   align-items: center;
   flex-shrink: 0;
@@ -32,6 +33,10 @@
   font-weight: 500;
 
   @include rounded($rounded);
+}
+
+.http-data-source-form__method {
+  @extend %http-request-tag;
 }
 
 .http-data-source-form__url {
