@@ -31,15 +31,18 @@ describe('CreateTableModal', () => {
     expect(wrapper.vm.isImporter).toBe(true)
   })
 
-  test('switching data sync type turns the sync options back to defaults', async () => {
-    const wrapper = await testApp.mount(CreateDataSync, {
+  const mountDataSync = (testApp, chosenType) =>
+    testApp.mount(CreateDataSync, {
       propsData: {
         database: { id: 1, workspace: { id: 1 }, tables: [] },
-        chosenType: 'postgresql',
+        chosenType,
       },
-      // The type specific forms aren't needed for the sync options.
+      // The type specific forms aren't needed here.
       global: { stubs: { TableForm: true } },
     })
+
+  test('switching data sync type turns the sync options back to defaults', async () => {
+    const wrapper = await mountDataSync(testApp, 'postgresql')
     wrapper.vm.twoWaySync = true
     wrapper.vm.autoAddNewProperties = true
     wrapper.vm.deleteUnmatchedRows = false
@@ -55,16 +58,6 @@ describe('CreateTableModal', () => {
       deleteUnmatchedRows: true,
     })
   })
-
-  const mountDataSync = (testApp, chosenType) =>
-    testApp.mount(CreateDataSync, {
-      propsData: {
-        database: { id: 1, workspace: { id: 1 }, tables: [] },
-        chosenType,
-      },
-      // The type specific forms aren't needed here.
-      global: { stubs: { TableForm: true } },
-    })
 
   test('shows the error and the form when a restored sync fails', async () => {
     const wrapper = await mountDataSync(testApp, 'ical_calendar')
