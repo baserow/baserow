@@ -236,7 +236,27 @@ override for both storage and role usage, set both variables to retain that rout
    `-P custom` with `CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool`.
    On a single all-in-one instance the pool switch takes effect on restart and
    applies to all its workers. Rehearse that switch and rollback in staging.
-3. **Expand one worker group at a time.** Compare publish-to-start wait for
+3. **Move chat runs onto their own threaded worker.** Start a separate
+   `celery-exportworker -Q chat_run` container with the same backend image,
+   model credentials and tool configuration as the export worker. Set
+   `BASEROW_CELERY_POOL=threads` on this container, leave minimal mode unset
+   and start at the existing export worker's concurrency. Give chat its own
+   slots so a long model or tool call leaves the realtime worker free to
+   deliver broadcasts.
+
+   Keep the prefork export worker subscribed during the canary. Send a chat
+   message and confirm the threaded worker logs an `execute_chat_run` task
+   and the reply appears in the chat history. Then roll the prefork export
+   workers to `celery-exportworker -X chat_run`. Use `inspect active_queues` to confirm
+   the chat worker consumes `chat_run` and the export workers consume `export`
+   and `maintenance`. Existing chat tasks can finish on the worker that
+   claimed them. To roll back, restore the prefork workers' `chat_run`
+   subscription first, then drain the threaded chat worker.
+
+   Track chat queue wait, completion, cancellation and overdue tasks. A chat
+   can show a timeout while an already-started tool still holds its worker
+   slot. Allow for those tools when sizing the pool and draining a replica.
+4. **Expand one worker group at a time.** Compare publish-to-start wait for
    realtime and chat, export throughput, webhook delivery failures and retries,
    worker RSS/CPU, and connection headroom with the prefork baseline. Include
    peak traffic and scheduled maintenance. Each busy thread can open a connection
@@ -244,7 +264,7 @@ override for both storage and role usage, set both variables to retain that rout
    overlapping replicas during rollouts. On Heroku and Render, pin
    `BASEROW_AMOUNT_OF_GUNICORN_WORKERS` before raising Celery concurrency if
    the web worker count should stay fixed.
-4. **Gate the default change on production evidence.** Observe at least a week of
+5. **Gate the default change on production evidence.** Observe at least a week of
    representative production traffic, including long exports, chat runs and
    slow webhook receivers. Investigate every increase of
    `baserow.celery.task.time_limit` with `limit=overdue` or Sentry fingerprint
@@ -252,7 +272,7 @@ override for both storage and role usage, set both variables to retain that rout
    seconds after its hard limit. Expand only while queue wait and failure rates
    meet your existing targets and connections and memory stay within budget.
    Work that needs forced termination can keep dedicated prefork capacity.
-5. **Roll back a pool independently of routing.** Start prefork replacements
+6. **Roll back a pool independently of routing.** Start prefork replacements
    from the same release with the previous concurrency and queue subscriptions.
    Verify consumption, then cancel each canary subscription, for example with
    `celery -A baserow control cancel_consumer realtime -d <canary-node>`.
