@@ -12,6 +12,7 @@ from baserow.api.sessions import (
     set_client_undo_redo_action_group_id,
     set_untrusted_client_session_id,
 )
+from baserow.core.action.context import set_action_source
 from baserow.core.chat_runs.constants import ChatRunErrorCode
 from baserow.core.chat_runs.models import ChatRun, ChatRunStatus
 from baserow.core.chat_runs.registries import ChatRunType
@@ -32,6 +33,7 @@ from .model_profiles import (
 from .models import AssistantChat, AssistantChatMessage, AssistantChatPrediction
 from .operations import ChatAssistantChatOperationType
 from .runs import (
+    ASSISTANT_ACTION_SOURCE,
     ASSISTANT_RUN_TYPE,
     ERROR_ACCESS_LOST,
     ERROR_MODEL_UNAVAILABLE,
@@ -191,6 +193,7 @@ class AssistantChatRunType(ChatRunType):
         ui_context = UIContext.model_validate(run.context["ui_context"])
 
         user = chat.user
+        set_action_source(user, ASSISTANT_ACTION_SOURCE)
         if session_id := run.context["client_session_id"]:
             set_untrusted_client_session_id(user, session_id)
         set_client_undo_redo_action_group_id(user, run.context["action_group_id"])

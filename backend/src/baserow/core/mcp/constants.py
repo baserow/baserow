@@ -11,4 +11,6 @@ LEGACY_DEFAULT_TOOLS = [
     "delete_rows",
 ]
 
+MCP_ACTION_SOURCE = "mcp"
+
 LOCKED_MESSAGE = "Something else is changing the same data. Try again in a moment."

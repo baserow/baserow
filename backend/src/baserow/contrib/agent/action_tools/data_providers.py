@@ -1,5 +1,6 @@
 from typing import Any
 
+from baserow.contrib.agent.constants import AGENT_ACTION_SOURCE
 from baserow.core.formula.exceptions import InvalidFormulaContext
 from baserow.core.formula.registries import DataProviderType, DataProviderTypeRegistry
 from baserow.core.services.dispatch_context import DispatchContext
@@ -38,6 +39,7 @@ class AgentActionDispatchContext(DispatchContext):
         "refuse_private_addresses",
     ]
     sends_external_calls_outside_transaction = True
+    action_source = AGENT_ACTION_SOURCE
     # The approver read where a call goes. A redirect elsewhere would take its
     # headers and body there unseen.
     redirects_stay_on_host = True

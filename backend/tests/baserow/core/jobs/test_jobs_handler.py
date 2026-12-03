@@ -10,6 +10,7 @@ from django.db import connection, transaction
 import pytest
 
 from baserow.contrib.database.export.models import ExportJob
+from baserow.core.action.context import get_action_source, set_action_source
 from baserow.core.jobs.constants import JOB_CANCELLED
 from baserow.core.jobs.exceptions import (
     JobDoesNotExist,
@@ -18,8 +19,34 @@ from baserow.core.jobs.exceptions import (
 )
 from baserow.core.jobs.handler import JobHandler
 from baserow.core.jobs.models import Job
-from baserow.core.jobs.registries import JobType
+from baserow.core.jobs.registries import JobType, job_type_registry
 from baserow.core.jobs.tasks import run_async_job
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "session_id,source,expected",
+    [("session-1", None, "browser"), (None, "assistant", "assistant")],
+)
+@patch("baserow.core.jobs.handler.run_async_job")
+def test_a_job_acts_from_the_channel_that_started_it(
+    mock_run_async_job, data_fixture, session_id, source, expected
+):
+    data_fixture.register_temp_job_types()
+    user = data_fixture.create_user(session_id=session_id)
+    set_action_source(user, source)
+    created = JobHandler().create_and_start_job(user, "tmp_job_type_1")
+    job = Job.objects.select_related("user").get(id=created.id).specific
+    seen = []
+
+    with patch.object(
+        job_type_registry.get("tmp_job_type_1"),
+        "run",
+        side_effect=lambda job, progress: seen.append(get_action_source(job.user)),
+    ):
+        JobHandler.run(job)
+
+    assert seen == [expected]
 
 
 @pytest.mark.django_db(transaction=True)

@@ -120,6 +120,7 @@ from baserow.contrib.integrations.local_baserow.utils import (
     guess_cast_function_from_response_serializer_field,
     guess_json_type_from_response_serializer_field,
 )
+from baserow.core.action.context import set_action_source
 from baserow.core.action.handler import is_replaying_action
 from baserow.core.cache import global_cache, local_cache
 from baserow.core.db import specific_queryset
@@ -195,8 +196,9 @@ class LocalBaserowServiceType(ServiceType):
 
         With an integration, that integration's `authorized_subject` acts, as in the
         builder, automation and dashboard. Without one, the dispatch context's
-        actor acts instead. This is the only place a Local Baserow service type
-        may resolve its subject.
+        actor acts instead. Either way, its changes are reported as made by the
+        dispatch context's `action_source` when it has one. This is the only place
+        a Local Baserow service type may resolve its subject.
 
         :param service: The service being dispatched.
         :param dispatch_context: The context this dispatch runs in.
@@ -219,14 +221,17 @@ class LocalBaserowServiceType(ServiceType):
                 raise ServiceImproperlyConfiguredDispatchException(
                     "The integration has no authorized subject"
                 )
-            return authorized_subject
-
-        if dispatch_context.actor is None:
+            acting_user = authorized_subject
+        elif dispatch_context.actor is None:
             raise ServiceImproperlyConfiguredDispatchException(
                 "No integration selected"
             )
+        else:
+            acting_user = dispatch_context.actor
 
-        return dispatch_context.actor
+        if dispatch_context.action_source is not None:
+            set_action_source(acting_user, dispatch_context.action_source)
+        return acting_user
 
     def requires_integration(self, service: ServiceSubClass) -> bool:
         """

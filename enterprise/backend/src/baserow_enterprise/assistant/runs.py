@@ -4,6 +4,7 @@ from typing import Any, TypedDict
 from baserow.core.chat_runs.constants import ChatRunErrorCode
 
 ASSISTANT_RUN_TYPE = "assistant"
+ASSISTANT_ACTION_SOURCE = "assistant"
 NAVIGATION_EVENT = "navigation"
 CHAT_TITLE_EVENT = "chat.title"
 ERROR_MODEL_UNAVAILABLE = "model_unavailable"

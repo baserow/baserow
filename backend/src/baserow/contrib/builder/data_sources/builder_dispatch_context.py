@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Type
 from django.contrib.auth import get_user_model
 from django.http import HttpRequest
 
+from baserow.contrib.builder.constants import APPLICATION_ACTION_SOURCE
 from baserow.contrib.builder.data_providers.registries import (
     builder_data_provider_type_registry,
 )
@@ -41,6 +42,8 @@ class BuilderDispatchContext(DispatchContext):
         "only_expose_public_allowed_properties",
         "workspace",
     ]
+
+    action_source = APPLICATION_ACTION_SOURCE
 
     # The answer and the body have always had a whole timeout each in a workflow
     # action, so its external request keeps both until #6117 settles a stricter

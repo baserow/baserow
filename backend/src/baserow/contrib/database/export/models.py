@@ -47,6 +47,12 @@ class ExportJob(models.Model):
     # export.
     progress_percentage = models.FloatField(default=0.0)
     export_options = JSONField()
+    action_source = models.CharField(
+        max_length=32,
+        null=True,
+        help_text="The channel the export was started from, which it is reported "
+        "as made by.",
+    )
 
     def is_cancelled_or_expired(self):
         return self.state in [EXPORT_JOB_CANCELLED_STATUS, EXPORT_JOB_EXPIRED_STATUS]

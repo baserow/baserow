@@ -98,13 +98,18 @@ def capture_user_event(
     :param workspace: Optionally the workspace related to the event.
     """
 
+    has_person_profile = True
     if user is None or user.is_anonymous:
         # The user_id cannot be None. It's needed by Posthog to identify the user
         user_id = str(uuid4())
         user_email = None
     else:
         user_id = user.id
-        user_email = user.email
+        has_person_profile = subject_type_registry.get_specific_type(
+            user
+        ).is_interactive_user
+        # The email of a subject that isn't a person, like an identity, is a key.
+        user_email = user.email if has_person_profile else None
 
     properties["user_email"] = user_email
 
@@ -114,7 +119,10 @@ def capture_user_event(
     if workspace is not None:
         properties["workspace_id"] = workspace.id
 
-    capture_event(user_id, event, properties)
+    if has_person_profile:
+        capture_event(user_id, event, properties)
+    else:
+        capture_event_without_person(user_id, event, properties)
 
 
 @receiver(action_done)
@@ -127,15 +135,10 @@ def capture_event_action_done(
     action_command_type,
     workspace,
     session,
+    action_source,
     **kwargs,
 ):
     if not settings.POSTHOG_ENABLED:
-        return
-
-    subject_type = (
-        subject_type_registry.get_specific_type(user) if user is not None else None
-    )
-    if subject_type is not None and not subject_type.is_interactive_user:
         return
 
     # Only capture do commands for now because the undo might make it more difficult
@@ -145,6 +148,7 @@ def capture_event_action_done(
         and action_type.capture_analytics_event
     ):
         properties = action_type.get_analytics_properties(deepcopy(action_params))
+        properties["action_source"] = action_source
         transaction.on_commit(
             lambda: capture_user_event(
                 user, action_type.type, properties, workspace=workspace, session=session

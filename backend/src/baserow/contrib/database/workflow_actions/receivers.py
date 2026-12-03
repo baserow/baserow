@@ -14,6 +14,7 @@ from baserow.contrib.database.workflow_actions.telemetry import (
     record_button_field_dispatched,
     record_workflow_action_dispatched,
 )
+from baserow.core.action.context import get_action_source
 from baserow.core.models import TrashEntry
 from baserow.core.posthog import capture_user_event
 from baserow.core.services.handler import ServiceHandler
@@ -90,6 +91,7 @@ def capture_button_field_dispatched(
             "server_action_count": sum(not t.is_frontend_only for t in types),
             "client_action_count": sum(t.is_frontend_only for t in types),
             "external_action_count": sum(t.is_external for t in types),
+            "action_source": get_action_source(user),
         },
         session=get_untrusted_client_session_id(user),
         workspace=table.database.workspace,
