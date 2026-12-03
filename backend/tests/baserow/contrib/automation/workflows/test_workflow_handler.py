@@ -523,7 +523,10 @@ def test_publish_returns_published_workflow(data_fixture):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("state", [WorkflowState.LIVE, WorkflowState.TEST_CLONE])
-def test_execution_copy_preserves_local_baserow_authorized_subject(data_fixture, state):
+@pytest.mark.parametrize("owner", ["automation", "workspace"])
+def test_execution_copy_preserves_local_baserow_authorized_subject(
+    data_fixture, state, owner
+):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
     automation = data_fixture.create_automation_application(workspace=workspace)
@@ -533,10 +536,21 @@ def test_execution_copy_preserves_local_baserow_authorized_subject(data_fixture,
     identity = data_fixture.create_identity(
         workspace=workspace, name="Automation identity"
     )
-    data_fixture.create_local_baserow_integration(
-        application=automation,
+    integration_owner = (
+        automation
+        if owner == "automation"
+        else data_fixture.create_shared_application(workspace=workspace)
+    )
+    integration = data_fixture.create_local_baserow_integration(
+        application=integration_owner,
         authorized_user=user,
         authorized_identity=identity,
+    )
+    trigger = data_fixture.create_core_http_trigger_node(workflow=workflow)
+    data_fixture.create_local_baserow_create_row_action_node(
+        workflow=workflow,
+        reference_node=trigger,
+        service_kwargs={"integration": integration},
     )
 
     cloned_automation, _ = AutomationWorkflowHandler()._clone_workflow(workflow, state)

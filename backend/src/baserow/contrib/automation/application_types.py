@@ -97,10 +97,14 @@ class AutomationApplicationType(ApplicationType):
         progress_builder: ChildProgressBuilder | None = None,
         workflows: Optional[List[AutomationWorkflow]] = None,
         cache: Optional[Dict[str, Any]] = None,
+        copy_workspace_integrations: bool = False,
     ) -> AutomationDict:
         """
         Exports the automation application type to a serialized format that can later
         be imported via the `import_serialized`.
+
+        :param copy_workspace_integrations: Include shared dependencies when the
+            copy will execute without a workspace of its own.
         """
 
         if cache is None:

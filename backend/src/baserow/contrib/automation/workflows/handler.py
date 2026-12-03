@@ -836,6 +836,7 @@ class AutomationWorkflowHandler:
             None,
             default_storage,
             workflows=[workflow],
+            copy_workspace_integrations=True,
         )
 
         if state:
