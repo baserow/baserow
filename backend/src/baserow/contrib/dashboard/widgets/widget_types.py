@@ -23,6 +23,7 @@ from baserow.contrib.integrations.local_baserow.service_types import (
 from baserow.core.formula import BaserowFormulaException
 from baserow.core.services.registries import service_type_registry
 
+from .date_filter_conditions import reset_incompatible_conditions
 from .exceptions import InvalidDashboardFilterValue
 from .mixins import DisplayWidgetTypeMixin, FilterWidgetTypeMixin
 from .models import DateFilterWidget, SummaryWidget, TextFilterWidget
@@ -228,6 +229,16 @@ class DateFilterWidgetType(FilterWidgetType):
     def prepare_value_for_db(self, values, instance=None):
         self._prepare_defaults(values, instance)
         return super().prepare_value_for_db(values, instance)
+
+    def prepare_edited_values(self, values, instance):
+        values = super().prepare_edited_values(values, instance)
+        mode = values.get("mode", instance.mode)
+        if mode != instance.mode:
+            links = values.get("target_filters", instance.target_filters)
+            updated = reset_incompatible_conditions(links, instance.id, mode)
+            if updated != links:
+                values["target_filters"] = updated
+        return values
 
     def create_instance_from_serialized(self, serialized_values, **kwargs):
         self._prepare_defaults(serialized_values)

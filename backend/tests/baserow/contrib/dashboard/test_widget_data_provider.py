@@ -693,18 +693,64 @@ def test_switch_date_filter_modes_and_undo(api_client, data_fixture, filter_dash
 
     saved = read_settings()
     assert update(mode="date") == ("date", None, None)
+    cleared = read_settings()
+    assert cleared["target_filters"][0]["group"]["filters"] == [
+        {
+            "field": day_field.id,
+            "type": "date_is_on_or_before",
+            "value": BaserowFormulaObject.create(),
+        }
+    ]
     scopes = [ApplicationActionScopeType.value(application_id=dashboard.id)]
     undone = ActionHandler.undo(user, scopes, "range-default")
     assert_undo_redo_actions_are_valid(undone, [UpdateWidgetActionType])
     assert read_settings() == saved
     redone = ActionHandler.redo(user, scopes, "range-default")
     assert_undo_redo_actions_are_valid(redone, [UpdateWidgetActionType])
-    assert read_settings() == {
-        **saved,
-        "mode": "date",
-        "default_value": None,
-        "default_end_date": None,
-    }
+    assert read_settings() == cleared
+
+
+@pytest.mark.parametrize(
+    "mode, formula, clear",
+    [
+        ("date", "concat(get(\"widget_data.2.end\"), '')", True),
+        ("date", "get_property(if(true, get('widget_data.2'), ''), 'end')", True),
+        ("date", "get('widget_data.20.start')", False),
+        ("date", "'widget_data.2.end'", False),
+        ("range", "get_property(get('widget_data.2'), 'start')", False),
+        ("range", "if(false, get('widget_data.2'), '2026-12-01')", False),
+        ("range", "if(is_empty(get('widget_data.2')), '', get('widget_data.2'))", True),
+        (
+            "range",
+            "if(is_empty(get('widget_data.2')), '', get('widget_data.2.end'))",
+            False,
+        ),
+        ("range", "get('widget_data.2'", False),
+    ],
+)
+def test_switch_date_filter_mode_only_clears_incompatible_formulas(
+    mode, formula, clear
+):
+    from baserow.contrib.dashboard.widgets.widget_types import DateFilterWidgetType
+
+    widget = DateFilterWidget(id=2, mode="date" if mode == "range" else "range")
+    value = BaserowFormulaObject.create(formula, mode="advanced")
+    literal = BaserowFormulaObject.create("2026-12-01", mode="raw")
+    widget.target_filters = [
+        {
+            "target_widget_id": 3,
+            "group": {"filters": [{"value": literal}]},
+            "alternative_group": {"filters": [{"value": value}]},
+        }
+    ]
+
+    edited = DateFilterWidgetType().prepare_edited_values({"mode": mode}, widget)
+    assert ("target_filters" in edited) == clear
+    link = edited.get("target_filters", widget.target_filters)[0]
+    assert link["group"]["filters"][0]["value"] == literal
+    assert link["alternative_group"]["filters"][0][
+        "value"
+    ] == BaserowFormulaObject.create("" if clear else formula, mode="advanced")
 
 
 @pytest.mark.django_db
@@ -841,7 +887,10 @@ def test_dispatch_inclusive_date_range(
     response = api_client.patch(widget_url, {"mode": "date"}, format="json", **headers)
     assert response.status_code == 200, response.json()
     links = response.json()["target_filters"]
-    assert len(links[0]["group"]["filters"]) == 2
+    assert [item["value"] for item in links[0]["group"]["filters"]] == [
+        BaserowFormulaObject.create(),
+        BaserowFormulaObject.create(),
+    ]
     response = dispatch({str(widget.id): "2026-11-01"})
     assert response.status_code == 200, response.json()
     assert response.json()["result"] is None
@@ -859,6 +908,10 @@ def test_dispatch_inclusive_date_range(
     assert response.status_code == 200, response.json()
     response = api_client.patch(widget_url, {"mode": "range"}, format="json", **headers)
     assert response.status_code == 200, response.json()
+    assert (
+        response.json()["target_filters"][0]["group"]["filters"][0]["value"]
+        == BaserowFormulaObject.create()
+    )
     response = dispatch({str(widget.id): {"start": "2026-10-31", "end": "2026-11-01"}})
     assert response.status_code == 200, response.json()
     assert response.json()["result"] is None
