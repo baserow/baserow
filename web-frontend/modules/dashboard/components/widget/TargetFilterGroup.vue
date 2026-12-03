@@ -1,6 +1,7 @@
 <template>
   <LocalBaserowTableServiceConditionalForm
     ref="form"
+    :key="owner?.mode"
     :model-value="localGroup.filters"
     :filter-groups="localGroup.filter_groups"
     :filter-type="localGroup.filter_type"
@@ -13,15 +14,6 @@
     @update:filter-groups="update('filter_groups', $event)"
     @update:filter-type="update('filter_type', $event)"
   >
-    <template #condition-help="{ filter }">
-      <div
-        v-if="conditionWarnings.get(filter.id)"
-        class="dashboard-widget-filters__condition-warning"
-        role="alert"
-      >
-        {{ conditionWarnings.get(filter.id) }}
-      </div>
-    </template>
     <template v-if="chooseFirstField" #actions="{ addFilter }">
       <Dropdown
         v-if="selectableFields.length"
@@ -87,15 +79,6 @@ const defaultFilterValue = computed(() =>
 const form = ref(null)
 const storePrefix = inject('storePrefix', ref(''))
 const localGroup = ref(props.group)
-const conditionWarnings = computed(
-  () =>
-    new Map(
-      localGroup.value.filters.map(({ id, value }) => [
-        id,
-        ownerType.value?.getTargetConditionWarning(props.owner, value),
-      ])
-    )
-)
 const chooseFirstField = computed(
   () =>
     !props.readOnly &&

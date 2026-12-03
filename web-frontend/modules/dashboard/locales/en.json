@@ -79,11 +79,6 @@
     "filteredResults": "This widget’s results are filtered.",
     "filteredBy": "Filtered by {filters}"
   },
-  "dateRangeConditions": {
-    "reviewConditions": "Review date conditions",
-    "chooseBound": "Choose the start or end date of this range.",
-    "chooseDate": "This filter now supplies one date. Choose it in place of the range boundary."
-  },
   "summaryWidget": {
     "name": "Summary",
     "description": "A single number summing up a field"

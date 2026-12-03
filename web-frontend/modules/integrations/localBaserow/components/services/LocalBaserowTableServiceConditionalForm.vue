@@ -87,7 +87,6 @@
             />
           </template>
         </InjectedFormulaInput>
-        <slot name="condition-help" :filter="filter" />
       </template>
     </ViewFieldConditionsForm>
     <!-- Shown under the conditions, above the add buttons. -->
