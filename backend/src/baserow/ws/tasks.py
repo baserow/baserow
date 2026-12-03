@@ -243,8 +243,6 @@ async def send_messages_to_channel_group(
         await channel_layer.group_send(
             channel_group_message.channel_group_name, channel_group_message.message
         )
-    if hasattr(channel_layer, "close_pools"):
-        await channel_layer.close_pools()
 
 
 @app.task(bind=True)

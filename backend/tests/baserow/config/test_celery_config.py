@@ -1,13 +1,23 @@
+import queue
+import threading
+import time
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 
 import pytest
-from celery import signals
+from celery import concurrency, signals
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 
-from baserow.config.celery import app, recover_from_open_db_transaction
+from baserow.config.celery import (
+    ThreadsPool,
+    _TaskRun,
+    app,
+    recover_from_open_db_transaction,
+)
+from baserow.core.models import Workspace
 
 
 @pytest.mark.django_db
@@ -196,3 +206,318 @@ def test_eager_task_keeps_callers_transaction(mock_capture_message):
 
     assert connection.in_atomic_block
     mock_capture_message.assert_not_called()
+
+
+def test_threads_pool_runs_worker_process_init_handlers():
+    received = []
+
+    def handler(**kwargs):
+        received.append(kwargs)
+
+    signals.worker_process_init.connect(handler)
+    try:
+        pool_cls = concurrency.get_implementation("baserow.config.celery:ThreadsPool")
+        pool = pool_cls(limit=1)
+    finally:
+        signals.worker_process_init.disconnect(handler)
+
+    assert len(received) == 1
+    pool.executor.shutdown()
+
+
+@pytest.fixture
+def threads_pool(monkeypatch):
+    monkeypatch.setattr("baserow.config.celery._TIME_LIMIT_CHECK_INTERVAL", 0.01)
+    pool = ThreadsPool(limit=1)
+    yield pool
+    pool.on_stop()
+
+
+def _apply(
+    pool: ThreadsPool,
+    fn,
+    timeouts: list | None = None,
+    callback=None,
+    **limits,
+) -> queue.Queue:
+    results = queue.Queue()
+    timeouts = [] if timeouts is None else timeouts
+
+    def put_result(result):
+        if callback:
+            callback()
+        results.put(result)
+
+    pool.apply_async(
+        _closing_connections(fn),
+        callback=put_result,
+        timeout_callback=lambda soft, timeout: timeouts.append((soft, timeout)),
+        **limits,
+    )
+    return results
+
+
+def _closing_connections(fn):
+    def run():
+        try:
+            return fn()
+        finally:
+            connection.close()
+
+    return run
+
+
+def _query():
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1")
+
+
+def _query_until_the_soft_limit_then_clean_up():
+    deadline = time.monotonic() + 3
+    try:
+        while time.monotonic() < deadline:
+            _query()
+            time.sleep(0.01)
+    except SoftTimeLimitExceeded:
+        _query()
+        return "soft"
+    return "no soft limit"
+
+
+def _query_ignoring_the_soft_limit_until_the_hard_limit():
+    started = time.monotonic()
+    while time.monotonic() - started < 3:
+        try:
+            _query()
+            time.sleep(0.01)
+        except SoftTimeLimitExceeded:
+            continue
+        except TimeLimitExceeded:
+            return "hard"
+    return "no hard limit"
+
+
+def _query_for(seconds: float):
+    def run():
+        started = time.monotonic()
+        while time.monotonic() - started < seconds:
+            _query()
+            time.sleep(0.01)
+        return "done"
+
+    return run
+
+
+def _query_ignoring_every_limit_for(seconds: float):
+    def run():
+        started = time.monotonic()
+        while time.monotonic() - started < seconds:
+            try:
+                _query()
+                time.sleep(0.01)
+            except (SoftTimeLimitExceeded, TimeLimitExceeded):
+                continue
+        return "done"
+
+    return run
+
+
+@pytest.mark.django_db(transaction=True)
+def test_threads_pool_raises_the_soft_time_limit_once_at_the_next_query(threads_pool):
+    timeouts = []
+
+    results = _apply(
+        threads_pool,
+        _query_until_the_soft_limit_then_clean_up,
+        timeouts,
+        soft_timeout=0.1,
+        timeout=5,
+    )
+
+    assert results.get(timeout=5) == "soft"
+    assert timeouts == [(True, 0.1)]
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("soft_timeout", [0.1, 0.2, 0.4])
+def test_threads_pool_raises_the_hard_time_limit_whatever_the_soft_one(
+    threads_pool, soft_timeout
+):
+    results = _apply(
+        threads_pool,
+        _query_ignoring_the_soft_limit_until_the_hard_limit,
+        soft_timeout=soft_timeout,
+        timeout=0.2,
+    )
+
+    assert results.get(timeout=5) == "hard"
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    "defaults,task,expected",
+    [
+        ({"soft_timeout": 0.1}, _query_until_the_soft_limit_then_clean_up, "soft"),
+        ({"timeout": 0.1}, _query_ignoring_the_soft_limit_until_the_hard_limit, "hard"),
+    ],
+)
+def test_threads_pool_applies_the_worker_default_time_limits(
+    monkeypatch, defaults, task, expected
+):
+    monkeypatch.setattr("baserow.config.celery._TIME_LIMIT_CHECK_INTERVAL", 0.01)
+    pool = ThreadsPool(limit=1, **defaults)
+    try:
+        results = _apply(pool, task)
+
+        assert results.get(timeout=5) == expected
+    finally:
+        pool.on_stop()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_threads_pool_cancels_the_query_running_at_the_hard_limit(threads_pool):
+    def run_long_query():
+        started = time.monotonic()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_sleep(30)")
+        except TimeLimitExceeded:
+            return time.monotonic() - started
+
+    results = _apply(threads_pool, run_long_query, soft_timeout=0.1, timeout=0.2)
+
+    assert results.get(timeout=10) < 5
+
+
+def test_threads_pool_reports_a_query_free_task_without_interrupting_it(
+    threads_pool, monkeypatch
+):
+    reported = threading.Event()
+    monkeypatch.setattr("baserow.config.celery._OVERDUE_AFTER_SECONDS", 0.01)
+    monkeypatch.setattr("sentry_sdk.capture_message", lambda *a, **kw: reported.set())
+
+    results = _apply(
+        threads_pool, lambda: reported.wait(3), soft_timeout=0.1, timeout=0.2
+    )
+
+    assert results.get(timeout=5) is True
+
+
+@pytest.mark.django_db(transaction=True)
+def test_pending_soft_limit_allows_a_nested_transaction_to_roll_back():
+    run = _TaskRun("nested_transaction")
+    run.set_time_limits(1, None, None)
+
+    def task():
+        with transaction.atomic():
+            Workspace.objects.create(name="kept")
+            try:
+                with transaction.atomic():
+                    Workspace.objects.create(name="rolled back")
+                    run.check_time_limits(float("inf"))
+                    raise ValueError("abort the inner transaction")
+            except (ValueError, SoftTimeLimitExceeded):
+                pass
+
+    run.call(task)
+
+    names = Workspace.objects.filter(name__in=["kept", "rolled back"]).values_list(
+        "name", flat=True
+    )
+    assert list(names) == ["kept"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_threads_pool_time_limits_end_before_celerys_callback(
+    threads_pool, limits_reached
+):
+    results = _apply(
+        threads_pool,
+        lambda: "done",
+        callback=_closing_connections(lambda: (time.sleep(0.3), _query())),
+        soft_timeout=0.1,
+        timeout=0.2,
+    )
+
+    assert results.get(timeout=5) == "done"
+    assert limits_reached() == ([], 0)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_threads_pool_keeps_the_time_limits_while_it_stops(threads_pool):
+    results = _apply(
+        threads_pool,
+        _query_ignoring_the_soft_limit_until_the_hard_limit,
+        soft_timeout=0.1,
+        timeout=0.2,
+    )
+
+    threads_pool.on_stop()
+
+    assert results.get(timeout=5) == "hard"
+
+
+@pytest.fixture
+def limits_reached(monkeypatch):
+    monkeypatch.setattr("baserow.config.celery._OVERDUE_AFTER_SECONDS", 0.1)
+    counter, capture_message = Mock(), Mock()
+    monkeypatch.setattr("baserow.config.celery.task_time_limit_counter", counter)
+    monkeypatch.setattr("sentry_sdk.capture_message", capture_message)
+
+    def reached() -> tuple[list[str], int]:
+        limits = [call.args[1]["limit"] for call in counter.add.call_args_list]
+        return limits, capture_message.call_count
+
+    return reached
+
+
+@pytest.mark.django_db(transaction=True)
+def test_threads_pool_reports_a_task_still_running_after_its_hard_limit(
+    threads_pool, limits_reached
+):
+    results = _apply(
+        threads_pool,
+        _query_ignoring_every_limit_for(1),
+        soft_timeout=0.1,
+        timeout=0.2,
+    )
+
+    assert results.get(timeout=5) == "done"
+    assert limits_reached() == (["soft", "hard", "overdue"], 1)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_threads_pool_reports_no_task_that_stops_at_its_hard_limit(
+    threads_pool, limits_reached
+):
+    results = _apply(
+        threads_pool,
+        _query_ignoring_the_soft_limit_until_the_hard_limit,
+        soft_timeout=0.1,
+        timeout=0.2,
+    )
+
+    assert results.get(timeout=5) == "hard"
+    time.sleep(0.3)
+    assert limits_reached() == (["soft", "hard"], 0)
+
+
+def test_threads_pool_time_limits_start_no_thread_per_task(threads_pool):
+    without_limits = _apply(threads_pool, threading.active_count)
+    with_limits = _apply(
+        threads_pool, threading.active_count, soft_timeout=10, timeout=20
+    )
+
+    assert without_limits.get(timeout=5) == with_limits.get(timeout=5)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_threads_pool_time_limits_of_a_finished_task_spare_the_next_one(
+    threads_pool,
+):
+    first = _apply(threads_pool, lambda: "first", soft_timeout=0.1, timeout=0.2)
+    assert first.get(timeout=5) == "first"
+
+    second = _apply(threads_pool, _query_for(0.5))
+
+    assert second.get(timeout=5) == "done"

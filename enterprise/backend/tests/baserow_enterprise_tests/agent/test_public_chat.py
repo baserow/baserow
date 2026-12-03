@@ -31,7 +31,7 @@ from baserow_premium.license.models import License
 from tests.baserow.contrib.agent.conftest import configured_agent  # noqa: F401
 from tests.baserow.contrib.agent.utils import hold_a_workspace_run
 
-MESSAGE_FIELDS = ["content", "created_on", "id", "role", "status"]
+MESSAGE_FIELDS = ["content", "created_on", "id", "role", "status", "timed_out"]
 
 
 def url(slug: str, view: str) -> str:
@@ -429,6 +429,13 @@ def test_a_conversation_shows_only_the_text_of_the_visitor_and_the_agent(
         (str(reply.uuid), "assistant"),
     ]
     assert [sorted(item) for item in messages] == [MESSAGE_FIELDS, MESSAGE_FIELDS]
+    assert not any(item["timed_out"] for item in messages)
+
+    reply.status = "failed"
+    reply.error_code = "timeout"
+    reply.save(update_fields=["status", "error_code"])
+    shown = read(api_client, chat, encode_conversation_token(chat, conversation))
+    assert shown.json()["messages"][-1]["timed_out"] is True
 
 
 def a_running_reply(api_client, data_fixture, chat) -> str:

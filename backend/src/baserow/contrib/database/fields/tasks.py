@@ -25,7 +25,11 @@ from baserow.contrib.database.table.models import RichTextFieldMention
 from baserow.contrib.database.views.handler import ViewSubscriptionHandler
 from baserow.contrib.database.views.models import View, ViewSubscription
 from baserow.core.models import Template, Workspace
-from baserow.core.psycopg import is_query_canceled_error, tighten_statement_timeout
+from baserow.core.psycopg import (
+    is_query_canceled_error,
+    is_savepoint_sql,
+    tighten_statement_timeout,
+)
 from baserow.core.telemetry.utils import add_baserow_trace_attrs, baserow_trace
 
 tracer = trace.get_tracer(__name__)
@@ -58,10 +62,6 @@ RUN_LOCK_TTL = BATCH_UPDATE_HARD_TIME_LIMIT + 60
 # them by this deadline instead.
 BATCH_UPDATE_DEADLINE_MARGIN_SECONDS = 10
 
-# Django runs these to end a nested atomic block. They must run even after the
-# deadline or a failed query, or the transaction can't be cleaned up.
-_SAVEPOINT_SQL_PREFIXES = ("SAVEPOINT", "RELEASE SAVEPOINT", "ROLLBACK TO SAVEPOINT")
-
 
 class PeriodicFieldUpdateTimeBudgetExceeded(SoftTimeLimitExceeded):
     """
@@ -93,11 +93,7 @@ def _statement_deadline(deadline: float):
 
     def wrapper(execute, sql, params, many, context):
         db = context["connection"]
-        if (
-            not db.in_atomic_block
-            or db.needs_rollback
-            or (isinstance(sql, str) and sql.startswith(_SAVEPOINT_SQL_PREFIXES))
-        ):
+        if not db.in_atomic_block or db.needs_rollback or is_savepoint_sql(sql):
             return execute(sql, params, many, context)
 
         time_left_ms = _ensure_time_left(deadline)

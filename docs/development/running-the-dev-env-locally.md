@@ -105,14 +105,14 @@ The `just dev up` command orchestrates:
 1. **Docker services**: PostgreSQL, Redis, Mailhog, OpenTelemetry collector
 2. **Database migrations**: Applied automatically
 3. **Backend server**: Django development server on port 8000
-4. **Celery workers**: Background task processing (main, export, beat scheduler)
+4. **Celery worker**: One worker for every queue, with the beat scheduler inside it
 5. **Frontend server**: Nuxt development server on port 3000
 
 ```
 just dev up
 ├── Docker: db, redis, mailhog, otel-collector
 ├── Backend: Django dev server (port 8000)
-├── Celery: main worker + export worker + beat scheduler
+├── Celery: one worker for every queue, with beat
 └── Frontend: Nuxt dev server (port 3000)
 ```
 
@@ -234,7 +234,7 @@ cd backend
 just run-dev-server
 ```
 
-### 4. Run Celery Workers (separate terminal)
+### 4. Run the Celery Worker (separate terminal)
 
 ```bash
 cd backend
@@ -408,13 +408,42 @@ kill -9 $(lsof -i :8000 | awk 'NR==2 {print $2}')
 kill -9 $(lsof -i :3000 | awk 'NR==2 {print $2}')
 ```
 
-### Celery Crashes on macOS
+### Celery Pool
 
-The justfile defaults to `solo` pool on macOS to avoid fork() issues:
+For the rollout decision and the contract for new tasks, see
+[ADR 018](../decisions/018-celery-threads-and-task-time-limits.md).
+
+The dev worker runs concurrent tasks in one Python process. Threads share the
+memory used to load Django and let other tasks run while one waits for I/O.
+They also avoid fork crashes on macOS. With `prefork`, each task slot has its
+own child process. Celery can kill and replace that child at the hard time limit.
+Python cannot safely kill one thread. An exception injected while the thread
+holds a lock can leave other tasks blocked, and killing the process interrupts
+every task in it.
+
+On Baserow's threads pool, a soft limit raises `SoftTimeLimitExceeded` at the
+task thread's next ordinary Django query. At the hard limit, the watchdog also
+asks PostgreSQL to cancel any query running on that thread's connections. The
+cancelled query or the next ordinary query raises `TimeLimitExceeded`. The
+exception is delivered once so cleanup can still use the database. A task
+blocked on a socket, computing in Python, or catching the exception can keep
+its slot past the deadline. After 60 more seconds the watchdog records
+`overdue` in `baserow.celery.task.time_limit` and reports the task to Sentry
+when configured. The slot becomes available when the task exits.
+
+Give blocking calls their own timeouts and check a deadline between batches
+of long-running work. A WebSocket disconnect task can do its entire job in
+Redis, so its socket timeout matters even if it never queries PostgreSQL.
+Threads share CPU and the process memory limit too. CPU-heavy Python work
+competes with other tasks, and a process crash loses every task running in
+that worker. Use prefork when a task requires forced termination or process
+isolation. With either pool, a timeout can leave committed writes and external
+requests in effect.
+
+Use `solo` to run one task at a time, for example with breakpoints:
 
 ```bash
-# Force a different pool if needed
-CELERY_POOL=threads just b run-dev-celery
+CELERY_POOL=solo just b run-dev-celery
 ```
 
 ### Frontend Build Errors

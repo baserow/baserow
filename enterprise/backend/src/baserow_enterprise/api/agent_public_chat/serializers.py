@@ -3,6 +3,7 @@ from rest_framework import serializers
 from baserow.api.chat_runs.serializers import ChatRunStreamQuerySerializer
 from baserow.contrib.agent.api.serializers import AgentMessageContentSerializer
 from baserow.contrib.agent.models import AgentMessage
+from baserow.core.chat_runs.constants import ChatRunErrorCode
 from baserow_enterprise.agent.constants import (
     PUBLIC_CHAT_PASSWORD_MAX_LENGTH,
     PUBLIC_CHAT_START_KEY_PATTERN,
@@ -65,12 +66,20 @@ class PublicChatAuthResponseSerializer(serializers.Serializer):
     )
 
 
+class PublicChatTimeoutField(serializers.BooleanField):
+    def to_representation(self, error_code):
+        return error_code == ChatRunErrorCode.TIMEOUT
+
+
 class PublicChatMessageSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(source="uuid")
+    timed_out = PublicChatTimeoutField(
+        source="error_code", read_only=True, default=False
+    )
 
     class Meta:
         model = AgentMessage
-        fields = ("id", "role", "content", "status", "created_on")
+        fields = ("id", "role", "content", "status", "created_on", "timed_out")
 
 
 class PublicChatConversationSerializer(serializers.Serializer):

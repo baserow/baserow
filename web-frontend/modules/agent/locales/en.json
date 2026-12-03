@@ -213,7 +213,7 @@
     "replyStopped": "Stopped.",
     "replyStoppedBy": "Stopped by {name}.",
     "replyCancelledBeforeStart": "Cancelled before it started.",
-    "replyTimedOut": "This reply took too long and was stopped.",
+    "replyTimedOut": "This reply timed out. An action already in progress may still finish. Check its result before trying again.",
     "replyInterrupted": "This reply was interrupted.",
     "replyNotStarted": "The agent couldn’t start replying. Send your message again.",
     "replyNotReady": "The agent wasn’t ready to reply. Check its configuration and send your message again.",

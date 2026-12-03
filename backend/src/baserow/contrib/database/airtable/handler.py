@@ -24,6 +24,7 @@ from baserow.contrib.database.airtable.constants import (
     AIRTABLE_EXPORT_JOB_CONVERTING,
     AIRTABLE_EXPORT_JOB_DOWNLOADING_BASE,
     AIRTABLE_EXPORT_JOB_DOWNLOADING_FILES,
+    AIRTABLE_REQUEST_TIMEOUT_SECONDS,
     AIRTABLE_SHARE_TYPE_BASE,
     AIRTABLE_SHARE_TYPE_VIEW,
 )
@@ -115,7 +116,11 @@ def download_airtable_file(
 
     try:
         if download_file.type == AIRTABLE_DOWNLOAD_FILE_TYPE_FETCH:
-            response = requests.get(download_file.url, headers=headers)  # noqa: S113
+            response = requests.get(
+                download_file.url,
+                headers=headers,
+                timeout=AIRTABLE_REQUEST_TIMEOUT_SECONDS,
+            )
         elif download_file.type == AIRTABLE_DOWNLOAD_FILE_TYPE_ATTACHMENT_ENDPOINT:
             response = AirtableHandler.fetch_attachment(
                 row_id=download_file.row_id,
@@ -244,11 +249,12 @@ class AirtableHandler:
         """
 
         url = f"{AIRTABLE_BASE_URL}/{share_id}"
-        response = requests.get(  # noqa: S113
+        response = requests.get(
             url,
             headers=BASE_HEADERS,
             cookies=config.get_session_cookies(),
             allow_redirects=False,
+            timeout=AIRTABLE_REQUEST_TIMEOUT_SECONDS,
         )
 
         if response.status_code == 302 and response.headers.get(
@@ -347,7 +353,7 @@ class AirtableHandler:
                 "x-user-locale": "en",
                 **headers,
             },
-            timeout=3 * 60,  # it can take quite a while for Airtable to respond.
+            timeout=AIRTABLE_REQUEST_TIMEOUT_SECONDS,
             **kwargs,
         )  # nosec
 

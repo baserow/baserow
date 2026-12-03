@@ -1,3 +1,5 @@
+import logging
+import threading
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -33,8 +35,8 @@ def _instrumentor_with_memory_exporter(provider=None):
     provider = provider or TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     instrumentor = object.__new__(BaserowCeleryInstrumentor)
+    instrumentor.__init__()
     instrumentor._tracer = provider.get_tracer(__name__)
-    instrumentor._baserow_task_started_at = {}
     instrumentor.task_id_to_start_time = {}
     instrumentor.metrics = {"flower.task.runtime.seconds": MagicMock()}
     return instrumentor, provider, exporter
@@ -225,4 +227,49 @@ def test_force_full_trace_is_added_to_published_task_baggage():
         == "true"
     )
     assert baggage.get_baggage("user.id", context=extracted_context) == "42"
+    provider.shutdown()
+
+
+def test_tasks_sharing_an_id_on_two_threads_keep_their_own_traces(caplog):
+    # A task replaced with `self.replace()` keeps its id, and on a threads worker
+    # the replacement can start before the original ends.
+    instrumentor, provider, exporter = _instrumentor_with_memory_exporter()
+    task = _fake_task()
+    first_started, second_started, first_ended = (threading.Event() for _ in "abc")
+    left_current = {}
+
+    def run(name, start_after, started, end_after, ended):
+        start_after.wait(5)
+        instrumentor._trace_prerun(task=task, task_id="task-1")
+        started.set()
+        end_after.wait(5)
+        instrumentor._trace_postrun(task=task, task_id="task-1", state="SUCCESS")
+        left_current[name] = trace.get_current_span()
+        ended.set()
+
+    go, done = threading.Event(), threading.Event()
+    go.set()
+    threads = [
+        threading.Thread(
+            target=run, args=("first", go, first_started, second_started, first_ended)
+        ),
+        threading.Thread(
+            target=run,
+            args=("second", first_started, second_started, first_ended, done),
+        ),
+    ]
+    with (
+        caplog.at_level(logging.WARNING),
+        patch("baserow.core.telemetry.celery.task_duration_histogram"),
+    ):
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(10)
+
+    assert len({span.context.span_id for span in exporter.get_finished_spans()}) == 2
+    assert left_current == {"first": trace.INVALID_SPAN, "second": trace.INVALID_SPAN}
+    assert [
+        r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING
+    ] == []
     provider.shutdown()

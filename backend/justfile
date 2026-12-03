@@ -600,11 +600,10 @@ run-celery-beat: _check-dev
 
 # Celery settings
 celery_log_level := env("CELERY_LOG_LEVEL", "INFO")  # INFO default, override with CELERY_LOG_LEVEL=DEBUG
-# Use 'solo' pool on macOS to avoid fork() issues causing SIGSEGV
-# Options: solo (single-threaded), threads, prefork (default, problematic on macOS)
-celery_pool := env("CELERY_POOL", "solo")
+# 'custom' is baserow.config.celery:ThreadsPool; 'solo' runs one task at a time, handy for breakpoints
+celery_pool := env("CELERY_POOL", "custom")
 
-# Run all Celery workers and beat together for development
+# Run one Celery worker for every queue, with beat inside it, for development
 [group('2 - development')]
 run-dev-celery: _check-dev
     #!/usr/bin/env bash
@@ -612,54 +611,21 @@ run-dev-celery: _check-dev
     {{ _load_env }}
 
     LOG_FILE="${BASEROW_CELERY_LOG_FILE:-${BASEROW_LOCAL_DEV_PREFIX:-/tmp/baserow}-celery.log}"
-
-    # ANSI color codes
-    COLOR_WORKER=$'\033[38;5;39m'   # Blue for worker
-    COLOR_EXPORT=$'\033[38;5;208m'  # Orange for export
-    COLOR_BEAT=$'\033[38;5;129m'    # Purple for beat
-    COLOR_RESET=$'\033[0m'
-
-    # Function to prefix output with colored process name and tee to log file
-    prefix_output() {
-        local prefix="$1"
-        local color="$2"
-        while IFS= read -r line; do
-            # Colored output to terminal, plain prefix to log file
-            echo "${color}[$prefix]${COLOR_RESET} $line"
-            echo "[$prefix] $line" >> "$LOG_FILE"
-        done
-    }
+    > "$LOG_FILE"
 
     cleanup() {
-        echo ""
-        echo "Stopping all Celery processes..."
-        kill $WORKER_PID $EXPORT_PID $BEAT_PID 2>/dev/null || true
-        wait $WORKER_PID $EXPORT_PID $BEAT_PID 2>/dev/null || true
-        echo "All Celery processes stopped."
+        kill $WORKER_PID 2>/dev/null || true
+        wait $WORKER_PID 2>/dev/null || true
     }
     trap cleanup EXIT INT TERM
 
-    # Clear log file on start
-    > "$LOG_FILE"
-
-    echo "Starting Celery worker (celery,automation_workflow queues)..."
-    {{ uv_run }} celery -A baserow worker -Q celery,automation_workflow -n default-worker@%h -l {{ celery_log_level }} --pool {{ celery_pool }} 2>&1 | prefix_output "WORKER" "$COLOR_WORKER" &
+    echo "Starting Celery worker with beat on every queue (pool: {{ celery_pool }}). Logs: $LOG_FILE"
+    CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool {{ uv_run }} celery -A baserow worker \
+        -Q celery,export,automation_workflow,chat_run -n default-worker@%h -l {{ celery_log_level }} \
+        --pool {{ celery_pool }} -c 25 -B --scheduler redbeat.RedBeatScheduler \
+        > >(tee -a "$LOG_FILE") 2>&1 &
     WORKER_PID=$!
-
-    echo "Starting Celery export worker (export,chat_run queues)..."
-    {{ uv_run }} celery -A baserow worker -Q export,chat_run --disable-prefetch -n export-worker@%h -l {{ celery_log_level }} --pool {{ celery_pool }} 2>&1 | prefix_output "EXPORT" "$COLOR_EXPORT" &
-    EXPORT_PID=$!
-
-    echo "Starting Celery beat with redbeat scheduler..."
-    {{ uv_run }} celery -A baserow beat -l {{ celery_log_level }} -S redbeat.RedBeatScheduler 2>&1 | prefix_output "BEAT" "$COLOR_BEAT" &
-    BEAT_PID=$!
-
-    echo ""
-    echo "All Celery processes started (pool: {{ celery_pool }}). Press Ctrl+C to stop."
-    echo "Logs: $LOG_FILE"
-    echo ""
-
-    wait
+    wait $WORKER_PID
 
 # Run any command in the venv with `uv run *args`
 [group('2 - development')]

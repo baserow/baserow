@@ -488,8 +488,6 @@ if [ "$dont_attach" != true ] && [ "$up" = true ] ; then
     launch_tab_and_attach "backend" "backend"
     launch_tab_and_attach "web frontend" "web-frontend"
     launch_tab_and_attach "celery" "celery"
-    launch_tab_and_attach "export worker" "celery-export-worker"
-    launch_tab_and_attach "beat worker" "celery-beat-worker"
 
     if [ "$dev" = true ] ; then
       launch_tab_and_exec "web frontend lint" \

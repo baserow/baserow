@@ -113,3 +113,6 @@ AIRTABLE_GALLERY_VIEW_COVER_CROP_TYPE = "crop"
 
 AIRTABLE_DOWNLOAD_FILE_TYPE_FETCH = "fetch"
 AIRTABLE_DOWNLOAD_FILE_TYPE_ATTACHMENT_ENDPOINT = "attachment_endpoint"
+
+# Airtable can be slow to respond. Bounds each read, not a whole download.
+AIRTABLE_REQUEST_TIMEOUT_SECONDS = 3 * 60
