@@ -2666,40 +2666,6 @@ class CorePeriodicTriggerServiceType(TriggerServiceTypeMixin, CoreServiceType):
 
         return super().prepare_values(values, user, instance)
 
-    def create_instance_from_serialized(
-        self,
-        serialized_values: Dict[str, Any],
-        id_mapping,
-        files_zip=None,
-        storage=None,
-        cache=None,
-        import_export_config: Optional[ImportExportConfig] = None,
-        **kwargs,
-    ) -> CorePeriodicService:
-        """
-        Arms the copy when publishing. `next_run_at` is runtime state that is
-        never serialized, so every other import produces an unscheduled service.
-
-        :param serialized_values: The deserialized values.
-        :param id_mapping: The map of exported ids to newly created ids.
-        :param import_export_config: The configuration of this import, if any.
-        :return: The created service.
-        """
-
-        service = super().create_instance_from_serialized(
-            serialized_values,
-            id_mapping,
-            files_zip=files_zip,
-            storage=storage,
-            cache=cache,
-            **kwargs,
-        )
-
-        if import_export_config and import_export_config.is_publishing:
-            self.arm(service)
-
-        return service
-
     def arm(self, service: CorePeriodicService) -> None:
         """
         Schedules the next run from now. A service without an interval hasn't
@@ -3264,6 +3230,24 @@ class CoreResponseServiceType(CoreServiceType):
         return DispatchResult(data=data["data"])
 
 
+def _exclude_test_run_copies(queryset: QuerySet) -> QuerySet:
+    """
+    Leaves out the trigger services of a test run's copy of an automation
+    workflow. A copy gets its own address, but one made by an earlier version, for
+    instance while a deploy still runs it, can share the live version's address
+    and be newer, so it would otherwise receive that address's real events.
+
+    :param queryset: The trigger services to filter.
+    :return: The trigger services, without those of test run copies.
+    """
+
+    from baserow.contrib.automation.workflows.constants import WorkflowState
+
+    return queryset.exclude(
+        automation_workflow_node__workflow__state=WorkflowState.TEST_CLONE
+    )
+
+
 class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
     type = "http_trigger"
     model_class = CoreHTTPTriggerService
@@ -3381,7 +3365,9 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         # uid is the same between the two, a filter is necessary to fetch only
         # the latest published service.
         service = (
-            self.model_class.objects.filter(uid=webhook_uid, is_public=not simulate)
+            _exclude_test_run_copies(
+                self.model_class.objects.filter(uid=webhook_uid, is_public=not simulate)
+            )
             .order_by("-id")
             .first()
         )
@@ -3491,10 +3477,11 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         **kwargs,
     ) -> CoreHTTPTriggerService:
         """
-        Publishing keeps the uid, so the published URL is the one shown next to
-        the draft, and arms the copy. Every other import (duplicating, installing
-        a template, importing an exported application) gets its own uid, since
-        the newest public service with a uid receives that URL's requests.
+        Publishing the live version keeps the uid, so the published URL is the
+        one shown next to the draft, without activating the copy. Every other import
+        (duplicating, installing a template, importing an exported application,
+        a test run's copy) gets its own uid, since the newest public service
+        with a uid receives that URL's requests.
 
         :param parent: The parent of the imported service.
         :param serialized_values: The exported values.
@@ -3503,24 +3490,22 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         :return: The imported service.
         """
 
+        # Import configuration first; only publication activates the trigger.
+        serialized_values = {**serialized_values, "is_public": False}
+
         is_publishing = bool(
             import_export_config and import_export_config.is_publishing
         )
         if not is_publishing:
             serialized_values["uid"] = str(uuid.uuid4())
 
-        service = super().import_serialized(
+        return super().import_serialized(
             parent,
             serialized_values,
             id_mapping,
             import_export_config=import_export_config,
             **kwargs,
         )
-
-        if is_publishing:
-            self.arm(service)
-
-        return service
 
     def arm(self, service: CoreHTTPTriggerService) -> None:
         """
@@ -3630,7 +3615,9 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         # kept (e.g. see `AutomationWorkflowHandler::publish()`). Since the
         # token is the same between the two, only the latest one is used.
         service = (
-            self.model_class.objects.filter(token=token, is_public=not simulate)
+            _exclude_test_run_copies(
+                self.model_class.objects.filter(token=token, is_public=not simulate)
+            )
             .order_by("-id")
             .first()
         )
@@ -3766,11 +3753,12 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         **kwargs,
     ) -> CoreInboundEmailTriggerService:
         """
-        Publishing keeps the token, so the published address is the one shown
-        next to the draft, and arms the copy. Every other configured import gets
-        a new address: the token is the address's only secret, and keeping it
-        would let an import of someone's export take over their trigger's mail,
-        since the newest public service with a token wins.
+        Publishing the live version keeps the token, so the published address
+        is the one shown next to the draft, without activating the copy. Every other
+        configured import, a test run's copy included, gets a new address: the
+        newest public service with a token receives that address's mail, and the
+        token is the address's only secret, so keeping it would let an import of
+        someone's export take over their trigger's mail.
 
         :param parent: The parent of the imported service.
         :param serialized_values: The exported values.
@@ -3779,24 +3767,22 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         :return: The imported service.
         """
 
+        # Import configuration first; only publication activates the trigger.
+        serialized_values = {**serialized_values, "is_public": False}
+
         is_publishing = bool(
             import_export_config and import_export_config.is_publishing
         )
         if import_export_config and not is_publishing:
             serialized_values["token"] = generate_inbound_email_token()
 
-        service = super().import_serialized(
+        return super().import_serialized(
             parent,
             serialized_values,
             id_mapping,
             import_export_config=import_export_config,
             **kwargs,
         )
-
-        if is_publishing:
-            self.arm(service)
-
-        return service
 
     def arm(self, service: CoreInboundEmailTriggerService) -> None:
         """

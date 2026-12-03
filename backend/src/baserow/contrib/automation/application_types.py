@@ -97,10 +97,14 @@ class AutomationApplicationType(ApplicationType):
         progress_builder: ChildProgressBuilder | None = None,
         workflows: Optional[List[AutomationWorkflow]] = None,
         cache: Optional[Dict[str, Any]] = None,
+        copy_workspace_integrations: bool = False,
     ) -> AutomationDict:
         """
         Exports the automation application type to a serialized format that can later
         be imported via the `import_serialized`.
+
+        :param copy_workspace_integrations: Include shared dependencies when the
+            copy will execute without a workspace of its own.
         """
 
         if cache is None:
@@ -205,9 +209,13 @@ class AutomationApplicationType(ApplicationType):
         storage: Optional[Storage] = None,
         progress_builder: Optional[ChildProgressBuilder] = None,
         cache: Optional[Dict[str, Any]] = None,
+        published_from: Optional[AutomationWorkflow] = None,
     ) -> Application:
         """
         Imports an automation application exported by the `export_serialized` method.
+
+        :param published_from: The source of an internal execution copy. Set before
+            importing integrations so they can resolve its actual workspace.
         """
 
         if cache is None:
@@ -236,6 +244,9 @@ class AutomationApplicationType(ApplicationType):
         )
 
         automation = application.specific
+        if published_from is not None:
+            automation.published_from = published_from
+            automation.save(update_fields=["published_from"])
 
         if not serialized_integrations:
             progress.increment(

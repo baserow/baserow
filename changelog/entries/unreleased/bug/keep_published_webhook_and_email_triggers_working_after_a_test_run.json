@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix published webhook and email triggers that stopped starting their workflow after a test run",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "automation",
+    "bullet_points": [],
+    "created_at": "2026-12-02"
+}
