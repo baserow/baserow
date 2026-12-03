@@ -1,6 +1,9 @@
 from datetime import timedelta
+from importlib import import_module
+from unittest.mock import patch
 from uuid import uuid4
 
+from django.db import connection
 from django.utils import timezone
 
 import pytest
@@ -181,7 +184,9 @@ def test_0015_forwards_fill_state_paused(
 
 
 @pytest.mark.once_per_day_in_ci
-def test_0047_release_test_run_copy_trigger_addresses(migrator):
+@pytest.mark.parametrize("interrupt", [False, True])
+def test_0047_release_test_run_copy_trigger_addresses(migrator, interrupt):
+    """Repair multiple batches and resume without changing committed addresses."""
     migrate_from = [
         ("automation", "0046_node_history_read_table_ids"),
         ("integrations", "0046_mcpserverintegration_enabled"),
@@ -240,6 +245,20 @@ def test_0047_release_test_run_copy_trigger_addresses(migrator):
         uid=uid,
         is_public=True,
     )
+    second_copy_http = create_trigger(
+        WorkflowState.TEST_CLONE,
+        "CoreHTTPTriggerNode",
+        "CoreHTTPTriggerService",
+        uid=uid,
+        is_public=True,
+    )
+    private_http = create_trigger(
+        WorkflowState.TEST_CLONE,
+        "CoreHTTPTriggerNode",
+        "CoreHTTPTriggerService",
+        uid=uid,
+        is_public=False,
+    )
     token = "a" * 32
     live_email = create_trigger(
         WorkflowState.LIVE,
@@ -255,7 +274,27 @@ def test_0047_release_test_run_copy_trigger_addresses(migrator):
         token=token,
         is_public=True,
     )
-    new_state = migrator.migrate(migrate_to)
+    migration = import_module(
+        "baserow.contrib.automation.migrations."
+        "0047_release_test_run_copy_trigger_addresses"
+    )
+    committed_uid = uuid4()
+    with patch.object(migration, "BATCH_SIZE", 1):
+        if interrupt:
+            with (
+                patch.object(
+                    migration.uuid,
+                    "uuid4",
+                    side_effect=[committed_uid, RuntimeError("stop")],
+                ),
+                pytest.raises(RuntimeError, match="stop"),
+            ):
+                migrator.migrate(migrate_to)
+            copy_http.refresh_from_db()
+            second_copy_http.refresh_from_db()
+            assert (copy_http.uid, copy_http.is_public) == (committed_uid, False)
+            assert (second_copy_http.uid, second_copy_http.is_public) == (uid, True)
+        new_state = migrator.migrate(migrate_to)
 
     HTTPTrigger = new_state.apps.get_model("integrations", "CoreHTTPTriggerService")
     EmailTrigger = new_state.apps.get_model(
@@ -273,3 +312,21 @@ def test_0047_release_test_run_copy_trigger_addresses(migrator):
     copy_email = EmailTrigger.objects.get(id=copy_email.id)
     assert copy_email.token != token
     assert copy_email.is_public is False
+
+    second_copy_http = HTTPTrigger.objects.get(id=second_copy_http.id)
+    assert second_copy_http.uid != uid
+    assert second_copy_http.is_public is False
+    private_http = HTTPTrigger.objects.get(id=private_http.id)
+    assert (private_http.uid, private_http.is_public) == (uid, False)
+    if interrupt:
+        assert copy_http.uid == committed_uid
+
+    # Re-running the repair must not generate any more addresses.
+    with (
+        patch.object(migration.uuid, "uuid4") as generate_uid,
+        patch.object(migration.secrets, "token_hex") as generate_token,
+        connection.schema_editor() as schema_editor,
+    ):
+        migration.release_test_run_copy_trigger_addresses(new_state.apps, schema_editor)
+    generate_uid.assert_not_called()
+    generate_token.assert_not_called()
