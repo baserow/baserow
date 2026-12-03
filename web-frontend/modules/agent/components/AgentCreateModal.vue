@@ -87,6 +87,7 @@ import {
   createSetupIdentity,
   emptyAgentSetup,
   newIdentityRole,
+  setupEnabledModels,
 } from '@baserow/modules/agent/utils/agentSetup'
 
 const STEP = Object.freeze({ DESCRIBE: 1, REVIEW: 2, MODEL: 3 })
@@ -129,6 +130,9 @@ const suggestedRole = computed(() =>
 )
 const origin = computed(() => (setup.value.suggestion ? 'suggestion' : 'own'))
 const hasName = computed(() => setup.value.name.trim().length > 0)
+const modelsAvailable = computed(
+  () => Object.values(setupEnabledModels(props.workspace)).flat().length
+)
 const canCreate = computed(
   () =>
     hasName.value &&
@@ -164,6 +168,7 @@ function showStep(value) {
     step: STEP_NAMES[value],
     // A suggestion is picked on describe, so its origin isn't known yet.
     origin: value === STEP.DESCRIBE ? null : origin.value,
+    models_available: modelsAvailable.value,
   })
 }
 
@@ -185,6 +190,12 @@ function next() {
 
 function showError(caught) {
   if (!caught.handler) throw caught
+  $posthog?.capture('agent_create_failed', {
+    workspace_id: props.workspace.id,
+    step: STEP_NAMES[step.value],
+    origin: origin.value,
+    error_code: caught.handler.code ?? null,
+  })
   const message = caught.handler.getMessage('application', null, {
     name: {
       invalid_name: new ResponseErrorMessage(

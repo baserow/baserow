@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useNuxtApp, useRouter, useRuntimeConfig } from '#imports'
 
@@ -64,6 +65,40 @@ describe('posthog plugin', () => {
     expect(provide.mock.calls).toStrictEqual([['posthog', posthog]])
     expect(routerAfterEach).toHaveBeenCalledOnce()
   })
+
+  test.each([
+    [true, 7],
+    [false, null],
+  ])(
+    'tags a page view with the selected workspace (selected: %s)',
+    async (selected, workspaceId) => {
+      Object.assign(config, {
+        posthogProjectApiKey: 'phc_test',
+        posthogHost: HOST,
+        publicWebFrontendUrl: window.location.origin,
+      })
+      const store = useNuxtApp().$store
+      store.commit('workspace/SET_ITEMS', [{ id: 7 }])
+      if (selected) {
+        store.commit(
+          'workspace/SET_SELECTED',
+          store.getters['workspace/get'](7)
+        )
+      }
+      await plugin.setup()
+      const [trackPageView] = routerAfterEach.mock.calls[0]
+
+      trackPageView({ meta: {}, fullPath: '/database/1/table/2' })
+      await nextTick()
+
+      expect(posthog.capture).toHaveBeenCalledWith('$pageview', {
+        $current_url: `${window.location.origin}/database/1/table/2`,
+        workspace_id: workspaceId,
+      })
+      store.commit('workspace/UNSELECT')
+      store.commit('workspace/SET_ITEMS', [])
+    }
+  )
 
   test('keeps the preview of the editor like Baserow itself', async () => {
     Object.assign(config, {

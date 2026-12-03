@@ -351,7 +351,8 @@ describe('AgentCreateModal', () => {
       error: 'ERROR_REQUEST_BODY_VALIDATION',
       detail: {},
     })
-    const wrapper = await open()
+    const posthog = { capture: vi.fn() }
+    const wrapper = await open({ posthog })
     await next(wrapper, 2)
 
     await button(wrapper, 'agent.createApplication').trigger('click')
@@ -360,6 +361,12 @@ describe('AgentCreateModal', () => {
     expect(wrapper.find('.alert').exists()).toBe(true)
     expect(wrapper.emitted('created')).toBeUndefined()
     expect(select).not.toHaveBeenCalled()
+    expect(posthog.capture).toHaveBeenLastCalledWith('agent_create_failed', {
+      workspace_id: 1,
+      step: 'model',
+      origin: 'own',
+      error_code: 'ERROR_REQUEST_BODY_VALIDATION',
+    })
     expect(
       button(wrapper, 'agent.createApplication').attributes('disabled')
     ).toBeUndefined()
@@ -433,7 +440,7 @@ describe('AgentCreateModal', () => {
 
       const viewed = (step, stepOrigin = origin) => [
         'agent_create_step_viewed',
-        { workspace_id: 1, step, origin: stepOrigin },
+        { workspace_id: 1, step, origin: stepOrigin, models_available: 2 },
       ]
       expect(posthog.capture.mock.calls).toEqual([
         viewed('describe', null),
