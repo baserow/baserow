@@ -10,13 +10,16 @@ This workflow automatically updates the Database Team's GitHub Project board bas
 
 The workflow triggers on PR events (opened, review requested, review submitted, merged, etc.) and automatically:
 
-1. **Checks domain labels** - Only processes PRs with labels starting with `database 🗄`
-2. **Adds PR to project** - Ensures the PR is added to the Database Team project board
-3. **Updates Status field** - Sets the PR status based on its state:
+1. **Triages open PRs** - For every open PR, whoever opened it:
+   - assigns the author when nobody is assigned;
+   - adds one area label when the PR has none (skipped for `dependencies` PRs). The label comes from the changed folders (`contrib/database`, `modules/builder`, `baserow_enterprise/assistant`, ...), weighted by changed lines. If no single area holds more than half of the changed lines, the PR gets `core 🔩`. Changelog entries and locale files are ignored.
+2. **Checks relevance** - Continues only for PRs with a label starting with `database 🗄`, or opened by someone in `TEAM_MEMBERS` (unless closed without merging)
+3. **Adds PR to project** - Ensures the PR is added to the Database Team project board
+4. **Updates Status field** - Sets the PR status based on its state:
    - `In Progress` - PR is a draft
    - `In Review` - PR is ready for review
    - `Done` - PR has been merged
-4. **Updates Review Status field** - Sets the review status based on review state:
+5. **Updates Review Status field** - Sets the review status based on review state:
    - `Awaiting` - Set when:
      - PR switches from draft to ready for review
      - There are pending review requests
@@ -24,7 +27,7 @@ The workflow triggers on PR events (opened, review requested, review submitted, 
      - No reviewers have been requested yet and no approvals exist
    - `Feedback` - Changes have been requested by a reviewer
    - `Merge` - No pending review requests and at least one approval exists
-5. **Updates linked issues** - Also updates the Status field (not Review Status) of any issues linked to the PR. This assumes a 1:1 relation between PRs and issues.
+6. **Updates linked issues** - Also updates the Status field (not Review Status) of any issues linked to the PR. This assumes a 1:1 relation between PRs and issues.
 
 ### State transitions
 
@@ -61,7 +64,9 @@ The workflow uses these environment variables (defined at the top of the file):
 | Variable | Description |
 |----------|-------------|
 | `PROJECT_NUMBER` | The GitHub Project number (currently `3`) |
-| `DOMAIN_LABELS` | Labels that trigger the workflow (`domain::database`, `domain::core`) |
+| `DOMAIN_LABELS` | Labels that put a PR on the project board (`database 🗄️`) |
+| `TEAM_MEMBERS` | GitHub logins whose PRs go on the project board without a domain label |
+| `AREA_LABELS` | Area labels the workflow can add, keyed by area |
 | `STATUS_FIELD_NAME` | Name of the Status field in the project |
 | `REVIEW_STATUS_FIELD_NAME` | Name of the Review Status field in the project |
 
@@ -96,7 +101,9 @@ The workflow triggers when an issue is opened or labeled, and:
 | Variable | Description |
 |----------|-------------|
 | `PROJECT_NUMBER` | The GitHub Project number (currently `3`) |
-| `DOMAIN_LABELS` | Labels that trigger the workflow (`domain::database`, `domain::core`) |
+| `DOMAIN_LABELS` | Labels that put a PR on the project board (`database 🗄️`) |
+| `TEAM_MEMBERS` | GitHub logins whose PRs go on the project board without a domain label |
+| `AREA_LABELS` | Area labels the workflow can add, keyed by area |
 | `STATUS_FIELD_NAME` | Name of the Status field in the project |
 | `STATUS_TODO` | The initial status value for new issues (`Todo`) |
 

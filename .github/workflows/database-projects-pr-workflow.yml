@@ -3,6 +3,10 @@ name: Database Team PR Automation
 env:
   PROJECT_NUMBER: '3'
   DOMAIN_LABELS: '["database 🗄️"]'
+  # PRs opened by these people go on the project board even without a domain label.
+  TEAM_MEMBERS: '["alamin-br", "DimmuR", "silvestrid"]'
+  # Area labels set from the changed paths when a PR has none of them.
+  AREA_LABELS: '{"database": "database 🗄️", "application": "application 📱", "automation": "automation 🤖", "dashboard": "dashboard 📈", "integration": "integration 🔗", "ai": "AI", "devops": "devops 👨‍🔧", "core": "core 🔩"}'
   STATUS_FIELD_NAME: 'Status'
   REVIEW_STATUS_FIELD_NAME: 'Review Status'
   STATUS_IN_PROGRESS: 'In Progress'
@@ -64,6 +68,9 @@ jobs:
                 repository(owner: $owner, name: $repo) {
                   pullRequest(number: $pr) {
                     id
+                    state
+                    author { login }
+                    assignees(first: 1) { totalCount }
                     isDraft
                     merged
                     mergeable
@@ -101,22 +108,125 @@ jobs:
             const project = data.organization.projectV2;
             const pr = data.repository.pullRequest;
 
+            const labels = pr.labels.nodes.map(l => l.name);
+            const author = pr.author?.login;
+            const teamMembers = ${{ env.TEAM_MEMBERS }};
+            // Closed, unmerged PRs stay off the board unless they carry a domain label.
+            const isTeamAuthor = teamMembers.includes(author) && pr.state !== 'CLOSED';
+
             // ============================================================
-            // CHECK DOMAIN LABELS (early exit if not relevant)
+            // TRIAGE: ASSIGNEE AND AREA LABEL (open PRs only)
             // ============================================================
 
-            const labels = pr.labels.nodes.map(l => l.name);
+            if (pr.state === 'OPEN') {
+              if (pr.assignees.totalCount === 0 && author) {
+                try {
+                  await github.rest.issues.addAssignees({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: prNumber,
+                    assignees: [author],
+                  });
+                  console.log(`Assignee → ${author}`);
+                } catch (e) {
+                  console.log(`Warning: failed to assign ${author}: ${e.message}`);
+                }
+              }
+
+              const areaLabels = Object.values(${{ env.AREA_LABELS }});
+              const skipLabel = labels.includes('dependencies') || labels.some(l => areaLabels.includes(l));
+              if (!skipLabel) {
+                const files = await github.paginate(github.rest.pulls.listFiles, {
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: prNumber,
+                  per_page: 100,
+                });
+                const area = pickAreaLabel(files.map(f => ({ path: f.filename, changes: f.changes })));
+                if (area) {
+                  await github.rest.issues.addLabels({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: prNumber,
+                    labels: [area],
+                  });
+                  labels.push(area);
+                  console.log(`Label → ${area}`);
+                }
+              }
+            }
+
+            // Picks one area label from the changed files. Each file's changed
+            // lines count towards the first known folder in its path
+            // (contrib/database, modules/builder, baserow_enterprise/assistant,
+            // ...). The area with the most changed lines wins; files outside
+            // any area count as core. The area needs more than half of the
+            // changed lines, otherwise the PR is labelled core.
+            function pickAreaLabel(files) {
+              const area = ${{ env.AREA_LABELS }};
+              const folderToArea = {
+                core: 'core',
+                database: 'database',
+                fields: 'database',
+                views: 'database',
+                row_comments: 'database',
+                field_permissions: 'database',
+                data_sync: 'database',
+                view_ownership: 'database',
+                date_dependency: 'database',
+                builder: 'application',
+                automation: 'automation',
+                dashboard: 'dashboard',
+                integrations: 'integration',
+                agent: 'ai',
+                agents: 'ai',
+                agent_permissions: 'ai',
+                assistant: 'ai',
+                mcp: 'ai',
+                generative_ai: 'ai',
+                prompts: 'ai',
+              };
+              const devopsRoots = /^(deploy|\.github|docker|config)\/|^(justfile|Caddyfile.*|docker-compose.*\.yml|.*Dockerfile)$/;
+              const ignored = /^changelog\/|\/locales?\//;
+
+              const counts = {};
+              for (const { path, changes } of files) {
+                if (ignored.test(path)) continue;
+                let key = 'core';
+                if (devopsRoots.test(path)) {
+                  key = 'devops';
+                } else {
+                  const folder = path.split('/').slice(0, -1).find(s => s in folderToArea);
+                  if (folder) key = folderToArea[folder];
+                }
+                counts[key] = (counts[key] || 0) + Math.max(changes, 1);
+              }
+
+              // A change spread over several areas is a core change.
+              const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+              const [top, topCount] = Object.entries(counts)
+                .sort(([, x], [, y]) => y - x)[0] || [];
+              if (!top) return null;
+              return area[topCount * 2 > total ? top : 'core'];
+            }
+
+            // ============================================================
+            // CHECK PROJECT RELEVANCE (early exit if not relevant)
+            // ============================================================
+
             const domainLabels = ${{ env.DOMAIN_LABELS }};
             const hasDomainLabel = labels.some(label =>
               domainLabels.some(domain => label.startsWith(domain))
             );
 
-            if (!hasDomainLabel) {
-              console.log(`PR #${prNumber} has no domain label (${labels.join(', ') || 'none'}), skipping`);
+            if (!hasDomainLabel && !isTeamAuthor) {
+              console.log(`PR #${prNumber} has no domain label (${labels.join(', ') || 'none'}) and ${author} is not in the team, skipping`);
               return;
             }
 
-            console.log(`PR has domain label: ${labels.filter(l => domainLabels.some(d => l.startsWith(d))).join(', ')}`);
+            console.log(hasDomainLabel
+              ? `PR has domain label: ${labels.filter(l => domainLabels.some(d => l.startsWith(d))).join(', ')}`
+              : `PR author ${author} is in the team`);
 
             const statusField = project.fields.nodes.find(f => f.name === '${{ env.STATUS_FIELD_NAME }}');
             const reviewStatusField = project.fields.nodes.find(f => f.name === '${{ env.REVIEW_STATUS_FIELD_NAME }}');
