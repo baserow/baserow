@@ -410,7 +410,12 @@ export const actions = {
   /**
    * Forcefully create an item in the store without making a call to the server.
    */
-  forceCreate({ commit }, values) {
+  forceCreate({ commit, getters }, values) {
+    // A tab can already have the workspace, for example when its workspaces were
+    // fetched after it was created but before the `group_created` event arrived.
+    if (getters.get(values.id) !== undefined) {
+      return
+    }
     commit('ADD_ITEM', values)
   },
   /**
