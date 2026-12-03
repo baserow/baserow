@@ -77,6 +77,33 @@ def test_discovery_appends_older_sdk_models_after_curated_suggestions(
     assert len(models) == len(set(models))
 
 
+@pytest.mark.parametrize(
+    ("provider_type", "current", "historical"),
+    [
+        ("anthropic", "claude-fable-5-2", "claude-sonnet-4-5"),
+        ("bedrock", "global.openai.gpt-6.1-terra", "us.amazon.nova-2-lite-v1:0"),
+        ("google", "gemini-4-carbon", "gemini-2.5-flash"),
+        ("xai", "grok-4.7", "grok-4.6"),
+        ("zai", "glm-5.3-flashx", "glm-5.2"),
+    ],
+)
+def test_discovery_appends_historical_models_once(
+    provider_type, current, historical, monkeypatch
+):
+    from baserow.core.generative_ai.historical_models import HISTORICAL_CHAT_MODELS
+
+    # A future SDK version can list a historical model again.
+    monkeypatch.setitem(
+        HISTORICAL_CHAT_MODELS,
+        provider_type,
+        [*HISTORICAL_CHAT_MODELS[provider_type], current],
+    )
+    models = AIProviderHandler.discover_models(provider_type)
+
+    assert models.index(current) < models.index(historical)
+    assert len(models) == len(set(models))
+
+
 def test_openai_supports_files():
     ai_model_type = OpenAIGenerativeAIModelType()
     assert ai_model_type.supports_files is True
