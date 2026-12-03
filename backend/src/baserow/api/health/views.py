@@ -93,6 +93,14 @@ class EmailTesterView(APIView):
 
 class CeleryQueueSizeExceededView(APIView):
     permission_classes = (AllowAny,)
+    allowed_queues = (
+        "celery",
+        "realtime",
+        "automation_workflow",
+        "export",
+        "maintenance",
+        "chat_run",
+    )
 
     @extend_schema(
         tags=["Health"],
@@ -103,17 +111,15 @@ class CeleryQueueSizeExceededView(APIView):
                 type=OpenApiTypes.STR,
                 description=(
                     "The name of the queues to check. Can be provided multiple times. "
-                    "Accepts `celery`, `export` or `chat_run`."
+                    f"Accepts {', '.join(allowed_queues)}."
                 ),
             )
         ],
         operation_id="celery_queue_size_check",
         description=(
-            f"Health check endpoint to check if the celery, export and/or chat_run "
-            f"queue has exceeded the maximum healthy size. Responds with `200` if "
-            f"there there are less than "
-            f"{settings.BASEROW_MAX_HEALTHY_CELERY_QUEUE_SIZE} in all queues provided. "
-            f"Otherwise responds with a `503`."
+            "Returns `200` when every requested queue has fewer than "
+            f"{settings.BASEROW_MAX_HEALTHY_CELERY_QUEUE_SIZE} waiting tasks, "
+            "and `503` when any queue reaches that threshold."
         ),
         responses={
             200: None,
@@ -127,10 +133,8 @@ class CeleryQueueSizeExceededView(APIView):
         if len(queues) == 0:
             return Response("no queue provided", status=HTTP_400_BAD_REQUEST)
 
-        allowed_queues = ["celery", "realtime", "export", "maintenance", "chat_run"]
-
         for queue in queues:
-            if queue not in allowed_queues:
+            if queue not in self.allowed_queues:
                 return Response(f"queue {queue} not found", status=HTTP_404_NOT_FOUND)
             queue_size = get_celery_queue_size(queue)
             if queue_size >= settings.BASEROW_MAX_HEALTHY_CELERY_QUEUE_SIZE:

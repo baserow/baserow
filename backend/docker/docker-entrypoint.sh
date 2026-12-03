@@ -214,15 +214,15 @@ run_setup_commands_if_configured(){
 
 # On threads BASEROW_AMOUNT_OF_WORKERS counts threads, so it needn't be 1 here.
 runs_single_celery_worker(){
-  [[ -n "$BASEROW_RUN_MINIMAL" && ( "$BASEROW_AMOUNT_OF_WORKERS" == "1" || "$BASEROW_CELERY_POOL" == "threads" ) ]]
+  [[ -n "$BASEROW_RUN_MINIMAL" && ( "$BASEROW_CELERY_POOL" == "threads" ||
+      ( "$BASEROW_CELERY_POOL" == "prefork" && "$BASEROW_AMOUNT_OF_WORKERS" == "1" ) ) ]]
 }
 
 start_celery_worker(){
   startup_plugin_setup
+  EXTRA_CELERY_ARGS=(-l INFO)
   if [[ -n "$BASEROW_RUN_MINIMAL" ]]; then
-    EXTRA_CELERY_ARGS=(--without-heartbeat --without-gossip --without-mingle)
-  else
-    EXTRA_CELERY_ARGS=()
+    EXTRA_CELERY_ARGS+=(--without-heartbeat --without-gossip --without-mingle)
   fi
   if [[ -n "$BASEROW_AMOUNT_OF_WORKERS" ]]; then
     EXTRA_CELERY_ARGS+=(--concurrency "$BASEROW_AMOUNT_OF_WORKERS")
@@ -238,7 +238,7 @@ start_celery_worker(){
       exit 1
     ;;
   esac
-  exec celery -A baserow worker "${EXTRA_CELERY_ARGS[@]}" -l INFO "$@"
+  exec celery -A baserow worker "${EXTRA_CELERY_ARGS[@]}" "$@"
 }
 
 # Lets devs attach to this container running the passed command, press ctrl-c and only
@@ -407,15 +407,16 @@ case "$1" in
     ;;
     celery-exportworker)
       if runs_single_celery_worker; then
-        echo "Not starting export worker as the other worker will handle both queues " \
-             "to reduce memory usage"
-        while true; do sleep 2073600; done
+        echo "The combined worker consumes all queues. Idling."
+        exec tail -f /dev/null
       else
         export OTEL_SERVICE_NAME="celery-exportworker"
         start_celery_worker -Q export,maintenance,chat_run --disable-prefetch -n export-worker@%h "${@:2}"
       fi
     ;;
     celery-exportworker-healthcheck)
+      # The combined worker has its own probe in the celery-worker service.
+      if runs_single_celery_worker; then exit 0; fi
       echo "Running celery export worker healthcheck..."
       exec celery -A baserow inspect ping -d "export-worker@$HOSTNAME" -t 10 "${@:2}"
     ;;

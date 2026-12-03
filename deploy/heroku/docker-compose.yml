@@ -20,6 +20,7 @@ services:
       - MAILGUN_SMTP_PASSWORD=mailhog
       - MAILGUN_SMTP_PORT=1025
       - BASEROW_AMOUNT_OF_WORKERS
+      - BASEROW_CELERY_POOL
     ports:
       - "80:80"
       - "443:443"
