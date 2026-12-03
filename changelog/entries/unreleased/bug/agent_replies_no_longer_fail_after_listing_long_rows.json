@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Agent replies no longer fail after listing rows with long values, and a failed reply now says when the conversation is too long or the model can't be found.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-03"
+}

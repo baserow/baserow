@@ -10,7 +10,7 @@ from django.conf import settings
 from requests import PreparedRequest
 from requests import exceptions as request_exceptions
 
-from baserow.contrib.agent.constants import ACTION_MAX_RESULT_CHARACTERS
+from baserow.contrib.agent.constants import TOOL_MAX_RESULT_CHARACTERS
 from baserow.contrib.agent.models import AgentAction
 from baserow.contrib.database.rows.operations import (
     DeleteDatabaseRowOperationType,
@@ -597,7 +597,7 @@ class HTTPRequestAgentActionType(AgentActionType):
     def get_tool_result(self, action: AgentAction, result: DispatchResult) -> Any:
         """
         :return: The status, content type and body of the response. A body longer
-            than ``ACTION_MAX_RESULT_CHARACTERS`` comes back as the start
+            than ``TOOL_MAX_RESULT_CHARACTERS`` comes back as the start
             of its text, as the model reads it in every later turn.
         """
 
@@ -612,8 +612,8 @@ class HTTPRequestAgentActionType(AgentActionType):
         # items of a list out.
         body = data["body"]
         text = body if isinstance(body, str) else json.dumps(body)
-        if len(text) > ACTION_MAX_RESULT_CHARACTERS:
-            answer["body"] = text[:ACTION_MAX_RESULT_CHARACTERS]
+        if len(text) > TOOL_MAX_RESULT_CHARACTERS:
+            answer["body"] = text[:TOOL_MAX_RESULT_CHARACTERS]
             answer["body_truncated"] = True
         return answer
 
