@@ -69,40 +69,47 @@ describe('getBaseUrlOfRequest', () => {
 
 describe('getHTTPAuthPrefillValues', () => {
   const url = simple("'https://api.example.com/v1/users'")
+  const base = { base_url: 'https://api.example.com', auth_type: 'bearer' }
 
-  test('makes a Bearer token of a plain Bearer value', () => {
-    expect(getHTTPAuthPrefillValues(url, header("'Bearer sk-123'"))).toEqual({
-      base_url: 'https://api.example.com',
-      auth_type: 'bearer',
-      key: 'sk-123',
-    })
-  })
-
-  test('makes a custom Authorization header of any other value', () => {
+  test.each([
+    ["'Bearer sk-123'", { scheme: 'Bearer', key: 'sk-123' }],
+    // The schemes the form lists keep its case.
+    ["'bearer sk-123'", { scheme: 'Bearer', key: 'sk-123' }],
+    ["'Token sk-123'", { scheme: 'Token', key: 'sk-123' }],
+    ["'Basic dXNlcjpwYXNz'", { scheme: 'Basic', key: 'dXNlcjpwYXNz' }],
+    // Without a first word, the value is the key alone.
+    ["'sk-123'", { scheme: '', key: 'sk-123' }],
+    ["'  Bearer   sk 123 '", { scheme: 'Bearer', key: 'sk 123' }],
+  ])('makes an Authorization header of %s', (value, expected) => {
     expect(
-      getHTTPAuthPrefillValues(url, header("'Token sk-123'", 'authorization'))
-    ).toEqual({
-      base_url: 'https://api.example.com',
-      auth_type: 'header',
-      key_name: 'Authorization',
-      key: 'Token sk-123',
-    })
+      getHTTPAuthPrefillValues(url, header(value, 'authorization'))
+    ).toEqual({ ...base, ...expected })
   })
 
-  test('leaves the key out of a value with a data reference', () => {
-    expect(
-      getHTTPAuthPrefillValues(
-        url,
-        header("concat('Bearer ', get('page_parameter.token'))")
-      )
-    ).toEqual({ base_url: 'https://api.example.com', auth_type: 'bearer' })
-  })
+  test.each([
+    ["concat('Bearer ', get('page_parameter.token'))", 'Bearer'],
+    ["concat('Token ', get('page_parameter.token'))", 'Token'],
+    ["get('page_parameter.token')", ''],
+  ])(
+    'leaves the key out of %s, a value with a data reference',
+    (value, scheme) => {
+      expect(getHTTPAuthPrefillValues(url, header(value))).toEqual({
+        ...base,
+        scheme,
+      })
+    }
+  )
 
   test('leaves an empty key out', () => {
     expect(getHTTPAuthPrefillValues(simple(''), header("'Bearer '"))).toEqual({
       base_url: '',
       auth_type: 'bearer',
+      scheme: 'Bearer',
     })
+  })
+
+  test('keeps the default scheme of an empty value', () => {
+    expect(getHTTPAuthPrefillValues(url, header("''"))).toEqual(base)
   })
 })
 
@@ -264,6 +271,7 @@ describe('Authorization header warning', () => {
     expect(form.vm.values).toMatchObject({
       base_url: 'https://api.example.com',
       auth_type: 'bearer',
+      scheme: 'Bearer',
       key: 'sk-123',
     })
   })
