@@ -19,9 +19,12 @@ from pydantic_ai.exceptions import (
 from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
-    RetryPromptPart,
+    RetryFeedbackPart,
+    RetryInfo,
     TextPart,
     ToolCallPart,
+    ToolReturnPart,
+    is_retry,
 )
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
@@ -136,17 +139,22 @@ def test_mode_redirect_is_not_counted_as_a_failed_tool_call():
         all_messages=lambda: [
             ModelRequest(
                 parts=[
-                    RetryPromptPart(
+                    ToolReturnPart(
+                        outcome="retried",
                         content=mode_redirect_message(
                             "create_workflows", AgentMode.AUTOMATION
                         ),
                         tool_name="create_workflows",
                     ),
-                    RetryPromptPart(
+                    ToolReturnPart(
+                        outcome="retried",
                         content="Missing required workflow name",
                         tool_name="create_workflows",
                     ),
-                    RetryPromptPart(content="An unsupported completion claim"),
+                    RetryFeedbackPart(
+                        "An unsupported completion claim",
+                        retry=RetryInfo(cause="model_retry"),
+                    ),
                 ]
             )
         ]
@@ -184,11 +192,17 @@ def test_refused_call_to_an_unrevealed_tool_is_not_counted_as_a_failed_tool_call
     )
 
     assert any(
-        isinstance(part, RetryPromptPart) and "not available yet" in str(part.content)
+        is_retry(part) and part.retry and part.retry.cause == "unavailable_tool"
         for message in result.all_messages()
         for part in message.parts
     )
     assert count_tool_errors(result) == (0, "")
+    assert [
+        entry["outcome"]
+        for entry in harness.format_message_history(result)
+        if entry["type"] == "ToolReturnPart"
+        and entry["tool_name"] == "create_workflows"
+    ] == ["retried", "success"]
 
 
 @pytest.fixture(autouse=True)
@@ -356,10 +370,8 @@ class TestAskUserTool:
 class TestCountToolErrors:
     def test_empty_response_retry_is_not_a_tool_error(self):
         """pydantic-ai nudges the model after an empty response with a
-        tool_name-less RetryPromptPart; it recovers on its own, so it must not
+        no-output retry; it recovers on its own, so it must not
         spend the case's tool-error budget."""
-
-        from pydantic_ai.messages import ModelRequest, RetryPromptPart
 
         from baserow_enterprise.assistant.evals.harness import count_tool_errors
 
@@ -367,7 +379,10 @@ class TestCountToolErrors:
             all_messages=lambda: [
                 ModelRequest(
                     parts=[
-                        RetryPromptPart(content="Please return text or call a tool.")
+                        RetryFeedbackPart(
+                            "Please return text or call a tool.",
+                            retry=RetryInfo(cause="no_output"),
+                        )
                     ]
                 )
             ]
@@ -375,18 +390,26 @@ class TestCountToolErrors:
 
         assert count_tool_errors(result) == (0, "")
 
-    def test_real_tool_validation_error_still_counts(self):
-        from pydantic_ai.messages import ModelRequest, RetryPromptPart
-
-        from baserow_enterprise.assistant.evals.harness import count_tool_errors
-
+    @pytest.mark.parametrize(
+        ("cause", "content", "expected_count"),
+        [
+            ("unknown_tool", "Choose another tool", 0),
+            ("unavailable_tool", "Search before calling this tool", 0),
+            ("validation_error", "Invalid field value: Unknown tool name", 1),
+        ],
+    )
+    def test_tool_errors_are_classified_by_retry_cause(
+        self, cause, content, expected_count
+    ):
         result = SimpleNamespace(
             all_messages=lambda: [
                 ModelRequest(
                     parts=[
-                        RetryPromptPart(
-                            content="update_row requires row_id",
+                        ToolReturnPart(
+                            outcome="retried",
+                            content=content,
                             tool_name="create_workflows",
+                            retry=RetryInfo(cause=cause),
                         )
                     ]
                 )
@@ -394,13 +417,11 @@ class TestCountToolErrors:
         )
 
         count, hint = count_tool_errors(result)
-        assert count == 1
-        assert "create_workflows" in hint
+        assert count == expected_count
+        assert hint == (f"  - create_workflows: {content}" if expected_count else "")
 
     def test_router_redirect_is_recognised_from_the_router_itself(self):
         """The harness must not carry its own copy of the redirect wording."""
-
-        from pydantic_ai.messages import ModelRequest, RetryPromptPart
 
         from baserow_enterprise.assistant.evals.harness import count_tool_errors
         from baserow_enterprise.assistant.tools.routing import mode_redirect_message
@@ -409,7 +430,8 @@ class TestCountToolErrors:
             all_messages=lambda: [
                 ModelRequest(
                     parts=[
-                        RetryPromptPart(
+                        ToolReturnPart(
+                            outcome="retried",
                             content=mode_redirect_message(
                                 "create_workflows", AgentMode.AUTOMATION
                             ),
@@ -453,7 +475,7 @@ class TestExecutedToolCalls:
                 },
                 {
                     "role": "user",
-                    "type": "RetryPromptPart",
+                    "type": "ToolReturnPart",
                     "tool_name": "create_workflows",
                     "tool_call_id": "deferred",
                     "content": mode_redirect_message(
@@ -488,7 +510,7 @@ class TestExecutedToolCalls:
                 },
                 {
                     "role": "user",
-                    "type": "RetryPromptPart",
+                    "type": "ToolReturnPart",
                     "tool_name": "create_workflows",
                     "tool_call_id": "only",
                     "content": "workflows must not be empty",

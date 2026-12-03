@@ -11,6 +11,7 @@ from baserow.core.models import Workspace
 
 from .constants import WEB_SEARCH_MAX_PER_REPLY, ProviderFailure, ReasoningEffort
 from .exceptions import is_google_invalid_api_key, is_xai_invalid_api_key
+from .historical_models import with_historical_models
 from .registries import (
     EmbedKindLimit,
     FileHandler,
@@ -428,9 +429,10 @@ class OpenAIGenerativeAIModelType(BaseOpenAIGenerativeAIModelType):
         return WebSearchTool()
 
     def get_known_models(self) -> list[str]:
+        from openai.types import AllModels
         from pydantic_ai.models.openai import OpenAIModelName
 
-        return get_known_model_names(OpenAIModelName)
+        return get_known_model_names(OpenAIModelName, AllModels)
 
     @cached_property
     def file_handler(self) -> OpenAIFileHandler:
@@ -521,9 +523,12 @@ class AnthropicGenerativeAIModelType(GenerativeAIModelType):
         )
 
     def get_known_models(self) -> list[str]:
+        from anthropic.types import ModelParam
         from pydantic_ai.models.anthropic import AnthropicModelName
 
-        return get_known_model_names(AnthropicModelName)
+        return with_historical_models(
+            self.type, get_known_model_names(AnthropicModelName, ModelParam)
+        )
 
     def _prepare_model_settings(
         self, temperature: Optional[float] = None
@@ -628,9 +633,12 @@ class BedrockGenerativeAIModelType(GenerativeAIModelType):
         from pydantic_ai.models.bedrock import LatestBedrockModelNames
         from pydantic_ai.providers.bedrock import remove_bedrock_geo_prefix
 
+        models = with_historical_models(
+            self.type, get_known_model_names(LatestBedrockModelNames)
+        )
         return [
             name
-            for name in get_known_model_names(LatestBedrockModelNames)
+            for name in models
             if remove_bedrock_geo_prefix(name) not in _BEDROCK_DISCOVERY_EXCLUDED_MODELS
         ]
 
@@ -722,9 +730,12 @@ class GoogleGenerativeAIModelType(GenerativeAIModelType):
     def get_known_models(self) -> list[str]:
         from pydantic_ai.models.google import GoogleModelName
 
+        models = with_historical_models(
+            self.type, get_known_model_names(GoogleModelName)
+        )
         return [
             name
-            for name in get_known_model_names(GoogleModelName)
+            for name in models
             if "-image" not in name and name not in _GOOGLE_DISCOVERY_EXCLUDED_MODELS
         ]
 
@@ -891,7 +902,7 @@ class XaiGenerativeAIModelType(GenerativeAIModelType):
         ]
         return [
             name
-            for name in xai_models
+            for name in with_historical_models(self.type, xai_models)
             if _XAI_DISCOVERY_MODEL_PATTERN.match(name) and "multi-agent" not in name
         ]
 
@@ -957,7 +968,9 @@ class ZaiGenerativeAIModelType(GenerativeAIModelType):
 
         return [
             name
-            for name in get_known_model_names(LatestZaiModelNames)
+            for name in with_historical_models(
+                self.type, get_known_model_names(LatestZaiModelNames)
+            )
             if name not in _ZAI_DISCOVERY_EXCLUDED_MODELS
         ]
 

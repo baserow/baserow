@@ -23,7 +23,7 @@ from pydantic_ai.messages import (
     ModelResponse,
     PartDeltaEvent,
     PartStartEvent,
-    RetryPromptPart,
+    RetryFeedbackPart,
     TextPart,
     TextPartDelta,
     ThinkingPart,
@@ -506,6 +506,25 @@ class TestCompactMessageHistory:
             ]
         )
         assert get_verified_tool_outcomes(next_cycle) == outcomes
+
+    def test_retried_call_in_saved_history_does_not_record_a_mutation(self):
+        legacy_retry = {
+            "part_kind": "retry-prompt",
+            "tool_name": "create_tables",
+            "content": "Missing table name",
+            "tool_call_id": "c1",
+        }
+        messages = ModelMessagesTypeAdapter.validate_python(
+            [
+                ModelRequest(parts=[UserPromptPart("Create a table")]),
+                ModelResponse(parts=[ToolCallPart("create_tables", {}, "c1")]),
+                {"kind": "request", "parts": [legacy_retry]},
+                ModelResponse(parts=[TextPart("What name should I use?")]),
+            ]
+        )
+
+        assert messages[2].parts[0].outcome == "retried"
+        assert get_verified_tool_outcomes(compact_message_history(messages)) == []
 
     def test_remembers_failed_mutations_as_incomplete_work(self):
         messages = [
@@ -1449,7 +1468,8 @@ def test_rejected_answer_candidate_is_cleared_before_retry_thinking(
 
     async def stream(messages, info):
         retried = any(
-            isinstance(part, RetryPromptPart)
+            isinstance(part, UserPromptPart)
+            and "tool call printed as text" in part.content
             for message in messages
             if isinstance(message, ModelRequest)
             for part in message.parts
@@ -2072,15 +2092,9 @@ class TestFinalAnswerValidation:
         def update_element(page_id: int, element: dict[str, Any], thought: str) -> str:
             return "Updated."
 
-        retries: list[str] = []
         answers = iter([answer, "The Editar column is the last column of the table."])
 
         def model(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-            retries.extend(
-                part.content
-                for part in messages[-1].parts
-                if isinstance(part, RetryPromptPart)
-            )
             return ModelResponse(parts=[TextPart(content=next(answers))])
 
         result = main_agent.run_sync(
@@ -2093,6 +2107,12 @@ class TestFinalAnswerValidation:
             model=FunctionModel(model),
             toolsets=[FunctionToolset(tools=[update_element])],
         )
+        retries = [
+            part.content
+            for message in result.all_messages()
+            for part in message.parts
+            if isinstance(part, RetryFeedbackPart)
+        ]
         return retries, result.output
 
     def test_tool_call_printed_as_text_gets_the_corrected_call(self) -> None:

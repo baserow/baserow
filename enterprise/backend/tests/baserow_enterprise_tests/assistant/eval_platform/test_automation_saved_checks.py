@@ -6,7 +6,6 @@ import pytest
 from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
-    RetryPromptPart,
     ToolCallPart,
     ToolReturnPart,
 )
@@ -32,8 +31,9 @@ def _output(workflow, rejected_first=True):
         ),
         ModelRequest(
             parts=[
-                RetryPromptPart(
-                    "Invalid nodes",
+                ToolReturnPart(
+                    content="Invalid nodes",
+                    outcome="retried",
                     tool_name="create_workflows",
                     tool_call_id="rejected",
                 )

@@ -23,7 +23,6 @@ from pydantic_ai.messages import (
     NativeToolReturnPart,
     PartEndEvent,
     PartStartEvent,
-    RetryPromptPart,
     ToolReturnPart,
 )
 
@@ -244,7 +243,7 @@ def _reports_native_failure(content: Any) -> bool:
 
 
 def _ended(
-    part: ToolReturnPart | NativeToolReturnPart | RetryPromptPart,
+    part: ToolReturnPart | NativeToolReturnPart,
     held: bool = False,
     approved: bool = False,
 ) -> _Ending:
@@ -259,7 +258,7 @@ def _ended(
     :return: Its status, facts, and what people may see of its failures.
     """
 
-    if isinstance(part, RetryPromptPart):
+    if part.outcome == "retried":
         return _Ending(ChatRunStepStatus.FAILED, error_code=ToolErrorCode.INVALID_INPUT)
     if part.outcome == "interrupted":
         return _Ending(ChatRunStepStatus.STOPPED)
@@ -535,7 +534,7 @@ class ChatRunSteps:
     def _end(
         self,
         tool_call_id: str,
-        part: ToolReturnPart | NativeToolReturnPart | RetryPromptPart,
+        part: ToolReturnPart | NativeToolReturnPart,
     ) -> None:
         """Complete the oldest open step of a call, when it has one.
 

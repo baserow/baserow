@@ -16,6 +16,10 @@ Agent actions in the Application Builder and Automations, and the Kuma assistant
 Each page allows one provider per type: one OpenAI, one Anthropic, and so on. Other
 users see changes made in **Admin tools → AI providers** after they reload the page.
 
+For providers with a catalog, the model picker suggests recent models first and
+also lets you search for older chat models. You can enter any model ID your
+provider supports. Updating the catalog preserves your saved selections.
+
 For every model you add, choose which features may use it under **Available for**,
 and use **Test model** before selecting it anywhere. A model that is not available
 for a feature does not appear in that feature's model list.
