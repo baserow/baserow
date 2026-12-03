@@ -15,7 +15,7 @@ dynamic = ["version"]
 classifiers = []
 
 dependencies = [
-    "django==5.2.17",
+    "django==5.2.20",
     "django-cors-headers==4.9.0",
     "djangorestframework==3.18.3",
     "djangorestframework-simplejwt==5.5.1",
