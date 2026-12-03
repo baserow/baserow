@@ -539,13 +539,14 @@ describe('external database workflow action types', () => {
     }
   })
 
-  test('slack keeps the integration dropdown, the others do not need one', () => {
+  test('the external actions offer an integration dropdown, row actions do not', () => {
     // A Slack bot is the credential the action sends through, so its form
-    // must offer the dropdown and the editor must fetch what it can list.
+    // must offer the dropdown and the editor must fetch what it can list. An
+    // HTTP request offers an optional HTTP authentication.
     expect(typeFor('slack_write_message').serviceFormProps).toEqual({})
     expect(typeFor('slack_write_message').needsIntegration).toBe(true)
     expect(typeFor('smtp_email').needsIntegration).toBe(true)
-    expect(typeFor('http_request').needsIntegration).toBe(false)
+    expect(typeFor('http_request').needsIntegration).toBe(true)
     expect(typeFor('local_baserow_create_row').needsIntegration).toBe(false)
   })
 
@@ -748,6 +749,14 @@ describe('an action sending through a workspace integration', () => {
         text: { formula: "'hi'" },
       },
     },
+    http_request: {
+      id: 1,
+      type: 'http_request',
+      service: {
+        integration_id: INTEGRATION_ID,
+        url: { formula: "'/contacts'" },
+      },
+    },
   }
 
   // What a workspace export leaves of each, and what promoting it keeps.
@@ -758,6 +767,13 @@ describe('an action sending through a workspace integration', () => {
       type: 'slack_bot',
       name: 'Bot',
       has_token: false,
+    },
+    http_request: {
+      id: INTEGRATION_ID,
+      type: 'http_auth',
+      name: 'CRM API',
+      base_url: 'https://crm.example.com',
+      has_key: false,
     },
   }
 
@@ -809,6 +825,8 @@ describe('an action sending through a workspace integration', () => {
     ['smtp_email', 'workspace', 'smtpWorkspaceIntegrationIncomplete'],
     ['slack_write_message', 'own', 'slackTokenMissing'],
     ['slack_write_message', 'workspace', 'slackWorkspaceTokenMissing'],
+    ['http_request', 'own', 'httpAuthKeyMissing'],
+    ['http_request', 'workspace', 'httpAuthWorkspaceKeyMissing'],
   ])(
     '%s through an empty %s integration says so',
     async (type, level, message) => {
@@ -820,7 +838,7 @@ describe('an action sending through a workspace integration', () => {
     }
   )
 
-  test.each(['smtp_email', 'slack_write_message'])(
+  test.each(['smtp_email', 'slack_write_message', 'http_request'])(
     '%s says nothing until both lists are loaded',
     async (type) => {
       // An empty list is what a load still running looks like.
@@ -833,7 +851,7 @@ describe('an action sending through a workspace integration', () => {
     }
   )
 
-  test.each(['smtp_email', 'slack_write_message'])(
+  test.each(['smtp_email', 'slack_write_message', 'http_request'])(
     '%s stops warning once an admin completes the workspace integration',
     async (type) => {
       const context = await seed({ workspace: [EMPTY_INTEGRATIONS[type]] })
@@ -847,7 +865,7 @@ describe('an action sending through a workspace integration', () => {
       await testApp.store.dispatch('integration/forceUpdate', {
         application: sharedApplication,
         integration: sharedApplication.integrations[0],
-        values: { host: 'smtp.example.com', has_token: true },
+        values: { host: 'smtp.example.com', has_token: true, has_key: true },
       })
 
       expect(actionType.getErrorMessage(ACTIONS[type], context)).toBeNull()
@@ -860,6 +878,7 @@ describe('an action sending through a workspace integration', () => {
     for (const key of [
       'smtpWorkspaceIntegrationIncomplete',
       'slackWorkspaceTokenMissing',
+      'httpAuthWorkspaceKeyMissing',
     ]) {
       expect(en.databaseWorkflowActionType[key]).toContain('workspace admin')
       expect(en.databaseWorkflowActionType[key]).toContain(

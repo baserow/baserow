@@ -1,0 +1,105 @@
+// The key/value rows of an HTTP request, like its headers. A narrow form,
+// like a sidebar, has no room for a name and a value side by side, so each
+// row then puts its name above its value.
+$http-key-value-list-narrow: 420px;
+
+.http-key-value-list {
+  container-type: inline-size;
+}
+
+.http-key-value-list__header {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 6px;
+}
+
+.http-key-value-list__row {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(0, 2fr);
+  gap: 6px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+
+.http-key-value-list__name,
+.http-key-value-list__value {
+  min-width: 0;
+}
+
+.http-key-value-list__error {
+  grid-column: 1 / -1;
+}
+
+@container (max-width: #{$http-key-value-list-narrow - 1px}) {
+  .http-key-value-list__header {
+    display: none;
+  }
+
+  .http-key-value-list__row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid $palette-neutral-200;
+  }
+
+  .http-key-value-list__name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .http-key-value-list__action {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .http-key-value-list__value {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .http-key-value-list__error {
+    grid-row: 3;
+  }
+}
+
+// The row an HTTP authentication adds to a request: a header or query
+// parameter like the others, disabled, whose value reads like a filled-in
+// formula and never shows the key.
+.http-key-value-list__locked-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+
+  .get-formula-component {
+    cursor: not-allowed;
+    min-width: 0;
+  }
+
+  // In a narrow form, the integration's name gives way first, so what the
+  // key stands for stays readable.
+  .get-formula-component__source {
+    flex: 0 1 auto;
+    min-width: 32px;
+  }
+
+  .get-formula-component__source-name {
+    min-width: 0;
+
+    @extend %ellipsis;
+  }
+}
+
+.http-key-value-list__locked-prefix {
+  flex: none;
+  color: $palette-neutral-1200;
+}
+
+.http-key-value-list__locked-icon {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding-left: 9px;
+  color: $palette-neutral-900;
+  font-size: 16px;
+}
