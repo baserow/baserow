@@ -3264,7 +3264,7 @@ class CoreResponseServiceType(CoreServiceType):
         return DispatchResult(data=data["data"])
 
 
-def exclude_test_run_copies(queryset: QuerySet) -> QuerySet:
+def _exclude_test_run_copies(queryset: QuerySet) -> QuerySet:
     """
     Leaves out the trigger services of a test run's copy of an automation
     workflow. A copy gets its own address, but one made by an earlier version, for
@@ -3399,7 +3399,7 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         # uid is the same between the two, a filter is necessary to fetch only
         # the latest published service.
         service = (
-            exclude_test_run_copies(
+            _exclude_test_run_copies(
                 self.model_class.objects.filter(uid=webhook_uid, is_public=not simulate)
             )
             .order_by("-id")
@@ -3651,7 +3651,7 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         # kept (e.g. see `AutomationWorkflowHandler::publish()`). Since the
         # token is the same between the two, only the latest one is used.
         service = (
-            exclude_test_run_copies(
+            _exclude_test_run_copies(
                 self.model_class.objects.filter(token=token, is_public=not simulate)
             )
             .order_by("-id")
