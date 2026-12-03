@@ -18,7 +18,6 @@ from baserow.contrib.builder.models import Builder
 from baserow.contrib.builder.pages.actions import CreatePageActionType
 from baserow.contrib.builder.pages.handler import PageHandler
 from baserow.contrib.builder.pages.models import Page
-from baserow.core.action.context import without_undo_redo_registration
 from baserow.core.actions import UpdateApplicationActionType
 from baserow.core.integrations.models import Integration
 from baserow.core.models import Workspace
@@ -277,10 +276,7 @@ def create_login_page(
         while not PageHandler().is_page_path_unique(builder, path):
             suffix += 1
             path = f"/login-{suffix}"
-        # Builders skip update actions, so undo would orphan login_page_id. The
-        # audit log still records the page.
-        with without_undo_redo_registration(user):
-            page = CreatePageActionType.do(user, builder, "Login", path)
+        page = CreatePageActionType.do(user, builder, "Login", path)
 
     add_auth_form(user, page, user_source_id)
     UpdateApplicationActionType.do(user, builder, login_page_id=page.id)

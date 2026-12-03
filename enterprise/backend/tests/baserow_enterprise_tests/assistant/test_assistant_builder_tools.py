@@ -4115,7 +4115,8 @@ def test_setup_user_source_reports_a_field_of_the_wrong_type(
 
 
 @pytest.mark.django_db
-def test_undo_setup_user_source_keeps_the_integration_and_login_page(data_fixture):
+@pytest.mark.undo_redo
+def test_undo_redo_setup_user_source_with_new_login_page(data_fixture):
     from baserow_enterprise.assistant.tools.builder.tools import setup_user_source
     from baserow_enterprise.builder.tools.types.user_source import UserSourceSetup
 
@@ -4135,12 +4136,23 @@ def test_undo_setup_user_source_keeps_the_integration_and_login_page(data_fixtur
         setup=UserSourceSetup(name="Members", table_id=table.id),
         thought="test",
     )
-    ActionHandler.undo(user, [ApplicationActionScopeType.value(builder.id)], session_id)
+    scopes = [ApplicationActionScopeType.value(builder.id)]
+    page_id = result["login_page_id"]
+    builder.refresh_from_db()
+    assert builder.login_page_id == page_id
+    ActionHandler.undo(user, scopes, session_id)
 
     builder.refresh_from_db()
     assert UserSource.objects_and_trash.get(id=result["user_source_id"]).trashed
     assert not Integration.objects_and_trash.get(application=builder).trashed
-    assert not builder.login_page.trashed
+    assert builder.login_page_id is None
+    assert not Page.objects.filter(id=page_id).exists()
+
+    ActionHandler.redo(user, scopes, session_id)
+    builder.refresh_from_db()
+    assert builder.login_page_id == page_id
+    assert Page.objects.filter(id=page_id).exists()
+    assert UserSource.objects.filter(id=result["user_source_id"]).exists()
 
 
 @pytest.mark.django_db(transaction=True)
