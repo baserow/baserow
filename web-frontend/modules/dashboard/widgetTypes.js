@@ -1,9 +1,14 @@
 import isEqual from 'lodash/isEqual'
 import {
+  convertDateFilterValue,
+  formatDateFilterValue,
   refreshWidgetSources,
   getTextFilterDefaultValue,
   isTextFilterNumberInput,
 } from '@baserow/modules/dashboard/utils/widgetFilters'
+import DateFilterWidgetSvg from '@baserow/modules/dashboard/assets/images/widgets/date_filter_widget.svg?url'
+import DateFilterWidget from '@baserow/modules/dashboard/components/widget/DateFilterWidget'
+import DateFilterWidgetSettings from '@baserow/modules/dashboard/components/widget/DateFilterWidgetSettings'
 import TextFilterWidgetSvg from '@baserow/modules/dashboard/assets/images/widgets/text_filter_widget.svg?url'
 import TextFilterWidget from '@baserow/modules/dashboard/components/widget/TextFilterWidget'
 import TextFilterWidgetSettings from '@baserow/modules/dashboard/components/widget/TextFilterWidgetSettings'
@@ -231,6 +236,10 @@ export class SummaryWidgetType extends DataSourceWidgetType {
 }
 
 export class FilterWidgetType extends WidgetType {
+  get initialGridSize() {
+    return { width: 2, height: 2 }
+  }
+
   get hasCard() {
     return false
   }
@@ -245,6 +254,15 @@ export class FilterWidgetType extends WidgetType {
 
   getDefaultValue(widget) {
     return null
+  }
+
+  getDisplayValue(widget, value) {
+    return value
+  }
+
+  /** How the target editor seeds a new condition for this widget. */
+  getTargetConditionOptions() {
+    return { useWidgetValue: true }
   }
 
   getValueSchema(widget) {
@@ -271,6 +289,11 @@ export class FilterWidgetType extends WidgetType {
       : this.getDefaultValue(widget)
   }
 
+  /** Restore a viewer selection in the mode that survived a failed settings save. */
+  normalizeSelection(widget, value) {
+    return this.getDefaultValue({ ...widget, default_value: value })
+  }
+
   /** Reconcile viewer values; editing links refreshes both old and new targets. */
   afterUpdate(widget, context, previousWidget) {
     this.valueChanged(
@@ -279,7 +302,8 @@ export class FilterWidgetType extends WidgetType {
       this.getValueAfterUpdate(
         widget,
         previousWidget,
-        context.state.widgetValues[widget.id]
+        context.state.widgetValues[widget.id],
+        context.state.widgetSelections?.[widget.id]
       )
     )
     if (
@@ -413,10 +437,6 @@ export class TextFilterWidgetType extends FilterWidgetType {
     return 'text_filter'
   }
 
-  get initialGridSize() {
-    return { width: 2, height: 2 }
-  }
-
   get name() {
     return this.app.$i18n.t('textFilterWidget.name')
   }
@@ -435,5 +455,103 @@ export class TextFilterWidgetType extends FilterWidgetType {
 
   get settingsComponent() {
     return TextFilterWidgetSettings
+  }
+}
+
+export class DateFilterWidgetType extends FilterWidgetType {
+  static getType() {
+    return 'date_filter'
+  }
+
+  get name() {
+    return this.app.$i18n.t('dateFilterWidget.name')
+  }
+
+  get description() {
+    return this.app.$i18n.t('dateFilterWidget.description')
+  }
+
+  get createWidgetImage() {
+    return DateFilterWidgetSvg
+  }
+
+  get component() {
+    return DateFilterWidget
+  }
+
+  get settingsComponent() {
+    return DateFilterWidgetSettings
+  }
+
+  getDefaultValue(widget) {
+    if (widget.mode === 'range') {
+      return widget.default_value && widget.default_end_date
+        ? { start: widget.default_value, end: widget.default_end_date }
+        : ''
+    }
+    return widget.default_value || ''
+  }
+
+  getTargetConditionOptions(whenEmpty, widget) {
+    if (whenEmpty) return { useWidgetValue: false }
+    const operators = [
+      'date_is',
+      'date_is_not',
+      'date_is_before',
+      'date_is_on_or_before',
+      'date_is_after',
+      'date_is_on_or_after',
+    ]
+    return {
+      useWidgetValue: true,
+      filterTypes: Object.fromEntries(
+        operators.map((type) => [
+          type,
+          this.app.$registry.get('viewFilter', type),
+        ])
+      ),
+      initialConditions:
+        widget.mode === 'range'
+          ? [
+              { type: 'date_is_on_or_after', property: 'start' },
+              { type: 'date_is_on_or_before', property: 'end' },
+            ]
+          : null,
+      chooseFieldLabel: this.app.$i18n.t('dateFilterWidget.chooseDateField'),
+      noFieldsLabel: this.app.$i18n.t('dateFilterWidget.noDateFields'),
+    }
+  }
+
+  getDisplayValue(widget, value) {
+    return formatDateFilterValue(value, widget.date_format)
+  }
+
+  getValueSchema(widget) {
+    const date = { type: 'string', format: 'date' }
+    if (widget.mode === 'range') {
+      return {
+        type: 'object',
+        title: widget.title,
+        properties: {
+          start: {
+            ...date,
+            title: this.app.$i18n.t('dateFilterWidget.startDate'),
+          },
+          end: { ...date, title: this.app.$i18n.t('dateFilterWidget.endDate') },
+        },
+      }
+    }
+    return { ...date, title: widget.title }
+  }
+
+  normalizeSelection(widget, value) {
+    return convertDateFilterValue(value, widget.mode)
+  }
+
+  getValueAfterUpdate(widget, previousWidget, value, selection) {
+    // Clearing the date is an explicit selection until the dashboard is reopened.
+    if (selection) return this.normalizeSelection(widget, value)
+    if (widget.mode !== previousWidget.mode) return this.getDefaultValue(widget)
+    return super.getValueAfterUpdate(widget, previousWidget, value)
   }
 }

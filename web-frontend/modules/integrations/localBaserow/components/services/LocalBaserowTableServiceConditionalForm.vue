@@ -125,7 +125,10 @@
 
 <script>
 import ViewFieldConditionsForm from '@baserow/modules/database/components/view/ViewFieldConditionsForm.vue'
-import { hasCompatibleFilterTypes } from '@baserow/modules/database/utils/field'
+import {
+  getFirstCompatibleFilterType,
+  hasCompatibleFilterTypes,
+} from '@baserow/modules/database/utils/field'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { ulid } from 'ulid'
 import InjectedFormulaInput from '@baserow/modules/core/components/formula/InjectedFormulaInput'
@@ -143,6 +146,7 @@ export default {
   },
   provide() {
     return {
+      availableViewFilterTypes: computed(() => this.filterTypes),
       dataProvidersAllowed:
         this.filterDataProvidersAllowed ?? this.dataProvidersAllowed,
       // Lets a footer component, like Kuma's prompt, work with the filters.
@@ -156,6 +160,7 @@ export default {
     }
   },
   props: {
+    allowedFilterTypes: { type: Object, default: null },
     defaultFilterValue: {
       type: Object,
       default: () => ({ formula: '', mode: 'raw' }),
@@ -188,7 +193,7 @@ export default {
   },
   computed: {
     filterTypes() {
-      return this.$registry.getAll('viewFilter')
+      return this.allowedFilterTypes ?? this.$registry.getAll('viewFilter')
     },
     footerComponents() {
       return Object.values(this.$registry.getAll('plugin'))
@@ -239,14 +244,19 @@ export default {
     },
     /*
      * Responsible for asynchronously adding a new data source filter.
-     * By default it'll be for the first compatible field, of type equal,
-     * and the provided default value. If a `filterGroupId` is provided, it is added
+     * Use the first allowed operator compatible with the field, and the provided
+     * default value. If a `filterGroupId` is provided, it is added
      * to that group, otherwise it applies directly to the service.
      */
-    async addFilter({ filterGroupId = null } = {}) {
+    async addFilter({
+      filterGroupId = null,
+      field = this.getFirstCompatibleField(this.fields),
+      conditions,
+    } = {}) {
       try {
-        const field = this.getFirstCompatibleField(this.fields)
-        if (field === undefined) {
+        const filterType =
+          field && getFirstCompatibleFilterType(field, this.filterTypes)
+        if (!filterType) {
           await this.$store.dispatch('toast/error', {
             title: this.$t(
               'localBaserowTableServiceConditionalForm.noCompatibleFilterTypesErrorTitle'
@@ -256,18 +266,22 @@ export default {
             ),
           })
         } else {
-          const newFilters = [...this.modelValue]
+          const seeds = conditions ?? [
+            { type: filterType.type, value: this.defaultFilterValue },
+          ]
           // Setting an `id` of `ulid` is necessary for two reasons:
           // 1) So that we can distinguish between filters locally
           // 2) It has to match what is sorted against `sortNumbersAndUuid1Asc`.
-          newFilters.push({
-            id: ulid(),
-            field: field.id,
-            type: 'equal',
-            value: { ...this.defaultFilterValue },
-            group: filterGroupId,
-          })
-          this.$emit('update:modelValue', newFilters)
+          this.$emit('update:modelValue', [
+            ...this.modelValue,
+            ...seeds.map(({ type, value }) => ({
+              id: ulid(),
+              field: field.id,
+              type,
+              value: { ...value },
+              group: filterGroupId,
+            })),
+          ])
         }
       } catch (error) {
         notifyIf(error, 'dataSource')

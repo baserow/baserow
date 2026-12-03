@@ -1,3 +1,6 @@
+import moment from '@baserow/modules/core/moment'
+import { getDateMomentFormat } from '@baserow/modules/database/utils/date'
+
 /** Derive affected sources directly from widget links in this dashboard store. */
 export const refreshWidgetSources = (widget, { state, dispatch, registry }) => {
   const targets = new Set(
@@ -89,6 +92,24 @@ export const getTextFilterDefaultValue = (widget) => {
   return isTextFilterNumberInput(widget)
     ? (normalizeTextFilterNumber(single) ?? '')
     : single
+}
+
+/** Only a single-day selection can be carried back into Date mode. */
+export function convertDateFilterValue(value, mode) {
+  if (!value) return ''
+  if (typeof value === 'string') {
+    return mode === 'range' ? { start: value, end: value } : value
+  }
+  if (mode === 'range') return value
+  return value.start === value.end ? value.start : ''
+}
+
+export function formatDateFilterValue(value, dateFormat = 'ISO') {
+  if (!value) return ''
+  const format = getDateMomentFormat(dateFormat)
+  const formatDay = (day) => moment.utc(day, 'YYYY-MM-DD', true).format(format)
+  if (typeof value === 'string') return formatDay(value)
+  return `${formatDay(value.start)} – ${formatDay(value.end)}`
 }
 
 /** Matches the backend limit on a dispatched filter value. */

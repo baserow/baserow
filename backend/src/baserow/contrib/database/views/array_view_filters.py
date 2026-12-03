@@ -1,6 +1,5 @@
-import zoneinfo
 from abc import ABC, abstractmethod
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, tzinfo
 
 from django.db.models import Q
 
@@ -459,7 +458,7 @@ class HasDateEqualViewFilterType(ArrayDateMultiStepViewFilterType):
         model_field,
         lower_bound: date | datetime,
         upper_bound: date | datetime,
-        timezone: zoneinfo.ZoneInfo,
+        timezone: tzinfo,
     ) -> OptionallyAnnotatedQ:
         return get_jsonb_has_date_value_filter_expr(
             model_field, timezone, gte_of=lower_bound, lt_of=upper_bound
@@ -479,7 +478,7 @@ class HasDateBeforeViewFilterType(ArrayDateMultiStepViewFilterType):
         model_field,
         lower_bound: date | datetime,
         upper_bound: date | datetime,
-        timezone: zoneinfo.ZoneInfo,
+        timezone: tzinfo,
     ) -> OptionallyAnnotatedQ:
         return get_jsonb_has_date_value_filter_expr(
             model_field, timezone, lt_of=lower_bound
@@ -501,7 +500,7 @@ class HasDateOnOrBeforeViewFilterType(ArrayDateMultiStepViewFilterType):
         model_field,
         lower_bound: date | datetime,
         upper_bound: date | datetime,
-        timezone: zoneinfo.ZoneInfo,
+        timezone: tzinfo,
     ) -> OptionallyAnnotatedQ:
         return get_jsonb_has_date_value_filter_expr(
             model_field, timezone, lt_of=upper_bound
@@ -523,7 +522,7 @@ class HasDateAfterViewFilterType(ArrayDateMultiStepViewFilterType):
         model_field,
         lower_bound: date | datetime,
         upper_bound: date | datetime,
-        timezone: zoneinfo.ZoneInfo,
+        timezone: tzinfo,
     ) -> OptionallyAnnotatedQ:
         return get_jsonb_has_date_value_filter_expr(
             model_field, timezone, gte_of=upper_bound
@@ -543,7 +542,7 @@ class HasDateOnOrAfterViewFilterType(ArrayDateMultiStepViewFilterType):
         model_field,
         lower_bound: date | datetime,
         upper_bound: date | datetime,
-        timezone: zoneinfo.ZoneInfo,
+        timezone: tzinfo,
     ) -> OptionallyAnnotatedQ:
         return get_jsonb_has_date_value_filter_expr(
             model_field, timezone, gte_of=lower_bound
@@ -565,7 +564,7 @@ class HasDateWithinViewFilterType(ArrayDateMultiStepViewFilterType):
         model_field,
         lower_bound: date | datetime,
         upper_bound: date | datetime,
-        timezone: zoneinfo.ZoneInfo,
+        timezone: tzinfo,
     ) -> OptionallyAnnotatedQ:
         today = datetime.now(tz=timezone).date()
         if today < upper_bound:

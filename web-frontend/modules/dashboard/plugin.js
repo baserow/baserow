@@ -8,6 +8,7 @@ import dashboardApplicationStore from '@baserow/modules/dashboard/store/dashboar
 import { DashboardApplicationType } from '@baserow/modules/dashboard/applicationTypes'
 import { DashboardLastViewedItemType } from '@baserow/modules/dashboard/lastViewedItemTypes'
 import {
+  DateFilterWidgetType,
   SummaryWidgetType,
   TextFilterWidgetType,
 } from '@baserow/modules/dashboard/widgetTypes'
@@ -47,6 +48,7 @@ export default defineNuxtPlugin({
     )
     $registry.register('dashboardWidget', new SummaryWidgetType(context))
     $registry.register('dashboardWidget', new TextFilterWidgetType(context))
+    $registry.register('dashboardWidget', new DateFilterWidgetType(context))
 
     searchTypeRegistry.register(new DashboardSearchType(context))
   },

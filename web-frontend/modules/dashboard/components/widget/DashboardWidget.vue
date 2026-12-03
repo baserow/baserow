@@ -194,11 +194,11 @@ export default {
         ]
       return this.filters
         .flatMap((filter) => {
-          const value =
-            values[filter.id] ??
-            this.$registry
-              .get('dashboardWidget', filter.type)
-              .getDefaultValue(filter)
+          const type = this.$registry.get('dashboardWidget', filter.type)
+          const value = type.getDisplayValue(
+            filter,
+            values[filter.id] ?? type.getDefaultValue(filter)
+          )
           return Array.isArray(value) ? value : value ? [value] : []
         })
         .join(', ')

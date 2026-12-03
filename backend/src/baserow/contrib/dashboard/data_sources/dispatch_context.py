@@ -42,6 +42,7 @@ class DashboardDispatchContext(DispatchContext):
 
         self.dashboard = dashboard or (widget.dashboard if widget else None)
         self.data = data or {}
+        self.runtime_filter_timezone = self.data.get("timezone", "UTC")
         self.data_provider_registry = dashboard_data_provider_type_registry
         self.request = request
         self.widget = widget

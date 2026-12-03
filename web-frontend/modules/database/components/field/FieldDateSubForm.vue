@@ -7,25 +7,11 @@
       :error="v$.values.date_format.$error"
       class="margin-bottom-2"
     >
-      <Dropdown
+      <DateFormatDropdown
         v-model="v$.values.date_format.$model"
         :error="v$.values.date_format.$error"
-        :fixed-items="true"
         @hide="v$.values.date_format.$touch"
-      >
-        <DropdownItem
-          :name="$t('fieldDateSubForm.dateFormatEuropean') + ' (20/02/2020)'"
-          value="EU"
-        ></DropdownItem>
-        <DropdownItem
-          :name="$t('fieldDateSubForm.dateFormatUS') + ' (02/20/2020)'"
-          value="US"
-        ></DropdownItem>
-        <DropdownItem
-          :name="$t('fieldDateSubForm.dateFormatISO') + ' (2020-02-20)'"
-          value="ISO"
-        ></DropdownItem>
-      </Dropdown>
+      />
     </FormGroup>
 
     <Checkbox v-model="values.date_include_time">{{
@@ -113,9 +99,11 @@ import { useVuelidate } from '@vuelidate/core'
 import form from '@baserow/modules/core/mixins/form'
 import fieldSubForm from '@baserow/modules/database/mixins/fieldSubForm'
 import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdown'
+import DateFormatDropdown from '@baserow/modules/database/components/field/DateFormatDropdown'
 export default {
   name: 'FieldDateSubForm',
   components: {
+    DateFormatDropdown,
     PaginatedDropdown,
   },
   mixins: [form, fieldSubForm],

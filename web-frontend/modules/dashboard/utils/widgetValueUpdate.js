@@ -38,10 +38,7 @@ export class WidgetValueUpdate {
       type.valueChanged(
         widget,
         { ...context, registry },
-        type.getDefaultValue({
-          ...widget,
-          default_value: value,
-        })
+        type.normalizeSelection(widget, value)
       )
     }
   }
