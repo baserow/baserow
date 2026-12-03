@@ -2718,6 +2718,13 @@ class MenuElementType(ElementType):
         if "menu_items" in values:
             instance.menu_items.all().delete()
 
+            # The uid is optional in the API, but sub-links are attached to their
+            # parent by it, so an item sent without one gets a new uid here.
+            for parent in values["menu_items"]:
+                for item in (parent, *parent.get("children", [])):
+                    if not item.get("uid"):
+                        item["uid"] = uuid.uuid4()
+
             # Read before the loop below pops the children.
             menu_item_uids_to_keep = list(self.get_menu_item_uids(values["menu_items"]))
             self.delete_workflow_actions(instance, menu_item_uids_to_keep)
