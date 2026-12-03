@@ -1,3 +1,5 @@
+from unittest.mock import MagicMock, patch
+
 from django.db import transaction
 
 import pytest
@@ -10,6 +12,7 @@ from baserow.core.actions import (
     CreateApplicationActionType,
     DeleteApplicationActionType,
     DuplicateApplicationActionType,
+    ImportApplicationsActionType,
     InstallTemplateActionType,
     OrderApplicationsActionType,
     UpdateApplicationActionType,
@@ -377,6 +380,55 @@ def test_can_redo_install_template_holding_an_automation(data_fixture):
 
     InstallTemplateActionType.redo(user, params, None)
     assert Application.objects.filter(workspace=workspace).count() == 2
+
+
+@pytest.mark.django_db
+@patch("baserow.core.action.signals.action_done.send")
+def test_install_template_records_the_installed_application_types(
+    action_done_mock, data_fixture
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    builder = data_fixture.create_builder_application(workspace=workspace)
+    template = data_fixture.create_template()
+
+    with patch(
+        "baserow.core.actions.CoreHandler.install_template",
+        return_value=([database, builder], None),
+    ):
+        InstallTemplateActionType.do(user, workspace, template)
+
+    [done] = action_done_mock.call_args_list
+    properties = InstallTemplateActionType.get_analytics_properties(
+        done.kwargs["action_params"]
+    )
+    assert properties["installed_application_ids"] == [database.id, builder.id]
+    assert properties["installed_application_types"] == ["database", "builder"]
+
+
+@pytest.mark.django_db
+@patch("baserow.core.action.signals.action_done.send")
+def test_import_applications_records_the_imported_application_types(
+    action_done_mock, data_fixture
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    automation = data_fixture.create_automation_application(workspace=workspace)
+    resource = MagicMock(id=1, get_archive_name=MagicMock(return_value="a.zip"))
+
+    with patch(
+        "baserow.core.actions.ImportExportHandler.import_workspace_applications",
+        return_value=[database, automation],
+    ):
+        ImportApplicationsActionType.do(user, workspace, resource)
+
+    [done] = action_done_mock.call_args_list
+    properties = ImportApplicationsActionType.get_analytics_properties(
+        done.kwargs["action_params"]
+    )
+    assert properties["application_types"] == ["database", "automation"]
 
 
 def test_update_application_action_long_description():

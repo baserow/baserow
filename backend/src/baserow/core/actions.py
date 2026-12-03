@@ -379,6 +379,20 @@ class OrderApplicationsActionType(UndoableActionType):
         CoreHandler().order_applications(user, workspace, params.application_ids)
 
 
+def _application_types(applications: List[Application]) -> List[str]:
+    """
+    The type of each application, in the same order.
+
+    :param applications: The applications to name the types of.
+    :return: The application type names, like `database`.
+    """
+
+    return [
+        application_type_registry.get_by_model(application.specific_class).type
+        for application in applications
+    ]
+
+
 def _restore_application(user: AbstractUser, application_id: int) -> None:
     """
     Restores a trashed application under its own trash type, as some application
@@ -757,6 +771,7 @@ class InstallTemplateActionType(UndoableActionType):
         "workspace_id",
         "template_id",
         "installed_application_ids",
+        "installed_application_types",
         "template_type",
         "template_slug",
         "is_own",
@@ -772,6 +787,7 @@ class InstallTemplateActionType(UndoableActionType):
         template_type: Optional[str] = None
         template_slug: Optional[str] = None
         is_own: Optional[bool] = None
+        installed_application_types: List[str] = dataclasses.field(default_factory=list)
 
     @classmethod
     def do(
@@ -824,6 +840,7 @@ class InstallTemplateActionType(UndoableActionType):
             template.name,
             [app.id for app in installed_applications],
             **UserTemplateHandler().get_install_analytics_properties(template, user),
+            installed_application_types=_application_types(installed_applications),
         )
         cls.register_action(
             user, params, scope=cls.scope(workspace.id), workspace=workspace
@@ -1706,6 +1723,7 @@ class ImportApplicationsActionType(ActionType):
         "workspace_id",
         "resource_id",
         "application_ids",
+        "application_types",
     ]
 
     @dataclasses.dataclass
@@ -1716,6 +1734,7 @@ class ImportApplicationsActionType(ActionType):
         resource_file_name: str
         application_ids: List[int]
         application_names: List[str]
+        application_types: List[str] = dataclasses.field(default_factory=list)
 
     @classmethod
     def do(
@@ -1758,6 +1777,7 @@ class ImportApplicationsActionType(ActionType):
             workspace_name=workspace.name,
             application_ids=[app.id for app in applications],
             application_names=[app.name for app in applications],
+            application_types=_application_types(applications),
             resource_id=resource.id,
             resource_file_name=resource.get_archive_name(),
         )
