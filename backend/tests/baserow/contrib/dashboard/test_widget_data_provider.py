@@ -893,7 +893,19 @@ def test_dispatch_inclusive_date_range(
     ]
     response = dispatch({str(widget.id): "2026-11-01"})
     assert response.status_code == 200, response.json()
-    assert response.json()["result"] is None
+    assert response.json() == {"result": "101"}
+
+    # Refill only the lower bound. The empty upper bound must not exclude rows.
+    links[0]["group"]["filters"][0]["value"] = BaserowFormulaObject.create(
+        f"get('widget_data.{widget.id}')"
+    )
+    response = api_client.patch(
+        widget_url, {"target_filters": links}, format="json", **headers
+    )
+    assert response.status_code == 200, response.json()
+    response = dispatch({str(widget.id): "2026-11-01"})
+    assert response.status_code == 200, response.json()
+    assert response.json() == {"result": "28", "_is_filtered": True}
 
     links[0]["group"]["filters"] = [
         {
@@ -914,7 +926,7 @@ def test_dispatch_inclusive_date_range(
     )
     response = dispatch({str(widget.id): {"start": "2026-10-31", "end": "2026-11-01"}})
     assert response.status_code == 200, response.json()
-    assert response.json()["result"] is None
+    assert response.json() == {"result": "101"}
 
 
 @pytest.mark.django_db

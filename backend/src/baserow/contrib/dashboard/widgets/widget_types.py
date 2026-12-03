@@ -292,6 +292,21 @@ class DateFilterWidgetType(FilterWidgetType):
             raise serializers.ValidationError({"mode": "Unknown date filter mode."})
         values.update(default_value=start, default_end_date=end)
 
+    def get_runtime_filter(self, widget, target, dispatch_context):
+        """Keep cleared date comparisons editable without applying them to rows."""
+        group = super().get_runtime_filter(widget, target, dispatch_context)
+        if group is None:
+            return None
+
+        # The alternative group can also contain operators that need no value.
+        filters = [
+            condition
+            for condition in group.get("filters", [])
+            if condition["type"] not in self.value_condition_types
+            or condition["value"]["formula"]
+        ]
+        return {**group, "filters": filters} if filters else None
+
     def get_dispatch_data(self, widget: DateFilterWidget, values: dict[str, Any]):
         if str(widget.id) in values:
             return values[str(widget.id)]
