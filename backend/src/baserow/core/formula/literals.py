@@ -104,31 +104,25 @@ def is_direct_variable_reference(value: str) -> bool:
     )
 
 
-def get_direct_reference_path(
-    value: str | BaserowFormula.ExprContext,
-) -> list[str] | None:
+def get_direct_reference_path(value: str) -> list[str] | None:
     """
     The path a formula reads when it is nothing but one get call with a literal
     path, however it is spelled: ``get('a.b')``, ``GET("a.b")``, in brackets or
     with spaces around it.
 
-    :param value: The formula text or an already parsed expression.
+    :param value: The formula.
     :return: The path, or None when the formula is anything else.
     """
 
     try:
-        call = unwrap_expression(
-            get_parse_tree_for_formula(value).expr()
-            if isinstance(value, str)
-            else value
-        )
+        call = _unwrap(get_parse_tree_for_formula(value).expr())
         if (
             not isinstance(call, BaserowFormula.FunctionCallContext)
             or call.func_name().getText().lower() != "get"
             or len(call.expr()) != 1
         ):
             return None
-        argument = unwrap_expression(call.expr(0))
+        argument = _unwrap(call.expr(0))
         if not isinstance(argument, BaserowFormula.StringLiteralContext):
             return None
         quoted = argument.getText()[1:-1]
@@ -139,7 +133,7 @@ def get_direct_reference_path(
         return None
 
 
-def unwrap_expression(expr: BaserowFormula.ExprContext) -> BaserowFormula.ExprContext:
+def _unwrap(expr: BaserowFormula.ExprContext) -> BaserowFormula.ExprContext:
     while isinstance(
         expr,
         (

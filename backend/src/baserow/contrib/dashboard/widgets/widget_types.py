@@ -1,4 +1,5 @@
 import re
+from copy import deepcopy
 from datetime import date
 from typing import Any
 
@@ -20,10 +21,16 @@ from baserow.contrib.database.views.constants import SINGLE_DATE_FILTER_TYPES
 from baserow.contrib.integrations.local_baserow.service_types import (
     LocalBaserowAggregateRowsUserServiceType,
 )
-from baserow.core.formula import BaserowFormulaException
+from baserow.core.formula import (
+    BaserowFormulaException,
+    BaserowFormulaObject,
+    resolve_formula,
+)
+from baserow.core.formula.literals import get_direct_reference_path
+from baserow.core.formula.registries import formula_runtime_function_registry
+from baserow.core.formula.types import BASEROW_FORMULA_MODE_RAW
 from baserow.core.services.registries import service_type_registry
 
-from .date_filter_conditions import reset_incompatible_conditions
 from .exceptions import InvalidDashboardFilterValue
 from .mixins import DisplayWidgetTypeMixin, FilterWidgetTypeMixin
 from .models import DateFilterWidget, SummaryWidget, TextFilterWidget
@@ -202,6 +209,33 @@ def validate_date_range(start: date | str, end: date | str) -> dict[str, str]:
     return {"start": start.isoformat(), "end": end.isoformat()}
 
 
+def clear_other_mode_references(links, widget_id, mode):
+    """
+    Blank the conditions that read the date filter's value in the shape of the
+    other mode: the whole value in range mode, or a range end in date mode. These
+    are the formulas the condition editor's picker writes. Formulas written by
+    hand are kept as they are. Returns a copy, so undo still has the originals.
+    """
+
+    path = ["widget_data", str(widget_id)]
+    stale = (
+        [path + ["start"], path + ["end"]]
+        if mode == DateFilterWidget.Mode.DATE
+        else [path]
+    )
+    links = deepcopy(links)
+    for link in links:
+        for key in ("group", "alternative_group"):
+            for condition in (link.get(key) or {}).get("filters", []):
+                value = BaserowFormulaObject.to_formula(condition.get("value", ""))
+                if (
+                    value["mode"] != BASEROW_FORMULA_MODE_RAW
+                    and get_direct_reference_path(value["formula"]) in stale
+                ):
+                    condition["value"] = {**value, "formula": ""}
+    return links
+
+
 class DateFilterWidgetType(FilterWidgetType):
     type = "date_filter"
     model_class = DateFilterWidget
@@ -235,7 +269,7 @@ class DateFilterWidgetType(FilterWidgetType):
         mode = values.get("mode", instance.mode)
         if mode != instance.mode:
             links = values.get("target_filters", instance.target_filters)
-            updated = reset_incompatible_conditions(links, instance.id, mode)
+            updated = clear_other_mode_references(links, instance.id, mode)
             if updated != links:
                 values["target_filters"] = updated
         return values
@@ -293,7 +327,13 @@ class DateFilterWidgetType(FilterWidgetType):
         values.update(default_value=start, default_end_date=end)
 
     def get_runtime_filter(self, widget, target, dispatch_context):
-        """Keep cleared date comparisons editable without applying them to rows."""
+        """
+        Leave out the date conditions without a date to compare to, like a cleared
+        condition or a formula that doesn't fit the current mode: it gives nothing
+        in date mode and the whole range in range mode. A date filter without a
+        date would otherwise match no rows.
+        """
+
         group = super().get_runtime_filter(widget, target, dispatch_context)
         if group is None:
             return None
@@ -303,9 +343,24 @@ class DateFilterWidgetType(FilterWidgetType):
             condition
             for condition in group.get("filters", [])
             if condition["type"] not in self.value_condition_types
-            or condition["value"]["formula"]
+            or self._has_value(condition, dispatch_context)
         ]
         return {**group, "filters": filters} if filters else None
+
+    @staticmethod
+    def _has_value(condition, dispatch_context) -> bool:
+        try:
+            value = resolve_formula(
+                BaserowFormulaObject.to_formula(condition.get("value", "")),
+                formula_runtime_function_registry,
+                dispatch_context,
+            )
+        except Exception:
+            # Kept, so that applying the filter reports why it can't be resolved.
+            return True
+        # A whole range isn't a date to compare to either. A list of dates is, as
+        # each of them is applied.
+        return value not in (None, "", []) and not isinstance(value, dict)
 
     def get_dispatch_data(self, widget: DateFilterWidget, values: dict[str, Any]):
         if str(widget.id) in values:

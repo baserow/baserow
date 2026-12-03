@@ -713,24 +713,28 @@ def test_switch_date_filter_modes_and_undo(api_client, data_fixture, filter_dash
 @pytest.mark.parametrize(
     "mode, formula, clear",
     [
-        ("date", "concat(get(\"widget_data.2.end\"), '')", True),
-        ("date", "get_property(if(true, get('widget_data.2'), ''), 'end')", True),
+        # The picker's references to the other mode's value are cleared,
+        # however they are spelled.
+        ("date", "get('widget_data.2.start')", True),
+        ("date", ' ( GET("widget_data.2.end") ) ', True),
+        ("range", "get('widget_data.2')", True),
+        # References that still fit the new mode are kept.
+        ("date", "get('widget_data.2')", False),
+        ("range", "get('widget_data.2.start')", False),
+        # Other widgets, literals and unfinished formulas are kept.
         ("date", "get('widget_data.20.start')", False),
         ("date", "'widget_data.2.end'", False),
-        ("range", "get_property(get('widget_data.2'), 'start')", False),
-        ("range", "if(false, get('widget_data.2'), '2026-12-01')", False),
-        ("range", "if(is_empty(get('widget_data.2')), '', get('widget_data.2'))", True),
+        ("range", "get('widget_data.2'", False),
+        # Formulas written by hand are kept, even when they don't fit the mode.
+        ("date", "concat(get('widget_data.2.end'), '')", False),
         (
             "range",
-            "if(is_empty(get('widget_data.2')), '', get('widget_data.2.end'))",
+            "if(is_empty(get('widget_data.2')), '', get('widget_data.2'))",
             False,
         ),
-        ("range", "get('widget_data.2'", False),
     ],
 )
-def test_switch_date_filter_mode_only_clears_incompatible_formulas(
-    mode, formula, clear
-):
+def test_switch_date_filter_mode_clears_other_mode_references(mode, formula, clear):
     from baserow.contrib.dashboard.widgets.widget_types import DateFilterWidgetType
 
     widget = DateFilterWidget(id=2, mode="date" if mode == "range" else "range")
@@ -927,6 +931,92 @@ def test_dispatch_inclusive_date_range(
     response = dispatch({str(widget.id): {"start": "2026-10-31", "end": "2026-11-01"}})
     assert response.status_code == 200, response.json()
     assert response.json() == {"result": "101"}
+
+    # Formulas written by hand are kept on a switch. One that resolves to no date
+    # in the current mode is left out instead of matching no rows.
+    response = api_client.patch(widget_url, {"mode": "date"}, format="json", **headers)
+    assert response.status_code == 200, response.json()
+    for formula, expected in [
+        (f"concat(get('widget_data.{widget.id}.start'), '')", {"result": "101"}),
+        (
+            f"if(is_empty(get('widget_data.{widget.id}')), '2026-10-31', "
+            f"get('widget_data.{widget.id}'))",
+            {"result": "12", "_is_filtered": True},
+        ),
+    ]:
+        links[0]["group"]["filters"][0]["value"] = BaserowFormulaObject.create(
+            formula, mode="advanced"
+        )
+        response = api_client.patch(
+            widget_url, {"target_filters": links}, format="json", **headers
+        )
+        assert response.status_code == 200, response.json()
+        response = dispatch({str(widget.id): "2026-11-01"})
+        assert response.status_code == 200, response.json()
+        assert response.json() == expected
+
+    # Back in range mode, the last formula keeps reading the whole value. That is
+    # a range, not one date, so it's left out too.
+    response = api_client.patch(widget_url, {"mode": "range"}, format="json", **headers)
+    assert response.status_code == 200, response.json()
+    assert response.json()["target_filters"] == links
+    response = dispatch({str(widget.id): {"start": "2026-11-01", "end": "2026-11-01"}})
+    assert response.status_code == 200, response.json()
+    assert response.json() == {"result": "101"}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("selection", [["2026-11-02"], []])
+def test_date_filter_conditions_without_a_date_are_left_out(
+    filter_dashboard, selection
+):
+    """
+    A date condition is applied once per date of a list, like the dates selected in
+    a multiple dropdown. A whole range or an empty list has no date to compare to.
+    """
+
+    from baserow.contrib.dashboard.widgets.widget_types import DateFilterWidgetType
+
+    _, _, dashboard, source, _, _ = filter_dashboard
+    target = SummaryWidget.objects.get(data_source=source)
+    days = TextFilterWidget.objects.create(
+        dashboard=dashboard, title="Days", mode="dropdown", multiple=True
+    )
+    widget = DateFilterWidget.objects.create(
+        dashboard=dashboard, title="When", mode="range"
+    )
+    conditions = [
+        {
+            "field": 1,
+            "type": "date_is",
+            "value": BaserowFormulaObject.create(
+                f"get('widget_data.{source.id}')", mode="advanced"
+            ),
+        }
+        for source in (days, widget)
+    ]
+    widget.target_filters = [
+        {
+            "target_widget_id": target.id,
+            "group": {"filter_type": "OR", "filters": conditions},
+        }
+    ]
+    context = DashboardDispatchContext(
+        HttpRequest(),
+        dashboard=dashboard,
+        data={
+            "widget_data": {
+                str(days.id): selection,
+                str(widget.id): {"start": "2026-11-01", "end": "2026-11-02"},
+            }
+        },
+    )
+
+    group = DateFilterWidgetType().get_runtime_filter(widget, target, context)
+    if selection:
+        assert group["filters"] == conditions[:1]
+    else:
+        assert group is None
 
 
 @pytest.mark.django_db
