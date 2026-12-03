@@ -29,6 +29,10 @@ on:
         required: true
         type: number
 
+concurrency:
+  group: database-pr-${{ github.event.pull_request.number || github.event.inputs.pr_number }}
+  cancel-in-progress: false
+
 jobs:
   update-status:
     if: github.actor != 'dependabot[bot]'
@@ -111,8 +115,7 @@ jobs:
             const labels = pr.labels.nodes.map(l => l.name);
             const author = pr.author?.login;
             const teamMembers = ${{ env.TEAM_MEMBERS }};
-            // Closed, unmerged PRs stay off the board unless they carry a domain label.
-            const isTeamAuthor = teamMembers.includes(author) && pr.state !== 'CLOSED';
+            const isTeamAuthor = teamMembers.includes(author);
 
             // ============================================================
             // TRIAGE: ASSIGNEE AND AREA LABEL (open PRs only)
@@ -121,13 +124,15 @@ jobs:
             if (pr.state === 'OPEN') {
               if (pr.assignees.totalCount === 0 && author) {
                 try {
-                  await github.rest.issues.addAssignees({
+                  const { data: updated } = await github.rest.issues.addAssignees({
                     owner: context.repo.owner,
                     repo: context.repo.repo,
                     issue_number: prNumber,
                     assignees: [author],
                   });
-                  console.log(`Assignee → ${author}`);
+                  // GitHub silently skips people who cannot be assigned.
+                  const assigned = updated.assignees.some(a => a.login === author);
+                  console.log(assigned ? `Assignee → ${author}` : `Could not assign ${author}`);
                 } catch (e) {
                   console.log(`Warning: failed to assign ${author}: ${e.message}`);
                 }
@@ -136,22 +141,26 @@ jobs:
               const areaLabels = Object.values(${{ env.AREA_LABELS }});
               const skipLabel = labels.includes('dependencies') || labels.some(l => areaLabels.includes(l));
               if (!skipLabel) {
-                const files = await github.paginate(github.rest.pulls.listFiles, {
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  pull_number: prNumber,
-                  per_page: 100,
-                });
-                const area = pickAreaLabel(files.map(f => ({ path: f.filename, changes: f.changes })));
-                if (area) {
-                  await github.rest.issues.addLabels({
+                try {
+                  const files = await github.paginate(github.rest.pulls.listFiles, {
                     owner: context.repo.owner,
                     repo: context.repo.repo,
-                    issue_number: prNumber,
-                    labels: [area],
+                    pull_number: prNumber,
+                    per_page: 100,
                   });
-                  labels.push(area);
-                  console.log(`Label → ${area}`);
+                  const area = pickAreaLabel(files.map(f => ({ path: f.filename, changes: f.changes })));
+                  if (area) {
+                    await github.rest.issues.addLabels({
+                      owner: context.repo.owner,
+                      repo: context.repo.repo,
+                      issue_number: prNumber,
+                      labels: [area],
+                    });
+                    labels.push(area);
+                    console.log(`Label → ${area}`);
+                  }
+                } catch (e) {
+                  console.log(`Warning: failed to set an area label: ${e.message}`);
                 }
               }
             }
@@ -159,7 +168,8 @@ jobs:
             // Picks one area label from the changed files. Each file's changed
             // lines count towards the first known folder in its path
             // (contrib/database, modules/builder, baserow_enterprise/assistant,
-            // ...). The area with the most changed lines wins; files outside
+            // ...), except that AI folders inside core (core/mcp, ...) count as
+            // AI. The area with the most changed lines wins; files outside
             // any area count as core. The area needs more than half of the
             // changed lines, otherwise the PR is labelled core.
             function pickAreaLabel(files) {
@@ -184,20 +194,28 @@ jobs:
                 assistant: 'ai',
                 mcp: 'ai',
                 generative_ai: 'ai',
+                ai_provider: 'ai',
+                chat_runs: 'ai',
+                chatRuns: 'ai',
                 prompts: 'ai',
               };
-              const devopsRoots = /^(deploy|\.github|docker|config)\/|^(justfile|Caddyfile.*|docker-compose.*\.yml|.*Dockerfile)$/;
-              const ignored = /^changelog\/|\/locales?\//;
+              const devops = /^(deploy|\.github|config)\/|(^|\/)docker\/|(^|\/)(justfile|Caddyfile[^/]*|docker-compose[^/]*\.yml|[^/]*Dockerfile)$/;
+              const ignored = /^changelog\/|\/locales?\/|(^|\/)(uv\.lock|yarn\.lock|Cargo\.lock)$|\/__snapshots__\//;
+              const areaOf = folder => Object.hasOwn(folderToArea, folder) ? folderToArea[folder] : null;
 
               const counts = {};
               for (const { path, changes } of files) {
                 if (ignored.test(path)) continue;
                 let key = 'core';
-                if (devopsRoots.test(path)) {
+                if (devops.test(path)) {
                   key = 'devops';
                 } else {
-                  const folder = path.split('/').slice(0, -1).find(s => s in folderToArea);
-                  if (folder) key = folderToArea[folder];
+                  const folders = path.split('/').slice(0, -1);
+                  const i = folders.findIndex(f => areaOf(f));
+                  if (i !== -1) {
+                    key = areaOf(folders[i]);
+                    if (key === 'core' && areaOf(folders[i + 1]) === 'ai') key = 'ai';
+                  }
                 }
                 counts[key] = (counts[key] || 0) + Math.max(changes, 1);
               }
@@ -227,6 +245,30 @@ jobs:
             console.log(hasDomainLabel
               ? `PR has domain label: ${labels.filter(l => domainLabels.some(d => l.startsWith(d))).join(', ')}`
               : `PR author ${author} is in the team`);
+
+            // A team PR without a domain label that is closed without merging
+            // leaves the board instead of staying "In Review".
+            if (!hasDomainLabel && pr.state === 'CLOSED') {
+              const item = await github.graphql(`
+                query($contentId: ID!) {
+                  node(id: $contentId) {
+                    ... on PullRequest { projectItems(first: 10) { nodes { id, project { id } } } }
+                  }
+                }
+              `, { contentId: pr.id });
+              const itemId = item.node.projectItems.nodes.find(i => i.project.id === project.id)?.id;
+              if (itemId) {
+                await github.graphql(`
+                  mutation($projectId: ID!, $itemId: ID!) {
+                    deleteProjectV2Item(input: { projectId: $projectId, itemId: $itemId }) { deletedItemId }
+                  }
+                `, { projectId: project.id, itemId });
+                console.log('Closed without merging → removed from the board');
+              } else {
+                console.log('Closed without merging, not on the board, skipping');
+              }
+              return;
+            }
 
             const statusField = project.fields.nodes.find(f => f.name === '${{ env.STATUS_FIELD_NAME }}');
             const reviewStatusField = project.fields.nodes.find(f => f.name === '${{ env.REVIEW_STATUS_FIELD_NAME }}');

@@ -12,8 +12,8 @@ The workflow triggers on PR events (opened, review requested, review submitted, 
 
 1. **Triages open PRs** - For every open PR, whoever opened it:
    - assigns the author when nobody is assigned;
-   - adds one area label when the PR has none (skipped for `dependencies` PRs). The label comes from the changed folders (`contrib/database`, `modules/builder`, `baserow_enterprise/assistant`, ...), weighted by changed lines. If no single area holds more than half of the changed lines, the PR gets `core 🔩`. Changelog entries and locale files are ignored.
-2. **Checks relevance** - Continues only for PRs with a label starting with `database 🗄`, or opened by someone in `TEAM_MEMBERS` (unless closed without merging)
+   - adds one area label when the PR has none (skipped for `dependencies` PRs). The label comes from the changed folders (`contrib/database`, `modules/builder`, `baserow_enterprise/assistant`, ...), weighted by changed lines. If no single area holds more than half of the changed lines, the PR gets `core 🔩`. Changelog entries, locale files, lockfiles and snapshots are ignored. PRs from forks are not triaged, because GitHub does not pass secrets to their runs.
+2. **Checks relevance** - Continues only for PRs with a label starting with `database 🗄`, or opened by someone in `TEAM_MEMBERS`. A team PR without a domain label that is closed without merging is removed from the board
 3. **Adds PR to project** - Ensures the PR is added to the Database Team project board
 4. **Updates Status field** - Sets the PR status based on its state:
    - `In Progress` - PR is a draft
@@ -72,7 +72,7 @@ The workflow uses these environment variables (defined at the top of the file):
 
 ### Requirements
 
-- A GitHub token with project write permissions stored as `DATABASE_PROJECT_WORKFLOW_TOKEN` secret
+- A GitHub token with project write, plus issues and pull requests write (for assignees, labels and milestones), stored as `DATABASE_PROJECT_WORKFLOW_TOKEN` secret
 - The project must have `Status` and `Review Status` single-select fields with the expected options
 
 ### Manual trigger
@@ -101,9 +101,7 @@ The workflow triggers when an issue is opened or labeled, and:
 | Variable | Description |
 |----------|-------------|
 | `PROJECT_NUMBER` | The GitHub Project number (currently `3`) |
-| `DOMAIN_LABELS` | Labels that put a PR on the project board (`database 🗄️`) |
-| `TEAM_MEMBERS` | GitHub logins whose PRs go on the project board without a domain label |
-| `AREA_LABELS` | Area labels the workflow can add, keyed by area |
+| `DOMAIN_LABELS` | Labels that trigger the workflow (`domain::database`, `domain::core`) |
 | `STATUS_FIELD_NAME` | Name of the Status field in the project |
 | `STATUS_TODO` | The initial status value for new issues (`Todo`) |
 
