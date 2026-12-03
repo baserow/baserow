@@ -132,25 +132,6 @@ class ImportExportConfig:
     it is necessary to know whether the action is specifically publishing.
     """
 
-    is_test_run_copy: bool = False
-    """
-    Whether the publish makes the private copy a test run executes instead of
-    the version that goes live. Triggers reached through an address (a webhook
-    URL, an inbound email address) get a new one in that copy and aren't armed:
-    the newest public trigger with an address receives its real events, so a
-    copy keeping the address would take them from the live version.
-    """
-
-    @property
-    def keeps_trigger_addresses(self) -> bool:
-        """
-        Whether imported triggers reached through an address keep it and are
-        armed to receive real events: only when publishing the version that goes
-        live.
-        """
-
-        return self.is_publishing and not self.is_test_run_copy
-
     only_structure: bool = False
     """
     Whether or not the export should include the user data

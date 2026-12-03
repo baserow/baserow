@@ -2666,40 +2666,6 @@ class CorePeriodicTriggerServiceType(TriggerServiceTypeMixin, CoreServiceType):
 
         return super().prepare_values(values, user, instance)
 
-    def create_instance_from_serialized(
-        self,
-        serialized_values: Dict[str, Any],
-        id_mapping,
-        files_zip=None,
-        storage=None,
-        cache=None,
-        import_export_config: Optional[ImportExportConfig] = None,
-        **kwargs,
-    ) -> CorePeriodicService:
-        """
-        Arms the copy when publishing. `next_run_at` is runtime state that is
-        never serialized, so every other import produces an unscheduled service.
-
-        :param serialized_values: The deserialized values.
-        :param id_mapping: The map of exported ids to newly created ids.
-        :param import_export_config: The configuration of this import, if any.
-        :return: The created service.
-        """
-
-        service = super().create_instance_from_serialized(
-            serialized_values,
-            id_mapping,
-            files_zip=files_zip,
-            storage=storage,
-            cache=cache,
-            **kwargs,
-        )
-
-        if import_export_config and import_export_config.is_publishing:
-            self.arm(service)
-
-        return service
-
     def arm(self, service: CorePeriodicService) -> None:
         """
         Schedules the next run from now. A service without an interval hasn't
@@ -3512,7 +3478,7 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
     ) -> CoreHTTPTriggerService:
         """
         Publishing the live version keeps the uid, so the published URL is the
-        one shown next to the draft, and arms the copy. Every other import
+        one shown next to the draft, without activating the copy. Every other import
         (duplicating, installing a template, importing an exported application,
         a test run's copy) gets its own uid, since the newest public service
         with a uid receives that URL's requests.
@@ -3524,24 +3490,22 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         :return: The imported service.
         """
 
-        keeps_address = bool(
-            import_export_config and import_export_config.keeps_trigger_addresses
+        # Import configuration first; only publication activates the trigger.
+        serialized_values = {**serialized_values, "is_public": False}
+
+        is_publishing = bool(
+            import_export_config and import_export_config.is_publishing
         )
-        if not keeps_address:
+        if not is_publishing:
             serialized_values["uid"] = str(uuid.uuid4())
 
-        service = super().import_serialized(
+        return super().import_serialized(
             parent,
             serialized_values,
             id_mapping,
             import_export_config=import_export_config,
             **kwargs,
         )
-
-        if keeps_address:
-            self.arm(service)
-
-        return service
 
     def arm(self, service: CoreHTTPTriggerService) -> None:
         """
@@ -3790,7 +3754,7 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
     ) -> CoreInboundEmailTriggerService:
         """
         Publishing the live version keeps the token, so the published address
-        is the one shown next to the draft, and arms the copy. Every other
+        is the one shown next to the draft, without activating the copy. Every other
         configured import, a test run's copy included, gets a new address: the
         newest public service with a token receives that address's mail, and the
         token is the address's only secret, so keeping it would let an import of
@@ -3803,24 +3767,22 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         :return: The imported service.
         """
 
-        keeps_address = bool(
-            import_export_config and import_export_config.keeps_trigger_addresses
+        # Import configuration first; only publication activates the trigger.
+        serialized_values = {**serialized_values, "is_public": False}
+
+        is_publishing = bool(
+            import_export_config and import_export_config.is_publishing
         )
-        if import_export_config and not keeps_address:
+        if import_export_config and not is_publishing:
             serialized_values["token"] = generate_inbound_email_token()
 
-        service = super().import_serialized(
+        return super().import_serialized(
             parent,
             serialized_values,
             id_mapping,
             import_export_config=import_export_config,
             **kwargs,
         )
-
-        if keeps_address:
-            self.arm(service)
-
-        return service
 
     def arm(self, service: CoreInboundEmailTriggerService) -> None:
         """

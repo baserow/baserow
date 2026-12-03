@@ -92,34 +92,8 @@ def test_arm_makes_webhook_triggers_public(
 @pytest.mark.django_db
 @pytest.mark.parametrize("service_type_class,create_service", PUBLISHABLE_TRIGGER_TYPES)
 @pytest.mark.parametrize("is_publishing", [True, False])
-def test_import_arms_the_copy_only_when_publishing(
+def test_import_does_not_activate_the_trigger(
     data_fixture, service_type_class, create_service, is_publishing
-):
-    service_type = service_type_class()
-    service = getattr(data_fixture, create_service)()
-    serialized = service_type.export_serialized(service)
-
-    with patch.object(service_type_class, "arm") as arm:
-        imported = service_type.import_serialized(
-            None,
-            serialized,
-            {},
-            import_export_config=ImportExportConfig(
-                include_permission_data=True, is_publishing=is_publishing
-            ),
-            import_formula=fake_import_formula,
-        )
-
-    if is_publishing:
-        arm.assert_called_once_with(imported)
-    else:
-        arm.assert_not_called()
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("service_type_class,create_service", WEBHOOK_TRIGGER_TYPES)
-def test_import_of_a_test_run_copy_does_not_arm_the_copy(
-    data_fixture, service_type_class, create_service
 ):
     service_type = service_type_class()
     service = getattr(data_fixture, create_service)()
@@ -131,58 +105,9 @@ def test_import_of_a_test_run_copy_does_not_arm_the_copy(
             serialized,
             {},
             import_export_config=ImportExportConfig(
-                include_permission_data=True,
-                is_publishing=True,
-                is_test_run_copy=True,
+                include_permission_data=True, is_publishing=is_publishing
             ),
             import_formula=fake_import_formula,
         )
 
     arm.assert_not_called()
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    "service_type_class,create_service,address",
-    [
-        pytest.param(
-            CoreHTTPTriggerServiceType,
-            "create_core_http_trigger_service",
-            "uid",
-            id="http",
-        ),
-        pytest.param(
-            CoreInboundEmailTriggerServiceType,
-            "create_core_inbound_email_trigger_service",
-            "token",
-            id="email",
-        ),
-    ],
-)
-def test_import_of_a_test_run_copy_gets_its_own_private_address(
-    data_fixture, service_type_class, create_service, address
-):
-    service_type = service_type_class()
-    service = getattr(data_fixture, create_service)(is_public=False)
-    serialized = service_type.export_serialized(
-        service,
-        import_export_config=ImportExportConfig(
-            include_permission_data=True, exclude_sensitive_data=False
-        ),
-    )
-
-    imported = service_type.import_serialized(
-        None,
-        serialized,
-        {},
-        import_export_config=ImportExportConfig(
-            include_permission_data=True,
-            exclude_sensitive_data=False,
-            is_publishing=True,
-            is_test_run_copy=True,
-        ),
-        import_formula=fake_import_formula,
-    )
-
-    assert imported.is_public is False
-    assert str(getattr(imported, address)) != str(getattr(service, address))

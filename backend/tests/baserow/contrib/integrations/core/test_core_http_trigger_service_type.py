@@ -169,14 +169,19 @@ def test_process_webhook_request_calls_on_event(data_fixture, is_public, simulat
     "is_publishing",
     [True, False],
 )
-def test_import_serialized_sets_is_public(data_fixture, is_publishing):
-    trigger_node = data_fixture.create_core_http_trigger_node()
+@pytest.mark.parametrize("source_is_public", [True, False])
+def test_import_serialized_keeps_the_trigger_private(
+    data_fixture, is_publishing, source_is_public
+):
+    trigger_node = data_fixture.create_core_http_trigger_node(
+        service_kwargs={"is_public": source_is_public}
+    )
     service = trigger_node.service
 
     service_type = CoreHTTPTriggerServiceType()
 
     serialized_service = service_type.export_serialized(service)
-    assert serialized_service["is_public"] is False
+    assert serialized_service["is_public"] is source_is_public
 
     import_export_config = ImportExportConfig(
         include_permission_data=True,
@@ -192,7 +197,7 @@ def test_import_serialized_sets_is_public(data_fixture, is_publishing):
         import_formula=fake_import_formula,
     )
 
-    assert instance.is_public is is_publishing
+    assert instance.is_public is False
     if is_publishing:
         # Publishing must keep the same uid so the published URL keeps working.
         assert str(instance.uid) == str(service.uid)

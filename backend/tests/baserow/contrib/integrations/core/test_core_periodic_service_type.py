@@ -125,9 +125,7 @@ def test_periodic_trigger_node_creation_and_property_updates(data_fixture):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("is_publishing", [True, False])
-def test_periodic_service_import_schedules_only_when_publishing(
-    data_fixture, is_publishing
-):
+def test_periodic_service_import_never_schedules_the_copy(data_fixture, is_publishing):
     service_type = CorePeriodicTriggerServiceType()
     service = data_fixture.create_core_periodic_service(
         interval=PERIODIC_INTERVAL_WEEK,
@@ -150,10 +148,7 @@ def test_periodic_service_import_schedules_only_when_publishing(
             ),
         )
 
-    expected_next_run_at = (
-        datetime(2025, 2, 17, 5, 0, tzinfo=timezone.utc) if is_publishing else None
-    )
-    assert imported.next_run_at == expected_next_run_at
+    assert imported.next_run_at is None
 
 
 @pytest.mark.django_db
@@ -820,6 +815,7 @@ def test_periodic_service_schedules_in_its_own_timezone(data_fixture):
             {},
             import_export_config=publishing_config,
         )
+        service_type.arm(winter)
     assert winter.next_run_at == datetime(2025, 12, 22, 8, 0, tzinfo=timezone.utc)
 
     # Published in July, when Amsterdam is on CEST (UTC+2).
@@ -830,6 +826,7 @@ def test_periodic_service_schedules_in_its_own_timezone(data_fixture):
             {},
             import_export_config=publishing_config,
         )
+        service_type.arm(summer)
     assert summer.next_run_at == datetime(2026, 7, 6, 7, 0, tzinfo=timezone.utc)
 
     # Both are 09:00 in Amsterdam, which is the point.

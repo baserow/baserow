@@ -156,8 +156,8 @@ class OAuthAccountIntegrationTypeMixin:
         import_export_config: Optional[ImportExportConfig] = None,
     ) -> OAuthAccountIntegrationMixin:
         """
-        Only a live copy keeps the account: a duplicate in a workspace, or a
-        published copy of one, and only while whoever connected it is still a
+        Only an executable copy keeps the account: a duplicate in a workspace,
+        or a live or test execution copy, and only while whoever connected it is a
         member there. Anything else drops the account, tokens, scopes and who
         connected it, so the imported integration must be connected again:
         - a file or template, which anyone could have written;
@@ -203,12 +203,16 @@ class OAuthAccountIntegrationTypeMixin:
             return False
         is_publishing = getattr(config, "is_publishing", False)
         is_duplicate = getattr(config, "is_duplicate", False)
-        if is_publishing:
+        # Execution copies resolve their source workspace, unlike an archived
+        # snapshot. They must retain the connection they execute with.
+        workspace = application.get_workspace()
+        is_execution_copy = application.workspace_id is None and workspace is not None
+        if is_publishing or (is_duplicate and is_execution_copy):
             if not self.provider.keep_connection_in_published_copies:
                 return False
         elif not (is_duplicate and self.provider.keep_connection_in_duplicates):
             return False
-        workspace_id = application.workspace_id
+        workspace_id = workspace.id if workspace else None
         if workspace_id is None and is_publishing:
             workspace_id = (id_mapping or {}).get("import_workspace_id")
         connected_by_id = values.get("connected_by_id")

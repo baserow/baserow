@@ -824,10 +824,8 @@ class AutomationWorkflowHandler:
             include_permission_data=True,
             reduce_disk_space_usage=False,
             exclude_sensitive_data=False,
-            is_publishing=True,
-            # A test run's copy must not take the published version's webhook
-            # URL or inbound email address.
-            is_test_run_copy=state == WorkflowState.TEST_CLONE,
+            is_publishing=state == WorkflowState.LIVE,
+            is_duplicate=state != WorkflowState.LIVE,
         )
         default_storage = get_default_storage()
         application_type = workflow.automation.get_type()
@@ -858,10 +856,8 @@ class AutomationWorkflowHandler:
             None,
             default_storage,
             progress_builder=progress_builder,
+            published_from=workflow,
         )
-
-        cloned_automation.published_from = workflow
-        cloned_automation.save(update_fields=["published_from"])
 
         return cloned_automation, id_mapping
 
@@ -902,6 +898,9 @@ class AutomationWorkflowHandler:
         transaction.on_commit(lambda: self._invalidate_publication_caches(workflow))
 
         published_workflow = cloned_automation.workflows.first()
+        if trigger := published_workflow.get_trigger():
+            trigger_service = trigger.service.specific
+            trigger_service.get_type().arm(trigger_service)
         published_workflow.draft_node_ids = {
             published_id: draft_id
             for draft_id, published_id in id_mapping.get(

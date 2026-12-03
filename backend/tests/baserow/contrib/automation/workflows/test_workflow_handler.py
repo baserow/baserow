@@ -42,6 +42,7 @@ from baserow.contrib.automation.workflows.exceptions import (
     AutomationWorkflowTooManyErrors,
 )
 from baserow.contrib.automation.workflows.handler import AutomationWorkflowHandler
+from baserow.contrib.integrations.core.constants import PERIODIC_INTERVAL_DAY
 from baserow.contrib.integrations.core.inbound_email import InboundEmail
 from baserow.contrib.integrations.core.models import (
     HTTPFormData,
@@ -521,7 +522,8 @@ def test_publish_returns_published_workflow(data_fixture):
 
 
 @pytest.mark.django_db
-def test_publish_preserves_local_baserow_authorized_subject(data_fixture):
+@pytest.mark.parametrize("state", [WorkflowState.LIVE, WorkflowState.TEST_CLONE])
+def test_execution_copy_preserves_local_baserow_authorized_subject(data_fixture, state):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
     automation = data_fixture.create_automation_application(workspace=workspace)
@@ -537,10 +539,10 @@ def test_publish_preserves_local_baserow_authorized_subject(data_fixture):
         authorized_identity=identity,
     )
 
-    published_workflow = AutomationWorkflowHandler().publish(workflow)
+    cloned_automation, _ = AutomationWorkflowHandler()._clone_workflow(workflow, state)
 
-    published_integration = published_workflow.automation.integrations.get().specific
-    assert published_integration.authorized_subject == identity
+    cloned_integration = cloned_automation.integrations.get().specific
+    assert cloned_integration.authorized_subject == identity
 
 
 @pytest.mark.django_db
@@ -3154,3 +3156,49 @@ def test_published_email_trigger_ignores_a_test_run_copy_sharing_its_address(
 
     (services, _), _ = on_event.call_args
     assert services[0].automation_workflow_node.workflow.state == WorkflowState.LIVE
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "create_trigger,address",
+    [
+        ("create_core_http_trigger_node", "uid"),
+        ("create_core_inbound_email_trigger_node", "token"),
+    ],
+)
+def test_test_run_clone_gets_a_private_address_without_changing_publication(
+    data_fixture, create_trigger, address
+):
+    """Only the test clone gets a new private address; live publication keeps it."""
+
+    trigger = getattr(data_fixture, create_trigger)()
+    workflow = trigger.workflow
+    original_address = getattr(trigger.service.specific, address)
+    handler = AutomationWorkflowHandler()
+
+    test_automation, _ = handler._clone_workflow(workflow, WorkflowState.TEST_CLONE)
+    test_service = test_automation.workflows.first().get_trigger().service.specific
+    assert test_service.is_public is False
+    assert getattr(test_service, address) != original_address
+
+    published = handler.publish(workflow)
+    live_service = published.get_trigger().service.specific
+    assert live_service.is_public is True
+    assert getattr(live_service, address) == original_address
+
+
+@pytest.mark.django_db
+def test_only_publication_activates_a_periodic_trigger(data_fixture):
+    """A test clone executes on demand; only the live version is scheduled."""
+
+    trigger = data_fixture.create_core_periodic_trigger_node(
+        service_kwargs={"interval": PERIODIC_INTERVAL_DAY, "hour": 12, "minute": 0}
+    )
+    cloned_automation, _ = AutomationWorkflowHandler()._clone_workflow(
+        trigger.workflow, WorkflowState.TEST_CLONE
+    )
+    service = cloned_automation.workflows.first().get_trigger().service.specific
+    assert service.next_run_at is None
+
+    published = AutomationWorkflowHandler().publish(trigger.workflow)
+    assert published.get_trigger().service.specific.next_run_at is not None
