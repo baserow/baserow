@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Closing an expanded row while a file is uploading no longer raises an error.",
+    "message": "Closing or leaving an expanded row while a file is uploading no longer raises an error or adds the file to the wrong row.",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "database",

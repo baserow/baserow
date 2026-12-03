@@ -125,6 +125,7 @@ export default {
         return
       }
 
+      const rowId = this.row?.id
       let successfulUploads = []
       const filesWithData = Array.from(files).map((file) => ({
         file,
@@ -175,9 +176,10 @@ export default {
       successfulUploads.forEach(({ id }) =>
         this.forceRemoveFile(this.getFileInProgressIndex(id))
       )
-      // The row modal clears its row when it closes, so the value is gone if the
-      // user closed it while uploading. There is no row left to add the files to.
-      if (this.value === undefined) {
+      // The user closed the row modal (which clears its row, so the value is gone)
+      // or moved to another row while uploading. Adding the files now would crash
+      // or attach them to the wrong row.
+      if (this.value === undefined || this.row?.id !== rowId) {
         return
       }
       this.addFiles(
