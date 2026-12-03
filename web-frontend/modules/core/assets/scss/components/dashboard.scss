@@ -201,6 +201,27 @@ $dashboard-resources-row-min-width: 1044px;
   }
 }
 
+// Keep the controls centered together while the warning grows on its own row.
+.filters__item:has(.dashboard-widget-filters__condition-warning) {
+  .filters__condition-item,
+  .filters__value {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+  }
+
+  .filters__value {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dashboard-widget-filters__condition-warning {
+  padding-top: 4px;
+  color: $palette-red-800;
+  font-size: 12px;
+  line-height: 16px;
+}
+
 // Same distance from the conditions as in the builder's data source forms.
 .dashboard-widget-filters__case .filters__add {
   margin-top: 12px;

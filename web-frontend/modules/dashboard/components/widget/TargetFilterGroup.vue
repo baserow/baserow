@@ -16,7 +16,7 @@
     <template #condition-help="{ filter }">
       <div
         v-if="conditionWarnings.get(filter.id)"
-        class="control__messages control__messages--error"
+        class="dashboard-widget-filters__condition-warning"
         role="alert"
       >
         {{ conditionWarnings.get(filter.id) }}
