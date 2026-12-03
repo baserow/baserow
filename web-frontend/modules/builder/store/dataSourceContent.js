@@ -1,6 +1,7 @@
 import _ from 'lodash'
 import DataSourceService from '@baserow/modules/builder/services/dataSource'
 import PublishedBuilderService from '@baserow/modules/builder/services/publishedBuilder'
+import { handleDispatchError } from '@baserow/modules/builder/utils/error'
 
 const state = () => ({})
 
@@ -76,8 +77,9 @@ const actions = {
     } catch (e) {
       commit('CLEAR_CONTENTS', { page })
       throw e
+    } finally {
+      commit('SET_LOADING', { page, value: false })
     }
-    commit('SET_LOADING', { page, value: false })
     return failedDataSources
   },
 
@@ -114,6 +116,8 @@ const actions = {
     } catch (error) {
       commit('CLEAR_CONTENT', { page, dataSourceId })
       throw error
+    } finally {
+      commit('SET_LOADING', { page, value: false })
     }
   },
 
@@ -124,12 +128,16 @@ const actions = {
     if (fetchTimeoutPerPage[page.id]) {
       clearTimeout(fetchTimeoutPerPage[page.id])
     }
-    fetchTimeoutPerPage[page.id] = setTimeout(() => {
-      dispatch('fetchPageDataSourceContent', {
-        page,
-        data: queryData,
-        mode,
-      })
+    fetchTimeoutPerPage[page.id] = setTimeout(async () => {
+      try {
+        await dispatch('fetchPageDataSourceContent', {
+          page,
+          data: queryData,
+          mode,
+        })
+      } catch (error) {
+        handleDispatchError(error, this.app)
+      }
     }, 500)
   },
 
