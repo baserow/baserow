@@ -7,6 +7,7 @@ import {
   addRouteMiddleware,
 } from 'nuxt/kit'
 import { routes } from './routes'
+import { AUTHOR_CODE_SENTRY_DENY_URLS } from './constants'
 import { locales } from '../../config/locales.js'
 
 export default defineNuxtModule({
@@ -22,6 +23,15 @@ export default defineNuxtModule({
     nuxt.options.runtimeConfig.public.builderPreviewUrl ??=
       'http://localhost:3000'
     nuxt.options.runtimeConfig.public.builderDangerousRelaxPreviewSecurity ??= false
+
+    // The core Sentry setup reads `appConfig.sentry.config`, so errors thrown by
+    // an application's custom JavaScript aren't reported as Baserow errors.
+    nuxt.options.appConfig.sentry ||= {}
+    nuxt.options.appConfig.sentry.config ||= {}
+    nuxt.options.appConfig.sentry.config.denyUrls = [
+      ...(nuxt.options.appConfig.sentry.config.denyUrls || []),
+      ...AUTHOR_CODE_SENTRY_DENY_URLS,
+    ]
 
     // Add main plugin
     addPlugin(resolve('./plugin.js'))

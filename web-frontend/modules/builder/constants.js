@@ -49,3 +49,15 @@ export const DATA_SCOPES = {
     onlyPrecedingFormData: true,
   },
 }
+
+/**
+ * Parts of the URLs that serve an application's custom JavaScript, in Preview
+ * and on a published site. Errors thrown by that code are the application
+ * author's, so Sentry doesn't report them. These are matched as substrings
+ * because Nuxt serialises the app config as JSON, which drops regular
+ * expressions.
+ */
+export const AUTHOR_CODE_SENTRY_DENY_URLS = [
+  '/custom-code/js/',
+  '/api/custom_code/',
+]
