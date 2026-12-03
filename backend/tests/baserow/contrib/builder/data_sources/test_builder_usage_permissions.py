@@ -11,7 +11,6 @@ from baserow.contrib.builder.data_sources.builder_dispatch_context import (
 from baserow.contrib.builder.data_sources.models import DataSource
 from baserow.contrib.builder.data_sources.service import DataSourceService
 from baserow.contrib.builder.domains.handler import DomainHandler
-from baserow.core.exceptions import PermissionException
 from baserow.core.identities.service import IdentityService
 from baserow.core.integrations.usage_permissions import (
     IntegrationUsagePermissionsHandler,
@@ -29,7 +28,7 @@ def delegated_source(data_fixture):
     table, fields, rows = data_fixture.build_table(
         database=database,
         user=admin,
-        columns=[("Name", "text")],
+        columns=[("Name", {"type": "text", "primary": True})],
         rows=[["Secret canary"]],
     )
     builder = data_fixture.create_builder_application(workspace=workspace)
@@ -56,8 +55,10 @@ def context_for(member, page, **kwargs):
 @pytest.mark.parametrize(
     "mode", ["dispatch", "simulate", "sample", "cached", "record_names"]
 )
-def test_revoked_identity_cannot_supply_draft_data(delegated_source, mode):
-    """Revocation must cover previews, test runs, caches and record-name lookups."""
+def test_revoked_identity_association_does_not_block_existing_draft_data(
+    delegated_source, data_fixture, mode
+):
+    """Revoking new associations must preserve reads from configured sources."""
     admin, member, identity, source = delegated_source
     IdentityService().update_identity(
         admin,
@@ -70,20 +71,25 @@ def test_revoked_identity_cannot_supply_draft_data(delegated_source, mode):
         source.service.save()
     if mode == "cached":
         context.cache["data_source_contents"] = {source.id: {"Name": "Secret canary"}}
-    with pytest.raises(PermissionException):
-        if mode == "simulate":
-            DataSourceService().simulate_dispatch_data_source(member, source, context)
-        elif mode == "record_names":
-            DataSourceService().handler.get_record_names(source, [1], context)
-        else:
-            DataSourceService().dispatch_data_source(member, source, context)
+    if mode == "simulate":
+        DataSourceService().simulate_dispatch_data_source(member, source, context)
+        result = source.service.sample_data
+    elif mode == "record_names":
+        source.service = data_fixture.create_local_baserow_list_rows_service(
+            integration=source.service.integration, table=source.service.specific.table
+        )
+        source.save()
+        result = DataSourceService().handler.get_record_names(source, [1], context)
+    else:
+        result = DataSourceService().dispatch_data_source(member, source, context)
+    assert "Secret canary" in str(result)
 
 
 @pytest.mark.django_db
-def test_workspace_integration_policy_also_guards_draft_dispatch(
+def test_workspace_integration_policy_preserves_existing_draft_dispatch(
     delegated_source, data_fixture
 ):
-    """An open identity cannot bypass a restricted workspace integration policy."""
+    """Workspace delegation restricts new associations, not configured source reads."""
     admin, member, _, source = delegated_source
     integration = source.service.integration
     integration.application = data_fixture.create_shared_application(
@@ -93,17 +99,17 @@ def test_workspace_integration_policy_also_guards_draft_dispatch(
     IntegrationUsagePermissionsHandler.set(
         integration, [{"subject_type": "auth.User", "subject_id": admin.id}]
     )
-    with pytest.raises(PermissionException):
-        DataSourceService().dispatch_data_source(
-            member, source, context_for(member, source.page)
-        )
+    result = DataSourceService().dispatch_data_source(
+        member, source, context_for(member, source.page)
+    )
+    assert "Secret canary" in str(result)
 
 
 @pytest.mark.django_db
-def test_nested_draft_source_cannot_read_a_revoked_identity(
+def test_nested_draft_source_retains_access_after_association_revocation(
     delegated_source, data_fixture
 ):
-    """An allowed source must not bypass revocation through a formula reference."""
+    """Nested references retain the authority of their configured integrations."""
     admin, member, identity, source = delegated_source
     integration = data_fixture.create_local_baserow_integration(
         application=source.page.builder, authorized_user=member
@@ -119,10 +125,10 @@ def test_nested_draft_source_cannot_read_a_revoked_identity(
         identity,
         usage_permissions=[{"subject_type": "auth.User", "subject_id": admin.id}],
     )
-    with pytest.raises(PermissionException):
-        DataSourceService().dispatch_data_source(
-            member, dependent, context_for(member, source.page)
-        )
+    result = DataSourceService().dispatch_data_source(
+        member, dependent, context_for(member, source.page)
+    )
+    assert "Secret canary" in str(result)
 
 
 @pytest.mark.django_db
@@ -149,7 +155,7 @@ def test_draft_grant_and_published_execution_keep_working(
 @pytest.mark.django_db
 @pytest.mark.parametrize("granted", [False, True])
 @pytest.mark.parametrize("policy_scope", ["identity", "workspace_integration"])
-def test_saved_samples_are_filtered_in_source_list(
+def test_saved_samples_remain_visible_in_source_list(
     delegated_source, api_client, data_fixture, granted, policy_scope
 ):
     admin, member, identity, source = delegated_source
@@ -177,45 +183,114 @@ def test_saved_samples_are_filtered_in_source_list(
     )
     assert response.status_code == 200
     assert response.data[0]["id"] == source.id
-    assert ("Secret canary" in str(response.data)) is granted
-    if not granted:
-        assert response.data[0]["sample_data"] is None
-        assert response.data[0]["schema"] is None
-        assert response.data[0]["context_data"] == {}
-        assert response.data[0]["context_data_schema"] is None
+    assert "Secret canary" in str(response.data)
+    assert response.data[0]["sample_data"] is not None
+    assert response.data[0]["schema"] is not None
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("event_type", ["data_source_created", "data_source_updated"])
-def test_saved_samples_are_filtered_for_each_broadcast_recipient(
-    delegated_source, data_fixture, event_type
+def test_source_broadcast_preserves_samples_after_association_revocation(
+    delegated_source, event_type, django_capture_on_commit_callbacks
 ):
-    from baserow.contrib.builder.ws.data_sources.tasks import (
-        broadcast_data_source_to_permitted_users,
-    )
+    from baserow.contrib.builder.ws.data_sources import signals
 
     admin, member, identity, source = delegated_source
-    allowed = data_fixture.create_user()
-    data_fixture.create_user_workspace(
-        workspace=source.page.builder.workspace, user=allowed
-    )
     DataSourceService().simulate_dispatch_data_source(
         admin, source, context_for(admin, source.page)
     )
-    # Grants can change after an event was queued; render with current permissions.
     IdentityService().update_identity(
         admin,
         identity,
-        usage_permissions=[{"subject_type": "auth.User", "subject_id": allowed.id}],
+        usage_permissions=[{"subject_type": "auth.User", "subject_id": admin.id}],
     )
-    with patch("baserow.ws.tasks.broadcast_to_users_individual_payloads") as broadcast:
-        broadcast_data_source_to_permitted_users.apply(
-            args=(source.id, event_type, "origin"), throw=True
-        ).get()
-    payloads = broadcast.call_args.args[0]
-    assert "Secret canary" in str(payloads[str(allowed.id)])
-    assert "Secret canary" not in str(payloads[str(member.id)])
-    assert payloads[str(member.id)]["data_source"]["id"] == source.id
-    assert payloads[str(member.id)]["data_source"]["sample_data"] is None
-    assert payloads[str(member.id)]["data_source"]["context_data"] == {}
-    assert broadcast.call_args.kwargs["ignore_web_socket_id"] == "origin"
+    with (
+        patch(
+            "baserow.contrib.builder.ws.data_sources.signals.broadcast_to_permitted_users"
+        ) as broadcast,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        getattr(signals, event_type)(sender=None, data_source=source, user=member)
+    broadcast.delay.assert_called_once()
+    payload = broadcast.delay.call_args.args[4]
+    assert payload["type"] == event_type
+    assert payload["data_source"]["id"] == source.id
+    assert "Secret canary" in str(payload["data_source"]["sample_data"])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("preview", [False, True])
+@pytest.mark.parametrize("policy_scope", ["identity", "workspace_integration"])
+def test_source_schema_and_options_remain_visible_after_revocation(
+    delegated_source, data_fixture, api_client, preview, policy_scope
+):
+    """Editor and preview expose the configured source regardless of association grants."""
+    from baserow.contrib.builder.preview import (
+        BuilderPreviewGrantHandler,
+        get_builder_preview_cookie_name,
+    )
+
+    admin, member, identity, source = delegated_source
+    table = source.service.specific.table
+    field = data_fixture.create_single_select_field(table=table, name="Choices")
+    data_fixture.create_select_option(field=field, value="Option canary", color="red")
+    for field_id in (table.field_set.get(name="Name").id, field.id):
+        data_fixture.create_builder_heading_element(
+            page=source.page, value=f"get('data_source.{source.id}.field_{field_id}')"
+        )
+    if preview:
+        token = BuilderPreviewGrantHandler().create_grant(source.page.builder, member)
+        _, session = BuilderPreviewGrantHandler().exchange_token(token)
+        api_client.cookies[get_builder_preview_cookie_name()] = session
+        route = "api:builder:preview:list_data_sources"
+    else:
+        api_client.force_authenticate(user=member)
+        route = "api:builder:data_source:list"
+    route_kwargs = {"page_id": source.page_id}
+    if preview:
+        route_kwargs["builder_id"] = source.page.builder_id
+    url = reverse(route, kwargs=route_kwargs)
+    before = api_client.get(url)
+    assert before.status_code == 200, before.data
+    assert "Option canary" in str(before.data)
+    assert "Name" in str(before.data)
+    policy = [{"subject_type": "auth.User", "subject_id": admin.id}]
+    if policy_scope == "identity":
+        IdentityService().update_identity(admin, identity, usage_permissions=policy)
+    else:
+        integration = source.service.integration
+        integration.application = data_fixture.create_shared_application(
+            workspace=source.page.builder.workspace
+        )
+        integration.save()
+        IntegrationUsagePermissionsHandler.set(integration, policy)
+    after = api_client.get(url)
+    assert after.status_code == 200
+    assert after.data == before.data
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("include_integration", [False, True])
+def test_source_edits_retain_existing_integration_after_revocation(
+    delegated_source, api_client, include_integration
+):
+    """Editing a configured source does not require permission to associate it again."""
+    admin, member, identity, source = delegated_source
+    IdentityService().update_identity(
+        admin,
+        identity,
+        usage_permissions=[{"subject_type": "auth.User", "subject_id": admin.id}],
+    )
+    api_client.force_authenticate(user=member)
+    values = {"name": "Renamed source"}
+    if include_integration:
+        values["integration_id"] = source.service.integration_id
+    response = api_client.patch(
+        reverse("api:builder:data_source:item", kwargs={"data_source_id": source.id}),
+        values,
+        format="json",
+    )
+    assert response.status_code == 200, response.data
+    source.refresh_from_db()
+    assert source.name == "Renamed source"
+    assert source.service.integration_id is not None

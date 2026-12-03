@@ -7,9 +7,7 @@ from baserow.core.services.registries import service_type_registry
 
 
 @pytest.mark.django_db(transaction=True)
-@patch(
-    "baserow.contrib.builder.ws.data_sources.signals.broadcast_data_source_to_permitted_users"
-)
+@patch("baserow.contrib.builder.ws.data_sources.signals.broadcast_to_permitted_users")
 def test_data_source_created(mock_broadcast_to_permitted_users, data_fixture):
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
@@ -34,13 +32,14 @@ def test_data_source_created(mock_broadcast_to_permitted_users, data_fixture):
 
     mock_broadcast_to_permitted_users.delay.assert_called_once()
     args = mock_broadcast_to_permitted_users.delay.call_args
-    assert args.args == (data_source.id, "data_source_created", None, None)
+    assert args[0][4]["type"] == "data_source_created"
+    assert args[0][4]["data_source"]["id"] == data_source.id
+    assert args[0][4]["data_source"]["page_id"] == page.id
+    assert args[0][4]["before_id"] is None
 
 
 @pytest.mark.django_db(transaction=True)
-@patch(
-    "baserow.contrib.builder.ws.data_sources.signals.broadcast_data_source_to_permitted_users"
-)
+@patch("baserow.contrib.builder.ws.data_sources.signals.broadcast_to_permitted_users")
 def test_data_source_created_before(mock_broadcast_to_permitted_users, data_fixture):
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
@@ -56,18 +55,13 @@ def test_data_source_created_before(mock_broadcast_to_permitted_users, data_fixt
 
     mock_broadcast_to_permitted_users.delay.assert_called_once()
     args = mock_broadcast_to_permitted_users.delay.call_args
-    assert args.args == (
-        data_source.id,
-        "data_source_created",
-        None,
-        existing_data_source.id,
-    )
+    assert args[0][4]["type"] == "data_source_created"
+    assert args[0][4]["data_source"]["id"] == data_source.id
+    assert args[0][4]["before_id"] == existing_data_source.id
 
 
 @pytest.mark.django_db(transaction=True)
-@patch(
-    "baserow.contrib.builder.ws.data_sources.signals.broadcast_data_source_to_permitted_users"
-)
+@patch("baserow.contrib.builder.ws.data_sources.signals.broadcast_to_permitted_users")
 def test_data_source_updated(mock_broadcast_to_permitted_users, data_fixture):
     user = data_fixture.create_user()
     page = data_fixture.create_builder_page(user=user)
@@ -86,7 +80,9 @@ def test_data_source_updated(mock_broadcast_to_permitted_users, data_fixture):
     mock_broadcast_to_permitted_users.delay.assert_called_once()
     args = mock_broadcast_to_permitted_users.delay.call_args
 
-    assert args.args == (data_source.id, "data_source_updated", None)
+    assert args[0][4]["type"] == "data_source_updated"
+    assert args[0][4]["data_source"]["id"] == data_source.id
+    assert args[0][4]["data_source"]["name"] == "Updated name"
 
 
 @pytest.mark.django_db(transaction=True)

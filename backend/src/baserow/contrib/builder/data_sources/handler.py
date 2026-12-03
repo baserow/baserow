@@ -567,11 +567,6 @@ class DataSourceHandler:
         # Declare the call and check for recursion
         cloned_dispatch_context.add_call(data_source.id)
 
-        if data_source.id in cache.get("data_source_contents", {}):
-            dispatch_context.check_service_usage_permissions(
-                data_source.service.specific
-            )
-
         if data_source.id not in cache.setdefault("data_source_contents", {}):
             service = data_source.service.specific
             service.get_type().raise_if_deactivated(dispatch_context.workspace)

@@ -92,7 +92,7 @@ class IntegrationService:
             integration
             for integration in self.handler.get_usable_integrations(application)
             if integration.get_type().type == integration_type
-            and IntegrationUsagePermissionsHandler.allows_usage(integration, user)
+            and IntegrationUsagePermissionsHandler.allows_association(integration, user)
         ]
         if not integrations:
             return None
@@ -228,16 +228,9 @@ class IntegrationService:
             workspace=application.workspace,
         )
 
-        integrations = self.handler.get_integrations(
+        return self.handler.get_integrations(
             application=application, base_queryset=user_integrations
         )
-        if self.handler.is_shared_application(application):
-            return integrations
-        return [
-            integration
-            for integration in integrations
-            if IntegrationUsagePermissionsHandler.allows_usage(integration, user)
-        ]
 
     def check_can_use_workspace_integrations(
         self,
@@ -285,7 +278,9 @@ class IntegrationService:
         user: AbstractUser,
         integration: Integration,
         application: Application,
-    ):
+        *,
+        existing_integration_id: int | None = None,
+    ) -> None:
         """
         Checks that the user may use the integration from the given application:
         read it when it is one of the application's own, and see the workspace
@@ -296,10 +291,14 @@ class IntegrationService:
         :param user: The user to check.
         :param integration: The integration the user wants to use.
         :param application: The application the integration is used from.
+        :param existing_integration_id: The integration ID already stored on the
+            consumer, if any. Retaining it skips association permissions while
+            preserving the general read and workspace checks.
         :raises PermissionException: When the user isn't allowed.
         """
 
-        IntegrationUsagePermissionsHandler.check_usage(integration, user)
+        if integration.id != existing_integration_id:
+            IntegrationUsagePermissionsHandler.check_association(integration, user)
         if integration.application_id == application.id:
             CoreHandler().check_permissions(
                 user,
@@ -352,7 +351,9 @@ class IntegrationService:
                     application=shared_application
                 )
                 if integration.get_type().type in integration_types
-                and IntegrationUsagePermissionsHandler.allows_usage(integration, user)
+                and IntegrationUsagePermissionsHandler.allows_association(
+                    integration, user
+                )
             ],
         )
 

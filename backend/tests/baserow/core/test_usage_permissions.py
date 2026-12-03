@@ -107,7 +107,9 @@ def test_workspace_integration_intersects_both_policies(
 
 
 @pytest.mark.django_db
-def test_restricting_an_identity_guards_edits_retaining_an_integration(data_fixture):
+def test_restricting_an_identity_preserves_existing_integration_associations(
+    data_fixture,
+):
     admin = data_fixture.create_user()
     member = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=admin, members=[member])
@@ -122,11 +124,32 @@ def test_restricting_an_identity_guards_edits_retaining_an_integration(data_fixt
     IdentityService().update_identity(
         admin, identity, usage_permissions=[person(admin)]
     )
+    service_type = LocalBaserowListRowsUserServiceType()
+    assert service_type.prepare_values({}, member, instance=service) == {}
+    assert (
+        service_type.prepare_values(
+            {"integration_id": integration.id}, member, instance=service
+        )["integration"]
+        == integration
+    )
+    assert list(
+        IntegrationService().get_integrations(member, integration.application)
+    ) == [integration]
     with pytest.raises(PermissionException):
-        LocalBaserowListRowsUserServiceType().prepare_values(
-            {}, member, instance=service
+        service_type.prepare_values({"integration_id": integration.id}, member)
+    other = data_fixture.create_local_baserow_integration(
+        application=integration.application, authorized_identity=identity
+    )
+    with pytest.raises(PermissionException):
+        service_type.prepare_values(
+            {"integration_id": other.id}, member, instance=service
         )
-    assert IntegrationService().get_integrations(member, integration.application) == []
+    assert (
+        service_type.prepare_values({"integration_id": None}, member, instance=service)[
+            "integration"
+        ]
+        is None
+    )
 
 
 @pytest.mark.django_db
@@ -340,8 +363,13 @@ def test_agent_identity_picker_and_configuration_enforce_usage_permissions(
     IdentityService().update_identity(
         admin, identity, usage_permissions=[person(admin)]
     )
-    with pytest.raises(PermissionException):
-        service.update_configuration(member, agent.id, instructions="New instructions")
+    service.update_configuration(member, agent.id, instructions="New instructions")
+    agent.refresh_from_db()
+    assert agent.instructions == "New instructions"
+    assert agent.run_as_subject_id == identity.id
+    service.update_configuration(
+        member, agent.id, run_as_subject_type="auth.User", run_as_subject_id=identity.id
+    )
     service.update_configuration(
         member, agent.id, run_as_subject_type=None, run_as_subject_id=None
     )
@@ -378,13 +406,12 @@ def test_copying_an_identity_binding_checks_the_current_usage_policy(data_fixtur
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("shared", [True, False])
-def test_realtime_metadata_is_not_sent_to_users_without_usage_permissions(
+def test_realtime_metadata_remains_visible_without_association_permissions(
     data_fixture, mocker, shared
 ):
-    """Realtime updates must not reintroduce filtered choices or their metadata."""
+    """Delegation does not filter metadata for existing application readers."""
     mock_broadcast_to_users = mocker.patch("baserow.ws.tasks.broadcast_to_users")
     from baserow.core.integrations.tasks import (
-        broadcast_to_application_integration_users,
         broadcast_to_workspace_integration_users,
     )
 
@@ -418,8 +445,16 @@ def test_realtime_metadata_is_not_sent_to_users_without_usage_permissions(
             workspace.id, payload, integration_type="local_baserow"
         )
     else:
-        broadcast_to_application_integration_users(
-            workspace.id, integration.id, payload
+        from baserow.core.integrations.object_scopes import IntegrationObjectScopeType
+        from baserow.core.integrations.operations import ReadIntegrationOperationType
+        from baserow.ws.tasks import broadcast_to_permitted_users
+
+        broadcast_to_permitted_users(
+            workspace.id,
+            ReadIntegrationOperationType.type,
+            IntegrationObjectScopeType.type,
+            integration.id,
+            payload,
         )
     delivered = {
         user_id: call.args[1]
@@ -428,19 +463,16 @@ def test_realtime_metadata_is_not_sent_to_users_without_usage_permissions(
     }
     assert delivered[allowed.id] == payload
     assert delivered[admin.id] == payload
-    assert delivered[denied.id] == {
-        "type": "integration_deleted",
-        "integration_id": integration.id,
-        "application_id": application.id,
-    }
+    assert delivered[denied.id] == payload
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("grant", ["denied", "selected", "everyone"])
-def test_renaming_integration_checks_retained_identity_access(
-    api_client, data_fixture, grant
+@pytest.mark.parametrize("include_binding", [False, True])
+def test_renaming_integration_preserves_retained_identity_access(
+    api_client, data_fixture, grant, include_binding
 ):
-    """An ordinary edit must not return metadata under an unauthorized identity."""
+    """Ordinary edits keep an existing identity binding after grant revocation."""
     admin = data_fixture.create_user()
     member, token = data_fixture.create_user_and_token()
     workspace = data_fixture.create_workspace(user=admin, members=[member])
@@ -459,169 +491,23 @@ def test_renaming_integration_checks_retained_identity_access(
     integration = data_fixture.create_local_baserow_integration(
         application=application, authorized_identity=identity, name="Original name"
     )
+    values = {"name": "Renamed integration"}
+    if include_binding:
+        values.update(
+            authorized_subject_type="auth.User", authorized_subject_id=identity.id
+        )
     response = api_client.patch(
         reverse("api:integrations:item", kwargs={"integration_id": integration.id}),
-        {"name": "Renamed integration"},
+        values,
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",
     )
     integration.refresh_from_db()
     assert integration.authorized_subject_id == identity.id
-    if grant == "denied":
-        assert response.status_code == 401
-        assert integration.name == "Original name"
-        assert database.name not in str(response.data)
-        assert "context_data" not in response.data
-        assert "authorized_subject" not in response.data
-    else:
-        assert response.status_code == 200
-        assert integration.name == "Renamed integration"
-        assert response.data["authorized_subject"]["id"] == identity.id
-        assert database.name in str(response.data["context_data"])
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("shared", [True, False])
-@pytest.mark.parametrize("transition", ["rebind", "rebind_open", "revoke"])
-def test_queued_integration_metadata_uses_current_authorization(
-    data_fixture, mocker, shared, transition
-):
-    """A queued snapshot cannot borrow a replacement identity's usage grant."""
-    from baserow.api.integrations.serializers import IntegrationSerializer
-    from baserow.core.integrations.tasks import (
-        broadcast_to_application_integration_users,
-        broadcast_to_workspace_integration_users,
-    )
-
-    admin = data_fixture.create_user()
-    member = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=admin, members=[member])
-    builder = data_fixture.create_builder_application(workspace=workspace)
-    application = (
-        data_fixture.create_shared_application(workspace=workspace)
-        if shared
-        else builder
-    )
-    database = data_fixture.create_database_application(
-        workspace=workspace, name="Queued private database canary"
-    )
-    data_fixture.create_database_table(database=database)
-    old_identity = data_fixture.create_identity(workspace=workspace, role_uid="ADMIN")
-    old_policy = [person(member)] if transition == "revoke" else [person(admin)]
-    IdentityService().update_identity(admin, old_identity, usage_permissions=old_policy)
-    integration = data_fixture.create_local_baserow_integration(
-        application=application, authorized_identity=old_identity
-    )
-    payload = {
-        "type": "integration_updated",
-        "integration": integration_type_registry.get_serializer(
-            integration, IntegrationSerializer
-        ).data,
-    }
-    assert payload["integration"]["authorized_subject"]["id"] == old_identity.id
-    assert database.name in str(payload["integration"]["context_data"])
-    database.name = "Current database metadata"
-    database.save()
-    if transition == "revoke":
-        IdentityService().update_identity(
-            admin, old_identity, usage_permissions=[person(admin)]
-        )
-        current_identity = old_identity
-    else:
-        current_identity = data_fixture.create_identity(
-            workspace=workspace, role_uid="ADMIN"
-        )
-        IdentityService().update_identity(
-            admin,
-            current_identity,
-            usage_permissions=None if transition == "rebind_open" else [person(member)],
-        )
-        integration.authorized_subject_id = current_identity.id
-        integration.save()
-    broadcast = mocker.patch("baserow.ws.tasks.broadcast_to_users")
-    if shared:
-        broadcast_to_workspace_integration_users.apply(
-            args=(workspace.id, payload, "origin"),
-            kwargs={"integration_type": "local_baserow"},
-            throw=True,
-        ).get()
-    else:
-        broadcast_to_application_integration_users.apply(
-            args=(workspace.id, integration.id, payload, "origin"),
-            throw=True,
-        ).get()
-    delivered = {
-        user_id: call.args[1]
-        for call in broadcast.call_args_list
-        for user_id in call.args[0]
-    }
-    if transition == "revoke":
-        assert delivered[member.id] == {
-            "type": "integration_deleted",
-            "integration_id": integration.id,
-            "application_id": application.id,
-        }
-    else:
-        assert (
-            delivered[member.id]["integration"]["authorized_subject"]["id"]
-            == current_identity.id
-        )
-        assert delivered[member.id] != payload
-        assert "Queued private database canary" not in str(delivered[member.id])
-        assert database.name in str(delivered[member.id]["integration"]["context_data"])
-    assert all(
-        call.kwargs["ignore_web_socket_id"] == "origin"
-        for call in broadcast.call_args_list
-    )
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("shared", [True, False])
-@pytest.mark.parametrize("change", ["deleted", "moved"])
-def test_queued_integration_metadata_is_dropped_after_scope_changes(
-    data_fixture, mocker, shared, change
-):
-    from baserow.api.integrations.serializers import IntegrationSerializer
-    from baserow.core.integrations.tasks import (
-        broadcast_to_application_integration_users,
-        broadcast_to_workspace_integration_users,
-    )
-
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    builder = data_fixture.create_builder_application(workspace=workspace)
-    application = (
-        data_fixture.create_shared_application(workspace=workspace)
-        if shared
-        else builder
-    )
-    integration = data_fixture.create_local_baserow_integration(
-        application=application, user=user
-    )
-    integration_id = integration.id
-    payload = {
-        "type": "integration_updated",
-        "integration": integration_type_registry.get_serializer(
-            integration, IntegrationSerializer
-        ).data,
-    }
-    if change == "deleted":
-        integration.delete()
-    else:
-        integration.application = data_fixture.create_builder_application(
-            workspace=workspace
-        )
-        integration.save()
-    broadcast = mocker.patch("baserow.ws.tasks.broadcast_to_users")
-    if shared:
-        broadcast_to_workspace_integration_users.apply(
-            args=(workspace.id, payload), throw=True
-        ).get()
-    else:
-        broadcast_to_application_integration_users.apply(
-            args=(workspace.id, integration_id, payload), throw=True
-        ).get()
-    broadcast.assert_not_called()
+    assert response.status_code == 200
+    assert integration.name == "Renamed integration"
+    assert response.data["authorized_subject"]["id"] == identity.id
+    assert database.name in str(response.data["context_data"])
 
 
 @pytest.mark.django_db
@@ -701,3 +587,101 @@ def test_shared_policy_manager_invalidates_cached_owner_configuration(
     assert policy_handler.get(owner) is None
     assert UsagePermissions.allows(policy_handler.get(owner), member, workspace)
     assert not model.objects.exists()
+
+
+@pytest.mark.django_db
+def test_agent_action_retains_shared_integration_after_association_revocation(
+    data_fixture,
+):
+    """Existing action bindings survive revocation, while new actions cannot bind."""
+    from baserow.contrib.agent.action_tools.service import AgentActionService
+
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    agent = data_fixture.create_agent_application(workspace=workspace)
+    shared = data_fixture.create_shared_application(workspace=workspace)
+    integration = data_fixture.create_smtp_integration(application=shared)
+    service = AgentActionService()
+    action = service.create_action(
+        member,
+        agent.id,
+        "smtp_email",
+        service_values={
+            "integration_id": integration.id,
+            "use_instance_smtp_settings": False,
+        },
+    )
+    IntegrationUsagePermissionsHandler.set(integration, [person(admin)])
+    service.update_action(
+        member,
+        agent.id,
+        action.id,
+        service_values={
+            "integration_id": integration.id,
+            "subject": "'Updated subject'",
+        },
+    )
+    action.refresh_from_db()
+    assert action.service.integration_id == integration.id
+    assert action.service.specific.subject["formula"] == "'Updated subject'"
+    with pytest.raises(PermissionException):
+        service.create_action(
+            member,
+            agent.id,
+            "smtp_email",
+            service_values={
+                "integration_id": integration.id,
+                "use_instance_smtp_settings": False,
+            },
+        )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("include_integration", [False, True])
+def test_database_button_retains_integration_after_association_revocation(
+    data_fixture, include_integration
+):
+    """Button edits retain configured credentials without granting new associations."""
+    from baserow.contrib.database.workflow_actions.models import (
+        CoreSMTPEmailWorkflowAction,
+    )
+    from baserow.contrib.database.workflow_actions.registries import (
+        database_workflow_action_type_registry,
+    )
+    from baserow.contrib.integrations.core.models import CoreSMTPEmailService
+
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    database = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=database)
+    field = data_fixture.create_button_field(table=table)
+    shared = data_fixture.create_shared_application(workspace=workspace)
+    integration = data_fixture.create_smtp_integration(application=shared)
+    service = data_fixture.create_service(
+        CoreSMTPEmailService, integration=integration, use_instance_smtp_settings=False
+    )
+    action = data_fixture.create_database_workflow_action(
+        CoreSMTPEmailWorkflowAction, field=field, service=service
+    )
+    IntegrationUsagePermissionsHandler.set(integration, [person(admin)])
+    values = {"subject": "'Updated button subject'"}
+    if include_integration:
+        values["integration_id"] = integration.id
+    action_type = database_workflow_action_type_registry.get("smtp_email")
+    action_type.prepare_values({"service": values}, member, action)
+    service.refresh_from_db()
+    assert service.integration_id == integration.id
+    assert service.subject["formula"] == "'Updated button subject'"
+    with pytest.raises(PermissionException):
+        action_type.prepare_values(
+            {
+                "field": field,
+                "service": {
+                    "integration_id": integration.id,
+                    "use_instance_smtp_settings": False,
+                },
+            },
+            member,
+        )

@@ -23,6 +23,7 @@ from baserow.core.integrations.types import IntegrationDict
 from baserow.core.models import Application, Workspace
 from baserow.core.registries import ImportExportConfig, subject_type_registry
 from baserow.core.types import Subject
+from baserow.core.usage_permissions.handler import UsagePermissions
 from baserow.core.user.identity import is_identity
 
 logger = logging.getLogger(__name__)
@@ -140,7 +141,6 @@ class LocalBaserowIntegrationType(IntegrationType):
                 # An unavailable subject must not silently grant the editor's authority.
                 values.pop("authorized_subject_id", None)
                 values.pop("authorized_subject_type", None)
-                # Retained identities must still pass the usage check below.
             else:
                 subject_type = subject_type_registry.get_by_model(user)
                 values["authorized_subject_type"] = subject_type.type
@@ -171,28 +171,10 @@ class LocalBaserowIntegrationType(IntegrationType):
             ) == (subject_type_name, subject_id)
             if is_identity(subject) and not is_current_binding:
                 IdentityService().check_can_bind(user, workspace)
+                UsagePermissions.check(
+                    IdentityUsagePermissionsHandler.get(subject), user, workspace
+                )
 
-        from baserow.core.usage_permissions.handler import UsagePermissions
-
-        binding_type = values.get(
-            "authorized_subject_type",
-            instance.authorized_subject_type if instance else None,
-        )
-        binding_id = values.get(
-            "authorized_subject_id",
-            instance.authorized_subject_id if instance else None,
-        )
-        binding = (
-            subject_type_registry.get_subject(binding_type, binding_id)
-            if binding_type and binding_id
-            else None
-        )
-        if is_identity(binding):
-            UsagePermissions.check(
-                IdentityUsagePermissionsHandler.get(binding),
-                user,
-                application.workspace,
-            )
         return super().prepare_values(
             values, user, application=application, instance=instance
         )

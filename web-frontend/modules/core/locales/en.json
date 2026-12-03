@@ -2236,7 +2236,7 @@
   "usagePermissions": {
     "sectionTitle": "Usage permission",
     "title": "Who can use it?",
-    "description": "Choose who can configure services using this identity or integration. Published applications and workflows keep their existing access.",
+    "description": "Choose who can associate this identity or integration with an application or service. Existing associations and access to their data are unaffected.",
     "everyone": "Everyone in the workspace",
     "everyoneDescription": "All current and future workspace members.",
     "search": "Search people and teams",

@@ -223,7 +223,7 @@ class AgentService:
             values.get(field, getattr(agent, field))
             for field in self.handler.run_as_fields
         ]
-        if all(resulting_run_as):
+        if all(resulting_run_as) and resulting_run_as != current_run_as:
             subject = self.handler.get_run_as_subject(*resulting_run_as)
             if is_identity(subject):
                 UsagePermissions.check(

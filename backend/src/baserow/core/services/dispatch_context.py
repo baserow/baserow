@@ -62,10 +62,6 @@ class DispatchContext(RuntimeFormulaContext, ABC):
     # What the changes of this context's dispatches are reported as made by.
     action_source: Optional[str] = None
 
-    def check_service_usage_permissions(self, service: Service) -> None:
-        """Allow a consumer to enforce delegation before returning service data."""
-        pass
-
     def get_sample_data_table_ids(self, service: Service) -> Optional[List[int]]:
         """
         The IDs of the database tables the sample data about to be stored for the

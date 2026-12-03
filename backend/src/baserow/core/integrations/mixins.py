@@ -88,21 +88,20 @@ class IntegrationConsumerMixin:
 
         return values
 
-    def check_usage_permissions(
+    def check_association_permissions(
         self,
         values: dict[str, Any],
         user: AbstractUser,
         instance: "Service | UserSource | None" = None,
     ) -> dict[str, Any]:
-        """Guard both newly assigned integrations and retained ones on edits."""
+        """Check delegation only when assigning a new or different integration."""
 
         values = self.prepare_integration_values(values)
-        integration = values.get(
-            "integration",
-            instance.integration if instance and instance.integration_id else None,
-        )
-        if integration is not None:
-            IntegrationUsagePermissionsHandler.check_usage(integration, user)
+        integration = values.get("integration")
+        if integration is not None and (
+            instance is None or instance.integration_id != integration.id
+        ):
+            IntegrationUsagePermissionsHandler.check_association(integration, user)
         return values
 
     def resolve_integration(

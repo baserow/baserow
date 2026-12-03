@@ -11,37 +11,19 @@ class IntegrationUsagePermissionsHandler(UsagePermissions):
 
     policy_model = IntegrationUsagePermissions
 
-    @staticmethod
-    def is_restricted(integration: Integration) -> bool:
-        """Determine whether realtime metadata needs delegation filtering.
-
-        :param integration: The integration whose current binding is inspected.
-        :return: True if its workspace policy or linked identity is restricted.
-        """
-        from baserow.core.integrations.handler import IntegrationHandler
-        from baserow.core.user.identity import is_identity
-
-        if (
-            IntegrationHandler().is_shared_application(integration.application)
-            and integration.usage_permissions is not None
-        ):
-            return True
-        subject = integration.get_type().get_usage_subject(integration)
-        return (
-            is_identity(subject)
-            and IdentityUsagePermissionsHandler.get(subject) is not None
-        )
-
     @classmethod
-    def allows_usage(cls, integration: Integration, user: AbstractUser | None) -> bool:
+    def allows_association(
+        cls, integration: Integration, user: AbstractUser | None
+    ) -> bool:
         """Intersect the workspace integration's policy with its identity's policy.
 
-        Application integrations have no policy of their own. Published copies
-        retain their existing execution behavior; this guards configuration only.
+        Application integrations have no policy of their own. This check applies
+        only when creating or changing an association, not when reading data or
+        retaining an integration already configured on an application.
 
         :param integration: The integration and current authorization binding.
         :param user: The actor requesting access, if one is available.
-        :return: Whether both applicable policies permit configuration access.
+        :return: Whether both applicable policies permit a new association.
         """
         from baserow.core.integrations.handler import IntegrationHandler
         from baserow.core.user.identity import is_identity
@@ -58,12 +40,14 @@ class IntegrationUsagePermissionsHandler(UsagePermissions):
         )
 
     @classmethod
-    def check_usage(cls, integration: Integration, user: AbstractUser | None) -> None:
-        """Reject configuration access unless every applicable policy allows it.
+    def check_association(
+        cls, integration: Integration, user: AbstractUser | None
+    ) -> None:
+        """Reject a new association unless every applicable policy allows it.
 
         :param integration: The integration whose delegation is enforced.
         :param user: The actor requesting access, if one is available.
         :raises PermissionDenied: If an applicable policy excludes the actor.
         """
-        if not cls.allows_usage(integration, user):
+        if not cls.allows_association(integration, user):
             raise PermissionDenied(user)

@@ -8,9 +8,7 @@ from baserow.core.integrations.tasks import broadcast_to_workspace_integration_u
 
 
 @pytest.mark.django_db(transaction=True)
-@patch(
-    "baserow.core.integrations.ws.signals.broadcast_to_application_integration_users"
-)
+@patch("baserow.core.integrations.ws.signals.broadcast_to_permitted_users")
 def test_integration_created(mock_broadcast, data_fixture):
     user = data_fixture.create_user()
     application = data_fixture.create_builder_application(user=user)
@@ -22,14 +20,12 @@ def test_integration_created(mock_broadcast, data_fixture):
 
     mock_broadcast.delay.assert_called_once()
     args = mock_broadcast.delay.call_args
-    assert args[0][2]["type"] == "integration_created"
-    assert args[0][2]["integration"]["id"] == integration.id
+    assert args[0][4]["type"] == "integration_created"
+    assert args[0][4]["integration"]["id"] == integration.id
 
 
 @pytest.mark.django_db(transaction=True)
-@patch(
-    "baserow.core.integrations.ws.signals.broadcast_to_application_integration_users"
-)
+@patch("baserow.core.integrations.ws.signals.broadcast_to_permitted_users")
 def test_integration_updated(mock_broadcast, data_fixture):
     user = data_fixture.create_user()
     integration = data_fixture.create_local_baserow_integration(user=user)
@@ -38,8 +34,8 @@ def test_integration_updated(mock_broadcast, data_fixture):
 
     mock_broadcast.delay.assert_called_once()
     args = mock_broadcast.delay.call_args
-    assert args[0][2]["type"] == "integration_updated"
-    assert args[0][2]["integration"]["name"] == "Updated"
+    assert args[0][4]["type"] == "integration_updated"
+    assert args[0][4]["integration"]["name"] == "Updated"
 
 
 @pytest.mark.django_db(transaction=True)
@@ -166,9 +162,7 @@ def test_integration_deleted(mock_broadcast, data_fixture):
 
 
 @pytest.mark.django_db(transaction=True)
-@patch(
-    "baserow.core.integrations.ws.signals.broadcast_to_application_integration_users"
-)
+@patch("baserow.core.integrations.ws.signals.broadcast_to_permitted_users")
 def test_integration_updated_does_not_broadcast_secret(mock_broadcast, data_fixture):
     user = data_fixture.create_user()
     integration = data_fixture.create_smtp_integration(
@@ -178,6 +172,6 @@ def test_integration_updated_does_not_broadcast_secret(mock_broadcast, data_fixt
     IntegrationService().update_integration(user, integration, name="Updated")
 
     mock_broadcast.delay.assert_called_once()
-    payload = mock_broadcast.delay.call_args[0][2]["integration"]
+    payload = mock_broadcast.delay.call_args[0][4]["integration"]
     assert "password" not in payload
     assert payload["has_password"] is True

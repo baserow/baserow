@@ -1,5 +1,4 @@
 import json
-from typing import Any
 
 from django.utils.functional import lazy
 
@@ -17,10 +16,6 @@ from baserow.contrib.builder.data_providers.registries import (
     builder_data_provider_type_registry,
 )
 from baserow.contrib.builder.data_sources.models import DataSource
-from baserow.core.integrations.usage_permissions import (
-    IntegrationUsagePermissionsHandler,
-)
-from baserow.core.services.models import Service
 from baserow.core.services.registries import service_type_registry
 
 
@@ -41,29 +36,6 @@ class DataSourceSerializer(ServiceSerializer):
         help_text=DataSource._meta.get_field("order").help_text
     )
     type = serializers.SerializerMethodField(help_text="The type of the data source.")
-
-    sample_data = serializers.SerializerMethodField()
-
-    def _can_read_service_data(self, instance: DataSource | Service) -> bool:
-        """Allow service metadata in published pages or for current delegates."""
-
-        service = self._get_service_instance(instance)
-        return (
-            self.context["data_source"].page.builder.workspace_id is None
-            or service is None
-            or not service.integration_id
-            or IntegrationUsagePermissionsHandler.allows_usage(
-                service.integration, self.context.get("user")
-            )
-        )
-
-    @extend_schema_field(OpenApiTypes.OBJECT)
-    def get_sample_data(self, instance: DataSource | Service) -> Any:
-        """Return arbitrary JSON sample data only when the recipient may access it."""
-        service = self._get_service_instance(instance)
-        if service and self._can_read_service_data(instance):
-            return service.sample_data
-        return None
 
     def _get_service_instance(self, instance):
         # We generate the service schema using a `Service` instance.
@@ -98,14 +70,14 @@ class DataSourceSerializer(ServiceSerializer):
     @extend_schema_field(OpenApiTypes.OBJECT)
     def get_schema(self, instance):
         service_instance = self._get_service_instance(instance)
-        if service_instance and self._can_read_service_data(instance):
+        if service_instance:
             return super().get_schema(service_instance)
         return None
 
     @extend_schema_field(OpenApiTypes.OBJECT)
     def get_context_data(self, instance):
         service_instance = self._get_service_instance(instance)
-        if service_instance and self._can_read_service_data(instance):
+        if service_instance:
             return super().get_context_data(service_instance)
         else:
             return {}
@@ -113,7 +85,7 @@ class DataSourceSerializer(ServiceSerializer):
     @extend_schema_field(OpenApiTypes.OBJECT)
     def get_context_data_schema(self, instance):
         service_instance = self._get_service_instance(instance)
-        if service_instance and self._can_read_service_data(instance):
+        if service_instance:
             return super().get_context_data_schema(service_instance)
         else:
             return None
