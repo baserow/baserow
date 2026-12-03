@@ -175,6 +175,11 @@ export default {
       successfulUploads.forEach(({ id }) =>
         this.forceRemoveFile(this.getFileInProgressIndex(id))
       )
+      // The row modal clears its row when it closes, so the value is gone if the
+      // user closed it while uploading. There is no row left to add the files to.
+      if (this.value === undefined) {
+        return
+      }
       this.addFiles(
         this.value,
         successfulUploads.map(({ data }) => data)

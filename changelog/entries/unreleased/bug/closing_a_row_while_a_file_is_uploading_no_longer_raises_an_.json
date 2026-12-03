@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Closing an expanded row while a file is uploading no longer raises an error.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-03"
+}
