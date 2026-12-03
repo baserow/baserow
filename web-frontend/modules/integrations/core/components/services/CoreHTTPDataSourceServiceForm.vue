@@ -63,8 +63,23 @@
       <Tab
         :title="$t('coreHTTPRequestServiceForm.headers')"
         :badge="`${values.headers.length + (auth.header ? 1 : 0)}`"
-        :append-icon="tabErrorIcon(TABS.HEADERS)"
+        :append-icon="
+          tabErrorIcon(TABS.HEADERS) ||
+          (authorizationHeader
+            ? 'iconoir-warning-triangle color-warning'
+            : null)
+        "
       >
+        <HTTPAuthorizationHeaderWarning
+          v-if="authorizationHeader"
+          class="margin-bottom-2"
+          :application="application"
+          :url="values.url"
+          :header="authorizationHeader"
+          :integration-selected="Boolean(auth.integration)"
+          @created="useHTTPAuth"
+          @keep="authorizationHeaderKept = true"
+        />
         <HTTPKeyValueList
           v-model="values.headers"
           key-prefix="header"
@@ -170,8 +185,13 @@ import form from '@baserow/modules/core/mixins/form'
 import InjectedFormulaInput from '@baserow/modules/core/components/formula/InjectedFormulaInput'
 import HTTPKeyValueList from '@baserow/modules/integrations/core/components/services/HTTPKeyValueList'
 import HTTPResponsePicker from '@baserow/modules/integrations/core/components/services/HTTPResponsePicker'
+import HTTPAuthorizationHeaderWarning from '@baserow/modules/integrations/core/components/services/HTTPAuthorizationHeaderWarning'
 import { httpKeyValueRowsRules } from '@baserow/modules/integrations/core/validators'
-import { getHTTPAuthRows } from '@baserow/modules/integrations/core/utils/httpAuth'
+import {
+  getHTTPAuthRows,
+  getURLRelativeToBaseUrl,
+  isAuthorizationHeader,
+} from '@baserow/modules/integrations/core/utils/httpAuth'
 import HTTPBaseUrl from '@baserow/modules/integrations/core/components/services/HTTPBaseUrl'
 import { useVuelidate } from '@vuelidate/core'
 import {
@@ -201,6 +221,7 @@ export default {
     HTTPKeyValueList,
     HTTPResponsePicker,
     HTTPBaseUrl,
+    HTTPAuthorizationHeaderWarning,
   },
   mixins: [form],
   inject: {
@@ -254,6 +275,9 @@ export default {
       // The response of the last test. Kept when the sample data is emptied,
       // like when the list isn't at the new list path, until it's tested again.
       response: undefined,
+      // Whether the warning about the `Authorization` header was dismissed.
+      // Only while the form is open: it's shown again when it's opened again.
+      authorizationHeaderKept: false,
     }
   },
   computed: {
@@ -268,6 +292,16 @@ export default {
           ? this.service?.integration_id
           : this.dataSourceIntegrationId
       return getHTTPAuthRows(this, this.application, integrationId)
+    },
+    /**
+     * The `Authorization` header row to warn about, as anyone who can edit the
+     * application can read it, unless the warning was dismissed.
+     */
+    authorizationHeader() {
+      if (!this.application || this.authorizationHeaderKept) {
+        return null
+      }
+      return this.values.headers.find(isAuthorizationHeader) || null
     },
     /**
      * The tabs holding a value which isn't valid. A tab only shows what it holds
@@ -393,6 +427,24 @@ export default {
     },
     emitChange(newValues) {
       form.methods.emitChange.call(this, this.withoutUnusedValues(newValues))
+    },
+    /**
+     * Uses the HTTP authentication created from the `Authorization` header
+     * instead of it, with the URL now relative to its base URL.
+     *
+     * @param {object} integration The new HTTP authentication.
+     */
+    useHTTPAuth(integration) {
+      if (this.dataSourceIntegrationId !== undefined) {
+        this.dataSourceIntegrationId = integration.id
+      }
+      this.values.headers = this.values.headers.filter(
+        (row) => !isAuthorizationHeader(row)
+      )
+      this.values.url = getURLRelativeToBaseUrl(
+        this.values.url,
+        integration.base_url
+      )
     },
   },
   validations() {

@@ -95,6 +95,16 @@
         :locked-row="auth.header"
         :add-label="$t('coreHTTPRequestServiceForm.addHeader')"
       />
+      <HTTPAuthorizationHeaderWarning
+        v-if="authorizationHeader"
+        class="margin-top-2"
+        :application="application"
+        :url="values.url"
+        :header="authorizationHeader"
+        :integration-selected="Boolean(auth.integration)"
+        @created="useHTTPAuth"
+        @keep="authorizationHeaderKept = true"
+      />
     </FormGroup>
 
     <FormGroup
@@ -163,12 +173,15 @@
 import form from '@baserow/modules/core/mixins/form'
 import InjectedFormulaInput from '@baserow/modules/core/components/formula/InjectedFormulaInput'
 import HTTPKeyValueList from '@baserow/modules/integrations/core/components/services/HTTPKeyValueList'
+import HTTPAuthorizationHeaderWarning from '@baserow/modules/integrations/core/components/services/HTTPAuthorizationHeaderWarning'
 import { HTTPAuthIntegrationType } from '@baserow/modules/integrations/core/integrationTypes'
 import HTTPBaseUrl from '@baserow/modules/integrations/core/components/services/HTTPBaseUrl'
 import IntegrationDropdown from '@baserow/modules/core/components/integrations/IntegrationDropdown'
 import {
   getHTTPAuthIntegrations,
   getHTTPAuthRows,
+  getURLRelativeToBaseUrl,
+  isAuthorizationHeader,
 } from '@baserow/modules/integrations/core/utils/httpAuth'
 import { useVuelidate } from '@vuelidate/core'
 import {
@@ -186,6 +199,7 @@ export default {
     HTTPKeyValueList,
     HTTPBaseUrl,
     IntegrationDropdown,
+    HTTPAuthorizationHeaderWarning,
   },
   mixins: [form],
   props: {
@@ -231,6 +245,9 @@ export default {
         headers: [],
         form_data: [],
       },
+      // Whether the warning about the `Authorization` header was dismissed.
+      // Only while the form is open: it's shown again when it's opened again.
+      authorizationHeaderKept: false,
     }
   },
   computed: {
@@ -248,6 +265,16 @@ export default {
      */
     auth() {
       return getHTTPAuthRows(this, this.application, this.values.integration_id)
+    },
+    /**
+     * The `Authorization` header row to warn about, as anyone who can edit the
+     * application can read it, unless the warning was dismissed.
+     */
+    authorizationHeader() {
+      if (!this.application || this.authorizationHeaderKept) {
+        return null
+      }
+      return this.values.headers.find(isAuthorizationHeader) || null
     },
     /**
      * A database has no integration settings page, so its integrations are
@@ -276,6 +303,24 @@ export default {
         { name: 'Form multipart', value: 'form' },
         { name: 'Raw', value: 'raw' },
       ]
+    },
+  },
+  methods: {
+    /**
+     * Uses the HTTP authentication created from the `Authorization` header
+     * instead of it, with the URL now relative to its base URL.
+     *
+     * @param {object} integration The new HTTP authentication.
+     */
+    useHTTPAuth(integration) {
+      this.values.integration_id = integration.id
+      this.values.headers = this.values.headers.filter(
+        (row) => !isAuthorizationHeader(row)
+      )
+      this.values.url = getURLRelativeToBaseUrl(
+        this.values.url,
+        integration.base_url
+      )
     },
   },
   validations() {

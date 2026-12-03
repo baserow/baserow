@@ -531,6 +531,52 @@ describe('DataSourceForm', () => {
       expect(wrapper.vm.v$.values.integration_id.$invalid).toBe(false)
     })
 
+    test('shares the chosen authentication with the request form', async () => {
+      // Injected the way the HTTP request form does.
+      const RequestFormStub = defineComponent({
+        name: 'RequestForm',
+        inject: { dataSourceIntegrationId: { default: undefined } },
+        template: '<div class="request-form-stub" />',
+      })
+      const dataSource = {
+        id: 3,
+        name: 'Products',
+        type: 'http_get',
+        integration_id: 7,
+      }
+      const wrapper = await mountComponent({
+        serviceTypes: [
+          {
+            ...httpServiceType,
+            integrationType: httpAuthIntegrationType,
+            integrationIsOptional: true,
+            formComponent: RequestFormStub,
+          },
+        ],
+        create: false,
+        dataSource,
+        defaultValues: dataSource,
+        integrations: [
+          { id: 7, type: 'http_auth', application_id: BUILDER_ID },
+          { id: 8, type: 'http_auth', application_id: BUILDER_ID },
+        ],
+      })
+      await nextTick()
+      const requestForm = wrapper.findComponent(RequestFormStub)
+      const dropdown = wrapper.findComponent(IntegrationDropdownStub)
+
+      // The choice in the header, before it's saved.
+      dropdown.vm.$emit('update:modelValue', null)
+      await nextTick()
+      expect(requestForm.vm.dataSourceIntegrationId).toBe(null)
+
+      // Chosen from the request form, e.g. one it just created.
+      requestForm.vm.dataSourceIntegrationId = 8
+      await nextTick()
+      expect(dropdown.props('modelValue')).toBe(8)
+      expect(wrapper.vm.values.integration_id).toBe(8)
+    })
+
     test('a list data source is shown as the HTTP request entry', async () => {
       const dataSource = {
         id: 3,
