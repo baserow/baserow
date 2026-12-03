@@ -2241,7 +2241,6 @@
     "everyoneDescription": "All current and future workspace members.",
     "search": "Search people and teams",
     "loadError": "Unable to load people and teams.",
-    "loadMore": "Load more",
-    "remove": "Remove access"
+    "loadMore": "Load more"
   }
 }
