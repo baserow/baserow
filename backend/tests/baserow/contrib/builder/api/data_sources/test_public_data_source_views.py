@@ -1,3 +1,6 @@
+from unittest.mock import patch
+
+from django.core.cache import cache
 from django.urls import reverse
 
 import pytest
@@ -225,6 +228,51 @@ def test_dispatch_data_sources_list_rows_with_elements(
             "results": expected_results,
         },
     }
+
+
+@pytest.mark.django_db
+def test_dispatch_data_sources_reads_the_public_properties_from_redis_once(
+    api_client, data_fixture, data_source_fixture
+):
+    for _ in range(2):
+        data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
+            user=data_source_fixture["user"],
+            page=data_source_fixture["public_page"],
+            integration=data_source_fixture["integration"],
+            table=data_source_fixture["table"],
+        )
+        data_fixture.create_builder_table_element(
+            page=data_source_fixture["public_page"],
+            data_source=data_source,
+            fields=[
+                {
+                    "name": field.name,
+                    "type": "text",
+                    "config": {"value": f"get('current_record.field_{field.id}')"},
+                }
+                for field in data_source_fixture["fields"]
+            ],
+        )
+
+    url = reverse(
+        "api:builder:domains:public_dispatch_all",
+        kwargs={"page_id": data_source_fixture["public_page"].id},
+    )
+
+    # Fill Redis with the public properties.
+    api_client.post(url, {}, format="json")
+
+    with patch.object(cache, "get", wraps=cache.get) as mocked_get:
+        response = api_client.post(url, {}, format="json")
+
+    keys = [
+        call.args[0]
+        for call in mocked_get.call_args_list
+        if "used_properties_for_page" in call.args[0]
+    ]
+    assert any(key.endswith("__current_version") for key in keys)
+    assert len([key for key in keys if "__version_" in key]) == 1
+    assert response.status_code == HTTP_200_OK
 
 
 @pytest.mark.django_db

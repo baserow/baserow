@@ -2,12 +2,11 @@ from django.dispatch import receiver
 
 from baserow.contrib.automation.models import Automation
 from baserow.contrib.automation.nodes.models import AutomationNode
-from baserow.contrib.automation.workflows.constants import WORKFLOW_DIRTY_CACHE_KEY
+from baserow.contrib.automation.workflows.handler import AutomationWorkflowHandler
 from baserow.contrib.automation.workflows.last_viewed_types import (
     AutomationWorkflowLastViewedItemType,
 )
 from baserow.contrib.automation.workflows.signals import automation_workflow_loaded
-from baserow.core.cache import global_cache
 from baserow.core.integrations.signals import integration_changed
 from baserow.core.last_viewed.handler import LastViewedHandler
 from baserow.core.signals import workspace_deleted
@@ -47,6 +46,4 @@ def integration_changed_mark_workflows_changed(sender, integration_id: int, **kw
         .distinct()
     )
     for workflow_id in workflow_ids:
-        global_cache.update(
-            WORKFLOW_DIRTY_CACHE_KEY.format(workflow_id), lambda _: True
-        )
+        AutomationWorkflowHandler().mark_workflow_changed(workflow_id)
