@@ -155,6 +155,13 @@ import { SyncDataSyncTableJobType } from '@baserow/modules/database/jobTypes'
 import { pageFinished } from '@baserow/modules/core/utils/routing'
 import { nextTick, useNuxtApp } from '#imports'
 
+// The initial sync options, used for a new form and when the type changes.
+const syncOptionDefaults = () => ({
+  autoAddNewProperties: false,
+  deleteUnmatchedRows: true,
+  twoWaySync: false,
+})
+
 export default {
   name: 'CreateDataSync',
   components: { TableForm },
@@ -181,9 +188,7 @@ export default {
       properties: null,
       creatingTable: false,
       createdTable: null,
-      autoAddNewProperties: false,
-      deleteUnmatchedRows: true,
-      twoWaySync: false,
+      ...syncOptionDefaults(),
     }
   },
   computed: {
@@ -251,9 +256,15 @@ export default {
         this.syncedProperties = null
         this.creatingTable = false
         this.createdTable = null
-        this.autoAddNewProperties = false
-        this.deleteUnmatchedRows = true
-        this.twoWaySync = false
+        Object.assign(this, syncOptionDefaults())
+        // Ignore a properties request still running for the previous type.
+        this.propertiesRequestId++
+        // A failed or finished sync restored from the store mustn't block the
+        // form of the newly chosen type.
+        if (!this.jobIsRunning) {
+          this.job = null
+          this.restoredFromStore = false
+        }
       }
     },
   },
@@ -345,6 +356,11 @@ export default {
       }
       this.restoredFromStore = false
       this.$emit('hide')
+    },
+    onJobFailed() {
+      dataSync.methods.onJobFailed.call(this)
+      // Show the form with the error instead of the syncing message.
+      this.restoredFromStore = false
     },
     onJobCancelled() {
       // Optimistically delete the table since the backend may take time to cancel the job

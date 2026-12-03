@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Fixes an error and leftover sync options when switching the table type in the create table modal",
+    "message": "Fixes errors and leftover state when switching the table type in the create table modal, and shows the error when a restored data sync fails",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "database",
