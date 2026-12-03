@@ -202,90 +202,27 @@ Baserow can throttle the number of concurrent requests a single user (or, option
 | `maintenance` | Periodic cleanup, usage calculations and search index updates | `celery-exportworker` |
 | `chat_run` | Kuma, agent and public chat runs | `celery-exportworker` |
 
-Queues on the same worker share its slots. A separate queue lets you measure its
-backlog or give it dedicated workers when its wait time matters. For example, a
-worker dedicated to `realtime` can still serve browser updates while every
-general-purpose slot is busy. The broker name `export` also appears in custom
-worker commands and health checks. Database webhooks run there because each
-delivery can wait on an external HTTP endpoint and retry. If webhook delivery
-misses its latency target during bulk jobs, a dedicated webhook queue and worker
-would let the two workloads scale independently.
-
-Custom worker subscriptions must cover all six queues **across the deployment**.
-Also cover any configured queue overrides. Storage usage, Premium role usage and
-periodic field updates default to `maintenance`. Their overrides are
+Queues on the same worker share its task slots. Use a dedicated worker when a
+queue needs reserved capacity. Across the deployment, at least one worker must
+consume each queue that receives tasks. Storage usage, Premium role usage and
+periodic field updates can use custom queues through
 `BASEROW_GROUP_STORAGE_USAGE_QUEUE`, `BASEROW_ROLE_USAGE_QUEUE` and
-`BASEROW_PERIODIC_FIELD_UPDATE_QUEUE_NAME`. If you previously used the storage
-override for both storage and role usage, set both variables to retain that routing.
+`BASEROW_PERIODIC_FIELD_UPDATE_QUEUE_NAME`.
 
-#### Rolling out threads
+#### Threaded workers
 
-1. **Deploy the queue changes on prefork first.** Upgrade consumers before the
-   API, beat and other task producers. Keep subscriptions to the existing queues
-   during the upgrade. Run `celery -A baserow inspect active_queues` and match
-   each queue in the table to a live consumer. Record peak queue wait, task
-   failures, worker memory and PostgreSQL and Redis connection use under normal load.
-2. **Canary one queue at the existing concurrency.** For example, start one
-   additional `celery-worker -Q realtime` container with
-   `BASEROW_CELERY_POOL=threads` and an explicit `BASEROW_AMOUNT_OF_WORKERS`.
-   Give it a unique hostname and leave minimal mode off. The existing prefork
-   consumers can keep serving that queue. The broker shares work between them
-   without a fixed traffic percentage. Check `celery -A baserow inspect stats`
-   for `baserow.config.celery:ThreadsPool` on the canary and verify it completes
-   broadcasts. Keep one beat scheduler. For a raw Celery command, select
-   `-P custom` with `CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool`.
-   On a single all-in-one instance the pool switch takes effect on restart and
-   applies to all its workers. Rehearse that switch and rollback in staging.
-3. **Move chat runs onto their own threaded worker.** Start a separate
-   `celery-exportworker -Q chat_run` container with the same backend image,
-   model credentials and tool configuration as the export worker. Set
-   `BASEROW_CELERY_POOL=threads` on this container, leave minimal mode unset
-   and start at the existing export worker's concurrency. Give chat its own
-   slots so a long model or tool call leaves the realtime worker free to
-   deliver broadcasts.
+Set `BASEROW_CELERY_POOL=threads` on individual worker containers to mix
+threaded and prefork workers in one deployment. For raw Celery commands, use
+`-P custom` with `CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool`.
+Check subscriptions with `celery -A baserow inspect active_queues` and pool
+types with `celery -A baserow inspect stats`.
 
-   Keep the prefork export worker subscribed during the canary. Send a chat
-   message and confirm the threaded worker logs an `execute_chat_run` task
-   and the reply appears in the chat history. Then roll the prefork export
-   workers to `celery-exportworker -X chat_run`. Use `inspect active_queues` to confirm
-   the chat worker consumes `chat_run` and the export workers consume `export`
-   and `maintenance`. Existing chat tasks can finish on the worker that
-   claimed them. To roll back, restore the prefork workers' `chat_run`
-   subscription first, then drain the threaded chat worker.
-
-   Track chat queue wait, completion, cancellation and overdue tasks. A chat
-   can show a timeout while an already-started tool still holds its worker
-   slot. Allow for those tools when sizing the pool and draining a replica.
-4. **Expand one worker group at a time.** Compare publish-to-start wait for
-   realtime and chat, export throughput, webhook delivery failures and retries,
-   worker RSS/CPU, and connection headroom with the prefork baseline. Include
-   peak traffic and scheduled maintenance. Each busy thread can open a connection
-   per database alias it uses. Budget for web processes, nested task work and
-   overlapping replicas during rollouts. On Heroku and Render, pin
-   `BASEROW_AMOUNT_OF_GUNICORN_WORKERS` before raising Celery concurrency if
-   the web worker count should stay fixed.
-5. **Gate the default change on production evidence.** Observe at least a week of
-   representative production traffic, including long exports, chat runs and
-   slow webhook receivers. Investigate every increase of
-   `baserow.celery.task.time_limit` with `limit=overdue` or Sentry fingerprint
-   `celery-task-overdue`. These identify a task still occupying its slot 60
-   seconds after its hard limit. Expand only while queue wait and failure rates
-   meet your existing targets and connections and memory stay within budget.
-   Work that needs forced termination can keep dedicated prefork capacity.
-6. **Roll back a pool independently of routing.** Start prefork replacements
-   from the same release with the previous concurrency and queue subscriptions.
-   Verify consumption, then cancel each canary subscription, for example with
-   `celery -A baserow control cancel_consumer realtime -d <canary-node>`.
-   Check the canary's active, reserved and scheduled tasks before stopping it. Set the shutdown grace
-   to cover the work in flight. A stuck thread may outlive that grace. Check
-   side effects before retrying interrupted jobs or webhook deliveries. If also
-   reverting the application version, revert producers first and keep consumers
-   for the new queues until queued tasks, scheduled retries and in-flight work
-   have drained.
-
-For the time-limit semantics and the decision about future defaults, see
-[ADR 018](../decisions/018-celery-threads-and-task-time-limits.md) and
-[the rollout issue](https://github.com/baserow/baserow/issues/6931).
+Size concurrency against PostgreSQL and Redis connection limits. Each busy thread
+can open a connection per database alias it uses. On Heroku and Render, set
+`BASEROW_AMOUNT_OF_GUNICORN_WORKERS` explicitly to tune web concurrency independently.
+Threaded tasks that exceed a hard time limit can still occupy a slot while waiting
+on external I/O. Use prefork for tasks that require forced termination.
+[Time-limit behavior](../decisions/018-celery-threads-and-task-time-limits.md)
 
 ### Webhook Configuration
 | Name                                                   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Defaults   |

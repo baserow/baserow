@@ -308,7 +308,7 @@ Background runs use the existing worker infrastructure:
   and minimal mode unset. Once it serves replies, roll the prefork export workers
   to `celery-exportworker -X chat_run`. Kuma, workspace agents and public chats
   then share the threaded chat worker. Give that worker the model and tool
-  configuration its runs need. [Rollout and rollback](configuration.md#rolling-out-threads)
+  configuration its runs need. [Threaded workers](configuration.md#threaded-workers)
 - **Limit.** A user can have two Kuma replies in progress at once, across all
   chats and workspaces. A third message is refused until one of them is done.
 - **Deploys.** A deploy interrupts runs that take longer than the worker's stop

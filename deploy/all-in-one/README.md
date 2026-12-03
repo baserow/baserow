@@ -520,7 +520,7 @@ This image has the following "horizontal scaling" environment variables:
    concurrency is 1, or at any concurrency with `BASEROW_CELERY_POOL=threads`.
    All queues then share the same slots. With one slot, a long snapshot delays
    realtime updates until it finishes.
-   [Celery configuration and rollout](../../docs/installation/configuration.md#celery-configuration)
+   [Celery configuration](../../docs/installation/configuration.md#celery-configuration)
 
 ## Backing up and Restoring Baserow
 
