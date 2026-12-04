@@ -55,7 +55,7 @@
         :aria-label="$t('getExpressionComponent.remove')"
         @click.stop="deleteNode"
       >
-        <i class="iconoir-cancel"></i>
+        <i class="iconoir-xmark"></i>
       </a>
     </span>
   </NodeViewWrapper>

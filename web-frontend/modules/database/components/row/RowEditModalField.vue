@@ -15,7 +15,7 @@
             'tooltip__content--expandable',
             'tooltip__content--expandable-plain-text',
           ]"
-          :icon="'iconoir-info-empty'"
+          :icon="'iconoir-info-circle'"
           :tooltip-duration="0.2"
         />
       </span>
@@ -43,7 +43,7 @@
         >
           <i
             class="context__menu-item-icon"
-            :class="[hidden ? 'iconoir-eye-empty' : 'iconoir-eye-off']"
+            :class="[hidden ? 'baserow-icon-eye' : 'baserow-icon-eye-off']"
           ></i>
           {{ $t(hidden ? 'fieldContext.showField' : 'fieldContext.hideField') }}
         </a>

@@ -22,7 +22,7 @@ const RolePicker = {
         Builder: 'iconoir-tools',
         Editor: 'iconoir-edit-pencil',
         Commenter: 'iconoir-chat-bubble',
-        Viewer: 'iconoir-eye-empty',
+        Viewer: 'baserow-icon-eye',
       },
     }
   },
@@ -75,7 +75,7 @@ const rows = [
         id: 1,
         name: 'Projects',
         scope: 'Database in Widelab',
-        icon: 'iconoir-db',
+        icon: 'iconoir-database',
         role: 'Builder',
       },
       {
@@ -105,7 +105,7 @@ const rows = [
         id: 1,
         name: 'Projects',
         scope: 'Database in Widelab',
-        icon: 'iconoir-db',
+        icon: 'iconoir-database',
         role: 'Builder',
       },
       {
@@ -247,7 +247,7 @@ const renderTable =
             </td>
             <td class="data-table__table-cell data-table__table-cell--sticky-right">
               <div class="data-table__table-cell-content">
-                <ButtonText type="secondary" icon="iconoir-cancel" class="crud-table-story__remove-role"
+                <ButtonText type="secondary" icon="iconoir-xmark" class="crud-table-story__remove-role"
                   :aria-label="'Remove role on ' + detail.name + ' for ' + row.name"
                   @click="removeAssignment(row, detail.id)" />
               </div>

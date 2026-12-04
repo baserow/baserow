@@ -66,7 +66,7 @@
         </div>
         <div class="context__footer">
           <ButtonText
-            icon="iconoir-cancel"
+            icon="iconoir-xmark"
             :loading="operation === 'remove'"
             :disabled="loading"
             @click="change('remove')"

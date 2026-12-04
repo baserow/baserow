@@ -24,7 +24,7 @@ export function getLocalModuleDirectories(options) {
 }
 
 /**
- * Icons must be mentioned with their full class, like `iconoir-info-empty`,
+ * Icons must be mentioned with their full class, like `iconoir-info-circle`,
  * because a name that's put together at runtime can't be found.
  */
 export function findUsedIconoirIcons(directories, ignoredDirectory) {
@@ -55,10 +55,7 @@ export function findUsedIconoirIcons(directories, ignoredDirectory) {
 }
 
 /**
- * Every icon is an inline svg, which makes the full set about 1.4MB of CSS that
- * every page has to load, so only the rules of the used icons are kept. The
- * name can contain a space, like the broken `privacy policy` icon of iconoir,
- * which no class can match.
+ * Iconoir inlines an SVG for each icon. Keep only the icon rules the app uses.
  */
 export function removeUnusedIconoirIcons(css, usedIcons) {
   return css.replace(

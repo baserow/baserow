@@ -30,7 +30,7 @@
           'tooltip__content--expandable',
           'tooltip__content--expandable-plain-text',
         ]"
-        icon="iconoir-info-empty"
+        icon="iconoir-info-circle"
       />
       <span v-if="$slots['after-label']" class="control__after-label">
         <slot name="after-label" />

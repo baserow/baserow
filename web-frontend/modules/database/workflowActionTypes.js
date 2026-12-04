@@ -547,7 +547,7 @@ export class LocalBaserowCreateRowWorkflowActionType extends DatabaseWorkflowAct
 
   /** The design draws this one circled (Figma 5206:9610). */
   get icon() {
-    return 'iconoir-add-circle'
+    return 'iconoir-plus-circle'
   }
 
   get mapsFields() {

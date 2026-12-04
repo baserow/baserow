@@ -99,7 +99,7 @@
           />
           <Button
             type="secondary"
-            icon="iconoir-cancel"
+            icon="iconoir-xmark"
             :title="$t('aiProviderAdmin.removeModel')"
             :aria-label="$t('aiProviderAdmin.removeModel')"
             @click="models.splice(index, 1)"
@@ -177,7 +177,7 @@
             "
             @click="removeExcludedWorkspace(workspace.id)"
           >
-            <i class="iconoir-cancel" />
+            <i class="iconoir-xmark" />
           </button>
         </li>
       </ul>

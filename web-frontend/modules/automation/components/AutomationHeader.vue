@@ -40,7 +40,7 @@
           data-item-type="description"
           class="header__filter-link"
           @click="toggleDescription()"
-          ><i class="header__filter-icon iconoir-info-empty"></i>
+          ><i class="header__filter-icon iconoir-info-circle"></i>
           <span class="header__filter-name">{{
             $t('automationHeader.descriptionBtn')
           }}</span>
@@ -140,7 +140,7 @@
           </div>
         </ClientOnly>
         <Button
-          :icon="testRunEnabled ? 'iconoir-cancel' : 'iconoir-play'"
+          :icon="testRunEnabled ? 'iconoir-xmark' : 'iconoir-play'"
           type="secondary"
           data-highlight="automation-test-run"
           :disabled="testRunDisabled"

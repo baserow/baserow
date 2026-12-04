@@ -68,7 +68,7 @@
             'tooltip__content--expandable',
             'tooltip__content--expandable-plain-text',
           ]"
-          :icon="'iconoir-info-empty'"
+          :icon="'iconoir-info-circle'"
           :tooltip-duration="0.2"
         />
 
@@ -300,7 +300,7 @@
           class="context__menu-item"
         >
           <a class="context__menu-item-link" @click="hide($event, view, field)">
-            <i class="context__menu-item-icon iconoir-eye-off"></i>
+            <i class="context__menu-item-icon baserow-icon-eye-off"></i>
             {{ $t('gridViewFieldType.hideField') }}
           </a>
         </li>

@@ -122,7 +122,7 @@
                 @keydown.space.prevent="select(template)"
               >
                 <div class="user-template-list__icon">
-                  <i :class="template.icon || 'iconoir-view-grid'"></i>
+                  <i :class="getTemplateIconClass(template.icon)"></i>
                 </div>
                 <div class="user-template-list__name-text">
                   <div class="user-template-list__name-title">
@@ -224,7 +224,7 @@
                   class="context__menu-item-link"
                   @click.prevent="changeVisibility('make-public')"
                 >
-                  <i class="context__menu-item-icon iconoir-eye-empty"></i>
+                  <i class="context__menu-item-icon baserow-icon-eye"></i>
                   {{
                     makePublicResubmits(focusedTemplate)
                       ? $t('userTemplateList.submitForReviewAgain')
@@ -240,7 +240,7 @@
                   class="context__menu-item-link"
                   @click.prevent="changeVisibility('make-private')"
                 >
-                  <i class="context__menu-item-icon iconoir-eye-off"></i>
+                  <i class="context__menu-item-icon baserow-icon-eye-off"></i>
                   {{ $t('userTemplateList.makePrivate') }}
                 </a>
               </li>
@@ -319,6 +319,7 @@ import debounce from 'lodash/debounce'
 import TemplateService from '@baserow/modules/core/services/template'
 import { getHumanAgoLabel } from '@baserow/modules/core/utils/date'
 import { notifyIf } from '@baserow/modules/core/utils/error'
+import { getTemplateIconClass } from '@baserow/modules/core/utils/templateIcons'
 import {
   canInstall,
   canMakePrivate,

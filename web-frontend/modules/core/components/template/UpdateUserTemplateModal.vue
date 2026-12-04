@@ -21,7 +21,7 @@
           :title="$t('action.close')"
           @click="hide()"
         >
-          <i class="iconoir-cancel"></i>
+          <i class="iconoir-xmark"></i>
         </button>
       </div>
 
