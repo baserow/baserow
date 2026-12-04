@@ -168,6 +168,24 @@ describe('matchSearchFilters', () => {
     ).toBe(false)
   })
 
+  it('should skip a filter on a field that is not in the fields', () => {
+    const filters = [
+      { field: 1, type: 'equal', value: 'a' },
+      { field: 2, type: 'equal', value: 'x' },
+    ]
+    const fields = [{ id: 1, type: 'text' }]
+    expect(
+      matchSearchFilters(registry, 'AND', filters, [], fields, {
+        field_1: 'a',
+      })
+    ).toBe(true)
+    expect(
+      matchSearchFilters(registry, 'AND', filters, [], fields, {
+        field_1: 'b',
+      })
+    ).toBe(false)
+  })
+
   it('should match filters correctly with OR and AND', () => {
     // Match rows where field_1=Ada OR (field_1=John AND field_2=Turing)
     const filters = [
