@@ -87,6 +87,7 @@ import {
   createSetupIdentity,
   emptyAgentSetup,
   newIdentityRole,
+  setupEnabledModels,
 } from '@baserow/modules/agent/utils/agentSetup'
 
 const STEP = Object.freeze({ DESCRIBE: 1, REVIEW: 2, MODEL: 3 })
@@ -129,6 +130,9 @@ const suggestedRole = computed(() =>
 )
 const origin = computed(() => (setup.value.suggestion ? 'suggestion' : 'own'))
 const hasName = computed(() => setup.value.name.trim().length > 0)
+const modelCount = computed(
+  () => Object.values(setupEnabledModels(props.workspace)).flat().length
+)
 const canCreate = computed(
   () =>
     hasName.value &&
@@ -164,6 +168,7 @@ function showStep(value) {
     step: STEP_NAMES[value],
     // A suggestion is picked on describe, so its origin isn't known yet.
     origin: value === STEP.DESCRIBE ? null : origin.value,
+    model_count: modelCount.value,
   })
 }
 
@@ -181,6 +186,24 @@ function reset() {
 
 function next() {
   if (step.value < STEP.MODEL && hasName.value) showStep(step.value + 1)
+}
+
+function requestErrorCode(handler) {
+  if (handler.hasNetworkError()) return 'network_error'
+  // Without an API error code the handler holds a number or nothing.
+  return typeof handler.code === 'string'
+    ? handler.code
+    : `http_${handler.response.status}`
+}
+
+function captureCreateFailed({ handler }) {
+  if (!handler) return
+  $posthog?.capture('agent_create_failed', {
+    workspace_id: props.workspace.id,
+    origin: origin.value,
+    suggestion: setup.value.suggestion,
+    error_code: requestErrorCode(handler),
+  })
 }
 
 function showError(caught) {
@@ -214,6 +237,7 @@ async function create() {
     )
     created = await applyAgentSetup(context, props.workspace, setup.value)
   } catch (caught) {
+    captureCreateFailed(caught)
     showError(caught)
     return
   } finally {
