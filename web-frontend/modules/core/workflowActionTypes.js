@@ -27,6 +27,16 @@ export class WorkflowActionType extends Registerable {
   }
 
   /**
+   * Whether the type is offered when adding an action, e.g. false while a
+   * feature flag hides what the action needs. Existing actions are still shown.
+   *
+   * @returns {boolean}
+   */
+  isEnabled() {
+    return true
+  }
+
+  /**
    * This function executes the action. This can happen in the frontend but also in the
    * backend, depending on what your action does.
    *
