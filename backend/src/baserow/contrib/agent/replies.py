@@ -16,7 +16,6 @@ from pydantic_ai import (
     RunContext,
     WebSearchTool,
 )
-from pydantic_ai.capabilities import WebSearch
 from pydantic_ai.exceptions import ApprovalRequired, ModelHTTPError
 from pydantic_ai.messages import (
     AgentStreamEvent,
@@ -26,7 +25,6 @@ from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
     NativeToolCallPart,
-    NativeToolReturnPart,
     PartDeltaEvent,
     PartEndEvent,
     PartStartEvent,
@@ -63,7 +61,6 @@ from baserow.core.chat_runs.steps import (
     ToolFailureWithDiagnostic,
 )
 from baserow.core.chat_runs.types import ChatRunOutcome
-from baserow.core.generative_ai.constants import WEB_SEARCH_MAX_PER_REPLY
 from baserow.core.generative_ai.exceptions import ignore_provider_faults_in_sentry
 from baserow.core.generative_ai.model_profiles import AGENT
 from baserow.core.generative_ai.output_validation import ModelOutputValidator
@@ -76,6 +73,7 @@ from baserow.core.generative_ai.usage import (
     AIUsageScope,
     UsageReportingModel,
 )
+from baserow.core.generative_ai.web_tools import web_search_capability
 from baserow.core.tools import ToolContext
 from baserow.core.tools.errors import ToolErrorCode, describe_failure
 from baserow.core.utils import (
@@ -676,9 +674,7 @@ class AgentResponder:
             instructions=self._get_instructions(web_search_tool),
             output_type=[str, DeferredToolRequests],
             retries=retries,
-            capabilities=[
-                WebSearch(native=partial(self._offered_web_search, web_search_tool))
-            ]
+            capabilities=[web_search_capability(web_search_tool)]
             if web_search_tool
             else [],
         )
@@ -731,42 +727,6 @@ class AgentResponder:
             self._text_is_commentary = False
             self._stream_text()
             raise
-
-    def _offered_web_search(
-        self, web_search_tool: WebSearchTool, ctx: RunContext
-    ) -> WebSearchTool | None:
-        """
-        Offer web search to the next request while the reply has searches left.
-
-        Anthropic counts the searches of every request in the reply against the
-        tool's own cap, so this matters for the providers that don't.
-
-        :param web_search_tool: The web search of this attempt.
-        :param ctx: The run so far.
-        :return: The tool, or None once the reply used its searches.
-        """
-
-        searches = [
-            part
-            for message in ctx.messages
-            if isinstance(message, ModelResponse)
-            for part in message.parts
-            if isinstance(part, NativeToolCallPart)
-            and part.tool_name == WebSearchTool.kind
-        ]
-        # Anthropic runs a search emitted next to a function tool call in the next
-        # request, and rejects that request when the search tool is missing.
-        answered = {
-            part.tool_call_id
-            for message in ctx.messages
-            if isinstance(message, ModelResponse)
-            for part in message.parts
-            if isinstance(part, NativeToolReturnPart)
-        }
-        waiting = any(part.tool_call_id not in answered for part in searches)
-        if len(searches) >= WEB_SEARCH_MAX_PER_REPLY and not waiting:
-            return None
-        return web_search_tool
 
     def _toolsets(self) -> list[AbstractToolset[None]]:
         """

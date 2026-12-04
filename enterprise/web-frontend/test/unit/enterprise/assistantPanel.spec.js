@@ -58,6 +58,57 @@ describe('AssistantPanel', () => {
     return { wrapper }
   }
 
+  test.each([
+    [['web_search', 'web_fetch'], 'searchAndFetch'],
+    [['web_search'], 'searchWeb'],
+    [['web_fetch'], 'fetchPages'],
+  ])('opts in to the displayed web tools %j', async (webTools, label) => {
+    const wrapper = await testApp.mount(AssistantPanel, {
+      props: {
+        workspace: {
+          ...workspace,
+          ai_features: { kuma: { web_tools: webTools } },
+        },
+      },
+    })
+    const toggle = wrapper.get('.assistant__web-tools')
+    expect(toggle.attributes('aria-label')).toBe(
+      'assistantInputMessage.' + label
+    )
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    await wrapper.get('textarea').setValue('Look this up')
+    await wrapper.get('.assistant__send-button').trigger('click')
+    await flushPromises()
+    expect(service.sendMessage.mock.calls[0][4].webTools).toEqual(webTools)
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    await wrapper.setProps({ workspace: otherWorkspace })
+    expect(wrapper.find('.assistant__web-tools').exists()).toBe(false)
+  })
+
+  test('keeps the draft and turns web access off when model capabilities change', async () => {
+    const withTools = (webTools) => ({
+      ...workspace,
+      ai_features: { kuma: { web_tools: webTools } },
+    })
+    const wrapper = await testApp.mount(AssistantPanel, {
+      props: { workspace: withTools(['web_fetch']) },
+    })
+    const toggle = wrapper.get('.assistant__web-tools')
+    await toggle.trigger('click')
+    await wrapper.get('textarea').setValue('My draft')
+    await wrapper.setProps({
+      workspace: withTools(['web_fetch', 'web_search']),
+    })
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    await wrapper.get('.assistant__send-button').trigger('click')
+    await flushPromises()
+    expect(service.sendMessage.mock.calls[0][1]).toBe('My draft')
+    expect(service.sendMessage.mock.calls[0][4].webTools).toEqual([])
+  })
+
   test('sends a pending prompt in a fresh conversation and focuses the input', async () => {
     await testApp.mount(AssistantPanel, { props: { workspace } })
     await store.dispatch('assistant/createChat', workspace.id)

@@ -302,6 +302,7 @@ def test_imported_workspace_keeps_inheriting_the_instance_kuma_model(
     )
     assert availability[AI_PROVIDER_FEATURE_KUMA] == {
         "is_enabled": True,
+        "web_tools": ["web_fetch", "web_search"],
         "state": "inherited",
     }
     assert availability[AI_PROVIDER_FEATURE_AI_FIELDS]["models"] == {

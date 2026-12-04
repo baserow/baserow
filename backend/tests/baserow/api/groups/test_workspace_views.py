@@ -168,6 +168,7 @@ def test_listing_workspaces_includes_effective_kuma_availability(
     assert response.status_code == HTTP_200_OK
     assert response.json()[0]["ai_features"]["kuma"] == {
         "is_enabled": True,
+        "web_tools": ["web_fetch", "web_search"],
         "state": "inherited",
     }
 
@@ -214,7 +215,11 @@ def test_listing_workspaces_keeps_inherited_kuma_after_instance_provider_switch_
 
     assert response.status_code == HTTP_200_OK
     ai_features = response.json()[0]["ai_features"]
-    assert ai_features["kuma"] == {"is_enabled": True, "state": "inherited"}
+    assert ai_features["kuma"] == {
+        "is_enabled": True,
+        "state": "inherited",
+        "web_tools": ["web_fetch", "web_search"],
+    }
     assert ai_features["ai_fields"] == {"is_enabled": False, "models": {}}
 
 

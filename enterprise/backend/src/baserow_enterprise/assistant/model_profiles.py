@@ -29,7 +29,7 @@ from django.conf import settings
 
 from loguru import logger
 from pydantic import BaseModel
-from pydantic_ai import NativeOutput
+from pydantic_ai import NativeOutput, WebSearchTool
 from pydantic_ai.models import Model
 from pydantic_ai.settings import ModelSettings
 
@@ -186,6 +186,25 @@ def _normalize_model_string(value: str) -> str:
         value = f"{_PROVIDER_PREFIX_ALIASES[provider]}:{rest}"
 
     return value
+
+
+def get_kuma_web_search_tool(
+    model_string: str, *, legacy: bool
+) -> WebSearchTool | None:
+    """Resolve native search alongside Kuma's function tools without opening a client."""
+
+    provider, _, name = _normalize_model_string(model_string).partition(":")
+    if legacy and provider == "openai":
+        # Legacy OpenAI uses Chat Completions, which cannot mix search and Kuma tools.
+        return None
+    provider = {"openai-responses": "openai", "google-cloud": "google"}.get(
+        provider, provider
+    )
+    if provider not in generative_ai_model_type_registry.get_types():
+        return None
+    return generative_ai_model_type_registry.get(provider).get_web_search_tool(
+        name, with_function_tools=True
+    )
 
 
 @dataclass(frozen=True, slots=True)

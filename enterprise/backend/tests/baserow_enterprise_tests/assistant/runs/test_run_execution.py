@@ -79,6 +79,75 @@ async def _crash(run: ChatRun, journal: ChatRunJournal) -> None:
     raise RuntimeError("The provider went away")
 
 
+@pytest.mark.parametrize(
+    "model, requested, expected",
+    [
+        ("anthropic:test", [], set()),
+        ("anthropic:test", ["web_search", "web_fetch"], {"web_search", "web_fetch"}),
+        ("anthropic:test", ["web_search"], {"web_search"}),
+        ("google:gemini-2.5-flash", ["web_search", "web_fetch"], {"web_fetch"}),
+        ("groq:test", ["web_search"], set()),
+    ],
+)
+@pytest.mark.django_db(transaction=True)
+def test_run_offers_only_requested_and_supported_web_tools(
+    assistant_run, kuma_model, fast_journal, settings, model, requested, expected
+):
+    offered = []
+
+    async def stream(messages, info):
+        tools = {tool.name for tool in info.function_tools}
+        tools.update(tool.kind for tool in info.model_request_parameters.native_tools)
+        offered.append(tools & {"web_search", "web_fetch"})
+        yield "Hello!"
+
+    kuma_model(stream)
+    run = assistant_run(content="Say hello", context={"web_tools": requested})
+    settings.BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL = model
+    execute_chat_run(str(run.id))
+    run.refresh_from_db()
+    assert run.status == ChatRunStatus.COMPLETED
+    assert offered == [expected]
+    assert run.outcome["content"] == "Hello!"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_kuma_reads_a_public_page_with_the_shared_fetch_tool(
+    assistant_run, kuma_model, mocker
+):
+    url = "https://example.com/guide"
+    read_page = mocker.patch(
+        "baserow.contrib.agent.web_fetch._read_page",
+        return_value={
+            "url": url,
+            "title": "Guide",
+            "content": "The release is Friday.",
+        },
+    )
+
+    async def stream(messages, info):
+        for part in messages[-1].parts:
+            if isinstance(part, ToolReturnPart) and part.tool_name == "web_fetch":
+                yield part.content["content"]
+                return
+        yield {
+            0: DeltaToolCall(
+                name="web_fetch",
+                json_args='{"url":"https://example.com/guide"}',
+                tool_call_id="fetch-1",
+            )
+        }
+
+    kuma_model(stream)
+    run = assistant_run(
+        content=f"What does {url} say?", context={"web_tools": ["web_fetch"]}
+    )
+    execute_chat_run(str(run.id))
+    run.refresh_from_db()
+    read_page.assert_called_once_with(url)
+    assert run.outcome["content"] == "The release is Friday."
+
+
 @pytest.mark.django_db(transaction=True)
 def test_the_first_background_reply_continues_existing_history_without_replaying_it(
     enterprise_data_fixture,

@@ -677,6 +677,9 @@
   },
   "assistantInputMessage": {
     "statusWaiting": "Assistant is ready to help",
+    "searchAndFetch": "Allow Kuma to search the web and open web pages",
+    "searchWeb": "Allow Kuma to search the web",
+    "fetchPages": "Allow Kuma to open web pages by URL",
     "statusRunning": "Running...",
     "placeholder": "Ask me anything...",
     "send": "Send message",

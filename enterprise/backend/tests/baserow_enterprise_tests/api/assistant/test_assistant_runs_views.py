@@ -63,6 +63,7 @@ def _send(
     content: str = "Add a table",
     ui_context: dict[str, Any] | None = None,
     session_id: str = "session-1",
+    **options,
 ) -> HttpResponseBase:
     ui_context = ui_context or {
         "workspace": {"id": workspace.id, "name": workspace.name},
@@ -70,7 +71,7 @@ def _send(
     }
     return api_client.post(
         _url(chat_uuid),
-        {"content": content, "ui_context": ui_context, "tab_id": "tab-1"},
+        {"content": content, "ui_context": ui_context, "tab_id": "tab-1", **options},
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",
         HTTP_CLIENTSESSIONID=session_id,
@@ -96,7 +97,9 @@ def test_sending_saves_the_message_and_enqueues_its_run(
     user, token, workspace = member
     chat_uuid = uuid4()
     with django_capture_on_commit_callbacks(execute=True):
-        response = _send(api_client, token, workspace, chat_uuid)
+        response = _send(
+            api_client, token, workspace, chat_uuid, web_tools=["web_fetch"]
+        )
 
     assert response.status_code == 200
     assert response["Content-Type"] == "text/event-stream"
@@ -121,6 +124,7 @@ def test_sending_saves_the_message_and_enqueues_its_run(
         "ui_context": AnyDict(),
         "origin_tab_id": "tab-1",
         "generate_title": True,
+        "web_tools": ["web_fetch"],
     }
     assert UUID(run.context["action_group_id"]).version == 4
     assert run.context["ui_context"]["timezone"] == "Europe/Rome"
@@ -172,6 +176,7 @@ def test_an_old_tab_can_send_without_run_metadata(api_client, member):
     assert response.status_code == 200
     run = ChatRun.objects.get(id=_run_id(response))
     assert run.context["origin_tab_id"] == ""
+    assert run.context["web_tools"] == []
     assert AssistantChatMessage.objects.get(chat_id=run.chat_id).content == "Hello"
 
 
