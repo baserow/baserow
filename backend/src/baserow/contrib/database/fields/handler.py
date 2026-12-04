@@ -850,6 +850,10 @@ class FieldHandler:
             dependant_field_type,
             via_path_to_starting_table,
         ) in dependants_broken_due_to_type_change:
+            # These were loaded before the schema change, which might have deleted a
+            # field they reference, like a link row field's related field. Reload
+            # them, so that saving them doesn't restore the reference.
+            dependant_field.refresh_from_db()
             dependant_field_type.field_dependency_updated(
                 dependant_field,
                 field,

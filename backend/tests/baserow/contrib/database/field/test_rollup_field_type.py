@@ -683,9 +683,13 @@ def test_convert_rollup_to_text_field_via_api(data_fixture, api_client):
         ),
     ],
 )
+@pytest.mark.parametrize(
+    "update_kwargs",
+    [{"has_related_field": False}, {"new_type_name": "text"}],
+)
 @pytest.mark.django_db
 def test_remove_dependent_count_rollup_field_through_field(
-    data_fixture, api_client, field_type, field_kwargs
+    data_fixture, api_client, field_type, field_kwargs, update_kwargs
 ):
     user, token = data_fixture.create_user_and_token()
     fhandler = FieldHandler()
@@ -728,9 +732,10 @@ def test_remove_dependent_count_rollup_field_through_field(
 
     assert test_field.through_field_id == linkrowfield.id
 
-    # before the fix, this would raise DoesNotExist for test_field.through_field
+    # Before the fix, this raised DoesNotExist (has_related_field=False) or
+    # IntegrityError (type change) for test_field.through_field.
     fhandler.update_field(
-        user=user, field=linkrowfield.link_row_related_field, has_related_field=False
+        user=user, field=linkrowfield.link_row_related_field, **update_kwargs
     )
 
     test_field.refresh_from_db()
