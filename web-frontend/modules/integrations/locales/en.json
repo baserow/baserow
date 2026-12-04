@@ -288,6 +288,13 @@
   "httpKeyValueList": {
     "lockedRowTooltip": "Added by the HTTP authentication when the request is sent. The key is never shown."
   },
+  "httpAuthorizationHeaderWarning": {
+    "title": "Anyone who can edit this application can read this header",
+    "description": "Keep the key in an HTTP authentication instead: it's sent with the request, but never shown again.",
+    "descriptionWithIntegration": "This request already uses an HTTP authentication: keep the key there and remove this header.",
+    "useHTTPAuthentication": "Use HTTP authentication",
+    "keepAsHeader": "Keep as header"
+  },
   "coreHTTPDataSourceServiceForm": {
     "test": "Test",
     "response": "Response",
