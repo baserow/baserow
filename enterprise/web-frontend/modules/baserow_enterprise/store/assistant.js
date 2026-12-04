@@ -257,7 +257,12 @@ export const actions = {
 
   createChat({ commit }, context) {
     const id = uuidv4()
-    commit('ADD_CHAT', { id, title: '', serviceFilter: context?.serviceFilter })
+    commit('ADD_CHAT', {
+      id,
+      title: '',
+      serviceFilter: context?.serviceFilter,
+      suggestions: context?.suggestions,
+    })
     commit('CLEAR_MESSAGES')
     commit('SET_CURRENT_CHAT_ID', id)
 

@@ -10,6 +10,7 @@
     :use-saved-chat="!builder"
     error-name="dataSource"
     :suggestions="suggestions"
+    :needs-clarification="clarification.length > 0"
     :enabled="Boolean(target?.id)"
     :title="$t('serviceFilterKumaPrompt.title')"
     :placeholder="$t('serviceFilterKumaPrompt.placeholder')"
@@ -63,6 +64,7 @@ function openChat(draft) {
   const { kind, id, name } = target.value
   store.dispatch('assistant/setPendingPrompt', {
     workspaceId: store.getters['workspace/getSelected'].id,
+    suggestions: suggestions.value,
     serviceFilter: {
       kind,
       id,
