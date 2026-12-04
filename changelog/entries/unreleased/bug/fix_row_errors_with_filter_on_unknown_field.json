@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Fix errors when adding or editing rows in a view that filters on a field the page does not have",
+    "message": "Fix errors in views whose filters or colour conditions use a field the page does not have",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "database",

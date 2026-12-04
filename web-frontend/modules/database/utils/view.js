@@ -301,8 +301,8 @@ export const TreeGroupNode = class {
       const filterValue = String(filter.value ?? '')
       const field = fields.find((f) => f.id === filter.field)
       if (field === undefined) {
-        // The filter is on a field this client doesn't have. The backend still
-        // applies it, so skip it like a filter that can't be checked here.
+        // Skip filters on a field this client doesn't know, like a deleted one.
+        // They can't be checked here.
         continue
       }
       const fieldType = $registry.get('field', field.type)
