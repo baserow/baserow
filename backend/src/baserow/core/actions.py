@@ -439,25 +439,17 @@ class CreateApplicationActionType(UndoableActionType):
             user, workspace, application_type, **kwargs
         )
 
-        application_type = application_type_registry.get_by_model(
-            application.specific_class
+        params = cls.Params(
+            workspace.id,
+            workspace.name,
+            application.get_type().type,
+            application.id,
+            application.name,
+            init_with_data,
         )
-
-        # Only register an action if this application type supports actions.
-        # At the moment, the builder application doesn't use actions and need
-        # to bypass registering.
-        if application_type.supports_actions:
-            params = cls.Params(
-                workspace.id,
-                workspace.name,
-                application_type.type,
-                application.id,
-                application.name,
-                init_with_data,
-            )
-            cls.register_action(
-                user, params, scope=cls.scope(workspace.id), workspace=workspace
-            )
+        cls.register_action(
+            user, params, scope=cls.scope(workspace.id), workspace=workspace
+        )
 
         return application
 
@@ -574,7 +566,7 @@ class UpdateApplicationActionType(UndoableActionType):
         """
         Updates an existing application instance.
         See baserow.core.handler.CoreHandler.update_application for further details.
-        Undoing this action restore the original_name while redoing set name again.
+        Undo and redo replay the fields changed by the update.
 
         :param user: The user on whose behalf the application is updated.
         :param application: The application instance that needs to be updated.
@@ -595,28 +587,23 @@ class UpdateApplicationActionType(UndoableActionType):
         )
         workspace = application.workspace
 
-        # Only register an action if this application type supports actions.
-        # At the moment, the builder application doesn't use actions and need
-        # to bypass registering.
-        if application_type.supports_actions:
-            # name is stored separately so it will be removed here from
-            # others allowed_values
-            app_updated_result.updated_app_allowed_values.pop("name", None)
-            app_updated_result.original_app_allowed_values.pop("name", None)
+        # The action stores the name separately from the other application fields.
+        app_updated_result.updated_app_allowed_values.pop("name", None)
+        app_updated_result.original_app_allowed_values.pop("name", None)
 
-            params = cls.Params(
-                workspace.id,
-                workspace.name,
-                application_type.type,
-                application.id,
-                kwargs.get("name", original_name),
-                original_name,
-                app_updated_result.updated_app_allowed_values,
-                app_updated_result.original_app_allowed_values,
-            )
-            cls.register_action(
-                user, params, scope=cls.scope(workspace.id), workspace=workspace
-            )
+        params = cls.Params(
+            workspace.id,
+            workspace.name,
+            application_type.type,
+            application.id,
+            kwargs.get("name", original_name),
+            original_name,
+            app_updated_result.updated_app_allowed_values,
+            app_updated_result.original_app_allowed_values,
+        )
+        cls.register_action(
+            user, params, scope=cls.scope(workspace.id), workspace=workspace
+        )
 
         return application
 
@@ -626,20 +613,26 @@ class UpdateApplicationActionType(UndoableActionType):
 
     @classmethod
     def undo(cls, user: AbstractUser, params: Params, action_being_undone: Action):
-        application = CoreHandler().get_application(params.application_id).specific
-        CoreHandler().update_application(
-            user,
-            application,
-            name=params.original_application_name,
-            **params.original_data,
+        cls._apply_update(
+            user, params, params.original_application_name, params.original_data
         )
 
     @classmethod
     def redo(cls, user: AbstractUser, params: Params, action_being_redone: Action):
-        application = CoreHandler().get_application(params.application_id).specific
-        CoreHandler().update_application(
-            user, application, name=params.application_name, **params.data
-        )
+        cls._apply_update(user, params, params.application_name, params.data)
+
+    @staticmethod
+    def _apply_update(
+        user: AbstractUser, params: Params, name: Optional[str], values: Dict[str, Any]
+    ) -> None:
+        handler = CoreHandler()
+        application = handler.get_application(
+            params.application_id,
+            base_queryset=Application.objects.select_for_update(of=("self",)),
+        ).specific
+        if params.application_name != params.original_application_name:
+            values = {**values, "name": name}
+        handler.update_application(user, application, **values)
 
     @classmethod
     def get_long_description(cls, params_dict: Dict[str, Any], *args, **kwargs) -> str:
