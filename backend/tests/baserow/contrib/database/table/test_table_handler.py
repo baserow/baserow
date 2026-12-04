@@ -20,6 +20,7 @@ from baserow.contrib.database.fields.dependencies.handler import (
 )
 from baserow.contrib.database.fields.dependencies.models import FieldDependency
 from baserow.contrib.database.fields.exceptions import (
+    InvalidBaserowFieldName,
     MaxFieldLimitExceeded,
     MaxFieldNameLengthExceeded,
 )
@@ -36,6 +37,7 @@ from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.table.cache import invalidate_table_in_model_cache
 from baserow.contrib.database.table.constants import LAST_MODIFIED_BY_COLUMN_NAME
 from baserow.contrib.database.table.exceptions import (
+    InitialTableDataDuplicateName,
     InitialTableDataLimitExceeded,
     InvalidInitialTableData,
     TableDoesNotExist,
@@ -293,6 +295,40 @@ def test_fill_table_with_initial_data(data_fixture):
     )
 
     assert table.field_set.count() == 5
+
+
+@pytest.mark.django_db
+def test_create_table_with_data_containing_null_characters(data_fixture):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    table_handler = TableHandler()
+
+    # PostgreSQL can't store NUL characters, so they're removed from the field
+    # names instead of failing the whole import.
+    table, error_report = table_handler.create_table(
+        user,
+        database,
+        name="Table",
+        data=[["Na\x00me", 1], ["value", "2"]],
+        first_row_header=True,
+    )
+
+    assert error_report == {}
+    fields = list(TextField.objects.filter(table=table).order_by("order"))
+    assert [f.name for f in fields] == ["Name", "1"]
+    row = table.get_model().objects.get()
+    assert getattr(row, f"field_{fields[0].id}") == "value"
+
+    # Names that only differ by NUL characters are duplicates once removed.
+    with pytest.raises(InitialTableDataDuplicateName):
+        table_handler.create_table(
+            user, database, name="Table", data=[["A", "A\x00"]], first_row_header=True
+        )
+
+    with pytest.raises(InvalidBaserowFieldName):
+        table_handler.create_table(
+            user, database, name="Table", data=[["A", "\x00"]], first_row_header=True
+        )
 
 
 @pytest.mark.django_db
