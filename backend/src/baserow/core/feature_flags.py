@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
 
 FF_ENABLE_ALL = "*"
+FF_MICROSOFT_INTEGRATION = "microsoft-integration"
 
 
 def get_user_feature_flags(user: "AbstractUser | AnonymousUser | None") -> set[str]:

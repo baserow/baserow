@@ -7,6 +7,9 @@ and/or released.
 
 Add/remove features flags to the list below:
 
+- `microsoft-integration` — the Microsoft integration: connecting a Microsoft account
+  and acting as it.
+
 ## Enabling feature flags
 
 To enable specific feature flags set the environment variable
