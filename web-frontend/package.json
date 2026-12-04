@@ -103,7 +103,7 @@
     "js-sha256": "^0.11.1",
     "jwt-decode": "^4.0.0",
     "lowlight": "^3.3.0",
-    "markdown-it": "14.3.3",
+    "markdown-it": "15.0.3",
     "markdown-it-task-lists": "^2.1.1",
     "marked": "17.0.6",
     "mitt": "^3.0.1",
