@@ -533,6 +533,18 @@ class TableModelTrashAndObjectsManager(models.Manager):
 
     def get_queryset(self):
         qs = TableModelQuerySet(self.model, using=self._db)
+        # Trashed fields stay on the model so inserts can fill their columns, but
+        # reads must not select them, because the trash cleanup drops those columns
+        # while other requests can still hold a model built before that.
+        trashed_names = {
+            field_object["name"]
+            for field_object in self.model._trashed_field_objects.values()
+        }
+        deferred = [
+            f.name for f in self.model._meta.concrete_fields if f.name in trashed_names
+        ]
+        if deferred:
+            qs = qs.defer(*deferred)
         return qs
 
 
