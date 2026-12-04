@@ -49,6 +49,7 @@ from baserow.core.utils import (
     Progress,
     find_unused_name,
     grouper,
+    remove_null_characters,
 )
 
 from .constants import (
@@ -535,7 +536,9 @@ class TableHandler:
         if largest_column_count == 0:
             raise InvalidInitialTableData("At least one column should be provided.")
 
-        fields = data.pop(0) if first_row_header else []
+        # PostgreSQL can't store NUL characters, and a header taken from an imported
+        # file can contain them.
+        fields = remove_null_characters(data.pop(0)) if first_row_header else []
 
         for i in range(len(fields), largest_column_count):
             fields.append(_("Field %d") % (i + 1,))
