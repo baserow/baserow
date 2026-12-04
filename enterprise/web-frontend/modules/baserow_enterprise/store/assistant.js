@@ -13,6 +13,16 @@ import {
   isTerminalStatus,
 } from '@baserow/modules/core/chatRuns/constants'
 
+function activeFollowerForChat(chat, rootGetters) {
+  if (!chat?.chatId) return null
+  return (
+    rootGetters['chatRuns/getFollowersOfChat'](
+      ASSISTANT_RUN_TYPE,
+      chat.chatId
+    ).findLast((follower) => !follower.finished) ?? null
+  )
+}
+
 function parseMessage(message) {
   return {
     role: message.type === 'human' ? 'human' : 'ai',
@@ -255,9 +265,14 @@ export const actions = {
     commit('SET_CHATS_REQUEST_ID', null)
   },
 
-  createChat({ commit }) {
+  createChat({ commit }, context) {
     const id = uuidv4()
-    commit('ADD_CHAT', { id, title: '' })
+    commit('ADD_CHAT', {
+      id,
+      title: '',
+      serviceFilter: context?.serviceFilter,
+      suggestions: context?.suggestions,
+    })
     commit('CLEAR_MESSAGES')
     commit('SET_CURRENT_CHAT_ID', id)
 
@@ -737,16 +752,17 @@ export const getters = {
   },
 
   activeFollower: (state, getters, rootState, rootGetters) => {
-    const chatId = getters.currentChat?.chatId
-    if (!chatId) {
-      return null
-    }
-    const followers = rootGetters['chatRuns/getFollowersOfChat'](
-      ASSISTANT_RUN_TYPE,
-      chatId
-    )
-    return followers.filter((follower) => !follower.finished).at(-1) ?? null
+    return activeFollowerForChat(getters.currentChat, rootGetters)
   },
+
+  runningServiceFilters: (state, getters, rootState, rootGetters) =>
+    state.chats
+      .filter(
+        (chat) =>
+          chat.serviceFilter &&
+          (chat.running || activeFollowerForChat(chat, rootGetters))
+      )
+      .map((chat) => chat.serviceFilter),
 
   messages: (state, getters) =>
     getters.activeFollower
@@ -774,6 +790,9 @@ export const getters = {
       table && scope.view ? rootGetters['view/get'](scope.view) : null
 
     const uiContext = {
+      ...(getters.currentChat?.serviceFilter && {
+        service_filter: getters.currentChat.serviceFilter,
+      }),
       applicationType: application?.type || null,
       // The workspace can be missing on workspace agnostic pages like the all
       // workspaces homepage.

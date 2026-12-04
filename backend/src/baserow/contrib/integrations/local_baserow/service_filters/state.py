@@ -418,6 +418,7 @@ def apply_operations(
     filters = list(state.filters)
     groups = list(state.groups)
     touched: set[str] = set()
+    reserved_ids = {f.id for f in filters}
     new_filter_count = 0
 
     def visible_filter(filter_id: str) -> int | None:
@@ -448,6 +449,9 @@ def apply_operations(
                 continue
             new_filter_count += 1
             new_id = f"new_filter_{new_filter_count}"
+            while new_id in reserved_ids:
+                new_filter_count += 1
+                new_id = f"new_filter_{new_filter_count}"
             filters.append(
                 StateFilter(
                     id=new_id,

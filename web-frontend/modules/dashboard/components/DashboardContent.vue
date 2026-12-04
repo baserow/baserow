@@ -1,10 +1,7 @@
 <template>
   <div>
     <div class="layout__col-2-2 dashboard-app__layout">
-      <div
-        class="dashboard-app__layout-scrollable"
-        :style="{ width: `calc(100% - ${sidebarWidth}px)` }"
-      >
+      <div class="dashboard-app__layout-scrollable">
         <div
           class="dashboard-app__content"
           :class="{
@@ -35,7 +32,6 @@
         v-if="isEditMode && !loading"
         :dashboard="dashboard"
         :store-prefix="storePrefix"
-        :style="{ width: `${sidebarWidth}px` }"
       />
     </div>
   </div>
@@ -82,12 +78,6 @@ export default {
   },
   emits: ['widget-variation-selected'],
   computed: {
-    sidebarWidth() {
-      if (this.isEditMode) {
-        return 352
-      }
-      return 0
-    },
     isEditMode() {
       return this.$store.getters[
         `${this.storePrefix}dashboardApplication/isEditMode`

@@ -109,6 +109,12 @@ export default {
       // Identifies the data source to the filter form, e.g. for Kuma.
       serviceFilterTarget: computed(() => ({
         kind: 'builder_data_source',
+        pageParameters: [
+          ...(this.page.path_params || []),
+          ...(this.page.query_params || []),
+        ],
+        hasUserSource: Boolean(this.builder.user_sources?.length),
+        name: this.dataSource?.name,
         id: this.dataSource?.id,
       })),
     }

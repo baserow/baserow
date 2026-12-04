@@ -74,6 +74,10 @@
         <div v-if="outcomeKey(message)" class="assistant__message-run-outcome">
           {{ $t(outcomeKey(message)) }}
         </div>
+        <slot
+          v-if="message.role === 'ai' && isLastMessage(index)"
+          name="last-reply-actions"
+        />
         <template
           v-if="
             message.content && !message.reasoning && !isBusy(message, index)
