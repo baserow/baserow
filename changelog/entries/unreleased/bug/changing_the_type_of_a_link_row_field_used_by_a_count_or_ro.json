@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Changing the type of a link row field no longer fails when a count or rollup field in the linked table goes through its related field.",
+    "message": "Fix an error when changing the type of a link row field that other fields look up through",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "database",

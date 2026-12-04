@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from baserow.contrib.database.fields.models import (
         CountField,
         LinkRowField,
+        LookupField,
         RollupField,
     )
 
@@ -681,6 +682,10 @@ def test_convert_rollup_to_text_field_via_api(data_fixture, api_client):
             "count",
             {},
         ),
+        (
+            "lookup",
+            {},
+        ),
     ],
 )
 @pytest.mark.parametrize(
@@ -720,7 +725,7 @@ def test_remove_dependent_count_rollup_field_through_field(
         name="number", table=referenced_table
     )
 
-    test_field: "CountField|RollupField" = fhandler.create_field(
+    test_field: "CountField|RollupField|LookupField" = fhandler.create_field(
         user,
         table,
         field_type,
@@ -732,15 +737,15 @@ def test_remove_dependent_count_rollup_field_through_field(
 
     assert test_field.through_field_id == linkrowfield.id
 
-    # Before the fix, this raised DoesNotExist (has_related_field=False) or
-    # IntegrityError (type change) for test_field.through_field.
+    # Both updates delete the link row field that test_field goes through.
     fhandler.update_field(
         user=user, field=linkrowfield.link_row_related_field, **update_kwargs
     )
 
     test_field.refresh_from_db()
     assert test_field.through_field_id is None
-    assert test_field.error == "references the deleted or unknown field "
+    # A lookup also names the field it can't find.
+    assert test_field.error.startswith("references the deleted or unknown field ")
 
 
 @pytest.mark.django_db
