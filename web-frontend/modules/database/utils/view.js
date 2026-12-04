@@ -291,7 +291,9 @@ export const TreeGroupNode = class {
 
       if (this.filterType === 'AND' && !matches) {
         return false
-      } else if (this.filterType === 'OR' && matches) {
+      } else if (this.filterType === 'OR' && matches && child.hasValidFilter) {
+        // A group without a filter that can be checked here doesn't decide an
+        // OR, like an empty group on the backend.
         return true
       }
     }
