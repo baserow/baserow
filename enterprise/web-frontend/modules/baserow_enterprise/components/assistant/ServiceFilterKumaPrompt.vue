@@ -6,6 +6,12 @@
     :icon-only="!builder"
     :submit-label="$t('kumaInlinePrompt.createFilters')"
     :working-label="$t('serviceFilterKumaPrompt.working')"
+    :chat-open="
+      matchesTarget(store.getters['assistant/currentChat']?.serviceFilter)
+    "
+    :chat-working="
+      store.getters['assistant/runningServiceFilters'].some(matchesTarget)
+    "
     can-chat
     error-name="dataSource"
     :suggestions="suggestions"
@@ -59,6 +65,15 @@ const suggestions = computed(() =>
       )
     : []
 )
+function matchesTarget(serviceFilter) {
+  const { kind, id, table_id: tableId } = actionParameters.value
+  return (
+    serviceFilter?.kind === kind &&
+    serviceFilter?.id === id &&
+    serviceFilter?.table_id === tableId
+  )
+}
+
 function openChat(draft) {
   const { kind, id, name } = target.value
   store.dispatch('assistant/setPendingPrompt', {

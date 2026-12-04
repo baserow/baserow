@@ -6,13 +6,16 @@
       'kuma-inline-prompt--open': isCardShown && !inlineHost && !sidebar,
     }"
   >
-    <template v-if="!isCardShown || sidebar || inlineHost">
+    <template
+      v-if="!showChatProgress && (!isCardShown || sidebar || inlineHost)"
+    >
       <button
         ref="trigger"
         v-tooltip="iconOnly && !isCardShown ? buttonLabel : null"
         type="button"
         :aria-label="iconOnly ? buttonLabel : undefined"
         :aria-expanded="isCardShown"
+        :disabled="state === 'working'"
         class="kuma-inline-prompt__link"
         @click="isCardShown ? closePrompt() : openPrompt()"
       >
@@ -23,7 +26,15 @@
 
     <Teleport :to="inlineHost || 'body'" :disabled="!inlineHost">
       <div
-        v-if="state === 'done'"
+        v-if="showChatProgress"
+        role="status"
+        class="kuma-inline-prompt__working kuma-inline-prompt__working--compact"
+      >
+        <ChatTyping />
+        {{ $t('kumaInlinePrompt.chatWorking') }}
+      </div>
+      <div
+        v-else-if="state === 'done'"
         role="status"
         class="kuma-inline-prompt__done"
       >
@@ -126,9 +137,7 @@
         <template v-else>
           <p class="kuma-inline-prompt__request">{{ prompt }}</p>
           <div role="status" class="kuma-inline-prompt__working">
-            <span class="kuma-inline-prompt__dots" aria-hidden="true">
-              <span></span><span></span><span></span>
-            </span>
+            <ChatTyping />
             {{ workingLabel || $t('kumaInlinePrompt.working') }}
           </div>
         </template>
@@ -178,6 +187,7 @@ import {
 import cloneDeep from 'lodash/cloneDeep'
 import isEqual from 'lodash/isEqual'
 import { useStore } from 'vuex'
+import ChatTyping from '@baserow/modules/core/components/chat/ChatTyping'
 import AssistantService from '@baserow_enterprise/services/assistant'
 import { isAssistantAvailable } from '@baserow_enterprise/utils/assistant'
 
@@ -215,6 +225,8 @@ const props = defineProps({
   /** The name of the error messages to show, see `getMessage`. */
   errorName: { type: String, default: null },
   canChat: Boolean,
+  chatOpen: Boolean,
+  chatWorking: Boolean,
   needsClarification: Boolean,
   iconOnly: Boolean,
   workspace: { type: Object, default: null },
@@ -248,6 +260,9 @@ const canUndoDraft = computed(
 const { target, panel } = app.$kumaEditor
 const id = useId()
 const sidebar = computed(() => target.value?.id === id)
+const showChatProgress = computed(
+  () => props.chatWorking || (sidebar.value && state.value === 'working')
+)
 const pendingMessage = ref('')
 const chatMessages = computed(() => {
   const messages = turns.value.flatMap((turn, index) => [
@@ -269,7 +284,8 @@ const isOverlayOpen = inject('isOverlayOpen', () => true)
 const register = inject('registerChild', null)
 const unregister = inject('unregisterChild', null)
 const child = {
-  getTeleportedElement: () => (sidebar.value ? panel.value : null),
+  getTeleportedElement: () =>
+    sidebar.value || (!target.value && props.chatOpen) ? panel.value : null,
 }
 onMounted(() => register?.(child))
 onBeforeUnmount(() => {

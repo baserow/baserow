@@ -164,42 +164,11 @@
   @include rounded($rounded);
 }
 
-.kuma-inline-prompt__dots {
-  display: flex;
-  gap: 4px;
-
-  span {
-    width: 6px;
-    height: 6px;
-    border-radius: 3px;
-    background-color: $palette-cyan-600;
-    animation: kuma-inline-prompt-pulse 1.2s ease-in-out infinite;
-
-    &:nth-child(2) {
-      animation-delay: 0.2s;
-    }
-
-    &:nth-child(3) {
-      animation-delay: 0.4s;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    span {
-      animation: none;
-    }
-  }
-}
-
-@keyframes kuma-inline-prompt-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-
-  50% {
-    opacity: 1;
-  }
+.kuma-inline-prompt__working--compact {
+  min-height: 28px;
+  margin: 0;
+  padding: 2px 6px;
+  color: $palette-cyan-900;
 }
 
 .kuma-inline-prompt__footer {
@@ -266,10 +235,18 @@
   margin-top: 8px;
 }
 
-.filters__footer:has(.kuma-inline-prompt--open) {
+.filters__footer:has(
+  .kuma-inline-prompt--open,
+  .kuma-inline-prompt__working--compact
+) {
   flex-wrap: wrap;
+}
 
-  .filters__footer-end {
-    display: contents;
-  }
+.filters__footer-end:has(.kuma-inline-prompt--open) {
+  display: contents;
+}
+
+.filters__footer-end:has(.kuma-inline-prompt__working--compact) {
+  flex-basis: 100%;
+  margin-top: 4px;
 }

@@ -1241,6 +1241,7 @@
     "filterContext": "Filters · {name}",
     "createWithKuma": "Create with Kuma AI",
     "working": "Working…",
+    "chatWorking": "Kuma is working…",
     "workingHint": "Usually takes a few seconds",
     "keyboardHint": "Enter to send · Shift + Enter for a new line",
     "tryAgain": "Try again",
