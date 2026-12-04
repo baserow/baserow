@@ -2,8 +2,8 @@
   <div v-if="!redirecting" class="placeholder">
     <div class="placeholder__logo">
       <a
-        v-if="!shouldCloseTab"
-        :href="$router.resolve(homeRoute).fullPath"
+        v-if="!shouldCloseTab && homeRoute"
+        :href="homeHref"
         @click.prevent="clearAndNavigate(homeRoute)"
       >
         <Logo class="placeholder__logo-image" />
@@ -15,7 +15,7 @@
       {{ $t('errorLayout.notFound') }}
     </p>
     <p v-else class="placeholder__content">{{ content }}</p>
-    <div class="placeholder__action">
+    <div v-if="shouldCloseTab || homeRoute" class="placeholder__action">
       <Button
         v-if="shouldCloseTab"
         type="primary"
@@ -28,7 +28,7 @@
       <Button
         v-else
         tag="a"
-        :href="$router.resolve(homeRoute).fullPath"
+        :href="homeHref"
         type="primary"
         icon="iconoir-home"
         size="large"
@@ -75,18 +75,34 @@ export default {
     shouldCloseTab() {
       return this.error.data?.closeTab === true
     },
-    routeName() {
-      return this.$route.name
-    },
     homeRoute() {
-      return {
-        name: this.routeName,
-        params: {
-          builderId: this.$route.params.builderId,
-          pathMatch: '',
-        },
-        query: null,
+      if (
+        this.$route.name === 'application-builder-page' ||
+        this.$route.name === 'application-builder-preview'
+      ) {
+        return {
+          name: this.$route.name,
+          params: {
+            builderId: this.$route.params.builderId,
+            pathMatch: '',
+          },
+          query: null,
+        }
       }
+      // The URL matches no page of the application, like an unknown URL or the
+      // health check. On the hostname of a published application, the home page
+      // is still the root.
+      if (this.$router.hasRoute('application-builder-page')) {
+        return { name: 'application-builder-page', params: { pathMatch: '' } }
+      }
+      // In the preview, the application to go back to is part of the URL, so
+      // there is no home page without a matching route.
+      return null
+    },
+    homeHref() {
+      return this.homeRoute
+        ? this.$router.resolve(this.homeRoute).fullPath
+        : null
     },
   },
   methods: {
