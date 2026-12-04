@@ -374,6 +374,18 @@ case "$1" in
     ci-check-migrations)
         exec just check-migrations
     ;;
+    celery-all-in-one)
+      if [[ "$MIGRATE_ON_STARTUP" == "true" ]]; then
+        echo "Waiting for the local backend to finish migrations before starting Celery."
+        until curl -fsS --max-time 2 "http://localhost:$BASEROW_BACKEND_PORT/api/_health/" >/dev/null 2>&1; do
+          sleep 2
+        done
+      fi
+      export OTEL_SERVICE_NAME=celery-worker-combined
+      export CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool
+      start_celery_worker -Q celery,export,automation_workflow,chat_run -n default-worker@%h \
+        --pool custom --disable-prefetch -B --scheduler redbeat.RedBeatScheduler "${@:2}"
+    ;;
     celery-worker)
       if [[ -n "${BASEROW_RUN_MINIMAL}" && $BASEROW_AMOUNT_OF_WORKERS == "1" ]]; then
         export OTEL_SERVICE_NAME="celery-worker-combined"

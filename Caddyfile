@@ -34,6 +34,10 @@
     }
 }
 
+(nuxt_frontend) {
+    reverse_proxy {$PRIVATE_WEB_FRONTEND_URL:localhost:3000}
+}
+
 {$BASEROW_CADDY_ADDRESSES} {
     tls {
         on_demand
@@ -77,5 +81,5 @@
         }
     }
 
-    reverse_proxy {$PRIVATE_WEB_FRONTEND_URL:localhost:3000}
+    import {$BASEROW_CADDY_FRONTEND_HANDLER:nuxt_frontend}
 }

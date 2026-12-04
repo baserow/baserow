@@ -12,7 +12,7 @@
  * By using a standard ES module import/export, we achieve the same result reliably.
  */
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import baseConfig from './nuxt.config.base.ts'
@@ -42,9 +42,36 @@ function sentryWillUploadSourceMaps() {
 }
 
 const uploadsSourceMaps = sentryWillUploadSourceMaps()
+const staticBuild = process.env.BASEROW_STATIC_BUILD === '1'
 
 export default {
   ...baseConfig,
+  ssr: !staticBuild,
+  spaLoadingTemplate: staticBuild && './spa-loading-template.html',
+  experimental: {
+    ...baseConfig.experimental,
+    spaLoadingTemplateLocation: 'body',
+  },
+  i18n: {
+    ...baseConfig.i18n,
+    experimental: { prerenderMessages: staticBuild },
+  },
+  hooks: {
+    'nitro:init'(nitro) {
+      if (staticBuild) {
+        nitro.hooks.hook('prerender:done', async () => {
+          const { publicEnvMapping } = await import('../env-remap.mjs')
+          writeFileSync(
+            join(nitro.options.output.dir, 'frontend-config.json'),
+            JSON.stringify({
+              defaults: nitro.options.runtimeConfig.public,
+              env: publicEnvMapping,
+            })
+          )
+        })
+      }
+    },
+  },
   nitro: {
     ...baseConfig.nitro,
     // Precompress the static assets at build time, so that they're served with

@@ -21,6 +21,7 @@ services:
       - baserow_all_in_one_data:/baserow/data
     healthcheck:
       test: [ "CMD-SHELL", "/baserow/backend/docker/docker-entrypoint.sh backend-healthcheck" ]
+      start_period: 10m
       interval: 10s
       timeout: 5s
       retries: 5

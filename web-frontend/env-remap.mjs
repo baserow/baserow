@@ -10,10 +10,7 @@
  */
 
 // Mapping: legacy env var -> NUXT runtime config env var
-const envMapping = {
-  // Private config (server-only)
-  PRIVATE_BACKEND_URL: 'NUXT_PRIVATE_BACKEND_URL',
-
+export const publicEnvMapping = {
   // Public config (available on client via SSR)
   PUBLIC_BACKEND_URL: 'NUXT_PUBLIC_PUBLIC_BACKEND_URL',
   PUBLIC_WEB_FRONTEND_URL: 'NUXT_PUBLIC_PUBLIC_WEB_FRONTEND_URL',
@@ -76,6 +73,11 @@ const envMapping = {
   MEDIA_URL: 'NUXT_PUBLIC_MEDIA_URL',
   BASEROW_EXTRA_CLIENT_SCRIPT_URLS:
     'NUXT_PUBLIC_BASEROW_EXTRA_CLIENT_SCRIPT_URLS',
+}
+
+const envMapping = {
+  ...publicEnvMapping,
+  PRIVATE_BACKEND_URL: 'NUXT_PRIVATE_BACKEND_URL',
 }
 
 // Remap env vars: only if legacy var exists AND NUXT_ var is not already set

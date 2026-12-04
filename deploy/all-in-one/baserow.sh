@@ -26,10 +26,6 @@ backend-cmd CMD      : Runs the specified backend command, use the help command 
 backend-cmd-with-db  : Starts the embedded postgres database and then runs any supplied
                        backend command normally. Useful for running one off commands
                        that require the database like backups and restores.
-web-frontend-cmd CMD : Runs the specified web-frontend command, use help to show all
-install-plugin   CMD : Installs a plugin (append --help for more info).
-uninstall-plugin CMD : Un-installs a plugin (append --help for more info).
-list-plugins     CMD : Lists currently installed plugins.
 help                 : Show this message.
 """
 }
@@ -327,23 +323,6 @@ case "$1" in
     backend-cmd)
       cd /baserow/backend
       docker_safe_exec /baserow/backend/docker/docker-entrypoint.sh "${@:2}"
-    ;;
-    web-frontend-cmd)
-      cd /baserow/web-frontend
-      docker_safe_exec /baserow/web-frontend/docker/docker-entrypoint.sh "${@:2}"
-    ;;
-    install-plugin)
-      exec /baserow/plugins/install_plugin.sh --runtime "${@:2}"
-    ;;
-    uninstall-plugin)
-      export BASEROW_DISABLE_PLUGIN_INSTALL_ON_STARTUP="on"
-      # We need the database to uninstall as the plugin might need to unapply migrations
-      # Whereas when installing any database changes can just be normal migrations which
-      # will then be run on startup.
-      run_cmd_with_db /baserow/plugins/uninstall_plugin.sh "${@:2}"
-    ;;
-    list-plugins)
-      exec /baserow/plugins/list_plugins.sh "${@:2}"
     ;;
     *)
         echo "Command given was $*"

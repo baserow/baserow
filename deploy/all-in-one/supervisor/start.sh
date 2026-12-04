@@ -92,14 +92,7 @@ else
 fi
 
 # ========================
-# = INSTALL PLUGINS
-# ========================
-
-source /baserow/plugins/utils.sh
-startup_plugin_setup
-
-# ========================
 # = STARTUP SUPERVISOR
 # ========================
 startup_echo "Starting all Baserow processes:"
-exec /usr/local/bin/supervisord --configuration "${SUPERVISOR_CONF:-/baserow/supervisor/supervisor.conf}"
+exec /usr/local/bin/python -m supervisor.supervisord --configuration "${SUPERVISOR_CONF:-/baserow/supervisor/supervisor.conf}"

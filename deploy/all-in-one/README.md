@@ -506,23 +506,19 @@ horizontally.
 
 ### Scaling Options
 
-This image has the following "horizontal scaling" environment variables:
+Both all-in-one targets serve a static Nuxt client using Caddy and Django. Node is
+only needed to build the image. The full image includes PostgreSQL and Redis.
+The lite image connects to external PostgreSQL and Redis.
 
-1. `BASEROW_AMOUNT_OF_GUNICORN_WORKERS` this controls the number of REST API
-   workers (the things that do most of the API work) per container.
-2. `BASEROW_AMOUNT_OF_WORKERS` controls the number of background task celery
-   runners, these run realtime collaboration tasks, cleanup jobs and other slow tasks
-   like big file exports/imports.
-    1. If you are scaling many of these containers you probably only need one or two
-       of these background workers per container as they will all pool together and
-       collect background tasks submitted from any other container via Redis.
-3. You can make the image launch fewer internal processes and hence reduce memory usage
-   by setting `BASEROW_RUN_MINIMAL=yes` AND `BASEROW_AMOUNT_OF_WORKERS=1`.
-    1. This will cause this image to only launch a single celery task
-       process which handles both the fast and slow queues. The consequence of this is
-       that there is only one process handling tasks per container and so a slow task
-       such as a snapshot of a large Baserow database might delay a fast queue task
-       like sending a realtime row updated signal to all users looking at a table.
+- `BASEROW_AMOUNT_OF_GUNICORN_WORKERS` defaults to 1 ASGI worker serving HTTP
+  and WebSocket requests. Increase it when CPU-bound API requests compete.
+- `BASEROW_AMOUNT_OF_WORKERS` defaults to 2 concurrent tasks in one threaded
+  Celery worker. It consumes all four queues and runs the RedBeat scheduler.
+  Long-running tasks share the available slots with interactive work. Threads
+  use cooperative time limits and may finish blocking calls after a deadline.
+
+Use `BASEROW_EXTRA_CLIENT_SCRIPT_URLS` to configure Enterprise custom client
+scripts at startup. The all-in-one image no longer installs package-based plugins.
 
 ## Backing up and Restoring Baserow
 
