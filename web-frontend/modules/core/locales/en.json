@@ -1531,15 +1531,14 @@
     "submitButton": "Update frequency"
   },
   "formulaInputField": {
-    "promptTitle": "Runtime formula",
+    "promptTitle": "Write a formula",
     "promptTooltip": "Ask Kuma to write a runtime formula",
     "promptPlaceholder": "What should this formula return?",
     "greetingSuggestion": "Write a welcome message",
     "todaySuggestion": "Show today’s date",
     "yearSuggestion": "Return the current year",
-    "doubleSuggestion": "Double {name}",
-    "yesNoSuggestion": "Show Yes or No for {name}",
-    "useValueSuggestion": "Include {name} in a message",
+    "yesNoSuggestion": "Show “{name}” as yes or no",
+    "useValueSuggestion": "Show “{name}”",
     "errorInvalidFormula": "The formula is invalid.",
     "advancedFormulaMode": "Advanced formula mode",
     "invalidFormulaTitle": "Invalid formula",
