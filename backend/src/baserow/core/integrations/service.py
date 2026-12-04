@@ -33,15 +33,42 @@ from baserow.core.integrations.signals import (
     integration_updated,
 )
 from baserow.core.integrations.types import IntegrationForUpdate, UpdatedIntegration
+from baserow.core.integrations.usage_permissions import (
+    IntegrationUsagePermissionsHandler,
+)
 from baserow.core.models import Application, SharedApplication, Workspace
 from baserow.core.registries import application_type_registry
 from baserow.core.trash.handler import TrashHandler
+from baserow.core.usage_permissions.handler import UsagePermissions
+from baserow.core.usage_permissions.types import UsagePolicy
 from baserow.core.utils import extract_undo_redo_values
 
 
 class IntegrationService:
     def __init__(self):
         self.handler = IntegrationHandler()
+
+    def _validate_usage_permissions(
+        self, user: AbstractUser, application: Application, policy: UsagePolicy
+    ) -> None:
+        """Only workspace administrators may restrict workspace integrations."""
+        from rest_framework import serializers
+
+        if not self.handler.is_shared_application(application):
+            if policy is None:
+                return
+            raise serializers.ValidationError(
+                {
+                    "usage_permissions": "Only workspace integrations have a usage policy."
+                }
+            )
+        CoreHandler().check_permissions(
+            user,
+            CreateIntegrationWorkspaceOperationType.type,
+            workspace=application.workspace,
+            context=application.workspace,
+        )
+        UsagePermissions.validate(policy, application.workspace)
 
     def get_default_integration(
         self, user: AbstractUser, application: Application, integration_type: str | None
@@ -65,6 +92,7 @@ class IntegrationService:
             integration
             for integration in self.handler.get_usable_integrations(application)
             if integration.get_type().type == integration_type
+            and IntegrationUsagePermissionsHandler.allows_association(integration, user)
         ]
         if not integrations:
             return None
@@ -250,7 +278,9 @@ class IntegrationService:
         user: AbstractUser,
         integration: Integration,
         application: Application,
-    ):
+        *,
+        existing_integration_id: int | None = None,
+    ) -> None:
         """
         Checks that the user may use the integration from the given application:
         read it when it is one of the application's own, and see the workspace
@@ -261,9 +291,14 @@ class IntegrationService:
         :param user: The user to check.
         :param integration: The integration the user wants to use.
         :param application: The application the integration is used from.
+        :param existing_integration_id: The integration ID already stored on the
+            consumer, if any. Retaining it skips association permissions while
+            preserving the general read and workspace checks.
         :raises PermissionException: When the user isn't allowed.
         """
 
+        if integration.id != existing_integration_id:
+            IntegrationUsagePermissionsHandler.check_association(integration, user)
         if integration.application_id == application.id:
             CoreHandler().check_permissions(
                 user,
@@ -316,6 +351,9 @@ class IntegrationService:
                     application=shared_application
                 )
                 if integration.get_type().type in integration_types
+                and IntegrationUsagePermissionsHandler.allows_association(
+                    integration, user
+                )
             ],
         )
 
@@ -351,6 +389,10 @@ class IntegrationService:
             context=context,
         )
 
+        if "usage_permissions" in kwargs:
+            self._validate_usage_permissions(
+                user, application, kwargs["usage_permissions"]
+            )
         prepared_values = integration_type.prepare_values(
             kwargs, user, application=application
         )
@@ -463,6 +505,13 @@ class IntegrationService:
                 operation_name,
                 workspace=target_application.workspace,
                 context=context,
+            )
+
+        if "usage_permissions" in kwargs:
+            self._validate_usage_permissions(
+                user,
+                target_application or integration.application,
+                kwargs["usage_permissions"],
             )
 
         integration_type = integration.get_type()

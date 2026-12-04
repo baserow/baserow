@@ -10,6 +10,8 @@ from baserow.core.mixins import (
     TrashableModelMixin,
     WithRegistry,
 )
+from baserow.core.usage_permissions.models import UsagePermissionsPolicy
+from baserow.core.usage_permissions.types import UsagePolicy
 
 if TYPE_CHECKING:
     from baserow.core.models import Application
@@ -68,6 +70,11 @@ class Integration(
         return self.application
 
     @property
+    def usage_permissions(self) -> UsagePolicy:
+        """Expose the API policy while storing it in a dedicated model."""
+        return IntegrationUsagePermissions.objects.get_for(self)
+
+    @property
     def context_data(self):
         from baserow.core.integrations.registries import integration_type_registry
 
@@ -102,3 +109,15 @@ class Integration(
 
         queryset = Integration.objects.filter(application=before.application)
         return cls.get_unique_orders_before_item(before, queryset)[0]
+
+
+class IntegrationUsagePermissions(UsagePermissionsPolicy):
+    """A workspace integration's explicit delegates; absence allows everyone."""
+
+    owner_field_name = "integration"
+
+    integration = models.OneToOneField(
+        Integration,
+        on_delete=models.CASCADE,
+        related_name="usage_permissions_policy",
+    )

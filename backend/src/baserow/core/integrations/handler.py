@@ -5,6 +5,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Union, cast
 from zipfile import ZipFile
 
 from django.core.files.storage import Storage
+from django.db import transaction
 from django.db.models import Q, QuerySet
 
 from loguru import logger
@@ -24,6 +25,9 @@ from baserow.core.integrations.models import Integration
 from baserow.core.integrations.registries import (
     IntegrationType,
     integration_type_registry,
+)
+from baserow.core.integrations.usage_permissions import (
+    IntegrationUsagePermissionsHandler,
 )
 from baserow.core.models import (
     Application,
@@ -61,7 +65,9 @@ class IntegrationHandler:
             base_queryset if base_queryset is not None else Integration.objects.all()
         )
 
-        queryset = queryset.select_related("application__workspace")
+        queryset = queryset.select_related(
+            "application__workspace", "usage_permissions_policy"
+        )
 
         try:
             if specific:
@@ -69,7 +75,10 @@ class IntegrationHandler:
                 # We use the enhanced version of the queryset to get the related
                 # fields. This is also responsible for returning the specific instance.
                 integration = (
-                    gen_integration.get_type().get_queryset().get(id=integration_id)
+                    gen_integration.get_type()
+                    .get_queryset()
+                    .select_related("usage_permissions_policy")
+                    .get(id=integration_id)
                 )
                 integration.application = gen_integration.application
             else:
@@ -369,9 +378,13 @@ class IntegrationHandler:
             # Enhance the queryset for the given integration type for better perf
             def per_content_type_queryset_hook(model, queryset):
                 integration_type = integration_type_registry.get_by_model(model)
-                return integration_type.enhance_queryset(queryset)
+                return integration_type.enhance_queryset(queryset).select_related(
+                    "usage_permissions_policy"
+                )
 
-            queryset = queryset.select_related("application__workspace")
+            queryset = queryset.select_related(
+                "application__workspace", "usage_permissions_policy"
+            )
 
             return specific_iterator(
                 queryset, per_content_type_queryset_hook=per_content_type_queryset_hook
@@ -429,6 +442,7 @@ class IntegrationHandler:
             base_queryset=Integration.objects.filter(usable), specific=specific
         )
 
+    @transaction.atomic
     def create_integration(
         self,
         integration_type: IntegrationType,
@@ -473,6 +487,10 @@ class IntegrationHandler:
             application=application, order=order, **allowed_values
         )
         integration.save()
+        if "usage_permissions" in kwargs:
+            IntegrationUsagePermissionsHandler.set(
+                integration, kwargs["usage_permissions"]
+            )
 
         return integration
 
@@ -485,6 +503,7 @@ class IntegrationHandler:
 
         integration.delete()
 
+    @transaction.atomic
     def update_integration(
         self,
         integration_type: IntegrationType,
@@ -529,6 +548,10 @@ class IntegrationHandler:
             setattr(integration, key, value)
 
         integration.save()
+        if "usage_permissions" in kwargs:
+            IntegrationUsagePermissionsHandler.set(
+                integration, kwargs["usage_permissions"]
+            )
 
         return integration
 

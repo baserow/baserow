@@ -8,6 +8,7 @@ from baserow.api.applications.serializers import (
     PolymorphicApplicationResponseSerializer,
 )
 from baserow.api.polymorphic import PolymorphicSerializer
+from baserow.api.usage_permissions.serializers import UsagePermissionsField
 from baserow.core.integrations.models import Integration
 from baserow.core.integrations.registries import integration_type_registry
 
@@ -17,6 +18,7 @@ class IntegrationSerializer(serializers.ModelSerializer):
     Basic integration serializer mostly for returned values.
     """
 
+    usage_permissions = UsagePermissionsField(read_only=True)
     type = serializers.SerializerMethodField(help_text="The type of the integration.")
 
     @extend_schema_field(OpenApiTypes.STR)
@@ -25,7 +27,7 @@ class IntegrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Integration
-        fields = ("id", "application_id", "type", "name", "order")
+        fields = ("id", "application_id", "type", "name", "order", "usage_permissions")
         extra_kwargs = {
             "id": {"read_only": True},
             "application_id": {"read_only": True},
@@ -56,6 +58,7 @@ class CreateIntegrationSerializer(serializers.ModelSerializer):
         required=True,
         help_text="The type of the integration.",
     )
+    usage_permissions = UsagePermissionsField()
     before_id = serializers.IntegerField(
         required=False,
         help_text="If provided, creates the integration before the integration with "
@@ -64,10 +67,11 @@ class CreateIntegrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Integration
-        fields = ("before_id", "type", "name")
+        fields = ("before_id", "type", "name", "usage_permissions")
 
 
 class UpdateIntegrationSerializer(serializers.ModelSerializer):
+    usage_permissions = UsagePermissionsField()
     application_id = serializers.IntegerField(
         required=False,
         help_text="Moves the integration to this application, which can only be the "
@@ -77,7 +81,7 @@ class UpdateIntegrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Integration
-        fields = ("name", "application_id")
+        fields = ("name", "application_id", "usage_permissions")
         extra_kwargs = {
             "name": {"required": False},
         }

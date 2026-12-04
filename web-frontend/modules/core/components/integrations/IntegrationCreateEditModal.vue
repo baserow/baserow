@@ -21,6 +21,11 @@
         :default-values="create ? getDefaultIntegrationValues() : integration"
         :integration-type="actualIntegrationType"
         :service-types="serviceTypes"
+        :hidden-form-fields="
+          create && actualIntegrationType.createsItself
+            ? ['usage_permissions']
+            : []
+        "
         @submitted="submit"
         @created="createdBySelf"
       />
