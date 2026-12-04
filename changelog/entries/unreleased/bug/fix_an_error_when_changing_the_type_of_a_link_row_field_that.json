@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Fix an error when changing the type of a link row field that other fields look up through",
+    "message": "Fix an error when changing the type of a link row field that count, rollup or lookup fields go through",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "database",
