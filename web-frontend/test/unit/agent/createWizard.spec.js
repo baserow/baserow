@@ -344,6 +344,45 @@ describe('AgentCreateModal', () => {
     expect(create()).toBeUndefined()
   })
 
+  test.each([
+    [
+      'the API error code',
+      (request) =>
+        request.reply(400, {
+          error: 'ERROR_REQUEST_BODY_VALIDATION',
+          detail: {},
+        }),
+      'ERROR_REQUEST_BODY_VALIDATION',
+    ],
+    ['the status', (request) => request.reply(502), 'http_502'],
+    ['a lost connection', (request) => request.networkError(), 'network_error'],
+  ])('reports a failed creation with %s', async (_, fail, errorCode) => {
+    testApp.dontFailOnErrorResponses()
+    fail(testApp.mock.onPost('/applications/workspace/1/'))
+    const posthog = { capture: vi.fn() }
+    const wrapper = await open({ posthog })
+    await next(wrapper, 2)
+
+    await button(wrapper, 'agent.createApplication').trigger('click')
+    await flushPromises()
+
+    const failed = posthog.capture.mock.calls.filter(
+      ([event]) => event === 'agent_create_failed'
+    )
+    expect(failed).toEqual([
+      [
+        'agent_create_failed',
+        {
+          workspace_id: 1,
+          step: 'model',
+          origin: 'own',
+          suggestion: null,
+          error_code: errorCode,
+        },
+      ],
+    ])
+  })
+
   test('stays open with the error when the agent is not created', async () => {
     testApp.dontFailOnErrorResponses()
     const select = vi.spyOn(agentType, 'select').mockResolvedValue(true)
@@ -351,8 +390,7 @@ describe('AgentCreateModal', () => {
       error: 'ERROR_REQUEST_BODY_VALIDATION',
       detail: {},
     })
-    const posthog = { capture: vi.fn() }
-    const wrapper = await open({ posthog })
+    const wrapper = await open()
     await next(wrapper, 2)
 
     await button(wrapper, 'agent.createApplication').trigger('click')
@@ -361,12 +399,6 @@ describe('AgentCreateModal', () => {
     expect(wrapper.find('.alert').exists()).toBe(true)
     expect(wrapper.emitted('created')).toBeUndefined()
     expect(select).not.toHaveBeenCalled()
-    expect(posthog.capture).toHaveBeenLastCalledWith('agent_create_failed', {
-      workspace_id: 1,
-      step: 'model',
-      origin: 'own',
-      error_code: 'ERROR_REQUEST_BODY_VALIDATION',
-    })
     expect(
       button(wrapper, 'agent.createApplication').attributes('disabled')
     ).toBeUndefined()
@@ -375,10 +407,16 @@ describe('AgentCreateModal', () => {
   test('shows an error when the tools cannot be read', async () => {
     testApp.dontFailOnErrorResponses()
     testApp.mock.onGet('/agent/tools/workspace/1/').reply(500)
+    const posthog = { capture: vi.fn() }
 
-    const wrapper = await open()
+    const wrapper = await open({ posthog })
 
     expect(wrapper.find('.alert').exists()).toBe(true)
+    // Nothing was created yet, so it isn't a failed creation.
+    expect(posthog.capture).not.toHaveBeenCalledWith(
+      'agent_create_failed',
+      expect.anything()
+    )
   })
 
   test('opens the agent and warns about what was not applied', async () => {
@@ -440,7 +478,7 @@ describe('AgentCreateModal', () => {
 
       const viewed = (step, stepOrigin = origin) => [
         'agent_create_step_viewed',
-        { workspace_id: 1, step, origin: stepOrigin, models_available: 2 },
+        { workspace_id: 1, step, origin: stepOrigin, model_count: 2 },
       ]
       expect(posthog.capture.mock.calls).toEqual([
         viewed('describe', null),

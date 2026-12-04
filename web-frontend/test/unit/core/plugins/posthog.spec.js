@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useNuxtApp, useRouter, useRuntimeConfig } from '#imports'
 
 import plugin from '@baserow/modules/core/plugins/posthog'
+import { SIDEBAR_TYPES } from '@baserow/modules/core/utils/constants'
 import {
   getPosthogOptions,
   getPublishedPageViewProperties,
@@ -67,11 +68,20 @@ describe('posthog plugin', () => {
   })
 
   test.each([
-    [true, 7],
-    [false, null],
+    ['the selected workspace', true, {}, {}, 7],
+    ['no workspace when none is selected', false, {}, {}, null],
+    // The overview selects its workspace after the navigation has finished.
+    ['the workspace of the route', true, { workspaceId: '9' }, {}, 9],
+    [
+      'no workspace on a page outside of one',
+      true,
+      {},
+      { sidebarType: SIDEBAR_TYPES.ALL_WORKSPACES },
+      null,
+    ],
   ])(
-    'tags a page view with the selected workspace (selected: %s)',
-    async (selected, workspaceId) => {
+    'tags a page view with %s',
+    async (_, selected, params, meta, workspaceId) => {
       Object.assign(config, {
         posthogProjectApiKey: 'phc_test',
         posthogHost: HOST,
@@ -88,11 +98,11 @@ describe('posthog plugin', () => {
       await plugin.setup()
       const [trackPageView] = routerAfterEach.mock.calls[0]
 
-      trackPageView({ meta: {}, fullPath: '/database/1/table/2' })
+      trackPageView({ meta, params, fullPath: '/some/page' })
       await nextTick()
 
       expect(posthog.capture).toHaveBeenCalledWith('$pageview', {
-        $current_url: `${window.location.origin}/database/1/table/2`,
+        $current_url: `${window.location.origin}/some/page`,
         workspace_id: workspaceId,
       })
       store.commit('workspace/UNSELECT')

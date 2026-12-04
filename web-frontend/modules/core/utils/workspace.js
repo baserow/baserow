@@ -1,4 +1,34 @@
+import { SIDEBAR_TYPES } from '@baserow/modules/core/utils/constants'
 import { ConcurrentPriorityTaskQueue } from '@baserow/modules/core/utils/queue'
+
+/**
+ * The workspace a route explicitly points to. Pages can opt out or change the param
+ * by doing: `definePageMeta({ useRouteWorkspaceParam: 'none' })`.
+ *
+ * @param {object} route The route to read the workspace of.
+ * @returns {number|null} The workspace id, or `null` when the route names none.
+ */
+export const getRouteWorkspaceId = (route) => {
+  const param = route.meta.useRouteWorkspaceParam ?? 'workspaceId'
+  const workspaceId = parseInt(route.params[param], 10)
+  return Number.isNaN(workspaceId) ? null : workspaceId
+}
+
+/**
+ * The workspace a page is shown in. The route comes first because pages select
+ * their workspace without blocking the navigation, so right after a navigation
+ * the selected one can still be the workspace that was left.
+ *
+ * @param {object} route The route of the page.
+ * @param {object} selectedWorkspace The selected workspace, empty when none is.
+ * @returns {number|null} The workspace id, or `null` outside of a workspace.
+ */
+export const getPageWorkspaceId = (route, selectedWorkspace) => {
+  if (route.meta.sidebarType === SIDEBAR_TYPES.ALL_WORKSPACES) {
+    return null
+  }
+  return getRouteWorkspaceId(route) ?? selectedWorkspace.id ?? null
+}
 
 export const canListIdentities = (app, workspace) =>
   app.$hasPermission('workspace.list_identities', workspace, workspace.id)

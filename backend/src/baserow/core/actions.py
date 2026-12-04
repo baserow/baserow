@@ -379,20 +379,6 @@ class OrderApplicationsActionType(UndoableActionType):
         CoreHandler().order_applications(user, workspace, params.application_ids)
 
 
-def _application_types(applications: List[Application]) -> List[str]:
-    """
-    The type of each application, in the same order.
-
-    :param applications: The applications to name the types of.
-    :return: The application type names, like `database`.
-    """
-
-    return [
-        application_type_registry.get_by_model(application.specific_class).type
-        for application in applications
-    ]
-
-
 def _restore_application(user: AbstractUser, application_id: int) -> None:
     """
     Restores a trashed application under its own trash type, as some application
@@ -840,7 +826,9 @@ class InstallTemplateActionType(UndoableActionType):
             template.name,
             [app.id for app in installed_applications],
             **UserTemplateHandler().get_install_analytics_properties(template, user),
-            installed_application_types=_application_types(installed_applications),
+            installed_application_types=[
+                app.get_type().type for app in installed_applications
+            ],
         )
         cls.register_action(
             user, params, scope=cls.scope(workspace.id), workspace=workspace
@@ -1777,7 +1765,7 @@ class ImportApplicationsActionType(ActionType):
             workspace_name=workspace.name,
             application_ids=[app.id for app in applications],
             application_names=[app.name for app in applications],
-            application_types=_application_types(applications),
+            application_types=[app.get_type().type for app in applications],
             resource_id=resource.id,
             resource_file_name=resource.get_archive_name(),
         )
