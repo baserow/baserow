@@ -15,19 +15,25 @@ export const getRouteWorkspaceId = (route) => {
 }
 
 /**
- * The workspace a page is shown in. The route comes first because pages select
- * their workspace without blocking the navigation, so right after a navigation
- * the selected one can still be the workspace that was left.
+ * The workspace a page is shown in. A route that points to a workspace decides,
+ * because pages select their workspace without blocking the navigation, so the
+ * selected one can still be the workspace that was left. It only counts when the
+ * user has that workspace, so an id that can't be opened is never reported.
  *
  * @param {object} route The route of the page.
- * @param {object} selectedWorkspace The selected workspace, empty when none is.
+ * @param {object} store The store holding the workspaces of the user.
  * @returns {number|null} The workspace id, or `null` outside of a workspace.
  */
-export const getPageWorkspaceId = (route, selectedWorkspace) => {
+export const getPageWorkspaceId = (route, store) => {
   if (route.meta.sidebarType === SIDEBAR_TYPES.ALL_WORKSPACES) {
     return null
   }
-  return getRouteWorkspaceId(route) ?? selectedWorkspace.id ?? null
+  const routeWorkspaceId = getRouteWorkspaceId(route)
+  const workspace =
+    routeWorkspaceId === null
+      ? store.getters['workspace/getSelected']
+      : store.getters['workspace/get'](routeWorkspaceId)
+  return workspace?.id ?? null
 }
 
 export const canListIdentities = (app, workspace) =>

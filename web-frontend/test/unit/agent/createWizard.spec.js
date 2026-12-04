@@ -374,7 +374,6 @@ describe('AgentCreateModal', () => {
         'agent_create_failed',
         {
           workspace_id: 1,
-          step: 'model',
           origin: 'own',
           suggestion: null,
           error_code: errorCode,

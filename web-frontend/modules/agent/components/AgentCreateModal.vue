@@ -200,7 +200,6 @@ function captureCreateFailed({ handler }) {
   if (!handler) return
   $posthog?.capture('agent_create_failed', {
     workspace_id: props.workspace.id,
-    step: STEP_NAMES[step.value],
     origin: origin.value,
     suggestion: setup.value.suggestion,
     error_code: requestErrorCode(handler),

@@ -37,9 +37,30 @@ describe('posthog plugin', () => {
   })
 
   afterEach(() => {
+    const store = useNuxtApp().$store
+    store.commit('workspace/UNSELECT')
+    store.commit('workspace/SET_ITEMS', [])
     Object.assign(config, original)
     vi.restoreAllMocks()
   })
+
+  async function capturedPageView(route) {
+    Object.assign(config, {
+      posthogProjectApiKey: 'phc_test',
+      posthogHost: HOST,
+      publicWebFrontendUrl: window.location.origin,
+    })
+    await plugin.setup()
+    const [trackPageView] = routerAfterEach.mock.calls[0]
+
+    trackPageView({ ...route, fullPath: '/some/page' })
+    await nextTick()
+
+    const [event, properties] = posthog.capture.mock.calls.at(-1)
+    expect(event).toBe('$pageview')
+    expect(properties.$current_url).toBe(`${window.location.origin}/some/page`)
+    return properties.workspace_id
+  }
 
   test('does nothing when PostHog is not configured', async () => {
     Object.assign(config, { posthogProjectApiKey: '', posthogHost: '' })
@@ -68,47 +89,32 @@ describe('posthog plugin', () => {
   })
 
   test.each([
-    ['the selected workspace', true, {}, {}, 7],
-    ['no workspace when none is selected', false, {}, {}, null],
+    ['the selected workspace', {}, {}, 7],
     // The overview selects its workspace after the navigation has finished.
-    ['the workspace of the route', true, { workspaceId: '9' }, {}, 9],
+    ['the workspace of the route', { workspaceId: '9' }, {}, 9],
+    [
+      'no workspace for one the user does not have',
+      { workspaceId: '8' },
+      {},
+      null,
+    ],
     [
       'no workspace on a page outside of one',
-      true,
       {},
       { sidebarType: SIDEBAR_TYPES.ALL_WORKSPACES },
       null,
     ],
-  ])(
-    'tags a page view with %s',
-    async (_, selected, params, meta, workspaceId) => {
-      Object.assign(config, {
-        posthogProjectApiKey: 'phc_test',
-        posthogHost: HOST,
-        publicWebFrontendUrl: window.location.origin,
-      })
-      const store = useNuxtApp().$store
-      store.commit('workspace/SET_ITEMS', [{ id: 7 }])
-      if (selected) {
-        store.commit(
-          'workspace/SET_SELECTED',
-          store.getters['workspace/get'](7)
-        )
-      }
-      await plugin.setup()
-      const [trackPageView] = routerAfterEach.mock.calls[0]
+  ])('tags a page view with %s', async (_, params, meta, workspaceId) => {
+    const store = useNuxtApp().$store
+    store.commit('workspace/SET_ITEMS', [{ id: 7 }, { id: 9 }])
+    store.commit('workspace/SET_SELECTED', store.getters['workspace/get'](7))
 
-      trackPageView({ meta, params, fullPath: '/some/page' })
-      await nextTick()
+    expect(await capturedPageView({ meta, params })).toBe(workspaceId)
+  })
 
-      expect(posthog.capture).toHaveBeenCalledWith('$pageview', {
-        $current_url: `${window.location.origin}/some/page`,
-        workspace_id: workspaceId,
-      })
-      store.commit('workspace/UNSELECT')
-      store.commit('workspace/SET_ITEMS', [])
-    }
-  )
+  test('tags a page view with no workspace when none is selected', async () => {
+    expect(await capturedPageView({ meta: {}, params: {} })).toBe(null)
+  })
 
   test('keeps the preview of the editor like Baserow itself', async () => {
     Object.assign(config, {
