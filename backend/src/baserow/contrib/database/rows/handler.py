@@ -45,6 +45,7 @@ from baserow.contrib.database.fields.exceptions import (
     IncompatibleField,
 )
 from baserow.contrib.database.fields.field_cache import FieldCache
+from baserow.contrib.database.fields.fields import BaserowExpressionField
 from baserow.contrib.database.fields.operations import WriteFieldValuesOperationType
 from baserow.contrib.database.fields.registries import FieldType, field_type_registry
 from baserow.contrib.database.fields.utils import get_field_id_from_field_key
@@ -2758,11 +2759,19 @@ class RowHandler:
             obj._m2m_values = relations
 
             fields_with_pre_save = model.fields_requiring_refresh_after_update()
+            deferred_fields = obj.get_deferred_fields()
             for field_name in fields_with_pre_save:
+                model_field = model._meta.get_field(field_name)
+                # A deferred formula belongs to a trashed field. Its `pre_save` would
+                # only load the value to set it back, costing a query per row.
+                if field_name in deferred_fields and isinstance(
+                    model_field, BaserowExpressionField
+                ):
+                    continue
                 setattr(
                     obj,
                     field_name,
-                    model._meta.get_field(field_name).pre_save(obj, add=False),
+                    model_field.pre_save(obj, add=False),
                 )
 
             field_rules_handler.validate_row(obj)
