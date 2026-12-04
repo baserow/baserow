@@ -1,7 +1,7 @@
 import asyncio
 import json
 import time
-from functools import wraps
+from functools import partial, wraps
 from unittest.mock import ANY, call, patch
 from uuid import uuid4
 
@@ -323,8 +323,8 @@ def test_provider_output_validator_is_used_without_agent_provider_rules(
     "output,saved",
     [
         ("Hello\x00 from the agent", ("completed", "", "Hello from the agent")),
-        ("\n\n", ("failed", "failed", "")),
-        ("\x00 \n\x00", ("failed", "failed", "")),
+        ("\n\n", ("failed", "empty_reply", "")),
+        ("\x00 \n\x00", ("failed", "empty_reply", "")),
         ("Hello\ud800 from the agent", ("completed", "", "Hello from the agent")),
     ],
     ids=["null-characters", "blank", "blank-after-cleaning", "lone-surrogate"],
@@ -3130,22 +3130,32 @@ def test_a_failing_plugin_does_not_break_persisting_the_reply(reply_run):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("captured_by_sdk", [True, False])
 @pytest.mark.parametrize(
-    "error, error_code, sent",
+    "make_error, error_code, sent",
     [
         # The reply tells why it failed, so the provider's fault isn't sent.
-        (make_openai_error(429), "provider_rate_limited", []),
-        # A request Baserow built that the provider rejects is still sent.
-        (make_openai_error(400), "failed", ["BadRequestError"]),
+        (partial(make_openai_error, 429), "provider_rate_limited", []),
+        # A request Baserow built that the provider rejects is sent, once.
+        (
+            partial(make_openai_error, 400),
+            "provider_request_rejected",
+            ["BadRequestError"],
+        ),
+        (partial(RuntimeError, "Bug"), "failed", ["RuntimeError"]),
     ],
 )
 def test_a_failed_reply_reports_only_baserow_errors_to_sentry(
-    reply_run, mocker, sentry_events, error, error_code, sent
+    reply_run, mocker, sentry_events, make_error, error_code, sent, captured_by_sdk
 ):
+    # A sent error is marked as such, so each case needs its own.
+    error = make_error()
+
     async def stream(messages, info):
         # Like the Sentry AI client integrations, which capture the client error
-        # before re-raising it.
-        sentry_sdk.capture_exception(error)
+        # before re-raising it. Not every provider has one.
+        if captured_by_sdk:
+            sentry_sdk.capture_exception(error)
         raise error
         yield
 
