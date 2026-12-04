@@ -1,5 +1,8 @@
 # Plugin Installation
 
+The current all-in-one images support [custom client scripts](./custom-client-scripts.md).
+The package installation commands below describe older all-in-one releases and the separate service images.
+
 > Check out our [Plugin community sub-forum](https://community.baserow.io/c/plugins/17)
 > for community made plugins and further discussion.
 

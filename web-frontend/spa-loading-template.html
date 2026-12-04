@@ -1,0 +1,62 @@
+<style>
+  .startup-loader {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    background: white;
+  }
+  .startup-loader svg {
+    grid-area: 1 / 1;
+    animation: startup-pulse 1.2s ease-in-out infinite;
+  }
+  .startup-loader__mark,
+  .startup-loader--branded .startup-loader__dots {
+    display: none;
+  }
+  .startup-loader--branded .startup-loader__mark {
+    display: block;
+  }
+  @keyframes startup-pulse {
+    50% {
+      opacity: 0.45;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .startup-loader svg {
+      animation: none;
+    }
+  }
+</style>
+<div class="startup-loader" role="status" aria-label="Loading">
+  <svg
+    class="startup-loader__mark"
+    width="36"
+    height="36"
+    viewBox="0 0 30 30"
+    aria-hidden="true"
+  >
+    <g fill="#2bc3f1">
+      <rect width="7.4" height="7.4" rx="1.6" />
+      <rect x="11.3" width="18.7" height="7.4" rx="1.6" />
+    </g>
+    <rect y="11.3" width="30" height="7.4" rx="1.6" fill="#5190ef" />
+    <g fill="#4d68c4">
+      <rect y="22.6" width="18.7" height="7.4" rx="1.6" />
+      <rect x="22.6" y="22.6" width="7.4" height="7.4" rx="1.6" />
+    </g>
+  </svg>
+  <svg
+    class="startup-loader__dots"
+    width="32"
+    height="8"
+    viewBox="0 0 32 8"
+    fill="#78818b"
+    aria-hidden="true"
+  >
+    <circle cx="4" cy="4" r="3" />
+    <circle cx="16" cy="4" r="3" />
+    <circle cx="28" cy="4" r="3" />
+  </svg>
+</div>
