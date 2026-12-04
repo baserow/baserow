@@ -55,7 +55,7 @@
   align-items: center;
   justify-content: space-between;
   min-height: 28px;
-  padding: 10px 12px 0 14px;
+  padding: 8px 12px;
 }
 
 .kuma-inline-prompt__title {
@@ -68,16 +68,13 @@
 }
 
 .kuma-inline-prompt__textarea.form-textarea {
-  border: 0;
-  padding: 8px 14px;
+  align-self: stretch;
+  width: auto;
+  margin: 0 12px;
+  padding: 6px 10px;
   box-shadow: none;
   font-size: 13px;
   line-height: 20px;
-
-  &:focus {
-    border: 0;
-    box-shadow: none;
-  }
 }
 
 .kuma-inline-prompt__request {
@@ -90,28 +87,36 @@
 }
 
 .kuma-inline-prompt__suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 14px 10px;
+  display: grid;
+  padding: 4px 8px;
 }
 
 .kuma-inline-prompt__suggestion {
-  min-height: 26px;
-  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  text-align: start;
   overflow-wrap: anywhere;
-  padding: 0 10px;
-  border: 1px solid $palette-neutral-300;
-  background-color: $palette-neutral-25;
-  font-size: 12px;
-  color: $palette-neutral-1100;
+  font-size: 13px;
+  line-height: 18px;
+  color: $palette-neutral-1000;
   cursor: pointer;
 
-  @include rounded($rounded-2xl);
+  @include rounded($rounded);
 
-  &:hover {
-    border-color: $palette-neutral-500;
-    background-color: $white;
+  i {
+    color: $palette-neutral-700;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background-color: $palette-neutral-100;
+    color: $palette-neutral-1200;
   }
 }
 
@@ -176,10 +181,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 12px 10px 14px;
+  padding: 6px 12px;
   border-top: 1px solid $palette-neutral-200;
-  background-color: $palette-neutral-25;
-  border-radius: 0 0 6px 6px;
 }
 
 .kuma-inline-prompt__hint {

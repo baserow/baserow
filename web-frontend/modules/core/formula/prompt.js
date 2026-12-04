@@ -1,6 +1,7 @@
-import sampleSize from 'lodash/sampleSize'
+import sample from 'lodash/sample'
 
-export function getFormulaPromptReferences(hierarchy) {
+export function getFormulaPrompt(hierarchy, allowAdvanced, t) {
+  const fields = new Map()
   const references = []
   function collect(nodes, prefix, parentLabel) {
     for (const node of nodes || []) {
@@ -10,6 +11,9 @@ export function getFormulaPromptReferences(hierarchy) {
       if (!path || path.length > 1024) continue
       const label = parentLabel ? `${parentLabel} / ${node.name}` : node.name
       if (prefix) {
+        // Only suggest a short field name when it identifies a single reference.
+        const name = String(node.name ?? '').trim()
+        fields.set(name, fields.has(name) || key === 'id' ? null : node.type)
         references.push({
           path,
           name: label.slice(-255),
@@ -31,30 +35,32 @@ export function getFormulaPromptReferences(hierarchy) {
     }
   }
   collect(hierarchy.find((group) => group.type === 'data')?.nodes, '', '')
-  return references
-}
-
-export function runtimeFormulaSuggestions(references, allowAdvanced, t) {
-  const examples = sampleSize(
-    references.filter(({ type }) =>
-      ['string', 'number', 'integer', 'boolean'].includes(type)
-    ),
-    3
+  const field = sample(
+    [...fields].filter(
+      ([name, type]) =>
+        name.length > 0 &&
+        name.length <= 32 &&
+        ['string', 'number', 'integer', 'boolean'].includes(type)
+    )
   )
-  if (!examples.length) {
-    if (!allowAdvanced) return [t('formulaInputField.greetingSuggestion')]
-    return [
-      t('formulaInputField.todaySuggestion'),
-      t('formulaInputField.yearSuggestion'),
-    ]
-  }
-  return examples.map(({ name, type }) => {
+  const suggestions = []
+  if (field) {
+    const [name, type] = field
     const key =
-      allowAdvanced && ['number', 'integer'].includes(type)
-        ? 'doubleSuggestion'
-        : allowAdvanced && type === 'boolean'
-          ? 'yesNoSuggestion'
-          : 'useValueSuggestion'
-    return t('formulaInputField.' + key, { name })
-  })
+      type === 'boolean' && allowAdvanced
+        ? 'yesNoSuggestion'
+        : 'useValueSuggestion'
+    suggestions.push(t('formulaInputField.' + key, { name }))
+  }
+  const greeting = t('formulaInputField.greetingSuggestion')
+  if (allowAdvanced) {
+    suggestions.push(
+      sample([
+        t('formulaInputField.todaySuggestion'),
+        t('formulaInputField.yearSuggestion'),
+      ])
+    )
+  }
+  if (suggestions.length < 2) suggestions.push(greeting)
+  return { references, suggestions }
 }

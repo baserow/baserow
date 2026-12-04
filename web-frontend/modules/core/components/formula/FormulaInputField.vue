@@ -66,14 +66,13 @@
         :link-label="$t('formulaInputField.promptTooltip')"
         :placeholder="$t('formulaInputField.promptPlaceholder')"
         :workspace-id="workspaceId"
-        :label="placeholder || ''"
         :parameters="{
           workspace_id: workspaceId,
           draft: { formula: value, mode: activeMode },
           allow_advanced: enabledModes.includes('advanced'),
-          references: promptReferences,
+          references: formulaPrompt.references,
         }"
-        :suggestions="promptSuggestions"
+        :suggestions="formulaPrompt.suggestions"
         @opened="promptOpen = true"
         @dismissed="promptOpen = false"
         @completed="applyFormulaDraft($event.draft)"
@@ -130,10 +129,7 @@
 
 <script>
 import EditorPrompt from '@baserow/modules/core/components/EditorPrompt'
-import {
-  getFormulaPromptReferences,
-  runtimeFormulaSuggestions,
-} from '@baserow/modules/core/formula/prompt'
+import { getFormulaPrompt } from '@baserow/modules/core/formula/prompt'
 import { Editor, EditorContent, Node } from '@tiptap/vue-3'
 import { Document } from '@tiptap/extension-document'
 import { Text } from '@tiptap/extension-text'
@@ -414,19 +410,14 @@ export default {
         this.workspaceId
       )
     },
-    promptReferences() {
+    formulaPrompt() {
       return this.promptOpen
-        ? getFormulaPromptReferences(this.nodesHierarchy)
-        : []
-    },
-    promptSuggestions() {
-      return this.promptOpen
-        ? runtimeFormulaSuggestions(
-            this.promptReferences,
+        ? getFormulaPrompt(
+            this.nodesHierarchy,
             this.enabledModes.includes('advanced'),
             this.$t
           )
-        : []
+        : { references: [], suggestions: [] }
     },
     showErrorContext() {
       return this.isFocused && !this.readOnly && this.isFormulaInvalid

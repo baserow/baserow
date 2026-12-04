@@ -69,7 +69,7 @@
             <i class="iconoir-sparks kuma-inline-prompt__sparks"></i>
             {{ [title, label].filter(Boolean).join(' · ') }}
           </span>
-          <ButtonIcon
+          <ButtonText
             v-if="state === 'open'"
             icon="iconoir-xmark"
             type="secondary"
@@ -77,7 +77,7 @@
             :aria-label="$t('kumaInlinePrompt.close')"
             button-type="button"
             @click.prevent="closePrompt()"
-          ></ButtonIcon>
+          />
         </div>
 
         <div v-if="turns.length" role="log" class="kuma-inline-prompt__turns">
@@ -115,7 +115,8 @@
               class="kuma-inline-prompt__suggestion"
               @click="submit(suggestion)"
             >
-              {{ suggestion }}
+              <span>{{ suggestion }}</span>
+              <i class="iconoir-arrow-right" aria-hidden="true"></i>
             </button>
           </div>
           <div
@@ -157,7 +158,6 @@
               button-type="button"
               type="primary"
               size="small"
-              icon="iconoir-sparks"
               :loading="state === 'working'"
               :disabled="!canSubmit"
               @click="submit()"
