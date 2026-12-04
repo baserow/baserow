@@ -262,15 +262,6 @@
   z-index: $z-index-modal + 1;
 }
 
-.assistant > .kuma-inline-prompt__card {
-  height: 100%;
-  min-height: 0;
-
-  .kuma-inline-prompt__turns {
-    flex: 1;
-  }
-}
-
 [data-editor-prompt-host] > .kuma-inline-prompt__card {
   margin-top: 8px;
 }

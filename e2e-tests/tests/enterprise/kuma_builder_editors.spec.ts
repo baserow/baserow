@@ -55,6 +55,7 @@ test("a dashboard filter composer fits on a phone and hands its draft to chat", 
   await inline.getByRole("textbox").fill("Only show active projects");
   await expect(inline.getByRole("textbox")).toBeInViewport({ ratio: 1 });
   await inline.getByRole("button", { name: "Chat about this" }).click();
+  await expect(page.locator(".assistant__welcome-video")).toBeVisible();
   const sidebarInput = page.locator(
     ".layout__col-3 .assistant__input-textarea"
   );
@@ -63,6 +64,11 @@ test("a dashboard filter composer fits on a phone and hands its draft to chat", 
   await sidebarInput.press("End");
   await sidebarInput.press("!");
   await expect(sidebarInput).toHaveValue("Only show active projects!");
+  const suggestion = page.locator(".assistant__suggestion").first();
+  const example = await suggestion.innerText();
+  await suggestion.focus();
+  await suggestion.press("Enter");
+  await expect(sidebarInput).toHaveValue(example.trim());
   expect(actionRequests).toEqual([]);
 });
 
@@ -93,13 +99,21 @@ test("a Builder runtime formula applies a Kuma draft and can undo it", async ({
   );
   await composer.getByRole("textbox").fill("Uppercase the new title");
   await composer.getByRole("button", { name: "Chat about this" }).click();
-  const chat = page.locator(".layout__col-3 .kuma-inline-prompt__card");
+  const chat = page.locator(".layout__col-3 .assistant");
+  await expect(chat.locator(".assistant__welcome-video")).toBeVisible();
+  await expect(chat.locator(".assistant__header")).toBeVisible();
   await expect(chat.getByRole("textbox")).toHaveValue(
     "Uppercase the new title"
   );
-  await chat.getByRole("button", { name: "Send", exact: true }).click();
+  await chat.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(page.locator(".heading-element")).toContainText("NEW TITLE");
   await expect(panel.locator(".ProseMirror").first()).toContainText("upper");
+  await expect(chat.locator(".chat-message__bubble").first()).toHaveText(
+    "Uppercase the new title"
+  );
+  await expect(chat.locator(".chat-message__bubble").last()).toHaveText(
+    "Updated the formula."
+  );
   await chat.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.locator(".heading-element")).toContainText(
     "Original title"

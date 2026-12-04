@@ -1,7 +1,7 @@
 <template>
   <div class="assistant__context-badge">
     <i v-if="contextIcon" :class="['assistant__context-icon', contextIcon]"></i>
-    <span class="assistant__context-text">{{ contextDisplay }}</span>
+    <span class="assistant__context-text">{{ label || contextDisplay }}</span>
   </div>
 </template>
 
@@ -9,6 +9,7 @@
 export default {
   name: 'AssistantUiContext',
   props: {
+    label: { type: String, default: '' },
     uiContext: {
       type: Object,
       default: () => ({}),

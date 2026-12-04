@@ -21,7 +21,7 @@
       </button>
     </template>
 
-    <Teleport :to="outlet || 'body'" :disabled="!outlet">
+    <Teleport :to="inlineHost || 'body'" :disabled="!inlineHost">
       <div
         v-if="state === 'done'"
         role="status"
@@ -52,7 +52,7 @@
         </span>
       </div>
 
-      <div v-if="isCardShown" class="kuma-inline-prompt__card">
+      <div v-if="isCardShown && !sidebar" class="kuma-inline-prompt__card">
         <div class="kuma-inline-prompt__header">
           <span class="kuma-inline-prompt__title">
             <i class="iconoir-sparks kuma-inline-prompt__sparks"></i>
@@ -70,13 +70,7 @@
         </div>
 
         <div v-if="turns.length" role="log" class="kuma-inline-prompt__turns">
-          <template
-            v-for="(turn, index) in sidebar ? turns : turns.slice(-1)"
-            :key="index"
-          >
-            <p v-if="sidebar">{{ turn.message }}</p>
-            <p>{{ turn.summary }}</p>
-          </template>
+          <p>{{ turns.at(-1).summary }}</p>
           <ButtonText
             v-if="canUndoDraft"
             button-type="button"
@@ -141,9 +135,9 @@
 
         <div class="kuma-inline-prompt__footer">
           <ButtonText
-            v-if="canChat && !sidebar && state === 'open'"
+            v-if="canChat && state === 'open'"
             button-type="button"
-            icon="iconoir-chat-lines"
+            icon="iconoir-sparks"
             :disabled="!!blockedMessage"
             @click="handoff"
             >{{ $t('kumaInlinePrompt.chatAboutThis') }}</ButtonText
@@ -175,6 +169,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  reactive,
   ref,
   shallowRef,
   useId,
@@ -220,6 +215,7 @@ const props = defineProps({
   /** The name of the error messages to show, see `getMessage`. */
   errorName: { type: String, default: null },
   canChat: Boolean,
+  needsClarification: Boolean,
   iconOnly: Boolean,
   workspace: { type: Object, default: null },
   label: { type: String, default: '' },
@@ -251,10 +247,21 @@ const canUndoDraft = computed(
 )
 const { target, panel } = app.$kumaEditor
 const id = useId()
-const sidebar = computed(() => target.value === id)
-const outlet = computed(
-  () => (sidebar.value && panel.value) || inlineHost.value
-)
+const sidebar = computed(() => target.value?.id === id)
+const pendingMessage = ref('')
+const chatMessages = computed(() => {
+  const messages = turns.value.flatMap((turn, index) => [
+    { id: `request-${index}`, role: 'human', content: turn.message },
+    { id: `reply-${index}`, role: 'ai', content: turn.summary },
+  ])
+  if (state.value === 'working') {
+    messages.push(
+      { id: 'request', role: 'human', content: pendingMessage.value },
+      { id: 'reply', role: 'ai', loading: true }
+    )
+  }
+  return messages
+})
 const buttonLabel = computed(
   () => props.linkLabel || t('kumaInlinePrompt.createWithKuma')
 )
@@ -308,7 +315,6 @@ watch(
 watch(sidebar, (open, wasOpen) => {
   if (wasOpen && !open) closePrompt()
 })
-watch(outlet, focusTextarea)
 
 const hint = computed(() => {
   if (state.value === 'working') {
@@ -364,9 +370,23 @@ function dismiss() {
 
 function handoff() {
   if (props.parameters.draft) {
-    target.value = id
+    target.value = reactive({
+      id,
+      prompt,
+      messages: chatMessages,
+      canUndo: canUndoDraft,
+      undo: undoDraft,
+      submit,
+      label: computed(() =>
+        [props.title, props.label].filter(Boolean).join(' · ')
+      ),
+      suggestions: computed(() => props.suggestions),
+      needsClarification: computed(() => props.needsClarification),
+      busy: computed(() => state.value === 'working'),
+      blocked: computed(() => props.blockedMessage),
+      error: errorMessage,
+    })
     app.$bus.$emit('toggle-right-sidebar', true)
-    focusTextarea()
   } else {
     emit('chat', prompt.value)
     closePrompt()
@@ -390,6 +410,7 @@ async function submit(text = prompt.value) {
     return
   }
   const message = text.trim()
+  pendingMessage.value = message
   if (!prompt.value.trim()) prompt.value = message
   const current = revision
   const parameters = cloneDeep(props.parameters)

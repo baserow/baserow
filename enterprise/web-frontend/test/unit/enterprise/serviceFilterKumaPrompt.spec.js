@@ -113,6 +113,7 @@ describe('ServiceFilterKumaPrompt', () => {
       .trigger('click')
     expect(mocks.dispatch).toHaveBeenCalledWith('assistant/setPendingPrompt', {
       workspaceId: 1,
+      suggestions: expect.arrayContaining(['fieldSuggestions.isOption']),
       serviceFilter: {
         kind: 'automation_node',
         id: 3,
