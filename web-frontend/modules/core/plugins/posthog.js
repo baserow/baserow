@@ -69,7 +69,7 @@ export default defineNuxtPlugin({
 
         posthog.capture('$pageview', {
           $current_url: `${window.location.origin}${to.fullPath}`,
-          workspace_id: getPageWorkspaceId(to, nuxtApp.$store),
+          workspace_id: getPageWorkspaceId(nuxtApp, to),
         })
       })
     })

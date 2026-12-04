@@ -1,6 +1,18 @@
 import { Registerable } from '@baserow/modules/core/registry'
 
 /**
+ * Whether the route is the page of a registered admin type, or a page nested in one.
+ *
+ * @param {object} registry The registry holding the admin types.
+ * @param {object} route The route to check.
+ * @returns {boolean} `true` when the route is an admin page.
+ */
+export const isAdminRoute = (registry, route) =>
+  Object.values(registry.getAll('admin')).some((adminType) =>
+    route.matched.some(({ name }) => name === adminType.routeName)
+  )
+
+/**
  * An admin type is visible in the sidebar under the admin menu item. All
  * registered admin types are visible in the sidebar to admins and they clicks
  * on one they are redirected to the route related to the admin type.

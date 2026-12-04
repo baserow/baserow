@@ -53,7 +53,13 @@ describe('posthog plugin', () => {
     await plugin.setup()
     const [trackPageView] = routerAfterEach.mock.calls[0]
 
-    trackPageView({ ...route, fullPath: '/some/page' })
+    trackPageView({
+      meta: {},
+      params: {},
+      matched: [],
+      ...route,
+      fullPath: '/some/page',
+    })
     await nextTick()
 
     const [event, properties] = posthog.capture.mock.calls.at(-1)
@@ -89,31 +95,34 @@ describe('posthog plugin', () => {
   })
 
   test.each([
-    ['the selected workspace', {}, {}, 7],
+    ['the selected workspace', {}, 7],
     // The overview selects its workspace after the navigation has finished.
-    ['the workspace of the route', { workspaceId: '9' }, {}, 9],
+    ['the workspace of the route', { params: { workspaceId: '9' } }, 9],
     [
       'no workspace for one the user does not have',
-      { workspaceId: '8' },
-      {},
+      { params: { workspaceId: '8' } },
       null,
     ],
     [
       'no workspace on a page outside of one',
-      {},
-      { sidebarType: SIDEBAR_TYPES.ALL_WORKSPACES },
+      { meta: { sidebarType: SIDEBAR_TYPES.ALL_WORKSPACES } },
       null,
     ],
-  ])('tags a page view with %s', async (_, params, meta, workspaceId) => {
+    [
+      'no workspace on an admin page',
+      { matched: [{ name: 'root' }, { name: 'admin-settings' }] },
+      null,
+    ],
+  ])('tags a page view with %s', async (_, route, workspaceId) => {
     const store = useNuxtApp().$store
     store.commit('workspace/SET_ITEMS', [{ id: 7 }, { id: 9 }])
     store.commit('workspace/SET_SELECTED', store.getters['workspace/get'](7))
 
-    expect(await capturedPageView({ meta, params })).toBe(workspaceId)
+    expect(await capturedPageView(route)).toBe(workspaceId)
   })
 
   test('tags a page view with no workspace when none is selected', async () => {
-    expect(await capturedPageView({ meta: {}, params: {} })).toBe(null)
+    expect(await capturedPageView({})).toBe(null)
   })
 
   test('keeps the preview of the editor like Baserow itself', async () => {

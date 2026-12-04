@@ -1,3 +1,4 @@
+import { isAdminRoute } from '@baserow/modules/core/adminTypes'
 import { SIDEBAR_TYPES } from '@baserow/modules/core/utils/constants'
 import { ConcurrentPriorityTaskQueue } from '@baserow/modules/core/utils/queue'
 
@@ -18,21 +19,26 @@ export const getRouteWorkspaceId = (route) => {
  * The workspace a page is shown in. A route that points to a workspace decides,
  * because pages select their workspace without blocking the navigation, so the
  * selected one can still be the workspace that was left. It only counts when the
- * user has that workspace, so an id that can't be opened is never reported.
+ * user has that workspace, so an id that can't be opened is never reported. The
+ * selected workspace is kept on the pages outside of a workspace, so those report
+ * none.
  *
+ * @param {object} app The app holding the store and the registry.
  * @param {object} route The route of the page.
- * @param {object} store The store holding the workspaces of the user.
  * @returns {number|null} The workspace id, or `null` outside of a workspace.
  */
-export const getPageWorkspaceId = (route, store) => {
-  if (route.meta.sidebarType === SIDEBAR_TYPES.ALL_WORKSPACES) {
+export const getPageWorkspaceId = (app, route) => {
+  if (
+    route.meta.sidebarType === SIDEBAR_TYPES.ALL_WORKSPACES ||
+    isAdminRoute(app.$registry, route)
+  ) {
     return null
   }
   const routeWorkspaceId = getRouteWorkspaceId(route)
   const workspace =
     routeWorkspaceId === null
-      ? store.getters['workspace/getSelected']
-      : store.getters['workspace/get'](routeWorkspaceId)
+      ? app.$store.getters['workspace/getSelected']
+      : app.$store.getters['workspace/get'](routeWorkspaceId)
   return workspace?.id ?? null
 }
 
