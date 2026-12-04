@@ -220,7 +220,7 @@ const PERMISSION_PRESETS = [
   {
     value: SETUP_PERMISSIONS.READ,
     label: 'agent.setupPermissionsRead',
-    icon: 'iconoir-eye',
+    icon: 'baserow-icon-eye',
   },
   {
     value: SETUP_PERMISSIONS.ASK,

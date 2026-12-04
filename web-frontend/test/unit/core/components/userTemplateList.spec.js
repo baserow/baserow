@@ -747,7 +747,7 @@ describe('UserTemplateList', () => {
       'userTemplateList.statePrivate',
     ])
     expect(wrapper.find('.user-template-list__state-icon').classes()).toContain(
-      'iconoir-eye'
+      'baserow-icon-eye'
     )
   })
 

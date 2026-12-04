@@ -705,7 +705,7 @@ export class GridPage {
   private fieldVisibilityLink(): Locator {
     return this.page
       .locator(".header__filter-link", {
-        has: this.page.locator(".header__filter-icon.iconoir-eye-closed"),
+        has: this.page.locator(".header__filter-icon.baserow-icon-eye-off"),
       })
       .first();
   }

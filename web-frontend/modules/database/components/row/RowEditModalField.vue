@@ -43,7 +43,7 @@
         >
           <i
             class="context__menu-item-icon"
-            :class="[hidden ? 'iconoir-eye' : 'iconoir-eye-closed']"
+            :class="[hidden ? 'baserow-icon-eye' : 'baserow-icon-eye-off']"
           ></i>
           {{ $t(hidden ? 'fieldContext.showField' : 'fieldContext.hideField') }}
         </a>

@@ -22,7 +22,7 @@ const RolePicker = {
         Builder: 'iconoir-tools',
         Editor: 'iconoir-edit-pencil',
         Commenter: 'iconoir-chat-bubble',
-        Viewer: 'iconoir-eye',
+        Viewer: 'baserow-icon-eye',
       },
     }
   },

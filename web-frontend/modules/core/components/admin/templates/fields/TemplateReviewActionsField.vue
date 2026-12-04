@@ -3,7 +3,7 @@
     <Button
       v-if="hasOpenReview"
       size="small"
-      icon="iconoir-eye"
+      icon="baserow-icon-eye"
       @click.stop="emit('open-review', row)"
     >
       {{ $t('templatesAdmin.review') }}

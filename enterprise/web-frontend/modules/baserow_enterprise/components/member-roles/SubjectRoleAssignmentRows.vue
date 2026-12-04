@@ -361,7 +361,7 @@ export default {
         )
       }
       if (scopeType === 'database_view') {
-        return this.$registry.get('view', type)?.iconClass || 'iconoir-eye'
+        return this.$registry.get('view', type)?.iconClass || 'baserow-icon-eye'
       }
       return 'iconoir-table'
     },

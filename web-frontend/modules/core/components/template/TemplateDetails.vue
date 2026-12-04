@@ -41,7 +41,7 @@
                 <i
                   v-if="isOwner && !template.listed && !isBlocked"
                   v-tooltip="$t('templateDetails.private')"
-                  class="template-details__private iconoir-eye-closed"
+                  class="template-details__private baserow-icon-eye-off"
                 ></i>
               </div>
               <Badge
@@ -131,7 +131,7 @@
                     class="context__menu-item-link"
                     @click.prevent="changeVisibility('make-public', hide)"
                   >
-                    <i class="context__menu-item-icon iconoir-eye"></i>
+                    <i class="context__menu-item-icon baserow-icon-eye"></i>
                     {{
                       makePublicResubmits(template)
                         ? $t('templateDetails.submitForReviewAgain')
@@ -144,7 +144,7 @@
                     class="context__menu-item-link"
                     @click.prevent="changeVisibility('make-private', hide)"
                   >
-                    <i class="context__menu-item-icon iconoir-eye-closed"></i>
+                    <i class="context__menu-item-icon baserow-icon-eye-off"></i>
                     {{ $t('templateDetails.makePrivate') }}
                   </a>
                 </li>

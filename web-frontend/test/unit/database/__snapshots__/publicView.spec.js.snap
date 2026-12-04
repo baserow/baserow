@@ -221,7 +221,7 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
                 class="header__filter-link active active--error"
               >
                 <i
-                  class="header__filter-icon iconoir-eye-closed"
+                  class="header__filter-icon baserow-icon-eye-off"
                 />
                 <span
                   class="header__filter-name"

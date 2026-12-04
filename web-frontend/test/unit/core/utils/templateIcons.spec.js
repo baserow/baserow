@@ -29,6 +29,8 @@ describe('templateIcons', () => {
 
   test.each([
     ['iconoir-bookmark-empty', 'iconoir-bookmark'],
+    ['iconoir-eye-empty', 'baserow-icon-eye'],
+    ['iconoir-eye-off', 'baserow-icon-eye-off'],
     ['iconoir-shop', 'iconoir-shop-four-tiles-window'],
     ['iconoir-table', 'iconoir-table'],
     ['', DEFAULT_TEMPLATE_ICON],

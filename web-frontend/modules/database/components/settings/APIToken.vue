@@ -42,7 +42,9 @@
                 @click.prevent="tokenVisible = !tokenVisible"
               >
                 <i
-                  :class="tokenVisible ? 'iconoir-eye-closed' : 'iconoir-eye'"
+                  :class="
+                    tokenVisible ? 'baserow-icon-eye-off' : 'baserow-icon-eye'
+                  "
                 ></i>
               </a>
               <a

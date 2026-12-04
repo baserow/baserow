@@ -334,7 +334,7 @@ export default {
       }
     },
     toggleActionIcon(isEnabled) {
-      return isEnabled ? 'iconoir-eye-closed' : 'iconoir-eye'
+      return isEnabled ? 'baserow-icon-eye-off' : 'baserow-icon-eye'
     },
     toggleActionTitle(isEnabled) {
       return isEnabled

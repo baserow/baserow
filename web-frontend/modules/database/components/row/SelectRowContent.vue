@@ -19,7 +19,7 @@
           ref="fieldsButton"
           size="tiny"
           type="secondary"
-          icon="iconoir-eye-closed"
+          icon="baserow-icon-eye-off"
           @click="toggleFieldsContext"
         >
           {{ $t('selectRowContent.hideFields') }}

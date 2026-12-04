@@ -224,7 +224,7 @@
                   class="context__menu-item-link"
                   @click.prevent="changeVisibility('make-public')"
                 >
-                  <i class="context__menu-item-icon iconoir-eye"></i>
+                  <i class="context__menu-item-icon baserow-icon-eye"></i>
                   {{
                     makePublicResubmits(focusedTemplate)
                       ? $t('userTemplateList.submitForReviewAgain')
@@ -240,7 +240,7 @@
                   class="context__menu-item-link"
                   @click.prevent="changeVisibility('make-private')"
                 >
-                  <i class="context__menu-item-icon iconoir-eye-closed"></i>
+                  <i class="context__menu-item-icon baserow-icon-eye-off"></i>
                   {{ $t('userTemplateList.makePrivate') }}
                 </a>
               </li>

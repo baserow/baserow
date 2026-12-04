@@ -1461,7 +1461,9 @@
                 </li>
                 <li>
                   <a class="modal-sidebar__nav-link"
-                    ><i class="modal-sidebar__nav-icon iconoir-eye-closed"></i>
+                    ><i
+                      class="modal-sidebar__nav-icon baserow-icon-eye-off"
+                    ></i>
                     Delete account
                   </a>
                 </li>
