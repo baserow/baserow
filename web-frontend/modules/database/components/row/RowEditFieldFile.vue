@@ -114,6 +114,17 @@ export default {
       return this.uploadFile || UserFileService(this.$client).uploadFile
     },
   },
+  watch: {
+    /**
+     * The row modal reuses this field when the user moves to another row, and
+     * clears the row when it closes. Uploads that started on the previous row
+     * are stopped, so they never show on, or get saved to, another row.
+     */
+    'row.id'() {
+      this.cancelToken?.cancel()
+      this.filesInProgress = []
+    },
+  },
   methods: {
     showModal() {
       this.$refs.uploadModal.show(UploadFileUserFileUploadType.getType())
@@ -125,7 +136,6 @@ export default {
         return
       }
 
-      const rowId = this.row?.id
       let successfulUploads = []
       const filesWithData = Array.from(files).map((file) => ({
         file,
@@ -158,10 +168,14 @@ export default {
         } catch (error) {
           const message = error.handler.getMessage('userFile')
           error.handler.handled()
-          this.forceUpdateFile(fileData.id, {
-            state: 'failed',
-            error: message.message,
-          })
+          // Skip files that were removed in the meantime, or stopped because the
+          // row changed.
+          if (this.getFileInProgressIndex(fileData.id) !== -1) {
+            this.forceUpdateFile(fileData.id, {
+              state: 'failed',
+              error: message.message,
+            })
+          }
         }
       }
 
@@ -176,10 +190,7 @@ export default {
       successfulUploads.forEach(({ id }) =>
         this.forceRemoveFile(this.getFileInProgressIndex(id))
       )
-      // The user closed the row modal (which clears its row, so the value is gone)
-      // or moved to another row while uploading. Adding the files now would crash
-      // or attach them to the wrong row.
-      if (this.value === undefined || this.row?.id !== rowId) {
+      if (successfulUploads.length === 0 || this.value === undefined) {
         return
       }
       this.addFiles(
@@ -190,7 +201,7 @@ export default {
     forceUpdateFile(id, values) {
       const fileIndex = this.getFileInProgressIndex(id)
       this.filesInProgress[fileIndex] = {
-        ...this.files[fileIndex],
+        ...this.filesInProgress[fileIndex],
         ...values,
       }
     },
