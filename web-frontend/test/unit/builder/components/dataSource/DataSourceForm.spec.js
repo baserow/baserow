@@ -92,6 +92,11 @@ const IntegrationDropdownStub = defineComponent({
       required: false,
       default: '',
     },
+    noneLabel: {
+      type: String,
+      required: false,
+      default: null,
+    },
   },
   emits: ['update:modelValue'],
   template: '<div class="integration-dropdown-stub" />',
@@ -455,9 +460,16 @@ describe('DataSourceForm', () => {
   })
 
   describe('with the HTTP request type', () => {
+    const httpAuthIntegrationType = {
+      name: 'HTTP authentication',
+      getType: () => 'http_auth',
+    }
     const app = {
       $i18n: { t: (key) => key },
-      $registry: { get: () => ({}) },
+      $registry: {
+        get: (namespace) =>
+          namespace === 'integration' ? httpAuthIntegrationType : {},
+      },
     }
     const httpTypes = () => [new CoreHTTPDataSourceServiceType({ app })]
 
@@ -468,6 +480,55 @@ describe('DataSourceForm', () => {
       expect(items).toHaveLength(1)
       expect(items[0].id).toBe('http')
       expect(items[0].children.map(({ value }) => value)).toEqual(['http_get'])
+    })
+
+    test('offers an optional authentication, never preselected', async () => {
+      const wrapper = await mountComponent({
+        serviceTypes: httpTypes(),
+        integrations: [
+          { id: 7, type: 'http_auth', application_id: BUILDER_ID },
+          { id: 1, type: 'local_baserow', application_id: BUILDER_ID },
+        ],
+      })
+
+      wrapper
+        .findComponent(GroupedDropdownStub)
+        .vm.$emit('update:modelValue', 'http_get')
+      await nextTick()
+
+      const dropdown = wrapper.findComponent(IntegrationDropdownStub)
+      expect(dropdown.props('integrations')).toEqual([
+        { id: 7, type: 'http_auth', application_id: BUILDER_ID },
+      ])
+      // The only HTTP authentication isn't picked for the person.
+      expect(dropdown.props('modelValue')).toBe(null)
+      expect(dropdown.props('noneLabel')).toBe(
+        'dataSourceForm.noAuthentication'
+      )
+      const group = wrapper
+        .findAllComponents(FormGroupStub)
+        .find((g) => g.vm.$attrs.label === 'dataSourceForm.authenticationLabel')
+      expect(group).toBeTruthy()
+      expect(group.vm.$attrs.required).toBe(false)
+    })
+
+    test('shows the request form without an authentication', async () => {
+      const dataSource = {
+        id: 3,
+        name: 'Products',
+        type: 'http_get',
+        integration_id: null,
+      }
+      const wrapper = await mountComponent({
+        serviceTypes: httpTypes(),
+        create: false,
+        dataSource,
+        defaultValues: dataSource,
+      })
+      await nextTick()
+
+      expect(wrapper.find('.data-source-test-form-stub').exists()).toBe(true)
+      expect(wrapper.vm.v$.values.integration_id.$invalid).toBe(false)
     })
 
     test('a list data source is shown as the HTTP request entry', async () => {

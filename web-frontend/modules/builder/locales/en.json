@@ -573,6 +573,8 @@
     "nameLabel": "Name",
     "actionLabel": "Action",
     "integrationLabel": "Connection",
+    "authenticationLabel": "Authentication",
+    "noAuthentication": "No authentication",
     "servicePlaceholder": "Choose action...",
     "integrationPlaceholder": "Choose connection...",
     "searchActionPlaceholder": "Search actions",

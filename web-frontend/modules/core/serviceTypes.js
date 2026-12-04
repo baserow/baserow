@@ -47,6 +47,15 @@ export class ServiceType extends Registerable {
   }
 
   /**
+   * Whether the service works without an integration of `integrationType`,
+   * which then only adds to what it does, like the key of an API. A host form
+   * then neither requires one nor preselects one.
+   */
+  get integrationIsOptional() {
+    return false
+  }
+
+  /**
    * Extra terms a search for this service matches, besides its name and
    * description, e.g. "loop" for the iterator.
    * @returns {string[]}
