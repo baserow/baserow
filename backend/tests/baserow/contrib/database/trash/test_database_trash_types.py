@@ -272,19 +272,26 @@ def test_rows_can_be_read_with_a_model_built_before_a_trashed_field_is_deleted(
 ):
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(user=user)
-    primary = data_fixture.create_text_field(table=table, primary=True)
-    trashed_field = data_fixture.create_text_field(table=table)
-    RowHandler().create_row(user, table, {primary.db_column: "a"})
+    primary = data_fixture.create_text_field(table=table, primary=True, name="Name")
+    trashed_field = FieldHandler().create_field(
+        user, table, "formula", name="Formula", formula="field('Name')"
+    )
+    row = RowHandler().create_row(user, table, {primary.db_column: "a"})
     FieldHandler().delete_field(user, trashed_field)
 
     # A request that built its model before the trash cleanup dropped the column
-    # must still be able to read the rows.
+    # must still be able to read and update the rows.
     model = table.get_model()
     TrashHandler.permanently_delete(trashed_field)
 
     queryset = model.objects.all().distinct()
     assert queryset.count() == 1
     assert [getattr(row, primary.db_column) for row in queryset] == ["a"]
+
+    RowHandler().update_rows(
+        user, table, [{"id": row.id, primary.db_column: "b"}], model=model
+    )
+    assert getattr(model.objects.get(id=row.id), primary.db_column) == "b"
 
 
 @pytest.mark.django_db
