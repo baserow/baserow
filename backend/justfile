@@ -580,7 +580,7 @@ run-celery: _check-dev
     #!/usr/bin/env bash
     set -euo pipefail
     {{ _load_env }}
-    {{ uv_run }} celery -A baserow worker -Q celery,automation_workflow -l INFO
+    {{ uv_run }} celery -A baserow worker -Q celery,realtime,automation_workflow -l INFO
 
 # Run production Celery export worker
 [group('5 - production')]
@@ -588,7 +588,7 @@ run-celery-export: _check-dev
     #!/usr/bin/env bash
     set -euo pipefail
     {{ _load_env }}
-    {{ uv_run }} celery -A baserow worker -Q export,chat_run --disable-prefetch -l INFO
+    {{ uv_run }} celery -A baserow worker -Q export,maintenance,chat_run --disable-prefetch -l INFO
 
 # Run production Celery beat scheduler
 [group('5 - production')]
@@ -621,7 +621,7 @@ run-dev-celery: _check-dev
 
     echo "Starting Celery worker with beat on every queue (pool: {{ celery_pool }}). Logs: $LOG_FILE"
     CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool {{ uv_run }} celery -A baserow worker \
-        -Q celery,export,automation_workflow,chat_run -n default-worker@%h -l {{ celery_log_level }} \
+        -Q celery,realtime,export,maintenance,automation_workflow,chat_run -n default-worker@%h -l {{ celery_log_level }} \
         --pool {{ celery_pool }} -c 25 -B --scheduler redbeat.RedBeatScheduler \
         > >(tee -a "$LOG_FILE") 2>&1 &
     WORKER_PID=$!

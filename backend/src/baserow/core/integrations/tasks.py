@@ -1,9 +1,10 @@
 from typing import Any, Dict, Optional
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import REALTIME_QUEUE
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_to_workspace_integration_users(
     self,
     workspace_id: int,

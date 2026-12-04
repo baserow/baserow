@@ -5,6 +5,7 @@ from django.conf import settings
 from celery_singleton import Singleton
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.ws.tasks import broadcast_to_users
 
 
@@ -103,7 +104,7 @@ def mark_item_viewed(
     return True
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def clean_up_stale_last_viewed_items(self):
     from .handler import LastViewedHandler
 

@@ -37,6 +37,7 @@ BASEROW_AMOUNT_OF_GUNICORN_WORKERS=${BASEROW_AMOUNT_OF_GUNICORN_WORKERS:-3}
 
 # Celery related variables
 BASEROW_RUN_MINIMAL=${BASEROW_RUN_MINIMAL:-}
+BASEROW_CELERY_POOL=${BASEROW_CELERY_POOL:-prefork}
 BASEROW_CELERY_BEAT_STARTUP_DELAY=${BASEROW_CELERY_BEAT_STARTUP_DELAY:-15}
 BASEROW_CELERY_BEAT_DEBUG_LEVEL=${BASEROW_CELERY_BEAT_DEBUG_LEVEL:-INFO}
 
@@ -211,17 +212,33 @@ run_setup_commands_if_configured(){
   fi
 }
 
+# On threads BASEROW_AMOUNT_OF_WORKERS counts threads, so it needn't be 1 here.
+runs_single_celery_worker(){
+  [[ -n "$BASEROW_RUN_MINIMAL" && ( "$BASEROW_CELERY_POOL" == "threads" ||
+      ( "$BASEROW_CELERY_POOL" == "prefork" && "$BASEROW_AMOUNT_OF_WORKERS" == "1" ) ) ]]
+}
+
 start_celery_worker(){
   startup_plugin_setup
+  EXTRA_CELERY_ARGS=(-l INFO)
   if [[ -n "$BASEROW_RUN_MINIMAL" ]]; then
-    EXTRA_CELERY_ARGS=(--without-heartbeat --without-gossip --without-mingle)
-  else
-    EXTRA_CELERY_ARGS=()
+    EXTRA_CELERY_ARGS+=(--without-heartbeat --without-gossip --without-mingle)
   fi
   if [[ -n "$BASEROW_AMOUNT_OF_WORKERS" ]]; then
     EXTRA_CELERY_ARGS+=(--concurrency "$BASEROW_AMOUNT_OF_WORKERS")
   fi
-  exec celery -A baserow worker "${EXTRA_CELERY_ARGS[@]}" -l INFO "$@"
+  case "$BASEROW_CELERY_POOL" in
+    prefork) ;;
+    threads)
+      export CELERY_CUSTOM_WORKER_POOL="baserow.config.celery:ThreadsPool"
+      EXTRA_CELERY_ARGS+=(-P custom)
+    ;;
+    *)
+      echo "BASEROW_CELERY_POOL must be prefork or threads, not '$BASEROW_CELERY_POOL'." >&2
+      exit 1
+    ;;
+  esac
+  exec celery -A baserow worker "${EXTRA_CELERY_ARGS[@]}" "$@"
 }
 
 # Lets devs attach to this container running the passed command, press ctrl-c and only
@@ -375,13 +392,13 @@ case "$1" in
         exec just check-migrations
     ;;
     celery-worker)
-      if [[ -n "${BASEROW_RUN_MINIMAL}" && $BASEROW_AMOUNT_OF_WORKERS == "1" ]]; then
+      if runs_single_celery_worker; then
         export OTEL_SERVICE_NAME="celery-worker-combined"
         echo "Starting combined celery and export worker..."
-        start_celery_worker -Q celery,export,automation_workflow,chat_run -n default-worker@%h "${@:2}"
+        start_celery_worker -Q celery,realtime,export,maintenance,automation_workflow,chat_run -n default-worker@%h "${@:2}"
       else
         export OTEL_SERVICE_NAME="celery-worker"
-        start_celery_worker -Q celery,automation_workflow -n default-worker@%h "${@:2}"
+        start_celery_worker -Q celery,realtime,automation_workflow -n default-worker@%h "${@:2}"
       fi
     ;;
     celery-worker-healthcheck)
@@ -389,16 +406,17 @@ case "$1" in
       exec celery -A baserow inspect ping -d "default-worker@$HOSTNAME" -t 10 "${@:2}"
     ;;
     celery-exportworker)
-      if [[ -n "${BASEROW_RUN_MINIMAL}" && $BASEROW_AMOUNT_OF_WORKERS == "1" ]]; then
-        echo "Not starting export worker as the other worker will handle both queues " \
-             "to reduce memory usage"
-        while true; do sleep 2073600; done
+      if runs_single_celery_worker; then
+        echo "The combined worker consumes all queues. Idling."
+        exec tail -f /dev/null
       else
         export OTEL_SERVICE_NAME="celery-exportworker"
-        start_celery_worker -Q export,chat_run --disable-prefetch -n export-worker@%h "${@:2}"
+        start_celery_worker -Q export,maintenance,chat_run --disable-prefetch -n export-worker@%h "${@:2}"
       fi
     ;;
     celery-exportworker-healthcheck)
+      # The combined worker has its own probe in the celery-worker service.
+      if runs_single_celery_worker; then exit 0; fi
       echo "Running celery export worker healthcheck..."
       exec celery -A baserow inspect ping -d "export-worker@$HOSTNAME" -t 10 "${@:2}"
     ;;

@@ -3,6 +3,7 @@ from collections import defaultdict
 from django.db import transaction
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.contrib.database.table.object_scopes import DatabaseTableObjectScopeType
 from baserow.contrib.database.table.operations import (
     ListenToAllDatabaseTableEventsOperationType,
@@ -117,7 +118,7 @@ def unsubscribe_user_from_tables_when_removed_from_workspace(
     )
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def setup_created_by_and_last_modified_by_column(self, table_id: int):
     from baserow.contrib.database.table.handler import TableHandler
 
@@ -126,7 +127,7 @@ def setup_created_by_and_last_modified_by_column(self, table_id: int):
         TableHandler().create_created_by_and_last_modified_by_fields(table)
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def setup_m2m_field_indexes_if_not_exist(self, table_id: int):
     from baserow.contrib.database.db.schema import safe_django_schema_editor
     from baserow.contrib.database.table.handler import TableHandler

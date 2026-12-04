@@ -3,9 +3,10 @@ from datetime import timedelta
 from django.db import transaction
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def license_check(self):
     """
     Periodic tasks that check all the licenses with the authority.

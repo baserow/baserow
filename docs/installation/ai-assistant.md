@@ -295,18 +295,20 @@ For adapter and protocol details, see
 Background runs use the existing worker infrastructure:
 
 - **Worker.** The tasks run on the `chat_run` queue, which the existing export
-  worker (`celery-exportworker`) consumes, so no new service is needed. A custom
-  worker command must include `chat_run` in its `-Q` list, or Kuma messages wait
-  and fail after an hour. For how worker settings affect Kuma, see
+  worker (`celery-exportworker`) consumes, so no new service is needed. With custom
+  worker commands, at least one worker must consume `chat_run`, or Kuma
+  messages wait and fail after an hour. For how worker settings affect Kuma, see
   `BASEROW_AMOUNT_OF_WORKERS` and `BASEROW_RUN_MINIMAL` in the
   [Celery configuration](https://baserow.io/docs/installation%2Fconfiguration#celery-configuration).
   The worker calls Kuma's model, so with the deprecated environment model it
   also needs `BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL` and the provider's
   credentials.
-- **Sharing.** Kuma shares the export worker with exports, imports, webhooks and
-  notification emails. When they delay each other, isolate Kuma without code
-  changes: start the export worker with `-X chat_run` and add a container that
-  runs `celery-exportworker -Q chat_run`.
+- **Dedicated chat capacity.** To run chat on threads, start a separate
+  `celery-exportworker -Q chat_run` container with `BASEROW_CELERY_POOL=threads`
+  and minimal mode unset. Once it serves replies, roll the prefork export workers
+  to `celery-exportworker -X chat_run`. Kuma, workspace agents and public chats
+  then share the threaded chat worker. Give that worker the model and tool
+  configuration its runs need. [Threaded workers](configuration.md#threaded-workers)
 - **Limit.** A user can have two Kuma replies in progress at once, across all
   chats and workspaces. A third message is refused until one of them is done.
 - **Deploys.** A deploy interrupts runs that take longer than the worker's stop

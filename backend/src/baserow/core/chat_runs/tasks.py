@@ -7,6 +7,7 @@ from celery import Celery, Task
 from loguru import logger
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.config.db_routers import set_db_alias
 
 from .constants import (
@@ -90,7 +91,7 @@ def sweep_chat_runs(self: Task) -> None:
         )
 
 
-@app.task(bind=True, ignore_result=True)
+@app.task(bind=True, ignore_result=True, queue=MAINTENANCE_QUEUE)
 def prune_chat_runs(self: Task) -> None:
     """
     Periodic Celery task deleting one page through ``ChatRunHandler.prune``.

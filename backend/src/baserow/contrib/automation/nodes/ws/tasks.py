@@ -3,10 +3,11 @@ from typing import Optional
 from django.db import DEFAULT_DB_ALIAS
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import REALTIME_QUEUE
 from baserow.config.db_routers import set_db_alias
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_node_event_to_permitted_users(
     self,
     workspace_id: int,

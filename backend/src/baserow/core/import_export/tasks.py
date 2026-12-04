@@ -15,6 +15,7 @@ from django.utils import timezone
 from celery_singleton import Singleton
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.core.import_export.handler import ImportExportHandler
 from baserow.core.models import ImportExportResource
 
@@ -23,7 +24,7 @@ DELETE_MARKED_IMPORT_EXPORT_RESOURCES_TIME_LIMIT = (
 )
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def mark_import_export_resources_for_deletion(
     self,
     older_than_days: int = settings.BASEROW_IMPORT_EXPORT_RESOURCE_REMOVAL_AFTER_DAYS,
@@ -46,7 +47,7 @@ def mark_import_export_resources_for_deletion(
 @app.task(
     base=Singleton,
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     soft_time_limit=DELETE_MARKED_IMPORT_EXPORT_RESOURCES_TIME_LIMIT,
     time_limit=DELETE_MARKED_IMPORT_EXPORT_RESOURCES_TIME_LIMIT,
     lock_expiry=DELETE_MARKED_IMPORT_EXPORT_RESOURCES_TIME_LIMIT,

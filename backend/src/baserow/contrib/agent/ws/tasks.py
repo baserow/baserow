@@ -1,6 +1,7 @@
 from django.db import DEFAULT_DB_ALIAS
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import REALTIME_QUEUE
 from baserow.config.db_routers import set_db_alias
 from baserow.contrib.agent.models import AgentApplication
 from baserow.contrib.agent.operations import ReadAgentConfigurationOperationType
@@ -11,7 +12,7 @@ from baserow.core.types import PermissionCheck
 from baserow.ws.tasks import broadcast_to_users_individual_payloads
 
 
-@app.task
+@app.task(queue=REALTIME_QUEUE)
 def broadcast_run_as_updates(workspace_id: int, identity_id: int) -> None:
     """Send one permission-filtered invalidation per user for an identity change.
 

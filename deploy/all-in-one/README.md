@@ -516,13 +516,11 @@ This image has the following "horizontal scaling" environment variables:
     1. If you are scaling many of these containers you probably only need one or two
        of these background workers per container as they will all pool together and
        collect background tasks submitted from any other container via Redis.
-3. You can make the image launch fewer internal processes and hence reduce memory usage
-   by setting `BASEROW_RUN_MINIMAL=yes` AND `BASEROW_AMOUNT_OF_WORKERS=1`.
-    1. This will cause this image to only launch a single celery task
-       process which handles both the fast and slow queues. The consequence of this is
-       that there is only one process handling tasks per container and so a slow task
-       such as a snapshot of a large Baserow database might delay a fast queue task
-       like sending a realtime row updated signal to all users looking at a table.
+3. `BASEROW_RUN_MINIMAL=yes` combines all queues on one worker when prefork
+   concurrency is 1, or at any concurrency with `BASEROW_CELERY_POOL=threads`.
+   All queues then share the same slots. With one slot, a long snapshot delays
+   realtime updates until it finishes.
+   [Celery configuration](../../docs/installation/configuration.md#celery-configuration)
 
 ## Backing up and Restoring Baserow
 

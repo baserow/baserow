@@ -183,13 +183,46 @@ Baserow can throttle the number of concurrent requests a single user (or, option
 | REDIS\_URL            | Alternatively to setting the individual REDIS\_ parameters above instead you can provide one standard redis connection string in the format of: redis://:\[password\]@\[redishost\]:\[redisport\] |                                                                                                                                                                                       |
 
 ### Celery Configuration
-| Name                                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                                         | Defaults                                                                                                                              |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| BASEROW\_CELERY\_BEAT\_STARTUP\_DELAY      | The number of seconds the celery beat worker sleeps before starting up.                                                                                                                                                                                                                                                                                                                                                                             | 15                                                                                                                                    |
-| BASEROW\_CELERY\_BEAT\_DEBUG\_LEVEL        | The logging level for the celery beat service.                                                                                                                                                                                                                                                                                                                                                                                                      | INFO                                                                                                                                  |
-| BASEROW\_AMOUNT\_OF\_WORKERS               | The number of concurrent celery worker processes used to process asynchronous tasks. If not set will default to the number of available cores. Each celery process uses memory, to reduce Baserow's memory footprint consider setting and reducing this variable. The export worker also runs AI assistant replies, one per process, so with 1 a reply waits for running exports and replies. Raise it if several people use the assistant at once. | 1 for the All-in-one, Heroku and Cloudron images. Defaults to empty and hence the number of available cores in the standalone images. |
-| BASEROW\_RUN\_MINIMAL                      | When BASEROW\_AMOUNT\_OF\_WORKERS is 1 and this is set to a non empty value Baserow will not run the export-worker but instead run both the celery export and normal tasks on the normal celery worker. Set this to lower the memory usage of Baserow in expense of performance. AI assistant replies then also run on that worker, so other background tasks, including real-time updates, wait while a reply is generated.                        |                                                                                                                                       |
-| BASEROW\_MAX\_HEALTHY\_CELERY\_QUEUE\_SIZE | Used as maximum values in the `/api/_health/celery-queue/?queue=celery&queue=export` endpoint. If the number of tasks in the queue exceeds this value, then the health check fails.                                                                                                                                                                                                                                                                 | 10                                                                                                                                    |
+
+| Name | Description | Default |
+| ---- | ----------- | ------- |
+| BASEROW_CELERY_BEAT_STARTUP_DELAY | Seconds celery beat waits before starting. | 15 |
+| BASEROW_CELERY_BEAT_DEBUG_LEVEL | Log level for celery beat. | INFO |
+| BASEROW_AMOUNT_OF_WORKERS | Concurrent task slots **per worker**. Each slot is a child process on prefork or a thread on threads. | 1 on all-in-one, Heroku, Render and Cloudron. Standalone images use the available CPU count. |
+| BASEROW_CELERY_POOL | Pool for the Docker `celery-worker` and `celery-exportworker` commands. Set to `threads` to opt in to Baserow's threaded pool. | prefork |
+| BASEROW_RUN_MINIMAL | Any nonempty value runs one worker for all queues on threads. On prefork this also requires `BASEROW_AMOUNT_OF_WORKERS=1`. Set this consistently on both worker services. | Unset in standalone images |
+| BASEROW_MAX_HEALTHY_CELERY_QUEUE_SIZE | `/api/_health/celery-queue/?queue=realtime&queue=maintenance` returns 503 when any requested queue reaches this many waiting tasks. | 10 |
+
+| Queue | Examples | Default consumer |
+| ----- | -------- | ---------------- |
+| `realtime` | WebSocket broadcasts and in-app notification delivery | `celery-worker` |
+| `celery` | Tasks without an explicit route, including table usage updates | `celery-worker` |
+| `automation_workflow` | Automation workflow execution | `celery-worker` |
+| `export` | Bulk jobs such as imports, exports and snapshots, plus outbound database webhooks | `celery-exportworker` |
+| `maintenance` | Periodic cleanup, usage calculations and search index updates | `celery-exportworker` |
+| `chat_run` | Kuma, agent and public chat runs | `celery-exportworker` |
+
+Queues on the same worker share its task slots. Use a dedicated worker when a
+queue needs reserved capacity. Across the deployment, at least one worker must
+consume each queue that receives tasks. Storage usage, Premium role usage and
+periodic field updates can use custom queues through
+`BASEROW_GROUP_STORAGE_USAGE_QUEUE`, `BASEROW_ROLE_USAGE_QUEUE` and
+`BASEROW_PERIODIC_FIELD_UPDATE_QUEUE_NAME`.
+
+#### Threaded workers
+
+Set `BASEROW_CELERY_POOL=threads` on individual worker containers to mix
+threaded and prefork workers in one deployment. For raw Celery commands, use
+`-P custom` with `CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool`.
+Check subscriptions with `celery -A baserow inspect active_queues` and pool
+types with `celery -A baserow inspect stats`.
+
+Size concurrency against PostgreSQL and Redis connection limits. Each busy thread
+can open a connection per database alias it uses. On Heroku and Render, set
+`BASEROW_AMOUNT_OF_GUNICORN_WORKERS` explicitly to tune web concurrency independently.
+Threaded tasks that exceed a hard time limit can still occupy a slot while waiting
+on external I/O. Use prefork for tasks that require forced termination.
+[Time-limit behavior](../decisions/018-celery-threads-and-task-time-limits.md)
 
 ### Webhook Configuration
 | Name                                                   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Defaults   |
