@@ -85,9 +85,9 @@ def test_shared_application_type_supports_the_integration_types_of_a_workspace()
     assert not shared_application_type.supports_snapshots
     assert not shared_application_type.is_user_managed
     for integration_type in integration_type_registry.get_all():
-        # Only the agent that owns an MCP server reads it.
+        # MCP servers belong to their agent; OAuth accounts are not workspace integrations.
         assert shared_application_type.supports_integration_type(integration_type) == (
-            integration_type.type != MCPServerIntegrationType.type
+            integration_type.type not in {MCPServerIntegrationType.type, "google"}
         )
 
 
