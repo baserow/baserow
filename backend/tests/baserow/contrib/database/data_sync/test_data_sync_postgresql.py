@@ -1,9 +1,10 @@
+from contextlib import ExitStack
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from unittest.mock import patch
 
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import connection, connections, transaction
 from django.test.utils import override_settings
 from django.urls import reverse
 
@@ -21,6 +22,7 @@ from baserow.contrib.database.data_sync.models import (
     SyncDataSyncTableJob,
 )
 from baserow.contrib.database.data_sync.postgresql_data_sync_type import (
+    SERVER_ID_QUERY,
     PostgreSQLDataSyncType,
     TextPostgreSQLSyncProperty,
 )
@@ -546,37 +548,121 @@ def test_postgresql_data_sync_sync_private_host_rejected(
     assert data_sync.last_error == "It's not allowed to connect to this hostname."
 
 
-@pytest.mark.django_db(transaction=True)
-def test_postgresql_data_sync_table_connect_to_same_database(data_fixture):
+def _own_server_kwargs(**overrides):
     default_database = settings.DATABASES["default"]
+    return {
+        "postgresql_host": default_database["HOST"],
+        "postgresql_username": default_database["USER"],
+        "postgresql_password": default_database["PASSWORD"],
+        "postgresql_port": default_database["PORT"],
+        "postgresql_database": default_database["NAME"],
+        "postgresql_table": "test_table",
+        "postgresql_sslmode": default_database["OPTIONS"].get("sslmode", "prefer"),
+        **overrides,
+    }
+
+
+def _own_server_configured_under(host=None):
+    return override_settings(
+        BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=True,
+        DATABASES={
+            alias: {**database, "HOST": host or database["HOST"]}
+            for alias, database in settings.DATABASES.items()
+        },
+    )
+
+
+@pytest.mark.django_db(transaction=True, databases=["default", "default-copy"])
+@pytest.mark.parametrize(
+    "configured_host,source_overrides",
+    [
+        (None, {}),
+        ("own-db.invalid", {}),
+        ("own-db.invalid", {"postgresql_database": "postgres"}),
+    ],
+)
+def test_postgresql_data_sync_table_connect_to_same_database(
+    data_fixture, create_postgresql_test_table, configured_host, source_overrides
+):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    source = _own_server_kwargs(**source_overrides)
+
+    with _own_server_configured_under(configured_host), pytest.raises(SyncError) as e:
+        DataSyncHandler().create_data_sync_table(
+            user=user,
+            database=database,
+            table_name="Test",
+            type_name="postgresql",
+            synced_properties=["id"],
+            **source,
+        )
+
+    assert str(e.value) == "It's not allowed to connect to this hostname."
+
+
+OVERRIDABLE_SERVER_ID_QUERY = (
+    "SELECT coalesce(current_setting('test.own_server_id', true), "
+    "system_identifier::text)::bigint FROM pg_catalog.pg_control_system()"
+)
+
+
+@pytest.mark.django_db(transaction=True, databases=["default", "default-copy"])
+@pytest.mark.parametrize(
+    "server_id_query,own_server_ids,expected_error",
+    [
+        (SERVER_ID_QUERY, {}, "It's not allowed to connect to this hostname."),
+        ("SELECT system_identifier FROM pg_catalog.no_such_function()", {}, None),
+        (
+            OVERRIDABLE_SERVER_ID_QUERY,
+            {"default": "unreadable", "default-copy": "unreadable"},
+            None,
+        ),
+        (
+            OVERRIDABLE_SERVER_ID_QUERY,
+            {"default": "1"},
+            "It's not allowed to connect to this hostname.",
+        ),
+    ],
+    ids=["refused", "source-without-id", "own-server-without-id", "replica-id"],
+)
+def test_postgresql_data_sync_existing_table_on_own_server_next_sync(
+    data_fixture,
+    create_postgresql_test_table,
+    server_id_query,
+    own_server_ids,
+    expected_error,
+):
     user = data_fixture.create_user()
     database = data_fixture.create_database_application(user=user)
     handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        synced_properties=["id"],
+        **_own_server_kwargs(),
+    )
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
-    with pytest.raises(SyncError) as e:
-        with override_settings(
-            BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=True
-        ):
-            data_sync = handler.create_data_sync_table(
-                user=user,
-                database=database,
-                table_name="Test",
-                type_name="postgresql",
-                synced_properties=["id"],
-                postgresql_host=default_database["HOST"],
-                postgresql_username=default_database["USER"],
-                postgresql_password=default_database["PASSWORD"],
-                postgresql_port=default_database["PORT"],
-                postgresql_database=default_database["NAME"],
-                postgresql_table="test_table",
-                postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+    with ExitStack() as stack:
+        stack.enter_context(_own_server_configured_under("own-db.invalid"))
+        stack.enter_context(
+            patch(
+                "baserow.contrib.database.data_sync.postgresql_data_sync_type.SERVER_ID_QUERY",
+                server_id_query,
             )
-            handler.sync_data_sync_table(user=user, data_sync=data_sync)
+        )
+        for alias, server_id in own_server_ids.items():
+            stack.enter_context(transaction.atomic(using=alias))
+            with connections[alias].cursor() as cursor:
+                cursor.execute(f"SET LOCAL test.own_server_id = '{server_id}'")
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
-    # This is expected to fail because `postgresql_host` is equal to the
-    # default_database["HOST"] and that's not allowed if
-    # BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=True.
-    assert str(e.value) == "It's not allowed to connect to this hostname."
+    data_sync.refresh_from_db()
+    assert data_sync.last_error == expected_error
+    assert data_sync.table.get_model().objects.count() == 2
 
 
 @pytest.mark.django_db(transaction=True)
@@ -1291,6 +1377,15 @@ def test_check_host_not_blocked_ipv4_mapped_bypass():
             PostgreSQLDataSyncType._check_host_not_blocked(
                 "::ffff:172.18.0.2", ["::ffff:172.18.0.2"]
             )
+
+
+def test_check_host_not_blocked_read_replica():
+    with override_settings(
+        BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=True,
+        DATABASES={"default": {"HOST": "10.9.9.8"}, "read_1": {"HOST": "10.9.9.9"}},
+    ):
+        with pytest.raises(SyncError):
+            PostgreSQLDataSyncType._check_host_not_blocked("10.9.9.9", ["10.9.9.9"])
 
 
 def test_check_host_not_blocked_ipv4_mapped_blacklist():

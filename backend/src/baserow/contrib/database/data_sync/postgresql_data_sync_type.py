@@ -3,7 +3,7 @@ import ipaddress
 from typing import Any, Dict, List, Optional
 
 from django.conf import settings
-from django.db import DEFAULT_DB_ALIAS
+from django.db import DatabaseError, connections, transaction
 
 from loguru import logger
 
@@ -106,6 +106,36 @@ class DateTimePostgreSQLSyncProperty(DatePostgreSQLSyncProperty):
     include_time = True
 
 
+SERVER_ID_QUERY = "SELECT system_identifier FROM pg_catalog.pg_control_system()"
+
+
+def _own_server_ids() -> set[int]:
+    server_ids = set()
+    for alias in connections:
+        try:
+            with (
+                transaction.atomic(using=alias),
+                connections[alias].cursor() as cursor,
+            ):
+                cursor.execute(SERVER_ID_QUERY)
+                server_ids.add(cursor.fetchone()[0])
+        except DatabaseError:
+            continue
+    return server_ids
+
+
+def _source_server_id(cursor) -> Optional[int]:
+    cursor.execute("SAVEPOINT source_server_id")
+    try:
+        cursor.execute(SERVER_ID_QUERY)
+    except psycopg.Error:
+        cursor.execute("ROLLBACK TO SAVEPOINT source_server_id")
+        return None
+    server_id = cursor.fetchone()[0]
+    cursor.execute("RELEASE SAVEPOINT source_server_id")
+    return server_id
+
+
 # The key of the mapping must be in the column type to map to it. `integer` column
 # type would therefore map to `NumberPostgreSQLSyncProperty`.
 column_type_to_baserow_field_type = {
@@ -201,12 +231,22 @@ class PostgreSQLDataSyncType(DataSyncType):
             return are_hostnames_same(postgresql_host, other_hostname)
 
         if settings.BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE:
-            if _overlaps(settings.DATABASES[DEFAULT_DB_ALIAS]["HOST"]):
-                raise SyncError("It's not allowed to connect to this hostname.")
+            for database in settings.DATABASES.values():
+                if database.get("HOST") and _overlaps(database["HOST"]):
+                    raise SyncError("It's not allowed to connect to this hostname.")
 
         for blacklisted in settings.BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST:
             if _overlaps(blacklisted):
                 raise SyncError("It's not allowed to connect to this hostname.")
+
+    @staticmethod
+    def _check_not_own_server(cursor):
+        if not settings.BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE:
+            return
+
+        source_server_id = _source_server_id(cursor)
+        if source_server_id is not None and source_server_id in _own_server_ids():
+            raise SyncError("It's not allowed to connect to this hostname.")
 
     @contextlib.contextmanager
     def _connection(self, instance):
@@ -259,6 +299,7 @@ class PostgreSQLDataSyncType(DataSyncType):
                 "SELECT set_config('statement_timeout', %s, true)",
                 [str(statement_timeout_ms)],
             )
+            self._check_not_own_server(cursor)
             yield cursor
         except psycopg.errors.QueryCanceled:
             logger.warning("PostgreSQL data sync statement timeout", exc_info=True)
