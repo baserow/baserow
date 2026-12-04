@@ -840,6 +840,73 @@ def test_can_use_formula_on_lookup_of_multiple_select_fields(
 
 
 @pytest.mark.django_db
+def test_isblank_on_file_field_and_its_lookups(data_fixture):
+    user = data_fixture.create_user()
+    table_a, table_b, link_field = data_fixture.create_two_linked_tables(user=user)
+    file_field = data_fixture.create_file_field(table=table_b, name="file")
+    user_file = data_fixture.create_user_file()
+    data_fixture.create_formula_field(
+        table=table_a,
+        name="file_lookup",
+        formula=f"lookup('{link_field.name}', 'file')",
+    )
+    b_rows = (
+        RowHandler()
+        .create_rows(
+            user,
+            table_b,
+            [
+                {file_field.db_column: [{"name": user_file.name}]},
+                {file_field.db_column: []},
+            ],
+        )
+        .created_rows
+    )
+    RowHandler().create_rows(
+        user,
+        table_a,
+        [
+            {link_field.db_column: [b_rows[0].id]},
+            {link_field.db_column: [b_rows[1].id]},
+            {},
+        ],
+    )
+
+    handler = FieldHandler()
+    file_formula = handler.create_field(
+        user, table_b, "formula", name="f", formula="isblank(field('file'))"
+    )
+    lookup_formula = handler.create_field(
+        user, table_a, "formula", name="f1", formula="'x'"
+    )
+    lookup_formula = handler.update_field(
+        user, lookup_formula, formula=f"isblank(lookup('{link_field.name}', 'file'))"
+    )
+    lookup_field_formula = handler.create_field(
+        user,
+        table_a,
+        "formula",
+        name="f2",
+        formula="if(isblank(field('file_lookup')), 'empty', 'has files')",
+    )
+
+    rows = data_fixture.get_rows(fields=[file_formula])
+    assert [r[0] for r in rows] == [False, True]
+    rows = data_fixture.get_rows(fields=[lookup_formula, lookup_field_formula])
+    assert rows == [
+        [
+            [{"id": b_rows[0].id, "value": False}],
+            [{"id": b_rows[0].id, "value": "has files"}],
+        ],
+        [
+            [{"id": b_rows[1].id, "value": True}],
+            [{"id": b_rows[1].id, "value": "empty"}],
+        ],
+        [[], []],
+    ]
+
+
+@pytest.mark.django_db
 def test_can_use_has_option_on_lookup_of_single_select_fields(data_fixture):
     user = data_fixture.create_user()
     table_a, table_b, link_field = data_fixture.create_two_linked_tables(user=user)
