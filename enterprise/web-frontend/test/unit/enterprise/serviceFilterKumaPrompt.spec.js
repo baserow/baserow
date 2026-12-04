@@ -10,12 +10,16 @@ import ServiceFilterKumaPrompt from '@baserow_enterprise/components/assistant/Se
 const mocks = vi.hoisted(() => ({
   runAction: null,
   dispatch: vi.fn(),
+  runningFilters: [],
 }))
 
 vi.mock('vuex', async (importOriginal) => ({
   ...(await importOriginal()),
   useStore: () => ({
-    getters: { 'workspace/getSelected': { id: 1 } },
+    getters: {
+      'workspace/getSelected': { id: 1 },
+      'assistant/runningServiceFilters': mocks.runningFilters,
+    },
     dispatch: mocks.dispatch,
   }),
 }))
@@ -88,6 +92,7 @@ function warning(wrapper) {
 describe('ServiceFilterKumaPrompt', () => {
   afterEach(() => {
     mocks.runAction = null
+    mocks.runningFilters = []
   })
 
   test('renders nothing without a data source or node to filter', async () => {
@@ -123,6 +128,22 @@ describe('ServiceFilterKumaPrompt', () => {
       draft: 'Only open orders',
     })
     expect(filterForm.setFrozen).not.toHaveBeenCalled()
+  })
+
+  test('shows chat progress only on the matching saved filter editor', async () => {
+    const target = { kind: 'dashboard_data_source', id: 12 }
+    mocks.runningFilters = [{ ...target, table_id: 5 }]
+    const { wrapper } = await mount({ target, unsavedTableId: 5 })
+    const otherTable = await mount({ target, unsavedTableId: 6 })
+    const otherKind = await mount({
+      target: { ...target, kind: 'automation_node' },
+      unsavedTableId: 5,
+    })
+    expect(wrapper.get('[role=status]').text()).toBe(
+      'kumaInlinePrompt.chatWorking'
+    )
+    expect(otherTable.wrapper.find('[role=status]').exists()).toBe(false)
+    expect(otherKind.wrapper.find('[role=status]').exists()).toBe(false)
   })
 
   test('asks Kuma to change the filters of the target', async () => {

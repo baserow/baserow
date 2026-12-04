@@ -6,6 +6,7 @@ import {
 } from "../../fixtures/dashboard/dashboard";
 import { getFieldsForTable } from "../../fixtures/database/field";
 import { createProjectsTable, enableKuma } from "../../fixtures/kumaEditor";
+import { pauseNextRequestWithSignal } from "../../fixtures/network";
 import { baserowConfig } from "../../playwright.config";
 import { expect, test } from "../baserowTest";
 
@@ -70,6 +71,32 @@ test("a dashboard filter composer fits on a phone and hands its draft to chat", 
   await suggestion.press("Enter");
   await expect(sidebarInput).toHaveValue(example.trim());
   expect(actionRequests).toEqual([]);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const filter = page.locator(".service-form__context--filter");
+  const status = filter.getByRole("status");
+  await expect(filter).toBeVisible();
+  await expect(status).toHaveCount(0);
+  const request = await pauseNextRequestWithSignal(
+    page,
+    "**/assistant/chat/*/messages/",
+    { method: "POST" }
+  );
+  try {
+    await page
+      .getByRole("button", { name: "Send message", exact: true })
+      .click();
+    await request.intercepted;
+    await expect(status).toHaveText("Kuma is working…");
+    const sidebar = await page.locator(".layout__col-3").boundingBox();
+    const indicator = await status.boundingBox();
+    expect(indicator!.x + indicator!.width).toBeLessThanOrEqual(sidebar!.x);
+    await expect(status).toBeInViewport();
+  } finally {
+    request.fail();
+  }
+  await expect(status).toHaveCount(0);
+  await expect(filter).toBeVisible();
 });
 
 test("a Builder runtime formula applies a Kuma draft and can undo it", async ({
@@ -88,15 +115,17 @@ test("a Builder runtime formula applies a Kuma draft and can undo it", async ({
     .getByRole("button", { name: "Ask Kuma to write a runtime formula" })
     .click();
   const composer = panel.locator(".kuma-inline-prompt__card");
-  await page.route("**/assistant/actions/", (route) =>
-    route.fulfill({
+  const { promise: pending, resolve: reply } = Promise.withResolvers<void>();
+  await page.route("**/assistant/actions/", async (route) => {
+    await pending;
+    await route.fulfill({
       json: {
         changed: false,
         summary: "Updated the formula.",
         result: { draft: { formula: "upper('new title')", mode: "advanced" } },
       },
-    })
-  );
+    });
+  });
   await composer.getByRole("textbox").fill("Uppercase the new title");
   await composer.getByRole("button", { name: "Chat about this" }).click();
   const chat = page.locator(".layout__col-3 .assistant");
@@ -105,8 +134,20 @@ test("a Builder runtime formula applies a Kuma draft and can undo it", async ({
   await expect(chat.getByRole("textbox")).toHaveValue(
     "Uppercase the new title"
   );
-  await chat.getByRole("button", { name: "Send message", exact: true }).click();
+  const status = panel
+    .getByRole("status")
+    .filter({ hasText: "Kuma is working…" });
+  await expect(status).toHaveCount(0);
+  try {
+    await chat
+      .getByRole("button", { name: "Send message", exact: true })
+      .click();
+    await expect(status).toBeInViewport();
+  } finally {
+    reply();
+  }
   await expect(page.locator(".heading-element")).toContainText("NEW TITLE");
+  await expect(status).toHaveCount(0);
   await expect(panel.locator(".ProseMirror").first()).toContainText("upper");
   await expect(chat.locator(".chat-message__bubble").first()).toHaveText(
     "Uppercase the new title"

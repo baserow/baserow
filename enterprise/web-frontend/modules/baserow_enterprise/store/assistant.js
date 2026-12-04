@@ -13,6 +13,16 @@ import {
   isTerminalStatus,
 } from '@baserow/modules/core/chatRuns/constants'
 
+function activeFollowerForChat(chat, rootGetters) {
+  if (!chat?.chatId) return null
+  return (
+    rootGetters['chatRuns/getFollowersOfChat'](
+      ASSISTANT_RUN_TYPE,
+      chat.chatId
+    ).findLast((follower) => !follower.finished) ?? null
+  )
+}
+
 function parseMessage(message) {
   return {
     role: message.type === 'human' ? 'human' : 'ai',
@@ -742,16 +752,17 @@ export const getters = {
   },
 
   activeFollower: (state, getters, rootState, rootGetters) => {
-    const chatId = getters.currentChat?.chatId
-    if (!chatId) {
-      return null
-    }
-    const followers = rootGetters['chatRuns/getFollowersOfChat'](
-      ASSISTANT_RUN_TYPE,
-      chatId
-    )
-    return followers.filter((follower) => !follower.finished).at(-1) ?? null
+    return activeFollowerForChat(getters.currentChat, rootGetters)
   },
+
+  runningServiceFilters: (state, getters, rootState, rootGetters) =>
+    state.chats
+      .filter(
+        (chat) =>
+          chat.serviceFilter &&
+          (chat.running || activeFollowerForChat(chat, rootGetters))
+      )
+      .map((chat) => chat.serviceFilter),
 
   messages: (state, getters) =>
     getters.activeFollower
