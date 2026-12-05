@@ -34,6 +34,23 @@ class EvalUsage:
     largest_request_tokens: int = 0
 
 
+@dataclass(frozen=True)
+class ToolFault:
+    """
+    Makes a tool report a failure instead of running.
+
+    :param tool: The tool name, or a pattern such as ``create_rows_in_table_*``.
+        Separate alternatives with ``|`` when either tool can do the job.
+    :param error: The error the model receives as the tool's result.
+    :param on_call: Which matching call fails, counting from 1, or 0 for every
+        call. A call the mode router handles is neither failed nor counted.
+    """
+
+    tool: str
+    error: str
+    on_call: int = 1
+
+
 @dataclass
 class EvalRunOutput:
     """What a case's run produced, over its prompt and every follow-up."""
@@ -75,6 +92,7 @@ class EvalCase:
     feature_flags: tuple[str, ...] = ()
     # Later user messages in the same chat, each answered as production does.
     follow_ups: tuple[str, ...] = ()
+    tool_faults: tuple[ToolFault, ...] = ()
 
 
 CheckSuite = Callable[["EvalCase", EvalScenario, EvalRunOutput], list[CheckResult]]

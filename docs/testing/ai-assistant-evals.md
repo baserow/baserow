@@ -305,6 +305,12 @@ Rules that keep results comparable over time:
   one starts from the compacted history, as in production, so `output.messages`
   and `output.tool_calls` cover every message and `output.answers` holds one
   answer per message.
+- `tool_faults=(ToolFault("create_rows_in_table_*", "The table is locked."),)`
+  makes a tool report that error instead of running, to check what the answer
+  claims afterwards. `on_call` picks which call fails (0 for every call). The
+  harness adds a `tool_faults_delivered` check, which fails when a fault never
+  failed a call. Run the case in the tool's own mode: a call the mode router
+  handles is not failed.
 - A case's score is `passed_checks / total_checks`; it passes only when every
   check passes.
 

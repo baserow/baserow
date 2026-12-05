@@ -61,6 +61,7 @@ from baserow_enterprise.assistant.evals.types import (
     EvalCase,
     EvalRunOutput,
     EvalScenario,
+    ToolFault,
 )
 from baserow_enterprise.assistant.model_profiles import (
     ORCHESTRATOR,
@@ -71,6 +72,7 @@ from baserow_enterprise.assistant.model_profiles import (
 from baserow_enterprise.assistant.retrying_model import RetryingModel
 from baserow_enterprise.assistant.tools.registries import assistant_tool_registry
 from baserow_enterprise.assistant.tools.routing import (
+    MODE_ROUTER_METADATA_KEY,
     ModeAwareToolset,
     mode_redirect_message,
 )
@@ -181,6 +183,79 @@ def test_follow_ups_continue_the_chat_with_earlier_tool_calls_compacted(
     assert output.request_count == 3
     assert seen_by_follow_up == [["user-prompt", "text", "user-prompt"]]
     assert [check.name for check in checks] == ["tool_errors_within_budget"]
+
+
+@pytest.mark.django_db
+def test_tool_fault_replaces_the_chosen_call_and_reports_delivery(
+    data_fixture, monkeypatch
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    registry.register_scenario("tool-faults")(
+        lambda _: EvalScenario(user=user, workspace=workspace, ui_context=None)
+    )
+    agent = Agent()
+    ran = []
+
+    @agent.tool_plain
+    def create_thing(name: str) -> str:
+        ran.append(name)
+        return "created"
+
+    returns = []
+
+    def model_function(messages, info):
+        returns[:] = [
+            part.content
+            for message in messages
+            for part in message.parts
+            if isinstance(part, ToolReturnPart)
+        ]
+        if len(returns) == 2:
+            return ModelResponse(parts=[TextPart("The second one failed.")])
+        name = f"thing {len(returns) + 1}"
+        return ModelResponse(
+            parts=[ToolCallPart("create_thing", {"name": name}, tool_call_id=name)]
+        )
+
+    monkeypatch.setattr("baserow_enterprise.assistant.evals.harness.main_agent", agent)
+    case = EvalCase(
+        id="harness/tool-faults",
+        dataset="harness-test",
+        prompt="Create two things.",
+        scenario="tool-faults",
+        checks=lambda case, scenario, output: [],
+        tool_faults=(
+            ToolFault("make_thing|create_*", "The database is read-only.", on_call=2),
+            ToolFault("delete_thing", "Never called."),
+        ),
+    )
+    output, checks = run_case(case, FunctionModel(model_function))
+
+    assert ran == ["thing 1"]
+    assert returns == ["created", {"error": "The database is read-only."}]
+    assert output.tool_calls == ["create_thing", "create_thing"]
+    delivered = next(c for c in checks if c.name == "tool_faults_delivered")
+    assert not delivered.passed
+    assert delivered.hint == "Never failed: delete_thing"
+
+
+def test_tool_fault_skips_a_call_the_mode_router_handles():
+    faults = harness._ToolFaults((ToolFault("create_tables", "Refused."),))
+
+    async def run_tool(args):
+        return "ran"
+
+    result = async_to_sync(faults.execute)(
+        None,
+        call=SimpleNamespace(tool_name="create_tables"),
+        tool_def=SimpleNamespace(metadata={MODE_ROUTER_METADATA_KEY: "database"}),
+        args={},
+        handler=run_tool,
+    )
+
+    assert result == "ran"
+    assert not faults.check().passed
 
 
 def test_mode_redirect_is_not_counted_as_a_failed_tool_call():
