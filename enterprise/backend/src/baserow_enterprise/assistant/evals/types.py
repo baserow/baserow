@@ -36,6 +36,8 @@ class EvalUsage:
 
 @dataclass
 class EvalRunOutput:
+    """What a case's run produced, over its prompt and every follow-up."""
+
     answer: str
     messages: list[dict]
     tool_calls: list[str]
@@ -45,6 +47,8 @@ class EvalRunOutput:
     request_count: int
     duration_s: float
     usage: EvalUsage = field(default_factory=EvalUsage)
+    # One answer per user message; ``answer`` is the last of them.
+    answers: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -69,6 +73,8 @@ class EvalCase:
     reference_answer: str | None = None
     # Feature flags turned on while the case runs, such as one its tools need.
     feature_flags: tuple[str, ...] = ()
+    # Later user messages in the same chat, each answered as production does.
+    follow_ups: tuple[str, ...] = ()
 
 
 CheckSuite = Callable[["EvalCase", EvalScenario, EvalRunOutput], list[CheckResult]]

@@ -138,6 +138,51 @@ def test_harness_runs_batched_tool_calls_in_production_order(data_fixture, monke
     assert output.usage.output_tokens > 0
 
 
+@pytest.mark.django_db
+def test_follow_ups_continue_the_chat_with_earlier_tool_calls_compacted(
+    data_fixture, monkeypatch
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    registry.register_scenario("follow-ups")(
+        lambda _: EvalScenario(user=user, workspace=workspace, ui_context=None)
+    )
+    agent = Agent()
+
+    @agent.tool_plain
+    def look_up() -> str:
+        return "found"
+
+    seen_by_follow_up = []
+
+    def model_function(messages, info):
+        kinds = [part.part_kind for message in messages for part in message.parts]
+        if kinds.count("user-prompt") == 2:
+            seen_by_follow_up.append(kinds)
+            return ModelResponse(parts=[TextPart("Second answer")])
+        if "tool-return" in kinds:
+            return ModelResponse(parts=[TextPart("First answer")])
+        return ModelResponse(parts=[ToolCallPart("look_up", {}, tool_call_id="1")])
+
+    monkeypatch.setattr("baserow_enterprise.assistant.evals.harness.main_agent", agent)
+    case = EvalCase(
+        id="harness/follow-ups",
+        dataset="harness-test",
+        prompt="Look it up.",
+        follow_ups=("And now?",),
+        scenario="follow-ups",
+        checks=lambda case, scenario, output: [],
+    )
+    output, checks = run_case(case, FunctionModel(model_function))
+
+    assert output.answers == ["First answer", "Second answer"]
+    assert output.answer == "Second answer"
+    assert output.tool_calls == ["look_up"]
+    assert output.request_count == 3
+    assert seen_by_follow_up == [["user-prompt", "text", "user-prompt"]]
+    assert [check.name for check in checks] == ["tool_errors_within_budget"]
+
+
 def test_mode_redirect_is_not_counted_as_a_failed_tool_call():
     result = SimpleNamespace(
         all_messages=lambda: [
@@ -792,7 +837,6 @@ class TestRunCase:
             return SimpleNamespace(
                 output="hello",
                 usage=RunUsage(requests=1),
-                all_messages=lambda: [],
                 new_messages=lambda: [],
             )
 

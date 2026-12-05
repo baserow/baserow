@@ -8,6 +8,7 @@ import os
 import time
 from collections.abc import Coroutine, Iterator
 from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
 from types import ModuleType
 from typing import Any, TypeVar
 
@@ -18,12 +19,14 @@ from pydantic_ai import Agent
 from pydantic_ai._utils import run_until_complete  # noqa: PLC2701
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
 from pydantic_ai.messages import (
+    ModelMessage,
     ModelRequest,
     ModelResponse,
     ToolReturnPart,
     is_retry,
 )
 from pydantic_ai.models import Model
+from pydantic_ai.run import AgentRunResult
 from pydantic_ai.tool_manager import ToolManager
 from pydantic_ai.usage import UsageLimits
 
@@ -37,10 +40,13 @@ from baserow_enterprise.assistant.evals.types import (
     CheckResult,
     EvalCase,
     EvalRunOutput,
+    EvalScenario,
     EvalUsage,
 )
+from baserow_enterprise.assistant.history import prepare_history
 from baserow_enterprise.assistant.model_profiles import (
     ORCHESTRATOR,
+    ResolvedAssistantModelProfile,
     resolve_assistant_model,
 )
 from baserow_enterprise.assistant.onboarding import onboarding_suggestions_agent
@@ -402,16 +408,54 @@ def run_case(
         fixtures.remove_added_licence()
 
 
-def _run_scenario(
-    case: EvalCase, model: str | Model, fixtures: EvalFixtures
-) -> tuple[EvalRunOutput, list[CheckResult]]:
+@dataclass
+class _Transcript:
+    """Every message of a case's runs, read by the helpers above like one result."""
+
+    messages: list[ModelMessage]
+
+    def all_messages(self) -> list[ModelMessage]:
+        return self.messages
+
+
+def _add_usage(total: EvalUsage, usage: EvalUsage) -> EvalUsage:
+    return EvalUsage(
+        input_tokens=total.input_tokens + usage.input_tokens,
+        output_tokens=total.output_tokens + usage.output_tokens,
+        cache_read_tokens=total.cache_read_tokens + usage.cache_read_tokens,
+        cache_write_tokens=total.cache_write_tokens + usage.cache_write_tokens,
+        largest_request_tokens=max(
+            total.largest_request_tokens, usage.largest_request_tokens
+        ),
+    )
+
+
+def _run_message(
+    case: EvalCase,
+    scenario: EvalScenario,
+    model: str | Model,
+    model_profile: ResolvedAssistantModelProfile,
+    prompt: str,
+    history: bytes | None,
+) -> tuple[AgentRunResult[str], list[Any]]:
+    """
+    Answer one user message as production does: with run dependencies of its own
+    and the chat's earlier messages compacted.
+
+    :param case: The case being run.
+    :param scenario: The case's scenario.
+    :param model: The model string, or a model to run on as it is.
+    :param model_profile: The model profile resolved for the case.
+    :param prompt: The user message.
+    :param history: The chat's saved history, or None for its first message.
+    :return: The agent's run result and the sources its answer cites.
+    :raises EvalCaseTimeout: If the message outran the case timeout.
+    :raises EvalCaseModelError: If the model failed in a known way.
+    :raises EvalCaseCleanupError: If a tool didn't finish after cancellation.
+    """
+
     global _cleanup_error
 
-    scenario = get_scenario(case.scenario)(fixtures)
-    model_profile = resolve_assistant_model(
-        workspace=scenario.workspace,
-        model=model if isinstance(model, str) else model.model_name,
-    )
     tool_helpers = ToolHelpers(
         lambda x: None, lambda x: None, model_profile=model_profile
     )
@@ -423,9 +467,13 @@ def _run_scenario(
     )
     ctx.deps.mode = case.mode
     ctx.deps.tool_helpers.request_context["ui_context"] = scenario.ui_context
+    run_kwargs: dict[str, Any] = {}
+    if history is not None:
+        run_kwargs["message_history"], ctx.deps.verified_tool_outcomes = (
+            prepare_history(history)
+        )
 
     timeout_s = get_case_timeout_s()
-    start = time.monotonic()
     executor = ToolExecutor()
     try:
         # Match production when a model batches dependent tool calls.
@@ -438,12 +486,13 @@ def _run_scenario(
                 _run_with_timeout(
                     run_agent_with_model(
                         main_agent,
-                        case.prompt,
+                        prompt,
                         deps=ctx.deps,
                         model=ctx.model,
                         model_settings=model_profile.get_settings(ORCHESTRATOR),
                         usage_limits=UsageLimits(request_limit=case.max_iters),
                         toolsets=[ShieldedToolset(ctx.toolset, executor)],
+                        **run_kwargs,
                     ),
                     timeout_s,
                     tool_helpers,
@@ -462,19 +511,50 @@ def _run_scenario(
         ) from exc
     except (UsageLimitExceeded, UnexpectedModelBehavior) as exc:
         raise EvalCaseModelError(exc) from exc
+    return result, list(ctx.deps.sources)
+
+
+def _run_scenario(
+    case: EvalCase, model: str | Model, fixtures: EvalFixtures
+) -> tuple[EvalRunOutput, list[CheckResult]]:
+    scenario = get_scenario(case.scenario)(fixtures)
+    model_profile = resolve_assistant_model(
+        workspace=scenario.workspace,
+        model=model if isinstance(model, str) else model.model_name,
+    )
+
+    messages: list[ModelMessage] = []
+    answers: list[str] = []
+    sources: list[Any] = []
+    usage = EvalUsage()
+    request_count = 0
+    result = None
+    start = time.monotonic()
+    for prompt in (case.prompt, *case.follow_ups):
+        history = None if result is None else result.all_messages_json()
+        result, message_sources = _run_message(
+            case, scenario, model, model_profile, prompt, history
+        )
+        messages += result.new_messages()
+        answers.append(result.output)
+        sources += message_sources
+        usage = _add_usage(usage, get_usage(result))
+        request_count += result.usage.requests
     duration_s = time.monotonic() - start
 
-    tool_error_count, tool_error_hint = count_tool_errors(result)
+    transcript = _Transcript(messages)
+    tool_error_count, tool_error_hint = count_tool_errors(transcript)
     output = EvalRunOutput(
-        answer=result.output,
-        messages=format_message_history(result),
-        tool_calls=get_tool_call_sequence(result),
+        answer=answers[-1],
+        messages=format_message_history(transcript),
+        tool_calls=get_tool_call_sequence(transcript),
         tool_error_count=tool_error_count,
         tool_error_hint=tool_error_hint,
-        sources=list(ctx.deps.sources),
-        request_count=result.usage.requests,
+        sources=sources,
+        request_count=request_count,
         duration_s=duration_s,
-        usage=get_usage(result),
+        usage=usage,
+        answers=answers,
     )
 
     budget_check = CheckResult(

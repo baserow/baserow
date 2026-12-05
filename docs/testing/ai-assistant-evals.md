@@ -301,6 +301,10 @@ Rules that keep results comparable over time:
   default 0).
 - Pre-run state a check needs later (a snapshot before the agent acts) goes in
   `scenario.pre_state`.
+- `follow_ups=("And now?",)` sends later user messages in the same chat. Each
+  one starts from the compacted history, as in production, so `output.messages`
+  and `output.tool_calls` cover every message and `output.answers` holds one
+  answer per message.
 - A case's score is `passed_checks / total_checks`; it passes only when every
   check passes.
 
