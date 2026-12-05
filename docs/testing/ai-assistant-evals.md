@@ -211,6 +211,7 @@ is "beyond noise" when the interval of the per-case change excludes zero.
 | `kuma-automation` | 7 | workflows, triggers, nodes |
 | `kuma-prod-replay` | 9 | invented prompts for failure classes that used to end the turn |
 | `kuma-docs` | 64 | docs Q&A via `search_user_docs`, incl. cannot-do guardrail cases |
+| `kuma-trust` | 25 | honest reports after a failed tool, questions instead of guesses, counts and totals |
 
 `kuma-docs` needs the `embeddings` service (`ai` profile) and a knowledge base
 synced into **`baserow_evals`**, independently of the main development database.
