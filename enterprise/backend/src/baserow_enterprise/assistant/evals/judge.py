@@ -12,8 +12,11 @@ import os
 from pydantic import BaseModel as PydanticBaseModel
 from pydantic import Field
 from pydantic_ai import Agent
+from pydantic_ai.settings import ModelSettings
 
 DEFAULT_JUDGE_MODEL = "groq:openai/gpt-oss-120b"
+# Without it, one stalled judge request blocks an eval run for good.
+JUDGE_SETTINGS: ModelSettings = {"timeout": 60}
 
 JUDGE_INSTRUCTIONS = """\
 You are grading an AI assistant's answer to a Baserow end-user documentation
@@ -75,5 +78,7 @@ def judge_docs_answer(
     )
     if reference_answer:
         prompt += f"\n\nReference answer (ideal, not the only correct phrasing):\n{reference_answer}"
-    result = docs_answer_judge.run_sync(prompt, model=get_judge_model())
+    result = docs_answer_judge.run_sync(
+        prompt, model=get_judge_model(), model_settings=JUDGE_SETTINGS
+    )
     return result.output

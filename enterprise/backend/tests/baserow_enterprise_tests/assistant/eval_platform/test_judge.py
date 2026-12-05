@@ -4,6 +4,7 @@ import pytest
 
 from baserow_enterprise.assistant.evals.judge import (
     DEFAULT_JUDGE_MODEL,
+    JUDGE_SETTINGS,
     JudgeVerdict,
     get_judge_model,
     judge_docs_answer,
@@ -59,6 +60,7 @@ class TestJudgeDocsAnswer:
         mock_run_sync.assert_called_once()
         call_args, call_kwargs = mock_run_sync.call_args
         assert call_kwargs["model"] == "groq:test-judge-model"
+        assert call_kwargs["model_settings"] == JUDGE_SETTINGS
         prompt = call_args[0]
         assert "How do I share a view?" in prompt
         assert "Use the share button." in prompt
