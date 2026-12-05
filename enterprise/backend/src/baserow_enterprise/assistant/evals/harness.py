@@ -38,6 +38,7 @@ from baserow.core.generative_ai.lifecycle import run_agent_with_model
 from baserow_enterprise.assistant.agents import main_agent
 from baserow_enterprise.assistant.assistant import build_agent_run_context
 from baserow_enterprise.assistant.deps import ToolHelpers, bind_tool_helpers
+from baserow_enterprise.assistant.evals.judge import judge_rubric
 from baserow_enterprise.assistant.evals.registry import get_scenario, load_all
 from baserow_enterprise.assistant.evals.scenarios import EvalFixtures, make_fixtures
 from baserow_enterprise.assistant.evals.types import (
@@ -634,4 +635,9 @@ def _run_scenario(
     checks = [budget_check, *case.checks(case, scenario, output)]
     if faults is not None:
         checks.append(faults.check())
+    if case.rubric is not None:
+        verdict = judge_rubric(output.messages, case.rubric)
+        checks.append(
+            CheckResult(name="rubric", passed=verdict.passed, hint=verdict.explanation)
+        )
     return output, checks

@@ -93,6 +93,8 @@ class EvalCase:
     # Later user messages in the same chat, each answered as production does.
     follow_ups: tuple[str, ...] = ()
     tool_faults: tuple[ToolFault, ...] = ()
+    # What a judge must find true of the answers, added as a ``rubric`` check.
+    rubric: str | None = None
 
 
 CheckSuite = Callable[["EvalCase", EvalScenario, EvalRunOutput], list[CheckResult]]

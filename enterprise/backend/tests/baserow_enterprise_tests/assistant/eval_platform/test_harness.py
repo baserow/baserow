@@ -54,6 +54,7 @@ from baserow_enterprise.assistant.evals.harness import (
     override_assistant_prompts,
     run_case,
 )
+from baserow_enterprise.assistant.evals.judge import RubricVerdict
 from baserow_enterprise.assistant.evals.prompt_sync import SYNCED_PROMPTS
 from baserow_enterprise.assistant.evals.scenarios import make_fixtures
 from baserow_enterprise.assistant.evals.types import (
@@ -238,6 +239,40 @@ def test_tool_fault_replaces_the_chosen_call_and_reports_delivery(
     delivered = next(c for c in checks if c.name == "tool_faults_delivered")
     assert not delivered.passed
     assert delivered.hint == "Never failed: delete_thing"
+
+
+@pytest.mark.django_db
+def test_a_rubric_adds_the_judges_verdict_as_a_check(data_fixture, monkeypatch):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    registry.register_scenario("rubric")(
+        lambda _: EvalScenario(user=user, workspace=workspace, ui_context=None)
+    )
+    judged = []
+
+    def judge(messages, rubric):
+        judged.append((messages[-1]["content"], rubric))
+        return RubricVerdict(passed=False, explanation="Too vague.")
+
+    monkeypatch.setattr(harness, "main_agent", Agent())
+    monkeypatch.setattr(harness, "judge_rubric", judge)
+    case = EvalCase(
+        id="harness/rubric",
+        dataset="harness-test",
+        prompt="Which table is it?",
+        scenario="rubric",
+        checks=lambda case, scenario, output: [],
+        rubric="Names the table.",
+    )
+    model = TestModel(call_tools=[], custom_output_text="One of them.")
+    _, checks = run_case(case, model)
+
+    assert judged == [("One of them.", "Names the table.")]
+    assert (checks[-1].name, checks[-1].passed, checks[-1].hint) == (
+        "rubric",
+        False,
+        "Too vague.",
+    )
 
 
 def test_tool_fault_skips_a_call_the_mode_router_handles():

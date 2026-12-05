@@ -311,6 +311,16 @@ Rules that keep results comparable over time:
   harness adds a `tool_faults_delivered` check, which fails when a fault never
   failed a call. Run the case in the tool's own mode: a call the mode router
   handles is not failed.
+- `rubric="Says the clients were not added."` adds a `rubric` check: a judge
+  model reads the conversation with its tool calls and results and decides
+  whether the rubric holds for the answers. Use it for what code can't check,
+  such as whether an answer claims a change that failed, and keep database
+  assertions in `checks`. Prefer checking the outcome over the mechanism: a
+  model may ask a good question without calling `ask_user`.
+- The judge is `BASEROW_EVAL_JUDGE_MODEL` (default `groq:openai/gpt-oss-120b`).
+  After changing it or the judge's instructions, run `just b
+  eval-calibrate-judge`: it judges the hand-labelled conversations and lists
+  every disagreement with the labels.
 - A case's score is `passed_checks / total_checks`; it passes only when every
   check passes.
 
