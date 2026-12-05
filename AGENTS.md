@@ -4,6 +4,8 @@
 
 Baserow is a monorepo. Core Django code lives in `backend/src`, shared backend tests in `backend/tests`, and the main Nuxt app in `web-frontend/` (`modules/`, `server/`, `test/`, `stories/`). Paid extensions mirror that layout in `premium/backend`, `premium/web-frontend`, `enterprise/backend`, and `enterprise/web-frontend`. End-to-end coverage lives in `e2e-tests/`. Product and contributor docs are in `docs/`, while deployment recipes are under `deploy/`.
 
+Some module directories have their own `AGENTS.md` (with a `CLAUDE.md` that imports it) describing the module and the shared modules it depends on: `integrations`, `builder` and `automation`, in both `backend/src/baserow/contrib/` and `web-frontend/modules/`.
+
 ## Build, Test, and Development Commands
 
 Use `just` from the repo root; it wraps the backend and frontend workflows consistently for local and Docker setups.
