@@ -177,6 +177,12 @@ just b eval-run --dataset kuma-builder --model groq:openai/gpt-oss-20b --runs 3 
 
 # Stop starting new cases once 2 million input tokens were used
 just b eval-run --dataset kuma-builder --max-input-tokens 2000000
+
+# Pass rate with a 95% interval, flaky cases and token use of an experiment
+just b eval-report --experiment builder-20b
+
+# Tell whether a second experiment differs by more than run-to-run noise
+just b eval-report --experiment builder-baseline --compare builder-20b
 ```
 
 `--runs N` repeats every case N times in one experiment — the score spread
@@ -189,6 +195,11 @@ Every run records the main agent's token usage (`usage` in its output).
 `--max-input-tokens` counts those tokens for finished cases only: sub-agent
 requests and failed runs are left out, so leave a margin when a provider key
 has a spend limit.
+
+`eval-report` reads the newest experiment with the given name from every
+dataset. It averages the pass rate per case and resamples cases for the
+interval, because repeated runs of one case are not independent. A comparison
+is "beyond noise" when the interval of the per-case change excludes zero.
 
 ## The datasets
 
