@@ -29,6 +29,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.toolsets import FunctionToolset
+from pydantic_ai.usage import RunUsage
 
 from baserow.contrib.agent.models import AgentApplication
 from baserow.core.ai_provider.constants import (
@@ -132,6 +133,9 @@ def test_harness_runs_batched_tool_calls_in_production_order(data_fixture, monke
     assert output.tool_calls == ["prepare_resource", "use_resource"]
     assert output.tool_error_count == 0
     assert all(check.passed for check in checks)
+    # Two requests: the second resends the first one's messages plus the tool results.
+    assert 0 < output.usage.largest_request_tokens < output.usage.input_tokens
+    assert output.usage.output_tokens > 0
 
 
 def test_mode_redirect_is_not_counted_as_a_failed_tool_call():
@@ -787,8 +791,9 @@ class TestRunCase:
             seen["mode"] = _parallel_execution_mode_ctx_var.get()
             return SimpleNamespace(
                 output="hello",
-                usage=SimpleNamespace(requests=1),
+                usage=RunUsage(requests=1),
                 all_messages=lambda: [],
+                new_messages=lambda: [],
             )
 
         monkeypatch.setattr(harness.main_agent, "run", run_spy)

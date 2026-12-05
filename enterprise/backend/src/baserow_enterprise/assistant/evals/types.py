@@ -24,6 +24,17 @@ ScenarioBuilder = Callable[[Fixtures], EvalScenario]
 
 
 @dataclass
+class EvalUsage:
+    """Tokens of the main agent's requests in one run, without its sub-agents."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    largest_request_tokens: int = 0
+
+
+@dataclass
 class EvalRunOutput:
     answer: str
     messages: list[dict]
@@ -33,6 +44,7 @@ class EvalRunOutput:
     sources: list[Any]
     request_count: int
     duration_s: float
+    usage: EvalUsage = field(default_factory=EvalUsage)
 
 
 @dataclass

@@ -37,6 +37,7 @@ from baserow_enterprise.assistant.evals.types import (
     CheckResult,
     EvalCase,
     EvalRunOutput,
+    EvalUsage,
 )
 from baserow_enterprise.assistant.model_profiles import (
     ORCHESTRATOR,
@@ -223,6 +224,29 @@ def count_tool_errors(result: Any) -> tuple[int, str]:
                     )
     hint = "\n".join(f"  - {e['tool_name']}: {e['content']}" for e in retry_errors)
     return len(retry_errors), hint
+
+
+def get_usage(result: Any) -> EvalUsage:
+    """
+    :param result: The finished run of the main agent for one message.
+    :return: The run's token totals and the input size of its largest request.
+    """
+
+    usage = result.usage
+    return EvalUsage(
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        cache_read_tokens=usage.cache_read_tokens,
+        cache_write_tokens=usage.cache_write_tokens,
+        largest_request_tokens=max(
+            (
+                message.usage.input_tokens
+                for message in result.new_messages()
+                if isinstance(message, ModelResponse)
+            ),
+            default=0,
+        ),
+    )
 
 
 def executed_tool_calls(output: EvalRunOutput, name: str) -> list[dict]:
@@ -450,6 +474,7 @@ def _run_scenario(
         sources=list(ctx.deps.sources),
         request_count=result.usage.requests,
         duration_s=duration_s,
+        usage=get_usage(result),
     )
 
     budget_check = CheckResult(

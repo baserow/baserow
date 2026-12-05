@@ -174,6 +174,9 @@ just b eval-run --case database/creates-simple-table --case database/creates-vie
 
 # Compare models / measure flakiness
 just b eval-run --dataset kuma-builder --model groq:openai/gpt-oss-20b --runs 3 --name builder-20b
+
+# Stop starting new cases once 2 million input tokens were used
+just b eval-run --dataset kuma-builder --max-input-tokens 2000000
 ```
 
 `--runs N` repeats every case N times in one experiment — the score spread
@@ -181,6 +184,11 @@ across repetitions is the flake signal. Compare experiments (models, prompt
 changes, repeat runs) side by side in the Phoenix dataset view. Every
 experiment is auto-stamped with its model, git branch and commit, and prompt
 hashes, so branch/model comparisons are filterable in Phoenix.
+
+Every run records the main agent's token usage (`usage` in its output).
+`--max-input-tokens` counts those tokens for finished cases only: sub-agent
+requests and failed runs are left out, so leave a margin when a provider key
+has a spend limit.
 
 ## The datasets
 

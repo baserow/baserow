@@ -1,7 +1,7 @@
 import json
 import subprocess
 from contextlib import ExitStack, contextmanager
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -52,6 +52,7 @@ from baserow_enterprise.assistant.evals.types import (
     CheckResult,
     EvalCase,
     EvalRunOutput,
+    EvalUsage,
 )
 
 
@@ -308,7 +309,8 @@ class TestRunCaseForExperiment:
 
     def test_output_dict_shape(self):
         case = _make_case("db/case-1")
-        output = _make_output(sources=["a", "b"])
+        usage = EvalUsage(input_tokens=1200, output_tokens=40, cache_read_tokens=900)
+        output = _make_output(sources=["a", "b"], usage=usage)
         checks = [
             CheckResult(name="tool_errors_within_budget", passed=True),
             CheckResult(name="answer_mentions_table", passed=False, hint="no mention"),
@@ -340,6 +342,13 @@ class TestRunCaseForExperiment:
             "sources_count": 2,
             "request_count": 2,
             "duration_s": 1.5,
+            "usage": {
+                "input_tokens": 1200,
+                "output_tokens": 40,
+                "cache_read_tokens": 900,
+                "cache_write_tokens": 0,
+                "largest_request_tokens": 0,
+            },
         }
 
     def test_sources_are_serialized_to_plain_strings(self):
@@ -1626,6 +1635,7 @@ class TestAssistantEvalRunCommand:
             runs=1,
             experiment_name=None,
             prompt_overrides=None,
+            control=ANY,
         )
 
     def test_model_runs_and_name_are_forwarded(self):
@@ -1663,6 +1673,7 @@ class TestAssistantEvalRunCommand:
             runs=3,
             experiment_name="my-experiment",
             prompt_overrides=None,
+            control=ANY,
         )
 
     def test_case_repeatable_and_resolves_dataset_from_registry(self):
@@ -1699,6 +1710,7 @@ class TestAssistantEvalRunCommand:
             runs=1,
             experiment_name=None,
             prompt_overrides=None,
+            control=ANY,
         )
 
     def test_case_ids_spanning_multiple_datasets_without_dataset_raises(self):
@@ -1753,7 +1765,34 @@ class TestAssistantEvalRunCommand:
             runs=1,
             experiment_name=None,
             prompt_overrides=None,
+            control=ANY,
         )
+
+    def test_input_token_budget_is_forwarded(self):
+        with (
+            patch(
+                "baserow_enterprise.management.commands.assistant_eval_run."
+                "setup_instrumentation"
+            ),
+            patch(
+                "baserow_enterprise.management.commands.assistant_eval_run."
+                "run_experiment_for",
+                return_value={"id": "exp-1", "dataset_id": "ds-1"},
+            ) as mock_run,
+            patch(
+                "baserow_enterprise.management.commands.assistant_eval_run."
+                "get_phoenix_client"
+            ),
+        ):
+            call_command(
+                "assistant_eval_run",
+                "--dataset",
+                "kuma-database",
+                "--max-input-tokens",
+                "5000",
+            )
+
+        assert mock_run.call_args.kwargs["control"].max_input_tokens == 5000
 
 
 class _FakePromptVersion:
@@ -2003,6 +2042,24 @@ class TestSubsetProgressAndStop:
         assert control.total == 2
         assert control.completed == 1, "the second case never ran"
         assert len(client.experiments.log_run_calls) == 1
+
+    def test_reaching_the_input_token_budget_stops_the_run(self):
+        client = _two_case_client()
+        control = RunControl(max_input_tokens=100)
+        output = _make_output(usage=EvalUsage(input_tokens=150))
+
+        with _subset_env(client, run_case_result=(output, [])):
+            run_experiment_for(
+                "kuma-database",
+                "groq:test-model",
+                case_ids=["db/case-1", "db/case-2"],
+                runs=1,
+                control=control,
+            )
+
+        assert control.input_tokens == 150
+        assert control.over_budget
+        assert control.completed == 1, "the second case never ran"
 
 
 class TestFullDatasetProgressAndStop:
