@@ -31,7 +31,8 @@ dashboard. Backend counterpart: `backend/src/baserow/contrib/integrations/AGENTS
   isn't available; it isn't the same as "none chosen". The base `ServiceType`
   doesn't flag it: only the Local Baserow service types do, in their own
   `getErrorMessage` (see `localBaserow/serviceTypes.js`). SMTP, Slack and AI
-  don't, and AI deliberately reports nothing so it doesn't show a false
-  error while integrations load. To flag it for another type, add the check to that
+  don't. When AI can't find its integration it skips only its model-availability
+  check, so it doesn't show a false error while integrations load; its other checks
+  still run. To flag it for another type, add the check to that
   type's `getErrorMessage`, and run it only when `application` is passed (editor
   mode, where integrations are loaded).
