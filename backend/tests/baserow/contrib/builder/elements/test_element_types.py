@@ -1773,8 +1773,12 @@ def test_duration_input_element_is_valid(required, duration_format, value, expec
 @pytest.mark.parametrize(
     "duration_format,value,expected",
     [
-        ("h:mm:ss.s", 90.5, 90.5),
-        ("h:mm", 5400, 5400),
+        ("h:mm:ss.s", 90.5, timedelta(seconds=90.5)),
+        ("h:mm", 5400, timedelta(seconds=5400)),
+        ("h:mm", 0, timedelta(0)),
+        # An empty input that is not required empties the duration field.
+        ("h:mm", None, None),
+        ("h:mm", "", None),
     ],
 )
 def test_duration_input_value_can_be_written_to_a_duration_field(
@@ -1783,10 +1787,11 @@ def test_duration_input_value_can_be_written_to_a_duration_field(
     element = DurationInputElement(duration_format=duration_format)
     element_value = DurationInputElementType().is_valid(element, value, {})
 
-    serializer = DurationFieldSerializer("h:mm:ss.sss")
+    # As the duration field type creates its serializer.
+    serializer = DurationFieldSerializer("h:mm:ss.sss", required=False, allow_null=True)
     cast = guess_cast_function_from_response_serializer_field(serializer, None)
 
-    assert serializer.run_validation(cast(element_value)) == timedelta(seconds=expected)
+    assert serializer.run_validation(cast(element_value)) == expected
 
 
 def test_element_type_has_display_name(element_type):
