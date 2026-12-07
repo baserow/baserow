@@ -27,6 +27,18 @@ describe('CoreHTTPDataSourceServiceType', () => {
     expect(serviceType.canBeTested).toBe(true)
   })
 
+  test('the URL can be empty with an HTTP authentication', () => {
+    const url = { formula: '', mode: 'simple' }
+
+    expect(make().getErrorMessage({ service: { url } })).toBe(
+      'serviceType.errorUrlMissing'
+    )
+    // An empty URL calls the base URL of the HTTP authentication.
+    expect(
+      make().getErrorMessage({ service: { url, integration_id: 3 } })
+    ).toBe('serviceType.errorHTTPDataSourceNotTested')
+  })
+
   test('each data source says whether it returns a list', () => {
     expect(make().returnsList({ returns_list: false })).toBe(false)
     expect(make().returnsList({ returns_list: true })).toBe(true)

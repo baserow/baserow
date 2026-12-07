@@ -158,6 +158,10 @@ def join_url(url: str, base_url: str) -> str:
     else:
         joined = f"{base_url}/{url.lstrip('/')}"
 
+    # A space, such as in `?q=hello world`, is sent as `%20`, so it's encoded
+    # the same way before checking that the URL is on the base URL.
+    joined = joined.replace(" ", "%20")
+
     if not is_url_on_base_url(joined, base_url):
         raise URLNotOnBaseURL()
 

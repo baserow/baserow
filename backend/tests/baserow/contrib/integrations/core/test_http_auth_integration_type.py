@@ -42,6 +42,8 @@ BASE_URL = "https://api.example.com/v1"
             "https://api.example.com:443/v1/users",
         ),
         ("https://API.example.com/v1/users", "https://API.example.com/v1/users"),
+        ("search?q=hello world", f"{BASE_URL}/search?q=hello%20world"),
+        (f"{BASE_URL}/my files", f"{BASE_URL}/my%20files"),
     ],
 )
 def test_join_url_keeps_the_request_on_the_base_url(url, expected):
@@ -67,6 +69,8 @@ def test_join_url_keeps_the_request_on_the_base_url(url, expected):
         "https://api.example.com@evil.example.com/v1",
         "https://user:pass@api.example.com/v1",
         "https://api.example.com\\@evil.example.com/v1",
+        "https://api.example.com /v1",
+        "https://api.example.com/v1/users\tx",
         "ftp://api.example.com/v1",
     ],
 )

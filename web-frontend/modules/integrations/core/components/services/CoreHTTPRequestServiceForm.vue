@@ -42,7 +42,7 @@
     <FormGroup
       class="margin-bottom-2"
       :label="$t('coreHTTPRequestServiceForm.url')"
-      required
+      :required="!auth.integration"
       small-label
       :helper-text="
         auth.integration

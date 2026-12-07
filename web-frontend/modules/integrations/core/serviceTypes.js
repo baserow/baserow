@@ -125,7 +125,9 @@ export class CoreHTTPRequestServiceType extends WorkflowActionServiceTypeMixin(
     if (
       service !== undefined &&
       service.url !== undefined &&
-      !service.url.formula
+      !service.url.formula &&
+      // With an HTTP authentication, an empty URL is its base URL.
+      !service.integration_id
     ) {
       return this.app.$i18n.t('serviceType.errorUrlMissing')
     }
@@ -701,7 +703,8 @@ export class CoreHTTPDataSourceServiceType extends DataSourceServiceTypeMixin(
       return super.getErrorMessage({ service })
     }
 
-    if (!service.url.formula) {
+    // With an HTTP authentication, an empty URL is its base URL.
+    if (!service.url.formula && !service.integration_id) {
       return this.app.$i18n.t('serviceType.errorUrlMissing')
     }
 

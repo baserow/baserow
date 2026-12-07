@@ -572,9 +572,11 @@ class CoreHTTPRequestServiceType(CoreServiceType):
         self, service: CoreHTTPRequestService
     ) -> dict[str, str]:
         errors = {}
-        if not (service.url or {}).get("formula", "").strip():
+        has_integration = service.integration_id and service.integration is not None
+        # With an HTTP authentication, an empty URL is its base URL.
+        if not has_integration and not (service.url or {}).get("formula", "").strip():
             errors["url"] = "required"
-        if service.integration_id and service.integration is not None:
+        if has_integration:
             integration = service.integration.specific
             if isinstance(integration, HTTPAuthIntegration) and (
                 not integration.base_url
@@ -1371,7 +1373,8 @@ class CoreHTTPDataSourceServiceType(ListServiceTypeMixin, CoreHTTPRequestService
             any other status outside 2xx, or with a body that isn't JSON.
         """
 
-        if not resolved_values["url"]:
+        # With an HTTP authentication, an empty URL is its base URL.
+        if not resolved_values["url"] and not service.integration_id:
             raise ServiceImproperlyConfiguredDispatchException("The URL is missing.")
 
         # A data source's errors reach the visitors of a published page, so

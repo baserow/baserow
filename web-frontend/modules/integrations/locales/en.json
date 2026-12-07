@@ -283,7 +283,7 @@
     "authentication": "Authentication",
     "noAuthentication": "No authentication",
     "urlPathPlaceholder": "/users",
-    "urlBaseHelper": "The base URL comes from {name}. A full URL must be on it."
+    "urlBaseHelper": "The base URL comes from {name}. Enter a path, or a full URL that starts with the base URL. Leave it empty to call the base URL."
   },
   "httpKeyValueList": {
     "lockedRowTooltip": "Added by the HTTP authentication when the request is sent. The key is never shown."

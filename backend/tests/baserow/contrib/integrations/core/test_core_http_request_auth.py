@@ -114,6 +114,37 @@ def test_the_data_source_sends_the_key_too(data_fixture):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "model_class", [CoreHTTPRequestService, CoreHTTPDataSourceService]
+)
+def test_an_empty_url_calls_the_base_url(data_fixture, model_class):
+    service = _service(data_fixture, model_class, url="", timeout=10)
+
+    assert service.get_type().get_configuration_errors(service) == {}
+    with mock_send() as mock_request:
+        service.get_type().dispatch(service, FakeDispatchContext())
+
+    assert mock_request.call_args.kwargs["url"] == BASE_URL
+
+
+@pytest.mark.django_db
+def test_without_an_integration_the_url_is_required(data_fixture):
+    service = data_fixture.create_core_http_request_service(url="")
+
+    assert service.get_type().get_configuration_errors(service) == {"url": "required"}
+
+
+@pytest.mark.django_db
+def test_a_space_in_the_url_is_sent_encoded(data_fixture):
+    service = _service(data_fixture, url="'/search?q=hello world'")
+
+    with mock_send() as mock_request:
+        service.get_type().dispatch(service, FakeDispatchContext())
+
+    assert mock_request.call_args.kwargs["url"] == f"{BASE_URL}/search?q=hello%20world"
+
+
+@pytest.mark.django_db
 def test_without_an_integration_nothing_changes(data_fixture):
     service = data_fixture.create_core_http_request_service(
         url="'https://example.notexist/users'"

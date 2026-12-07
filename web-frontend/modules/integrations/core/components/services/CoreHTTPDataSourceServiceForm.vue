@@ -2,7 +2,7 @@
   <form class="http-data-source-form" @submit.prevent>
     <FormGroup
       :label="$t('coreHTTPRequestServiceForm.url')"
-      required
+      :required="!auth.integration"
       small-label
       :helper-text="
         auth.integration
