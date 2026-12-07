@@ -143,6 +143,23 @@ describe('posthog plugin', () => {
       expect(posthog.startSessionRecording).toHaveBeenCalledOnce()
     })
 
+    test('starts the recording after the token of a sign in is removed', async () => {
+      window.history.replaceState(
+        null,
+        '',
+        '/login?token=secret&user_session=secret'
+      )
+
+      await setup()
+
+      expect(posthog.init.mock.calls[0][1].disable_session_recording).toBe(true)
+      await navigate(router.resolve('/login?user_session=secret'))
+      expect(posthog.startSessionRecording).not.toHaveBeenCalled()
+
+      await navigate(otherPage)
+      expect(posthog.startSessionRecording).toHaveBeenCalledOnce()
+    })
+
     test('starts the recording after leaving the page it is opened on', async () => {
       window.history.replaceState(null, '', UNTRACKED_PAGE)
 
@@ -156,6 +173,29 @@ describe('posthog plugin', () => {
       await navigate(otherPage)
       expect(posthog.startSessionRecording).toHaveBeenCalledOnce()
     })
+  })
+
+  test('sends no page view while the URL carries the token of a sign in', async () => {
+    Object.assign(config, {
+      posthogProjectApiKey: 'phc_test',
+      posthogHost: HOST,
+      publicWebFrontendUrl: window.location.origin,
+    })
+    await plugin.setup()
+    const afterEachHook = routerAfterEach.mock.calls[0][0]
+
+    afterEachHook(
+      useRouter().resolve('/login?token=secret&user_session=secret')
+    )
+    afterEachHook(useRouter().resolve('/login?user_session=secret'))
+    await nextTick()
+    expect(posthog.capture).not.toHaveBeenCalled()
+
+    afterEachHook(useRouter().resolve('/login'))
+    await nextTick()
+    expect(posthog.capture.mock.calls).toStrictEqual([
+      ['$pageview', { $current_url: `${window.location.origin}/login` }],
+    ])
   })
 
   test('does not touch the recording when it is not enabled', async () => {

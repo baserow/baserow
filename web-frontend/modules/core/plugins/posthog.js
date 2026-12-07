@@ -33,9 +33,13 @@ export default defineNuxtPlugin({
       publishedSite,
       overrides: runtimeConfig.public.posthogOptions,
     })
+    // A sign in with SSO lands on a page with the refresh token and the session
+    // in its URL, until the layout removes them.
     const preventsTracking = (route) =>
       !!route.meta.preventPageViewTracking ||
-      carriesPrivateLinkToken(route.fullPath)
+      carriesPrivateLinkToken(route.fullPath) ||
+      'token' in route.query ||
+      'user_session' in route.query
 
     const { default: posthog } = await import('posthog-js')
 
