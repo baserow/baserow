@@ -529,6 +529,28 @@ def test_verify_totp_code_view_invalid(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_verify_totp_view_expired_token(api_client, data_fixture):
+    user = data_fixture.create_user(password="password")
+    data_fixture.configure_totp(user)
+    with freeze_time("2020-02-01 00:00"):
+        response = api_client.post(
+            reverse("api:user:token_auth"),
+            {"email": user.email, "password": "password"},
+            format="json",
+        )
+    with freeze_time("2020-02-02 00:00"):
+        response = api_client.post(
+            reverse("api:two_factor_auth:verify"),
+            {"type": "totp", "code": "123456"},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {response.json()['token']}",
+        )
+
+    assert response.status_code == HTTP_401_UNAUTHORIZED
+    assert response.json()["error"] == "ERROR_TWO_FACTOR_AUTH_INVALID_TOKEN"
+
+
+@pytest.mark.django_db
 def test_verify_totp_backup_code_view(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     provider = data_fixture.configure_totp(user)
