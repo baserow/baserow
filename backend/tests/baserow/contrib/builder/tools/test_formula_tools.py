@@ -79,6 +79,7 @@ def test_a_numeric_page_parameter_resolves_as_a_number(
         ("rating_input", {}, "add(get('form_data.{id}'), 1)"),
         ("checkbox", {}, "equal(get('form_data.{id}'), true)"),
         ("datetime_picker", {}, "day(get('form_data.{id}'))"),
+        ("duration_input", {}, "add(get('form_data.{id}'), 1)"),
     ],
 )
 def test_a_form_field_resolves_as_its_type(

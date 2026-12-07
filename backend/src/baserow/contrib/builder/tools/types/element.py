@@ -89,6 +89,7 @@ ElementType = Literal[
     "choice",
     "checkbox",
     "datetime_picker",
+    "duration_input",
     "record_selector",
     "table",
     "repeat",
@@ -96,6 +97,19 @@ ElementType = Literal[
     "footer",
     "menu",
     "auth_form",
+]
+
+DurationFormat = Literal[
+    "h:mm",
+    "h:mm:ss",
+    "h:mm:ss.s",
+    "h:mm:ss.ss",
+    "h:mm:ss.sss",
+    "d h",
+    "d h:mm",
+    "d h:mm:ss",
+    "d h mm",
+    "d h mm ss",
 ]
 
 CONTAINER_ELEMENT_TYPES = {
@@ -383,6 +397,18 @@ def _datetime_picker_orm(el: "ElementItemCreate", user, page) -> dict:
     }
 
 
+def _duration_input_orm(el: "ElementItemCreate", user, page) -> dict:
+    return {
+        **_label_and_default(el),
+        "placeholder": formula_object(
+            wrap_static_string(el.placeholder or ""),
+            mode=BASEROW_FORMULA_MODE_ADVANCED,
+        ),
+        "required": el.required or False,
+        "duration_format": el.duration_format or "h:mm",
+    }
+
+
 def _record_selector_orm(el: "ElementItemCreate", user, page) -> dict:
     return {
         **_label_and_default(el),
@@ -464,6 +490,7 @@ _TO_ORM: dict[str, Any] = {
     "choice": _choice_orm,
     "checkbox": _checkbox_orm,
     "datetime_picker": _datetime_picker_orm,
+    "duration_input": _duration_input_orm,
     "record_selector": _record_selector_orm,
     "table": _table_orm,
     "repeat": _repeat_orm,
@@ -663,6 +690,7 @@ _GET_FORMULAS: dict[str, Any] = {
     "choice": _default_value_formula,
     "checkbox": _default_value_formula,
     "datetime_picker": _default_value_formula,
+    "duration_input": _default_value_formula,
     "record_selector": _default_value_formula,
     "table": _table_formulas,
 }
@@ -973,6 +1001,11 @@ class ElementItemCreate(BaseModel):
         default=None, description="(datetime_picker) Date format."
     )
 
+    # duration_input specific
+    duration_format: DurationFormat | None = Field(
+        default=None, description="(duration_input) Duration format, h:mm when omitted."
+    )
+
     # -- Collection fields (table, repeat) ----------------------------------
 
     items_per_page: int | None = Field(
@@ -1237,7 +1270,7 @@ class LayoutElementCreate(_ElementBase):
 
 class FormElementCreate(_ElementBase):
     """
-    Create form elements: form_container, input_text, choice, checkbox, datetime_picker, record_selector.
+    Create form elements: form_container, input_text, choice, checkbox, datetime_picker, duration_input, record_selector.
 
     Form inputs go inside a ``form_container`` (set ``parent_element`` to the form ref).
     See the tool description for dynamic default values.
@@ -1249,6 +1282,7 @@ class FormElementCreate(_ElementBase):
         "choice",
         "checkbox",
         "datetime_picker",
+        "duration_input",
         "record_selector",
     ] = Field(..., description="Element type.")
     label: str | None = Field(default=None, description="(form inputs) Field label.")
@@ -1282,6 +1316,9 @@ class FormElementCreate(_ElementBase):
     date_format: Literal["EU", "US", "ISO"] | None = Field(
         default=None, description="(datetime_picker) Date format."
     )
+    duration_format: DurationFormat | None = Field(
+        default=None, description="(duration_input) Duration format, h:mm when omitted."
+    )
     submit_button_label: str | None = Field(
         default=None, description="(form_container) Submit button label."
     )
@@ -1306,6 +1343,7 @@ class FormElementCreate(_ElementBase):
             choice_options=self.choice_options,
             include_time=self.include_time,
             date_format=self.date_format,
+            duration_format=self.duration_format,
             submit_button_label=self.submit_button_label,
             data_source=self.data_source,
         )
@@ -1538,6 +1576,28 @@ def _datetime_picker_update(el: "ElementUpdate") -> dict:
     return kwargs
 
 
+def _duration_input_update(el: "ElementUpdate") -> dict:
+    kwargs: dict[str, Any] = {}
+    if el.label is not None:
+        kwargs["label"] = formula_object(
+            wrap_static_string(el.label), mode=BASEROW_FORMULA_MODE_ADVANCED
+        )
+    if el.placeholder is not None:
+        kwargs["placeholder"] = formula_object(
+            wrap_static_string(el.placeholder), mode=BASEROW_FORMULA_MODE_ADVANCED
+        )
+    if el.default_value is not None:
+        kwargs["default_value"] = formula_object(
+            text_or_placeholder(el.default_value),
+            mode=BASEROW_FORMULA_MODE_ADVANCED,
+        )
+    if el.required is not None:
+        kwargs["required"] = el.required
+    if el.duration_format is not None:
+        kwargs["duration_format"] = el.duration_format
+    return kwargs
+
+
 def _repeat_update(el: "ElementUpdate") -> dict:
     kwargs: dict[str, Any] = {}
     if el.orientation is not None:
@@ -1588,6 +1648,7 @@ _TO_ORM_UPDATE: dict[str, Any] = {
     "choice": _choice_update,
     "checkbox": _checkbox_update,
     "datetime_picker": _datetime_picker_update,
+    "duration_input": _duration_input_update,
     "record_selector": _record_selector_update,
     "table": _table_update,
     "repeat": _repeat_update,
@@ -1649,6 +1710,7 @@ _GET_UPDATE_FORMULAS: dict[str, Any] = {
     "choice": _update_default_value_formula,
     "checkbox": _update_default_value_formula,
     "datetime_picker": _update_default_value_formula,
+    "duration_input": _update_default_value_formula,
 }
 
 
@@ -1775,6 +1837,9 @@ class ElementUpdate(BaseModel):
     )
     date_format: Literal["EU", "US", "ISO"] | None = Field(
         default=None, description="(datetime_picker) Date format."
+    )
+    duration_format: DurationFormat | None = Field(
+        default=None, description="(duration_input) Duration format."
     )
 
     # -- Collection fields ----------------------------------------------------
@@ -2171,6 +2236,7 @@ _BLOCK_TO_STYLES_KEY: dict[str, dict[str, str]] = {
     "input_text": {"input": "input"},
     "choice": {"input": "input"},
     "checkbox": {"input": "input"},
+    "duration_input": {"input": "input"},
     "table": {"button": "button", "table": "table"},
     "repeat": {"button": "button"},
     "menu": {"button": "menu", "link": "menu"},

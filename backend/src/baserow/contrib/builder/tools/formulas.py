@@ -214,6 +214,7 @@ class BuilderFormulaContext:
             "choice": "string",
             "checkbox": "boolean",
             "datetime_picker": "string",
+            "duration_input": "number",
             "record_selector": "number",
         }
 
