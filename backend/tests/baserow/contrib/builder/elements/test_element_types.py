@@ -41,6 +41,7 @@ from baserow.contrib.builder.elements.element_types import (
 from baserow.contrib.builder.elements.exceptions import ElementImproperlyConfigured
 from baserow.contrib.builder.elements.handler import ElementHandler
 from baserow.contrib.builder.elements.models import (
+    DURATION_INPUT_FORMAT_CHOICES,
     CheckboxElement,
     ChoiceElement,
     ChoiceElementOption,
@@ -62,6 +63,7 @@ from baserow.contrib.builder.pages.handler import PageHandler
 from baserow.contrib.builder.pages.service import PageService
 from baserow.contrib.database.api.fields.serializers import DurationFieldSerializer
 from baserow.contrib.database.fields.handler import FieldHandler
+from baserow.contrib.database.fields.models import DURATION_FORMAT_CHOICES
 from baserow.contrib.integrations.local_baserow.utils import (
     guess_cast_function_from_response_serializer_field,
 )
@@ -1792,6 +1794,10 @@ def test_duration_input_value_can_be_written_to_a_duration_field(
     cast = guess_cast_function_from_response_serializer_field(serializer, None)
 
     assert serializer.run_validation(cast(element_value)) == expected
+
+
+def test_duration_input_formats_are_those_of_the_duration_field():
+    assert DURATION_INPUT_FORMAT_CHOICES == DURATION_FORMAT_CHOICES
 
 
 def test_element_type_has_display_name(element_type):

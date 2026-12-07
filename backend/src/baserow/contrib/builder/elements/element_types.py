@@ -92,7 +92,6 @@ from baserow.contrib.builder.workflow_actions.models import (
     BuilderWorkflowAction,
     EventTypes,
 )
-from baserow.contrib.database.fields.utils.duration import duration_value_to_timedelta
 from baserow.core.constants import (
     DATE_FORMAT,
     DATE_FORMAT_CHOICES,
@@ -100,7 +99,7 @@ from baserow.core.constants import (
     DATE_TIME_FORMAT_CHOICES,
 )
 from baserow.core.datetime import FormattedDate, FormattedDateTime
-from baserow.core.duration import H_M
+from baserow.core.duration import H_M, duration_value_to_timedelta
 from baserow.core.formula import (
     BaserowFormulaSyntaxError,
     get_parse_tree_for_formula,

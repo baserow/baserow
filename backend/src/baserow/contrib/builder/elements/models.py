@@ -13,13 +13,12 @@ from baserow.contrib.builder.constants import (
     HorizontalAlignments,
     VerticalAlignments,
 )
-from baserow.contrib.database.fields.utils.duration import DURATION_FORMATS
 from baserow.core.constants import (
     DATE_FORMAT_CHOICES,
     DATE_TIME_FORMAT_CHOICES,
     RatingStyleChoices,
 )
-from baserow.core.duration import H_M
+from baserow.core.duration import DURATION_FORMATS, H_M
 from baserow.core.formula.field import FormulaField, JSONFormulaField
 from baserow.core.formula.serializers import collect_json_formula_field_properties
 from baserow.core.graph.models import GraphPointMixin
