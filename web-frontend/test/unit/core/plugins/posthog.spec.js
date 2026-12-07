@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { useNuxtApp, useRouter, useRuntimeConfig } from '#imports'
 
 import plugin from '@baserow/modules/core/plugins/posthog'
@@ -8,7 +9,13 @@ import {
 } from '@baserow/modules/core/utils/publishedSite'
 
 const { posthog } = vi.hoisted(() => ({
-  posthog: { init: vi.fn(), capture: vi.fn(), identify: vi.fn() },
+  posthog: {
+    init: vi.fn(),
+    capture: vi.fn(),
+    identify: vi.fn(),
+    startSessionRecording: vi.fn(),
+    stopSessionRecording: vi.fn(),
+  },
 }))
 
 vi.mock('posthog-js', () => ({ default: posthog }))
@@ -17,12 +24,13 @@ const HOST = 'https://eu.posthog.com'
 const CONFIG_KEYS = [
   'posthogProjectApiKey',
   'posthogHost',
+  'posthogOptions',
   'publicWebFrontendUrl',
   'builderPreviewUrl',
 ]
 
 describe('posthog plugin', () => {
-  let config, original, provide, routerAfterEach
+  let config, original, provide, routerAfterEach, routerBeforeEach
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -31,6 +39,9 @@ describe('posthog plugin', () => {
     provide = vi.spyOn(useNuxtApp(), 'provide').mockImplementation(() => {})
     routerAfterEach = vi
       .spyOn(useRouter(), 'afterEach')
+      .mockImplementation(() => {})
+    routerBeforeEach = vi
+      .spyOn(useRouter(), 'beforeEach')
       .mockImplementation(() => {})
   })
 
@@ -63,6 +74,104 @@ describe('posthog plugin', () => {
     )
     expect(provide.mock.calls).toStrictEqual([['posthog', posthog]])
     expect(routerAfterEach).toHaveBeenCalledOnce()
+  })
+
+  describe('with the session recording enabled', () => {
+    const UNTRACKED_PAGE = '/reset-password/secret'
+    const url = window.location.href
+    let router, currentRoute, untrackedPage, otherPage
+
+    beforeEach(() => {
+      router = useRouter()
+      currentRoute = router.currentRoute.value
+    })
+
+    const setup = async () => {
+      Object.assign(config, {
+        posthogProjectApiKey: 'phc_test',
+        posthogHost: HOST,
+        posthogOptions: { disable_session_recording: false },
+        publicWebFrontendUrl: window.location.origin,
+      })
+      await plugin.setup()
+      untrackedPage = router.resolve(UNTRACKED_PAGE)
+      otherPage = router.resolve('/login')
+    }
+
+    const navigate = async (to, { aborted = false } = {}) => {
+      routerBeforeEach.mock.calls[0][0](to)
+      if (!aborted) {
+        router.currentRoute.value = to
+      }
+      routerAfterEach.mock.calls[0][0](to)
+      await nextTick()
+    }
+
+    afterEach(() => {
+      router.currentRoute.value = currentRoute
+      window.history.replaceState(null, '', url)
+    })
+
+    test('stops the recording on a page that is not tracked', async () => {
+      await setup()
+
+      expect(posthog.init.mock.calls[0][1].disable_session_recording).toBe(
+        false
+      )
+      await navigate(otherPage)
+      expect(posthog.stopSessionRecording).not.toHaveBeenCalled()
+      expect(posthog.startSessionRecording).not.toHaveBeenCalled()
+
+      await navigate(untrackedPage)
+      expect(posthog.stopSessionRecording).toHaveBeenCalledOnce()
+      expect(posthog.startSessionRecording).not.toHaveBeenCalled()
+
+      await navigate(otherPage, { aborted: true })
+      expect(posthog.startSessionRecording).not.toHaveBeenCalled()
+
+      await navigate(otherPage)
+      expect(posthog.stopSessionRecording).toHaveBeenCalledOnce()
+      expect(posthog.startSessionRecording).toHaveBeenCalledOnce()
+    })
+
+    test('resumes the recording when the navigation to the page is aborted', async () => {
+      await setup()
+
+      await navigate(untrackedPage, { aborted: true })
+
+      expect(posthog.stopSessionRecording).toHaveBeenCalledOnce()
+      expect(posthog.startSessionRecording).toHaveBeenCalledOnce()
+    })
+
+    test('starts the recording after leaving the page it is opened on', async () => {
+      window.history.replaceState(null, '', UNTRACKED_PAGE)
+
+      await setup()
+
+      expect(posthog.init.mock.calls[0][1].disable_session_recording).toBe(true)
+      router.currentRoute.value = untrackedPage
+      await navigate(untrackedPage)
+      expect(posthog.startSessionRecording).not.toHaveBeenCalled()
+
+      await navigate(otherPage)
+      expect(posthog.startSessionRecording).toHaveBeenCalledOnce()
+    })
+  })
+
+  test('does not touch the recording when it is not enabled', async () => {
+    Object.assign(config, {
+      posthogProjectApiKey: 'phc_test',
+      posthogHost: HOST,
+      publicWebFrontendUrl: window.location.origin,
+    })
+
+    await plugin.setup()
+
+    expect(posthog.init.mock.calls[0][1].disable_session_recording).toBe(true)
+    expect(routerBeforeEach).not.toHaveBeenCalled()
+    routerAfterEach.mock.calls[0][0](useRouter().resolve('/login'))
+    await nextTick()
+    expect(posthog.startSessionRecording).not.toHaveBeenCalled()
   })
 
   test('keeps the preview of the editor like Baserow itself', async () => {
