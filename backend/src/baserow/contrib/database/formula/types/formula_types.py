@@ -1258,6 +1258,18 @@ class BaserowFormulaArrayType(
         )
         return self.__class__(new_sub_type)
 
+    def is_blank(
+        self,
+        func_call: "BaserowFunctionCall[UnTyped]",
+        arg: "BaserowExpression[BaserowFormulaValidType]",
+    ) -> "BaserowExpression[BaserowFormulaBooleanType]":
+        # An array is stored as jsonb, so the default text comparison against ''
+        # is invalid SQL. An array is blank when it has no items.
+        equal_expr = formula_function_registry.get("equal")
+        when_empty = formula_function_registry.get("when_empty")
+        array_length = formula_function_registry.get("array_length")
+        return equal_expr(when_empty(array_length(arg), literal(0)), literal(0))
+
     def collapse_many(self, expr: "BaserowExpression[BaserowFormulaType]"):
         return expr.expression_type.sub_type.collapse_array_of_many(expr)
 
