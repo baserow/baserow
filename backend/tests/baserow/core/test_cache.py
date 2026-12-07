@@ -1,4 +1,5 @@
 import threading
+import time
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
@@ -326,7 +327,8 @@ def test_global_get_recomputes_when_the_lock_expires_before_the_computation_ends
     """
     Uses the real (fake redis) lock: if the worker computing the value takes
     longer than the lock timeout, the lock expires and the next waiter takes it
-    over and computes the value itself.
+    over and computes the value itself. The slow worker still returns the value it
+    computed instead of failing on the expired lock.
     """
 
     computing = threading.Event()
@@ -337,12 +339,13 @@ def test_global_get_recomputes_when_the_lock_expires_before_the_computation_ends
         finish.wait(timeout=5)
         return "computed by slow worker"
 
+    results = []
     errors = []
 
     def run_slow_worker():
         try:
-            global_cache.get("my-key", slow_default, lock_timeout=0.2)
-        except LockNotOwnedError as exc:
+            results.append(global_cache.get("my-key", slow_default, lock_timeout=0.2))
+        except Exception as exc:
             errors.append(exc)
 
     worker = threading.Thread(target=run_slow_worker)
@@ -357,7 +360,24 @@ def test_global_get_recomputes_when_the_lock_expires_before_the_computation_ends
     worker.join(timeout=5)
 
     assert value == "computed by waiter"
-    assert len(errors) == 1
+    assert errors == []
+    assert results == ["computed by slow worker"]
+
+
+def test_global_update_raises_when_the_lock_expires_before_the_callback_ends():
+    """
+    Unlike a read, an update whose callback outlives the lock may not have been
+    exclusive, so the expired lock is reported to the caller.
+    """
+
+    def slow_callback(value):
+        time.sleep(0.3)
+        return value + 1
+
+    with pytest.raises(LockNotOwnedError):
+        global_cache.update(
+            "my-update-key", slow_callback, default_value=0, lock_timeout=0.1
+        )
 
 
 def test_global_get_reads_only_the_version_on_a_repeat_read():
