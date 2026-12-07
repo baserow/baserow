@@ -44,6 +44,7 @@ from baserow.contrib.builder.elements.mixins import (
     get_value_names,
 )
 from baserow.contrib.builder.elements.models import (
+    DURATION_INPUT_FORMAT_CHOICES,
     INPUT_TEXT_TYPES,
     ButtonElement,
     CheckboxElement,
@@ -51,6 +52,7 @@ from baserow.contrib.builder.elements.models import (
     ChoiceElementOption,
     ColumnElement,
     DateTimePickerElement,
+    DurationInputElement,
     Element,
     FooterElement,
     FormContainerElement,
@@ -90,6 +92,7 @@ from baserow.contrib.builder.workflow_actions.models import (
     BuilderWorkflowAction,
     EventTypes,
 )
+from baserow.contrib.database.fields.utils.duration import duration_value_to_timedelta
 from baserow.core.constants import (
     DATE_FORMAT,
     DATE_FORMAT_CHOICES,
@@ -97,6 +100,7 @@ from baserow.core.constants import (
     DATE_TIME_FORMAT_CHOICES,
 )
 from baserow.core.datetime import FormattedDate, FormattedDateTime
+from baserow.core.duration import H_M
 from baserow.core.formula import (
     BaserowFormulaSyntaxError,
     get_parse_tree_for_formula,
@@ -2435,6 +2439,137 @@ class DateTimePickerElementType(FormElementTypeMixin, ElementType):
             "date_format": DATE_FORMAT_CHOICES[0][0],
             "include_time": False,
             "time_format": DATE_TIME_FORMAT_CHOICES[0][0],
+        }
+
+
+class DurationInputElementType(InputElementType):
+    display_name = _("Duration input")
+    type = "duration_input"
+    model_class = DurationInputElement
+    allowed_fields = [
+        "label",
+        "default_value",
+        "required",
+        "placeholder",
+        "duration_format",
+    ]
+    serializer_field_names = [
+        "label",
+        "default_value",
+        "required",
+        "placeholder",
+        "duration_format",
+    ]
+    simple_formula_fields = ["label", "default_value", "placeholder"]
+
+    class SerializedDict(ElementDict):
+        label: BaserowFormulaObject
+        required: bool
+        placeholder: BaserowFormulaObject
+        default_value: BaserowFormulaObject
+        duration_format: str
+
+    @property
+    def serializer_field_overrides(self):
+        from baserow.contrib.builder.api.theme.serializers import (
+            DynamicConfigBlockSerializer,
+        )
+        from baserow.contrib.builder.theme.theme_config_block_types import (
+            InputThemeConfigBlockType,
+        )
+        from baserow.core.formula.serializers import FormulaSerializerField
+
+        overrides = {
+            "label": FormulaSerializerField(
+                allowed_formats=[
+                    BASEROW_FORMULA_FORMAT_PLAIN,
+                    BASEROW_FORMULA_FORMAT_MARKDOWN,
+                ],
+                help_text=DurationInputElement._meta.get_field("label").help_text,
+            ),
+            "default_value": FormulaSerializerField(
+                help_text=DurationInputElement._meta.get_field(
+                    "default_value"
+                ).help_text,
+            ),
+            "required": serializers.BooleanField(
+                help_text=DurationInputElement._meta.get_field("required").help_text,
+                default=False,
+                required=False,
+            ),
+            "placeholder": FormulaSerializerField(
+                help_text=DurationInputElement._meta.get_field("placeholder").help_text
+            ),
+            "duration_format": serializers.ChoiceField(
+                choices=DURATION_INPUT_FORMAT_CHOICES,
+                default=H_M,
+                required=False,
+                help_text=DurationInputElement._meta.get_field(
+                    "duration_format"
+                ).help_text,
+            ),
+            "styles": DynamicConfigBlockSerializer(
+                required=False,
+                property_names=["input"],
+                theme_config_block_type_names=[[InputThemeConfigBlockType.type]],
+                serializer_kwargs={"required": False},
+            ),
+        }
+
+        return overrides
+
+    def is_valid(
+        self,
+        element: DurationInputElement,
+        value: Any,
+        dispatch_context: DispatchContext,
+    ) -> int | float | None:
+        """
+        Validate the duration value. The value is a number of seconds, or empty.
+        Text is not accepted: the page parses what is typed and always sends a
+        number of seconds. The number is rounded to the element's duration format.
+
+        :param element: The duration input element.
+        :param value: The number of seconds we want to validate.
+        :param dispatch_context: The context this element was dispatched with.
+        :return: The rounded number of seconds, or None when the value is empty.
+        """
+
+        if value is None or value == "":
+            if element.required:
+                raise ValueError("The value is required")
+            return None
+
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{value} is not a valid duration in seconds")
+
+        try:
+            duration = duration_value_to_timedelta(value, element.duration_format)
+        except (ValueError, OverflowError) as exc:
+            raise ValueError(f"{value} is not a valid duration in seconds") from exc
+
+        total_seconds = duration.total_seconds()
+        return int(total_seconds) if total_seconds.is_integer() else total_seconds
+
+    def get_pytest_params(self, pytest_data_fixture) -> Dict[str, Any]:
+        return {
+            "label": BaserowFormulaObject(
+                formula="",
+                mode=BASEROW_FORMULA_MODE_SIMPLE,
+                version=BASEROW_FORMULA_VERSION_INITIAL,
+            ),
+            "default_value": BaserowFormulaObject(
+                formula="'1:30'",
+                mode=BASEROW_FORMULA_MODE_SIMPLE,
+                version=BASEROW_FORMULA_VERSION_INITIAL,
+            ),
+            "required": False,
+            "placeholder": BaserowFormulaObject(
+                formula="",
+                mode=BASEROW_FORMULA_MODE_SIMPLE,
+                version=BASEROW_FORMULA_VERSION_INITIAL,
+            ),
+            "duration_format": "h:mm:ss",
         }
 
 
