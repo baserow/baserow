@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useNuxtApp, useRouter, useRuntimeConfig } from '#imports'
 
 import plugin from '@baserow/modules/core/plugins/posthog'
-import { SIDEBAR_TYPES } from '@baserow/modules/core/utils/constants'
 import {
   getPosthogOptions,
   getPublishedPageViewProperties,
@@ -44,7 +43,7 @@ describe('posthog plugin', () => {
     vi.restoreAllMocks()
   })
 
-  async function capturedPageView(route) {
+  async function capturedPageView(path) {
     Object.assign(config, {
       posthogProjectApiKey: 'phc_test',
       posthogHost: HOST,
@@ -53,18 +52,12 @@ describe('posthog plugin', () => {
     await plugin.setup()
     const [trackPageView] = routerAfterEach.mock.calls[0]
 
-    trackPageView({
-      meta: {},
-      params: {},
-      matched: [],
-      ...route,
-      fullPath: '/some/page',
-    })
+    trackPageView(useRouter().resolve(path))
     await nextTick()
 
     const [event, properties] = posthog.capture.mock.calls.at(-1)
     expect(event).toBe('$pageview')
-    expect(properties.$current_url).toBe(`${window.location.origin}/some/page`)
+    expect(properties.$current_url).toBe(`${window.location.origin}${path}`)
     return properties.workspace_id
   }
 
@@ -95,34 +88,28 @@ describe('posthog plugin', () => {
   })
 
   test.each([
-    ['the selected workspace', {}, 7],
+    ['the selected workspace on a table', '/database/1/table/2', 7],
     // The overview selects its workspace after the navigation has finished.
-    ['the workspace of the route', { params: { workspaceId: '9' } }, 9],
+    ['the workspace of the route on an overview', '/workspace/9', 9],
+    ['no workspace for one the user does not have', '/workspace/8', null],
+    ['no workspace on the all workspaces page', '/all-workspaces', null],
+    ['no workspace on an admin page', '/admin/settings', null],
+    ['no workspace on the API docs', '/api-docs', null],
     [
-      'no workspace for one the user does not have',
-      { params: { workspaceId: '8' } },
+      'no workspace on the API docs of a database',
+      '/api-docs/database/1',
       null,
     ],
-    [
-      'no workspace on a page outside of one',
-      { meta: { sidebarType: SIDEBAR_TYPES.ALL_WORKSPACES } },
-      null,
-    ],
-    [
-      'no workspace on an admin page',
-      { matched: [{ name: 'root' }, { name: 'admin-settings' }] },
-      null,
-    ],
-  ])('tags a page view with %s', async (_, route, workspaceId) => {
+  ])('tags a page view with %s', async (_, path, workspaceId) => {
     const store = useNuxtApp().$store
     store.commit('workspace/SET_ITEMS', [{ id: 7 }, { id: 9 }])
     store.commit('workspace/SET_SELECTED', store.getters['workspace/get'](7))
 
-    expect(await capturedPageView(route)).toBe(workspaceId)
+    expect(await capturedPageView(path)).toBe(workspaceId)
   })
 
   test('tags a page view with no workspace when none is selected', async () => {
-    expect(await capturedPageView({})).toBe(null)
+    expect(await capturedPageView('/database/1/table/2')).toBe(null)
   })
 
   test('keeps the preview of the editor like Baserow itself', async () => {

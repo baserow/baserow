@@ -16,30 +16,39 @@ export const getRouteWorkspaceId = (route) => {
 }
 
 /**
+ * Whether the page shows the selected workspace: only the `app` layout does, in
+ * its workspace sidebar and outside of the admin pages.
+ *
+ * @param {object} app The app holding the registry.
+ * @param {object} route The route of the page.
+ * @returns {boolean} `true` when the selected workspace is the one of the page.
+ */
+const showsSelectedWorkspace = (app, route) =>
+  route.meta.layout === 'app' &&
+  (route.meta.sidebarType ?? SIDEBAR_TYPES.WORKSPACE) ===
+    SIDEBAR_TYPES.WORKSPACE &&
+  !isAdminRoute(app.$registry, route)
+
+/**
  * The workspace a page is shown in. A route that points to a workspace decides,
  * because pages select their workspace without blocking the navigation, so the
  * selected one can still be the workspace that was left. It only counts when the
  * user has that workspace, so an id that can't be opened is never reported. The
- * selected workspace is kept on the pages outside of a workspace, so those report
- * none.
+ * selected workspace is kept when leaving it, so it only counts on a page that
+ * shows it.
  *
  * @param {object} app The app holding the store and the registry.
  * @param {object} route The route of the page.
  * @returns {number|null} The workspace id, or `null` outside of a workspace.
  */
 export const getPageWorkspaceId = (app, route) => {
-  if (
-    route.meta.sidebarType === SIDEBAR_TYPES.ALL_WORKSPACES ||
-    isAdminRoute(app.$registry, route)
-  ) {
-    return null
-  }
   const routeWorkspaceId = getRouteWorkspaceId(route)
-  const workspace =
-    routeWorkspaceId === null
-      ? app.$store.getters['workspace/getSelected']
-      : app.$store.getters['workspace/get'](routeWorkspaceId)
-  return workspace?.id ?? null
+  if (routeWorkspaceId !== null) {
+    return app.$store.getters['workspace/get'](routeWorkspaceId)?.id ?? null
+  }
+  return showsSelectedWorkspace(app, route)
+    ? (app.$store.getters['workspace/getSelected']?.id ?? null)
+    : null
 }
 
 export const canListIdentities = (app, workspace) =>
