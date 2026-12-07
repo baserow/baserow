@@ -325,12 +325,13 @@ describe('ChoiceElement', () => {
   })
 
   describe('single-select dropdown keyboard navigation', () => {
-    const mountStatusChoice = () =>
+    const mountStatusChoice = (values = {}) =>
       mountComponentForElement({
         id: 46,
         type: 'choice',
         multiple: false,
         option_type: 'manual',
+        required: false,
         show_as_dropdown: true,
         options: [
           { value: 'cancelled', name: 'Cancelled' },
@@ -339,7 +340,15 @@ describe('ChoiceElement', () => {
         ],
         default_value: { formula: "'pending'" },
         page_id: 1,
+        ...values,
       })
+
+    const pressKeyAt = async (combobox, key, timeStamp) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true })
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp })
+      combobox.element.dispatchEvent(event)
+      await nextTick()
+    }
 
     const activeText = (wrapper) => {
       const activeOptionId = wrapper
@@ -351,27 +360,50 @@ describe('ChoiceElement', () => {
     test('cycles through initials, matches a prefix, and resets it after a pause', async () => {
       const wrapper = await mountStatusChoice()
       const combobox = wrapper.get('[role="combobox"]')
-      const type = async (key, timeStamp) => {
-        const event = new KeyboardEvent('keydown', { key, bubbles: true })
-        Object.defineProperty(event, 'timeStamp', { value: timeStamp })
-        combobox.element.dispatchEvent(event)
-        await nextTick()
-      }
       await combobox.trigger('focusin')
 
-      await type('C', 100)
+      await pressKeyAt(combobox, 'C', 100)
       expect(activeText(wrapper)).toBe('Cancelled')
-      await type('c', 200)
+      await pressKeyAt(combobox, 'c', 200)
       expect(activeText(wrapper)).toBe('Completed')
-      await type('c', 300)
+      await pressKeyAt(combobox, 'c', 300)
       expect(activeText(wrapper)).toBe('Cancelled')
-      await type('o', 400)
+      await pressKeyAt(combobox, 'o', 400)
       expect(activeText(wrapper)).toBe('Completed')
-      await type('z', 450)
+      await pressKeyAt(combobox, 'z', 450)
       expect(activeText(wrapper)).toBe('Completed')
-      await type('c', 1100)
+      await pressKeyAt(combobox, 'c', 1100)
       expect(activeText(wrapper)).toBe('Cancelled')
       expect(combobox.text()).toBe('Pending')
+    })
+
+    test('uses spaces in a prefix and commits with Space after a pause', async () => {
+      const wrapper = await mountStatusChoice({
+        options: [
+          { value: 'new-york', name: 'New York' },
+          { value: 'new-jersey', name: 'New Jersey' },
+        ],
+        default_value: { formula: '' },
+      })
+      const combobox = wrapper.get('[role="combobox"]')
+      const dropdown = wrapper.findComponent({ name: 'ABDropdown' })
+
+      await combobox.trigger('focusin')
+      await pressKeyAt(combobox, 'n', 100)
+      await pressKeyAt(combobox, 'e', 200)
+      await pressKeyAt(combobox, 'w', 300)
+      expect(activeText(wrapper)).toBe('New York')
+
+      await pressKeyAt(combobox, ' ', 350)
+      expect(combobox.attributes('aria-expanded')).toBe('true')
+      expect(dropdown.emitted('update:modelValue')).toBeUndefined()
+      await pressKeyAt(combobox, 'j', 400)
+      expect(activeText(wrapper)).toBe('New Jersey')
+
+      await pressKeyAt(combobox, ' ', 1000)
+      expect(dropdown.emitted('update:modelValue')).toEqual([['new-jersey']])
+      expect(combobox.text()).toBe('New Jersey')
+      expect(combobox.attributes('aria-expanded')).toBe('false')
     })
 
     test('keeps mouse hover styling when the user switches from typing to the pointer', async () => {
@@ -419,6 +451,40 @@ describe('ChoiceElement', () => {
         expect(combobox.attributes('aria-expanded')).toBe('false')
       }
     )
+
+    test.each([
+      ['Enter', 'Enter'],
+      ['Space', ' '],
+    ])(
+      '%s keeps the selected value of an optional Choice',
+      async (_keyName, key) => {
+        const wrapper = await mountStatusChoice()
+        const combobox = wrapper.get('[role="combobox"]')
+        const dropdown = wrapper.findComponent({ name: 'ABDropdown' })
+
+        await combobox.trigger('focusin')
+        expect(activeText(wrapper)).toBe('Pending')
+        await combobox.trigger('keydown', { key })
+
+        expect(dropdown.emitted('update:modelValue')).toBeUndefined()
+        expect(combobox.text()).toBe('Pending')
+        expect(combobox.attributes('aria-expanded')).toBe('false')
+      }
+    )
+
+    test('clears an optional Choice when clicking the selected option', async () => {
+      const wrapper = await mountStatusChoice()
+      const combobox = wrapper.get('[role="combobox"]')
+      const dropdown = wrapper.findComponent({ name: 'ABDropdown' })
+      const selectedOption = '[role="option"][aria-selected="true"]'
+
+      await combobox.trigger('focusin')
+      await wrapper.get(selectedOption).trigger('click')
+
+      expect(dropdown.emitted('update:modelValue')).toEqual([[null]])
+      expect(wrapper.find(selectedOption).exists()).toBe(false)
+      expect(combobox.attributes('aria-expanded')).toBe('false')
+    })
 
     test('cancels on Escape or blur and commits an arrow selection on Shift+Tab', async () => {
       const wrapper = await mountStatusChoice()

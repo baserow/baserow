@@ -210,11 +210,16 @@ export default {
 
       const { key } = event
       if (key === 'Tab' && this.open) {
-        this.commitKeyboardOption()
+        this.commitKeyboardOption(this.keyboardOption)
         return
       }
 
-      const activates = key === 'Enter' || key === ' '
+      const previousQuery =
+        this.open &&
+        event.timeStamp - this.lastTypeaheadTime < TYPEAHEAD_TIMEOUT_MS
+          ? this.typeaheadQuery
+          : ''
+      const activates = key === 'Enter' || (key === ' ' && !previousQuery)
       const moves = key === 'ArrowDown' || key === 'ArrowUp'
       const types = Array.from(key).length === 1
       const cancels = key === 'Escape' && this.open
@@ -231,9 +236,9 @@ export default {
         this.show()
       } else if (activates) {
         if (this.optionFocus?.fromKeyboard) {
-          this.commitKeyboardOption()
+          this.commitKeyboardOption(this.keyboardOption)
         } else if (this.activeOption && !this.activeOption.disabled) {
-          this.select(this.activeOption.value)
+          this.commitKeyboardOption(this.activeOption)
         }
       } else {
         this.show()
@@ -244,24 +249,19 @@ export default {
           )
           this.focusOption(next, true)
         } else {
-          this.matchTypeahead(event)
+          this.matchTypeahead(event, previousQuery)
         }
       }
     },
-    commitKeyboardOption() {
-      const option = this.keyboardOption
+    commitKeyboardOption(option) {
       if (option && !option.isActive(option.value)) {
         this.select(option.value)
       } else {
         this.hide()
       }
     },
-    matchTypeahead(event) {
+    matchTypeahead(event, previousQuery) {
       const letter = event.key.toLowerCase().normalize()
-      const previousQuery =
-        event.timeStamp - this.lastTypeaheadTime < TYPEAHEAD_TIMEOUT_MS
-          ? this.typeaheadQuery
-          : ''
       const repeats = previousQuery === letter
       const query = repeats ? letter : previousQuery + letter
       this.typeaheadQuery = query
