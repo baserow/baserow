@@ -65,6 +65,12 @@ _visibility_check_in_progress: ContextVar[frozenset[int]] = ContextVar(
     "_visibility_check_in_progress", default=frozenset()
 )
 
+# The IDs of the form elements whose value is being validated, used to detect
+# form elements whose validation depends on their own value.
+_form_data_validation_in_progress: ContextVar[frozenset[int]] = ContextVar(
+    "_form_data_validation_in_progress", default=frozenset()
+)
+
 
 class BuilderDataProviderType(DataProviderType):
     def get_request_serializer(self):
@@ -164,13 +170,31 @@ class FormDataProviderType(BuilderDataProviderType):
         :param element_id: The ID of the element we're validating.
         :param data_chunk: The form data value which we're validating.
         :raises InvalidFormulaContextContent: if the validation fails.
+        :raises InvalidRuntimeFormula: if the element is misconfigured, or if its
+            validation depends on its own value.
         """
 
         element: Type[FormElement] = ElementHandler().get_element(element_id)  # type: ignore
         element_type: FormElementTypeMixin = element.get_type()  # type: ignore
 
+        if element.id in _form_data_validation_in_progress.get():
+            # Validating the value resolves formulas of the element, like the
+            # options of a choice, and they read this value again, directly or
+            # through another form element, so the validation would never end.
+            raise InvalidRuntimeFormula(
+                f"The form element with ID {element.id} of "
+                f"type {element_type.type} is misconfigured: its value depends on "
+                "itself, directly or through another form element"
+            )
+
         try:
-            return element_type.is_valid(element, data_chunk, dispatch_context)
+            token = _form_data_validation_in_progress.set(
+                _form_data_validation_in_progress.get() | {element.id}
+            )
+            try:
+                return element_type.is_valid(element, data_chunk, dispatch_context)
+            finally:
+                _form_data_validation_in_progress.reset(token)
         except ElementImproperlyConfigured as exc:
             raise InvalidRuntimeFormula(
                 f"The form element with ID {element.id} of "
