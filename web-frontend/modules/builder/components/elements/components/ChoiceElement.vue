@@ -1,9 +1,11 @@
 <template>
   <ABFormGroup
     :label="labelResolved"
+    :label-id="selectOnlyDropdown ? labelId : undefined"
     :label-format="element.label?.format"
     :required="element.required"
     :error-message="displayFormDataError ? $t('error.requiredField') : ''"
+    :error-id="selectOnlyDropdown ? errorId : undefined"
     :style="getStyleOverride('input')"
   >
     <ABDropdown
@@ -16,6 +18,11 @@
       :show-search="element.show_search ?? false"
       :multiple="element.multiple"
       :clearable="!element.multiple && !element.required"
+      :select-only="selectOnlyDropdown"
+      :label-id="labelResolved ? labelId : undefined"
+      :accessible-label="placeholderResolved || $t('elementType.choice')"
+      :required="element.required"
+      :error-id="displayFormDataError ? errorId : undefined"
       @hide="onFormElementTouch"
       @update:model-value="onSelectionChange"
     >
@@ -105,6 +112,8 @@
 </template>
 
 <script>
+import { useId } from 'vue'
+
 import changeableFormElement from '@baserow/modules/builder/mixins/changeableFormElement'
 import { ensureString } from '@baserow/modules/core/utils/validator'
 
@@ -131,7 +140,18 @@ export default {
       required: true,
     },
   },
+  setup() {
+    const id = useId()
+    return { labelId: `choice-${id}-label`, errorId: `choice-${id}-error` }
+  },
   computed: {
+    selectOnlyDropdown() {
+      return (
+        this.element.show_as_dropdown &&
+        !this.element.multiple &&
+        !this.element.show_search
+      )
+    },
     labelResolved() {
       return ensureString(this.resolveFormula(this.element.label))
     },

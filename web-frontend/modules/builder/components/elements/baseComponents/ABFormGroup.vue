@@ -14,12 +14,17 @@
       class="ab-form-group__label"
       :class="{ 'ab-form-group__label--small': smallLabel }"
     >
-      <ABFormattedText :value="label" :format="labelFormat" profile="inline" />
+      <ABFormattedText
+        :id="labelId"
+        :value="label"
+        :format="labelFormat"
+        profile="inline"
+      />
       <span v-if="required" :title="$t('error.requiredField')"> *</span>
     </label>
     <div class="ab-form-group__children">
       <slot />
-      <div v-if="hasError" class="ab-form-group__error-message">
+      <div v-if="hasError" :id="errorId" class="ab-form-group__error-message">
         <i class="iconoir-warning-triangle"></i>
         {{ errorMessage }}
       </div>
@@ -41,6 +46,14 @@ export default {
     label: {
       type: String,
       required: false,
+      default: null,
+    },
+    labelId: {
+      type: String,
+      default: null,
+    },
+    errorId: {
+      type: String,
       default: null,
     },
     /**
