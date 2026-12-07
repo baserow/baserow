@@ -123,6 +123,11 @@ describe('PageElement visibility loops', () => {
     })
     const wrapper = await testApp.mount(Page, {
       global: {
+        // Shows the translation parameters, so the toast tests can check them.
+        mocks: {
+          $t: (key, params) =>
+            params ? `${key} ${JSON.stringify(params)}` : key,
+        },
         provide: {
           workspace: {},
           builder,
@@ -173,6 +178,8 @@ describe('PageElement visibility loops', () => {
     await wrapper.findAll('input')[index].setValue(value)
     await flushPromises()
   }
+
+  const toasts = () => testApp.store.getters['builderToast/all']
 
   test('a client-side first render settles without looping', async () => {
     const { wrapper, page } = await mountPage({ elements: pairAB() })
@@ -373,5 +380,103 @@ describe('PageElement visibility loops', () => {
     expect(recursiveErrors()).toEqual([])
     expect(inputValues(wrapper)).toEqual(['q', 'x'])
     expect(hiddenWrappers(wrapper)).toHaveLength(0)
+  })
+
+  describe('the Preview warning', () => {
+    test('names the input whose loop was stopped', async () => {
+      const [a, b] = pairAB()
+      a.label = { mode: 'raw', formula: 'Reason' }
+      await mountPage({ elements: [a, b], mode: 'preview' })
+
+      expect(recursiveErrors()).toEqual([])
+      expect(toasts()).toHaveLength(1)
+      expect(toasts()[0]).toMatchObject({
+        type: 'warning',
+        title: 'builderToast.visibilityLoopTitle',
+        message: 'builderToast.visibilityLoopMessage {"name":"Reason"}',
+      })
+    })
+
+    test('names the element type when there is no label', async () => {
+      await mountPage({
+        elements: [
+          baseInput({
+            id: 41,
+            type: 'simple_container',
+            visibility_condition: { formula: "is_empty(get('form_data.43'))" },
+          }),
+          input(42, 'q', '', { parent_element_id: 41 }),
+          input(43, 'x', "get('form_data.42') = 'q'"),
+        ],
+        mode: 'preview',
+        graph: {
+          0: 41,
+          41: { children: { '': [42] }, next: { '': [43] } },
+          42: {},
+          43: {},
+        },
+      })
+
+      expect(recursiveErrors()).toEqual([])
+      expect(toasts()).toHaveLength(1)
+      expect(toasts()[0].message).toBe(
+        'builderToast.visibilityLoopMessage {"name":"elementType.simpleContainer"}'
+      )
+    })
+
+    test('is not shown on the published page', async () => {
+      await mountPage({ elements: pairAB(), mode: 'public' })
+
+      expect(recursiveErrors()).toEqual([])
+      expect(toasts()).toEqual([])
+    })
+
+    test('is not shown for a cascade', async () => {
+      const { wrapper } = await mountPage({
+        elements: [
+          input(21, ''),
+          input(22, 'yes', "get('form_data.21') = 'a'"),
+          input(23, 'z', "get('form_data.22') = 'yes'"),
+        ],
+        mode: 'preview',
+      })
+
+      await typeInto(wrapper, 0, 'a')
+      await typeInto(wrapper, 0, 'b')
+      expect(toasts()).toEqual([])
+    })
+
+    test('is not shown for a pair that reads each other and settles', async () => {
+      const { wrapper } = await mountPage({
+        elements: [
+          input(61, '', "is_empty(get('form_data.62'))"),
+          input(62, '', "is_empty(get('form_data.61'))"),
+        ],
+        mode: 'preview',
+      })
+
+      await typeInto(wrapper, 0, 'x')
+      await typeInto(wrapper, 0, '')
+      expect(toasts()).toEqual([])
+    })
+
+    test('is not shown for an element that flips twice in one update', async () => {
+      const { wrapper } = await mountPage({
+        elements: [
+          input(71, ''),
+          input(
+            72,
+            'h',
+            "get('form_data.71') = 'a' && is_empty(get('form_data.73'))"
+          ),
+          input(73, 'yes', "get('form_data.71') = 'a'"),
+        ],
+        mode: 'preview',
+      })
+
+      await typeInto(wrapper, 0, 'a')
+      await typeInto(wrapper, 0, 'b')
+      expect(toasts()).toEqual([])
+    })
   })
 })

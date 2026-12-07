@@ -263,6 +263,9 @@ export default {
       this.visibilityFlips += 1
       if (this.visibilityFlips > MAX_VISIBILITY_FLIPS_PER_UPDATE) {
         this.keepMounted = true
+        if (this.mode === 'preview') {
+          this.notifyVisibilityLoop()
+        }
       }
     },
   },
@@ -272,6 +275,21 @@ export default {
   },
   methods: {
     resolveColor,
+    /**
+     * Warns the builder that this element kept showing and hiding, so its
+     * visibility loop was stopped.
+     */
+    notifyVisibilityLoop() {
+      this.$store.dispatch('builderToast/warning', {
+        title: this.$t('builderToast.visibilityLoopTitle'),
+        message: this.$t('builderToast.visibilityLoopMessage', {
+          name: this.elementType.getDisplayName(
+            this.element,
+            this.applicationContext
+          ),
+        }),
+      })
+    },
     border(size, color) {
       if (!size) {
         return 'none'
