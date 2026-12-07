@@ -29,7 +29,14 @@ export default defineNuxtPlugin({
     )
 
     const { default: posthog } = await import('posthog-js')
-    posthog.init(projectApiKey, getPosthogOptions({ host, publishedSite }))
+    posthog.init(
+      projectApiKey,
+      getPosthogOptions({
+        host,
+        publishedSite,
+        overrides: runtimeConfig.public.posthogOptions,
+      })
+    )
 
     if (publishedSite) {
       // A published application only reports its page views. The rest of the app

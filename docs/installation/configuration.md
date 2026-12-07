@@ -577,6 +577,7 @@ domain than your Baserow, you need to make sure CORS is configured correctly.
 | -------------------------- | --------------------------------------------------------------- | -------- |
 | POSTHOG\_PROJECT\_API\_KEY | Set this to your Posthog project API key for product analytics. |          |
 | POSTHOG\_HOST              | Set this to your Posthog host for product analytics.            |          |
+| POSTHOG\_OPTIONS           | A JSON object with [Posthog JavaScript configuration](https://posthog.com/docs/libraries/js/config) options that replace the ones Baserow initializes Posthog with in the browser. For example, `{"disable_session_recording": false}` enables session recordings, which are then controlled by the replay settings of your Posthog project. It's not applied to published applications. |          |
 
 Published applications don't store anything from Posthog in the browser of their
 visitors and only send anonymous page views, using the
