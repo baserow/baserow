@@ -159,8 +159,17 @@ class PostgreSQLDataSyncType(DataSyncType):
         "postgresql_sslmode",
     ]
     secret_field_dependencies = {
-        "postgresql_password": ["postgresql_host", "postgresql_port"],
+        "postgresql_password": [
+            "postgresql_host",
+            "postgresql_port",
+            "postgresql_username",
+            "postgresql_database",
+            "postgresql_schema",
+            "postgresql_table",
+            "postgresql_sslmode",
+        ],
     }
+    extending_sync_requires_secrets = True
 
     @staticmethod
     def _normalize_ip(ip_str):

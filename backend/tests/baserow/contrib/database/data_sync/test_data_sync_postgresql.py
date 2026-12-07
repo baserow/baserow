@@ -883,6 +883,7 @@ def test_update_data_sync_table_changing_table_with_different_primary_key(
             data_sync=data_sync,
             synced_properties=["car_id"],
             postgresql_table=f"{create_postgresql_test_table}_2",
+            postgresql_password=default_database["PASSWORD"],
         )
         handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
@@ -1142,8 +1143,20 @@ def test_create_data_sync_with_negative_int_and_positive_baserow_number_field(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_postgresql_update_rejects_host_change_without_password(
-    data_fixture, create_postgresql_test_table
+@pytest.mark.parametrize(
+    "target_field,new_value",
+    [
+        ("postgresql_host", "attacker.com"),
+        ("postgresql_port", 9999),
+        ("postgresql_username", "other_user"),
+        ("postgresql_database", "other_database"),
+        ("postgresql_schema", "other_schema"),
+        ("postgresql_table", "other_table"),
+        ("postgresql_sslmode", "require"),
+    ],
+)
+def test_postgresql_update_rejects_target_change_without_password(
+    data_fixture, create_postgresql_test_table, target_field, new_value
 ):
     default_database = settings.DATABASES["default"]
     user = data_fixture.create_user()
@@ -1164,18 +1177,23 @@ def test_postgresql_update_rejects_host_change_without_password(
         postgresql_table=create_postgresql_test_table,
         postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
     )
+    data_sync.refresh_from_db()
+    original_value = getattr(data_sync, target_field)
 
     with pytest.raises(DataSyncCredentialRequired):
         handler.update_data_sync_table(
             user=user,
             data_sync=data_sync,
             synced_properties=["id"],
-            postgresql_host="attacker.com",
+            **{target_field: new_value},
         )
+
+    data_sync.refresh_from_db()
+    assert getattr(data_sync, target_field) == original_value
 
 
 @pytest.mark.django_db(transaction=True)
-def test_postgresql_update_rejects_port_change_without_password(
+def test_postgresql_update_turning_on_columns_needs_password(
     data_fixture, create_postgresql_test_table
 ):
     default_database = settings.DATABASES["default"]
@@ -1188,7 +1206,7 @@ def test_postgresql_update_rejects_port_change_without_password(
         database=database,
         table_name="Test",
         type_name="postgresql",
-        synced_properties=["id"],
+        synced_properties=["id", "text_col"],
         postgresql_host=default_database["HOST"],
         postgresql_username=default_database["USER"],
         postgresql_password=default_database["PASSWORD"],
@@ -1202,9 +1220,37 @@ def test_postgresql_update_rejects_port_change_without_password(
         handler.update_data_sync_table(
             user=user,
             data_sync=data_sync,
-            synced_properties=["id"],
-            postgresql_port=9999,
+            synced_properties=["id", "text_col", "int_col"],
         )
+    with pytest.raises(DataSyncCredentialRequired):
+        handler.update_data_sync_table(
+            user=user,
+            data_sync=data_sync,
+            synced_properties=["id", "text_col"],
+            auto_add_new_properties=True,
+        )
+
+    def synced_keys():
+        return set(data_sync.synced_properties.values_list("key", flat=True))
+
+    data_sync.refresh_from_db()
+    assert synced_keys() == {"id", "text_col"}
+    assert data_sync.auto_add_new_properties is False
+
+    with transaction.atomic():
+        data_sync = handler.update_data_sync_table(
+            user=user, data_sync=data_sync, synced_properties=["id"]
+        )
+    assert synced_keys() == {"id"}
+
+    with transaction.atomic():
+        data_sync = handler.update_data_sync_table(
+            user=user,
+            data_sync=data_sync,
+            synced_properties=["id", "int_col"],
+            postgresql_password=default_database["PASSWORD"],
+        )
+    assert synced_keys() == {"id", "int_col"}
 
 
 @pytest.mark.django_db(transaction=True)

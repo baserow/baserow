@@ -219,7 +219,7 @@ class GitLabIssuesDataSyncType(DataSyncType):
         "gitlab_project_id",
     ]
     secret_field_dependencies = {
-        "gitlab_access_token": ["gitlab_url"],
+        "gitlab_access_token": ["gitlab_url", "gitlab_project_id"],
     }
 
     def prepare_sync_job_values(self, instance):
