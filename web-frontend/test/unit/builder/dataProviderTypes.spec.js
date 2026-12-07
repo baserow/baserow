@@ -821,6 +821,10 @@ describe('Builder data provider types', () => {
     expect(page.orderedElements.map(({ id }) => id)).toEqual([2, 4, 3])
     expect(formDataNodeOf(labelInput)).toBeUndefined()
     expect(labelInput.vm.isFormulaInvalid).toBe(true)
+    // Input 3 still exists, so the invalid reference keeps its name.
+    const chip = editor.find('.get-formula-component')
+    expect(chip.classes()).toContain('get-formula-component--error')
+    expect(chip.find('.get-formula-component__leaf').text()).toBe('Name')
 
     await store.dispatch('element/forceMove', {
       page,
@@ -854,6 +858,30 @@ describe('Builder data provider types', () => {
       expect(chip.find('.get-formula-component__leaf').text()).toBe(
         'formDataProviderType.nodeMissing'
       )
+      editor.unmount()
+    }
+  )
+
+  // Input 3 can't read itself or input 4, which is placed after it.
+  test.each([
+    [4, 'Email'],
+    [3, 'Name'],
+  ])(
+    'a form element general panel names the form element %s it cannot read',
+    async (readId, name) => {
+      const context = formContainerPage()
+      context.page.elementMap[3].placeholder = {
+        formula: `get('form_data.${readId}')`,
+      }
+      const editor = await mountGeneralSidePanel(context, 3)
+      await flushPromises()
+
+      const chip = editor.find('.get-formula-component')
+      expect(chip.classes()).toContain('get-formula-component--error')
+      expect(chip.find('.get-formula-component__source').text()).toBe(
+        'dataProviderType.formData'
+      )
+      expect(chip.find('.get-formula-component__leaf').text()).toBe(name)
       editor.unmount()
     }
   )

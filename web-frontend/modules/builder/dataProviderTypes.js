@@ -888,6 +888,12 @@ export class FormDataProviderType extends DataProviderType {
       if (!element) {
         return this.app.$i18n.t('formDataProviderType.nodeMissing')
       }
+      // An element that exists is named as the data explorer names it, also
+      // when the formula can't read it, like a form element placed after the
+      // target: the reference is invalid and its name helps to find it.
+      return this.app.$registry
+        .get('element', element.type)
+        .getDisplayName(element, applicationContext)
     }
 
     return super.getPathTitle(applicationContext, pathParts)
