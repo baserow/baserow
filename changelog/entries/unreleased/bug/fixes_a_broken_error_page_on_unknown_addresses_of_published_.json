@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Fixes a broken error page on unknown addresses of published applications and the preview",
+    "message": "Fixes the error page breaking on the preview domain and when a published application fails to load",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "builder",
