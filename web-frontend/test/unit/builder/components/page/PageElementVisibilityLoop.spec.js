@@ -72,12 +72,17 @@ describe('PageElement visibility loops', () => {
    * @param {Object} graph - The page graph, built from the elements when omitted.
    * @param {Object} formData - Form values by element id, as a server render
    *   leaves them in the store.
+   * @param {Array} dataSources - The data sources of the page.
+   * @param {Object} content - Rows by collection element id, as if they were
+   *   already fetched.
    */
   const mountPage = async ({
     elements,
     mode = 'public',
     graph = {},
     formData = null,
+    dataSources = [],
+    content = {},
   }) => {
     const page = reactive({
       id: 1,
@@ -85,7 +90,7 @@ describe('PageElement visibility loops', () => {
       path_params: [],
       query_params: [],
       shared: false,
-      dataSources: [],
+      dataSources,
       elements: [],
       workflowActions: [],
       graph,
@@ -97,6 +102,10 @@ describe('PageElement visibility loops', () => {
         page,
         element: reactive(element),
       })
+    }
+    for (const [id, rows] of Object.entries(content)) {
+      page.elements.find((element) => element.id === Number(id))._.content =
+        rows
     }
     if (formData) {
       for (const [id, value] of Object.entries(formData)) {
@@ -130,6 +139,8 @@ describe('PageElement visibility loops', () => {
         },
         provide: {
           workspace: {},
+          dndContext: reactive({ draggedElement: null }),
+          pageTopData: {},
           builder,
           currentPage: page,
           elementPage: page,
@@ -380,6 +391,66 @@ describe('PageElement visibility loops', () => {
     expect(recursiveErrors()).toEqual([])
     expect(inputValues(wrapper)).toEqual(['q', 'x'])
     expect(hiddenWrappers(wrapper)).toHaveLength(0)
+  })
+
+  test('a kept element stays hidden when its repeat is collapsed and expanded', async () => {
+    // In the editor only the first row of a repeat is editable: the other rows
+    // are rendered in public mode, and the repeat hides them when collapsed.
+    const { wrapper, page } = await mountPage({
+      elements: [
+        baseInput({
+          id: 80,
+          type: 'repeat',
+          data_source_id: 1,
+          schema_property: null,
+          items_per_page: 20,
+          items_per_row: { desktop: 1, tablet: 1, smartphone: 1 },
+          vertical_gap: 0,
+          horizontal_gap: 0,
+          orientation: 'vertical',
+          button_load_more_label: { formula: '' },
+        }),
+        ...pairAB().map((element) => ({ ...element, parent_element_id: 80 })),
+      ],
+      mode: 'editing',
+      dataSources: [{ id: 1, type: 'local_baserow_list_rows', table_id: 1 }],
+      content: { 80: [{ id: 1 }, { id: 2 }] },
+      graph: {
+        0: 80,
+        80: { children: { '': [11] } },
+        11: { next: { '': [12] } },
+        12: {},
+      },
+    })
+    const repeat = page.elements.find((element) => element.id === 80)
+    // The `.element__wrapper` of the given element in the second row.
+    const secondRow = (id) =>
+      wrapper
+        .findAllComponents(PageElement)
+        .find(
+          (component) =>
+            component.props('element').id === id &&
+            component.props('forceMode') === 'public'
+        ).element
+    const collapse = async (collapsed) => {
+      repeat._.collapsed = collapsed
+      await flushPromises()
+    }
+
+    // The loop of the second row was stopped: A is kept hidden, B is shown.
+    expect(recursiveErrors()).toEqual([])
+    expect(isHidden(secondRow(11))).toBe(true)
+    expect(isHidden(secondRow(12))).toBe(false)
+
+    await collapse(true)
+    expect(isHidden(secondRow(11))).toBe(true)
+    expect(isHidden(secondRow(12))).toBe(true)
+
+    // A's condition is still false, so expanding the repeat must not show it.
+    await collapse(false)
+    expect(isHidden(secondRow(11))).toBe(true)
+    expect(isHidden(secondRow(12))).toBe(false)
+    expect(recursiveErrors()).toEqual([])
   })
 
   describe('the Preview warning', () => {

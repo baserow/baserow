@@ -1,7 +1,6 @@
 <template>
   <div
     v-if="elementMode === 'editing' || isVisible || keepMounted"
-    v-show="elementMode === 'editing' || isVisible"
     class="element__wrapper"
     :class="wrapperClasses"
     :style="elementStyles"
@@ -77,8 +76,8 @@ export default {
   emits: ['move'],
   data() {
     return {
-      // Once set, the element stays mounted (hidden with `v-show` while its
-      // visibility condition is false) so that it stops changing form data.
+      // Once set, the element stays mounted (hidden through its styles while
+      // its visibility condition is false) so that it stops changing form data.
       keepMounted: false,
     }
   },
@@ -244,6 +243,13 @@ export default {
           styles['--element-background-size'] = 'contain'
           styles['--element-background-repeat'] = 'no-repeat'
         }
+      }
+
+      if (this.elementMode !== 'editing' && !this.isVisible) {
+        // A kept element is hidden here rather than with `v-show`: a parent can
+        // put its own `v-show` on this component (the repeat element does),
+        // and two `v-show` on the same node override each other.
+        styles.display = 'none'
       }
 
       return styles
