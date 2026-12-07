@@ -9,7 +9,7 @@ from django.core.cache import cache
 
 from asgiref.local import Local
 from loguru import logger
-from redis.exceptions import LockError
+from redis.exceptions import LockError, LockNotOwnedError
 
 from baserow.version import VERSION as BASEROW_VERSION
 
@@ -236,6 +236,8 @@ class GlobalCache:
         key: str,
         invalidate_key: str | None = None,
         lock_timeout: int = 10,
+        *,
+        tolerate_expiry: bool = False,
     ):
         """
         Serialize read-modify-write operations using a version-independent lock.
@@ -246,6 +248,8 @@ class GlobalCache:
         acquire the lock.
         Set lock_timeout above the longest expected block: mutual exclusion ends
         when the Redis lease expires. Backends without locks cannot serialize calls.
+        An expired lease raises LockNotOwnedError on release, unless
+        tolerate_expiry is true, in which case it is only logged.
         """
 
         lock_key = f"{self._get_version_cache_key(key, invalidate_key)}__lock"
@@ -267,7 +271,14 @@ class GlobalCache:
         finally:
             self._local.locks = held
             if cache_lock is not None:
-                cache_lock.release()
+                try:
+                    cache_lock.release()
+                except LockNotOwnedError:
+                    if not tolerate_expiry:
+                        raise
+                    logger.warning(
+                        f"Global cache lock expired before release: {lock_key}"
+                    )
 
     def _get_version_cache_key(
         self, key: str, invalidate_key: None | str = None
@@ -369,7 +380,10 @@ class GlobalCache:
         cached = cache.get(cache_key_to_use, SENTINEL)
 
         if cached is SENTINEL:
-            with self._lock(key, invalidate_key, lock_timeout):
+            # The value is written under the version captured before the lock, so
+            # an expired lease cannot make it stale: a later invalidation moves
+            # readers to a new version. Return the value instead of raising.
+            with self._lock(key, invalidate_key, lock_timeout, tolerate_expiry=True):
                 cached = cache.get(cache_key_to_use, SENTINEL)
                 # We check again to make sure it hasn't been populated in the meantime
                 # while acquiring the lock
