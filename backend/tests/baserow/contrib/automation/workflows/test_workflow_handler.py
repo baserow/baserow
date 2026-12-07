@@ -43,6 +43,7 @@ from baserow.contrib.automation.workflows.exceptions import (
     AutomationWorkflowTooManyErrors,
 )
 from baserow.contrib.automation.workflows.handler import AutomationWorkflowHandler
+from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.integrations.core.constants import PERIODIC_INTERVAL_DAY
 from baserow.contrib.integrations.core.inbound_email import InboundEmail
 from baserow.contrib.integrations.core.models import (
@@ -3416,3 +3417,41 @@ def test_test_cloner_waits_for_the_source_transaction_to_finish(data_fixture):
     assert len(results) == 1
     assert results[0] != discarded_clone.id
     assert not AutomationWorkflow.objects.filter(id=discarded_clone.id).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_row_event_starts_a_test_run_waiting_for_it(data_fixture):
+    """
+    The row triggers start the workflow from a commit hook, where no transaction
+    is open, and the copy made for the test run locks the workflow row.
+    """
+
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(user=user, workspace=workspace)
+    table = data_fixture.create_database_table(user=user, database=database)
+    automation = data_fixture.create_automation_application(
+        user=user, workspace=workspace
+    )
+    integration = data_fixture.create_local_baserow_integration(
+        user=user, application=automation
+    )
+    workflow = data_fixture.create_automation_workflow(
+        user=user,
+        automation=automation,
+        trigger_type="local_baserow_rows_created",
+        trigger_service_kwargs={"table": table, "integration": integration},
+    )
+    handler = AutomationWorkflowHandler()
+
+    with transaction.atomic():
+        handler.set_workflow_temporary_states(workflow, triggered_by=user)
+
+    with transaction.atomic():
+        RowHandler().create_rows(user, table, [{}])
+
+    history = AutomationWorkflowHistory.objects.get(original_workflow=workflow)
+    assert history.is_test_run is True
+    assert history.workflow.state == WorkflowState.TEST_CLONE
+    workflow.refresh_from_db()
+    assert workflow.allow_test_run_until is None

@@ -1436,8 +1436,8 @@ class AutomationWorkflowHandler:
         Ensure an up-to-date cloned automation exists for test runs.
 
         The cloned workflow is used by the history, which decouples the
-        history's workflow from the draft or published workflow. The caller must
-        provide a transaction, which holds the workflow lock until commit.
+        history's workflow from the draft or published workflow. It must run in a
+        transaction, which holds the workflow lock until commit.
         """
 
         is_dirty_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
@@ -1672,7 +1672,10 @@ class AutomationWorkflowHandler:
         )
 
         if workflow.is_original() and simulate_until_node is None:
-            workflow = self._ensure_published_for_run(workflow)
+            # The copy locks the workflow row, which needs a transaction. Triggers
+            # fired from a commit hook, such as the row triggers, don't have one.
+            with transaction.atomic():
+                workflow = self._ensure_published_for_run(workflow)
 
         original_workflow = workflow.get_original()
 
