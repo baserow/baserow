@@ -8,7 +8,11 @@ const SMTPForm = lazyComponent(() =>
   )
 )
 
-const HTTPAuthForm = lazyComponent(() => import('@baserow/modules/integrations/components/authoringBundle').then(bundle => bundle.integrationTypesHTTPAuthForm))
+const HTTPAuthForm = lazyComponent(() =>
+  import('@baserow/modules/integrations/components/authoringBundle').then(
+    (bundle) => bundle.integrationTypesHTTPAuthForm
+  )
+)
 
 export class SMTPIntegrationType extends IntegrationType {
   static getType() {

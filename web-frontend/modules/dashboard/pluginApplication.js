@@ -1,12 +1,13 @@
 import {
+  DateFilterWidgetType,
+  SummaryWidgetType,
+  TextFilterWidgetType,
+} from '@baserow/modules/dashboard/widgetTypes'
+import {
   WidgetDataProviderType,
   DashboardTableContextDataProviderType,
 } from '@baserow/modules/dashboard/dataProviderTypes'
 import dashboardApplicationStore from '@baserow/modules/dashboard/store/dashboardApplication'
-import {
-  SummaryWidgetType,
-  TextFilterWidgetType,
-} from '@baserow/modules/dashboard/widgetTypes'
 
 /** Register this feature only when its application is used. */
 export default async function register(nuxtApp) {
@@ -32,6 +33,7 @@ export default async function register(nuxtApp) {
     )
   }
   $registry.registerNamespace('dashboardWidget')
+  $registry.register('dashboardWidget', new DateFilterWidgetType(context))
   $registry.register('dashboardWidget', new TextFilterWidgetType(context))
   $registry.register('dashboardWidget', new SummaryWidgetType(context))
 }

@@ -266,6 +266,8 @@ describe('Authorization header warning', () => {
       .trigger('click')
     await flushPromises()
 
+    await vi.dynamicImportSettled()
+    await flushPromises()
     const form = wrapper.findComponent(HTTPAuthForm)
     expect(form.exists()).toBe(true)
     expect(form.vm.values).toMatchObject({

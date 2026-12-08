@@ -30,3 +30,5 @@ export { default as serviceTypesSlackWriteMessageServiceForm } from '@baserow/mo
 export { default as serviceTypesCoreWaitServiceForm } from '@baserow/modules/integrations/core/components/services/CoreWaitServiceForm'
 
 export { default as serviceTypesCoreHTTPDataSourceServiceForm } from '@baserow/modules/integrations/core/components/services/CoreHTTPDataSourceServiceForm'
+
+export { default as integrationTypesHTTPAuthForm } from '@baserow/modules/integrations/core/components/integrations/HTTPAuthForm'

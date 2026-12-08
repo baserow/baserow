@@ -9,7 +9,10 @@ import {
   TriggerServiceTypeMixin,
   WorkflowActionServiceTypeMixin,
 } from '@baserow/modules/core/serviceTypes'
-import { HTTPAuthIntegrationType, SMTPIntegrationType } from '@baserow/modules/integrations/core/integrationTypes'
+import {
+  HTTPAuthIntegrationType,
+  SMTPIntegrationType,
+} from '@baserow/modules/integrations/core/integrationTypes'
 import httpRequestImage from '@baserow/modules/integrations/core/assets/images/httpRequest.svg?url'
 import { isAuthorizationHeader } from '@baserow/modules/integrations/core/utils/httpAuth'
 import {
