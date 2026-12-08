@@ -2,8 +2,10 @@ import logging
 from collections import defaultdict
 from typing import Any, Dict, List, Optional
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
+from django.db.models import Prefetch
 
 from rest_framework import serializers
 
@@ -15,13 +17,13 @@ from baserow.contrib.integrations.api.local_baserow.serializers import (
     LocalBaserowContextDataSerializer,
 )
 from baserow.contrib.integrations.local_baserow.models import LocalBaserowIntegration
-from baserow.core.identities.handler import IdentityHandler
+from baserow.core.cache import local_cache
 from baserow.core.identities.service import IdentityService
 from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.integrations.exceptions import IntegrationImproperlyConfigured
 from baserow.core.integrations.registries import IntegrationType
 from baserow.core.integrations.types import IntegrationDict
-from baserow.core.models import Application, Workspace
+from baserow.core.models import Application, Workspace, WorkspaceUser
 from baserow.core.registries import ImportExportConfig, subject_type_registry
 from baserow.core.types import Subject
 from baserow.core.usage_permissions.handler import UsagePermissions
@@ -43,10 +45,8 @@ class AuthorizedSubjectSerializerField(serializers.Field):
         if (
             user is not None
             and is_identity(subject)
-            and not UsagePermissions.allows(
-                IdentityUsagePermissionsHandler.get(subject),
-                user,
-                IdentityHandler.get_workspace(subject),
+            and not IdentityUsagePermissionsHandler.allows_association(
+                subject, user, with_cache=True
             )
         ):
             serialized["can_associate"] = False
@@ -342,6 +342,54 @@ class LocalBaserowIntegrationType(IntegrationType):
             cache=cache,
         )
         return integration
+
+    def prepare_usage_permissions(
+        self,
+        integrations: list[LocalBaserowIntegration],
+    ) -> None:
+        """Load typed users, identity policies and authoritative memberships in bulk.
+
+        Both active and display-only trashed lookups are prepared, preserving the
+        distinction made by the integration's existing authorization properties.
+        Only request-local data is cached. ORM relation snapshots are discarded
+        after preparation so later mutations cannot leave stale policy reads.
+        """
+        if not settings.BASEROW_USE_LOCAL_CACHE:
+            return
+        ids = {
+            integration.authorized_subject_id
+            for integration in integrations
+            if integration.authorized_subject_type == "auth.User"
+            and integration.authorized_subject_id is not None
+        }
+        if not ids:
+            return
+        subjects = subject_type_registry.get("auth.User").get_queryset(
+            include_trash=True
+        )
+        subjects = (
+            subjects.filter(id__in=ids)
+            .select_related("identity_usage_permissions")
+            .prefetch_related(
+                Prefetch(
+                    "workspaceuser_set",
+                    queryset=WorkspaceUser.objects_and_identities_and_trash.filter(
+                        user__profile__user_type="identity"
+                    ).select_related("workspace"),
+                )
+            )
+        )
+        by_id = {subject.id: subject for subject in subjects}
+        for subject_id in ids:
+            subject = by_id.get(subject_id)
+            for include_trash in (True, False):
+                local_cache.get(
+                    f"local_baserow_authorized_subject_auth.User_{subject_id}_{include_trash}",
+                    subject
+                    if include_trash or subject is None or not subject.profile.trashed
+                    else None,
+                )
+        IdentityUsagePermissionsHandler.prepare_subjects(list(by_id.values()))
 
     def get_usage_subject(self, instance: LocalBaserowIntegration) -> Subject | None:
         """Return the authorization subject whose usage policy also applies."""

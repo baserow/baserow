@@ -1,6 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.db.models import Q, QuerySet
 
+from baserow.core.cache import local_cache
 from baserow.core.identities.models import IdentityUsagePermissions
 from baserow.core.models import User, Workspace
 from baserow.core.usage_permissions.handler import UsagePermissions
@@ -10,6 +11,61 @@ class IdentityUsagePermissionsHandler(UsagePermissions):
     """Configure identity policy storage and filter selectable identities."""
 
     policy_model = IdentityUsagePermissions
+
+    @classmethod
+    def prepare_subjects(cls, subjects: list[User]) -> None:
+        """Prime policy and authoritative workspace data from bulk-loaded subjects.
+
+        Discard ORM relation snapshots after extracting values: another instance
+        may change the policy or membership later in this same request.
+        """
+        from baserow.core.identities.handler import IdentityHandler
+        from baserow.core.user.identity import is_identity
+
+        for subject in subjects:
+            if not is_identity(subject):
+                continue
+            local_cache.get(
+                f"identity_usage_workspace_{subject.id}",
+                IdentityHandler.get_workspace(subject),
+            )
+            manager = cls.policy_model.objects
+            local_cache.get(manager.cache_key(subject.id), manager.get_for(subject))
+            subject._state.fields_cache.pop("identity_usage_permissions", None)
+            subject._prefetched_objects_cache.pop("workspaceuser_set", None)
+
+    @classmethod
+    def allows_association(
+        cls,
+        identity: User,
+        user: AbstractUser | None,
+        *,
+        with_cache: bool = False,
+    ) -> bool:
+        """Evaluate identity delegation using its authoritative workspace.
+
+        Request-local data can be preloaded by list handlers. Permission decisions
+        are always evaluated; standalone callers read current state.
+        """
+        from baserow.core.identities.handler import IdentityHandler
+
+        if not with_cache:
+            # Domain checks must not inherit a previous owner instance snapshot.
+            identity._state.fields_cache.pop("identity_usage_permissions", None)
+        workspace = (
+            local_cache.get(
+                f"identity_usage_workspace_{identity.id}",
+                lambda: IdentityHandler.get_workspace(identity),
+            )
+            if with_cache
+            else IdentityHandler.get_workspace(identity)
+        )
+        return cls.allows(
+            cls.get(identity, with_cache=with_cache),
+            user,
+            workspace,
+            with_cache=with_cache,
+        )
 
     @classmethod
     def filter_queryset(

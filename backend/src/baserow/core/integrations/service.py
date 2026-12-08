@@ -229,7 +229,7 @@ class IntegrationService:
         )
 
         return self.handler.get_integrations(
-            application=application, base_queryset=user_integrations
+            application=application, base_queryset=user_integrations, with_cache=True
         )
 
     def check_can_use_workspace_integrations(
@@ -348,7 +348,7 @@ class IntegrationService:
             [
                 integration
                 for integration in self.handler.get_integrations(
-                    application=shared_application
+                    application=shared_application, with_cache=True
                 )
                 if integration.get_type().type in integration_types
             ],

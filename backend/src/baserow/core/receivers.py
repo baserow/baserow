@@ -3,8 +3,8 @@ from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from baserow.core.cache import invalidate_cached_settings
-from baserow.core.models import Settings, UserProfile
+from baserow.core.cache import invalidate_cached_settings, local_cache
+from baserow.core.models import Settings, UserProfile, WorkspaceUser
 from baserow.core.user.cache import invalidate_cached_user
 
 
@@ -33,3 +33,11 @@ def invalidate_user_cache_on_profile_delete(sender, instance, **kwargs):
 @receiver(post_save, sender=Settings, dispatch_uid="cache_settings_save")
 def invalidate_settings_cache_on_save(sender, **kwargs):
     transaction.on_commit(invalidate_cached_settings)
+
+
+@receiver(post_save, sender=WorkspaceUser, dispatch_uid="usage_workspace_user_save")
+@receiver(post_delete, sender=WorkspaceUser, dispatch_uid="usage_workspace_user_delete")
+def invalidate_usage_membership_data(sender, instance, **kwargs):
+    """Keep request-local permission inputs fresh after membership changes."""
+    local_cache.delete(f"usage_role_{instance.user_id}_{instance.workspace_id}")
+    local_cache.delete(f"identity_usage_workspace_{instance.user_id}")

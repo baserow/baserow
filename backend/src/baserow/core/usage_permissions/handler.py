@@ -5,6 +5,7 @@ from django.db.models import Model, QuerySet
 
 from rest_framework import serializers
 
+from baserow.core.cache import local_cache
 from baserow.core.exceptions import PermissionDenied
 from baserow.core.models import Workspace
 from baserow.core.registries import subject_type_registry
@@ -50,13 +51,13 @@ class UsagePermissions:
         )
 
     @classmethod
-    def get(cls, owner: Model) -> UsagePolicy:
+    def get(cls, owner: Model, *, with_cache: bool = False) -> UsagePolicy:
         """Read the owner's policy using the configured policy model.
 
         :param owner: The object referenced by the configured policy model.
         :return: Explicit delegates, or None when everyone may use the owner.
         """
-        return cls.policy_model.objects.get_for(owner)
+        return cls.policy_model.objects.get_for(owner, with_cache=with_cache)
 
     @classmethod
     def set(cls, owner: Model, policy: UsagePolicy) -> None:
@@ -133,18 +134,24 @@ class UsagePermissions:
 
     @staticmethod
     def allows(
-        policy: UsagePolicy, user: AbstractUser | None, workspace: Workspace
+        policy: UsagePolicy,
+        user: AbstractUser | None,
+        workspace: Workspace,
+        *,
+        with_cache: bool = False,
     ) -> bool:
         """Evaluate a policy using current workspace and team membership.
 
         Empty policies allow everyone; callers enforce general access separately.
         Explicit policies require an active authenticated workspace member, either
         named directly or included in a selected team. Workspace administrators
-        always have access. Grants are not cached.
+        always have access. Optional request-local caching reuses actor roles;
+        default callers read current membership.
 
         :param policy: The restriction to evaluate, or None for Everyone.
         :param user: The actor requesting access, if one is available.
         :param workspace: The workspace owning the delegated resource.
+        :param with_cache: Reuse role data within the current request.
         :return: Whether this policy permits the actor.
         """
         if not policy:
@@ -152,7 +159,15 @@ class UsagePermissions:
         if user is None or not user.is_authenticated or not user.is_active:
             return False
         user_type = subject_type_registry.get("auth.User")
-        role_uid = user_type.get_workspace_role_uids([user], workspace).get(user.id)
+
+        def get_role() -> str | None:
+            return user_type.get_workspace_role_uids([user], workspace).get(user.id)
+
+        role_uid = (
+            local_cache.get(f"usage_role_{user.id}_{workspace.id}", get_role)
+            if with_cache
+            else get_role()
+        )
         if role_uid is None:
             return False
         if role_uid == "ADMIN":

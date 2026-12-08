@@ -13,7 +13,11 @@ class IntegrationUsagePermissionsHandler(UsagePermissions):
 
     @classmethod
     def allows_association(
-        cls, integration: Integration, user: AbstractUser | None
+        cls,
+        integration: Integration,
+        user: AbstractUser | None,
+        *,
+        with_cache: bool = False,
     ) -> bool:
         """Intersect the workspace integration's policy with its identity's policy.
 
@@ -32,11 +36,15 @@ class IntegrationUsagePermissionsHandler(UsagePermissions):
         if workspace is None:
             return True
         if IntegrationHandler().is_shared_application(integration.application):
-            if not cls.allows(integration.usage_permissions, user, workspace):
+            if not cls.allows(
+                integration.usage_permissions, user, workspace, with_cache=with_cache
+            ):
                 return False
         subject = integration.get_type().get_usage_subject(integration)
-        return not is_identity(subject) or cls.allows(
-            IdentityUsagePermissionsHandler.get(subject), user, workspace
+        return not is_identity(
+            subject
+        ) or IdentityUsagePermissionsHandler.allows_association(
+            subject, user, with_cache=with_cache
         )
 
     @classmethod

@@ -261,6 +261,9 @@ class IntegrationType(
         Hook to trigger any post import logic.
         """
 
+    def prepare_usage_permissions(self, integrations: list[Integration]) -> None:
+        """Bulk-load subjects needed by one integration serialization request."""
+
     def get_usage_subject(self, instance: Integration) -> Subject | None:
         """Return the identity supplying usage permissions, if this type has one.
 

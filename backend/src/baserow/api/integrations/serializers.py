@@ -36,7 +36,7 @@ class IntegrationSerializer(serializers.ModelSerializer):
             self._association_permissions[instance.id] = (
                 user is not None
                 and IntegrationUsagePermissionsHandler.allows_association(
-                    instance, user
+                    instance, user, with_cache=True
                 )
             )
         return self._association_permissions[instance.id]

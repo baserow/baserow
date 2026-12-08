@@ -1,3 +1,4 @@
+from collections import defaultdict
 from contextvars import ContextVar
 from functools import wraps
 from inspect import signature
@@ -373,6 +374,7 @@ class IntegrationHandler:
         application: Optional[Application] = None,
         base_queryset: Optional[QuerySet] = None,
         specific: bool = True,
+        with_cache: bool = False,
     ) -> Union[QuerySet[Integration], Iterable[Integration]]:
         """
         Gets all the specific integrations of a given application.
@@ -381,6 +383,7 @@ class IntegrationHandler:
         :param base_queryset: The base queryset to use to build the query.
         :param specific: Whether to return the generic integrations or the specific
             instances.
+        :param with_cache: Preload request-local authorization data for list readers.
         :return: The integrations of that application.
         """
 
@@ -403,9 +406,17 @@ class IntegrationHandler:
                 "application__workspace", "usage_permissions_policy"
             )
 
-            return specific_iterator(
+            integrations = specific_iterator(
                 queryset, per_content_type_queryset_hook=per_content_type_queryset_hook
             )
+            if with_cache:
+                integrations = list(integrations)
+                by_type = defaultdict(list)
+                for integration in integrations:
+                    by_type[integration.get_type()].append(integration)
+                for integration_type, instances in by_type.items():
+                    integration_type.prepare_usage_permissions(instances)
+            return integrations
         else:
             return queryset
 
