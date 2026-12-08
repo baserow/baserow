@@ -723,7 +723,7 @@ def test_own_reference_filter_batches_distinct_identity_checks(
             )
         )
     mapping = MirrorDict()
-    with local_cache.context(), django_assert_num_queries(5):
+    with local_cache.context(), django_assert_num_queries(6):
         IntegrationHandler().prepare_integration_id_mapping(
             {"integrations": mapping},
             workspace.id,

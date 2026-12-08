@@ -1,10 +1,10 @@
-from collections import defaultdict
 from contextvars import ContextVar
 from functools import wraps
 from inspect import signature
 from typing import Any, Callable, Dict, Iterable, List, Optional, Union, cast
 from zipfile import ZipFile
 
+from django.conf import settings
 from django.core.files.storage import Storage
 from django.db import transaction
 from django.db.models import Q, QuerySet
@@ -14,6 +14,8 @@ from loguru import logger
 from baserow.core.cache import local_cache
 from baserow.core.db import specific_iterator
 from baserow.core.exceptions import ApplicationOperationNotSupported
+from baserow.core.handler import CoreHandler
+from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.integrations.exceptions import (
     IntegrationCannotMoveToApplication,
     IntegrationDoesNotExist,
@@ -435,11 +437,21 @@ class IntegrationHandler:
     @staticmethod
     def _load_usage_data(integrations: list[Integration]) -> None:
         """Preload subjects, policies and delegate data once for a response list."""
-        by_type = defaultdict(list)
+        references = set()
         for integration in integrations:
-            by_type[integration.get_type()].append(integration)
-        for integration_type, instances in by_type.items():
-            integration_type.prepare_usage_permissions(instances)
+            fields = integration.get_type().usage_subject_fields
+            if fields is not None:
+                type_name, subject_id = (
+                    getattr(integration, field) for field in fields
+                )
+                if type_name and subject_id is not None:
+                    references.add((type_name, subject_id))
+        if references and settings.BASEROW_USE_LOCAL_CACHE:
+            subjects = CoreHandler().get_subjects(references, include_trash=True)
+            CoreHandler().get_subjects(references)
+            IdentityUsagePermissionsHandler.prepare_subjects(
+                [subject for subject in subjects.values() if subject is not None]
+            )
         policies = [integration.usage_permissions for integration in integrations]
         UsagePermissions.prepare_subject_names(policies)
         UsagePermissions.prepare_usage_permissions(policies)

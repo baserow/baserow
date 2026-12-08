@@ -105,3 +105,25 @@ def test_metadata_updates_preserve_deleted_team_restrictions(
     assert response.status_code == 400
     owner.refresh_from_db()
     assert handler.get(owner) == policy
+
+
+@pytest.mark.django_db
+def test_handler_bulk_subject_cache_keeps_typed_id_collisions_separate(
+    enterprise_data_fixture, django_assert_num_queries
+):
+    """Different subject types may share the same primary key in the cache."""
+    from baserow.core.cache import local_cache
+    from baserow.core.handler import CoreHandler
+
+    fixture = enterprise_data_fixture
+    user = fixture.create_user()
+    team = fixture.create_team(id=user.id)
+    user_ref = ("auth.User", user.id)
+    team_ref = ("baserow_enterprise.Team", team.id)
+    with local_cache.context():
+        with django_assert_num_queries(2):
+            subjects = CoreHandler().get_subjects([user_ref, team_ref])
+        assert subjects[user_ref] == user
+        assert subjects[team_ref] == team
+        with django_assert_num_queries(0):
+            assert CoreHandler().get_subjects([team_ref, user_ref]) == subjects

@@ -59,6 +59,7 @@ class IntegrationType(
     SerializedDict: Type[IntegrationDictSubClass]
     parent_property_name = "application"
     id_mapping_name = "integrations"
+    usage_subject_fields: tuple[str, str] | None = None
 
     """
     An integration type define a specific integration with a given external service.
@@ -260,9 +261,6 @@ class IntegrationType(
         """
         Hook to trigger any post import logic.
         """
-
-    def prepare_usage_permissions(self, integrations: list[Integration]) -> None:
-        """Bulk-load subjects needed by one integration serialization request."""
 
     def enhance_instance(self, instance: Integration, user: AbstractUser) -> None:
         """Add actor-specific fields to a freshly loaded response instance, if needed."""

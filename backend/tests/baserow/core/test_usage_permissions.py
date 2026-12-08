@@ -922,11 +922,11 @@ def test_local_baserow_authorization_serialization_batches_distinct_identities(
         )
     integrations = list(IntegrationHandler().get_integrations(application=builder))
 
-    # Two bulk subject/membership reads and one actor-role read. This exercises
-    # both the integration's precheck and its nested subject field without the
-    # unrelated per-subject context_data generation of the full response.
+    # Active/display subject batches and one joined membership/policy batch stay
+    # fixed as the number of identities grows. Service access and polymorphic
+    # reads add fixed overhead; serialization itself does not query.
     with local_cache.context():
-        with django_assert_max_num_queries(10):
+        with django_assert_max_num_queries(11):
             response_instances = IntegrationService().get_integrations(member, builder)
         with django_assert_num_queries(0):
             payload = AuthorizationSerializer(response_instances, many=True).data
@@ -938,7 +938,7 @@ def test_local_baserow_authorization_serialization_batches_distinct_identities(
 
     # A new request cannot inherit permission inputs from another actor.
     with local_cache.context():
-        with django_assert_max_num_queries(10):
+        with django_assert_max_num_queries(11):
             response_instances = IntegrationService().get_integrations(
                 excluded, builder
             )
@@ -1257,3 +1257,53 @@ def test_updates_retain_stale_delegates_but_reject_new_invalid_references(
     assert response.json()["usage_permissions"] is None
     owner.refresh_from_db()
     assert handler.get(owner) is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cache_enabled", [True, False])
+def test_handler_bulk_subject_lookup_preserves_missing_and_trash_semantics(
+    data_fixture, settings, django_assert_num_queries, cache_enabled
+):
+    """The handler shares typed data while preserving active/display-only lookups."""
+    from baserow.core.cache import local_cache
+    from baserow.core.handler import CoreHandler
+
+    settings.BASEROW_USE_LOCAL_CACHE = cache_enabled
+    user = data_fixture.create_user()
+    identity = data_fixture.create_identity()
+    identity.profile.trashed = True
+    identity.profile.save()
+    active = ("auth.User", user.id)
+    trashed = ("auth.User", identity.id)
+    missing = ("auth.User", 999999999)
+    unknown = ("missing.Subject", user.id)
+    ephemeral = ("anonymous", user.id)
+    references = [active, active, trashed, missing, unknown, ephemeral]
+    with local_cache.context():
+        with django_assert_num_queries(1):
+            subjects = CoreHandler().get_subjects(references)
+        assert subjects == {
+            active: user,
+            trashed: None,
+            missing: None,
+            unknown: None,
+            ephemeral: None,
+        }
+        with django_assert_num_queries(0 if cache_enabled else 1):
+            assert CoreHandler().get_subjects(references) == subjects
+        with django_assert_num_queries(1):
+            display = CoreHandler().get_subjects(references, include_trash=True)
+        assert display == {
+            active: user,
+            trashed: identity,
+            missing: None,
+            unknown: None,
+            ephemeral: None,
+        }
+        with django_assert_num_queries(0 if cache_enabled else 1):
+            assert CoreHandler().get_subjects(references, include_trash=True) == display
+    # A subsequent request observes current rows rather than a cached missing result.
+    identity.profile.trashed = False
+    identity.profile.save()
+    with local_cache.context():
+        assert CoreHandler().get_subjects([trashed])[trashed] == identity
