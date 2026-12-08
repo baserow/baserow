@@ -1254,7 +1254,7 @@ def test_delete_entries_older_than_deletes_old_finished_runs_in_batches(
         timezone.now() - timedelta(days=30), batch_size=2
     )
 
-    assert deleted == 5
+    assert deleted == (5, False)
     assert _rows_of_runs([run.id for run in old_runs]) == {
         "runs": 0,
         "node_histories": 0,
@@ -1299,7 +1299,7 @@ def test_delete_entries_over_max_count_deletes_the_runs_over_the_limit_in_batche
         3, now - timedelta(days=2), batch_size=2
     )
 
-    assert deleted == 7
+    assert deleted == (7, False)
     kept_runs, deleted_runs = runs[:3], runs[3:]
     assert set(
         AutomationWorkflowHistory.objects.filter(
@@ -1343,7 +1343,7 @@ def test_delete_entries_over_max_count_keeps_the_runs_newer_than_the_cutoff(
         2, now - timedelta(days=2), batch_size=2
     )
 
-    assert deleted == 4
+    assert deleted == (4, False)
     assert set(
         AutomationWorkflowHistory.objects.filter(
             original_workflow=workflow
@@ -1377,9 +1377,76 @@ def test_delete_entries_over_max_count_never_deletes_started_runs(data_fixture):
         2, now, batch_size=2
     )
 
-    assert deleted == 3
+    assert deleted == (3, False)
     assert set(
         AutomationWorkflowHistory.objects.filter(
             original_workflow=workflow
         ).values_list("id", flat=True)
     ) == {run.id for run in started_runs + finished_runs[:2]}
+
+
+@pytest.mark.django_db
+def test_delete_entries_older_than_stops_on_the_time_limit(data_fixture):
+    workflow = data_fixture.create_automation_workflow()
+    old = timezone.now() - timedelta(days=60)
+    runs = [
+        _create_run_with_children(
+            data_fixture,
+            workflow,
+            started_on=old - timedelta(minutes=i),
+            with_response=False,
+        )
+        for i in range(5)
+    ]
+    run_ids = [run.id for run in runs]
+    cutoff = timezone.now() - timedelta(days=30)
+
+    assert AutomationHistoryHandler().delete_entries_older_than(
+        cutoff, batch_size=2, time_limit=0
+    ) == (2, True)
+    assert _rows_of_runs(run_ids) == {
+        "runs": 3,
+        "node_histories": 3,
+        "node_results": 3,
+        "responses": 0,
+    }
+
+    assert AutomationHistoryHandler().delete_entries_older_than(
+        cutoff, batch_size=2
+    ) == (3, False)
+    assert _rows_of_runs(run_ids)["runs"] == 0
+
+
+@pytest.mark.django_db
+def test_delete_entries_over_max_count_stops_on_the_time_limit(data_fixture):
+    now = timezone.now()
+    # Created first, so it is the first candidate, but it has nothing eligible:
+    # it must not end the pass before a batch was deleted.
+    workflow_a = data_fixture.create_automation_workflow()
+    for hours in range(1, 5):
+        _create_run_with_children(
+            data_fixture,
+            workflow_a,
+            started_on=now - timedelta(hours=hours),
+            with_response=False,
+        )
+    workflow_b = data_fixture.create_automation_workflow()
+    for days in range(3, 9):
+        _create_run_with_children(
+            data_fixture,
+            workflow_b,
+            started_on=now - timedelta(days=days),
+            with_response=False,
+        )
+
+    assert AutomationHistoryHandler().delete_entries_over_max_count(
+        2, now - timedelta(days=2), batch_size=2, time_limit=0
+    ) == (2, True)
+    assert (
+        AutomationWorkflowHistory.objects.filter(original_workflow=workflow_a).count()
+        == 4
+    )
+    assert (
+        AutomationWorkflowHistory.objects.filter(original_workflow=workflow_b).count()
+        == 4
+    )

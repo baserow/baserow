@@ -1,3 +1,4 @@
+import time
 from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
@@ -11,6 +12,7 @@ from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery
 from django.utils import timezone
 
 from celery.canvas import Signature, chain
+from loguru import logger
 from opentelemetry import trace
 
 from baserow.contrib.automation.automation_dispatch_context import (
@@ -1105,7 +1107,11 @@ class AutomationWorkflowHandler:
                 self.async_start_workflow(workflow, triggered_by=triggered_by)
 
     @baserow_trace(tracer)
-    def clear_old_history(self, batch_size: int = HISTORY_CLEANUP_BATCH_SIZE) -> None:
+    def clear_old_history(
+        self,
+        time_limit: Optional[float] = None,
+        batch_size: int = HISTORY_CLEANUP_BATCH_SIZE,
+    ) -> None:
         """
         Clears any old history entries across all workflows.
 
@@ -1114,25 +1120,68 @@ class AutomationWorkflowHandler:
         entries older than MIN_RETENTION_DAYS. This ensures that recent history
         is always preserved for investigation, even when a workflow is misbehaving
         (e.g. running in a tight loop) and the MAX_ENTRIES limit is exceeded.
+
+        The runs are deleted in batches that are committed one by one, so the
+        batches already deleted stay deleted if the pass is stopped halfway.
+
+        Once the time limit is used up no new batch is started, and the rest is
+        left for the next pass. The age rule gets at most half of it, the count
+        rule gets what is left and never less than half, so neither rule can
+        starve the other. Each rule deletes at least one batch per pass when it
+        has anything to delete.
+
+        The published copies without history are cleaned up on every pass, also
+        on one that stopped on the time limit. That is safe because a partial pass
+        deletes a subset of the runs a full pass deletes, so it can only keep more
+        copies, never fewer.
+
+        :param time_limit: The seconds after which no new batch is started.
+            `None` means no limit.
+        :param batch_size: The maximum number of runs to delete per transaction.
         """
+
+        started = time.monotonic()
+        history_handler = AutomationHistoryHandler()
 
         # Delete all history entries older than max days
         oldest_history_date = timezone.now() - timedelta(
             days=settings.AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS
         )
-        AutomationHistoryHandler().delete_entries_older_than(
-            oldest_history_date, batch_size=batch_size
+        deleted_old, stopped_old = history_handler.delete_entries_older_than(
+            oldest_history_date,
+            batch_size=batch_size,
+            time_limit=None if time_limit is None else time_limit / 2,
         )
 
         # Delete history entries beyond max entries, but only if they are also
-        # older than min retention days.
+        # older than min retention days. It always runs, also when the age rule
+        # stopped on its share of the time limit.
         max_entries = settings.AUTOMATION_WORKFLOW_HISTORY_MAX_ENTRIES
         recent_threshold = timezone.now() - timedelta(
             days=settings.AUTOMATION_WORKFLOW_HISTORY_MIN_RETENTION_DAYS
         )
-        AutomationHistoryHandler().delete_entries_over_max_count(
-            max_entries, recent_threshold, batch_size=batch_size
+        deleted_over, stopped_over = history_handler.delete_entries_over_max_count(
+            max_entries,
+            recent_threshold,
+            batch_size=batch_size,
+            time_limit=(
+                None
+                if time_limit is None
+                else max(time_limit - (time.monotonic() - started), time_limit / 2)
+            ),
         )
+
+        message = (
+            f"Automation history cleanup deleted {deleted_old} runs older than "
+            f"{settings.AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS} days and "
+            f"{deleted_over} runs over the limit of {max_entries} per workflow."
+        )
+        if stopped_old or stopped_over:
+            message += (
+                " It stopped on its time budget, the next run continues where it "
+                "left off."
+            )
+        logger.info(message)
 
         # Clean up published automations that no longer have any history entries
         empty_published = (

@@ -1,6 +1,6 @@
 import time
 from datetime import datetime
-from typing import Any, Dict, Iterable, List, Optional, Union
+from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
 
 from django.contrib.auth.models import AbstractUser
 from django.db import IntegrityError, transaction
@@ -145,7 +145,12 @@ class AutomationHistoryHandler:
         )
         return deleted_per_model.get(AutomationWorkflowHistory._meta.label, 0)
 
-    def _delete_entries_in_batches(self, queryset: QuerySet, batch_size: int) -> int:
+    def _delete_entries_in_batches(
+        self,
+        queryset: QuerySet,
+        batch_size: int,
+        deadline: Optional[float] = None,
+    ) -> Tuple[int, bool]:
         """
         Deletes the runs of the queryset `batch_size` at a time. Each batch is
         committed on its own, so the batches already deleted stay deleted if the
@@ -153,7 +158,10 @@ class AutomationHistoryHandler:
 
         :param queryset: The runs to delete.
         :param batch_size: The maximum number of runs to delete per transaction.
-        :return: The number of runs deleted.
+        :param deadline: The `time.monotonic()` value after which no new batch is
+            started. `None` means no limit.
+        :return: The number of runs deleted, and whether it stopped on the
+            deadline before every run was deleted.
         """
 
         deleted, last_id = 0, 0
@@ -167,13 +175,19 @@ class AutomationHistoryHandler:
             )
             deleted += self.delete_workflow_histories(ids)
             if len(ids) < batch_size:
-                break
+                return deleted, False
             last_id = ids[-1]
-        return deleted
+            # `>=` so that a limit of 0 stops after the first batch, even when the
+            # clock doesn't move.
+            if deadline is not None and time.monotonic() >= deadline:
+                return deleted, True
 
     def delete_entries_older_than(
-        self, cutoff: datetime, batch_size: int = HISTORY_CLEANUP_BATCH_SIZE
-    ) -> int:
+        self,
+        cutoff: datetime,
+        batch_size: int = HISTORY_CLEANUP_BATCH_SIZE,
+        time_limit: Optional[float] = None,
+    ) -> Tuple[int, bool]:
         """
         Deletes all the runs that started before the given cutoff, with their
         node histories, node results and responses. Runs that are still
@@ -181,14 +195,18 @@ class AutomationHistoryHandler:
 
         :param cutoff: The date and time before which all runs will be deleted.
         :param batch_size: The maximum number of runs to delete per transaction.
-        :return: The number of runs deleted.
+        :param time_limit: The seconds after which no new batch is started.
+        :return: The number of runs deleted, and whether it stopped on the time
+            limit, leaving runs to delete for a next call.
         """
 
+        deadline = None if time_limit is None else time.monotonic() + time_limit
         return self._delete_entries_in_batches(
             AutomationWorkflowHistory.objects.exclude(
                 status=HistoryStatusChoices.STARTED
             ).filter(started_on__lt=cutoff),
             batch_size,
+            deadline,
         )
 
     def delete_entries_over_max_count(
@@ -196,7 +214,8 @@ class AutomationHistoryHandler:
         max_entries: int,
         cutoff: datetime,
         batch_size: int = HISTORY_CLEANUP_BATCH_SIZE,
-    ) -> int:
+        time_limit: Optional[float] = None,
+    ) -> Tuple[int, bool]:
         """
         Deletes, for every workflow, the runs beyond its `max_entries` newest runs
         that started before the given cutoff, with their node histories, node
@@ -213,7 +232,10 @@ class AutomationHistoryHandler:
         :param max_entries: The number of newest runs to keep per workflow.
         :param cutoff: The date and time after which runs are always kept.
         :param batch_size: The maximum number of runs to delete per transaction.
-        :return: The number of runs deleted.
+        :param time_limit: The seconds after which no new batch is started,
+            counted from when the workflows over the limit are known.
+        :return: The number of runs deleted, and whether it stopped on the time
+            limit, leaving runs to delete for a next call.
         """
 
         workflow_ids = list(
@@ -224,9 +246,12 @@ class AutomationHistoryHandler:
             .order_by("original_workflow_id")
             .values_list("original_workflow_id", flat=True)
         )
+        # Taken after the candidates are loaded so that finding them doesn't eat
+        # into the time to delete.
+        deadline = None if time_limit is None else time.monotonic() + time_limit
 
         deleted = 0
-        for workflow_id in workflow_ids:
+        for index, workflow_id in enumerate(workflow_ids):
             newest = list(
                 AutomationWorkflowHistory.objects.filter(
                     original_workflow_id=workflow_id
@@ -238,7 +263,7 @@ class AutomationHistoryHandler:
                 # The workflow lost runs since the candidates were loaded.
                 continue
 
-            deleted += self._delete_entries_in_batches(
+            workflow_deleted, stopped = self._delete_entries_in_batches(
                 AutomationWorkflowHistory.objects.exclude(
                     status=HistoryStatusChoices.STARTED
                 ).filter(
@@ -246,8 +271,22 @@ class AutomationHistoryHandler:
                     started_on__lt=min(newest[0], cutoff),
                 ),
                 batch_size,
+                deadline,
             )
-        return deleted
+            deleted += workflow_deleted
+            if stopped:
+                return deleted, True
+            # Only a workflow that deleted runs can end the pass, so that the
+            # workflows with nothing eligible never keep the rule from deleting at
+            # least one batch.
+            if (
+                workflow_deleted
+                and deadline is not None
+                and time.monotonic() >= deadline
+                and index < len(workflow_ids) - 1
+            ):
+                return deleted, True
+        return deleted, False
 
     def request_workflow_history_cancellation(
         self, workflow_history: AutomationWorkflowHistory, user: AbstractUser

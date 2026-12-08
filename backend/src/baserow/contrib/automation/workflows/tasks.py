@@ -8,7 +8,10 @@ from celery.canvas import Signature
 from loguru import logger
 
 from baserow.config.celery import app
-from baserow.contrib.automation.history.constants import HistoryStatusChoices
+from baserow.contrib.automation.history.constants import (
+    HISTORY_CLEANUP_TIME_LIMIT_SECONDS,
+    HistoryStatusChoices,
+)
 from baserow.contrib.automation.history.handler import AutomationHistoryHandler
 from baserow.contrib.automation.history.models import AutomationWorkflowHistory
 from baserow.contrib.automation.workflows.signals import (
@@ -105,7 +108,7 @@ def automation_periodic_cleanup():
     # them, alone.
     handler.mark_failure_for_timed_out_history()
     AutomationNodeHandler().resume_stale_waiting_nodes()
-    handler.clear_old_history()
+    handler.clear_old_history(time_limit=HISTORY_CLEANUP_TIME_LIMIT_SECONDS)
 
 
 @app.task(queue="automation_workflow")

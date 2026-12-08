@@ -2702,6 +2702,195 @@ def test_clear_old_history_does_not_load_the_large_json_columns(data_fixture):
     assert queries_loading_json == []
 
 
+def _create_finished_runs(workflow, started_ons, run_workflow=None):
+    """
+    Creates a finished run of `workflow` for each of the given start dates, each
+    with a node history and a node result. `run_workflow` is the copy that ran,
+    the workflow itself by default.
+    """
+
+    node = workflow.get_trigger()
+    runs = AutomationWorkflowHistory.objects.bulk_create(
+        [
+            AutomationWorkflowHistory(
+                workflow=run_workflow or workflow,
+                original_workflow=workflow,
+                started_on=started_on,
+                completed_on=started_on,
+                status=HistoryStatusChoices.SUCCESS,
+            )
+            for started_on in started_ons
+        ]
+    )
+    node_histories = AutomationNodeHistory.objects.bulk_create(
+        [
+            AutomationNodeHistory(
+                workflow_history=run,
+                node=node,
+                started_on=run.started_on,
+                status=HistoryStatusChoices.SUCCESS,
+            )
+            for run in runs
+        ]
+    )
+    AutomationNodeResult.objects.bulk_create(
+        [
+            AutomationNodeResult(node_history=nh, result={"v": 1})
+            for nh in node_histories
+        ]
+    )
+    return runs
+
+
+@override_settings(AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS=30)
+@pytest.mark.django_db
+def test_clear_old_history_stopped_on_the_time_limit_is_finished_by_the_next_pass(
+    data_fixture,
+):
+    workflow = data_fixture.create_automation_workflow()
+    old = timezone.now() - datetime.timedelta(days=60)
+    _create_finished_runs(
+        workflow, [old - datetime.timedelta(minutes=i) for i in range(5)]
+    )
+
+    AutomationWorkflowHandler().clear_old_history(time_limit=0, batch_size=2)
+
+    assert AutomationWorkflowHistory.objects.count() == 3
+    assert AutomationNodeHistory.objects.count() == 3
+    assert AutomationNodeResult.objects.count() == 3
+
+    AutomationWorkflowHandler().clear_old_history(batch_size=2)
+
+    assert AutomationWorkflowHistory.objects.count() == 0
+    assert AutomationNodeHistory.objects.count() == 0
+    assert AutomationNodeResult.objects.count() == 0
+
+
+def _create_runs_for_both_rules(data_fixture):
+    """
+    Workflow A has 4 runs that only the age rule deletes, workflow B has 6 runs
+    of which the count rule deletes the 4 oldest.
+    """
+
+    now = timezone.now()
+    workflow_a = data_fixture.create_automation_workflow()
+    _create_finished_runs(
+        workflow_a,
+        [now - datetime.timedelta(days=60, minutes=i) for i in range(4)],
+    )
+    workflow_b = data_fixture.create_automation_workflow()
+    runs_b = _create_finished_runs(
+        workflow_b, [now - datetime.timedelta(days=days) for days in range(3, 9)]
+    )
+    return workflow_a, workflow_b, runs_b
+
+
+@override_settings(
+    AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS=30,
+    AUTOMATION_WORKFLOW_HISTORY_MAX_ENTRIES=2,
+    AUTOMATION_WORKFLOW_HISTORY_MIN_RETENTION_DAYS=2,
+)
+@pytest.mark.django_db
+def test_clear_old_history_gives_both_rules_a_batch_when_the_time_limit_runs_out(
+    data_fixture,
+):
+    workflow_a, workflow_b, runs_b = _create_runs_for_both_rules(data_fixture)
+
+    AutomationWorkflowHandler().clear_old_history(time_limit=0, batch_size=2)
+
+    assert (
+        AutomationWorkflowHistory.objects.filter(original_workflow=workflow_a).count()
+        == 2
+    )
+    assert (
+        AutomationWorkflowHistory.objects.filter(original_workflow=workflow_b).count()
+        == 4
+    )
+
+    AutomationWorkflowHandler().clear_old_history()
+
+    assert not AutomationWorkflowHistory.objects.filter(
+        original_workflow=workflow_a
+    ).exists()
+    assert set(
+        AutomationWorkflowHistory.objects.filter(
+            original_workflow=workflow_b
+        ).values_list("id", flat=True)
+    ) == {run.id for run in runs_b[:2]}
+
+
+@override_settings(AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS=30)
+@pytest.mark.django_db
+def test_clear_old_history_stopped_on_the_time_limit_keeps_the_copies_with_runs(
+    data_fixture,
+):
+    handler = AutomationWorkflowHandler()
+
+    with freeze_time("2026-04-27 12:00:00"):
+        workflow = data_fixture.create_automation_workflow()
+        test_clone_automation, _ = handler._clone_workflow(
+            workflow, WorkflowState.TEST_CLONE
+        )
+        test_clone_workflow = test_clone_automation.workflows.first()
+        old = timezone.now() - datetime.timedelta(days=60)
+        _create_finished_runs(
+            workflow,
+            [old - datetime.timedelta(minutes=i) for i in range(5)],
+            run_workflow=test_clone_workflow,
+        )
+        published_1 = handler.publish(workflow)
+        published_2 = handler.publish(workflow)
+        published_3 = handler.publish(workflow)
+
+    # Later than the grace period of a newly created test clone.
+    with freeze_time("2026-04-27 12:01:00"):
+        handler.clear_old_history(time_limit=0, batch_size=2)
+
+    assert not AutomationWorkflow.objects_and_trash.filter(
+        id__in=[published_1.id, published_2.id]
+    ).exists()
+    assert handler.get_published_workflow(workflow, with_cache=False) == published_3
+    # The test clone still has runs the pass didn't get to, so it is kept.
+    assert (
+        AutomationWorkflowHistory.objects.filter(workflow=test_clone_workflow).count()
+        == 3
+    )
+    assert Automation.objects.filter(id=test_clone_automation.id).exists()
+
+    with freeze_time("2026-04-27 12:01:00"):
+        handler.clear_old_history()
+
+    assert not Automation.objects.filter(id=test_clone_automation.id).exists()
+    assert handler.get_published_workflow(workflow, with_cache=False) == published_3
+
+
+@override_settings(
+    AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS=30,
+    AUTOMATION_WORKFLOW_HISTORY_MAX_ENTRIES=2,
+    AUTOMATION_WORKFLOW_HISTORY_MIN_RETENTION_DAYS=2,
+)
+@pytest.mark.django_db
+@patch(f"{HANDLER_MODULE}.logger")
+def test_clear_old_history_logs_what_each_pass_deleted(mock_logger, data_fixture):
+    _create_runs_for_both_rules(data_fixture)
+
+    AutomationWorkflowHandler().clear_old_history(time_limit=0, batch_size=2)
+
+    mock_logger.info.assert_called_once_with(
+        "Automation history cleanup deleted 2 runs older than 30 days and 2 runs "
+        "over the limit of 2 per workflow. It stopped on its time budget, the next "
+        "run continues where it left off."
+    )
+
+    mock_logger.reset_mock()
+    AutomationWorkflowHandler().clear_old_history()
+
+    mock_logger.info.assert_called_once_with(
+        "Automation history cleanup deleted 2 runs older than 30 days and 2 runs "
+        "over the limit of 2 per workflow."
+    )
+
+
 @pytest.mark.django_db
 @patch(f"{WORKFLOWS_MODULE}.handler.start_workflow_celery_task")
 def test_async_start_workflow_test_run_creates_test_clone(
