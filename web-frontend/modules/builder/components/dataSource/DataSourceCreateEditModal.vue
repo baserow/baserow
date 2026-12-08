@@ -240,14 +240,20 @@ export default {
             )
           )
 
-          const updatedDataSource = await this.actionUpdateDataSource({
-            page: this.dataSourcePage,
-            dataSourceId: this.dataSource.id,
-            values: differences,
-          })
-          this.$emit('updated', updatedDataSource)
-          this.elementsOutdated = false
-          this.emitDataSourceUpdated()
+          if (Object.keys(differences).length === 0) {
+            // Nothing to save, for instance because a test already saved the
+            // changes. A refresh owed by that test is sent when the modal closes.
+            this.$emit('updated', this.dataSource)
+          } else {
+            const updatedDataSource = await this.actionUpdateDataSource({
+              page: this.dataSourcePage,
+              dataSourceId: this.dataSource.id,
+              values: differences,
+            })
+            this.$emit('updated', updatedDataSource)
+            this.elementsOutdated = false
+            this.emitDataSourceUpdated()
+          }
           saved = true
         }
         this.changed = false

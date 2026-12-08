@@ -18,14 +18,16 @@ const ModalStub = defineComponent({
 
 const DataSourceFormStub = defineComponent({
   name: 'DataSourceForm',
-  emits: ['saved'],
+  emits: ['saved', 'values-changed', 'submitted'],
+  methods: { reset() {} },
+  data: () => ({ v$: { $anyError: false } }),
   template: '<div class="data-source-form-stub" />',
 })
 
 const builder = { id: 1, workspace: { id: 1 } }
 const currentPage = { id: 1 }
 const sharedPage = { id: 2 }
-const dataSource = { id: 3, page_id: 1, type: 'http_get' }
+const dataSource = { id: 3, page_id: 1, type: 'http_get', url: 'b' }
 const elements = {
   1: [{ id: 10, page_id: 1 }],
   2: [{ id: 20, page_id: 2 }],
@@ -172,5 +174,65 @@ describe('DataSourceCreateEditModal', () => {
         { page: sharedPage },
       ],
     ])
+  })
+  test('Save after a test with nothing left to save only closes the modal', async () => {
+    const dispatch = vi.fn().mockResolvedValue({})
+    const wrapper = await mountComponent(dispatch)
+    const modal = wrapper.findComponent(ModalStub)
+    const form = wrapper.findComponent(DataSourceFormStub)
+
+    modal.vm.$emit('show')
+    form.vm.$emit('values-changed', { url: 'typed' })
+    // The test saved the form, so the store holds what the form submits.
+    form.vm.$emit('saved')
+    form.vm.$emit('submitted', { url: 'b', type: 'http_get' })
+    await flushPromises()
+
+    expect(callsOf(dispatch, 'dataSource/update')).toHaveLength(0)
+    expect(wrapper.emitted('updated')).toEqual([[dataSource]])
+    expect(modal.emitted('hidden')).toHaveLength(1)
+    // The refresh owed by the test, sent when the modal closed.
+    expect(callsOf(dispatch, 'element/emitElementEvent')).toHaveLength(1)
+  })
+
+  test('Save with nothing saved at all closes the modal without any request', async () => {
+    const dispatch = vi.fn().mockResolvedValue({})
+    const wrapper = await mountComponent(dispatch)
+    const modal = wrapper.findComponent(ModalStub)
+    const form = wrapper.findComponent(DataSourceFormStub)
+
+    modal.vm.$emit('show')
+    form.vm.$emit('values-changed', { url: 'typed' })
+    form.vm.$emit('submitted', { url: 'b', type: 'http_get' })
+    await flushPromises()
+
+    expect(callsOf(dispatch, 'dataSource/update')).toHaveLength(0)
+    expect(callsOf(dispatch, 'element/emitElementEvent')).toHaveLength(0)
+    expect(wrapper.emitted('updated')).toEqual([[dataSource]])
+    expect(modal.emitted('hidden')).toHaveLength(1)
+  })
+
+  test('Save with a real change updates only the differences', async () => {
+    const dispatch = vi.fn().mockResolvedValue({})
+    const wrapper = await mountComponent(dispatch)
+    const modal = wrapper.findComponent(ModalStub)
+    const form = wrapper.findComponent(DataSourceFormStub)
+
+    modal.vm.$emit('show')
+    form.vm.$emit('submitted', { url: 'c', type: 'http_get' })
+    await flushPromises()
+
+    expect(callsOf(dispatch, 'dataSource/update')).toEqual([
+      [
+        'dataSource/update',
+        {
+          page: currentPage,
+          dataSourceId: dataSource.id,
+          values: { url: 'c' },
+        },
+      ],
+    ])
+    expect(modal.emitted('hidden')).toHaveLength(1)
+    expect(callsOf(dispatch, 'element/emitElementEvent')).toHaveLength(1)
   })
 })
