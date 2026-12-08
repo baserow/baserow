@@ -35,6 +35,13 @@ NOW = "2026-10-30 12:00:00"
 NOW_ISO = "2026-10-30T12:00:00+00:00"
 
 
+@pytest.fixture(autouse=True)
+def no_wait_until_jitter(settings):
+    """Resume at the exact target, so the times below can be asserted."""
+
+    settings.AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS = 0
+
+
 def create_wait_workflow(data_fixture, seconds="5", **service_kwargs):
     """
     Trigger -> Wait(`seconds`) -> create row, with a started run. Any other
@@ -421,6 +428,45 @@ def test_wait_node_resumes_the_run_once_the_target_has_passed(data_fixture):
     assert AutomationNodeResult.objects.get(node_history=node_history).result == {
         "wait_until": TARGET_ISO,
         "resumed_at": "2026-10-30T13:00:01+00:00",
+    }
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS=30)
+def test_wait_node_until_resumes_after_a_random_delay(data_fixture):
+    """The delay moves the resume only: the result still has the target."""
+
+    data = create_wait_workflow(
+        data_fixture, mode="until", until="'2026-10-30T13:00:00Z'"
+    )
+    workflow_history = data["workflow_history"]
+    with (
+        freeze_time(NOW),
+        patch(
+            "baserow.contrib.integrations.core.service_types.random.uniform",
+            return_value=12.5,
+        ),
+    ):
+        dispatch_wait_node(data)
+
+    node_history = get_wait_node_history(data)
+    assert node_history.status == HistoryStatusChoices.WAITING
+    assert node_history.resume_at == datetime(
+        2026, 10, 30, 13, 0, 12, 500000, tzinfo=UTC
+    )
+
+    with (
+        freeze_time("2026-10-30 13:00:13"),
+        patch.object(
+            resume_pending_node_celery_task, "replace", side_effect=lambda sig: sig
+        ),
+    ):
+        result = resume_pending_node_celery_task.run(node_history.id)
+
+    assert_dispatches_next_node(result, data["next_node"], workflow_history)
+    assert AutomationNodeResult.objects.get(node_history=node_history).result == {
+        "wait_until": TARGET_ISO,
+        "resumed_at": "2026-10-30T13:00:13+00:00",
     }
 
 

@@ -5,6 +5,7 @@ runner side is covered in `contrib/automation/nodes/test_wait_node.py`.
 """
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 from django.test import override_settings
 from django.utils import timezone
@@ -25,6 +26,14 @@ from baserow.test_utils.pytest_conftest import FakeDispatchContext
 
 NOW = "2026-10-30 12:00:00"
 NOW_ISO = "2026-10-30T12:00:00+00:00"
+UNIFORM = "baserow.contrib.integrations.core.service_types.random.uniform"
+
+
+@pytest.fixture(autouse=True)
+def no_wait_until_jitter(settings):
+    """Resume at the exact target, so the times below can be asserted."""
+
+    settings.AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS = 0
 
 
 def dispatch(service, **context):
@@ -620,3 +629,87 @@ def test_core_wait_service_dispatch_until_with_an_unknown_stored_timezone(
         dispatch(service)
 
     assert str(exc_info.value) == "The timezone `Middle/Earth` is not a valid timezone."
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS=30)
+def test_core_wait_service_dispatch_until_adds_a_random_delay_after_the_target(
+    data_fixture,
+):
+    """The delay moves the resume only: the state still has the target."""
+
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="'2026-10-30T13:00:00Z'"
+    )
+
+    with freeze_time(NOW), patch(UNIFORM, return_value=12.5) as uniform:
+        result = dispatch(service)
+
+    uniform.assert_called_once_with(0, 30)
+    assert result.pending == PendingDispatch(
+        resume_at=datetime(2026, 10, 30, 13, 0, tzinfo=UTC) + timedelta(seconds=12.5),
+        state={"wait_until": "2026-10-30T13:00:00+00:00"},
+    )
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS=0)
+def test_core_wait_service_dispatch_until_without_a_delay(data_fixture):
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="'2026-10-30T13:00:00Z'"
+    )
+
+    with freeze_time(NOW), patch(UNIFORM) as uniform:
+        result = dispatch(service)
+
+    uniform.assert_not_called()
+    assert result.pending.resume_at == datetime(2026, 10, 30, 13, 0, tzinfo=UTC)
+
+
+@pytest.mark.django_db
+@override_settings(
+    AUTOMATION_WAIT_MAX_SECONDS=10, AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS=30
+)
+def test_core_wait_service_dispatch_until_compares_the_maximum_before_the_delay(
+    data_fixture,
+):
+    """The delay never makes a valid wait fail."""
+
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="'2026-10-30T12:00:10Z'"
+    )
+
+    with freeze_time(NOW), patch(UNIFORM, return_value=12.5):
+        result = dispatch(service)
+
+    assert result.pending == PendingDispatch(
+        resume_at=datetime(2026, 10, 30, 12, 0, 22, 500000, tzinfo=UTC),
+        state={"wait_until": "2026-10-30T12:00:10+00:00"},
+    )
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS=30)
+@pytest.mark.parametrize(
+    "service_kwargs,use_sample_data",
+    [
+        pytest.param(
+            {"mode": "until", "until": "'2026-10-30T13:00:00Z'"},
+            True,
+            id="test run",
+        ),
+        pytest.param(
+            {"mode": "until", "until": "'2026-10-29T08:30:00Z'"}, False, id="past"
+        ),
+        pytest.param({"mode": "duration", "seconds": "5"}, False, id="duration"),
+    ],
+)
+def test_core_wait_service_dispatch_draws_no_delay_unless_it_waits_until(
+    data_fixture, service_kwargs, use_sample_data
+):
+    service = data_fixture.create_core_wait_service(**service_kwargs)
+
+    with freeze_time(NOW), patch(UNIFORM) as uniform:
+        dispatch(service, use_sample_data=use_sample_data)
+
+    uniform.assert_not_called()

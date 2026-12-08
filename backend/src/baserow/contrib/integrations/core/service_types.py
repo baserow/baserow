@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import random
 import re
 import socket
 import time
@@ -2736,8 +2737,18 @@ class CoreWaitServiceType(CoreServiceType):
         if dispatch_context.use_sample_data or remaining <= 0:
             return self._wait_until_result(target.isoformat())
 
+        # Spread runs waiting for the same moment with a random delay, only
+        # ever after the target. The maximum check above and the `wait_until`
+        # in the state use the target before the delay.
+        jitter_max_seconds = settings.AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS
+        resume_at = target
+        if jitter_max_seconds > 0:
+            resume_at = target + timedelta(
+                seconds=random.uniform(0, jitter_max_seconds)  # nosec: B311
+            )
+
         return PendingDispatch(
-            resume_at=target, state={"wait_until": target.isoformat()}
+            resume_at=resume_at, state={"wait_until": target.isoformat()}
         )
 
     def dispatch_data(
