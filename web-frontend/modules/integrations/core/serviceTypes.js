@@ -41,8 +41,13 @@ import { uuid } from '@baserow/modules/core/utils/string'
 /**
  * The text of a formula as its input shows it: the text in simple mode, with
  * each data reference as `{path}`, and the formula itself in advanced mode.
+ * `referenceText` turns the path of a data reference into another text.
  */
-const getFormulaText = (app, { formula, mode }) => {
+export const getFormulaText = (
+  app,
+  { formula, mode },
+  referenceText = (path) => `{${path}}`
+) => {
   if (mode === 'advanced') {
     return formula
   }
@@ -51,7 +56,7 @@ const getFormulaText = (app, { formula, mode }) => {
       return node.text.replaceAll('\u200B', '')
     }
     if (node.attrs?.path) {
-      return `{${node.attrs.path}}`
+      return referenceText(node.attrs.path)
     }
     if (node.type === 'newLine' || node.type === 'hardBreak') {
       return ' '

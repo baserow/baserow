@@ -64,4 +64,129 @@ describe('CoreWaitActionNodeType', () => {
       expect(nodeType.serviceType).toBe(serviceType)
     })
   })
+
+  describe('default label', () => {
+    let testApp = null
+    const automation = { id: 1, workflows: [{ id: 2, nodes: [] }] }
+
+    // The real registry and store, so that formulas are parsed with the
+    // runtime functions, and an i18n that echoes the key, its parameters and
+    // the plural count.
+    const makeLabelNodeType = () =>
+      new CoreWaitActionNodeType({
+        app: {
+          $registry: testApp.getRegistry(),
+          $store: testApp.getStore(),
+          $i18n: {
+            t: (key, params, plural) =>
+              (params ? `${key}:${JSON.stringify(params)}` : key) +
+              (plural === undefined ? '' : `#${plural}`),
+          },
+        },
+      })
+
+    const makeNode = (service) => ({ id: 3, workflow: 2, label: '', service })
+
+    const defaultLabel = (service) =>
+      makeLabelNodeType().getDefaultLabel({
+        automation,
+        node: makeNode(service),
+      })
+
+    beforeEach(() => {
+      testApp = new TestApp()
+    })
+
+    afterEach(async () => {
+      vi.restoreAllMocks()
+      await testApp.afterEach()
+    })
+
+    test('a number of seconds is named after it', () => {
+      expect(defaultLabel({ seconds: { formula: "'60'" } })).toBe(
+        'nodeType.waitSecondsLabel:{"seconds":"60"}#2'
+      )
+    })
+
+    test('a single second is named in the singular', () => {
+      expect(
+        defaultLabel({ mode: 'duration', seconds: { formula: "'1'" } })
+      ).toBe('nodeType.waitSecondsLabel:{"seconds":"1"}#1')
+    })
+
+    test('a typed date and time is named after it', () => {
+      expect(
+        defaultLabel({
+          mode: 'until',
+          seconds: { formula: "'60'" },
+          until: { formula: "'2026-12-25 09:00'" },
+        })
+      ).toBe('nodeType.waitUntilLabel:{"target":"2026-12-25 09:00"}')
+    })
+
+    test('a data reference is named after its data', () => {
+      const dataProvider = testApp
+        .getRegistry()
+        .get('automationDataProvider', 'previous_node')
+      const getPathTitle = vi
+        .spyOn(dataProvider, 'getPathTitle')
+        .mockReturnValue('Booking date')
+
+      expect(
+        defaultLabel({
+          mode: 'until',
+          until: {
+            formula: "concat(get('previous_node.1.field_4'), ' 09:00')",
+          },
+        })
+      ).toBe('nodeType.waitUntilLabel:{"target":"Booking date 09:00"}')
+      expect(getPathTitle).toHaveBeenCalledWith(
+        {
+          automation,
+          workflow: automation.workflows[0],
+          node: expect.objectContaining({ id: 3 }),
+        },
+        ['previous_node', '1', 'field_4']
+      )
+    })
+
+    test('a data reference whose provider is unknown is named after its last part', () => {
+      expect(
+        defaultLabel({
+          mode: 'until',
+          until: { formula: "concat(get('unknown.1.field_4'), ' 09:00')" },
+        })
+      ).toBe('nodeType.waitUntilLabel:{"target":"field_4 09:00"}')
+    })
+
+    test.each([
+      ['duration', 'nodeType.waitDurationGenericLabel'],
+      ['until', 'nodeType.waitUntilGenericLabel'],
+    ])(
+      'an advanced formula in %s mode gets the generic name',
+      (mode, label) => {
+        const formula = { formula: "concat('1', '0')", mode: 'advanced' }
+        expect(defaultLabel({ mode, seconds: formula, until: formula })).toBe(
+          label
+        )
+      }
+    )
+
+    test.each([
+      ['no service', undefined],
+      ['no formula', { mode: 'duration', seconds: { formula: '' } }],
+      ['no date formula', { mode: 'until', seconds: { formula: "'60'" } }],
+    ])('a node with %s is named after the node type', (_, service) => {
+      expect(defaultLabel(service)).toBe('nodeType.waitNodeLabel')
+    })
+
+    test('a label the user typed wins', () => {
+      expect(
+        makeLabelNodeType().getLabel({
+          automation,
+          node: { ...makeNode({ seconds: { formula: "'60'" } }), label: 'Nap' },
+        })
+      ).toBe('Nap')
+    })
+  })
 })
