@@ -2766,21 +2766,22 @@ def test_clear_old_history_stopped_on_the_time_limit_is_finished_by_the_next_pas
     assert AutomationNodeResult.objects.count() == 0
 
 
-def _create_runs_for_both_rules(data_fixture):
+def _create_runs_for_both_rules(data_fixture, count_a=4, count_b=6):
     """
-    Workflow A has 4 runs that only the age rule deletes, workflow B has 6 runs
-    of which the count rule deletes the 4 oldest.
+    Workflow A has `count_a` runs that only the age rule deletes, workflow B has
+    `count_b` runs of which the count rule deletes all but the 2 newest.
     """
 
     now = timezone.now()
     workflow_a = data_fixture.create_automation_workflow()
     _create_finished_runs(
         workflow_a,
-        [now - datetime.timedelta(days=60, minutes=i) for i in range(4)],
+        [now - datetime.timedelta(days=60, minutes=i) for i in range(count_a)],
     )
     workflow_b = data_fixture.create_automation_workflow()
     runs_b = _create_finished_runs(
-        workflow_b, [now - datetime.timedelta(days=days) for days in range(3, 9)]
+        workflow_b,
+        [now - datetime.timedelta(days=days) for days in range(3, 3 + count_b)],
     )
     return workflow_a, workflow_b, runs_b
 
@@ -2872,7 +2873,10 @@ def test_clear_old_history_stopped_on_the_time_limit_keeps_the_copies_with_runs(
 @pytest.mark.django_db
 @patch(f"{HANDLER_MODULE}.logger")
 def test_clear_old_history_logs_what_each_pass_deleted(mock_logger, data_fixture):
-    _create_runs_for_both_rules(data_fixture)
+    # The age rule has 3 runs to delete and the count rule 5, so that the second
+    # pass deletes a different number for each and the message can't have the two
+    # the wrong way round.
+    _create_runs_for_both_rules(data_fixture, count_a=3, count_b=7)
 
     AutomationWorkflowHandler().clear_old_history(time_limit=0, batch_size=2)
 
@@ -2886,7 +2890,7 @@ def test_clear_old_history_logs_what_each_pass_deleted(mock_logger, data_fixture
     AutomationWorkflowHandler().clear_old_history()
 
     mock_logger.info.assert_called_once_with(
-        "Automation history cleanup deleted 2 runs older than 30 days and 2 runs "
+        "Automation history cleanup deleted 1 runs older than 30 days and 3 runs "
         "over the limit of 2 per workflow."
     )
 
