@@ -17,3 +17,7 @@ class HistoryStatusChoices(models.TextChoices):
     # Node level only: the node suspended itself (e.g. a "Wait" node) and is
     # resumed at its `resume_at`. The run itself stays "started".
     WAITING = "waiting"
+
+
+# The automation history cleanup deletes this many runs per transaction.
+HISTORY_CLEANUP_BATCH_SIZE = 100

@@ -10,6 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 import pytest
+from celery.exceptions import SoftTimeLimitExceeded
 from freezegun import freeze_time
 
 from baserow.contrib.automation.constants import WORKFLOW_DESCRIPTION_MAX_LEN
@@ -17,6 +18,7 @@ from baserow.contrib.automation.history.constants import HistoryStatusChoices
 from baserow.contrib.automation.history.handler import AutomationHistoryHandler
 from baserow.contrib.automation.history.models import (
     AutomationNodeHistory,
+    AutomationNodeResult,
     AutomationWorkflowHistory,
 )
 from baserow.contrib.automation.models import Automation, AutomationWorkflow
@@ -2574,6 +2576,67 @@ def test_clear_old_history_keeps_a_disabled_current_copy(data_fixture):
     handler.clear_old_history()
 
     assert Automation.objects.filter(id=published.automation_id).exists()
+
+
+@override_settings(AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS=30)
+@pytest.mark.django_db(transaction=True)
+def test_clear_old_history_killed_mid_pass_keeps_the_runs_it_already_deleted(
+    data_fixture,
+):
+    workflow = data_fixture.create_automation_workflow()
+    node = workflow.get_trigger()
+    old = timezone.now() - datetime.timedelta(days=60)
+    runs = AutomationWorkflowHistory.objects.bulk_create(
+        [
+            AutomationWorkflowHistory(
+                workflow=workflow,
+                original_workflow=workflow,
+                started_on=old - datetime.timedelta(minutes=i),
+                completed_on=old,
+                status=HistoryStatusChoices.SUCCESS,
+                event_payload={"body": "x" * 1000},
+            )
+            for i in range(150)
+        ]
+    )
+    node_histories = AutomationNodeHistory.objects.bulk_create(
+        [
+            AutomationNodeHistory(
+                workflow_history=run,
+                node=node,
+                started_on=run.started_on,
+                status=HistoryStatusChoices.SUCCESS,
+            )
+            for run in runs
+        ]
+    )
+    AutomationNodeResult.objects.bulk_create(
+        [
+            AutomationNodeResult(node_history=nh, result={"v": 1})
+            for nh in node_histories
+        ]
+    )
+
+    deletes_on_runs = []
+
+    def kill_on_second_run_delete(execute, sql, params, many, context):
+        if sql.lstrip().startswith(
+            'DELETE FROM "automation_automationworkflowhistory" '
+        ):
+            deletes_on_runs.append(sql)
+            if len(deletes_on_runs) == 2:
+                # What Celery raises in the worker when the soft time limit hits.
+                raise SoftTimeLimitExceeded()
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(kill_on_second_run_delete):
+        with pytest.raises(SoftTimeLimitExceeded):
+            AutomationWorkflowHandler().clear_old_history(batch_size=50)
+
+    # The first batch was committed before the second one was stopped.
+    assert AutomationWorkflowHistory.objects.count() == 100
+    assert AutomationNodeHistory.objects.count() == 100
+    assert AutomationNodeResult.objects.count() == 100
 
 
 @pytest.mark.django_db

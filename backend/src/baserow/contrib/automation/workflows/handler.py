@@ -21,7 +21,10 @@ from baserow.contrib.automation.constants import (
     WORKFLOW_DESCRIPTION_MAX_LEN,
     WORKFLOW_NAME_MAX_LEN,
 )
-from baserow.contrib.automation.history.constants import HistoryStatusChoices
+from baserow.contrib.automation.history.constants import (
+    HISTORY_CLEANUP_BATCH_SIZE,
+    HistoryStatusChoices,
+)
 from baserow.contrib.automation.history.handler import AutomationHistoryHandler
 from baserow.contrib.automation.history.models import (
     AutomationNodeHistory,
@@ -1102,7 +1105,7 @@ class AutomationWorkflowHandler:
                 self.async_start_workflow(workflow, triggered_by=triggered_by)
 
     @baserow_trace(tracer)
-    def clear_old_history(self) -> None:
+    def clear_old_history(self, batch_size: int = HISTORY_CLEANUP_BATCH_SIZE) -> None:
         """
         Clears any old history entries across all workflows.
 
@@ -1117,9 +1120,9 @@ class AutomationWorkflowHandler:
         oldest_history_date = timezone.now() - timedelta(
             days=settings.AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS
         )
-        AutomationWorkflowHistory.objects.exclude(
-            status=HistoryStatusChoices.STARTED
-        ).filter(started_on__lt=oldest_history_date).delete()
+        AutomationHistoryHandler().delete_entries_older_than(
+            oldest_history_date, batch_size=batch_size
+        )
 
         # Delete history entries beyond max entries, but only if they are also
         # older than min retention days. Entries within the retention window are

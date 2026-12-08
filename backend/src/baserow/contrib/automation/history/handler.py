@@ -7,7 +7,10 @@ from django.db import IntegrityError, transaction
 from django.db.models import Prefetch, QuerySet
 from django.utils import timezone
 
-from baserow.contrib.automation.history.constants import HistoryStatusChoices
+from baserow.contrib.automation.history.constants import (
+    HISTORY_CLEANUP_BATCH_SIZE,
+    HistoryStatusChoices,
+)
 from baserow.contrib.automation.history.exceptions import (
     AutomationNodeHistoryDoesNotExist,
     AutomationWorkflowHistoryCancellationAlreadyRequested,
@@ -119,6 +122,73 @@ class AutomationHistoryHandler:
             completed_on=completed_on,
             message=message,
             **triggered_by_values,
+        )
+
+    def delete_workflow_histories(self, workflow_history_ids: List[int]) -> int:
+        """
+        Deletes the given runs with everything that hangs off them (node
+        histories, node results and responses).
+
+        :param workflow_history_ids: The ids of the runs to delete.
+        :return: The number of runs deleted.
+        """
+
+        if not workflow_history_ids:
+            return 0
+
+        # Without `only`, the delete collector would load every run in full,
+        # `event_payload` included, before deleting it.
+        _, deleted_per_model = (
+            AutomationWorkflowHistory.objects.filter(id__in=workflow_history_ids)
+            .only("id")
+            .delete()
+        )
+        return deleted_per_model.get(AutomationWorkflowHistory._meta.label, 0)
+
+    def _delete_entries_in_batches(self, queryset: QuerySet, batch_size: int) -> int:
+        """
+        Deletes the runs of the queryset `batch_size` at a time. Each batch is
+        committed on its own, so the batches already deleted stay deleted if the
+        process is stopped halfway.
+
+        :param queryset: The runs to delete.
+        :param batch_size: The maximum number of runs to delete per transaction.
+        :return: The number of runs deleted.
+        """
+
+        deleted, last_id = 0, 0
+        while True:
+            # The `id__gt` keeps a batch from walking again past what earlier
+            # batches left behind.
+            ids = list(
+                queryset.filter(id__gt=last_id)
+                .order_by("id")
+                .values_list("id", flat=True)[:batch_size]
+            )
+            deleted += self.delete_workflow_histories(ids)
+            if len(ids) < batch_size:
+                break
+            last_id = ids[-1]
+        return deleted
+
+    def delete_entries_older_than(
+        self, cutoff: datetime, batch_size: int = HISTORY_CLEANUP_BATCH_SIZE
+    ) -> int:
+        """
+        Deletes all the runs that started before the given cutoff, with their
+        node histories, node results and responses. Runs that are still
+        `started` are never deleted.
+
+        :param cutoff: The date and time before which all runs will be deleted.
+        :param batch_size: The maximum number of runs to delete per transaction.
+        :return: The number of runs deleted.
+        """
+
+        return self._delete_entries_in_batches(
+            AutomationWorkflowHistory.objects.exclude(
+                status=HistoryStatusChoices.STARTED
+            ).filter(started_on__lt=cutoff),
+            batch_size,
         )
 
     def request_workflow_history_cancellation(

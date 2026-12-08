@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 from django.db import connection
@@ -19,7 +20,9 @@ from baserow.contrib.automation.history.exceptions import (
 from baserow.contrib.automation.history.handler import AutomationHistoryHandler
 from baserow.contrib.automation.history.models import (
     AutomationNodeHistory,
+    AutomationNodeResult,
     AutomationWorkflowHistory,
+    AutomationWorkflowHistoryResponse,
 )
 from baserow.contrib.automation.history.service import AutomationHistoryService
 from baserow.contrib.automation.workflows.constants import WorkflowState
@@ -1135,3 +1138,138 @@ def test_deleting_the_user_keeps_who_started_the_run(data_fixture):
     history.refresh_from_db()
     assert history.triggered_by_id == user_id
     assert history.triggered_by_name == "Ada"
+
+
+def _create_run_with_children(
+    data_fixture,
+    workflow,
+    started_on=None,
+    status=HistoryStatusChoices.SUCCESS,
+    with_response=True,
+):
+    run = data_fixture.create_automation_workflow_history(
+        workflow=workflow,
+        started_on=started_on or timezone.now(),
+        status=status,
+        event_payload={"body": "x" * 100},
+    )
+    node_history = data_fixture.create_automation_node_history(
+        workflow_history=run,
+        node=workflow.get_trigger(),
+        status=HistoryStatusChoices.SUCCESS,
+    )
+    data_fixture.create_automation_node_result(
+        node_history=node_history, result={"v": 1}
+    )
+    if with_response:
+        AutomationHistoryHandler().create_workflow_history_response(
+            run, status_code=200
+        )
+    return run
+
+
+def _rows_of_runs(run_ids):
+    return {
+        "runs": AutomationWorkflowHistory.objects.filter(id__in=run_ids).count(),
+        "node_histories": AutomationNodeHistory.objects.filter(
+            workflow_history_id__in=run_ids
+        ).count(),
+        "node_results": AutomationNodeResult.objects.filter(
+            node_history__workflow_history_id__in=run_ids
+        ).count(),
+        "responses": AutomationWorkflowHistoryResponse.objects.filter(
+            workflow_history_id__in=run_ids
+        ).count(),
+    }
+
+
+@pytest.mark.django_db
+def test_delete_workflow_histories_deletes_the_runs_with_their_children(
+    data_fixture,
+):
+    workflow = data_fixture.create_automation_workflow()
+    run_1, run_2, kept_run = [
+        _create_run_with_children(data_fixture, workflow) for _ in range(3)
+    ]
+
+    with CaptureQueriesContext(connection) as ctx:
+        deleted = AutomationHistoryHandler().delete_workflow_histories(
+            [run_1.id, run_2.id]
+        )
+
+    assert deleted == 2
+    assert _rows_of_runs([run_1.id, run_2.id]) == {
+        "runs": 0,
+        "node_histories": 0,
+        "node_results": 0,
+        "responses": 0,
+    }
+    assert _rows_of_runs([kept_run.id]) == {
+        "runs": 1,
+        "node_histories": 1,
+        "node_results": 1,
+        "responses": 1,
+    }
+    assert [
+        q["sql"]
+        for q in ctx.captured_queries
+        if '"automation_automationworkflowhistory"."event_payload"' in q["sql"]
+    ] == []
+
+
+@pytest.mark.django_db
+def test_delete_workflow_histories_with_no_id_runs_no_query():
+    with CaptureQueriesContext(connection) as ctx:
+        deleted = AutomationHistoryHandler().delete_workflow_histories([])
+
+    assert deleted == 0
+    assert len(ctx.captured_queries) == 0
+
+
+@pytest.mark.django_db
+def test_delete_entries_older_than_deletes_old_finished_runs_in_batches(
+    data_fixture,
+):
+    workflow = data_fixture.create_automation_workflow()
+    old = timezone.now() - timedelta(days=60)
+    old_runs = [
+        _create_run_with_children(
+            data_fixture,
+            workflow,
+            started_on=old - timedelta(minutes=i),
+            with_response=i == 0,
+        )
+        for i in range(5)
+    ]
+    started_run = _create_run_with_children(
+        data_fixture,
+        workflow,
+        started_on=old,
+        status=HistoryStatusChoices.STARTED,
+        with_response=False,
+    )
+    recent_run = _create_run_with_children(data_fixture, workflow)
+
+    deleted = AutomationHistoryHandler().delete_entries_older_than(
+        timezone.now() - timedelta(days=30), batch_size=2
+    )
+
+    assert deleted == 5
+    assert _rows_of_runs([run.id for run in old_runs]) == {
+        "runs": 0,
+        "node_histories": 0,
+        "node_results": 0,
+        "responses": 0,
+    }
+    assert _rows_of_runs([started_run.id]) == {
+        "runs": 1,
+        "node_histories": 1,
+        "node_results": 1,
+        "responses": 0,
+    }
+    assert _rows_of_runs([recent_run.id]) == {
+        "runs": 1,
+        "node_histories": 1,
+        "node_results": 1,
+        "responses": 1,
+    }
