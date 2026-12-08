@@ -114,6 +114,7 @@
 <script>
 import { useId } from 'vue'
 
+import _ from 'lodash'
 import changeableFormElement from '@baserow/modules/builder/mixins/changeableFormElement'
 import { ensureString } from '@baserow/modules/core/utils/validator'
 
@@ -183,6 +184,34 @@ export default {
   watch: {
     'element.multiple'() {
       this.setFormData(this.resolvedDefaultValue)
+    },
+    /**
+     * The options can change after a value was chosen, for instance when
+     * their formulas read an earlier form element. A value that is not among
+     * them anymore goes back to the default value, and the validity is
+     * computed again as it depends on the options. A multiple choice only
+     * loses the values that are gone, and goes back to the default value when
+     * none of its values is left.
+     */
+    optionsResolved(newOptions, oldOptions) {
+      if (_.isEqual(newOptions, oldOptions)) {
+        return
+      }
+      const optionValues = newOptions.map(({ value }) => value)
+      const isOffered = (value) =>
+        _.isNil(value) || optionValues.includes(value)
+      let newValue = this.inputValue
+      if (Array.isArray(newValue)) {
+        const offeredValues = newValue.filter(isOffered)
+        if (offeredValues.length < newValue.length) {
+          newValue = offeredValues.length
+            ? offeredValues
+            : this.resolvedDefaultValue
+        }
+      } else if (!isOffered(newValue)) {
+        newValue = this.resolvedDefaultValue
+      }
+      this.setFormData(newValue)
     },
   },
   methods: {

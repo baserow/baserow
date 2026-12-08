@@ -8,6 +8,7 @@ import pytest
 from baserow.contrib.builder.tools import data_sources
 from baserow.contrib.builder.tools.formulas import (
     current_record_of,
+    earlier_form_inputs_of,
     formula_problem,
     page_formula_context,
 )
@@ -374,3 +375,87 @@ def test_a_file_field_key_it_does_not_have_is_refused(data_fixture, site, row_he
     assert "nosuch" in problem_in_row(
         site, row_heading, f"get('current_record.field_{files.id}.0.nosuch')"
     )
+
+
+def problem_of_element(site, element, formula):
+    context = page_formula_context(site["page"])
+    with earlier_form_inputs_of(context, "element", element):
+        return formula_problem("value", formula, context)
+
+
+@pytest.mark.django_db
+def test_a_form_element_reads_only_the_form_inputs_before_it(data_fixture, site):
+    earlier = site["form_field"]
+    later = data_fixture.create_builder_input_text_element(page=site["page"])
+
+    accepted = problem_of_element(site, later, f"get('form_data.{earlier.id}')")
+    refused = problem_of_element(site, earlier, f"get('form_data.{later.id}')")
+
+    assert accepted is None
+    assert refused.endswith(
+        f"'form_data.{later.id}' can't be read: a form element reads only the form "
+        "elements placed before it. Those before it: none."
+    )
+
+
+@pytest.mark.django_db
+def test_a_form_element_can_not_read_itself(site):
+    field = site["form_field"]
+
+    found = problem_of_element(site, field, f"get('form_data.{field.id}')")
+
+    assert "placed before it" in found
+
+
+@pytest.mark.django_db
+def test_a_form_element_after_a_form_reads_the_inputs_inside_it(data_fixture, site):
+    form = data_fixture.create_builder_form_container_element(page=site["page"])
+    # Created first, so the order of the IDs isn't the order of the page.
+    after = data_fixture.create_builder_input_text_element(
+        page=site["page"], reference_element=form, position=GraphPointPosition.SOUTH
+    )
+    inside = data_fixture.create_builder_input_text_element(
+        page=site["page"], reference_element=form, position=GraphPointPosition.CHILD
+    )
+
+    accepted = problem_of_element(site, after, f"get('form_data.{inside.id}')")
+    refused = problem_of_element(site, inside, f"get('form_data.{after.id}')")
+
+    assert accepted is None
+    assert "placed before it" in refused
+    assert f"Those before it: {site['form_field'].id}." in refused
+
+
+@pytest.mark.django_db
+def test_other_elements_read_every_form_input(data_fixture, site):
+    heading = data_fixture.create_builder_heading_element(page=site["page"])
+    later = data_fixture.create_builder_input_text_element(page=site["page"])
+
+    for field in (site["form_field"], later):
+        assert problem_of_element(site, heading, f"get('form_data.{field.id}')") is None
+
+
+@pytest.mark.django_db
+def test_a_form_element_is_offered_only_the_form_inputs_before_it(data_fixture, site):
+    earlier = site["form_field"]
+    later = data_fixture.create_builder_input_text_element(page=site["page"])
+    context = page_formula_context(site["page"])
+    both = [str(earlier.id), str(later.id)]
+
+    with earlier_form_inputs_of(context, "element", later):
+        assert list(context.get_formula_context()["form_data"]) == [str(earlier.id)]
+        assert list(context.get_context_metadata()["form_data"]) == [str(earlier.id)]
+        assert context[f"form_data.{earlier.id}"] == "string"
+        assert str(later.id) not in context["form_data"]
+        with pytest.raises(KeyError, match="placed before it"):
+            context[f"form_data.{later.id}"]
+
+    with earlier_form_inputs_of(context, "element", earlier):
+        assert "form_data" not in context.get_formula_context()
+        assert "form_data" not in context.get_context_metadata()
+        with pytest.raises(KeyError, match="Those before it: none"):
+            context[f"form_data.{earlier.id}"]
+
+    assert list(context.get_formula_context()["form_data"]) == both
+    assert list(context.get_context_metadata()["form_data"]) == both
+    assert context[f"form_data.{later.id}"] == "string"

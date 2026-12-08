@@ -41,6 +41,9 @@ class FormulaPathContext:
     :param data_sources: The data sources the page can read, by ID.
     :param page_parameters: The names of the page's parameters.
     :param form_inputs: The names the page's form inputs are read by.
+    :param later_form_inputs: The form inputs a form element's own formula can't
+        read: the element itself and the ones placed after it on the page. Empty for
+        any other formula.
     :param current_record: The data source of the repeat or table around the
         formula, or None outside one. A repeat bound to a schema property has it
         too: ``current_record_is_row`` tells the two apart.
@@ -57,6 +60,7 @@ class FormulaPathContext:
     data_sources: dict[int, PathDataSource] = field(default_factory=dict)
     page_parameters: list[str] = field(default_factory=list)
     form_inputs: list[str] = field(default_factory=list)
+    later_form_inputs: list[str] = field(default_factory=list)
     current_record: Optional[int] = None
     in_collection: bool = False
     in_unbound_collection: bool = False

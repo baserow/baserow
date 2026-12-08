@@ -1,6 +1,8 @@
+import _ from 'lodash'
 import { mapActions } from 'vuex'
 import element from '@baserow/modules/builder/mixins/element'
 import { FormContainerElementType } from '@baserow/modules/builder/elementTypes'
+import { DATA_SCOPES } from '@baserow/modules/builder/constants'
 
 export default {
   mixins: [element],
@@ -10,6 +12,18 @@ export default {
     }
   },
   computed: {
+    /**
+     * A form element's own formulas read only the form elements placed before
+     * it, so two defaults can't read each other. The other flags of this scope
+     * equal the page-level scope.
+     */
+    applicationContext() {
+      return {
+        ...this.injectedApplicationContext,
+        ...this.applicationContextAdditions,
+        dataScope: DATA_SCOPES.PRECEDING_FORM_DATA,
+      }
+    },
     resolvedDefaultValue() {
       const init = this.elementType.getInitialFormDataValue(
         this.element,
@@ -48,6 +62,17 @@ export default {
     },
     formElementTouched() {
       return this.$store.getters['formData/getElementTouched'](
+        this.elementPage,
+        this.uniqueElementId
+      )
+    },
+    /**
+     * Whether the visitor changed the value of this form element. From then
+     * on it keeps its value instead of following its default value, until its
+     * form container resets it.
+     */
+    formElementEdited() {
+      return this.$store.getters['formData/getElementEdited'](
         this.elementPage,
         this.uniqueElementId
       )
@@ -118,6 +143,23 @@ export default {
         uniqueElementId: this.uniqueElementId,
       })
     },
+    /**
+     * Responsible for marking this form element as being 'edited' by a
+     * visitor, so that it stops following its default value. Call this from
+     * user input events that change the value, not from value watchers. In
+     * the editor it does nothing: the element keeps showing the default value
+     * that is being configured.
+     */
+    onFormElementEdit() {
+      if (this.isEditMode || this.applicationContext.mode === 'editing') {
+        return
+      }
+      this.$store.dispatch('formData/setElementEdited', {
+        page: this.elementPage,
+        wasEdited: true,
+        uniqueElementId: this.uniqueElementId,
+      })
+    },
     /** Override this method to display the right error message */
     getErrorMessage() {
       return ''
@@ -132,9 +174,19 @@ export default {
         this.inputValue = newValue
       },
     },
+    /**
+     * The default value is computed again each time data its formulas could
+     * read changes, and an array or an object is then a new one with the same
+     * content. The field only goes back to its default value when that value
+     * really changed, otherwise it would lose what the visitor entered. Once
+     * the visitor edited the field, it keeps its value and stops following
+     * its default value.
+     */
     resolvedDefaultValue: {
-      handler(newValue) {
-        this.inputValue = newValue
+      handler(newValue, oldValue) {
+        if (!_.isEqual(newValue, oldValue) && !this.formElementEdited) {
+          this.inputValue = newValue
+        }
       },
       immediate: true,
     },

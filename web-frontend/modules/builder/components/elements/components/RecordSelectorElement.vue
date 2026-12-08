@@ -208,7 +208,10 @@ export default {
     resolvedDefaultValue: {
       async handler(newDefaultValue, oldValue) {
         if (!_.isEqual(newDefaultValue, oldValue)) {
-          this.inputValue = newDefaultValue
+          // Like the mixin, keep the value once the visitor edited it.
+          if (!this.formElementEdited) {
+            this.inputValue = newDefaultValue
+          }
           await this.refreshSelectedValue()
           if (!this.shouldDebounce) {
             await this.updateDefaultRecordNames(newDefaultValue)
