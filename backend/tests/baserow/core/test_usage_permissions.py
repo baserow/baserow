@@ -1124,7 +1124,7 @@ def test_identity_list_preloads_delegate_names_only_for_current_page(
 
 @pytest.mark.django_db
 def test_response_snapshots_do_not_contaminate_sources_or_other_actors(data_fixture):
-    """Actor decisions remain on fresh response reads and copied nested subjects."""
+    """Actor decisions remain on fresh response reads without changing source subjects."""
     from baserow.api.integrations.serializers import PolymorphicIntegrationSerializer
     from baserow.core.cache import local_cache
 
@@ -1156,12 +1156,9 @@ def test_response_snapshots_do_not_contaminate_sources_or_other_actors(data_fixt
         assert payload["can_associate"] is True
         assert payload["authorized_subject"]["first_name"] == identity.first_name
         assert "can_associate" not in PolymorphicIntegrationSerializer(integration).data
-        assert (
-            allowed.authorized_subject_for_response
-            is not integration.authorized_subject
-        )
-        assert not hasattr(denied, "authorized_subject_for_response")
-        assert allowed.authorized_subject_for_response.can_associate is True
+        assert "can_associate" not in payload["authorized_subject"]
+        assert not hasattr(allowed.authorized_subject_including_trash, "can_associate")
+        assert not hasattr(denied.authorized_subject_including_trash, "can_associate")
 
 
 @pytest.mark.django_db
@@ -1572,3 +1569,58 @@ def test_identity_permission_reads_reject_invalid_current_membership_count(
         with pytest.raises(IdentityDoesNotExist):
             IdentityUsagePermissionsHandler.allows_association(snapshot, admin)
     assert IdentityHandler.get_workspace_user(snapshot) is original_membership
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("trashed", [False, True])
+@pytest.mark.parametrize("actor_kind", ["allowed", "denied", "admin"])
+def test_integration_eligibility_covers_active_and_trashed_identity_policies(
+    data_fixture, trashed, actor_kind
+):
+    """One integration-level decision covers identity disclosure without enabling execution."""
+    from baserow.api.integrations.serializers import PolymorphicIntegrationSerializer
+    from baserow.core.cache import local_cache
+    from baserow.core.services.exceptions import (
+        ServiceImproperlyConfiguredDispatchException,
+    )
+
+    admin = data_fixture.create_user()
+    allowed = data_fixture.create_user()
+    denied = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[allowed, denied])
+    application = data_fixture.create_builder_application(workspace=workspace)
+    identity = data_fixture.create_identity(workspace=workspace)
+    IdentityUsagePermissionsHandler.set(identity, [person(allowed)])
+    integration = data_fixture.create_local_baserow_integration(
+        application=application, authorized_identity=identity
+    )
+    service = data_fixture.create_local_baserow_list_rows_service(
+        integration=integration
+    )
+    identity.profile.trashed = trashed
+    identity.profile.save()
+    actor = {"allowed": allowed, "denied": denied, "admin": admin}[actor_kind]
+    with local_cache.context():
+        response = IntegrationService().get_integration(actor, integration.id)
+        payload = PolymorphicIntegrationSerializer(response).data
+        if actor_kind == "denied":
+            assert payload == {"id": integration.id, "can_associate": False}
+        else:
+            assert payload["can_associate"] is True
+            assert payload["authorized_subject"]["id"] == identity.id
+            assert payload["authorized_subject"]["trashed"] is trashed
+            assert "can_associate" not in payload["authorized_subject"]
+        assert integration.authorized_subject_including_trash.id == identity.id
+        service_type = LocalBaserowListRowsUserServiceType()
+        if trashed:
+            assert integration.authorized_subject is None
+            with pytest.raises(
+                ServiceImproperlyConfiguredDispatchException, match="trashed"
+            ):
+                service_type.get_acting_user(service, FakeDispatchContext())
+        else:
+            assert integration.authorized_subject.id == identity.id
+            assert (
+                service_type.get_acting_user(service, FakeDispatchContext()).id
+                == identity.id
+            )

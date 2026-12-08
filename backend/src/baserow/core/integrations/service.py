@@ -191,8 +191,6 @@ class IntegrationService:
                     integration, user, with_cache=True
                 )
             )
-            if integration.can_associate:
-                integration.get_type().enhance_instance(integration, user)
         return integrations
 
     def get_integration(self, user: AbstractUser, integration_id: int) -> Integration:
