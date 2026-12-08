@@ -440,7 +440,7 @@
     "limitFileSize": "The maximum file size is {limit}MB.",
     "limitError": "It is not possible to import more than {limit} rows.",
     "emptyCSV": "This CSV file is empty.",
-    "nulCharactersWarning": "This file contains NUL characters, so it might not be a CSV file or might use another encoding. If the preview looks wrong, save the file as a UTF-8 CSV and try again."
+    "nulCharactersWarning": "This file contains NUL characters, so it might not be a CSV file or might use another encoding. Rows with NUL characters won't be imported. Save the file as a UTF-8 CSV and try again."
   },
   "importer": {
     "fieldDefaultName": "Field {count}",

@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Reject a null header when creating a table from data instead of failing the import job",
+    "message": "Fail creating a table with a null header with the blank field name error instead of a database error",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "database",
