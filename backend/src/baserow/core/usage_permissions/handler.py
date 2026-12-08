@@ -1,5 +1,6 @@
 """Shared storage access, validation and evaluation of delegation policies."""
 
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db.models import Model, QuerySet
 
@@ -72,29 +73,61 @@ class UsagePermissions:
         cls.policy_model.objects.set_for(owner, policy)
 
     @staticmethod
-    def subjects(policy: list[UsageSubject]) -> dict[tuple[str, int], Model]:
-        """Resolve allowlist subjects in one query per registered subject type.
+    def subjects(
+        policy: list[UsageSubject], *, with_cache: bool = False
+    ) -> dict[tuple[str, int], Model]:
+        """Resolve delegate references once per subject type, optionally per request.
 
-        :param policy: Delegate references to resolve, without validating access.
-        :return: Existing subjects indexed by type and ID; missing references
-            and unregistered subject types are omitted.
+        Missing subjects are cached too. Standalone validation keeps reading
+        current state; response fields reuse data prepared by their list handler.
         """
         subjects = {}
+        missing = object()
         for type_name in USAGE_SUBJECT_TYPES:
             subject_type = subject_type_registry.registry.get(type_name)
+            if subject_type is None:
+                continue
             ids = {
                 entry["subject_id"]
                 for entry in policy
                 if entry["subject_type"] == type_name
             }
-            if subject_type is not None and ids:
-                subjects.update(
-                    {
-                        (type_name, subject.id): subject
-                        for subject in subject_type.get_queryset().filter(pk__in=ids)
-                    }
+            unresolved = set()
+            for subject_id in ids:
+                subject = (
+                    local_cache.get_if_cached(
+                        f"usage_subject_{type_name}_{subject_id}", missing
+                    )
+                    if with_cache
+                    else missing
                 )
+                if subject is missing:
+                    unresolved.add(subject_id)
+                elif subject is not None:
+                    subjects[(type_name, subject_id)] = subject
+            if not unresolved:
+                continue
+            loaded = {
+                subject.id: subject
+                for subject in subject_type.get_queryset().filter(pk__in=unresolved)
+            }
+            for subject_id in unresolved:
+                subject = loaded.get(subject_id)
+                if with_cache:
+                    local_cache.get(f"usage_subject_{type_name}_{subject_id}", subject)
+                if subject is not None:
+                    subjects[(type_name, subject_id)] = subject
         return subjects
+
+    @classmethod
+    def prepare_subject_names(cls, policies: list[UsagePolicy]) -> None:
+        """Load unique delegate references for the policies in one response."""
+        if not settings.BASEROW_USE_LOCAL_CACHE:
+            return
+        cls.subjects(
+            [entry for policy in policies if policy for entry in policy],
+            with_cache=True,
+        )
 
     @classmethod
     def validate(cls, policy: UsagePolicy, workspace: Workspace) -> None:

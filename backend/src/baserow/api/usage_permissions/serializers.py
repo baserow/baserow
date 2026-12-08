@@ -40,7 +40,7 @@ class UsagePermissionsField(serializers.ListField):
             return None
         if not self.read_only:
             return super().to_representation(value)
-        subjects = UsagePermissions.subjects(value)
+        subjects = UsagePermissions.subjects(value, with_cache=True)
         result = []
         for entry in value:
             subject_type = subject_type_registry.registry.get(entry["subject_type"])

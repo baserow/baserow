@@ -850,8 +850,8 @@ def test_integration_serialization_evaluates_association_once_per_entry(
     )
 
     association = mocker.spy(IntegrationUsagePermissionsHandler, "allows_association")
-    # One shared actor-role read and one delegate-name lookup per allowed entry.
-    with local_cache.context(), django_assert_num_queries(3):
+    # One shared actor-role read and one shared delegate-name lookup.
+    with local_cache.context(), django_assert_num_queries(2):
         allowed = serializer_class(
             integrations, many=True, context={"user": member}
         ).data
@@ -1031,3 +1031,74 @@ def test_preloaded_identity_permission_data_survives_same_request_mutations(
             subject, member, with_cache=True
         )
         assert not IdentityUsagePermissionsHandler.allows_association(subject, member)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("count", [1, 20])
+def test_delegate_names_are_loaded_once_for_distinct_response_policies(
+    data_fixture, django_assert_num_queries, count
+):
+    """Distinct delegates and repeated missing references share one bulk lookup."""
+    from baserow.api.usage_permissions.serializers import UsagePermissionsField
+    from baserow.core.cache import local_cache
+
+    delegates = [
+        data_fixture.create_user(first_name=f"Delegate {i}") for i in range(count)
+    ]
+    missing = {"subject_type": "auth.User", "subject_id": 999999999}
+    unknown = {"subject_type": "missing.Type", "subject_id": 999999998}
+    policies = [[person(delegate), missing, unknown] for delegate in delegates]
+    field = UsagePermissionsField(read_only=True)
+    with local_cache.context():
+        with django_assert_num_queries(1):
+            UsagePermissions.prepare_subject_names(policies)
+        with django_assert_num_queries(0):
+            payloads = [field.to_representation(policy) for policy in policies]
+    for delegate, payload in zip(delegates, payloads):
+        assert payload == [
+            {**person(delegate), "subject_name": delegate.first_name},
+            {**missing, "subject_name": str(missing["subject_id"])},
+            {**unknown, "subject_name": str(unknown["subject_id"])},
+        ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("for_selection", [False, True])
+def test_identity_list_preloads_delegate_names_only_for_current_page(
+    api_client, data_fixture, for_selection
+):
+    """Pagination limits both the identity response and its delegate-name query."""
+    import re
+
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    admin, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=admin)
+    delegates = [data_fixture.create_user(first_name=f"Delegate {i}") for i in range(2)]
+    identities = [
+        data_fixture.create_identity(workspace=workspace, name=f"Identity {i}")
+        for i in range(2)
+    ]
+    for identity, delegate in zip(identities, delegates):
+        IdentityUsagePermissionsHandler.set(identity, [person(admin), person(delegate)])
+    with CaptureQueriesContext(connection) as queries:
+        response = api_client.get(
+            reverse("api:identities:workspace", kwargs={"workspace_id": workspace.id}),
+            {"size": 1, "page": 1, "for_selection": for_selection},
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
+    assert response.status_code == 200
+    results = response.json()["results"]
+    assert [identity["id"] for identity in results] == [identities[0].id]
+    assert results[0]["usage_permissions"] == [
+        {**person(admin), "subject_name": admin.first_name},
+        {**person(delegates[0]), "subject_name": delegates[0].first_name},
+    ]
+    queried_subject_ids = [
+        {int(value.strip()) for value in match.split(",")}
+        for query in queries.captured_queries
+        for match in re.findall(r'"auth_user"\."id" IN \((\d[\d, ]*)\)', query["sql"])
+    ]
+    assert queried_subject_ids.count({admin.id, delegates[0].id}) == 1
+    assert not any(delegates[1].id in ids for ids in queried_subject_ids)

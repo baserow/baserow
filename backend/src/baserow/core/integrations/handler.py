@@ -36,6 +36,7 @@ from baserow.core.models import (
 )
 from baserow.core.registries import ImportExportConfig, application_type_registry
 from baserow.core.storage import ExportZipFile
+from baserow.core.usage_permissions.handler import UsagePermissions
 from baserow.core.utils import extract_allowed
 
 from .types import IntegrationExport, IntegrationForUpdate
@@ -416,6 +417,9 @@ class IntegrationHandler:
                     by_type[integration.get_type()].append(integration)
                 for integration_type, instances in by_type.items():
                     integration_type.prepare_usage_permissions(instances)
+                UsagePermissions.prepare_subject_names(
+                    [integration.usage_permissions for integration in integrations]
+                )
             return integrations
         else:
             return queryset
