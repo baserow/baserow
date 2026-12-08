@@ -234,10 +234,12 @@ def test_update_row_in_postgresql_table(
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(DEBUG=True)
+@pytest.mark.parametrize("pk2", ["A", ""])
 def test_update_row_in_postgresql_table_with_multiple_primary_keys(
     enterprise_data_fixture,
     create_postgresql_test_table,
     synced_roles,
+    pk2,
 ):
     enterprise_data_fixture.enable_enterprise()
     default_database = settings.DATABASES["default"]
@@ -259,7 +261,7 @@ def test_update_row_in_postgresql_table_with_multiple_primary_keys(
 
     with connection.cursor() as cursor:
         cursor.execute(create_table_sql)
-        cursor.execute(insert_sql, (1, "A", "original"))
+        cursor.execute(insert_sql, (1, pk2, "original"))
     transaction.commit()
 
     try:
@@ -615,3 +617,43 @@ def test_two_way_sync_writes_the_decimals_with_the_sync_that_raises_the_places(
         2,
         [Decimal("99999999.22"), None],
     )
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(DEBUG=True)
+def test_sync_trashing_a_copy_keeps_the_source_row(
+    enterprise_data_fixture,
+    create_postgresql_test_table,
+    synced_roles,
+):
+    enterprise_data_fixture.enable_enterprise()
+    default_database = settings.DATABASES["default"]
+    user = enterprise_data_fixture.create_user()
+
+    database = enterprise_data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        two_way_sync=True,
+        synced_properties=["id"],
+        postgresql_host=default_database["HOST"],
+        postgresql_username=default_database["USER"],
+        postgresql_password=default_database["PASSWORD"],
+        postgresql_port=default_database["PORT"],
+        postgresql_database=default_database["NAME"],
+        postgresql_table=create_postgresql_test_table,
+        postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+    )
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    id_field = data_sync.table.field_set.get()
+    data_sync.table.get_model().objects.create(**{f"field_{id_field.id}": 1})
+
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT id FROM {create_postgresql_test_table} ORDER BY id")
+        assert cursor.fetchall() == [(1,), (2,)]
