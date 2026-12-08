@@ -1128,7 +1128,8 @@ class AutomationWorkflowHandler:
         left for the next pass. The age rule gets at most half of it, the count
         rule gets what is left and never less than half, so neither rule can
         starve the other. Each rule deletes at least one batch per pass when it
-        has anything to delete.
+        has anything to delete: a batch of runs, or a batch of their node
+        histories when they have so many that these are deleted on their own.
 
         The published copies without history are cleaned up on every pass, also
         on one that stopped on the time limit. That is safe because a partial pass

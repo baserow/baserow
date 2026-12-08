@@ -3,12 +3,13 @@ from datetime import datetime
 from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
 
 from django.contrib.auth.models import AbstractUser
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, router, transaction
 from django.db.models import Count, Prefetch, QuerySet
 from django.utils import timezone
 
 from baserow.contrib.automation.history.constants import (
     HISTORY_CLEANUP_BATCH_SIZE,
+    HISTORY_CLEANUP_NODE_HISTORY_BATCH_SIZE,
     HistoryStatusChoices,
 )
 from baserow.contrib.automation.history.exceptions import (
@@ -127,7 +128,13 @@ class AutomationHistoryHandler:
     def delete_workflow_histories(self, workflow_history_ids: List[int]) -> int:
         """
         Deletes the given runs with everything that hangs off them (node
-        histories, node results and responses).
+        histories, node results and responses) in one transaction, without
+        loading any row.
+
+        Django's delete collector is not used because it would load every run
+        and every node history before deleting them, 100 node histories per
+        query. This must therefore be updated when a model gains a relation to
+        one of these models.
 
         :param workflow_history_ids: The ids of the runs to delete.
         :return: The number of runs deleted.
@@ -136,30 +143,86 @@ class AutomationHistoryHandler:
         if not workflow_history_ids:
             return 0
 
-        # Without `only`, the delete collector would load every run in full,
-        # `event_payload` included, before deleting it.
-        _, deleted_per_model = (
-            AutomationWorkflowHistory.objects.filter(id__in=workflow_history_ids)
-            .only("id")
-            .delete()
-        )
-        return deleted_per_model.get(AutomationWorkflowHistory._meta.label, 0)
+        with transaction.atomic():
+            AutomationNodeResult.objects.filter(
+                node_history__workflow_history_id__in=workflow_history_ids
+            )._raw_delete(using=router.db_for_write(AutomationNodeResult))
+            AutomationNodeHistory.objects.filter(
+                workflow_history_id__in=workflow_history_ids
+            )._raw_delete(using=router.db_for_write(AutomationNodeHistory))
+            AutomationWorkflowHistoryResponse.objects.filter(
+                workflow_history_id__in=workflow_history_ids
+            )._raw_delete(using=router.db_for_write(AutomationWorkflowHistoryResponse))
+            return AutomationWorkflowHistory.objects.filter(
+                id__in=workflow_history_ids
+            )._raw_delete(using=router.db_for_write(AutomationWorkflowHistory))
+
+    def _delete_node_histories_in_batches(
+        self,
+        workflow_history_ids: List[int],
+        batch_size: int,
+        deadline: Optional[float] = None,
+    ) -> bool:
+        """
+        Deletes the node histories of the given runs with their node results,
+        `batch_size` at a time and each batch committed on its own, until fewer
+        than `batch_size` are left. A run has one node history per node and per
+        iteration, so without this the time to delete a batch of runs would have
+        no limit.
+
+        The node histories that are left are deleted together with the runs, so
+        that runs with few node histories are deleted in one transaction.
+
+        :param workflow_history_ids: The ids of the runs.
+        :param batch_size: The maximum number of node histories to delete per
+            transaction.
+        :param deadline: The `time.monotonic()` value after which no new batch is
+            started. `None` means no limit.
+        :return: Whether it stopped on the deadline, in which case the runs may
+            have `batch_size` node histories or more left.
+        """
+
+        while True:
+            # Not ordered, so that the index on the run is enough to find them.
+            node_history_ids = list(
+                AutomationNodeHistory.objects.filter(
+                    workflow_history_id__in=workflow_history_ids
+                )
+                .order_by()
+                .values_list("id", flat=True)[:batch_size]
+            )
+            if len(node_history_ids) < batch_size:
+                return False
+            with transaction.atomic():
+                AutomationNodeResult.objects.filter(
+                    node_history_id__in=node_history_ids
+                )._raw_delete(using=router.db_for_write(AutomationNodeResult))
+                AutomationNodeHistory.objects.filter(
+                    id__in=node_history_ids
+                )._raw_delete(using=router.db_for_write(AutomationNodeHistory))
+            if deadline is not None and time.monotonic() >= deadline:
+                return True
 
     def _delete_entries_in_batches(
         self,
         queryset: QuerySet,
         batch_size: int,
         deadline: Optional[float] = None,
+        node_history_batch_size: int = HISTORY_CLEANUP_NODE_HISTORY_BATCH_SIZE,
     ) -> Tuple[int, bool]:
         """
         Deletes the runs of the queryset `batch_size` at a time. Each batch is
         committed on its own, so the batches already deleted stay deleted if the
-        process is stopped halfway.
+        process is stopped halfway. So are the node histories of a batch that has
+        `node_history_batch_size` of them or more: they are deleted before its
+        runs, in transactions of their own.
 
         :param queryset: The runs to delete.
         :param batch_size: The maximum number of runs to delete per transaction.
         :param deadline: The `time.monotonic()` value after which no new batch is
             started. `None` means no limit.
+        :param node_history_batch_size: The maximum number of node histories to
+            delete per transaction.
         :return: The number of runs deleted, and whether it stopped on the
             deadline. It may then have left runs: it doesn't look whether the
             batch it stopped after was the last one.
@@ -174,6 +237,12 @@ class AutomationHistoryHandler:
                 .order_by("id")
                 .values_list("id", flat=True)[:batch_size]
             )
+            if self._delete_node_histories_in_batches(
+                ids, node_history_batch_size, deadline
+            ):
+                # The runs of this batch are kept until all but a few of their
+                # node histories are gone. The next call selects them again.
+                return deleted, True
             deleted += self.delete_workflow_histories(ids)
             if len(ids) < batch_size:
                 return deleted, False
@@ -188,6 +257,7 @@ class AutomationHistoryHandler:
         cutoff: datetime,
         batch_size: int = HISTORY_CLEANUP_BATCH_SIZE,
         time_limit: Optional[float] = None,
+        node_history_batch_size: int = HISTORY_CLEANUP_NODE_HISTORY_BATCH_SIZE,
     ) -> Tuple[int, bool]:
         """
         Deletes all the runs that started before the given cutoff, with their
@@ -197,6 +267,8 @@ class AutomationHistoryHandler:
         :param cutoff: The date and time before which all runs will be deleted.
         :param batch_size: The maximum number of runs to delete per transaction.
         :param time_limit: The seconds after which no new batch is started.
+        :param node_history_batch_size: The maximum number of node histories to
+            delete per transaction.
         :return: The number of runs deleted, and whether it stopped on the time
             limit, in which case it may have left runs to delete for a next call.
         """
@@ -208,6 +280,7 @@ class AutomationHistoryHandler:
             ).filter(started_on__lt=cutoff),
             batch_size,
             deadline,
+            node_history_batch_size,
         )
 
     def delete_entries_over_max_count(
@@ -216,6 +289,7 @@ class AutomationHistoryHandler:
         cutoff: datetime,
         batch_size: int = HISTORY_CLEANUP_BATCH_SIZE,
         time_limit: Optional[float] = None,
+        node_history_batch_size: int = HISTORY_CLEANUP_NODE_HISTORY_BATCH_SIZE,
     ) -> Tuple[int, bool]:
         """
         Deletes, for every workflow, the runs beyond its `max_entries` newest runs
@@ -235,6 +309,8 @@ class AutomationHistoryHandler:
         :param batch_size: The maximum number of runs to delete per transaction.
         :param time_limit: The seconds after which no new batch is started,
             counted from when the workflows over the limit are known.
+        :param node_history_batch_size: The maximum number of node histories to
+            delete per transaction.
         :return: The number of runs deleted, and whether it stopped on the time
             limit, in which case it may have left runs to delete for a next call.
         """
@@ -273,6 +349,7 @@ class AutomationHistoryHandler:
                 ),
                 batch_size,
                 deadline,
+                node_history_batch_size,
             )
             deleted += workflow_deleted
             if stopped:
