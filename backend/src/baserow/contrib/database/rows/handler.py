@@ -1288,6 +1288,12 @@ class RowHandler:
         unique_orders = self.get_unique_orders_before_row(
             before_row, model, amount=len(rows_values)
         )
+        # Inserts fill the columns of trashed fields, so they can be restored with a
+        # value. If the trash cleanup dropped one after the model was built, the
+        # insert must use a model built without it. The local and model caches
+        # can still hold the old model.
+        if model.get_names_of_purged_trashed_fields():
+            model = table.get_model(use_cache=False)
 
         report = {}
         if values_already_prepared:
@@ -2855,9 +2861,15 @@ class RowHandler:
             field_rules_handler.collector.starting_rows_updated_field_ids
         )
 
-        # Add always update fields to update also fields that are trashed
+        # Add always update fields to update also fields that are trashed, so they
+        # hold the right value when restored. Skip those whose column the trash
+        # cleanup dropped after the model was built.
+        purged_field_names = model.get_names_of_purged_trashed_fields(
+            field_objects_to_always_update
+        )
         for field_object in field_objects_to_always_update:
-            bulk_update_fields.append(field_object["name"])
+            if field_object["name"] not in purged_field_names:
+                bulk_update_fields.append(field_object["name"])
 
         if getattr(model, LAST_MODIFIED_BY_COLUMN_NAME, None):
             bulk_update_fields.append(LAST_MODIFIED_BY_COLUMN_NAME)
