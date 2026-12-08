@@ -1,7 +1,7 @@
 <template>
   <Avatar
-    :image="integrationType.image || ''"
-    :icon="integrationType.iconClass || ''"
+    :image="integrationType?.image || ''"
+    :icon="integrationType?.iconClass || 'iconoir-lock'"
     color="transparent"
     :size="size"
   />
@@ -20,6 +20,8 @@ const props = defineProps({
 const { $registry } = useNuxtApp()
 
 const integrationType = computed(() =>
-  $registry.get('integration', props.subject.type)
+  props.subject.can_associate === false || !props.subject.type
+    ? null
+    : $registry.get('integration', props.subject.type)
 )
 </script>

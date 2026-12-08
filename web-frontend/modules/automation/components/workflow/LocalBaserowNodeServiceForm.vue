@@ -6,7 +6,7 @@
     />
     <component
       :is="serviceType.formComponent"
-      v-if="values.integration_id"
+      v-if="canEditService"
       v-bind="$attrs"
       :application="application"
       :service="service"
@@ -57,6 +57,13 @@ export default {
     }
   },
   computed: {
+    canEditService() {
+      const integration = this.$store.getters['integration/getIntegrationById'](
+        this.application,
+        this.values.integration_id
+      )
+      return integration?.can_associate !== false && !!integration?.type
+    },
     databases() {
       return databasesOfIntegration(
         this.$store,

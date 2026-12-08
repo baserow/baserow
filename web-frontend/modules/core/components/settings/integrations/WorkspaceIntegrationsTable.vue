@@ -257,8 +257,18 @@ export default {
     sortedIntegrations() {
       return [...this.integrations].sort((a, b) => {
         for (const { key, direction } of this.sorts) {
-          const valueA = key === 'type' ? this.getTypeName(a) : a.name
-          const valueB = key === 'type' ? this.getTypeName(b) : b.name
+          const valueA =
+            key === 'type'
+              ? this.getTypeName(a)
+              : a.can_associate === false
+                ? ''
+                : a.name || ''
+          const valueB =
+            key === 'type'
+              ? this.getTypeName(b)
+              : b.can_associate === false
+                ? ''
+                : b.name || ''
           const order = valueA.localeCompare(valueB)
           if (order) return direction === 'ascending' ? order : -order
         }
@@ -267,7 +277,11 @@ export default {
     },
     deleteMessage() {
       return this.$t('workspaceIntegrations.deleteMessage', {
-        name: this.integrationToDelete?.name || '',
+        name:
+          this.integrationToDelete?.can_associate === false ||
+          !this.integrationToDelete?.type
+            ? this.$t('integrationDropdown.restricted')
+            : this.integrationToDelete.name || '',
       })
     },
   },
@@ -306,13 +320,19 @@ export default {
       return this.sorts.find((sort) => sort.key === key)?.direction || 'none'
     },
     getTypeName(integration) {
-      return this.$registry.get('integration', integration.type).name
+      return integration.can_associate === false || !integration.type
+        ? ''
+        : this.$registry.get('integration', integration.type).name
     },
     canUpdate(integration) {
-      return this.$hasPermission(
-        'workspace.integration.update',
-        integration,
-        this.workspace.id
+      return (
+        integration.can_associate !== false &&
+        !!integration.type &&
+        this.$hasPermission(
+          'workspace.integration.update',
+          integration,
+          this.workspace.id
+        )
       )
     },
     canDelete(integration) {

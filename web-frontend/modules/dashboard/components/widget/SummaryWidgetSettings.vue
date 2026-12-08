@@ -1,6 +1,6 @@
 <template>
   <AggregateRowsDataSourceForm
-    v-if="dataSource"
+    v-if="dataSource && integration?.can_associate !== false"
     ref="dataSourceForm"
     :dashboard="dashboard"
     :widget="widget"
@@ -11,6 +11,12 @@
     :show-own-filters="showOwnFilters"
     @values-changed="onDataSourceValuesChanged"
   />
+  <p
+    v-else-if="dataSource && integration?.can_associate === false"
+    class="integration-settings__description"
+  >
+    {{ $t('integrationDropdown.restricted') }}
+  </p>
 </template>
 
 <script>

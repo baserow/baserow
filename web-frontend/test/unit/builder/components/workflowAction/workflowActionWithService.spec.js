@@ -1,5 +1,6 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import WorkflowActionWithService from '@baserow/modules/builder/components/workflowAction/WorkflowActionWithService'
+import LocalBaserowNodeServiceForm from '@baserow/modules/automation/components/workflow/LocalBaserowNodeServiceForm'
 
 const INTEGRATION_ID = 11
 const DATABASES = [
@@ -38,6 +39,68 @@ describe('WorkflowActionWithService', () => {
       provide: { builder, workspace: { id: 1 } },
     })
   }
+
+  test('an automation node keeps a minimal retained integration without mounting service defaults', async () => {
+    await testApp.store.dispatch('integration/forceCreate', {
+      application: builder,
+      integration: { id: INTEGRATION_ID, can_associate: false },
+    })
+    const service = {
+      integration_id: INTEGRATION_ID,
+      table_id: 1,
+      view_id: 2,
+      field_mappings: [{ field_id: 3 }],
+    }
+    const wrapper = await testApp.mount(LocalBaserowNodeServiceForm, {
+      props: {
+        application: builder,
+        service,
+        defaultValues: service,
+        serviceType: {
+          formComponent: { template: '<div class="node-service-form" />' },
+        },
+      },
+      provide: { workspace: { id: 1 } },
+    })
+    expect(
+      wrapper.findComponent({ name: 'IntegrationDropdown' }).exists()
+    ).toBe(true)
+    expect(wrapper.find('.node-service-form').exists()).toBe(false)
+    expect(wrapper.text()).toContain('integrationDropdown.restricted')
+    expect(
+      (wrapper.emitted('values-changed') || []).some(
+        ([changes]) => 'table_id' in changes
+      )
+    ).toBe(false)
+    expect(service.table_id).toBe(1)
+  })
+
+  test('a retained restricted integration keeps its picker without mounting destructive service defaults', async () => {
+    await testApp.store.dispatch('integration/forceCreate', {
+      application: builder,
+      integration: { id: INTEGRATION_ID, can_associate: false },
+    })
+    const service = {
+      integration_id: INTEGRATION_ID,
+      table_id: 1,
+      view_id: 2,
+      field_mappings: [{ field_id: 3 }],
+    }
+    const wrapper = await mountAction('create_row', service)
+    expect(
+      wrapper.findComponent({ name: 'IntegrationDropdown' }).exists()
+    ).toBe(true)
+    expect(
+      wrapper.findComponent({ name: 'LocalBaserowServiceForm' }).exists()
+    ).toBe(false)
+    expect(wrapper.text()).toContain('integrationDropdown.restricted')
+    expect(
+      (wrapper.emitted('values-changed') || []).some(
+        ([changes]) => changes.service?.table_id === null
+      )
+    ).toBe(false)
+    expect(service.table_id).toBe(1)
+  })
 
   test('a local baserow action offers an integration to pick', async () => {
     // The service form used to carry the dropdown, so removing it left the

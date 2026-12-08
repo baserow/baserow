@@ -9,7 +9,7 @@
          the form below no longer emits `integration_id`. -->
     <component
       :is="serviceType.formComponent"
-      v-if="!workflowActionType.picksIntegration || integrationId"
+      v-if="!workflowActionType.picksIntegration || canEditService"
       :application="builder"
       :service="defaultValues.service"
       :service-type="serviceType"
@@ -80,6 +80,13 @@ export default {
       set(newValue) {
         this.bufferServiceChange({ integration_id: newValue })
       },
+    },
+    canEditService() {
+      const integration = this.$store.getters['integration/getIntegrationById'](
+        this.builder,
+        this.integrationId
+      )
+      return integration?.can_associate !== false && !!integration?.type
     },
     databases() {
       return databasesOfIntegration(

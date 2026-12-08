@@ -174,8 +174,13 @@ async function mountComponent({
   defaultValues = {},
   storeDispatch = () => Promise.resolve(),
   integrations = [
-    { id: 1, type: 'local_baserow', application_id: BUILDER_ID },
-    { id: 2, type: 'other', application_id: BUILDER_ID },
+    {
+      id: 1,
+      type: 'local_baserow',
+      application_id: BUILDER_ID,
+      can_associate: true,
+    },
+    { id: 2, type: 'other', application_id: BUILDER_ID, can_associate: true },
   ],
 } = {}) {
   const registry = {
@@ -232,6 +237,125 @@ async function mountComponent({
 }
 
 describe('DataSourceForm', () => {
+  test.each([
+    { id: 1, can_associate: false },
+    {
+      id: 1,
+      can_associate: false,
+      type: 'local_baserow',
+      context_data: { databases: [{ name: 'Hidden canary' }] },
+    },
+  ])(
+    'does not mount a metadata form for a retained restricted integration: %s',
+    async (integration) => {
+      const dataSource = {
+        id: 3,
+        name: 'Saved source',
+        type: serviceType.getType(),
+        integration_id: 1,
+        table_id: 12,
+      }
+      const wrapper = await mountComponent({
+        serviceTypes: [
+          { ...serviceType, formComponent: ServiceFormStub, canBeTested: true },
+        ],
+        create: false,
+        dataSource,
+        defaultValues: dataSource,
+        integrations: [integration],
+      })
+      expect(wrapper.find('.service-form-stub').exists()).toBe(false)
+      expect(wrapper.find('.data-source-test-form-stub').exists()).toBe(true)
+      expect(
+        wrapper.findComponent(IntegrationDropdownStub).props('modelValue')
+      ).toBe(1)
+      expect(wrapper.html()).not.toContain('Hidden canary')
+      expect(wrapper.find('input').element.value).toBe('Saved source')
+    }
+  )
+
+  test('preserves retained settings when integration metadata becomes restricted and permits rebinding', async () => {
+    const MetadataForm = defineComponent({
+      name: 'MetadataForm',
+      props: ['databases', 'defaultValues'],
+      emits: ['values-changed'],
+      watch: {
+        databases: {
+          immediate: true,
+          handler(databases) {
+            if (!databases.length)
+              this.$emit('values-changed', {
+                table_id: null,
+                view_id: null,
+                filters: [],
+                field_mappings: [],
+              })
+          },
+        },
+      },
+      template: '<div class="metadata-form" />',
+    })
+    const dataSource = {
+      id: 3,
+      name: 'Saved source',
+      type: serviceType.getType(),
+      integration_id: 1,
+      table_id: 12,
+      view_id: 13,
+      filters: [{ field: 14 }],
+      field_mappings: [{ field_id: 15 }],
+    }
+    const allowed = {
+      id: 1,
+      type: 'local_baserow',
+      application_id: BUILDER_ID,
+      can_associate: true,
+      context_data: { databases: [{ id: 2, tables: [] }] },
+    }
+    const permitted = { ...allowed, id: 2 }
+    const wrapper = await mountComponent({
+      serviceTypes: [
+        { ...serviceType, formComponent: MetadataForm, canBeTested: true },
+      ],
+      create: false,
+      dataSource,
+      defaultValues: dataSource,
+      integrations: [allowed, permitted],
+    })
+    expect(wrapper.find('.metadata-form').exists()).toBe(true)
+    await wrapper.setProps({
+      integrations: [{ id: 1, can_associate: false }, permitted],
+    })
+    await flushPromises()
+    expect(wrapper.find('.metadata-form').exists()).toBe(false)
+    expect(wrapper.find('.data-source-test-form-stub').exists()).toBe(true)
+    expect(
+      wrapper.findComponent(IntegrationDropdownStub).props('integrations')
+    ).toContainEqual({ id: 1, can_associate: false })
+    const changes = (wrapper.emitted('values-changed') || []).map(
+      ([change]) => change
+    )
+    expect(
+      changes.some(
+        (change) =>
+          'table_id' in change ||
+          'view_id' in change ||
+          'filters' in change ||
+          'field_mappings' in change
+      )
+    ).toBe(false)
+    expect(dataSource.table_id).toBe(12)
+    await wrapper
+      .findComponent(IntegrationDropdownStub)
+      .vm.$emit('update:modelValue', 2)
+    await nextTick()
+    expect(wrapper.find('.metadata-form').exists()).toBe(true)
+    await wrapper.setProps({
+      integrations: [{ ...permitted, can_associate: false }],
+    })
+    expect(wrapper.find('.metadata-form').exists()).toBe(false)
+  })
+
   test('groups service types under their integration type', async () => {
     const wrapper = await mountComponent()
     const actionDropdown = wrapper.findComponent(GroupedDropdownStub)
@@ -271,7 +395,12 @@ describe('DataSourceForm', () => {
 
     const connectionDropdown = wrapper.findComponent(IntegrationDropdownStub)
     expect(connectionDropdown.props('integrations')).toEqual([
-      { id: 1, type: 'local_baserow', application_id: BUILDER_ID },
+      {
+        id: 1,
+        type: 'local_baserow',
+        application_id: BUILDER_ID,
+        can_associate: true,
+      },
     ])
     expect(connectionDropdown.props('modelValue')).toBe(1)
   })
@@ -288,11 +417,13 @@ describe('DataSourceForm', () => {
     id,
     type: 'local_baserow',
     application_id: BUILDER_ID,
+    can_associate: true,
   })
   const ofWorkspace = (id) => ({
     id,
     type: 'local_baserow',
     application_id: SHARED_APPLICATION_ID,
+    can_associate: true,
   })
 
   test.each([
