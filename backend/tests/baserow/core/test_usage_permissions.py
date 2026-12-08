@@ -115,7 +115,7 @@ def test_workspace_integration_intersects_both_policies(
             LocalBaserowListRowsUserServiceType().prepare_values(
                 {"integration_id": integration.id}, member
             )
-    # Admins can still manage resources they haven't been delegated to use.
+    # Workspace admins retain full access regardless of the policy.
     assert [i.id for i in service.get_integrations(admin, shared)] == [integration.id]
 
 
@@ -574,7 +574,7 @@ def test_shared_policy_manager_invalidates_cached_owner_configuration(
     from baserow.core.integrations.models import IntegrationUsagePermissions
 
     member = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=member)
+    workspace = data_fixture.create_workspace(members=[member])
     if resource == "identity":
         owner = data_fixture.create_identity(workspace=workspace)
         model = IdentityUsagePermissions
@@ -698,3 +698,47 @@ def test_database_button_retains_integration_after_association_revocation(
             },
             member,
         )
+
+
+@pytest.mark.django_db
+def test_workspace_administrators_always_have_delegation_access(data_fixture):
+    """Explicit exclusions cannot block an active workspace administrator."""
+    from baserow.api.integrations.serializers import IntegrationSerializer
+    from baserow.core.models import WorkspaceUser
+
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    outsider = data_fixture.create_user(is_staff=True)
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    identity = IdentityService().create_identity(
+        admin, workspace, name="Restricted", usage_permissions=[person(member)]
+    )
+    shared = data_fixture.create_shared_application(workspace=workspace)
+    integration = data_fixture.create_local_baserow_integration(
+        application=shared,
+        authorized_identity=identity,
+        usage_permissions=[person(member)],
+    )
+    assert identity in IdentityService().list_identities(
+        admin, workspace, for_selection=True
+    )
+    assert IntegrationUsagePermissionsHandler.allows_association(integration, admin)
+    assert (
+        IntegrationSerializer(integration, context={"user": admin}).data[
+            "can_associate"
+        ]
+        is True
+    )
+    assert not IntegrationUsagePermissionsHandler.allows_association(
+        integration, outsider
+    )
+    admin.is_active = False
+    assert not IntegrationUsagePermissionsHandler.allows_association(integration, admin)
+    admin.is_active = True
+    membership = WorkspaceUser.objects.get(workspace=workspace, user=admin)
+    membership.permissions = "MEMBER"
+    membership.save()
+    assert not IntegrationUsagePermissionsHandler.allows_association(integration, admin)
+    membership.permissions = "ADMIN"
+    membership.save()
+    assert IntegrationUsagePermissionsHandler.allows_association(integration, admin)

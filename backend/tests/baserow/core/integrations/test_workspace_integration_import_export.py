@@ -510,7 +510,7 @@ def test_snapshot_storage_preserves_references_but_restore_checks_current_policy
     )
 
     assert _data_source_integration_id(restored.id) == (
-        integration.id if allowed else None
+        integration.id if allowed or not explicit_actor else None
     )
     assert _data_source_integration_id(builder.id) == integration.id
 

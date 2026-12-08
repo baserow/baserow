@@ -139,7 +139,8 @@ class UsagePermissions:
 
         Empty policies allow everyone; callers enforce general access separately.
         Explicit policies require an active authenticated workspace member, either
-        named directly or included in a selected team. Grants are not cached.
+        named directly or included in a selected team. Workspace administrators
+        always have access. Grants are not cached.
 
         :param policy: The restriction to evaluate, or None for Everyone.
         :param user: The actor requesting access, if one is available.
@@ -151,8 +152,11 @@ class UsagePermissions:
         if user is None or not user.is_authenticated or not user.is_active:
             return False
         user_type = subject_type_registry.get("auth.User")
-        if not user_type.is_in_workspace(user, workspace):
+        role_uid = user_type.get_workspace_role_uids([user], workspace).get(user.id)
+        if role_uid is None:
             return False
+        if role_uid == "ADMIN":
+            return True
         for entry in policy:
             if entry["subject_type"] == "auth.User":
                 if entry["subject_id"] == user.id:

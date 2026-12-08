@@ -2236,7 +2236,7 @@
   "usagePermissions": {
     "sectionTitle": "Usage permission",
     "title": "Who can use it?",
-    "description": "Choose who can associate this identity or integration with an application or service. Existing associations and access to their data are unaffected.",
+    "description": "Choose who can associate this identity or integration with an application or service. Existing associations and access to their data are unaffected. Workspace administrators always have access.",
     "everyone": "Everyone in the workspace",
     "everyoneDescription": "All current and future workspace members.",
     "search": "Search people and teams",

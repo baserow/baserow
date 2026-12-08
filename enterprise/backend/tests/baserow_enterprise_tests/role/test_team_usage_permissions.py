@@ -14,6 +14,7 @@ def test_team_usage_tracks_live_membership(enterprise_data_fixture, enable_enter
     team = fixture.create_team(workspace=workspace)
     policy = [{"subject_type": "baserow_enterprise.Team", "subject_id": team.id}]
     UsagePermissions.validate(policy, workspace)
+    assert UsagePermissions.allows(policy, admin, workspace)
     assert not UsagePermissions.allows(policy, member, workspace)
     membership = fixture.create_subject(team=team, subject=member)
     assert UsagePermissions.allows(policy, member, workspace)
