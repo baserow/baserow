@@ -126,8 +126,9 @@ class IntegrationHandler:
         id_mapping: Dict[str, Any],
         workspace_id: int | None,
         import_export_config: ImportExportConfig,
+        application_id: int | None = None,
     ) -> None:
-        """Seed shared references that the copying or restoring actor may associate.
+        """Filter retained integration references for the copying or restoring actor.
 
         Actorless snapshot storage retains its references. Explicit remappings
         take priority; identity mappings, including MirrorDict, are filtered so
@@ -136,6 +137,7 @@ class IntegrationHandler:
         :param id_mapping: Import mappings, updated in place.
         :param workspace_id: The workspace containing shared integrations.
         :param import_export_config: Copy mode and the copying or restoring actor.
+        :param application_id: The owning application for copies within that application.
         """
         has_mapping = "integrations" in id_mapping
         integrations = id_mapping.setdefault("integrations", {})
@@ -145,21 +147,24 @@ class IntegrationHandler:
         actor = import_export_config.copied_by or import_export_config.restored_by
         if has_mapping and actor is None:
             return
-        shared = self.get_integrations(
+        scope = Q(application__sharedapplication__isnull=False)
+        if actor is not None and application_id is not None:
+            scope |= Q(application_id=application_id)
+        candidates = self.get_integrations(
             base_queryset=Integration.objects_and_trash.filter(
-                application__sharedapplication__isnull=False,
-                application__workspace_id=workspace_id,
+                scope, application__workspace_id=workspace_id
             ),
             specific=actor is not None,
+            with_cache=actor is not None,
         )
-        for integration in shared:
+        for integration in candidates:
             if has_mapping and integrations.get(integration.id) != integration.id:
                 continue
             integrations[integration.id] = (
                 integration.id
                 if actor is None
                 or IntegrationUsagePermissionsHandler.allows_association(
-                    integration, actor
+                    integration, actor, with_cache=True
                 )
                 else None
             )

@@ -422,7 +422,10 @@ class PageHandler:
             copied_by=copied_by,
         )
         IntegrationHandler().prepare_integration_id_mapping(
-            id_mapping, builder.workspace_id, import_export_config
+            id_mapping,
+            builder.workspace_id,
+            import_export_config,
+            application_id=builder.id,
         )
 
         new_page_clone = self.import_page(

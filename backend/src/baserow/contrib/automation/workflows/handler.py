@@ -468,7 +468,10 @@ class AutomationWorkflowHandler:
         id_mapping["automation_workflows"] = MirrorDict()
 
         IntegrationHandler().prepare_integration_id_mapping(
-            id_mapping, automation.workspace_id, import_export_config
+            id_mapping,
+            automation.workspace_id,
+            import_export_config,
+            application_id=automation.id,
         )
 
         new_workflow_clone = self.import_workflow(

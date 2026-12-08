@@ -590,6 +590,7 @@ class ElementHandler:
             ImportExportConfig(
                 include_permission_data=True, is_duplicate=True, copied_by=copied_by
             ),
+            application_id=element.page.builder_id,
         )
 
         duplication = self._duplicate_element_recursive(
