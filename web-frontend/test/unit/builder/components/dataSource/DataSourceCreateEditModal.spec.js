@@ -5,6 +5,17 @@ import { flushPromises } from '@vue/test-utils'
 import DataSourceCreateEditModal from '@baserow/modules/builder/components/dataSource/DataSourceCreateEditModal'
 import { ELEMENT_EVENTS } from '@baserow/modules/builder/enums'
 
+const ModalStub = defineComponent({
+  name: 'Modal',
+  emits: ['show', 'hidden'],
+  methods: {
+    hide() {
+      this.$emit('hidden')
+    },
+  },
+  template: '<div><slot /></div>',
+})
+
 const DataSourceFormStub = defineComponent({
   name: 'DataSourceForm',
   emits: ['saved'],
@@ -26,7 +37,7 @@ async function mountComponent(dispatch) {
     global: {
       provide: { builder, currentPage },
       stubs: {
-        Modal: { template: '<div><slot /></div>' },
+        Modal: ModalStub,
         DataSourceForm: DataSourceFormStub,
         Error: true,
         Alert: true,
@@ -51,19 +62,115 @@ async function mountComponent(dispatch) {
   })
 }
 
+function callsOf(dispatch, action) {
+  return dispatch.mock.calls.filter(([name]) => name === action)
+}
+
 describe('DataSourceCreateEditModal', () => {
-  test('the elements fetch the data source again when a test saved it', async () => {
+  test('the elements fetch the data source again when the modal closes after a test saved it', async () => {
     const dispatch = vi.fn().mockResolvedValue({})
     const wrapper = await mountComponent(dispatch)
+    const modal = wrapper.findComponent(ModalStub)
 
+    modal.vm.$emit('show')
     wrapper.findComponent(DataSourceFormStub).vm.$emit('saved')
     await flushPromises()
 
-    expect(dispatch).toHaveBeenCalledWith('element/emitElementEvent', {
-      event: ELEMENT_EVENTS.DATA_SOURCE_AFTER_UPDATE,
-      elements: [...elements[1], ...elements[2]],
-      dataSourceId: dataSource.id,
-      builder,
-    })
+    expect(callsOf(dispatch, 'element/emitElementEvent')).toHaveLength(0)
+
+    modal.vm.$emit('hidden')
+    await flushPromises()
+
+    expect(callsOf(dispatch, 'element/emitElementEvent')).toEqual([
+      [
+        'element/emitElementEvent',
+        {
+          event: ELEMENT_EVENTS.DATA_SOURCE_AFTER_UPDATE,
+          elements: [...elements[1], ...elements[2]],
+          dataSourceId: dataSource.id,
+          builder,
+        },
+      ],
+    ])
+
+    modal.vm.$emit('hidden')
+    await flushPromises()
+
+    expect(callsOf(dispatch, 'element/emitElementEvent')).toHaveLength(1)
+  })
+
+  test('closing without a test that saved does not refresh the elements', async () => {
+    const dispatch = vi.fn().mockResolvedValue({})
+    const wrapper = await mountComponent(dispatch)
+    const modal = wrapper.findComponent(ModalStub)
+
+    modal.vm.$emit('show')
+    modal.vm.$emit('hidden')
+    await flushPromises()
+
+    expect(callsOf(dispatch, 'element/emitElementEvent')).toHaveLength(0)
+  })
+
+  test('the page content refresh is held while the modal is open', async () => {
+    const dispatch = vi.fn().mockResolvedValue({})
+    const wrapper = await mountComponent(dispatch)
+    const modal = wrapper.findComponent(ModalStub)
+
+    modal.vm.$emit('show')
+    await flushPromises()
+
+    expect(
+      callsOf(dispatch, 'dataSourceContent/holdPageDataSourceContentFetch')
+    ).toEqual([
+      [
+        'dataSourceContent/holdPageDataSourceContentFetch',
+        { page: currentPage },
+      ],
+      [
+        'dataSourceContent/holdPageDataSourceContentFetch',
+        { page: sharedPage },
+      ],
+    ])
+    expect(
+      callsOf(dispatch, 'dataSourceContent/releasePageDataSourceContentFetch')
+    ).toHaveLength(0)
+
+    modal.vm.$emit('hidden')
+    await flushPromises()
+
+    expect(
+      callsOf(dispatch, 'dataSourceContent/releasePageDataSourceContentFetch')
+    ).toEqual([
+      [
+        'dataSourceContent/releasePageDataSourceContentFetch',
+        { page: currentPage },
+      ],
+      [
+        'dataSourceContent/releasePageDataSourceContentFetch',
+        { page: sharedPage },
+      ],
+    ])
+  })
+
+  test('the page content refresh is released when the modal unmounts without hiding', async () => {
+    const dispatch = vi.fn().mockResolvedValue({})
+    const wrapper = await mountComponent(dispatch)
+
+    wrapper.findComponent(ModalStub).vm.$emit('show')
+    await flushPromises()
+    wrapper.unmount()
+
+    expect(
+      callsOf(dispatch, 'dataSourceContent/releasePageDataSourceContentFetch')
+    ).toEqual([
+      [
+        'dataSourceContent/releasePageDataSourceContentFetch',
+        { page: currentPage },
+      ],
+      [
+        'dataSourceContent/releasePageDataSourceContentFetch',
+        { page: sharedPage },
+      ],
+    ])
   })
 })

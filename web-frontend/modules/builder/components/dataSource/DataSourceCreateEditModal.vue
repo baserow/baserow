@@ -1,5 +1,5 @@
 <template>
-  <Modal ref="modal" wide @show="onShow">
+  <Modal ref="modal" wide @show="onShow" @hidden="onClosed">
     <h2 class="box__title">
       {{
         create
@@ -28,7 +28,7 @@
         }"
         @values-changed="onValuesChanged"
         @submitted="onFormSubmit($event)"
-        @saved="emitDataSourceUpdated"
+        @saved="elementsOutdated = true"
       />
 
       <div class="actions">
@@ -84,6 +84,8 @@ export default {
       loading: false,
       changed: false,
       currentDefaultValues: {},
+      heldPages: [],
+      elementsOutdated: false,
     }
   },
   computed: {
@@ -150,16 +152,24 @@ export default {
       this.currentDefaultValues = { ...this.dataSource }
     },
   },
+  beforeUnmount() {
+    this.onClosed()
+  },
   methods: {
     ...mapActions({
       actionCreateDataSource: 'dataSource/create',
       actionUpdateDataSource: 'dataSource/update',
     }),
     /**
-     * The elements using the data source fetch its data again. Also called when
-     * the data source form saves before a test.
+     * Makes the elements that use this data source fetch its data again.
+     * Called right after a normal save. When a test saved the data source,
+     * the call is postponed to `onClosed`, so several tests lead to a
+     * single refresh once the modal is closed.
      */
     emitDataSourceUpdated() {
+      if (!this.dataSource) {
+        return
+      }
       this.$store.dispatch('element/emitElementEvent', {
         event: ELEMENT_EVENTS.DATA_SOURCE_AFTER_UPDATE,
         elements: this.elements,
@@ -169,6 +179,31 @@ export default {
     },
     onShow() {
       this.currentDefaultValues = { ...this.dataSource }
+      if (!this.heldPages.length) {
+        this.heldPages = [this.currentPage, this.sharedPage].filter(Boolean)
+        this.heldPages.forEach((page) => {
+          this.$store.dispatch(
+            'dataSourceContent/holdPageDataSourceContentFetch',
+            { page }
+          )
+        })
+      }
+    },
+    /**
+     * Called when the modal hides or unmounts. Safe to call more than once.
+     */
+    onClosed() {
+      if (this.elementsOutdated) {
+        this.elementsOutdated = false
+        this.emitDataSourceUpdated()
+      }
+      this.heldPages.forEach((page) => {
+        this.$store.dispatch(
+          'dataSourceContent/releasePageDataSourceContentFetch',
+          { page }
+        )
+      })
+      this.heldPages = []
     },
     onValuesChanged(values) {
       if (!this.dataSourceId) {
@@ -211,6 +246,7 @@ export default {
             values: differences,
           })
           this.$emit('updated', updatedDataSource)
+          this.elementsOutdated = false
           this.emitDataSourceUpdated()
           saved = true
         }
