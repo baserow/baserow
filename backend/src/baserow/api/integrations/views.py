@@ -230,7 +230,7 @@ class WorkspaceIntegrationsView(APIView):
                     "shared_application": shared_application,
                     "integration_types": integration_types,
                     "integrations": integrations,
-                },
+                }
             ).data
         )
 
