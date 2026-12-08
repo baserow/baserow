@@ -768,6 +768,15 @@ def test_agent_configuration_minimizes_retained_forbidden_identity(data_fixture)
     assert payload["run_as"] == {"id": identity.id, "can_associate": False}
     assert list(service.get_run_as_identities(member, agent.id)) == []
 
+    IdentityUsagePermissionsHandler.set(identity, [person(member)])
+    for actor in (member, admin):
+        allowed = AgentConfigurationSerializer(
+            configuration, context={"user": actor}
+        ).data["run_as"]
+        assert allowed["id"] == identity.id
+        assert allowed["name"] == identity.first_name
+        assert "can_associate" not in allowed
+
 
 @pytest.mark.django_db
 def test_workspace_administrators_always_have_delegation_access(data_fixture):

@@ -30,11 +30,9 @@ from baserow.contrib.agent.validators import (
 )
 from baserow.core.chat_runs.constants import ChatRunStepStatus
 from baserow.core.generative_ai.constants import ReasoningEffort
-from baserow.core.identities.handler import IdentityHandler
 from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.services.registries import service_type_registry
 from baserow.core.tools.errors import ToolErrorCode
-from baserow.core.usage_permissions.handler import UsagePermissions
 from baserow.core.user.identity import is_identity
 
 READINESS_CHOICES = [state.value for state in AgentReadinessState]
@@ -246,10 +244,8 @@ class AgentConfigurationSerializer(serializers.Serializer):
         if (
             user is not None
             and is_identity(run_as.subject)
-            and not UsagePermissions.allows(
-                IdentityUsagePermissionsHandler.get(run_as.subject),
-                user,
-                IdentityHandler.get_workspace(run_as.subject),
+            and not IdentityUsagePermissionsHandler.allows_association(
+                run_as.subject, user
             )
         ):
             return {"id": run_as.subject_id, "can_associate": False}
