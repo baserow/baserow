@@ -1569,6 +1569,12 @@ export class CoreGotoActionNodeType extends ActionNodeTypeMixin(
   }
 }
 
+// True while a wait node resolves the name of a data reference for its default
+// label. That name comes from the schema of the previous nodes, whose titles
+// are the labels of those nodes, so every unnamed wait node among them is asked
+// for its default label in turn.
+let resolvingWaitReferenceName = false
+
 export class CoreWaitActionNodeType extends ActionNodeTypeMixin(NodeType) {
   // A wait only fails on its duration, which a retry evaluates the same way.
   hasErrorPolicy = false
@@ -1617,6 +1623,13 @@ export class CoreWaitActionNodeType extends ActionNodeTypeMixin(NodeType) {
 
     const referenceName = (path) => {
       const parts = _.toPath(path)
+      // The wait nodes this lookup asks for their label don't look up their
+      // own references, otherwise the work would double with every unnamed
+      // wait node before this one.
+      if (resolvingWaitReferenceName) {
+        return parts.at(-1)
+      }
+      resolvingWaitReferenceName = true
       try {
         const workflow = this.app.$store.getters['automationWorkflow/getById'](
           automation,
@@ -1633,7 +1646,10 @@ export class CoreWaitActionNodeType extends ActionNodeTypeMixin(NodeType) {
         if (title) {
           return title
         }
-      } catch {}
+      } catch {
+      } finally {
+        resolvingWaitReferenceName = false
+      }
       return parts.at(-1)
     }
 

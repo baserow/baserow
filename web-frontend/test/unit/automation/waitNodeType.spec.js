@@ -159,6 +159,82 @@ describe('CoreWaitActionNodeType', () => {
       ).toBe('nodeType.waitUntilLabel:{"target":"field_4 09:00"}')
     })
 
+    // A workflow that starts with a node returning a "Booking date", followed
+    // by unnamed wait nodes that each wait until the given formula.
+    const makeWaitChain = (waitCount, formula) => {
+      const nodes = [
+        {
+          id: 1,
+          workflow: 2,
+          type: 'http_request',
+          label: 'Fetch',
+          service: {
+            schema: {
+              type: 'object',
+              properties: {
+                booking_date: { type: 'string', title: 'Booking date' },
+              },
+            },
+          },
+        },
+        ...Array.from({ length: waitCount }, (_, index) => ({
+          id: index + 2,
+          workflow: 2,
+          type: 'wait',
+          label: '',
+          service: {
+            mode: 'until',
+            until: { formula, mode: 'simple' },
+            schema: {
+              type: 'object',
+              properties: {
+                wait_until: { type: 'string', title: 'Wait until' },
+              },
+            },
+          },
+        })),
+      ]
+      const graph = { 0: 1 }
+      nodes.forEach((node, index) => {
+        const next = nodes[index + 1]
+        graph[node.id] = next ? { next: { '': [next.id] } } : {}
+      })
+      const workflow = {
+        id: 2,
+        nodes,
+        nodeMap: Object.fromEntries(nodes.map((node) => [`${node.id}`, node])),
+        graph,
+      }
+      return { automation: { id: 1, workflows: [workflow] }, nodes }
+    }
+
+    test('a data reference is looked up once, however many unnamed wait nodes come before', () => {
+      const { automation, nodes } = makeWaitChain(
+        12,
+        "get('previous_node.1.booking_date')"
+      )
+      const getDataSchema = vi.spyOn(
+        testApp.getRegistry().get('automationDataProvider', 'previous_node'),
+        'getDataSchema'
+      )
+
+      expect(
+        makeLabelNodeType().getDefaultLabel({ automation, node: nodes.at(-1) })
+      ).toBe('nodeType.waitUntilLabel:{"target":"Booking date"}')
+      expect(getDataSchema).toHaveBeenCalledTimes(1)
+    })
+
+    test('a data reference is still looked up after one that could not be', () => {
+      const { automation, nodes } = makeWaitChain(
+        2,
+        "concat(get('unknown.1.field_4'), ' ', get('previous_node.1.booking_date'))"
+      )
+
+      expect(
+        makeLabelNodeType().getDefaultLabel({ automation, node: nodes.at(-1) })
+      ).toBe('nodeType.waitUntilLabel:{"target":"field_4 Booking date"}')
+    })
+
     test.each([
       ['duration', 'nodeType.waitDurationGenericLabel'],
       ['until', 'nodeType.waitUntilGenericLabel'],
