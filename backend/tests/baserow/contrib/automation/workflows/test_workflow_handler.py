@@ -2882,8 +2882,8 @@ def test_clear_old_history_logs_what_each_pass_deleted(mock_logger, data_fixture
 
     mock_logger.info.assert_called_once_with(
         "Automation history cleanup deleted 2 runs older than 30 days and 2 runs "
-        "over the limit of 2 per workflow. It stopped on its time budget, the next "
-        "run continues where it left off."
+        "over the limit of 2 per workflow. It stopped on its time budget and may "
+        "have left runs, the next pass continues where it left off."
     )
 
     mock_logger.reset_mock()

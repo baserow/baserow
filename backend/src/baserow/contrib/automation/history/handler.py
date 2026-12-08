@@ -161,7 +161,8 @@ class AutomationHistoryHandler:
         :param deadline: The `time.monotonic()` value after which no new batch is
             started. `None` means no limit.
         :return: The number of runs deleted, and whether it stopped on the
-            deadline before every run was deleted.
+            deadline. It may then have left runs: it doesn't look whether the
+            batch it stopped after was the last one.
         """
 
         deleted, last_id = 0, 0
@@ -197,7 +198,7 @@ class AutomationHistoryHandler:
         :param batch_size: The maximum number of runs to delete per transaction.
         :param time_limit: The seconds after which no new batch is started.
         :return: The number of runs deleted, and whether it stopped on the time
-            limit, leaving runs to delete for a next call.
+            limit, in which case it may have left runs to delete for a next call.
         """
 
         deadline = None if time_limit is None else time.monotonic() + time_limit
@@ -235,7 +236,7 @@ class AutomationHistoryHandler:
         :param time_limit: The seconds after which no new batch is started,
             counted from when the workflows over the limit are known.
         :return: The number of runs deleted, and whether it stopped on the time
-            limit, leaving runs to delete for a next call.
+            limit, in which case it may have left runs to delete for a next call.
         """
 
         workflow_ids = list(

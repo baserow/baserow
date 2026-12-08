@@ -1178,8 +1178,8 @@ class AutomationWorkflowHandler:
         )
         if stopped_old or stopped_over:
             message += (
-                " It stopped on its time budget, the next run continues where it "
-                "left off."
+                " It stopped on its time budget and may have left runs, the next "
+                "pass continues where it left off."
             )
         logger.info(message)
 
