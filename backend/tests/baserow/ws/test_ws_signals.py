@@ -93,7 +93,10 @@ def test_identity_restore_emits_created_event(
 ):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
-    identity = IdentityService().create_identity(user, workspace, name="Writer")
+    policy = [{"subject_type": "auth.User", "subject_id": user.id}]
+    identity = IdentityService().create_identity(
+        user, workspace, name="Writer", usage_permissions=policy
+    )
     IdentityService().delete_identity(user, identity)
     mock_broadcast_to_permitted_users.reset_mock()
 
@@ -110,6 +113,9 @@ def test_identity_restore_emits_created_event(
     assert args[4]["workspace_id"] == workspace.id
     assert args[4]["identity"]["id"] == identity.id
     assert args[4]["identity"]["name"] == "Writer"
+    assert args[4]["identity"]["usage_permissions"] == [
+        {**policy[0], "subject_name": user.first_name}
+    ]
     assert args[5] is None
 
 
@@ -794,3 +800,40 @@ def test_job_started(mock_broadcast_to_users, data_fixture):
             "updated_on": "2024-01-01T12:00:00Z",
         },
     }
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("event_name", ["identity_created", "identity_updated"])
+@patch("baserow.ws.signals.broadcast_to_permitted_users")
+@pytest.mark.websockets
+def test_raw_identity_events_load_named_policy_data(
+    mock_broadcast, data_fixture, event_name
+):
+    """Role/team/restore emitters may supply raw domain instances without labels."""
+    from baserow.core.identities import signals as identity_signals
+    from baserow.core.identities.usage_permissions import (
+        IdentityUsagePermissionsHandler,
+    )
+    from baserow.core.models import User
+
+    admin = data_fixture.create_user()
+    delegate = data_fixture.create_user(first_name="Delegate")
+    workspace = data_fixture.create_workspace(user=admin, members=[delegate])
+    identity = data_fixture.create_identity(workspace=workspace)
+    policy = [
+        {"subject_type": "auth.User", "subject_id": delegate.id},
+        {"subject_type": "auth.User", "subject_id": 999999999},
+    ]
+    IdentityUsagePermissionsHandler.set(identity, policy)
+    raw_identity = User.objects_and_identities.select_related("profile").get(
+        pk=identity.id
+    )
+    assert not hasattr(raw_identity, "usage_permissions_for_response")
+    getattr(identity_signals, event_name).send(User, identity=raw_identity, user=admin)
+    payload = mock_broadcast.delay.call_args[0][4]
+    assert payload["type"] == event_name
+    assert payload["identity"]["usage_permissions"] == [
+        {**policy[0], "subject_name": "Delegate"},
+        {**policy[1], "subject_name": "999999999"},
+    ]
+    assert IdentityUsagePermissionsHandler.get(raw_identity) == policy

@@ -3,8 +3,7 @@ from typing import Any
 from rest_framework import serializers
 
 from baserow.api.mixins import UnknownFieldRaisesExceptionSerializerMixin
-from baserow.core.registries import subject_type_registry
-from baserow.core.usage_permissions.handler import USAGE_SUBJECT_TYPES, UsagePermissions
+from baserow.core.usage_permissions.handler import USAGE_SUBJECT_TYPES
 from baserow.core.usage_permissions.types import UsagePolicy
 
 
@@ -34,26 +33,14 @@ class UsagePermissionsField(serializers.ListField):
         value = super().run_validation(data)
         return None if value == [] else value
 
+    def get_attribute(self, instance):
+        if self.read_only and hasattr(instance, "usage_permissions_for_response"):
+            return instance.usage_permissions_for_response
+        return super().get_attribute(instance)
+
     def to_representation(self, value: UsagePolicy) -> UsagePolicy:
-        """Resolve display names in batches, keeping request values canonical."""
-        if not value:
-            return None
-        if not self.read_only:
-            return super().to_representation(value)
-        subjects = UsagePermissions.subjects(value, with_cache=True)
-        result = []
-        for entry in value:
-            subject_type = subject_type_registry.registry.get(entry["subject_type"])
-            subject = subjects.get((entry["subject_type"], entry["subject_id"]))
-            result.append(
-                {
-                    **entry,
-                    "subject_name": subject_type.get_display_name(subject)
-                    if subject
-                    else str(entry["subject_id"]),
-                }
-            )
-        return result
+        """Keep Everyone normalized while formatting already named policy data."""
+        return super().to_representation(value) if value else None
 
 
 class UsageSubjectParamsSerializer(serializers.Serializer):

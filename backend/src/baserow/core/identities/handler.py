@@ -86,6 +86,12 @@ class IdentityHandler:
         IdentityUsagePermissionsHandler.prepare_subject_names(
             [IdentityUsagePermissionsHandler.get(identity) for identity in identities]
         )
+        for identity in identities:
+            identity.usage_permissions_for_response = (
+                IdentityUsagePermissionsHandler.get_named_policy(
+                    IdentityUsagePermissionsHandler.get(identity)
+                )
+            )
         return identities
 
     def get_queryset(
@@ -131,7 +137,7 @@ class IdentityHandler:
         except User.DoesNotExist as exc:
             raise IdentityDoesNotExist() from exc
         self.get_workspace_user(identity)
-        return identity
+        return identity if for_update else self.get_identities([identity])[0]
 
     @transaction.atomic
     def create_identity(self, workspace: Workspace, **values: Any) -> User:

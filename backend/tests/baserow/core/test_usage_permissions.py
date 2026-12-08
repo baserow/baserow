@@ -1067,7 +1067,10 @@ def test_delegate_names_are_loaded_once_for_distinct_response_policies(
         with django_assert_num_queries(1):
             UsagePermissions.prepare_subject_names(policies)
         with django_assert_num_queries(0):
-            payloads = [field.to_representation(policy) for policy in policies]
+            payloads = [
+                field.to_representation(UsagePermissions.get_named_policy(policy))
+                for policy in policies
+            ]
     for delegate, payload in zip(delegates, payloads):
         assert payload == [
             {**person(delegate), "subject_name": delegate.first_name},
@@ -1431,3 +1434,66 @@ def test_identity_handler_loads_only_bounded_page_without_replacing_instances(
     ]
     if materialized:
         assert all(result[index] is identity for index, identity in enumerate(page))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("resource", ["identity", "integration"])
+def test_handlers_populate_policy_names_before_serialization(
+    data_fixture, django_assert_num_queries, mocker, resource
+):
+    """Serializers format handler data without resolving names or changing storage."""
+    from baserow.api.identities.serializers import IdentitySerializer
+    from baserow.api.integrations.serializers import IntegrationSerializer
+    from baserow.core.identities.handler import IdentityHandler
+    from baserow.core.integrations.handler import IntegrationHandler
+    from baserow.core.registries import subject_type_registry
+
+    admin = data_fixture.create_user()
+    delegate = data_fixture.create_user(first_name="Delegate")
+    workspace = data_fixture.create_workspace(user=admin, members=[delegate])
+    if resource == "identity":
+        owner = data_fixture.create_identity(workspace=workspace)
+        handler = IdentityUsagePermissionsHandler
+        serializer = IdentitySerializer
+    else:
+        owner = data_fixture.create_smtp_integration(
+            application=data_fixture.create_shared_application(workspace=workspace)
+        )
+        handler = IntegrationUsagePermissionsHandler
+        serializer = IntegrationSerializer
+    policy = [person(delegate)]
+    handler.set(owner, policy)
+    if resource == "identity":
+        response = IdentityHandler().get_identity(
+            owner.id, IdentityHandler().get_queryset(workspace)
+        )
+    else:
+        response = IntegrationHandler().get_integration(owner.id, with_cache=True)
+    assert response.usage_permissions_for_response == [
+        {**person(delegate), "subject_name": "Delegate"}
+    ]
+    mocker.patch.object(
+        subject_type_registry.get("auth.User"),
+        "get_display_name",
+        side_effect=AssertionError("Serializer must not resolve delegate names"),
+    )
+    with django_assert_num_queries(0):
+        payload = serializer(response).data
+    assert payload["usage_permissions"] == response.usage_permissions_for_response
+    assert handler.get(response) == policy
+    assert policy == [person(delegate)]
+    assert (
+        handler.policy_model.objects.filter(
+            **{handler.policy_model.owner_field_name: owner}
+        )
+        .values_list("subjects", flat=True)
+        .get()
+        == policy
+    )
+    # Updating an already-read owner discards derived labels, including an old
+    # Everyone snapshot: the raw fallback must never hide the new restriction.
+    handler.set(response, None)
+    response.usage_permissions_for_response = None
+    handler.set(response, policy)
+    assert not hasattr(response, "usage_permissions_for_response")
+    assert serializer(response).data["usage_permissions"] == policy

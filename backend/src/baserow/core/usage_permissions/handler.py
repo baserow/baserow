@@ -97,6 +97,26 @@ class UsagePermissions:
         }
 
     @classmethod
+    def get_named_policy(cls, policy: UsagePolicy) -> UsagePolicy:
+        """Return display names on new policy entries without modifying stored data."""
+        if not policy:
+            return None
+        subjects = cls.subjects(policy, with_cache=True)
+        named = []
+        for entry in policy:
+            subject = subjects.get((entry["subject_type"], entry["subject_id"]))
+            subject_type = subject_type_registry.registry.get(entry["subject_type"])
+            named.append(
+                {
+                    **entry,
+                    "subject_name": subject_type.get_display_name(subject)
+                    if subject is not None
+                    else str(entry["subject_id"]),
+                }
+            )
+        return named
+
+    @classmethod
     def prepare_subject_names(cls, policies: list[UsagePolicy]) -> None:
         """Load unique delegate references for the policies in one response."""
         if not settings.BASEROW_USE_LOCAL_CACHE:

@@ -447,7 +447,9 @@ def identity_created(sender, identity, user=None, **kwargs):
         user,
         lambda: {
             "type": "identity_created",
-            "identity": IdentitySerializer(identity).data,
+            "identity": IdentitySerializer(
+                IdentityHandler.get_identities([identity])[0]
+            ).data,
         },
     )
 
@@ -464,7 +466,9 @@ def identity_updated(sender, identity, user, updated_fields=(), **kwargs):
         user,
         lambda: {
             "type": "identity_updated",
-            "identity": IdentitySerializer(identity).data,
+            "identity": IdentitySerializer(
+                IdentityHandler.get_identities([identity])[0]
+            ).data,
         },
     )
 
