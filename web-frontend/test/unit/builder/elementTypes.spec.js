@@ -1169,6 +1169,24 @@ describe('elementTypes tests', () => {
         elementType.parseInputValue({ duration_format: 'unknown' }, '1:30')
       ).toBe(5400)
     })
+    test('DurationInputElementType | a sign with no digits is not a duration.', () => {
+      const elementType = new DurationInputElementType()
+      const element = { duration_format: 'h:mm', required: true }
+      expect(elementType.parseInputValue(element, '-')).toBe('-')
+      expect(elementType.parseInputValue(element, ' - ')).toBe('-')
+      expect(elementType.isValid(element, '-')).toBe(false)
+      expect(
+        elementType.isValid(element, elementType.parseInputValue(element, '-0'))
+      ).toBe(true)
+
+      vi.spyOn(elementType, 'resolveFormula').mockReturnValue('-')
+      expect(
+        elementType.getInitialFormDataValue(
+          { ...element, default_value: {} },
+          {}
+        )
+      ).toBe(null)
+    })
   })
 
   describe('elementType isDisallowedReason for base elements', () => {

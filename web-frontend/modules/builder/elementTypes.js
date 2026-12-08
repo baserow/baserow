@@ -2592,6 +2592,11 @@ export class DurationInputElementType extends FormElementType {
       if (value === '') {
         return null
       }
+      // Text without a digit is not a duration, although the parser reads a
+      // lone "-" as 0.
+      if (!/\d/.test(value)) {
+        return value
+      }
     }
     const format = this.getDurationFormat(element)
     let seconds

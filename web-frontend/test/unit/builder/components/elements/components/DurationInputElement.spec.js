@@ -103,6 +103,28 @@ describe('DurationInputElement', () => {
     }
   })
 
+  test('does not accept a sign with no digits as a duration', async () => {
+    const wrapper = await mountDurationInput({ required: true })
+    try {
+      await wrapper.get('input').setValue('-')
+      await wrapper.get('input').trigger('blur')
+      expect(wrapper.get('input').element.value).toBe('-')
+      expect(wrapper.text()).toContain(
+        'durationInputElementForm.invalidDurationError'
+      )
+      const entry = store.getters['formData/getElementFormEntry'](page, '42')
+      expect(entry.value).toBe('-')
+      expect(entry.isValid).toBe(false)
+
+      await wrapper.get('input').setValue('-1:30')
+      expect(wrapper.text()).not.toContain(
+        'durationInputElementForm.invalidDurationError'
+      )
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   test('shows the out of range error for a too large duration', async () => {
     const wrapper = await mountDurationInput()
     try {
