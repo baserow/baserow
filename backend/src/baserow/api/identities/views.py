@@ -51,7 +51,6 @@ from baserow.core.identities.exceptions import (
 from baserow.core.identities.handler import IdentityHandler
 from baserow.core.identities.registries import identity_extension_type_registry
 from baserow.core.identities.service import IdentityService
-from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 
 WORKSPACE_ID_PATH_PARAMETER = OpenApiParameter(
     name="workspace_id",
@@ -146,9 +145,7 @@ class WorkspaceIdentitiesView(APIView, SearchableViewMixin, SortableViewMixin):
             queryset = queryset.order_by(*queryset.query.order_by, "id")
         paginator = PageNumberPagination(limit_page_size=200)
         page = paginator.paginate_queryset(queryset, request, view=self)
-        IdentityUsagePermissionsHandler.prepare_subject_names(
-            [IdentityUsagePermissionsHandler.get(identity) for identity in page]
-        )
+        page = IdentityHandler().get_identities(base_queryset=page)
         serialized_identities = (
             identity_extension_type_registry.annotate_serialized_identities(
                 workspace, page, IdentitySerializer(page, many=True).data, request.user

@@ -1,8 +1,9 @@
 import uuid
+from collections.abc import Iterable
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Prefetch, QuerySet, prefetch_related_objects
 from django.utils import timezone
 
 from baserow.core.cache import global_cache
@@ -72,6 +73,20 @@ class IdentityHandler:
                 )
             )
         )
+
+    @staticmethod
+    def get_identities(base_queryset: Iterable[User]) -> list[User]:
+        """Resolve a filtered identity page with its delegate display data.
+
+        Existing queryset relation loading is retained, and materialized pages
+        keep their instances and ordering without another identity query.
+        """
+        identities = list(base_queryset)
+        prefetch_related_objects(identities, "identity_usage_permissions")
+        IdentityUsagePermissionsHandler.prepare_subject_names(
+            [IdentityUsagePermissionsHandler.get(identity) for identity in identities]
+        )
+        return identities
 
     def get_queryset(
         self, workspace: Workspace, *, for_selection: bool = False

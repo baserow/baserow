@@ -1078,8 +1078,9 @@ def test_delegate_names_are_loaded_once_for_distinct_response_policies(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("for_selection", [False, True])
+@pytest.mark.parametrize("page", [1, 2])
 def test_identity_list_preloads_delegate_names_only_for_current_page(
-    api_client, data_fixture, for_selection
+    api_client, data_fixture, for_selection, page
 ):
     """Pagination limits both the identity response and its delegate-name query."""
     import re
@@ -1099,23 +1100,23 @@ def test_identity_list_preloads_delegate_names_only_for_current_page(
     with CaptureQueriesContext(connection) as queries:
         response = api_client.get(
             reverse("api:identities:workspace", kwargs={"workspace_id": workspace.id}),
-            {"size": 1, "page": 1, "for_selection": for_selection},
+            {"size": 1, "page": page, "for_selection": for_selection},
             HTTP_AUTHORIZATION=f"JWT {token}",
         )
     assert response.status_code == 200
     results = response.json()["results"]
-    assert [identity["id"] for identity in results] == [identities[0].id]
+    assert [identity["id"] for identity in results] == [identities[page - 1].id]
     assert results[0]["usage_permissions"] == [
         {**person(admin), "subject_name": admin.first_name},
-        {**person(delegates[0]), "subject_name": delegates[0].first_name},
+        {**person(delegates[page - 1]), "subject_name": delegates[page - 1].first_name},
     ]
     queried_subject_ids = [
         {int(value.strip()) for value in match.split(",")}
         for query in queries.captured_queries
         for match in re.findall(r'"auth_user"\."id" IN \((\d[\d, ]*)\)', query["sql"])
     ]
-    assert queried_subject_ids.count({admin.id, delegates[0].id}) == 1
-    assert not any(delegates[1].id in ids for ids in queried_subject_ids)
+    assert queried_subject_ids.count({admin.id, delegates[page - 1].id}) == 1
+    assert not any(delegates[2 - page].id in ids for ids in queried_subject_ids)
 
 
 @pytest.mark.django_db
@@ -1400,3 +1401,33 @@ def test_delegate_validation_ignores_primed_subject_cache(data_fixture, change):
             user.delete()
         with pytest.raises(ValidationError):
             UsagePermissions.validate(policy, workspace)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("materialized", [False, True])
+def test_identity_handler_loads_only_bounded_page_without_replacing_instances(
+    data_fixture, django_assert_num_queries, materialized
+):
+    """Raw bounded reads batch policies; materialized pages keep identity and order."""
+    from baserow.core.cache import local_cache
+    from baserow.core.identities.handler import IdentityHandler
+    from baserow.core.models import User
+
+    workspace = data_fixture.create_workspace()
+    delegate = data_fixture.create_user(workspace=workspace)
+    identities = [data_fixture.create_identity(workspace=workspace) for _ in range(3)]
+    for identity in identities:
+        IdentityUsagePermissionsHandler.set(identity, [person(delegate)])
+    queryset = User.objects_and_identities.filter(
+        pk__in=[identity.id for identity in identities]
+    ).order_by("-id")[:2]
+    page = list(queryset) if materialized else queryset
+    # An unjoined identity query, one policy prefetch and one delegate batch;
+    # materialized input has already paid for the identity query.
+    with local_cache.context(), django_assert_num_queries(2 if materialized else 3):
+        result = IdentityHandler.get_identities(base_queryset=page)
+    assert [identity.id for identity in result] == [
+        identity.id for identity in reversed(identities[1:])
+    ]
+    if materialized:
+        assert all(result[index] is identity for index, identity in enumerate(page))
