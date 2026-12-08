@@ -47,7 +47,7 @@ export default {
   computed: {
     iconCssClasses() {
       const css = this.view.ical_public
-        ? ['iconoir-cancel']
+        ? ['iconoir-xmark']
         : ['iconoir-calendar']
 
       return css.join(' ')

@@ -254,7 +254,7 @@
           />
           <div v-else-if="readOnlyNote" class="agent-chat__shared">
             <i
-              class="agent-chat__shared-icon iconoir-info-empty"
+              class="agent-chat__shared-icon iconoir-info-circle"
               aria-hidden="true"
             ></i>
             <span class="agent-chat__shared-text">{{ $t(readOnlyNote) }}</span>

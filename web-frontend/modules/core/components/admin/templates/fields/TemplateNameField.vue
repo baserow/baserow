@@ -1,7 +1,7 @@
 <template>
   <div class="templates-admin-name">
     <div class="templates-admin-name__icon">
-      <i :class="row.icon || 'iconoir-view-grid'"></i>
+      <i :class="getTemplateIconClass(row.icon)"></i>
     </div>
     <div class="templates-admin-name__text">
       <div class="templates-admin-name__title">
@@ -28,6 +28,7 @@
 
 <script setup>
 import { showsListed } from '@baserow/modules/core/components/template/userTemplateStates'
+import { getTemplateIconClass } from '@baserow/modules/core/utils/templateIcons'
 
 defineProps({
   row: {

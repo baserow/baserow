@@ -95,6 +95,7 @@
                 :fields="fields"
                 :dashboard="dashboard"
                 :owner="context.owner"
+                when-empty
                 read-only
               />
             </FormGroup>

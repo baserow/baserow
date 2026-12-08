@@ -197,6 +197,13 @@ export function getUserTimeZone() {
   }
 }
 
+export function getBrowserTimezone() {
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return timezone && !timezone.toLowerCase().includes('unknown')
+    ? timezone
+    : 'UTC'
+}
+
 export class DateOnly extends Date {
   constructor(...args) {
     // We directly give the parameters to moment for flexbility

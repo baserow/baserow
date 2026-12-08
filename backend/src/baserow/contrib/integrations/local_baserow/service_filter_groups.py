@@ -1,3 +1,4 @@
+import re
 from typing import TYPE_CHECKING, Type, Union
 
 from django.db.models import Q
@@ -7,7 +8,12 @@ from baserow.contrib.database.fields.field_filters import (
     FilterBuilder,
     GroupedFiltersAdapter,
 )
+from baserow.contrib.database.views.constants import SINGLE_DATE_FILTER_TYPES
 from baserow.contrib.database.views.registries import view_filter_type_registry
+from baserow.contrib.database.views.view_filters import (
+    DATE_FILTER_TIMEZONE_SEPARATOR,
+    DateFilterOperators,
+)
 from baserow.core.formula import resolve_formula
 from baserow.core.formula.registries import formula_runtime_function_registry
 from baserow.core.services.dispatch_context import DispatchContext
@@ -61,6 +67,12 @@ class LocalBaserowServiceGroupedFiltersAdapter(GroupedFiltersAdapter):
                 self.dispatch_context,
             )
             values, operator = self.get_filter_values(resolved_value, view_filter_type)
+            values = [
+                self.prepare_filter_value(
+                    value, view_filter_type, field_object["field"]
+                )
+                for value in values
+            ]
         except Exception as exc:
             raise ServiceImproperlyConfiguredDispatchException(
                 f"The {field_name} service filter formula can't be resolved: {exc}"
@@ -81,8 +93,23 @@ class LocalBaserowServiceGroupedFiltersAdapter(GroupedFiltersAdapter):
         return AnnotatedQ(annotations, q)
 
     def get_filter_values(self, value, view_filter_type):
-        """Let each operator prepare its resolved formula value."""
-        return [view_filter_type.prepare_value(value)], "AND"
+        return [value], "AND"
+
+    def prepare_filter_value(self, value, view_filter_type, field):
+        # A plain ISO day has no timezone until it is compared to a target field.
+        # An explicitly encoded date operator already specifies its own timezone.
+        viewer_timezone = self.dispatch_context.runtime_filter_timezone
+        if (
+            viewer_timezone is not None
+            and view_filter_type.type in SINGLE_DATE_FILTER_TYPES
+            and isinstance(value, str)
+            and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)
+        ):
+            timezone = field.date_force_timezone or viewer_timezone
+            return DATE_FILTER_TIMEZONE_SEPARATOR.join(
+                (timezone, value, DateFilterOperators.EXACT_DATE.value)
+            )
+        return view_filter_type.prepare_value(value)
 
 
 MAX_FIELD_ID = 2**63 - 1
@@ -269,9 +296,7 @@ class RuntimeFilterGroupAdapter(LocalBaserowServiceGroupedFiltersAdapter):
             and value
             and not view_filter_type.accepts_multiple_values
         ):
-            return [view_filter_type.prepare_value(item) for item in value], (
-                "AND" if view_filter_type.negated else "OR"
-            )
+            return value, "AND" if view_filter_type.negated else "OR"
         return super().get_filter_values(value, view_filter_type)
 
     @property

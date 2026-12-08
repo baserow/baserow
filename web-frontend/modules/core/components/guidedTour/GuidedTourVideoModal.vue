@@ -13,7 +13,7 @@
           :title="$t('guidedTourVideoModal.close')"
           @click="hide()"
         >
-          <i class="iconoir-cancel"></i>
+          <i class="iconoir-xmark"></i>
         </a>
         <div class="guided-tour-video-modal__body">
           <a

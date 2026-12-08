@@ -1,7 +1,10 @@
 import { defineNuxtPlugin } from '#app'
 
 import { LocalBaserowIntegrationType } from '@baserow/modules/integrations/localBaserow/integrationTypes'
-import { SMTPIntegrationType } from '@baserow/modules/integrations/core/integrationTypes'
+import {
+  SMTPIntegrationType,
+  HTTPAuthIntegrationType,
+} from '@baserow/modules/integrations/core/integrationTypes'
 import { AIIntegrationType } from '@baserow/modules/integrations/ai/integrationTypes'
 import {
   LocalBaserowGetRowServiceType,
@@ -47,6 +50,7 @@ export default defineNuxtPlugin({
 
     $registry.register('integration', new LocalBaserowIntegrationType(context))
     $registry.register('integration', new SMTPIntegrationType(context))
+    $registry.register('integration', new HTTPAuthIntegrationType(context))
     $registry.register('integration', new AIIntegrationType(context))
     $registry.register('integration', new SlackBotIntegrationType(context))
 

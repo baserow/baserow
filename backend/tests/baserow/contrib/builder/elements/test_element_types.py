@@ -847,6 +847,25 @@ def test_page_with_element_using_form_data_has_dependencies_import_first(data_fi
 
 
 @pytest.mark.django_db
+def test_page_with_form_element_reading_an_earlier_one_is_duplicated(data_fixture):
+    user = data_fixture.create_user()
+    page = data_fixture.create_builder_page(user=user)
+    first = data_fixture.create_builder_input_text_element(page=page, label="'First'")
+    data_fixture.create_builder_input_text_element(
+        page=page, label="'Second'", default_value=f"get('form_data.{first.id}')"
+    )
+
+    page_clone = PageService().duplicate_page(user, page)
+
+    clones = {
+        clone.label["formula"]: clone
+        for clone in InputTextElement.objects.filter(page=page_clone)
+    }
+    first_clone, second_clone = clones["'First'"], clones["'Second'"]
+    assert second_clone.default_value["formula"] == f"get('form_data.{first_clone.id}')"
+
+
+@pytest.mark.django_db
 def test_checkbox_element_import_export_formula(data_fixture):
     page = data_fixture.create_builder_page()
     data_source_1 = data_fixture.create_builder_local_baserow_get_row_data_source()

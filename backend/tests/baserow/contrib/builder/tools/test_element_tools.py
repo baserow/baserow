@@ -2714,3 +2714,34 @@ def test_generated_table_formulas_leave_the_prefetched_columns_alone(data_fixtur
     )
 
     assert table.fields.get().config["value"]["formula"] == "''"
+
+
+@pytest.mark.django_db
+def test_a_default_value_reads_only_the_form_inputs_placed_before_it(builder_ctx):
+    ctx = builder_ctx["ctx"]
+    result = elements.create_form_elements(
+        ctx,
+        builder_ctx["page"].id,
+        [
+            FormElementCreate(ref="first", type="input_text", label="First"),
+            FormElementCreate(ref="second", type="input_text", label="Second"),
+        ],
+    )
+    first, second = result["ref_to_id_map"]["first"], result["ref_to_id_map"]["second"]
+    reads_first = f"get('form_data.{first}')"
+
+    stored = elements.update_element(
+        ctx, second, ElementEdits(default_value=reads_first)
+    )
+    previous = saved(first).default_value["formula"]
+    refused = elements.update_element(
+        ctx, first, ElementEdits(default_value=f"get('form_data.{second}')")
+    )
+
+    assert "formula_errors" not in stored
+    assert saved(second).default_value["formula"] == reads_first
+    assert [(e["element_id"], e["field"]) for e in refused["formula_errors"]] == [
+        (first, "default_value")
+    ]
+    assert "placed before it" in refused["formula_errors"][0]["error"]
+    assert saved(first).default_value["formula"] == previous

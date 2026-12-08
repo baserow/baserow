@@ -285,7 +285,7 @@ body.dashboard-widget-grid--resizing * {
     }
   }
 
-  .vgl-item:has(.dashboard-text-filter-widget .dropdown__items:not(.hidden)) {
+  .vgl-item:has(.dashboard-filter-widget .dropdown__items:not(.hidden)) {
     z-index: 2;
   }
 

@@ -40,6 +40,8 @@ def _context(**kwargs):
         ("form_data", ["email"], {}, None),
         ("form_data", ["phone"], {}, "doesn't name a form element"),
         ("form_data", ["email"], {"page_shared": True}, "items on the shared page"),
+        ("form_data", ["phone"], {"later_form_inputs": ["phone"]}, "placed before it"),
+        ("form_data", ["email"], {"later_form_inputs": ["phone"]}, None),
         ("data_source", ["7", "0", "field_1"], {}, None),
         ("data_source", ["8", "0", "field_1"], {}, "which isn't on this page"),
         ("data_source", ["7", "field_1"], {}, "needs a row index"),

@@ -62,6 +62,22 @@ describe('Workspace store', () => {
     expect(store.getters['workspace/getCollaboratorById'](30)).toBeUndefined()
   })
 
+  test('forceCreate keeps a workspace the store already has', async () => {
+    await store.dispatch('workspace/forceCreate', {
+      id: 1,
+      name: 'Fetched',
+      users: [{ id: 10, user_id: 20, name: 'Person' }],
+    })
+    await store.dispatch('workspace/forceCreate', {
+      id: 1,
+      name: 'From the event',
+      users: [],
+    })
+
+    expect(store.getters['workspace/getAll']).toHaveLength(1)
+    expect(store.getters['workspace/get'](1).name).toBe('Fetched')
+  })
+
   test('forceAddWorkspaceUser adds user to a workspace', async () => {
     const state = Object.assign(workspaceStore.state(), {
       items: [

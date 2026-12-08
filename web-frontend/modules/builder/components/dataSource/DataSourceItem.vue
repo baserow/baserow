@@ -95,9 +95,12 @@ export default {
       return this.dataSourceType?.integrationType
     },
     image() {
-      if (this.dataSourceType && !this.integrationType) {
-        // A service without an integration is shown with its own image, or
-        // else its icon.
+      if (
+        this.dataSourceType &&
+        (!this.integrationType || this.dataSourceType.integrationIsOptional)
+      ) {
+        // A service without an integration, or for which it's optional, is
+        // shown with its own image, or else its icon.
         return this.dataSourceType.image
       }
       return this.integrationType?.image || 'default.png'

@@ -244,7 +244,7 @@
               class="data-scanner__tag-remove"
               @click.prevent="removeWorkspace(ws.id)"
             >
-              <i class="iconoir-cancel" />
+              <i class="iconoir-xmark" />
             </a>
           </li>
         </ul>

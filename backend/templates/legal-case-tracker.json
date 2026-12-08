@@ -2,7 +2,7 @@
     "baserow_template_version": 1,
     "name": "Legal Case Tracker",
     "description": "Track legal cases, staff hours, billing entries and invoices.",
-    "icon": "iconoir-locked-book",
+    "icon": "iconoir-book-lock",
     "keywords": [
         "legal case tracker",
         "legal tracker",

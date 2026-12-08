@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Form elements can now use the values of the form elements placed before them in formulas",
+    "issue_origin": "github",
+    "issue_number": 6504,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-07"
+}

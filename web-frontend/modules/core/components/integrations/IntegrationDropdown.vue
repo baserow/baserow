@@ -13,6 +13,7 @@
     show-footer
     @input="select($event)"
   >
+    <DropdownItem v-if="noneLabel" :name="noneLabel" :value="null" />
     <template v-if="workspaceIntegrations.length">
       <DropdownSection
         v-if="applicationIntegrations.length"
@@ -46,7 +47,7 @@
         :image="integrationType?.image"
       />
     </template>
-    <template #emptyState>
+    <template v-if="!noneLabel" #emptyState>
       {{ $t('integrationDropdown.noIntegrations') }}
     </template>
     <template #footer>
@@ -163,6 +164,15 @@ export default {
       type: Boolean,
       required: false,
       default: false,
+    },
+    /**
+     * For a service whose integration is optional: the name of a first choice
+     * that clears it, like "No authentication".
+     */
+    noneLabel: {
+      type: String,
+      required: false,
+      default: null,
     },
     /**
      * The service types the integration is picked for. An integration that

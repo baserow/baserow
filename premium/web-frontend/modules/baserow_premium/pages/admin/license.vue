@@ -133,7 +133,7 @@
                 class="iconoir-check"
                 :class="{
                   'iconoir-check license-yes': feature.enabled,
-                  'iconoir-cancel license-no': !feature.enabled,
+                  'iconoir-xmark license-no': !feature.enabled,
                 }"
               ></i>
             </div>

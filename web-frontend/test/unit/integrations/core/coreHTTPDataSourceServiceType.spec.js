@@ -1,8 +1,13 @@
 import { CoreHTTPDataSourceServiceType } from '@baserow/modules/integrations/core/serviceTypes'
 
+const httpAuthIntegrationType = { getType: () => 'http_auth' }
+
 const app = {
   $i18n: { t: (key) => key },
-  $registry: { get: () => ({}) },
+  $registry: {
+    get: (namespace) =>
+      namespace === 'integration' ? httpAuthIntegrationType : {},
+  },
 }
 
 const make = () => new CoreHTTPDataSourceServiceType({ app })
@@ -16,8 +21,22 @@ describe('CoreHTTPDataSourceServiceType', () => {
     expect(serviceType.hiddenInDataSourcePicker).toBe(false)
     expect(serviceType.icon).toBe('iconoir-globe')
     expect(serviceType.group.id).toBe('http')
-    expect(serviceType.integrationType).toBeFalsy()
+    // An HTTP authentication is optional: it only adds the key of an API.
+    expect(serviceType.integrationType).toBe(httpAuthIntegrationType)
+    expect(serviceType.integrationIsOptional).toBe(true)
     expect(serviceType.canBeTested).toBe(true)
+  })
+
+  test('the URL can be empty with an HTTP authentication', () => {
+    const url = { formula: '', mode: 'simple' }
+
+    expect(make().getErrorMessage({ service: { url } })).toBe(
+      'serviceType.errorUrlMissing'
+    )
+    // An empty URL calls the base URL of the HTTP authentication.
+    expect(
+      make().getErrorMessage({ service: { url, integration_id: 3 } })
+    ).toBe('serviceType.errorHTTPDataSourceNotTested')
   })
 
   test('each data source says whether it returns a list', () => {

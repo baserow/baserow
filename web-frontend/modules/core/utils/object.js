@@ -123,7 +123,7 @@ export function getValueAtPath(context, path, defaultValue = null) {
       return obj
     }
 
-    if (obj === null || obj === undefined) {
+    if (obj === null || typeof obj !== 'object') {
       return defaultValue
     }
 

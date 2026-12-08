@@ -7,6 +7,7 @@ class IntegrationsConfig(AppConfig):
     def ready(self):
         from baserow.contrib.integrations.ai.integration_types import AIIntegrationType
         from baserow.contrib.integrations.core.integration_types import (
+            HTTPAuthIntegrationType,
             SMTPIntegrationType,
         )
         from baserow.contrib.integrations.local_baserow.integration_types import (
@@ -23,6 +24,7 @@ class IntegrationsConfig(AppConfig):
 
         integration_type_registry.register(LocalBaserowIntegrationType())
         integration_type_registry.register(SMTPIntegrationType())
+        integration_type_registry.register(HTTPAuthIntegrationType())
         integration_type_registry.register(AIIntegrationType())
         integration_type_registry.register(SlackBotIntegrationType())
         integration_type_registry.register(MCPServerIntegrationType())

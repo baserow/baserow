@@ -105,7 +105,7 @@ export class BreakpointsBuilderSettingsType extends BuilderSettingType {
   }
 
   get icon() {
-    return 'iconoir-move-ruler'
+    return 'iconoir-ruler-arrows'
   }
 
   getOrder() {

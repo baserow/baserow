@@ -327,7 +327,7 @@ class PublicCustomFieldsInstanceMixin(CustomFieldsInstanceMixin):
     when used in some APIs.
     """
 
-    public_serializer_field_names = None
+    public_serializer_field_names: list[str] | None = None
     """The field names that must be added to the serializer if it's public."""
 
     public_request_serializer_field_names = None
@@ -342,7 +342,7 @@ class PublicCustomFieldsInstanceMixin(CustomFieldsInstanceMixin):
     `serializer_field_overrides` property.
     """
 
-    public_serializer_field_overrides = None
+    public_serializer_field_overrides: dict[str, Any] | None = None
     """The fields that must be added to the public serializer."""
 
     public_request_serializer_field_overrides = None

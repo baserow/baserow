@@ -17,6 +17,7 @@ const widget = {
 let store
 let post
 let requests
+const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const source = (id) => ({ id })
 
 beforeEach(() => {
@@ -115,6 +116,7 @@ describe('Dashboard filter dispatch', () => {
     await vi.advanceTimersByTimeAsync(300)
     expect(requests.map(({ payload }) => payload)).toEqual(
       Array(4).fill({
+        timezone,
         widget_data: { 12: 'ORD-1042', 13: 'Keep this selection' },
       })
     )
@@ -142,7 +144,10 @@ describe('Dashboard filter dispatch', () => {
 
     await vi.advanceTimersByTimeAsync(300)
     expect(requests.map(({ payload }) => payload)).toEqual(
-      Array(4).fill({ widget_data: { 12: '', 13: 'Keep this selection' } })
+      Array(4).fill({
+        timezone,
+        widget_data: { 12: '', 13: 'Keep this selection' },
+      })
     )
     await settle()
     expect(Object.values(state.data)).toEqual(
@@ -746,6 +751,7 @@ describe('Dashboard filter dispatch', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(requests[0].payload).toEqual({
       widget_data: { 12: 'Alpha', 13: '' },
+      timezone,
     })
     await settle()
     await initial
@@ -764,7 +770,7 @@ describe('Dashboard filter dispatch', () => {
       '/dashboard/data-sources/2/dispatch/',
     ])
     expect(requests.map(({ payload }) => payload)).toEqual(
-      Array(3).fill({ widget_data: { 12: 'Beta', 13: 'Other' } })
+      Array(3).fill({ widget_data: { 12: 'Beta', 13: 'Other' }, timezone })
     )
     await settle()
   })
@@ -821,7 +827,7 @@ describe('Dashboard filter dispatch', () => {
     store.commit('dashboardApplication/RESET')
     await vi.advanceTimersByTimeAsync(300)
     expect(requests.map(({ payload }) => payload)).toEqual([
-      { widget_data: { 12: 'Template' } },
+      { widget_data: { 12: 'Template' }, timezone },
     ])
     expect(requests[0].url).toBe('/dashboard/data-sources/5/dispatch/')
     await settle()
@@ -831,7 +837,7 @@ describe('Dashboard filter dispatch', () => {
     await store.dispatch('dashboardApplication/handleWidgetDeleted', 12)
     await vi.advanceTimersByTimeAsync(300)
     expect(requests).toHaveLength(2)
-    expect(requests[0].payload).toEqual({ widget_data: { 13: '' } })
+    expect(requests[0].payload).toEqual({ widget_data: { 13: '' }, timezone })
     await settle()
   })
   test('derives refreshes after input creation and target source changes', async () => {
@@ -908,7 +914,10 @@ describe('Dashboard filter dispatch', () => {
     expect(requests[0].url).toBe(
       '/dashboard/public/public/data-sources/1/dispatch/'
     )
-    expect(requests[0].payload).toEqual({ widget_data: { 12: 'Beta', 13: '' } })
+    expect(requests[0].payload).toEqual({
+      widget_data: { 12: 'Beta', 13: '' },
+      timezone,
+    })
     expect(post.mock.calls[0][2]).toEqual({
       headers: { 'Baserow-Dashboard-Authorization': 'JWT password-token' },
     })

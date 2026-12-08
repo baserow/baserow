@@ -1,21 +1,31 @@
 <template>
   <li
+    :id="parent.selectOnly ? optionId : undefined"
+    :role="parent.selectOnly ? 'option' : undefined"
+    :aria-selected="parent.selectOnly ? selected : undefined"
+    :aria-disabled="parent.selectOnly && disabled ? true : undefined"
     class="ab-dropdownitem__item ab-dropdownitem__item--no-options"
     :class="{
       'ab-dropdownitem__item--single': !multiple.value,
       hidden: !isVisible(query),
-      active: isActive(value),
+      active: selected,
       disabled: disabled,
-      hover: isHovering(value),
+      hover: parent.selectOnly
+        ? parent.activeOption?.optionId === optionId
+        : isHovering(value),
     }"
-    @click="$emit('click', $event)"
+    @click="
+      parent.selectOnly ? select(value, disabled) : $emit('click', $event)
+    "
+    @mousedown.left="parent.selectOnly && $event.preventDefault()"
   >
-    <a
+    <component
+      :is="parent.selectOnly ? 'div' : 'a'"
       class="ab-dropdownitem__item-link"
-      @click="select(value, disabled)"
-      @mousemove="hover(value, disabled)"
+      @click="!parent.selectOnly && select(value, disabled)"
+      @mousemove="onMouseMove"
     >
-      <div class="ab-dropdownitem__item-name">
+      <div ref="label" class="ab-dropdownitem__item-name">
         <div v-if="multiple.value" class="ab-dropdownitem__item-name-checkbox">
           <Checkbox :disabled="disabled" :checked="isActive(value)"></Checkbox>
         </div>
@@ -31,7 +41,7 @@
       >
         {{ description }}
       </div>
-    </a>
+    </component>
     <i
       v-if="!multiple.value"
       class="ab-dropdownitem__item-active-icon iconoir-check"
@@ -40,11 +50,35 @@
 </template>
 
 <script>
+import { useId } from 'vue'
+
 import dropdownItem from '@baserow/modules/core/mixins/dropdownItem'
 
 export default {
   name: 'ABDropdownItem',
   mixins: [dropdownItem],
   emits: ['click'],
+  setup() {
+    return { optionId: `ab-dropdown-option-${useId()}` }
+  },
+  computed: {
+    selected() {
+      return this.parent.selectOnly
+        ? this.parent.selectedOption?.optionId === this.optionId
+        : this.isActive(this.value)
+    },
+  },
+  methods: {
+    onMouseMove() {
+      if (this.parent.selectOnly) {
+        this.parent.focusOption(this)
+      } else {
+        this.hover(this.value, this.disabled)
+      }
+    },
+    displayedLabel() {
+      return this.$refs.label.textContent.trim()
+    },
+  },
 }
 </script>
