@@ -200,6 +200,7 @@ export default {
         this.resetImporterState()
         this.fileLoadingProgress = 0
         this.parsedData = null
+        this.containsNulCharacters = false
 
         this.$emit('changed')
         this.values.filename = file.name
@@ -249,16 +250,14 @@ export default {
       this.state = 'parsing'
       await this.$ensureRender()
 
-      // A byte order mark overrides the chosen encoding, like browsers do for web
-      // pages, so a UTF-16 file (like Excel's "Unicode Text") is decoded properly.
-      const [first, second, third] = new Uint8Array(this.rawData.slice(0, 3))
+      // A UTF-16 byte order mark overrides the chosen encoding, so a UTF-16 file
+      // (like Excel's "Unicode Text") is decoded properly.
+      const [first, second] = new Uint8Array(this.rawData.slice(0, 2))
       let encoding = this.encoding
       if (first === 0xff && second === 0xfe) {
         encoding = 'utf-16le'
       } else if (first === 0xfe && second === 0xff) {
         encoding = 'utf-16be'
-      } else if (first === 0xef && second === 0xbb && third === 0xbf) {
-        encoding = 'utf-8'
       }
       const decoder = new TextDecoder(encoding)
       const decodedData = decoder.decode(this.rawData)

@@ -47,4 +47,27 @@ describe('TableCSVImporter', () => {
     const { wrapper } = await importFile(withPrefix([], utf16le(csv)))
     expect(wrapper.find('.alert--warning').exists()).toBe(true)
   })
+
+  test('keeps the chosen encoding for a file without a UTF-16 BOM', async () => {
+    const wrapper = await testApp.mount(TableCSVImporter, {})
+    wrapper.vm.encoding = 'windows-1252'
+    wrapper.vm.values.filename = 'file.csv'
+    // "ï»¿Name\nCafé" in Windows-1252, which starts with the UTF-8 BOM bytes.
+    wrapper.vm.rawData = new Uint8Array([
+      0xef, 0xbb, 0xbf, 0x4e, 0x61, 0x6d, 0x65, 0x0a, 0x43, 0x61, 0x66, 0xe9,
+    ]).buffer
+    await wrapper.vm.reload()
+    const { header, previewData } = wrapper.emitted('data').at(-1)[0]
+    expect(header).toEqual(['ï»¿Name'])
+    expect(previewData).toEqual([['Café']])
+  })
+
+  test('hides the NUL warning as soon as another file is chosen', async () => {
+    const { wrapper } = await importFile(withPrefix([], utf16le(csv)))
+    wrapper.vm.select({
+      target: { files: [new File([csv], 'clean.csv', { type: 'text/csv' })] },
+    })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.alert--warning').exists()).toBe(false)
+  })
 })

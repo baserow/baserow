@@ -541,7 +541,7 @@ class TableHandler:
         # below like any other empty name.
         fields = (
             [
-                remove_null_characters("" if name is None else str(name))
+                "" if name is None else str(remove_null_characters(name))
                 for name in data.pop(0)
             ]
             if first_row_header
@@ -561,6 +561,9 @@ class TableHandler:
         # this method is consistent with api usage.
         field_name_set = {str(name).strip() for name in fields}
 
+        if "" in field_name_set:
+            raise InvalidBaserowFieldName()
+
         if len(field_name_set) != len(fields):
             raise InitialTableDataDuplicateName()
 
@@ -572,9 +575,6 @@ class TableHandler:
 
         if len(field_name_set.intersection(RESERVED_BASEROW_FIELD_NAMES)) > 0:
             raise ReservedBaserowFieldNameException()
-
-        if "" in field_name_set:
-            raise InvalidBaserowFieldName()
 
         fields_with_type = [(field_name, "text", {}) for field_name in fields]
         result = [[str(value) for value in row] for row in data]
