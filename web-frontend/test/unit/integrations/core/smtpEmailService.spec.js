@@ -341,20 +341,7 @@ describe('Core SMTP email service form', () => {
     })
   })
 
-  test('a host can offer inline integration editing without an integrations page', async () => {
-    const wrapper = await mountComponent({
-      service: { instance_smtp_settings_enabled: false },
-      application: { id: 1, type: 'agent' },
-      props: { allowIntegrationEditing: true },
-    })
-    expect(
-      wrapper.findComponent(IntegrationDropdownStub).props('allowEditing')
-    ).toBe(true)
-  })
-
-  test('an integration can be edited from a database but not a builder', async () => {
-    // A database has no integrations page, so the dropdown is the only place
-    // to edit one. The builder and automations keep their own pages.
+  test('an integration can be edited from the dropdown wherever the form is', async () => {
     const service = { instance_smtp_settings_enabled: false }
     const inDatabase = await mountComponent({
       service,
@@ -370,6 +357,17 @@ describe('Core SMTP email service form', () => {
     ).toBe(true)
     expect(
       inBuilder.findComponent(IntegrationDropdownStub).props('allowEditing')
+    ).toBe(true)
+  })
+
+  test('a host that only shows the form turns editing off', async () => {
+    const wrapper = await mountComponent({
+      service: { instance_smtp_settings_enabled: false },
+      application: { id: 1, type: 'agent' },
+      props: { allowIntegrationEditing: false },
+    })
+    expect(
+      wrapper.findComponent(IntegrationDropdownStub).props('allowEditing')
     ).toBe(false)
   })
 })

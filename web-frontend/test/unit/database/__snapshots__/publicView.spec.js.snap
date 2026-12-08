@@ -298,6 +298,7 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
                       <i
                         class="select__item-active-icon iconoir-check"
                       />
+                      <!--v-if-->
                     </li>
                     <li
                       class="select__item select__item--no-options visible"
@@ -326,6 +327,7 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
                       <i
                         class="select__item-active-icon iconoir-check"
                       />
+                      <!--v-if-->
                     </li>
                     <li
                       class="select__item select__item--no-options visible"
@@ -354,6 +356,7 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
                       <i
                         class="select__item-active-icon iconoir-check"
                       />
+                      <!--v-if-->
                     </li>
                     
                   </ul>

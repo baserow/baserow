@@ -1,14 +1,25 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import IntegrationDropdown from '@baserow/modules/core/components/integrations/IntegrationDropdown'
 import IntegrationCreateEditModal from '@baserow/modules/core/components/integrations/IntegrationCreateEditModal'
+import WorkspaceSettingsModal from '@baserow/modules/core/components/workspace/WorkspaceSettingsModal'
 import { SlackBotIntegrationType } from '@baserow/modules/integrations/slack/integrationTypes'
 
-const APPLICATION = { id: 100, type: 'database', integrations: [] }
+const APPLICATION = {
+  id: 100,
+  name: 'Customers',
+  type: 'database',
+  integrations: [],
+}
 const SHARED_APPLICATION_ID = 99
 
 // What the API returns: `application_id` tells the levels apart.
-const own = (values) => ({ application_id: APPLICATION.id, ...values })
+const own = (values) => ({
+  type: SlackBotIntegrationType.getType(),
+  application_id: APPLICATION.id,
+  ...values,
+})
 const ofWorkspace = (values) => ({
+  type: SlackBotIntegrationType.getType(),
   application_id: SHARED_APPLICATION_ID,
   ...values,
 })
@@ -24,8 +35,9 @@ describe('IntegrationDropdown', () => {
     await testApp.afterEach()
   })
 
-  const mountDropdown = async (props = {}) =>
+  const mountDropdown = async (props = {}, options = {}) =>
     testApp.mount(IntegrationDropdown, {
+      ...options,
       props: {
         application: APPLICATION,
         integrations: [],
@@ -42,7 +54,6 @@ describe('IntegrationDropdown', () => {
     // `update:modelValue` and nothing else. Emitting only `input` drops the
     // selection of the bot that was just created.
     const wrapper = await mountDropdown()
-    // The footer, and so the modal, only renders while the dropdown is open.
     await wrapper.findComponent({ name: 'Dropdown' }).vm.show()
     await wrapper.vm.$nextTick()
 
@@ -104,47 +115,40 @@ describe('IntegrationDropdown', () => {
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 
-  test('the selected integration can be edited from the footer', async () => {
+  test('any own integration is edited from its row without choosing it', async () => {
     // An export strips the token, so an imported bot arrives named and
-    // unusable. A database has no integration settings page, so without this
-    // there is nowhere to paste a new token.
+    // unusable. The pencil on its row is the quickest way to repair it.
     const wrapper = await mountDropdown({
-      integrations: [own({ id: 9, name: 'Bot', token: '' })],
+      integrations: [
+        own({ id: 9, name: 'Bot', token: '' }),
+        own({ id: 10, name: 'Alerts', token: '' }),
+      ],
       modelValue: 9,
-      allowEditing: true,
     })
     await wrapper.findComponent({ name: 'Dropdown' }).vm.show()
+    await wrapper.vm.$nextTick()
+
+    const pencils = wrapper.findAll('.integration-dropdown__action')
+    expect(pencils).toHaveLength(2)
+    await pencils[1].trigger('click')
     await wrapper.vm.$nextTick()
 
     const modals = wrapper.findAllComponents(IntegrationCreateEditModal)
     const editing = modals.find((modal) => !modal.props('create'))
-    expect(editing.props('integration')).toMatchObject({ id: 9 })
+    expect(editing.props('integration')).toMatchObject({ id: 10 })
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 
-  test('a caller that has its own settings page is offered no edit', async () => {
-    // Builder, automation and dashboard all have one. A second, less
-    // discoverable route into the same modal is not worth having.
+  test('a host that is only looked at offers no edit', async () => {
     const wrapper = await mountDropdown({
       integrations: [own({ id: 9, name: 'Bot', token: '' })],
       modelValue: 9,
+      allowEditing: false,
     })
     await wrapper.findComponent({ name: 'Dropdown' }).vm.show()
     await wrapper.vm.$nextTick()
 
-    const modals = wrapper.findAllComponents(IntegrationCreateEditModal)
-    expect(modals.every((modal) => modal.props('create'))).toBe(true)
-  })
-
-  test('nothing selected offers no edit', async () => {
-    const wrapper = await mountDropdown({
-      integrations: [own({ id: 9, name: 'Bot', token: '' })],
-      allowEditing: true,
-    })
-    await wrapper.findComponent({ name: 'Dropdown' }).vm.show()
-    await wrapper.vm.$nextTick()
-
-    const modals = wrapper.findAllComponents(IntegrationCreateEditModal)
-    expect(modals.every((modal) => modal.props('create'))).toBe(true)
+    expect(wrapper.findAll('.integration-dropdown__action')).toHaveLength(0)
   })
 
   const sections = (wrapper) =>
@@ -169,7 +173,7 @@ describe('IntegrationDropdown', () => {
     await wrapper.vm.$nextTick()
 
     expect(sections(wrapper)).toEqual([
-      ['integrationDropdown.applicationIntegrations', ['Bot', 'Alerts']],
+      ['Customers', ['Bot', 'Alerts']],
       ['integrationDropdown.workspaceIntegrations', ['Team bot']],
     ])
   })
@@ -192,7 +196,23 @@ describe('IntegrationDropdown', () => {
     ).toEqual(['Bot', 'Alerts'])
   })
 
-  test('only the workspace section shows when the application has none', async () => {
+  test('adding sits in the own section once the workspace has some', async () => {
+    // Below both sections, it would read as adding a workspace integration.
+    const wrapper = await mountDropdown({
+      integrations: [
+        own({ id: 9, name: 'Bot' }),
+        ofWorkspace({ id: 12, name: 'Team bot' }),
+      ],
+    })
+    await wrapper.findComponent({ name: 'Dropdown' }).vm.show()
+    await wrapper.vm.$nextTick()
+
+    const [ownSection] = wrapper.findAllComponents({ name: 'DropdownSection' })
+    expect(ownSection.find('.integration-dropdown__add').exists()).toBe(true)
+    expect(wrapper.find('.select__footer').exists()).toBe(false)
+  })
+
+  test('the own section still shows, to add one, when the application has none', async () => {
     const wrapper = await mountDropdown({
       integrations: [ofWorkspace({ id: 12, name: 'Team bot' })],
     })
@@ -200,8 +220,10 @@ describe('IntegrationDropdown', () => {
     await wrapper.vm.$nextTick()
 
     expect(sections(wrapper)).toEqual([
+      ['Customers', []],
       ['integrationDropdown.workspaceIntegrations', ['Team bot']],
     ])
+    expect(wrapper.find('.integration-dropdown__add').exists()).toBe(true)
   })
 
   test('a workspace integration says who it runs as', async () => {
@@ -240,24 +262,96 @@ describe('IntegrationDropdown', () => {
     })
   })
 
-  test('a selected workspace integration is not edited from here', async () => {
+  const withWorkspace = (props = {}, options = {}) => {
+    testApp.store.commit('workspace/ADD_ITEM', { id: 1, name: 'Workspace' })
+    return mountDropdown(
+      {
+        application: { ...APPLICATION, workspace: { id: 1 } },
+        integrations: [
+          own({ id: 9, name: 'Bot', token: '' }),
+          ofWorkspace({ id: 12, name: 'Team bot', token: '' }),
+        ],
+        modelValue: 12,
+        ...props,
+      },
+      options
+    )
+  }
+
+  test('a workspace integration links to the workspace settings', async () => {
     // Editing it changes it for every application, which is done from the
     // workspace settings, by an Admin.
-    const wrapper = await mountDropdown({
-      integrations: [
-        own({ id: 9, name: 'Bot', token: '' }),
-        ofWorkspace({ id: 12, name: 'Team bot', token: '' }),
-      ],
-      modelValue: 12,
-      allowEditing: true,
-    })
+    const wrapper = await withWorkspace()
     await wrapper.findComponent({ name: 'Dropdown' }).vm.show()
     await wrapper.vm.$nextTick()
 
-    const modals = wrapper.findAllComponents(IntegrationCreateEditModal)
-    expect(modals.every((modal) => modal.props('create'))).toBe(true)
+    const actions = wrapper.findAll('.integration-dropdown__action')
+    expect(actions.map((action) => action.attributes('aria-label'))).toEqual([
+      'integrationDropdown.editIntegration',
+      'integrationDropdown.editInWorkspaceSettings',
+    ])
+
+    const settings = wrapper.findComponent(WorkspaceSettingsModal)
+    const show = vi.spyOn(settings.vm, 'show').mockImplementation(() => {})
+    await actions[1].trigger('click')
+
+    expect(show).toHaveBeenCalledWith('integrations')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     // Creating one still makes it the application's own.
+    const modals = wrapper.findAllComponents(IntegrationCreateEditModal)
     expect(modals[0].props('application')).toMatchObject({ id: APPLICATION.id })
+  })
+
+  test('no link to the workspace settings for who may not open them', async () => {
+    const wrapper = await withWorkspace(
+      {},
+      { global: { mocks: { $hasPermission: () => false } } }
+    )
+    await wrapper.findComponent({ name: 'Dropdown' }).vm.show()
+    await wrapper.vm.$nextTick()
+
+    expect(
+      wrapper
+        .findAll('.integration-dropdown__action')
+        .map((action) => action.attributes('aria-label'))
+    ).toEqual(['integrationDropdown.editIntegration'])
+    expect(wrapper.findComponent(WorkspaceSettingsModal).exists()).toBe(false)
+  })
+
+  test('Enter on a row action uses it rather than choosing the row', async () => {
+    // The dropdown chooses the highlighted item on Enter, which would make a
+    // focused pencil choose its integration instead of editing it.
+    const wrapper = await withWorkspace()
+    const dropdown = wrapper.findComponent({ name: 'Dropdown' })
+    await dropdown.vm.show()
+    await wrapper.vm.$nextTick()
+    dropdown.vm.focusedDropdownItem = 9
+
+    const pencil = wrapper.find('.integration-dropdown__action')
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+    pencil.element.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  test.each([
+    ['the own section', '.integration-dropdown__add', ''],
+    ['an empty search', '.integration-dropdown__empty-add', 'nothing like it'],
+  ])('adding from %s opens the create modal', async (_, selector, query) => {
+    const wrapper = await withWorkspace()
+    const dropdown = wrapper.findComponent({ name: 'Dropdown' })
+    await dropdown.vm.show()
+    dropdown.vm.search(query)
+    await wrapper.vm.$nextTick()
+
+    const create = wrapper
+      .findAllComponents(IntegrationCreateEditModal)
+      .find((modal) => modal.props('create'))
+    const show = vi.spyOn(create.vm, 'show').mockImplementation(() => {})
+    await wrapper.find(selector).trigger('click')
+
+    expect(show).toHaveBeenCalled()
   })
 })
 

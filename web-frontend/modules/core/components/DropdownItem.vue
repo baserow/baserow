@@ -1,8 +1,9 @@
 <template>
   <li
     v-if="visible"
-    class="select__item select__item--no-options"
+    class="select__item"
     :class="{
+      'select__item--no-options': !$slots.options,
       hidden: !isVisible(query),
       visible: isVisible(query),
       active: isActive(value),
@@ -46,6 +47,7 @@
       v-if="!multiple.value"
       class="select__item-active-icon iconoir-check"
     ></i>
+    <slot v-if="$slots.options" name="options"></slot>
   </li>
 </template>
 
