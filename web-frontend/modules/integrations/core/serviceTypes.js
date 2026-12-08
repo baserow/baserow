@@ -386,7 +386,11 @@ export class CoreWaitServiceType extends WorkflowActionServiceTypeMixin(
     if (service === undefined) {
       return null
     }
-    if (!service.seconds?.formula) {
+    if (service.mode === 'until') {
+      if (!service.until?.formula) {
+        return this.app.$i18n.t('serviceType.coreWaitUntilRequired')
+      }
+    } else if (!service.seconds?.formula) {
       return this.app.$i18n.t('serviceType.coreWaitSecondsRequired')
     }
     return super.getErrorMessage({ service })

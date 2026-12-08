@@ -51,6 +51,36 @@ describe('CoreWaitServiceType', () => {
     ).toBeNull()
   })
 
+  test.each([
+    ['no until at all', { mode: 'until' }],
+    ['an unset formula', { mode: 'until', until: {} }],
+    [
+      'an empty formula',
+      { mode: 'until', until: { formula: '', mode: 'simple' } },
+    ],
+  ])(
+    'getErrorMessage requires the until formula in until mode: %s',
+    (_, service) => {
+      expect(
+        makeServiceType().getErrorMessage({
+          service: { ...service, seconds: { formula: '60', mode: 'simple' } },
+        })
+      ).toBe('serviceType.coreWaitUntilRequired')
+    }
+  )
+
+  test('getErrorMessage passes in until mode when the until formula is set', () => {
+    expect(
+      makeServiceType().getErrorMessage({
+        service: {
+          mode: 'until',
+          until: { formula: "'2026-12-25 09:00'", mode: 'simple' },
+          seconds: { formula: '', mode: 'simple' },
+        },
+      })
+    ).toBeNull()
+  })
+
   test('getDataSchema is the schema the backend generated', () => {
     const schema = { type: 'object', properties: { seconds: {} } }
     expect(makeServiceType().getDataSchema({ schema })).toBe(schema)

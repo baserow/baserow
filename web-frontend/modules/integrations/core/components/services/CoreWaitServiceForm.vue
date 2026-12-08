@@ -1,38 +1,108 @@
 <template>
   <form @submit.prevent @keydown.enter.prevent>
     <FormGroup
+      class="margin-bottom-2"
+      small-label
+      :label="$t('coreWaitServiceForm.modeLabel')"
+      required
+    >
+      <RadioGroup
+        :model-value="values.mode"
+        :options="modeOptions"
+        type="button"
+        @update:model-value="chooseMode"
+      />
+    </FormGroup>
+    <FormGroup
+      v-if="values.mode === 'duration'"
       small-label
       :label="$t('coreWaitServiceForm.secondsLabel')"
       required
     >
       <p class="margin-top-0 margin-bottom-1">
-        {{ $t('coreWaitServiceForm.secondsDescription', { max: maxSeconds }) }}
+        {{
+          $t('coreWaitServiceForm.secondsDescription', {
+            max: maxSeconds,
+            duration: maxDuration,
+          })
+        }}
       </p>
       <InjectedFormulaInput
         v-model="values.seconds"
         :placeholder="$t('coreWaitServiceForm.secondsPlaceholder')"
       />
     </FormGroup>
+    <template v-else>
+      <FormGroup
+        class="margin-bottom-2"
+        small-label
+        :label="$t('coreWaitServiceForm.untilLabel')"
+        required
+      >
+        <p class="margin-top-0 margin-bottom-1">
+          {{
+            $t('coreWaitServiceForm.untilDescription', {
+              duration: maxDuration,
+            })
+          }}
+        </p>
+        <InjectedFormulaInput
+          v-model="values.until"
+          :placeholder="$t('coreWaitServiceForm.untilPlaceholder')"
+        />
+      </FormGroup>
+      <FormGroup
+        small-label
+        :label="$t('coreWaitServiceForm.timezoneLabel')"
+        :helper-text="$t('coreWaitServiceForm.timezoneHelper')"
+        required
+      >
+        <TimezoneDropdown v-model="values.timezone" />
+      </FormGroup>
+    </template>
   </form>
 </template>
 
 <script>
 import form from '@baserow/modules/core/mixins/form'
+import moment from '@baserow/modules/core/moment'
 import InjectedFormulaInput from '@baserow/modules/core/components/formula/InjectedFormulaInput'
+import RadioGroup from '@baserow/modules/core/components/RadioGroup'
+import TimezoneDropdown from '@baserow/modules/core/components/TimezoneDropdown'
+
+// The units the maximum wait may be stated in, largest first.
+const DURATION_UNITS = [
+  { seconds: 24 * 60 * 60, key: 'coreWaitServiceForm.maxDays' },
+  { seconds: 60 * 60, key: 'coreWaitServiceForm.maxHours' },
+  { seconds: 60, key: 'coreWaitServiceForm.maxMinutes' },
+]
 
 export default {
   name: 'CoreWaitServiceForm',
-  components: { InjectedFormulaInput },
+  components: { InjectedFormulaInput, RadioGroup, TimezoneDropdown },
   mixins: [form],
   data() {
     return {
-      allowedValues: ['seconds'],
+      allowedValues: ['seconds', 'mode', 'until', 'timezone'],
       values: {
         seconds: {},
+        mode: 'duration',
+        until: {},
+        timezone: 'UTC',
       },
+      zoneGuessed: false,
     }
   },
   computed: {
+    modeOptions() {
+      return [
+        {
+          label: this.$t('coreWaitServiceForm.modeDuration'),
+          value: 'duration',
+        },
+        { label: this.$t('coreWaitServiceForm.modeUntil'), value: 'until' },
+      ]
+    },
     /**
      * The longest wait a single node may be configured for. Enforced by the
      * backend from the same setting; shown here so the designer knows the
@@ -40,6 +110,41 @@ export default {
      */
     maxSeconds() {
       return this.$config.public.automationWaitMaxSeconds
+    },
+    /**
+     * The maximum wait in the largest unit that divides it exactly, such as
+     * "14 days" rather than 1209600 seconds.
+     */
+    maxDuration() {
+      const seconds = Number(this.maxSeconds)
+      const unit = DURATION_UNITS.find(
+        (unit) => seconds >= unit.seconds && seconds % unit.seconds === 0
+      )
+      if (unit) {
+        return this.$t(unit.key, { count: seconds / unit.seconds })
+      }
+      return this.$t('coreWaitServiceForm.maxSeconds', { count: seconds })
+    },
+  },
+  methods: {
+    /**
+     * Switches the mode. The first time a node is switched to "until", while it
+     * has no date formula yet and its zone is still the default UTC, its zone
+     * becomes the browser's, as for a new periodic trigger. The zone is never
+     * guessed again, so switching back and forth keeps a zone the designer
+     * chose, UTC included. A node with a date formula keeps its saved zone.
+     */
+    chooseMode(mode) {
+      if (
+        mode === 'until' &&
+        !this.zoneGuessed &&
+        !this.values.until?.formula &&
+        this.values.timezone === 'UTC'
+      ) {
+        this.values.timezone = moment.tz.guess()
+        this.zoneGuessed = true
+      }
+      this.values.mode = mode
     },
   },
 }

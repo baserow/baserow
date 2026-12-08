@@ -86,8 +86,9 @@
     "coreGotoDescription": "Jumps back to an earlier node while a condition is true, to repeat or retry steps.",
     "coreGotoDestinationRequired": "A destination is required.",
     "coreWait": "Wait",
-    "coreWaitDescription": "Pauses the workflow for a number of seconds before the next node runs.",
+    "coreWaitDescription": "Pauses the workflow for a number of seconds or until a date and time before the next node runs.",
     "coreWaitSecondsRequired": "The number of seconds to wait is required.",
+    "coreWaitUntilRequired": "The date and time to wait until is required.",
     "coreSMTPEmailDescription": "Sends an email using SMTP configuration.",
     "coreIteration": "Iterator",
     "coreIterationDescription": "Loops over each item of a list and runs its child nodes once per item.",
@@ -356,8 +357,20 @@
   },
   "coreWaitServiceForm": {
     "secondsLabel": "Seconds",
-    "secondsDescription": "The workflow pauses for this many whole seconds before the next node runs. Maximum {max} seconds.",
-    "secondsPlaceholder": "Number of seconds, e.g. 60"
+    "secondsDescription": "The workflow pauses for this many whole seconds before the next node runs. Maximum {max} seconds ({duration}).",
+    "secondsPlaceholder": "Number of seconds, e.g. 60",
+    "modeLabel": "Wait",
+    "modeDuration": "For a duration",
+    "modeUntil": "Until a date and time",
+    "untilLabel": "Date and time",
+    "untilDescription": "The workflow pauses until this date and time before the next node runs. It can be at most {duration} ahead, and a date and time that has already passed does not pause the workflow.",
+    "untilPlaceholder": "e.g. 2026-12-25 09:00",
+    "timezoneLabel": "Timezone",
+    "timezoneHelper": "Used when the date and time has no time zone of its own. A date without a time means the start of that day.",
+    "maxDays": "1 day | {count} days",
+    "maxHours": "1 hour | {count} hours",
+    "maxMinutes": "1 minute | {count} minutes",
+    "maxSeconds": "1 second | {count} seconds"
   },
   "slackBotForm": {
     "tokenLabel": "Bot User Token",
