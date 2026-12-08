@@ -11,6 +11,9 @@ from baserow.api.polymorphic import PolymorphicSerializer
 from baserow.api.usage_permissions.serializers import UsagePermissionsField
 from baserow.core.integrations.models import Integration
 from baserow.core.integrations.registries import integration_type_registry
+from baserow.core.integrations.usage_permissions import (
+    IntegrationUsagePermissionsHandler,
+)
 
 
 class IntegrationSerializer(serializers.ModelSerializer):
@@ -19,6 +22,23 @@ class IntegrationSerializer(serializers.ModelSerializer):
     """
 
     usage_permissions = UsagePermissionsField(read_only=True)
+    can_associate = serializers.SerializerMethodField()
+
+    @extend_schema_field(OpenApiTypes.BOOL)
+    def get_can_associate(self, instance: Integration) -> bool:
+        user = self.context.get("user")
+        return (
+            user is not None
+            and IntegrationUsagePermissionsHandler.allows_association(instance, user)
+        )
+
+    def to_representation(self, instance: Integration) -> dict:
+        """Keep user-specific eligibility out of shared realtime event payloads."""
+        data = super().to_representation(instance)
+        if "user" not in self.context:
+            data.pop("can_associate", None)
+        return data
+
     type = serializers.SerializerMethodField(help_text="The type of the integration.")
 
     @extend_schema_field(OpenApiTypes.STR)
@@ -27,7 +47,15 @@ class IntegrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Integration
-        fields = ("id", "application_id", "type", "name", "order", "usage_permissions")
+        fields = (
+            "id",
+            "application_id",
+            "type",
+            "name",
+            "order",
+            "usage_permissions",
+            "can_associate",
+        )
         extra_kwargs = {
             "id": {"read_only": True},
             "application_id": {"read_only": True},

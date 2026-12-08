@@ -7,9 +7,14 @@ const APPLICATION = { id: 100, type: 'database', integrations: [] }
 const SHARED_APPLICATION_ID = 99
 
 // What the API returns: `application_id` tells the levels apart.
-const own = (values) => ({ application_id: APPLICATION.id, ...values })
+const own = (values) => ({
+  application_id: APPLICATION.id,
+  can_associate: true,
+  ...values,
+})
 const ofWorkspace = (values) => ({
   application_id: SHARED_APPLICATION_ID,
+  can_associate: true,
   ...values,
 })
 
@@ -36,6 +41,23 @@ describe('IntegrationDropdown', () => {
         ...props,
       },
     })
+
+  test('restricted metadata stays visible but cannot create a new association', async () => {
+    const wrapper = await mountDropdown({
+      integrations: [
+        ofWorkspace({ id: 12, name: 'Restricted', can_associate: false }),
+      ],
+      autoSelectFirst: true,
+    })
+    await wrapper.findComponent({ name: 'Dropdown' }).vm.show()
+    await wrapper.vm.$nextTick()
+    const item = wrapper.findComponent({ name: 'DropdownItem' })
+    expect(item.props('disabled')).toBe(true)
+    await item.find('a').trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    await wrapper.setProps({ modelValue: 12 })
+    expect(item.props('disabled')).toBe(false)
+  })
 
   test('creating an integration selects it through the v-model event', async () => {
     // A parent binds this with `v-model`, which in Vue 3 listens for

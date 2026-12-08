@@ -351,9 +351,6 @@ class IntegrationService:
                     application=shared_application
                 )
                 if integration.get_type().type in integration_types
-                and IntegrationUsagePermissionsHandler.allows_association(
-                    integration, user
-                )
             ],
         )
 

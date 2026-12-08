@@ -41,6 +41,7 @@ export function integrationSubtitle(app, integration) {
  * supply integrations already filtered by type and permissions.
  */
 export function getDefaultIntegration(integrations, application) {
+  integrations = integrations.filter(({ can_associate }) => can_associate)
   const own = integrations.filter(
     (integration) => integration.application_id === application.id
   )

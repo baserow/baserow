@@ -23,6 +23,10 @@
           :key="integrationItem.id"
           :name="integrationItem.name"
           :value="integrationItem.id"
+          :disabled="
+            !integrationItem.can_associate &&
+            integrationItem.id !== currentValue
+          "
           :image="integrationType?.image"
         />
       </DropdownSection>
@@ -32,6 +36,10 @@
           :key="integrationItem.id"
           :name="integrationItem.name"
           :value="integrationItem.id"
+          :disabled="
+            !integrationItem.can_associate &&
+            integrationItem.id !== currentValue
+          "
           :image="integrationType?.image"
           :description="integrationType?.getWorkspaceHint(integrationItem)"
         />
@@ -43,6 +51,9 @@
         :key="integrationItem.id"
         :name="integrationItem.name"
         :value="integrationItem.id"
+        :disabled="
+          !integrationItem.can_associate && integrationItem.id !== currentValue
+        "
         :image="integrationType?.image"
       />
     </template>

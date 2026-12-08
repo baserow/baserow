@@ -89,7 +89,20 @@ def test_workspace_integration_intersects_both_policies(
     allowed = identity_allows and integration_allows
     assert [
         i.id for i in service.get_workspace_integrations(member, application)[2]
-    ] == ([integration.id] if allowed else [])
+    ] == [integration.id]
+    from baserow.api.integrations.serializers import WorkspaceIntegrationsSerializer
+
+    payload = WorkspaceIntegrationsSerializer(
+        {
+            "shared_application": shared,
+            "integration_types": ["local_baserow"],
+            "integrations": [integration],
+        },
+        context={"user": member},
+    ).data
+    assert payload["integrations"][0]["can_associate"] is allowed
+    assert "association_allowed_ids" not in payload
+    assert payload["integrations"][0]["id"] == integration.id
     assert service.get_default_integration(member, application, "local_baserow") == (
         integration if allowed else None
     )
