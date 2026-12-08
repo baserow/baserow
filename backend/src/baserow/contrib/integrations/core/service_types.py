@@ -5,7 +5,7 @@ import re
 import socket
 import time
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from smtplib import (
     SMTPAuthenticationError,
@@ -14,7 +14,7 @@ from smtplib import (
     SMTPServerDisconnected,
 )
 from typing import TYPE_CHECKING, Any, Callable, Dict, Generator, List, Optional, Tuple
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -51,6 +51,8 @@ from baserow.contrib.integrations.core.constants import (
     PERIODIC_TIMEZONE_DEFAULT,
     RESPONSE_BODY_TYPE,
     SMTP_EMAIL_TIMEOUT,
+    WAIT_MODE,
+    WAIT_TIMEZONE_DEFAULT,
 )
 from baserow.contrib.integrations.core.exceptions import (
     CoreHTTPTriggerServiceDoesNotExist,
@@ -119,6 +121,7 @@ from baserow.core.formula.types import (
 from baserow.core.formula.validator import (
     ensure_array,
     ensure_boolean,
+    ensure_datetime,
     ensure_deserialized_json,
     ensure_email,
     ensure_file,
@@ -2545,22 +2548,27 @@ class CoreGotoServiceType(CoreServiceType):
 
 class CoreWaitServiceType(CoreServiceType):
     """
-    Pauses for a number of seconds.
+    Pauses for a number of seconds (`duration` mode) or until a date and time
+    (`until` mode).
 
     The service never sleeps itself: it returns a `PendingDispatch` naming the
     time to resume at, and the consumer that dispatched it parks the dispatch
-    and calls `resume_dispatch()` once that time has passed.
+    and calls `resume_dispatch()` once that time has passed. Only the active
+    mode's formula is resolved, the other one is kept as it is.
     """
 
     type = "wait"
     model_class = CoreWaitService
     dispatch_types = [DispatchTypes.ACTION]
-    allowed_fields = ["seconds"]
-    serializer_field_names = ["seconds"]
-    simple_formula_fields = ["seconds"]
+    allowed_fields = ["seconds", "mode", "until", "timezone"]
+    serializer_field_names = ["seconds", "mode", "until", "timezone"]
+    simple_formula_fields = ["seconds", "until"]
 
     class SerializedDict(ServiceDict):
         seconds: str
+        mode: str
+        until: str
+        timezone: str
 
     @property
     def serializer_field_overrides(self):
@@ -2572,7 +2580,45 @@ class CoreWaitServiceType(CoreServiceType):
                 required=False,
                 default="",
             ),
+            "mode": serializers.ChoiceField(
+                choices=WAIT_MODE.choices,
+                required=False,
+                help_text=CoreWaitService._meta.get_field("mode").help_text,
+            ),
+            "until": FormulaSerializerField(
+                help_text=CoreWaitService._meta.get_field("until").help_text,
+                required=False,
+                default="",
+            ),
+            "timezone": serializers.CharField(
+                required=False,
+                help_text=CoreWaitService._meta.get_field("timezone").help_text,
+            ),
         }
+
+    def prepare_values(
+        self,
+        values: Dict[str, Any],
+        user: AbstractUser,
+        instance: Optional[CoreWaitService] = None,
+    ) -> Dict[str, Any]:
+        """
+        The `timezone` is validated here so that an unknown one can't be
+        persisted, as it would then fail every dispatch in `until` mode.
+
+        :param values: The values to prepare.
+        :param user: The user creating or updating the service.
+        :param instance: The existing service instance, if updating.
+        :return: The prepared values.
+        """
+
+        service_timezone = values.get("timezone", None)
+        if service_timezone is not None and service_timezone not in get_timezones():
+            raise ServiceMisconfigured(
+                f"The timezone `{service_timezone}` is not a valid timezone."
+            )
+
+        return super().prepare_values(values, user, instance)
 
     def get_schema_name(self, service: CoreWaitService) -> str:
         return f"Wait{service.id}Schema"
@@ -2583,7 +2629,15 @@ class CoreWaitServiceType(CoreServiceType):
         allowed_fields: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         properties = {}
-        if allowed_fields is None or "seconds" in allowed_fields:
+        if service.mode == WAIT_MODE.UNTIL:
+            if allowed_fields is None or "wait_until" in allowed_fields:
+                properties["wait_until"] = {
+                    "type": "string",
+                    "format": "date-time",
+                    "title": _("Wait until"),
+                    "description": _("The date and time the node waited until."),
+                }
+        elif allowed_fields is None or "seconds" in allowed_fields:
             properties["seconds"] = {
                 "type": "integer",
                 "title": _("Seconds"),
@@ -2603,7 +2657,30 @@ class CoreWaitServiceType(CoreServiceType):
             "properties": properties,
         }
 
+    @staticmethod
+    def _ensure_until(value: Any) -> datetime:
+        """
+        Only a date and time, or a date, is a valid target. An empty value is
+        never read as "now", and nothing else is parsed or guessed: a number is
+        not a timestamp.
+        """
+
+        if value is None or value == "":
+            raise ValidationError("The value is required")
+        return ensure_datetime(value)
+
     def formulas_to_resolve(self, service: CoreWaitService) -> list[FormulaToResolve]:
+        # Only the active mode's formula is resolved, whatever the other holds.
+        if service.mode == WAIT_MODE.UNTIL:
+            return [
+                FormulaToResolve(
+                    "until",
+                    service.until,
+                    self._ensure_until,
+                    'property "until"',
+                )
+            ]
+
         # Only a whole, non-negative number of seconds is a valid wait. An
         # empty, text, boolean, fractional or negative value is a value error:
         # it is never rounded or clamped.
@@ -2621,12 +2698,57 @@ class CoreWaitServiceType(CoreServiceType):
     def _wait_result(self, seconds: int) -> Dict[str, Any]:
         return {"seconds": seconds, "resumed_at": timezone.now().isoformat()}
 
+    def _wait_until_result(self, wait_until: str) -> Dict[str, Any]:
+        return {"wait_until": wait_until, "resumed_at": timezone.now().isoformat()}
+
+    def _dispatch_until(
+        self,
+        service: CoreWaitService,
+        resolved_values: Dict[str, Any],
+        dispatch_context: DispatchContext,
+    ) -> Dict[str, Any] | PendingDispatch:
+        target = resolved_values["until"]
+
+        # A value without an offset, such as a typed date and time or a date
+        # without a time, is read in the node's zone. A value with an offset is
+        # used as it is.
+        if timezone.is_naive(target):
+            zone_name = service.timezone or WAIT_TIMEZONE_DEFAULT
+            try:
+                zone = ZoneInfo(zone_name)
+            except (ZoneInfoNotFoundError, ValueError) as exc:
+                raise ServiceImproperlyConfiguredDispatchException(
+                    f"The timezone `{zone_name}` is not a valid timezone."
+                ) from exc
+            target = target.replace(tzinfo=zone)
+        target = target.astimezone(UTC)
+
+        remaining = (target - timezone.now()).total_seconds()
+        max_seconds = settings.AUTOMATION_WAIT_MAX_SECONDS
+        if remaining > max_seconds:
+            raise ServiceImproperlyConfiguredDispatchException(
+                f"The wait until {target.isoformat()} exceeds the maximum of "
+                f"{max_seconds} seconds."
+            )
+
+        # A simulation never waits, and a target that is now or past has
+        # nothing to wait for: both complete at once.
+        if dispatch_context.use_sample_data or remaining <= 0:
+            return self._wait_until_result(target.isoformat())
+
+        return PendingDispatch(
+            resume_at=target, state={"wait_until": target.isoformat()}
+        )
+
     def dispatch_data(
         self,
         service: CoreWaitService,
         resolved_values: Dict[str, Any],
         dispatch_context: DispatchContext,
     ) -> Dict[str, Any] | PendingDispatch:
+        if service.mode == WAIT_MODE.UNTIL:
+            return self._dispatch_until(service, resolved_values, dispatch_context)
+
         seconds = resolved_values["seconds"]
         max_seconds = settings.AUTOMATION_WAIT_MAX_SECONDS
         if seconds > max_seconds:
@@ -2658,6 +2780,10 @@ class CoreWaitServiceType(CoreServiceType):
         state: Dict[str, Any],
         dispatch_context: DispatchContext,
     ) -> DispatchResult:
+        # The state says what was waited for, not the service's mode, which may
+        # have changed while the run was waiting.
+        if "wait_until" in state:
+            return DispatchResult(data=self._wait_until_result(state["wait_until"]))
         return DispatchResult(data=self._wait_result(state["seconds"]))
 
 

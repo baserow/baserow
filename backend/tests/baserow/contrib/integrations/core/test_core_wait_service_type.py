@@ -4,7 +4,7 @@ consumer owning the run to resume the service once the time has passed. The
 runner side is covered in `contrib/automation/nodes/test_wait_node.py`.
 """
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from django.test import override_settings
 from django.utils import timezone
@@ -12,9 +12,11 @@ from django.utils import timezone
 import pytest
 from freezegun import freeze_time
 
+from baserow.contrib.integrations.core.models import CoreWaitService
 from baserow.core.services.exceptions import (
     InvalidContextContentDispatchException,
     ServiceImproperlyConfiguredDispatchException,
+    ServiceMisconfigured,
 )
 from baserow.core.services.handler import ServiceHandler
 from baserow.core.services.registries import service_type_registry
@@ -229,3 +231,392 @@ def test_core_wait_service_resume_dispatch_returns_the_final_result(data_fixture
 
     assert result.pending is None
     assert result.data == {"seconds": 5, "resumed_at": "2026-10-30T12:00:05+00:00"}
+
+
+# The wait until mode -------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_core_wait_service_defaults_to_the_duration_mode(data_fixture):
+    service = data_fixture.create_core_wait_service()
+
+    service.refresh_from_db()
+    assert service.mode == "duration"
+    assert service.timezone == "UTC"
+    assert service.until["formula"] == ""
+
+
+@pytest.mark.django_db
+def test_create_core_wait_service_in_until_mode(data_fixture):
+    user = data_fixture.create_user()
+    service_type = service_type_registry.get("wait")
+    values = service_type.prepare_values(
+        {
+            "mode": "until",
+            "until": "'2026-12-25 09:00'",
+            "timezone": "Europe/Amsterdam",
+        },
+        user,
+    )
+    service = ServiceHandler().create_service(service_type, **values)
+
+    service.refresh_from_db()
+    assert service.mode == "until"
+    assert service.until["formula"] == "'2026-12-25 09:00'"
+    assert service.timezone == "Europe/Amsterdam"
+
+
+@pytest.mark.django_db
+def test_update_core_wait_service_to_until_mode(data_fixture):
+    user = data_fixture.create_user()
+    service = data_fixture.create_core_wait_service(seconds="5")
+    service_type = service.get_type()
+    values = service_type.prepare_values(
+        {
+            "mode": "until",
+            "until": "'2026-12-25 09:00'",
+            "timezone": "Europe/Amsterdam",
+        },
+        user,
+        service,
+    )
+    ServiceHandler().update_service(service_type, service, **values)
+
+    service.refresh_from_db()
+    assert service.mode == "until"
+    assert service.until["formula"] == "'2026-12-25 09:00'"
+    assert service.timezone == "Europe/Amsterdam"
+    # The other mode's formula is kept.
+    assert service.seconds["formula"] == "5"
+
+
+@pytest.mark.django_db
+def test_core_wait_service_prepare_values_refuses_an_unknown_timezone(data_fixture):
+    user = data_fixture.create_user()
+    service_type = service_type_registry.get("wait")
+
+    with pytest.raises(ServiceMisconfigured) as exc_info:
+        service_type.prepare_values({"timezone": "Middle/Earth"}, user)
+
+    assert str(exc_info.value) == "The timezone `Middle/Earth` is not a valid timezone."
+
+
+@pytest.mark.django_db
+def test_core_wait_service_generate_schema_in_until_mode(data_fixture):
+    service = data_fixture.create_core_wait_service(mode="until")
+    assert service.get_type().generate_schema(service) == {
+        "title": f"Wait{service.id}Schema",
+        "type": "object",
+        "properties": {
+            "wait_until": {
+                "type": "string",
+                "format": "date-time",
+                "title": "Wait until",
+                "description": "The date and time the node waited until.",
+            },
+            "resumed_at": {
+                "type": "string",
+                "format": "date-time",
+                "title": "Resumed at",
+                "description": "When the wait ended.",
+            },
+        },
+    }
+
+
+@pytest.mark.django_db
+def test_core_wait_service_generate_schema_honours_allowed_fields(data_fixture):
+    service = data_fixture.create_core_wait_service(mode="until")
+    schema = service.get_type().generate_schema(service, allowed_fields=["wait_until"])
+    assert list(schema["properties"]) == ["wait_until"]
+
+
+@pytest.mark.django_db
+def test_core_wait_service_export_serialized_keeps_the_mode(data_fixture):
+    service = data_fixture.create_core_wait_service(
+        seconds="5",
+        mode="until",
+        until="'2026-12-25 09:00'",
+        timezone="Europe/Amsterdam",
+    )
+    serialized = service.get_type().export_serialized(service)
+    assert serialized["seconds"]["formula"] == "5"
+    assert serialized["mode"] == "until"
+    assert serialized["until"]["formula"] == "'2026-12-25 09:00'"
+    assert serialized["timezone"] == "Europe/Amsterdam"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,zone",
+    [
+        pytest.param("'2026-10-30 14:00'", "Europe/Amsterdam", id="local time"),
+        pytest.param("'2026-10-30T13:00:00Z'", "Asia/Tokyo", id="with an offset"),
+    ],
+)
+def test_core_wait_service_dispatch_until_asks_to_be_resumed_at_the_target(
+    data_fixture, formula, zone
+):
+    """
+    A value without an offset is read in the node's zone, a value with one is
+    used as it is, whatever the node's zone.
+    """
+
+    service = data_fixture.create_core_wait_service(
+        mode="until", until=formula, timezone=zone
+    )
+
+    with freeze_time(NOW):
+        result = dispatch(service)
+
+    assert result.data == {}
+    assert result.pending == PendingDispatch(
+        resume_at=datetime(2026, 10, 30, 13, 0, tzinfo=UTC),
+        state={"wait_until": "2026-10-30T13:00:00+00:00"},
+    )
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_MAX_SECONDS=24 * 60 * 60)
+def test_core_wait_service_dispatch_until_a_date_waits_until_midnight(data_fixture):
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="'2026-10-31'", timezone="Europe/Amsterdam"
+    )
+
+    with freeze_time(NOW):
+        result = dispatch(service)
+
+    assert result.pending == PendingDispatch(
+        resume_at=datetime(2026, 10, 30, 23, 0, tzinfo=UTC),
+        state={"wait_until": "2026-10-30T23:00:00+00:00"},
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,wait_until",
+    [
+        pytest.param("'2026-10-30 12:00'", NOW_ISO, id="now"),
+        pytest.param("'2026-10-29T08:30:00Z'", "2026-10-29T08:30:00+00:00", id="past"),
+    ],
+)
+def test_core_wait_service_dispatch_until_now_or_past_completes_at_once(
+    data_fixture, formula, wait_until
+):
+    service = data_fixture.create_core_wait_service(mode="until", until=formula)
+
+    with freeze_time(NOW):
+        result = dispatch(service)
+
+    assert result.pending is None
+    assert result.data == {"wait_until": wait_until, "resumed_at": NOW_ISO}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,error",
+    [
+        pytest.param("", "The value is required", id="empty"),
+        pytest.param("null()", "The value is required", id="null"),
+        pytest.param(
+            "'tomorrow'", "Value cannot be converted to a datetime.", id="text"
+        ),
+        pytest.param("'09:00'", "Value cannot be converted to a datetime.", id="time"),
+        pytest.param(
+            "1765098000", "Value cannot be converted to a datetime.", id="number"
+        ),
+        pytest.param("true", "Value cannot be converted to a datetime.", id="boolean"),
+    ],
+)
+def test_core_wait_service_dispatch_until_rejects_an_invalid_date(
+    data_fixture, formula, error
+):
+    """
+    An empty value is never read as "now", and nothing is guessed: a number
+    is not a timestamp.
+    """
+
+    service = data_fixture.create_core_wait_service(mode="until", until=formula)
+
+    with pytest.raises(InvalidContextContentDispatchException) as exc_info:
+        dispatch(service)
+
+    assert str(exc_info.value) == f'Value error for property "until": {error}'
+
+
+@pytest.mark.django_db
+def test_core_wait_service_dispatch_until_ignores_the_seconds_formula(data_fixture):
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="'2026-10-30 13:00'", seconds="'abc'"
+    )
+
+    with freeze_time(NOW):
+        result = dispatch(service)
+
+    assert result.pending.state == {"wait_until": "2026-10-30T13:00:00+00:00"}
+
+
+@pytest.mark.django_db
+def test_core_wait_service_dispatch_duration_ignores_the_until_formula(data_fixture):
+    service = data_fixture.create_core_wait_service(
+        mode="duration", seconds="5", until="'abc'"
+    )
+
+    with freeze_time(NOW):
+        result = dispatch(service)
+
+    assert result.pending.state == {"seconds": 5}
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_MAX_SECONDS=10)
+@pytest.mark.parametrize("use_sample_data", [False, True])
+def test_core_wait_service_dispatch_until_refuses_a_target_over_the_maximum(
+    data_fixture, use_sample_data
+):
+    """A simulation shows the error a real run would hit, instead of hiding it."""
+
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="'2026-10-30T12:00:11Z'"
+    )
+
+    with (
+        freeze_time(NOW),
+        pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc_info,
+    ):
+        dispatch(service, use_sample_data=use_sample_data)
+
+    assert str(exc_info.value) == (
+        "The wait until 2026-10-30T12:00:11+00:00 exceeds the maximum of 10 seconds."
+    )
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_MAX_SECONDS=10)
+def test_core_wait_service_dispatch_until_accepts_a_target_at_the_maximum(
+    data_fixture,
+):
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="'2026-10-30T12:00:10Z'"
+    )
+
+    with freeze_time(NOW):
+        result = dispatch(service)
+
+    assert result.pending == PendingDispatch(
+        resume_at=datetime(2026, 10, 30, 12, 0, 10, tzinfo=UTC),
+        state={"wait_until": "2026-10-30T12:00:10+00:00"},
+    )
+
+
+@pytest.mark.django_db
+def test_core_wait_service_dispatch_until_never_waits_with_sample_data(data_fixture):
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="'2026-10-30T13:00:00Z'"
+    )
+
+    with freeze_time(NOW):
+        result = dispatch(service, use_sample_data=True)
+
+    expected = {"wait_until": "2026-10-30T13:00:00+00:00", "resumed_at": NOW_ISO}
+    assert result.pending is None
+    assert result.data == expected
+
+    service.refresh_from_db()
+    assert service.sample_data["data"] == expected
+    assert "pending" not in service.sample_data
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_MAX_SECONDS=24 * 60 * 60)
+@pytest.mark.parametrize(
+    "now,formula,wait_until",
+    [
+        pytest.param(
+            "2026-03-29 00:00:00",
+            "'2026-03-29 02:30'",
+            "2026-03-29T01:30:00+00:00",
+            id="spring forward gap",
+        ),
+        pytest.param(
+            "2026-10-25 00:00:00",
+            "'2026-10-25 02:30'",
+            "2026-10-25T00:30:00+00:00",
+            id="fall back fold",
+        ),
+    ],
+)
+def test_core_wait_service_dispatch_until_across_daylight_saving(
+    data_fixture, now, formula, wait_until
+):
+    """
+    A local time in a spring-forward gap resolves to the instant after the
+    transition, and an ambiguous fall-back time to its first occurrence.
+    """
+
+    service = data_fixture.create_core_wait_service(
+        mode="until", until=formula, timezone="Europe/Amsterdam"
+    )
+
+    with freeze_time(now):
+        result = dispatch(service)
+
+    assert result.pending == PendingDispatch(
+        resume_at=datetime.fromisoformat(wait_until),
+        state={"wait_until": wait_until},
+    )
+
+
+@pytest.mark.django_db
+def test_core_wait_service_resume_dispatch_until_returns_the_final_result(
+    data_fixture,
+):
+    service = data_fixture.create_core_wait_service(mode="until")
+
+    with freeze_time(NOW):
+        result = service.get_type().resume_dispatch(
+            service, {"wait_until": "2026-10-30T13:00:00+00:00"}, FakeDispatchContext()
+        )
+
+    assert result.pending is None
+    assert result.data == {
+        "wait_until": "2026-10-30T13:00:00+00:00",
+        "resumed_at": NOW_ISO,
+    }
+
+
+@pytest.mark.django_db
+def test_core_wait_service_resume_dispatch_follows_the_state_not_the_mode(
+    data_fixture,
+):
+    """A run parked for seconds resumes as such, even if the mode changed since."""
+
+    service = data_fixture.create_core_wait_service(mode="until")
+
+    with freeze_time("2026-10-30 12:00:05"):
+        result = service.get_type().resume_dispatch(
+            service, {"seconds": 5}, FakeDispatchContext()
+        )
+
+    assert result.data == {"seconds": 5, "resumed_at": "2026-10-30T12:00:05+00:00"}
+
+
+@pytest.mark.django_db
+def test_core_wait_service_dispatch_until_with_an_unknown_stored_timezone(
+    data_fixture,
+):
+    """An import can store a zone the server doesn't know."""
+
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="'2026-10-30 14:00'"
+    )
+    CoreWaitService.objects.filter(id=service.id).update(timezone="Middle/Earth")
+    service.refresh_from_db()
+
+    with (
+        freeze_time(NOW),
+        pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc_info,
+    ):
+        dispatch(service)
+
+    assert str(exc_info.value) == "The timezone `Middle/Earth` is not a valid timezone."

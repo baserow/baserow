@@ -77,6 +77,17 @@ PERIODIC_INTERVAL_CHOICES = [
 # exactly the same instants.
 PERIODIC_TIMEZONE_DEFAULT = "UTC"
 
+
+# A Wait node either pauses for a number of seconds or until a date and time.
+class WAIT_MODE(models.TextChoices):
+    DURATION = "duration", "Duration"
+    UNTIL = "until", "Until"
+
+
+# The zone a date and time without an offset is read in, until the node says
+# otherwise.
+WAIT_TIMEZONE_DEFAULT = "UTC"
+
 SMTP_EMAIL_TIMEOUT = 30
 
 # An HTTP data source is dispatched while a page loads, so it waits less than
