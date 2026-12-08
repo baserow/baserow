@@ -1,10 +1,11 @@
-import { reactive } from 'vue'
+import { nextTick, reactive } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import DurationInputElement from '@baserow/modules/builder/components/elements/components/DurationInputElement.vue'
 
 describe('DurationInputElement', () => {
   let store = null
   let page = null
+  let element = null
 
   beforeEach(() => {
     store = useNuxtApp().$store
@@ -14,22 +15,23 @@ describe('DurationInputElement', () => {
     durationFormat = 'h:mm',
     defaultValue = '',
     placeholder = '',
+    required = false,
   } = {}) => {
     page = reactive({ id: 1, elements: [] })
     const builder = { id: 1, theme: { primary_color: '#ccc' }, pages: [page] }
     const workspace = {}
     const mode = 'public'
-    const element = {
+    element = reactive({
       id: 42,
       type: 'duration_input',
       duration_format: durationFormat,
       default_value: { formula: defaultValue },
       label: { formula: '' },
       placeholder: { formula: placeholder },
-      required: false,
+      required,
       page_id: page.id,
       styles: {},
-    }
+    })
 
     store.dispatch('element/forceCreate', { page, element })
 
@@ -84,6 +86,41 @@ describe('DurationInputElement', () => {
     }
   })
 
+  test('shows the required error when empty and accepts 0:00', async () => {
+    const wrapper = await mountDurationInput({ required: true })
+    try {
+      await wrapper.get('input').trigger('blur')
+      expect(wrapper.text()).toContain('error.requiredField')
+
+      await wrapper.get('input').setValue('0:00')
+      await wrapper.get('input').trigger('blur')
+      expect(wrapper.text()).not.toContain('error.requiredField')
+      expect(
+        store.getters['formData/getElementFormEntry'](page, '42').value
+      ).toBe(0)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  test('shows the out of range error for a too large duration', async () => {
+    const wrapper = await mountDurationInput()
+    try {
+      await wrapper.get('input').setValue('24000000000:01')
+      await wrapper.get('input').trigger('blur')
+      expect(wrapper.text()).toContain(
+        'durationInputElementForm.overflowDurationError'
+      )
+
+      await wrapper.get('input').setValue('1:30')
+      expect(wrapper.text()).not.toContain(
+        'durationInputElementForm.overflowDurationError'
+      )
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   test.each([
     ['h:mm', "'1:30'", '1:30'],
     ['h:mm', '5400', '1:30'],
@@ -100,6 +137,22 @@ describe('DurationInputElement', () => {
       }
     }
   )
+
+  test('rewrites the text when the duration format changes', async () => {
+    const wrapper = await mountDurationInput({ defaultValue: '5400' })
+    try {
+      expect(wrapper.get('input').element.value).toBe('1:30')
+
+      element.duration_format = 'h:mm:ss'
+      await nextTick()
+      expect(wrapper.get('input').element.value).toBe('1:30:00')
+      expect(
+        store.getters['formData/getElementFormEntry'](page, '42').value
+      ).toBe(5400)
+    } finally {
+      wrapper.unmount()
+    }
+  })
 
   test.each([
     ['', 'h:mm'],
