@@ -28,7 +28,10 @@ from baserow.contrib.database.workflow_actions.registries import (
     DatabaseWorkflowActionType,
 )
 from baserow.contrib.database.workflow_actions.types import DatabaseWorkflowActionDict
-from baserow.contrib.integrations.core.integration_types import SMTPIntegrationType
+from baserow.contrib.integrations.core.integration_types import (
+    HTTPAuthIntegrationType,
+    SMTPIntegrationType,
+)
 from baserow.contrib.integrations.core.models import SMTPIntegration
 from baserow.contrib.integrations.core.service_types import (
     CoreHTTPRequestServiceType,
@@ -619,6 +622,8 @@ class CoreHTTPRequestWorkflowActionType(DatabaseWorkflowServiceActionType):
     type = "http_request"
     model_class = CoreHTTPRequestWorkflowAction
     service_type = CoreHTTPRequestServiceType.type
+    # Optional: the key of the API, from the field's database or workspace.
+    allowed_integration_types = [HTTPAuthIntegrationType.type]
 
     # What an endpoint answers with is unknowable until it has answered once.
     captures_sample_data = True
@@ -626,6 +631,7 @@ class CoreHTTPRequestWorkflowActionType(DatabaseWorkflowServiceActionType):
     # Everything that decides which request goes out. `timeout` is left out:
     # it changes how long the answer may take, not what is in it.
     sample_data_shaping_fields = [
+        "integration",
         "http_method",
         "url",
         "body_type",

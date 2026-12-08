@@ -7,7 +7,8 @@
     "localBaserow": "Local Baserow",
     "smtp": "SMTP Email",
     "slackBot": "Slack",
-    "ai": "AI"
+    "ai": "AI",
+    "httpAuth": "HTTP"
   },
   "localBaserowIntegrationType": {
     "localBaserowNoUser": "Not configured",
@@ -258,6 +259,7 @@
   },
   "coreHTTPRequestServiceForm": {
     "httpMethod": "HTTP method",
+    "method": "Method",
     "url": "Endpoint URL",
     "queryParams": "Query parameters",
     "name": "Name",
@@ -277,7 +279,14 @@
     "nameFieldRequired": "The name property is required.",
     "seconds": "seconds",
     "nameFieldInvalid": "The name must contain only alphanumeric characters, dashes, or underscores, and must not start with a dash or an underscore.",
-    "timeout": "Timeout"
+    "timeout": "Timeout",
+    "authentication": "Authentication",
+    "noAuthentication": "No authentication",
+    "urlPathPlaceholder": "/users",
+    "urlBaseHelper": "The base URL comes from {name}. Enter a path, or a full URL that starts with the base URL. Leave it empty to call the base URL."
+  },
+  "httpKeyValueList": {
+    "lockedRowTooltip": "Added by the HTTP authentication when the request is sent. The key is never shown."
   },
   "coreHTTPDataSourceServiceForm": {
     "test": "Test",
@@ -395,6 +404,55 @@
     "passwordPlaceholder": "your-password",
     "passwordConfigured": "A password is saved. Leave blank to keep it.",
     "passwordKeepPlaceholder": "Leave blank to keep the saved password"
+  },
+  "httpAuthIntegrationType": {
+    "errorNoBaseUrl": "No base URL has been set.",
+    "errorNoKey": "No key has been saved. Enter it again in the integration."
+  },
+  "httpAuthForm": {
+    "baseUrl": "Base URL",
+    "baseUrlPlaceholder": "https://api.example.com/v1",
+    "baseUrlHelper": "The key is only ever sent to this address, or below it.",
+    "baseUrlInvalid": "Enter a URL starting with http:// or https://, without a query string.",
+    "authType": "Authentication type",
+    "authTypeBearer": "Authorization header",
+    "authTypeBearerDescription": "Authorization: Bearer … or Token …",
+    "authTypeHeader": "Custom header",
+    "authTypeHeaderDescription": "A header you name, like X-API-Key",
+    "authTypeQuery": "Query parameter",
+    "authTypeQueryDescription": "A URL parameter, like ?api_key=",
+    "authTypeBasic": "Basic auth",
+    "authTypeBasicDescription": "A username and password",
+    "scheme": "Scheme",
+    "schemeBearerDescription": "OAuth and most APIs",
+    "schemeTokenDescription": "Baserow, Django REST",
+    "schemeNone": "None",
+    "schemeNoneDescription": "The key alone",
+    "schemeOther": "Other…",
+    "schemeOtherDescription": "Type your own, like SSWS",
+    "customScheme": "Custom scheme",
+    "customSchemePlaceholder": "SSWS",
+    "schemeInvalid": "The scheme can only be one word, like Bearer or Token.",
+    "headerName": "Header name",
+    "headerNamePlaceholder": "X-API-Key",
+    "headerNameInvalid": "The header name can only contain letters, numbers and - _ . characters.",
+    "queryParamName": "Query parameter name",
+    "queryParamNamePlaceholder": "api_key",
+    "username": "Username",
+    "password": "Password",
+    "keyIs": "The key is the",
+    "basicPasswordPlaceholder": "Often empty, or X",
+    "keyColonInvalid": "A key sent as the username can't contain a colon.",
+    "keyLabel": "Key",
+    "basicCredentialsLabel": "Credentials",
+    "keyPlaceholder": "Paste the key",
+    "keyHelper": "Once saved, the key is never shown again, to anyone.",
+    "keySaved": "Saved",
+    "keySavedHint": "can't be read",
+    "sends": "Sends",
+    "replaceKey": "Replace",
+    "keepSavedKey": "Keep the saved key",
+    "keyRequiredAgain": "Where the key is sent changed, so enter it again."
   },
   "smtpEmailForm": {
     "smtpConfigurationMode": "SMTP configuration",

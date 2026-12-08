@@ -2,15 +2,30 @@
   <form class="http-data-source-form" @submit.prevent>
     <FormGroup
       :label="$t('coreHTTPRequestServiceForm.url')"
-      required
+      :required="!auth.integration"
       small-label
+      :helper-text="
+        auth.integration
+          ? $t('coreHTTPRequestServiceForm.urlBaseHelper', {
+              name: auth.integration.name,
+            })
+          : ''
+      "
     >
       <div class="http-data-source-form__request">
         <span class="http-data-source-form__method">GET</span>
+        <HTTPBaseUrl
+          v-if="auth.integration"
+          :base-url="auth.integration.base_url"
+        />
         <InjectedFormulaInput
           v-model="values.url"
           class="http-data-source-form__url"
-          :placeholder="$t('coreHTTPRequestServiceForm.urlPlaceholder')"
+          :placeholder="
+            auth.integration
+              ? $t('coreHTTPRequestServiceForm.urlPathPlaceholder')
+              : $t('coreHTTPRequestServiceForm.urlPlaceholder')
+          "
         />
         <Button
           v-if="dataSourceTest"
@@ -32,12 +47,13 @@
     >
       <Tab
         :title="$t('coreHTTPRequestServiceForm.queryParams')"
-        :badge="`${values.query_params.length}`"
+        :badge="`${values.query_params.length + (auth.query ? 1 : 0)}`"
         :append-icon="tabErrorIcon(TABS.QUERY_PARAMS)"
       >
         <HTTPKeyValueList
           v-model="values.query_params"
           key-prefix="param"
+          :locked-row="auth.query"
           :add-label="$t('coreHTTPRequestServiceForm.addQueryParam')"
         />
         <p class="http-data-source-form__help">
@@ -46,12 +62,13 @@
       </Tab>
       <Tab
         :title="$t('coreHTTPRequestServiceForm.headers')"
-        :badge="`${values.headers.length}`"
+        :badge="`${values.headers.length + (auth.header ? 1 : 0)}`"
         :append-icon="tabErrorIcon(TABS.HEADERS)"
       >
         <HTTPKeyValueList
           v-model="values.headers"
           key-prefix="header"
+          :locked-row="auth.header"
           :add-label="$t('coreHTTPRequestServiceForm.addHeader')"
         />
         <p class="http-data-source-form__help">
@@ -154,6 +171,8 @@ import InjectedFormulaInput from '@baserow/modules/core/components/formula/Injec
 import HTTPKeyValueList from '@baserow/modules/integrations/core/components/services/HTTPKeyValueList'
 import HTTPResponsePicker from '@baserow/modules/integrations/core/components/services/HTTPResponsePicker'
 import { httpKeyValueRowsRules } from '@baserow/modules/integrations/core/validators'
+import { getHTTPAuthRows } from '@baserow/modules/integrations/core/utils/httpAuth'
+import HTTPBaseUrl from '@baserow/modules/integrations/core/components/services/HTTPBaseUrl'
 import { useVuelidate } from '@vuelidate/core'
 import {
   required,
@@ -177,14 +196,32 @@ const TABS = { QUERY_PARAMS: 0, HEADERS: 1, RESPONSE: 2, SETTINGS: 3 }
  */
 export default {
   name: 'CoreHTTPDataSourceServiceForm',
-  components: { InjectedFormulaInput, HTTPKeyValueList, HTTPResponsePicker },
+  components: {
+    InjectedFormulaInput,
+    HTTPKeyValueList,
+    HTTPResponsePicker,
+    HTTPBaseUrl,
+  },
   mixins: [form],
   inject: {
     // Provided by the data source form, to test from the request bar.
     dataSourceTest: { default: null },
+    // Provided by the data source form, whose header holds the data source's
+    // HTTP authentication. Unwrapped: reading and assigning it go through to
+    // the header. Undefined outside of a data source form.
+    dataSourceIntegrationId: { default: undefined },
   },
   props: {
     service: {
+      type: Object,
+      required: false,
+      default: null,
+    },
+    /**
+     * The builder. With the data source's HTTP authentication, chosen in the
+     * data source form's header, it says where the key goes.
+     */
+    application: {
       type: Object,
       required: false,
       default: null,
@@ -220,6 +257,18 @@ export default {
     }
   },
   computed: {
+    /**
+     * The data source's HTTP authentication, and the locked rows showing
+     * where its key goes.
+     */
+    auth() {
+      // The choice in the header counts before it's saved.
+      const integrationId =
+        this.dataSourceIntegrationId === undefined
+          ? this.service?.integration_id
+          : this.dataSourceIntegrationId
+      return getHTTPAuthRows(this, this.application, integrationId)
+    },
     /**
      * The tabs holding a value which isn't valid. A tab only shows what it holds
      * while it's open, so the rules are the form's own rather than its fields'.

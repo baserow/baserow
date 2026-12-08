@@ -660,6 +660,37 @@ export class CoreHTTPRequestWorkflowActionType extends DatabaseExternalWorkflowA
     return true
   }
 
+  /** Offers an optional HTTP authentication, from the database or workspace. */
+  get needsIntegration() {
+    return true
+  }
+
+  getErrorMessage(workflowAction, applicationContext) {
+    const inherited = super.getErrorMessage(workflowAction, applicationContext)
+    if (inherited) {
+      return inherited
+    }
+    const found = usableIntegration(
+      this.app,
+      applicationContext,
+      workflowAction.service?.integration_id
+    )
+    // Quiet when it is not found, like the Slack action.
+    if (!found) {
+      return null
+    }
+    // The key is write-only, and left out of exports: the list only says
+    // whether one is saved.
+    if (!found.integration.has_key) {
+      return this.app.$i18n.t(
+        found.fromWorkspace
+          ? 'databaseWorkflowActionType.httpAuthWorkspaceKeyMissing'
+          : 'databaseWorkflowActionType.httpAuthKeyMissing'
+      )
+    }
+    return null
+  }
+
   /**
    * Every request answers with these, clicked or not. The body is left out:
    * only a real answer says what is in it. Matches what the backend builds

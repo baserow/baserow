@@ -11,6 +11,14 @@ class HTTP_METHOD(models.TextChoices):
     OPTIONS = "OPTIONS", "OPTIONS"
 
 
+class HTTP_AUTH_TYPE(models.TextChoices):
+    # `Authorization: <scheme> <key>`, the scheme being `Bearer` by default.
+    BEARER = "bearer", "Authorization header"
+    HEADER = "header", "Custom header"
+    QUERY = "query", "Query parameter"
+    BASIC = "basic", "Basic auth"
+
+
 class BODY_TYPE(models.TextChoices):
     JSON = "json", "JSON"
     FORM = "form", "Form Data"
