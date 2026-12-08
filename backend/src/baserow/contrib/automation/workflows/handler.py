@@ -1221,6 +1221,14 @@ class AutomationWorkflowHandler:
         """
         If an history entry is still not finished after a certain duration, this execution
         is marked as failed.
+
+        Time spent in a Wait node does not count: a run that has a node history
+        with a `resume_at` inside the timeout window or in the future is left
+        alone. `resume_at` stays on a node history after the node resumed, so a
+        run whose wait has not ended is skipped, and a run that resumed gets the
+        full timeout again from the moment its wait was due. A run whose latest
+        `resume_at` is older than the timeout is timed out as before, including
+        a node still waiting that long after its `resume_at`.
         """
 
         now = timezone.now()
@@ -1233,7 +1241,17 @@ class AutomationWorkflowHandler:
             "Cancellation was requested and the run was force-stopped after timing out."
         )
 
+        # Written as an `Exists` so that the condition applies to a single node
+        # row of the run, the same shape as in `_get_stall_candidates`.
+        has_resume_in_window = Exists(
+            AutomationNodeHistory.objects.filter(
+                workflow_history=OuterRef("pk"),
+                resume_at__gte=max_history_date,
+            )
+        )
+
         timed_out_histories = AutomationWorkflowHistory.objects.filter(
+            ~has_resume_in_window,
             status=HistoryStatusChoices.STARTED,
             started_on__lt=max_history_date,
         )
@@ -1271,8 +1289,10 @@ class AutomationWorkflowHandler:
             completed_on=now,
         )
 
-        # A waiting node belongs to a run that is still going, so it times out
-        # with it; its resume task finds the run resolved and leaves it alone.
+        # A waiting node only reaches this point when its `resume_at` is older
+        # than the timeout, so its resume is long overdue: it times out with
+        # the run, and a late resume task finds the run resolved and leaves it
+        # alone.
         AutomationNodeHistory.objects.filter(
             workflow_history_id__in=workflow_history_ids,
             status__in=(HistoryStatusChoices.STARTED, HistoryStatusChoices.WAITING),

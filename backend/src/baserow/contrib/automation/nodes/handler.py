@@ -727,15 +727,22 @@ class AutomationNodeHandler:
     def _check_node_dispatch_limit(self, history_id: int) -> bool:
         """
         Increments and checks the per-run node dispatch counter. The counter
-        is keyed per workflow run and self-expires after the workflow timeout.
+        is keyed per workflow run, and its lifetime, the longest wait plus the
+        workflow timeout, is renewed on every dispatch, so a long Wait node
+        cannot let it expire and reset the count while the run is still open.
 
         This is a safety backstop against infinite loops, e.g. a misconfigured
         "Go to node".
         """
 
         key = self._node_dispatch_count_cache_key(history_id)
-        cache.add(key, 0, settings.AUTOMATION_WORKFLOW_TIMEOUT_HOURS * 60 * 60)
+        lifetime = (
+            settings.AUTOMATION_WAIT_MAX_SECONDS
+            + settings.AUTOMATION_WORKFLOW_TIMEOUT_HOURS * 60 * 60
+        )
+        cache.add(key, 0, lifetime)
         dispatch_count = cache.incr(key)
+        cache.touch(key, lifetime)
         return dispatch_count > settings.AUTOMATION_MAX_NODE_DISPATCHES_PER_RUN
 
     def _handle_simulation_notify(
