@@ -175,6 +175,32 @@ describe('DataSourceCreateEditModal', () => {
       ],
     ])
   })
+
+  test('the elements fetch the data source again when the modal unmounts without hiding after a test saved it', async () => {
+    const dispatch = vi.fn().mockResolvedValue({})
+    const wrapper = await mountComponent(dispatch)
+
+    wrapper.findComponent(ModalStub).vm.$emit('show')
+    wrapper.findComponent(DataSourceFormStub).vm.$emit('saved')
+    await flushPromises()
+
+    expect(callsOf(dispatch, 'element/emitElementEvent')).toHaveLength(0)
+
+    wrapper.unmount()
+
+    expect(callsOf(dispatch, 'element/emitElementEvent')).toEqual([
+      [
+        'element/emitElementEvent',
+        {
+          event: ELEMENT_EVENTS.DATA_SOURCE_AFTER_UPDATE,
+          elements: [...elements[1], ...elements[2]],
+          dataSourceId: dataSource.id,
+          builder,
+        },
+      ],
+    ])
+  })
+
   test('Save after a test with nothing left to save only closes the modal', async () => {
     const dispatch = vi.fn().mockResolvedValue({})
     const wrapper = await mountComponent(dispatch)
@@ -233,6 +259,24 @@ describe('DataSourceCreateEditModal', () => {
       ],
     ])
     expect(modal.emitted('hidden')).toHaveLength(1)
+    expect(callsOf(dispatch, 'element/emitElementEvent')).toHaveLength(1)
+  })
+
+  test('Save with a further change after a test refreshes the elements once', async () => {
+    const dispatch = vi.fn().mockResolvedValue({})
+    const wrapper = await mountComponent(dispatch)
+    const modal = wrapper.findComponent(ModalStub)
+    const form = wrapper.findComponent(DataSourceFormStub)
+
+    modal.vm.$emit('show')
+    // The test saved the form, then the user changed it again before saving.
+    form.vm.$emit('saved')
+    form.vm.$emit('submitted', { url: 'c', type: 'http_get' })
+    await flushPromises()
+
+    expect(callsOf(dispatch, 'dataSource/update')).toHaveLength(1)
+    expect(modal.emitted('hidden')).toHaveLength(1)
+    // The save refreshed the elements, so the close must not do it again.
     expect(callsOf(dispatch, 'element/emitElementEvent')).toHaveLength(1)
   })
 })
