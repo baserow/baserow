@@ -1307,3 +1307,37 @@ def test_handler_bulk_subject_lookup_preserves_missing_and_trash_semantics(
     identity.profile.save()
     with local_cache.context():
         assert CoreHandler().get_subjects([trashed])[trashed] == identity
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("count", [1, 20])
+def test_user_delegate_capability_batches_mixed_user_kinds(
+    data_fixture, django_assert_num_queries, count
+):
+    """Humans and identities share a model but have distinct delegate capabilities."""
+    from baserow.core.models import User
+    from baserow.core.registries import subject_type_registry
+
+    workspace = data_fixture.create_workspace()
+    humans = [data_fixture.create_user(workspace=workspace) for _ in range(count)]
+    identities = [
+        data_fixture.create_identity(workspace=workspace) for _ in range(count)
+    ]
+    outsider = data_fixture.create_user()
+    ids = [subject.id for pair in zip(humans, identities) for subject in pair] + [
+        outsider.id
+    ]
+    subjects_by_id = User.objects_and_identities.in_bulk(ids)
+    subjects = [subjects_by_id[subject_id] for subject_id in ids]
+    user_type = subject_type_registry.get("auth.User")
+    # One profile batch for dispatch and one human membership batch, regardless
+    # of the number of identities, whose capability does not query memberships.
+    with django_assert_num_queries(2):
+        eligible = user_type.are_valid_usage_delegates(subjects, workspace)
+    assert eligible == [value for _ in range(count) for value in (True, False)] + [
+        False
+    ]
+    assert all(user_type.are_in_workspace(identities, workspace))
+    UsagePermissions.validate([person(user) for user in humans], workspace)
+    with pytest.raises(ValidationError):
+        UsagePermissions.validate([person(humans[0]), person(identities[0])], workspace)

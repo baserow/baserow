@@ -201,11 +201,9 @@ class UsagePermissions:
             ]
             if not selected:
                 continue
-            valid = valid and all(subject_type.are_in_workspace(selected, workspace))
-            if type_name == "auth.User":
-                valid = valid and all(
-                    subject.profile.user_type == "human" for subject in selected
-                )
+            valid = valid and all(
+                subject_type.are_valid_usage_delegates(selected, workspace)
+            )
         if not valid:
             raise serializers.ValidationError(
                 {

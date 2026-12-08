@@ -24,6 +24,8 @@ def test_team_usage_tracks_live_membership(enterprise_data_fixture, enable_enter
     assert UsagePermissions.allows(policy, member, workspace)
     TrashHandler.trash(admin, workspace, None, team)
     assert not UsagePermissions.allows(policy, member, workspace)
+    with pytest.raises(ValidationError):
+        UsagePermissions.validate(policy, workspace)
 
 
 @pytest.mark.django_db

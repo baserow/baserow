@@ -1919,6 +1919,12 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
 
         return [True] * len(subjects)
 
+    def are_valid_usage_delegates(
+        self, subjects: List[Subject], workspace: "Workspace"
+    ) -> List[bool]:
+        """Return which subjects may be selected as delegates in this workspace."""
+        return self.are_in_workspace(subjects, workspace)
+
     def is_in_workspace(
         self,
         subject: Subject,
