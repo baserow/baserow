@@ -60,6 +60,7 @@ export default {
       set(value) {
         this.inputValue = value
         this.onFormElementTouch()
+        this.onFormElementEdit()
       },
     },
     resolvedLabel() {
@@ -130,8 +131,9 @@ export default {
           this.updatedMetadata()
         }
         // Like the mixin, only go back to the default value when it really
-        // changed, to keep the files the visitor added.
-        if (!_.isEqual(value, oldValue)) {
+        // changed and the visitor didn't edit the files, to keep the files
+        // the visitor added.
+        if (!_.isEqual(value, oldValue) && !this.formElementEdited) {
           this.inputValue = value
         }
       },

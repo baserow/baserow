@@ -179,6 +179,8 @@ export default {
             )
             const payload = {
               touched: false,
+              // The field follows its default value again.
+              edited: false,
               value: initialValue,
               elementId: this.element.id,
               type: descendantType.formDataType(descendant, descendantContext),

@@ -305,4 +305,28 @@ describe('FormContainerElement', () => {
     expect(nameValue()).toBe('2')
     expect(wrapper.get('input[type="text"]').element.value).toBe('2')
   })
+
+  test('a field edited by the visitor follows its default again once the form is reset', async () => {
+    await mountForm({
+      formOverrides: { reset_initial_values_post_submission: true },
+      nameOverrides: {
+        default_value: { formula: "get('form_data.42')" },
+        visibility_condition: { formula: '' },
+      },
+    })
+    const name = () => wrapper.get('input[type="text"]').element.value
+
+    await selectType(0)
+    expect(name()).toBe('1')
+    await wrapper.get('input[type="text"]').setValue('Ada')
+    await selectType(1)
+    expect(name()).toBe('Ada')
+
+    await wrapper.get('button').trigger('click')
+    expect(submit).toHaveBeenCalledOnce()
+    expect(name()).toBe('')
+
+    await selectType(0)
+    expect(name()).toBe('1')
+  })
 })

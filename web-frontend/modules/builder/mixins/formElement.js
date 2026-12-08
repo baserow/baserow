@@ -67,6 +67,17 @@ export default {
       )
     },
     /**
+     * Whether the visitor changed the value of this form element. From then
+     * on it keeps its value instead of following its default value, until its
+     * form container resets it.
+     */
+    formElementEdited() {
+      return this.$store.getters['formData/getElementEdited'](
+        this.elementPage,
+        this.uniqueElementId
+      )
+    },
+    /**
      * Returns whether the form element is a descendant of a form container.
      * @returns {Boolean} If one or more ancestors is a form container.
      */
@@ -132,6 +143,23 @@ export default {
         uniqueElementId: this.uniqueElementId,
       })
     },
+    /**
+     * Responsible for marking this form element as being 'edited' by a
+     * visitor, so that it stops following its default value. Call this from
+     * user input events that change the value, not from value watchers. In
+     * the editor it does nothing: the element keeps showing the default value
+     * that is being configured.
+     */
+    onFormElementEdit() {
+      if (this.isEditMode || this.applicationContext.mode === 'editing') {
+        return
+      }
+      this.$store.dispatch('formData/setElementEdited', {
+        page: this.elementPage,
+        wasEdited: true,
+        uniqueElementId: this.uniqueElementId,
+      })
+    },
     /** Override this method to display the right error message */
     getErrorMessage() {
       return ''
@@ -150,11 +178,13 @@ export default {
      * The default value is computed again each time data its formulas could
      * read changes, and an array or an object is then a new one with the same
      * content. The field only goes back to its default value when that value
-     * really changed, otherwise it would lose what the visitor entered.
+     * really changed, otherwise it would lose what the visitor entered. Once
+     * the visitor edited the field, it keeps its value and stops following
+     * its default value.
      */
     resolvedDefaultValue: {
       handler(newValue, oldValue) {
-        if (!_.isEqual(newValue, oldValue)) {
+        if (!_.isEqual(newValue, oldValue) && !this.formElementEdited) {
           this.inputValue = newValue
         }
       },

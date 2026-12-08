@@ -65,7 +65,7 @@ describe('form elements reading preceding form data', () => {
    * mounts a component for each with its own application context and no data
    * scope, so that the form element mixin supplies it.
    */
-  const mountElements = async (elements) => {
+  const mountElements = async (elements, mode = 'public') => {
     const graph = { 0: elements[0].id }
     elements.forEach(({ id }, index) => {
       graph[id] =
@@ -92,7 +92,6 @@ describe('form elements reading preceding form data', () => {
       theme: { primary_color: '#ccc' },
       pages: [sharedPage, page],
     }
-    const mode = 'public'
     const reactiveElements = elements.map((element) =>
       reactive({ page_id: page.id, ...element })
     )
@@ -147,6 +146,47 @@ describe('form elements reading preceding form data', () => {
     await nextTick()
     expect(b.get('input').element.value).toBe('Grace')
     expect(b.text()).toContain('For Grace')
+  })
+
+  test('a default value is not followed anymore once the visitor edited the field', async () => {
+    const {
+      wrappers: [a, b],
+      page,
+    } = await mountElements([
+      textInput(1),
+      textInput(2, { default_value: { formula: "get('form_data.1')" } }),
+    ])
+
+    await a.get('input').setValue('Adx')
+    await nextTick()
+    expect(b.get('input').element.value).toBe('Adx')
+
+    await b.get('input').setValue('Adx - welcome back!')
+    await nextTick()
+
+    await a.get('input').setValue('Ada')
+    await nextTick()
+    expect(b.get('input').element.value).toBe('Adx - welcome back!')
+    expect(formDataValue(page, 2)).toBe('Adx - welcome back!')
+  })
+
+  test('a default value is still followed in the editor after typing in the field', async () => {
+    const {
+      wrappers: [a, b],
+    } = await mountElements(
+      [
+        textInput(1),
+        textInput(2, { default_value: { formula: "get('form_data.1')" } }),
+      ],
+      'editing'
+    )
+
+    await b.get('input').setValue('typed in the editor')
+    await nextTick()
+
+    await a.get('input').setValue('Ada')
+    await nextTick()
+    expect(b.get('input').element.value).toBe('Ada')
   })
 
   test('a default value does not read a later input', async () => {
@@ -409,7 +449,7 @@ describe('form elements reading preceding form data', () => {
     }
   )
 
-  test('a multiple choice takes its default value again when it changes', async () => {
+  test('a multiple choice keeps the values the visitor chose when its default value changes', async () => {
     const {
       wrappers: [a, choice],
       page,
@@ -427,10 +467,10 @@ describe('form elements reading preceding form data', () => {
 
     await a.get('input').setValue('two')
     await nextTick()
-    expect(formDataValue(page, 2)).toEqual(['two'])
+    expect(formDataValue(page, 2)).toEqual(['one', 'three'])
   })
 
-  test('a multiple record selector keeps its values when an earlier input changes that its default value does not read', async () => {
+  test('a multiple record selector keeps the values the visitor chose when an earlier input changes', async () => {
     const {
       wrappers: [a, b, recordSelector],
       page,
@@ -462,6 +502,12 @@ describe('form elements reading preceding form data', () => {
     await b.get('input').setValue('hello')
     await flushPromises()
     expect(formDataValue(page, 3)).toEqual([1, 3])
+
+    // Nor when the input its default value reads changes, as the visitor
+    // chose these values.
+    await a.get('input').setValue('4')
+    await flushPromises()
+    expect(formDataValue(page, 3)).toEqual([1, 3])
   })
 
   test('a rating input value reads an earlier input only', async () => {
@@ -476,5 +522,46 @@ describe('form elements reading preceding form data', () => {
     await nextTick()
     expect(formDataValue(page, 3)).toBe(3)
     expect(formDataValue(page, 1)).toBe(0)
+  })
+
+  test('a date picker left unchanged still follows its default value', async () => {
+    const {
+      wrappers: [a, picker],
+      page,
+    } = await mountElements([
+      textInput(1),
+      {
+        id: 2,
+        type: 'datetime_picker',
+        label: { formula: '' },
+        default_value: { formula: "get('form_data.1')" },
+        required: false,
+        date_format: 'ISO',
+        include_time: false,
+        time_format: '24',
+        styles: {},
+      },
+    ])
+    const dateInput = () => picker.get('input')
+
+    await a.get('input').setValue('2024-04-25')
+    await nextTick()
+    expect(dateInput().element.value).toBe('2024-04-25')
+
+    // The visitor goes through the picker without changing its date.
+    await dateInput().trigger('blur')
+    await nextTick()
+    await a.get('input').setValue('2024-04-26')
+    await nextTick()
+    expect(dateInput().element.value).toBe('2024-04-26')
+
+    // Then picks another date, which is kept.
+    await dateInput().setValue('2024-05-01')
+    await dateInput().trigger('blur')
+    await nextTick()
+    await a.get('input').setValue('2024-04-27')
+    await nextTick()
+    expect(dateInput().element.value).toBe('2024-05-01')
+    expect(formDataValue(page, 2).toJSON()).toBe('2024-05-01')
   })
 })
