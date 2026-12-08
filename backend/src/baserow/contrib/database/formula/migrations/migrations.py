@@ -144,6 +144,41 @@ def all_aggregate_formulas(formulas: QuerySet) -> Q:
     return Q(id__in=aggregate_formula_ids)
 
 
+def formula_ids_casting_files_to_text() -> Set[int]:
+    """
+    Returns the ids of the formulas that cast a file value to text. A list of files
+    used to become raw JSON and a single file always became "", so these formulas
+    now compile to a different internal formula that reads the visible names.
+    """
+
+    from baserow.contrib.database.fields.field_cache import FieldCache
+    from baserow.contrib.database.fields.models import FormulaField
+    from baserow.contrib.database.formula.types.typer import (
+        calculate_typed_expression,
+    )
+
+    field_cache = FieldCache()
+    formula_ids = set()
+    candidates = FormulaField.objects_and_trash.filter(
+        Q(internal_formula__contains="totext(")
+        | Q(internal_formula__contains="get_single_select_value(")
+    )
+    for formula in candidates.iterator():
+        try:
+            internal_formula = str(calculate_typed_expression(formula, field_cache))
+        except BaserowFormulaException:
+            continue
+        if (
+            "visible_name" in internal_formula
+            and internal_formula != formula.internal_formula
+        ):
+            formula_ids.add(formula.id)
+    return formula_ids
+
+
+FORMULAS_CASTING_FILES_TO_TEXT = SelectedOncePerRun(formula_ids_casting_files_to_text)
+
+
 # A list containing all Baserow formula versions and how to migrate to them. The last
 # item in the last is always the latest formula version. The versions in this list
 # must increment by one per version.
@@ -213,6 +248,14 @@ FORMULA_MIGRATIONS = FormulaMigrations(
             recalculate_formula_attributes_for=NO_FORMULAS,
             recalculate_field_dependencies_for=FORMULAS_WITH_STALE_FIELD_REFERENCES,
             recalculate_cell_values_for=FORMULAS_WITH_STALE_FIELD_REFERENCES,
+            force_recreate_formula_columns_for=NO_FORMULAS,
+        ),
+        FormulaMigration(
+            version=8,
+            # v8 casts file values to their visible names instead of raw JSON or "".
+            recalculate_formula_attributes_for=FORMULAS_CASTING_FILES_TO_TEXT,
+            recalculate_field_dependencies_for=NO_FORMULAS,
+            recalculate_cell_values_for=FORMULAS_CASTING_FILES_TO_TEXT,
             force_recreate_formula_columns_for=NO_FORMULAS,
         ),
     ]

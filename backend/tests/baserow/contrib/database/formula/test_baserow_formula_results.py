@@ -907,6 +907,48 @@ def test_isblank_on_file_field_and_its_lookups(data_fixture):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,expected",
+    [
+        # A file list casts to its visible names, and to "" when it is empty.
+        ("totext(field('file'))", ["first.txt, second.png", ""]),
+        ("isblank(totext(field('file')))", [False, True]),
+        # A single file casts to its visible name.
+        ("totext(index(field('file'), 1))", ["second.png", ""]),
+        ("isblank(index(field('file'), 0))", [False, True]),
+    ],
+)
+def test_file_values_cast_to_their_visible_names_as_text(
+    data_fixture, formula, expected
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    file_field = data_fixture.create_file_field(table=table, name="file")
+    file_a = data_fixture.create_user_file(original_name="a.txt")
+    file_b = data_fixture.create_user_file(original_name="b.png")
+    RowHandler().create_rows(
+        user,
+        table,
+        [
+            {
+                file_field.db_column: [
+                    {"name": file_a.name, "visible_name": "first.txt"},
+                    {"name": file_b.name, "visible_name": "second.png"},
+                ]
+            },
+            {file_field.db_column: []},
+        ],
+    )
+
+    formula_field = FieldHandler().create_field(
+        user, table, "formula", name="f", formula=formula
+    )
+
+    rows = data_fixture.get_rows(fields=[formula_field])
+    assert [r[0] for r in rows] == expected
+
+
+@pytest.mark.django_db
 def test_can_use_has_option_on_lookup_of_single_select_fields(data_fixture):
     user = data_fixture.create_user()
     table_a, table_b, link_field = data_fixture.create_two_linked_tables(user=user)

@@ -270,6 +270,7 @@ def register_formula_functions(registry):
     registry.register(BaserowArrayUnique())
     registry.register(BaserowArrayLength())
     registry.register(BaserowArrayJoinValues())
+    registry.register(BaserowArrayJoinFileVisibleNames())
     registry.register(BaserowArraySlice())
     registry.register(BaserowFirst())
     registry.register(BaserowLast())
@@ -2732,6 +2733,17 @@ class BaserowArrayJoinValues(TwoArgumentBaserowFunction):
 
     def to_django_expression(self, arg1: Expression, arg2: Expression) -> Expression:
         return JSONBArrayJoinValues(arg1, arg2)
+
+
+class BaserowArrayJoinFileVisibleNames(BaserowArrayJoinValues):
+    """
+    Internal function used to cast a list of files to text.
+    """
+
+    type = "array_join_file_visible_names"
+
+    def to_django_expression(self, arg1: Expression, arg2: Expression) -> Expression:
+        return JSONBArrayJoinValues(arg1, arg2, value_key="visible_name")
 
 
 class BaserowFilter(TwoArgumentBaserowFunction):

@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Formulas now turn file values into their file names when used as text, so isblank works on files and on a single file from index.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-08"
+}
