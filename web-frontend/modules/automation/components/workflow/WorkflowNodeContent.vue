@@ -37,6 +37,11 @@
       :note="node.note"
       @open="activeNodeContext = noteIndicator"
     />
+    <i
+      v-if="warningMessage"
+      v-tooltip:[warningTooltipOptions]="warningMessage"
+      class="workflow-node-content__warning iconoir-warning-triangle"
+    ></i>
 
     <h1 class="workflow-node-content__title">{{ displayLabel }}</h1>
 
@@ -216,6 +221,8 @@ const openEditContext = () => {
 }
 
 const noteIndicator = ref(null)
+// A sentence, so it wraps instead of running across the canvas.
+const warningTooltipOptions = { contentClasses: 'tooltip__content--expandable' }
 
 const replaceNodeContext = ref(null)
 
@@ -293,6 +300,20 @@ const isInError = computed(() => {
 const errorMessage = computed(() => {
   return nodeType.value.getErrorMessage({
     workflow: workflow.value,
+    service: props.node.service,
+    node: props.node,
+    workspace: workspace.value,
+    application: automation.value,
+  })
+})
+
+/**
+ * What the node's editors should know about it, like a key they can all read.
+ * It doesn't stop the node from working, unlike an error.
+ * @type {string|null} - The warning message for the node.
+ */
+const warningMessage = computed(() => {
+  return nodeType.value.getWarningMessage({
     service: props.node.service,
     node: props.node,
     workspace: workspace.value,

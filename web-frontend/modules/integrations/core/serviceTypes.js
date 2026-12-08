@@ -27,6 +27,7 @@ import {
 import CoreResponseServiceForm from '@baserow/modules/integrations/core/components/services/CoreResponseServiceForm.vue'
 import CoreHTTPDataSourceServiceForm from '@baserow/modules/integrations/core/components/services/CoreHTTPDataSourceServiceForm'
 import httpRequestImage from '@baserow/modules/integrations/core/assets/images/httpRequest.svg?url'
+import { isAuthorizationHeader } from '@baserow/modules/integrations/core/utils/httpAuth'
 import {
   HTTP_DATA_SOURCE_MAX_RESULT_LIMIT,
   HTTP_DATA_SOURCE_TYPE,
@@ -65,6 +66,19 @@ const getFormulaText = (app, { formula, mode }) => {
     return formula
   }
 }
+
+/**
+ * The warning of an HTTP request sending an `Authorization` header: every
+ * editor of the application can read its key.
+ *
+ * @param {object} app The Nuxt app, for its translations.
+ * @param {object} service The service, with its header rows in `headers`.
+ * @returns {string|null} The warning, or null without such a header.
+ */
+const getAuthorizationHeaderWarning = (app, service) =>
+  service?.headers?.some(isAuthorizationHeader)
+    ? app.$i18n.t('serviceType.warningAuthorizationHeader')
+    : null
 
 const WEEKDAYS = [
   'monday',
@@ -134,6 +148,13 @@ export class CoreHTTPRequestServiceType extends WorkflowActionServiceTypeMixin(
 
     // With the application, an HTTP authentication without a key is reported.
     return super.getErrorMessage(args)
+  }
+
+  getWarningMessage(args) {
+    return (
+      getAuthorizationHeaderWarning(this.app, args.service) ||
+      super.getWarningMessage(args)
+    )
   }
 
   getDataSchema(service) {
@@ -714,6 +735,13 @@ export class CoreHTTPDataSourceServiceType extends DataSourceServiceTypeMixin(
     }
 
     return super.getErrorMessage(args)
+  }
+
+  getWarningMessage(args) {
+    return (
+      getAuthorizationHeaderWarning(this.app, args.service) ||
+      super.getWarningMessage(args)
+    )
   }
 
   getDataSchema(service) {

@@ -158,6 +158,27 @@ export class ServiceType extends Registerable {
   }
 
   /**
+   * Something about a valid service its editors should know, like a key they
+   * can all read. Unlike an error, it doesn't stop the service from working.
+   * @param {object} params The service and its context, as `getErrorMessage`.
+   * @returns {string|null} The warning message, or null when there is none.
+   */
+  getWarningMessage({ service, workspace = null, application = null }) {
+    return null
+  }
+
+  /**
+   * Whether the service has a warning.
+   * Override `getWarningMessage` instead of this method so a service in warning
+   * also provides a user-facing explanation.
+   * @param {object} params The service and its context, as `getErrorMessage`.
+   * @returns {boolean} Whether the service is in warning.
+   */
+  isInWarning(params) {
+    return Boolean(this.getWarningMessage(params))
+  }
+
+  /**
    * Should return a JSON schema of the data returned by this service.
    */
   getDataSchema(applicationContext, service) {

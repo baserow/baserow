@@ -20,6 +20,11 @@
           ) && $emit('edit', dataSource)
         "
       />
+      <i
+        v-if="warningMessage"
+        v-tooltip:[warningTooltipOptions]="warningMessage"
+        class="data-source-item__warning iconoir-warning-triangle"
+      ></i>
       <div
         v-if="
           $hasPermission(
@@ -74,6 +79,12 @@ export default {
     },
   },
   emits: ['delete', 'edit', 'share'],
+  data() {
+    return {
+      // A sentence, so it wraps instead of running out of the list.
+      warningTooltipOptions: { contentClasses: 'tooltip__content--expandable' },
+    }
+  },
   computed: {
     errorMessage() {
       return this.dataSourceType?.getErrorMessage({
@@ -84,6 +95,13 @@ export default {
     },
     isInError() {
       return Boolean(this.errorMessage)
+    },
+    warningMessage() {
+      return this.dataSourceType?.getWarningMessage({
+        service: this.dataSource,
+        application: this.builder,
+        workspace: this.workspace,
+      })
     },
     dataSourceType() {
       if (!this.dataSource.type) {
