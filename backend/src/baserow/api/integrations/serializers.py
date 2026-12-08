@@ -1,4 +1,4 @@
-from django.utils.functional import lazy
+from django.utils.functional import cached_property, lazy
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
@@ -24,13 +24,22 @@ class IntegrationSerializer(serializers.ModelSerializer):
     usage_permissions = UsagePermissionsField(read_only=True)
     can_associate = serializers.SerializerMethodField()
 
+    @cached_property
+    def _association_permissions(self) -> dict[int, bool]:
+        return {}
+
     @extend_schema_field(OpenApiTypes.BOOL)
     def get_can_associate(self, instance: Integration) -> bool:
-        user = self.context.get("user")
-        return (
-            user is not None
-            and IntegrationUsagePermissionsHandler.allows_association(instance, user)
-        )
+        """Reuse the serializer's decision for minimization and field rendering."""
+        if instance.id not in self._association_permissions:
+            user = self.context.get("user")
+            self._association_permissions[instance.id] = (
+                user is not None
+                and IntegrationUsagePermissionsHandler.allows_association(
+                    instance, user
+                )
+            )
+        return self._association_permissions[instance.id]
 
     def to_representation(self, instance: Integration) -> dict:
         """Minimize selector references and omit actor-specific realtime fields."""

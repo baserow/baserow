@@ -811,3 +811,49 @@ def test_workspace_administrators_always_have_delegation_access(data_fixture):
     membership.permissions = "ADMIN"
     membership.save()
     assert IntegrationUsagePermissionsHandler.allows_association(integration, admin)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("polymorphic", [False, True])
+def test_integration_serialization_evaluates_association_once_per_entry(
+    data_fixture, django_assert_num_queries, polymorphic
+):
+    """Minimization and field rendering share one request-local permission read."""
+    from baserow.api.integrations.serializers import (
+        IntegrationSerializer,
+        PolymorphicIntegrationSerializer,
+    )
+    from baserow.core.integrations.handler import IntegrationHandler
+
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    excluded = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member, excluded])
+    shared = data_fixture.create_shared_application(workspace=workspace)
+    for name in ["First", "Second"]:
+        data_fixture.create_smtp_integration(
+            application=shared, name=name, usage_permissions=[person(member)]
+        )
+    integrations = list(IntegrationHandler().get_integrations(application=shared))
+    serializer_class = (
+        PolymorphicIntegrationSerializer if polymorphic else IntegrationSerializer
+    )
+
+    # One actor-role read and one delegate-name lookup per allowed entry.
+    # The unoptimized serializer reads the actor role twice per entry.
+    with django_assert_num_queries(4):
+        allowed = serializer_class(
+            integrations, many=True, context={"user": member}
+        ).data
+    assert [entry["name"] for entry in allowed] == ["First", "Second"]
+    assert all(entry["can_associate"] for entry in allowed)
+
+    # A new serializer must evaluate its own actor, and a denied payload must
+    # not fetch delegate names or expose the polymorphic type field.
+    with django_assert_num_queries(2):
+        denied = serializer_class(
+            integrations, many=True, context={"user": excluded}
+        ).data
+    assert denied == [
+        {"id": integration.id, "can_associate": False} for integration in integrations
+    ]
