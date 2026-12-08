@@ -1,38 +1,91 @@
+import ipaddress
+import socket
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
 from django.test.utils import override_settings
 
+import netifaces
 import pytest
 import requests
+import responses
 
-import advocate
 from advocate.exceptions import UnacceptableAddressException
 from baserow.contrib.database.data_sync.utils import (
+    ServerLocalAddressValidator,
     get_data_sync_request_function,
     get_data_sync_session,
 )
 
 
-@override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=False)
-def test_get_data_sync_request_function_blocks_private_address_when_not_allowed():
-    # When private addresses are not allowed, data sync requests must go through
-    # advocate so that user configured URLs can't reach Baserow's internal network.
-    assert get_data_sync_request_function() is advocate.request
+@pytest.mark.parametrize(
+    "ip,allowed",
+    [
+        ("::1", False),
+        ("169.254.169.254", False),
+        ("::ffff:127.0.0.1", False),
+        ("10.9.8.7", False),
+        ("10.0.0.5", True),
+        ("93.184.216.34", True),
+    ],
+)
+def test_server_local_address_validator(monkeypatch, ip, allowed):
+    monkeypatch.setattr(
+        "baserow.core.utils._get_local_addresses",
+        lambda: {ipaddress.ip_address("10.9.8.7")},
+    )
+    family = socket.AF_INET6 if ":" in ip else socket.AF_INET
+    sockaddr = (ip, 8081, 0, 0) if family == socket.AF_INET6 else (ip, 8081)
+    addrinfo = (family, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", sockaddr)
+    assert ServerLocalAddressValidator().is_addrinfo_allowed(addrinfo) is allowed
+
+
+def test_server_local_address_validator_survives_vanishing_interface(monkeypatch):
+    real_interfaces = netifaces.interfaces
+    monkeypatch.setattr(
+        netifaces, "interfaces", lambda: real_interfaces() + ["vethgone0"]
+    )
+    assert ServerLocalAddressValidator().is_ip_allowed("10.255.255.1") is True
 
 
 @override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=True)
-def test_get_data_sync_request_function_allows_private_address_when_enabled():
-    assert get_data_sync_request_function() is requests.request
+@responses.activate
+def test_data_sync_requests_check_redirect_targets():
+    responses.add(
+        responses.GET,
+        "http://192.168.1.10:8081/",
+        status=302,
+        headers={"Location": "http://127.0.0.1:8081/"},
+    )
+    responses.add_passthru("http://127.0.0.1:8081")
+    with pytest.raises(UnacceptableAddressException):
+        get_data_sync_request_function()("GET", "http://192.168.1.10:8081/", timeout=5)
 
 
-@override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=False)
-def test_get_data_sync_session_blocks_private_address_when_not_allowed():
-    assert isinstance(get_data_sync_session(), advocate.Session)
+@pytest.mark.parametrize("allow_private", [True, False])
+def test_data_sync_requests_through_proxy(monkeypatch, allow_private):
+    received = []
 
+    class Proxy(BaseHTTPRequestHandler):
+        def do_GET(self):
+            received.append(self.path)
+            self.send_response(200)
+            self.end_headers()
 
-@override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=True)
-def test_get_data_sync_session_allows_private_address_when_enabled():
-    session = get_data_sync_session()
-    assert isinstance(session, requests.Session)
-    assert not isinstance(session, advocate.Session)
+    proxy = HTTPServer(("127.0.0.1", 0), Proxy)
+    threading.Thread(target=proxy.serve_forever, daemon=True).start()
+    monkeypatch.setenv("http_proxy", f"http://127.0.0.1:{proxy.server_port}")
+    monkeypatch.setenv("no_proxy", "")
+    url = "http://127.0.0.1:80/ical.ics"
+    request = get_data_sync_request_function()
+    with override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=allow_private):
+        if allow_private:
+            assert request("GET", url, timeout=5).status_code == 200
+        else:
+            with pytest.raises(requests.exceptions.ProxyError):
+                request("GET", url, timeout=5)
+    proxy.shutdown()
+    assert received == ([url] if allow_private else [])
 
 
 @override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=False)

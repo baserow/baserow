@@ -26,6 +26,8 @@ from baserow_enterprise.data_sync.models import HubSpotContactsDataSync
 from baserow_enterprise.features import DATA_SYNC
 from baserow_premium.license.handler import LicenseHandler
 
+HUBSPOT_UNREACHABLE_ERROR = "Could not fetch HubSpot contacts from the provided URL."
+
 
 class HubspotIDProperty(DataSyncProperty):
     unique_primary = True
@@ -197,6 +199,21 @@ class HubspotContactsDataSyncType(DataSyncType):
             DATA_SYNC, instance.table.database.workspace
         )
 
+    def _request(self, method, path, **kwargs) -> requests.Response:
+        try:
+            response = requests.request(
+                method, f"{self.base_url}{path}", timeout=10, **kwargs
+            )
+            response.raise_for_status()
+        except requests.exceptions.HTTPError as e:
+            raise SyncError(
+                "Could not fetch HubSpot contacts: HubSpot answered with status "
+                f"{e.response.status_code}."
+            )
+        except requests.exceptions.RequestException:
+            raise SyncError(HUBSPOT_UNREACHABLE_ERROR)
+        return response
+
     def get_properties(self, instance):
         # The `table_id` is not set if when just listing the properties using the
         # `DataSyncPropertiesView` endpoint, but it will be set when creating the view.
@@ -205,19 +222,13 @@ class HubspotContactsDataSyncType(DataSyncType):
                 DATA_SYNC, instance.table.database.workspace
             )
 
-        try:
-            # This endpoint responds with all the available contact properties and
-            # their types. They can all be included in the response when fetching the
-            # contacts.
-            response = requests.get(
-                f"{self.base_url}/crm/v3/properties/contacts?archived=false",
-                headers={"Authorization": f"Bearer {instance.hubspot_access_token}"},
-                timeout=10,
-            )
-            response.raise_for_status()
-        except requests.exceptions.RequestException as e:
-            raise SyncError(f"Error fetching HubSpot properties: {str(e)}")
-
+        # This endpoint responds with all the available contact properties and their
+        # types. They can all be included in the response when fetching the contacts.
+        response = self._request(
+            "GET",
+            "/crm/v3/properties/contacts?archived=false",
+            headers={"Authorization": f"Bearer {instance.hubspot_access_token}"},
+        )
         fetched_properties = response.json()["results"]
         properties = [HubspotIDProperty(key="id", name="Contact ID")]
         properties = properties + [
@@ -230,17 +241,12 @@ class HubspotContactsDataSyncType(DataSyncType):
         return properties
 
     def get_contact_count(self, instance, headers):
-        try:
-            response = requests.post(
-                f"{self.base_url}/crm/v3/objects/contacts/search",
-                headers=headers,
-                timeout=10,
-                json={"filterGroups": [], "limit": 0},
-            )
-            response.raise_for_status()
-        except requests.exceptions.RequestException as e:
-            raise SyncError(f"Error fetching HubSpot contacts: {str(e)}")
-
+        response = self._request(
+            "POST",
+            "/crm/v3/objects/contacts/search",
+            headers=headers,
+            json={"filterGroups": [], "limit": 0},
+        )
         return response.json()["total"]
 
     def get_all_rows(self, instance, progress_builder=None):
@@ -267,16 +273,9 @@ class HubspotContactsDataSyncType(DataSyncType):
         }
 
         while True:
-            url = f"{self.base_url}/crm/v3/objects/contacts"
-
-            try:
-                response = requests.get(
-                    url, headers=headers, params=query_params, timeout=10
-                )
-                response.raise_for_status()
-            except requests.exceptions.RequestException as e:
-                raise SyncError(f"Error fetching HubSpot contacts: {str(e)}")
-
+            response = self._request(
+                "GET", "/crm/v3/objects/contacts", headers=headers, params=query_params
+            )
             data = response.json()
             all_contacts.extend(data.get("results", []))
 
