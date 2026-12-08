@@ -1,4 +1,4 @@
-from django.utils.functional import cached_property, lazy
+from django.utils.functional import lazy
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
@@ -11,9 +11,6 @@ from baserow.api.polymorphic import PolymorphicSerializer
 from baserow.api.usage_permissions.serializers import UsagePermissionsField
 from baserow.core.integrations.models import Integration
 from baserow.core.integrations.registries import integration_type_registry
-from baserow.core.integrations.usage_permissions import (
-    IntegrationUsagePermissionsHandler,
-)
 
 
 class IntegrationSerializer(serializers.ModelSerializer):
@@ -22,33 +19,13 @@ class IntegrationSerializer(serializers.ModelSerializer):
     """
 
     usage_permissions = UsagePermissionsField(read_only=True)
-    can_associate = serializers.SerializerMethodField()
-
-    @cached_property
-    def _association_permissions(self) -> dict[int, bool]:
-        return {}
-
-    @extend_schema_field(OpenApiTypes.BOOL)
-    def get_can_associate(self, instance: Integration) -> bool:
-        """Reuse the serializer's decision for minimization and field rendering."""
-        if instance.id not in self._association_permissions:
-            user = self.context.get("user")
-            self._association_permissions[instance.id] = (
-                user is not None
-                and IntegrationUsagePermissionsHandler.allows_association(
-                    instance, user, with_cache=True
-                )
-            )
-        return self._association_permissions[instance.id]
+    can_associate = serializers.BooleanField(read_only=True)
 
     def to_representation(self, instance: Integration) -> dict:
-        """Minimize selector references and omit actor-specific realtime fields."""
-        if "user" in self.context and not self.get_can_associate(instance):
+        """Minimize response objects whose prepared association decision denies access."""
+        if getattr(instance, "can_associate", None) is False:
             return {"id": instance.id, "can_associate": False}
-        data = super().to_representation(instance)
-        if "user" not in self.context:
-            data.pop("can_associate", None)
-        return data
+        return super().to_representation(instance)
 
     type = serializers.SerializerMethodField(help_text="The type of the integration.")
 

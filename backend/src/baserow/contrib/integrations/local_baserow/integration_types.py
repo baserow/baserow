@@ -1,5 +1,6 @@
 import logging
 from collections import defaultdict
+from copy import copy
 from typing import Any, Dict, List, Optional
 
 from django.conf import settings
@@ -36,19 +37,17 @@ User = get_user_model()
 class AuthorizedSubjectSerializerField(serializers.Field):
     """Serialize a Local Baserow integration's authorization subject."""
 
+    def get_attribute(self, instance: LocalBaserowIntegration) -> Subject | None:
+        if hasattr(instance, "authorized_subject_for_response"):
+            return instance.authorized_subject_for_response
+        return super().get_attribute(instance)
+
     def to_representation(self, subject):
         if subject is None:
             return None
         serialized = subject_type_registry.get_serializer(subject).data
         serialized["type"] = subject_type_registry.get_by_model(subject).type
-        user = self.context.get("user")
-        if (
-            user is not None
-            and is_identity(subject)
-            and not IdentityUsagePermissionsHandler.allows_association(
-                subject, user, with_cache=True
-            )
-        ):
+        if getattr(subject, "can_associate", None) is False:
             serialized["can_associate"] = False
         return serialized
 
@@ -390,6 +389,24 @@ class LocalBaserowIntegrationType(IntegrationType):
                     else None,
                 )
         IdentityUsagePermissionsHandler.prepare_subjects(list(by_id.values()))
+
+    def enhance_instance(
+        self, instance: LocalBaserowIntegration, user: AbstractUser
+    ) -> None:
+        """Keep the display subject's decision separate from cached domain subjects."""
+        subject = instance.authorized_subject_including_trash
+        if subject is not None:
+            subject = copy(subject)
+            if is_identity(subject):
+                subject.can_associate = (
+                    True
+                    if instance.application.workspace_id is not None
+                    and instance.authorized_subject == subject
+                    else IdentityUsagePermissionsHandler.allows_association(
+                        subject, user, with_cache=True
+                    )
+                )
+        instance.authorized_subject_for_response = subject
 
     def get_usage_subject(self, instance: LocalBaserowIntegration) -> Subject | None:
         """Return the authorization subject whose usage policy also applies."""

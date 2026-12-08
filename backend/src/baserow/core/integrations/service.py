@@ -176,6 +176,21 @@ class IntegrationService:
             context=integration,
         )
 
+    @staticmethod
+    def _with_usage_permissions(
+        user: AbstractUser, integrations: List[Integration]
+    ) -> List[Integration]:
+        """Add response eligibility only to freshly read instances, never domain caches."""
+        for integration in integrations:
+            integration.can_associate = (
+                IntegrationUsagePermissionsHandler.allows_association(
+                    integration, user, with_cache=True
+                )
+            )
+            if integration.can_associate:
+                integration.get_type().enhance_instance(integration, user)
+        return integrations
+
     def get_integration(self, user: AbstractUser, integration_id: int) -> Integration:
         """
         Returns an integration instance from the database. Also checks the user
@@ -186,7 +201,7 @@ class IntegrationService:
         :return: The integration instance.
         """
 
-        integration = self.handler.get_integration(integration_id)
+        integration = self.handler.get_integration(integration_id, with_cache=True)
 
         CoreHandler().check_permissions(
             user,
@@ -195,7 +210,7 @@ class IntegrationService:
             context=integration,
         )
 
-        return integration
+        return self._with_usage_permissions(user, [integration])[0]
 
     def get_integrations(
         self, user: AbstractUser, application: Application
@@ -228,8 +243,15 @@ class IntegrationService:
             workspace=application.workspace,
         )
 
-        return self.handler.get_integrations(
-            application=application, base_queryset=user_integrations, with_cache=True
+        return self._with_usage_permissions(
+            user,
+            list(
+                self.handler.get_integrations(
+                    application=application,
+                    base_queryset=user_integrations,
+                    with_cache=True,
+                )
+            ),
         )
 
     def check_can_use_workspace_integrations(
@@ -345,13 +367,16 @@ class IntegrationService:
         return (
             shared_application,
             integration_types,
-            [
-                integration
-                for integration in self.handler.get_integrations(
-                    application=shared_application, with_cache=True
-                )
-                if integration.get_type().type in integration_types
-            ],
+            self._with_usage_permissions(
+                user,
+                [
+                    integration
+                    for integration in self.handler.get_integrations(
+                        application=shared_application, with_cache=True
+                    )
+                    if integration.get_type().type in integration_types
+                ],
+            ),
         )
 
     def create_integration(
@@ -417,7 +442,9 @@ class IntegrationService:
             before_id=before.id if before else None,
         )
 
-        return new_integration
+        return self._with_usage_permissions(
+            user, [self.handler.get_integration(new_integration.id, with_cache=True)]
+        )[0]
 
     def _check_secret_dependencies(
         self,
@@ -551,7 +578,10 @@ class IntegrationService:
             previous_application=previous_application,
         )
 
-        return UpdatedIntegration(integration, original_values, new_values)
+        response = self._with_usage_permissions(
+            user, [self.handler.get_integration(integration.id, with_cache=True)]
+        )[0]
+        return UpdatedIntegration(response, original_values, new_values)
 
     def delete_integration(self, user: AbstractUser, integration: IntegrationForUpdate):
         """
@@ -628,7 +658,9 @@ class IntegrationService:
 
         integration_moved.send(self, integration=integration, before=before, user=user)
 
-        return integration
+        return self._with_usage_permissions(
+            user, [self.handler.get_integration(integration.id, with_cache=True)]
+        )[0]
 
     def recalculate_full_orders(self, user: AbstractUser, application: Application):
         """

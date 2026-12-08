@@ -264,6 +264,9 @@ class IntegrationType(
     def prepare_usage_permissions(self, integrations: list[Integration]) -> None:
         """Bulk-load subjects needed by one integration serialization request."""
 
+    def enhance_instance(self, instance: Integration, user: AbstractUser) -> None:
+        """Add actor-specific fields to a freshly loaded response instance, if needed."""
+
     def get_usage_subject(self, instance: Integration) -> Subject | None:
         """Return the identity supplying usage permissions, if this type has one.
 

@@ -111,7 +111,7 @@ class IntegrationsView(APIView):
 
         data = [
             integration_type_registry.get_serializer(
-                integration, IntegrationSerializer, context={"user": request.user}
+                integration, IntegrationSerializer
             ).data
             for integration in integrations
         ]
@@ -175,7 +175,7 @@ class IntegrationsView(APIView):
         )
 
         serializer = integration_type_registry.get_serializer(
-            integration, IntegrationSerializer, context={"user": request.user}
+            integration, IntegrationSerializer
         )
         return Response(serializer.data)
 
@@ -231,7 +231,6 @@ class WorkspaceIntegrationsView(APIView):
                     "integration_types": integration_types,
                     "integrations": integrations,
                 },
-                context={"user": request.user},
             ).data
         )
 
@@ -320,7 +319,7 @@ class IntegrationView(APIView):
         )
 
         serializer = integration_type_registry.get_serializer(
-            integration_updated, IntegrationSerializer, context={"user": request.user}
+            integration_updated, IntegrationSerializer
         )
         return Response(serializer.data)
 
@@ -429,6 +428,6 @@ class MoveIntegrationView(APIView):
         )
 
         serializer = integration_type_registry.get_serializer(
-            moved_integration, IntegrationSerializer, context={"user": request.user}
+            moved_integration, IntegrationSerializer
         )
         return Response(serializer.data)

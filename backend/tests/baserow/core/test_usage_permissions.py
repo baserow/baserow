@@ -96,9 +96,10 @@ def test_workspace_integration_intersects_both_policies(
         {
             "shared_application": shared,
             "integration_types": ["local_baserow"],
-            "integrations": [integration],
+            "integrations": IntegrationService().get_workspace_integrations(
+                member, application
+            )[2],
         },
-        context={"user": member},
     ).data
     assert payload["integrations"][0]["can_associate"] is allowed
     assert "association_allowed_ids" not in payload
@@ -763,15 +764,24 @@ def test_agent_configuration_minimizes_retained_forbidden_identity(data_fixture)
         admin, agent.id, run_as_subject_type="auth.User", run_as_subject_id=identity.id
     )
     IdentityUsagePermissionsHandler.set(identity, [person(admin)])
-    configuration = service.get_configuration(member, agent.id)
-    payload = AgentConfigurationSerializer(configuration, context={"user": member}).data
+    configuration = service.handler.get_configuration(
+        service.handler.get_agent(agent.id)
+    )
+    payload = AgentConfigurationSerializer(
+        service.get_configuration(member, agent.id)
+    ).data
     assert payload["run_as"] == {"id": identity.id, "can_associate": False}
     assert list(service.get_run_as_identities(member, agent.id)) == []
+    assert configuration.run_as.can_associate is None
+    assert (
+        AgentConfigurationSerializer(configuration).data["run_as"]["name"]
+        == identity.first_name
+    )
 
     IdentityUsagePermissionsHandler.set(identity, [person(member)])
     for actor in (member, admin):
         allowed = AgentConfigurationSerializer(
-            configuration, context={"user": actor}
+            service.get_configuration(actor, agent.id)
         ).data["run_as"]
         assert allowed["id"] == identity.id
         assert allowed["name"] == identity.first_name
@@ -802,9 +812,9 @@ def test_workspace_administrators_always_have_delegation_access(data_fixture):
     )
     assert IntegrationUsagePermissionsHandler.allows_association(integration, admin)
     assert (
-        IntegrationSerializer(integration, context={"user": admin}).data[
-            "can_associate"
-        ]
+        IntegrationSerializer(
+            IntegrationService().get_integration(admin, integration.id)
+        ).data["can_associate"]
         is True
     )
     assert not IntegrationUsagePermissionsHandler.allows_association(
@@ -824,10 +834,14 @@ def test_workspace_administrators_always_have_delegation_access(data_fixture):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("polymorphic", [False, True])
-def test_integration_serialization_evaluates_association_once_per_entry(
-    data_fixture, django_assert_num_queries, polymorphic, mocker
+def test_integration_read_resolves_association_before_serialization(
+    data_fixture,
+    django_assert_max_num_queries,
+    django_assert_num_queries,
+    polymorphic,
+    mocker,
 ):
-    """Minimization and field rendering share one request-local permission read."""
+    """Polymorphic actor reads compute decisions once before formatting fields."""
     from baserow.api.integrations.serializers import (
         IntegrationSerializer,
         PolymorphicIntegrationSerializer,
@@ -851,21 +865,22 @@ def test_integration_serialization_evaluates_association_once_per_entry(
 
     association = mocker.spy(IntegrationUsagePermissionsHandler, "allows_association")
     # One shared actor-role read and one shared delegate-name lookup.
-    with local_cache.context(), django_assert_num_queries(2):
-        allowed = serializer_class(
-            integrations, many=True, context={"user": member}
-        ).data
+    with local_cache.context():
+        with django_assert_max_num_queries(10):
+            response_instances = IntegrationService().get_integrations(member, shared)
+        with django_assert_num_queries(0):
+            allowed = serializer_class(response_instances, many=True).data
     assert [entry["name"] for entry in allowed] == ["First", "Second"]
     assert all(entry["can_associate"] for entry in allowed)
     assert association.call_count == len(integrations)
     association.reset_mock()
 
-    # A new serializer must evaluate its own actor, and a denied payload must
-    # not fetch delegate names or expose the polymorphic type field.
-    with local_cache.context(), django_assert_num_queries(1):
-        denied = serializer_class(
-            integrations, many=True, context={"user": excluded}
-        ).data
+    # Preparing the same sources for another actor cannot inherit their decisions.
+    with local_cache.context():
+        with django_assert_max_num_queries(10):
+            response_instances = IntegrationService().get_integrations(excluded, shared)
+        with django_assert_num_queries(0):
+            denied = serializer_class(response_instances, many=True).data
     assert denied == [
         {"id": integration.id, "can_associate": False} for integration in integrations
     ]
@@ -876,7 +891,7 @@ def test_integration_serialization_evaluates_association_once_per_entry(
 @pytest.mark.django_db
 @pytest.mark.parametrize("count", [1, 20])
 def test_local_baserow_authorization_serialization_batches_distinct_identities(
-    data_fixture, django_assert_num_queries, count
+    data_fixture, django_assert_max_num_queries, django_assert_num_queries, count
 ):
     """Policy, membership and actor-role reads stay fixed for distinct subjects."""
     from baserow.api.integrations.serializers import IntegrationSerializer
@@ -910,11 +925,11 @@ def test_local_baserow_authorization_serialization_batches_distinct_identities(
     # Two bulk subject/membership reads and one actor-role read. This exercises
     # both the integration's precheck and its nested subject field without the
     # unrelated per-subject context_data generation of the full response.
-    with local_cache.context(), django_assert_num_queries(3):
-        integrations[0].get_type().prepare_usage_permissions(integrations)
-        payload = AuthorizationSerializer(
-            integrations, many=True, context={"user": member}
-        ).data
+    with local_cache.context():
+        with django_assert_max_num_queries(10):
+            response_instances = IntegrationService().get_integrations(member, builder)
+        with django_assert_num_queries(0):
+            payload = AuthorizationSerializer(response_instances, many=True).data
     assert len(payload) == count
     assert all(entry["can_associate"] for entry in payload)
     assert all(
@@ -922,11 +937,13 @@ def test_local_baserow_authorization_serialization_batches_distinct_identities(
     )
 
     # A new request cannot inherit permission inputs from another actor.
-    with local_cache.context(), django_assert_num_queries(3):
-        integrations[0].get_type().prepare_usage_permissions(integrations)
-        denied = AuthorizationSerializer(
-            integrations, many=True, context={"user": excluded}
-        ).data
+    with local_cache.context():
+        with django_assert_max_num_queries(10):
+            response_instances = IntegrationService().get_integrations(
+                excluded, builder
+            )
+        with django_assert_num_queries(0):
+            denied = AuthorizationSerializer(response_instances, many=True).data
     assert denied == [
         {"id": integration.id, "can_associate": False} for integration in integrations
     ]
@@ -988,7 +1005,6 @@ def test_preloaded_identity_permission_data_survives_same_request_mutations(
 ):
     """Policy writes through another owner and membership saves refresh cached inputs."""
     from baserow.core.cache import local_cache
-    from baserow.core.integrations.handler import IntegrationHandler
     from baserow.core.models import User, WorkspaceUser
 
     settings.BASEROW_USE_LOCAL_CACHE = cache_enabled
@@ -1002,9 +1018,7 @@ def test_preloaded_identity_permission_data_survives_same_request_mutations(
         application=builder, authorized_identity=identity
     )
     with local_cache.context():
-        integration = list(
-            IntegrationHandler().get_integrations(application=builder, with_cache=True)
-        )[0]
+        integration = list(IntegrationService().get_integrations(member, builder))[0]
         subject = integration.authorized_subject
         assert IdentityUsagePermissionsHandler.allows_association(
             subject, member, with_cache=True
@@ -1102,3 +1116,68 @@ def test_identity_list_preloads_delegate_names_only_for_current_page(
     ]
     assert queried_subject_ids.count({admin.id, delegates[0].id}) == 1
     assert not any(delegates[1].id in ids for ids in queried_subject_ids)
+
+
+@pytest.mark.django_db
+def test_response_snapshots_do_not_contaminate_sources_or_other_actors(data_fixture):
+    """Actor decisions remain on fresh response reads and copied nested subjects."""
+    from baserow.api.integrations.serializers import PolymorphicIntegrationSerializer
+    from baserow.core.cache import local_cache
+
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    builder = data_fixture.create_builder_application(workspace=workspace)
+    identity = data_fixture.create_identity(
+        workspace=workspace, name="Private identity"
+    )
+    IdentityUsagePermissionsHandler.set(identity, [person(admin)])
+    integration = data_fixture.create_local_baserow_integration(
+        application=builder, authorized_identity=identity
+    )
+    # The polymorphic cached property may already point at the source instance.
+    assert integration.specific is integration
+    with local_cache.context():
+        denied = IntegrationService().get_integration(member, integration.id)
+        allowed = IntegrationService().get_integration(admin, integration.id)
+        assert denied.specific is denied
+        assert allowed.specific is allowed
+        assert not hasattr(integration, "can_associate")
+        assert not hasattr(integration.authorized_subject, "can_associate")
+        assert PolymorphicIntegrationSerializer(denied).data == {
+            "id": integration.id,
+            "can_associate": False,
+        }
+        payload = PolymorphicIntegrationSerializer(allowed).data
+        assert payload["can_associate"] is True
+        assert payload["authorized_subject"]["first_name"] == identity.first_name
+        assert "can_associate" not in PolymorphicIntegrationSerializer(integration).data
+        assert (
+            allowed.authorized_subject_for_response
+            is not integration.authorized_subject
+        )
+        assert not hasattr(denied, "authorized_subject_for_response")
+        assert allowed.authorized_subject_for_response.can_associate is True
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("count", [1, 20])
+def test_actor_integration_reads_resolve_base_queryset_with_polymorphic_iterator(
+    data_fixture, django_assert_max_num_queries, count
+):
+    """Base integration rows resolve subtypes in bulk before plain serialization."""
+    from baserow.api.integrations.serializers import PolymorphicIntegrationSerializer
+    from baserow.core.integrations.handler import IntegrationHandler
+
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    application = data_fixture.create_builder_application(workspace=workspace)
+    for i in range(count):
+        data_fixture.create_smtp_integration(application=application, name=f"SMTP {i}")
+    raw = list(IntegrationHandler().get_integrations(application=application))
+    assert all(not hasattr(integration, "can_associate") for integration in raw)
+    with django_assert_max_num_queries(10):
+        integrations = IntegrationService().get_integrations(user, application)
+        payload = PolymorphicIntegrationSerializer(integrations, many=True).data
+    assert len(payload) == count
+    assert all(item["type"] == "smtp" and item["can_associate"] for item in payload)

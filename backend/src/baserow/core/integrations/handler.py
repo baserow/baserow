@@ -52,6 +52,7 @@ class IntegrationHandler:
         integration_id: int,
         base_queryset: Optional[QuerySet] = None,
         specific=True,
+        with_cache: bool = False,
     ) -> Integration:
         """
         Returns an integration instance from the database.
@@ -59,6 +60,7 @@ class IntegrationHandler:
         :param integration_id: The ID of the integration.
         :param base_queryset: The base queryset use to build the query if provided.
         :param specific: Whether we want the specific instance or not.
+        :param with_cache: Load request-local authorization data for a specific response.
         :raises IntegrationDoesNotExist: If the integration can't be found.
         :return: The integration instance.
         """
@@ -66,6 +68,14 @@ class IntegrationHandler:
         queryset = (
             base_queryset if base_queryset is not None else Integration.objects.all()
         )
+
+        if with_cache and specific:
+            integrations = self.get_integrations(
+                base_queryset=queryset.filter(id=integration_id), with_cache=True
+            )
+            if not integrations:
+                raise IntegrationDoesNotExist()
+            return integrations[0]
 
         queryset = queryset.select_related(
             "application__workspace", "usage_permissions_policy"
@@ -384,7 +394,7 @@ class IntegrationHandler:
         :param base_queryset: The base queryset to use to build the query.
         :param specific: Whether to return the generic integrations or the specific
             instances.
-        :param with_cache: Preload request-local authorization data for list readers.
+        :param with_cache: Load request-local subjects and policy data for list readers.
         :return: The integrations of that application.
         """
 
@@ -412,20 +422,22 @@ class IntegrationHandler:
             )
             if with_cache:
                 integrations = list(integrations)
-                by_type = defaultdict(list)
-                for integration in integrations:
-                    by_type[integration.get_type()].append(integration)
-                for integration_type, instances in by_type.items():
-                    integration_type.prepare_usage_permissions(instances)
-                UsagePermissions.prepare_subject_names(
-                    [integration.usage_permissions for integration in integrations]
-                )
-                UsagePermissions.prepare_usage_permissions(
-                    [integration.usage_permissions for integration in integrations]
-                )
+                self._load_usage_data(integrations)
             return integrations
         else:
             return queryset
+
+    @staticmethod
+    def _load_usage_data(integrations: list[Integration]) -> None:
+        """Preload subjects, policies and delegate data once for a response list."""
+        by_type = defaultdict(list)
+        for integration in integrations:
+            by_type[integration.get_type()].append(integration)
+        for integration_type, instances in by_type.items():
+            integration_type.prepare_usage_permissions(instances)
+        policies = [integration.usage_permissions for integration in integrations]
+        UsagePermissions.prepare_subject_names(policies)
+        UsagePermissions.prepare_usage_permissions(policies)
 
     def get_workspace_integration_types(self, application: Application) -> List[str]:
         """

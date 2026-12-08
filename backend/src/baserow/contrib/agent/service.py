@@ -1,3 +1,4 @@
+from dataclasses import replace
 from uuid import UUID
 
 from django.contrib.auth import get_user_model
@@ -113,6 +114,21 @@ class AgentService:
         )
         return agent
 
+    @staticmethod
+    def _configuration_for_user(
+        user: AbstractUser, configuration: AgentConfiguration
+    ) -> AgentConfiguration:
+        """Prepare a response snapshot without changing the saved configuration."""
+        run_as = configuration.run_as
+        can_associate = (
+            IdentityUsagePermissionsHandler.allows_association(run_as.subject, user)
+            if is_identity(run_as.subject)
+            else None
+        )
+        return replace(
+            configuration, run_as=replace(run_as, can_associate=can_associate)
+        )
+
     def get_configuration(
         self, user: AbstractUser, agent_id: int
     ) -> AgentConfiguration:
@@ -128,7 +144,7 @@ class AgentService:
         agent = self.get_authorized_agent(
             user, agent_id, ReadAgentConfigurationOperationType.type
         )
-        return self.handler.get_configuration(agent)
+        return self._configuration_for_user(user, self.handler.get_configuration(agent))
 
     def get_available_tools(self, user: AbstractUser, workspace_id: int) -> list[dict]:
         """
@@ -238,6 +254,9 @@ class AgentService:
         if updated.original_values != updated.new_values:
             # Open pages refresh readiness from this public application payload.
             application_updated.send(self, application=agent, user=user)
+        updated.configuration = self._configuration_for_user(
+            user, updated.configuration
+        )
         return updated
 
     def list_conversations(
