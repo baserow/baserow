@@ -2621,6 +2621,15 @@ class CoreWaitServiceType(CoreServiceType):
 
         return super().prepare_values(values, user, instance)
 
+    def outdates_sample_data(self, changes: Dict[str, Tuple]) -> bool:
+        """
+        The sample data holds what the mode the service was tested in returns:
+        `seconds` in `duration` mode, `wait_until` in `until` mode. It says
+        nothing about the other mode.
+        """
+
+        return "mode" in changes or super().outdates_sample_data(changes)
+
     def get_schema_name(self, service: CoreWaitService) -> str:
         return f"Wait{service.id}Schema"
 

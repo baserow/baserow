@@ -300,6 +300,74 @@ def test_update_core_wait_service_to_until_mode(data_fixture):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "tested_mode,sample,new_mode",
+    [
+        ("duration", {"seconds": 5, "resumed_at": NOW_ISO}, "until"),
+        (
+            "until",
+            {"wait_until": "2026-10-30T13:00:00+00:00", "resumed_at": NOW_ISO},
+            "duration",
+        ),
+    ],
+)
+def test_update_core_wait_service_mode_clears_sample_data(
+    data_fixture, tested_mode, sample, new_mode
+):
+    user = data_fixture.create_user()
+    service = data_fixture.create_core_wait_service(
+        mode=tested_mode, seconds="5", until="'2026-10-30T13:00:00Z'"
+    )
+    service_type = service.get_type()
+
+    with freeze_time(NOW):
+        dispatch(service, use_sample_data=True)
+    service.refresh_from_db()
+    assert service.sample_data["data"] == sample
+
+    values = service_type.prepare_values({"mode": new_mode}, user, service)
+    ServiceHandler().update_service(service_type, service, **values)
+
+    # The sample describes what the other mode returns, not what the schema
+    # now offers.
+    service.refresh_from_db()
+    assert service.sample_data is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "mode,sample,values",
+    [
+        ("duration", {"seconds": 5, "resumed_at": NOW_ISO}, {"seconds": "10"}),
+        (
+            "until",
+            {"wait_until": "2026-10-30T13:00:00+00:00", "resumed_at": NOW_ISO},
+            {"until": "'2026-10-30 14:00'", "timezone": "Europe/Amsterdam"},
+        ),
+        # The same mode again is no change of mode.
+        ("duration", {"seconds": 5, "resumed_at": NOW_ISO}, {"mode": "duration"}),
+    ],
+)
+def test_update_core_wait_service_in_the_same_mode_keeps_sample_data(
+    data_fixture, mode, sample, values
+):
+    user = data_fixture.create_user()
+    service = data_fixture.create_core_wait_service(
+        mode=mode, seconds="5", until="'2026-10-30T13:00:00Z'"
+    )
+    service_type = service.get_type()
+
+    with freeze_time(NOW):
+        dispatch(service, use_sample_data=True)
+
+    values = service_type.prepare_values(values, user, service)
+    ServiceHandler().update_service(service_type, service, **values)
+
+    service.refresh_from_db()
+    assert service.sample_data["data"] == sample
+
+
+@pytest.mark.django_db
 def test_core_wait_service_prepare_values_refuses_an_unknown_timezone(data_fixture):
     user = data_fixture.create_user()
     service_type = service_type_registry.get("wait")
