@@ -24,7 +24,7 @@ class TeamSubjectType(SubjectType):
     @classmethod
     def invalidate_usage_cache(cls, team_id: int) -> None:
         """Refresh request-local team metadata and membership data after writes."""
-        local_cache.delete(f"usage_subject_{cls.type}_{team_id}")
+        local_cache.delete(f"subject_{cls.type}_{team_id}_*")
         local_cache.delete(f"usage_members_{cls.type}_{team_id}")
 
     def get_type_display_name(self):

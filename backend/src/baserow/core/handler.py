@@ -197,19 +197,23 @@ class ApplicationUpdatedResult:
 class CoreHandler:
     @staticmethod
     def get_subjects(
-        references: Iterable[tuple[str, int]], *, include_trash: bool = False
+        references: Iterable[tuple[str, int]],
+        *,
+        include_trash: bool = False,
+        with_cache: bool = True,
     ) -> dict[tuple[str, int], Subject | None]:
         """Resolve typed subjects in bulk using request-local data when available.
 
         Missing references are cached too. Active and display-only trashed reads
         stay separate; unknown or non-persistent subject types resolve to None.
+        Uncached reads neither consume nor replace the request's data snapshot.
         """
         subjects = {}
         unresolved = defaultdict(set)
         missing = object()
         for type_name, subject_id in set(references):
             key = f"subject_{type_name}_{subject_id}_{include_trash}"
-            subject = local_cache.get_if_cached(key, missing)
+            subject = local_cache.get_if_cached(key, missing) if with_cache else missing
             if subject is missing:
                 unresolved[type_name].add(subject_id)
             else:
@@ -228,9 +232,10 @@ class CoreHandler:
             )
             for subject_id in ids:
                 subject = loaded.get(subject_id)
-                local_cache.get(
-                    f"subject_{type_name}_{subject_id}_{include_trash}", subject
-                )
+                if with_cache:
+                    local_cache.get(
+                        f"subject_{type_name}_{subject_id}_{include_trash}", subject
+                    )
                 subjects[(type_name, subject_id)] = subject
         return subjects
 

@@ -81,43 +81,20 @@ class UsagePermissions:
         Missing subjects are cached too. Standalone validation keeps reading
         current state; response fields reuse data prepared by their list handler.
         """
-        subjects = {}
-        missing = object()
-        for type_name in USAGE_SUBJECT_TYPES:
-            subject_type = subject_type_registry.registry.get(type_name)
-            if subject_type is None:
-                continue
-            ids = {
-                entry["subject_id"]
-                for entry in policy
-                if entry["subject_type"] == type_name
-            }
-            unresolved = set()
-            for subject_id in ids:
-                subject = (
-                    local_cache.get_if_cached(
-                        f"usage_subject_{type_name}_{subject_id}", missing
-                    )
-                    if with_cache
-                    else missing
-                )
-                if subject is missing:
-                    unresolved.add(subject_id)
-                elif subject is not None:
-                    subjects[(type_name, subject_id)] = subject
-            if not unresolved:
-                continue
-            loaded = {
-                subject.id: subject
-                for subject in subject_type.get_queryset().filter(pk__in=unresolved)
-            }
-            for subject_id in unresolved:
-                subject = loaded.get(subject_id)
-                if with_cache:
-                    local_cache.get(f"usage_subject_{type_name}_{subject_id}", subject)
-                if subject is not None:
-                    subjects[(type_name, subject_id)] = subject
-        return subjects
+        from baserow.core.handler import CoreHandler
+
+        references = {
+            (entry["subject_type"], entry["subject_id"])
+            for entry in policy
+            if entry["subject_type"] in USAGE_SUBJECT_TYPES
+        }
+        return {
+            reference: subject
+            for reference, subject in CoreHandler.get_subjects(
+                references, with_cache=with_cache
+            ).items()
+            if subject is not None
+        }
 
     @classmethod
     def prepare_subject_names(cls, policies: list[UsagePolicy]) -> None:

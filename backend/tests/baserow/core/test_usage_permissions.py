@@ -1341,3 +1341,62 @@ def test_user_delegate_capability_batches_mixed_user_kinds(
     UsagePermissions.validate([person(user) for user in humans], workspace)
     with pytest.raises(ValidationError):
         UsagePermissions.validate([person(humans[0]), person(identities[0])], workspace)
+
+
+@pytest.mark.django_db
+def test_uncached_subject_reads_do_not_replace_cached_snapshots(data_fixture, settings):
+    """Fresh validation reads bypass cached subjects and cached missing references."""
+    from baserow.core.cache import local_cache
+    from baserow.core.handler import CoreHandler
+    from baserow.core.models import User
+
+    settings.BASEROW_USE_LOCAL_CACHE = True
+    user = data_fixture.create_user(first_name="Before")
+    reference = ("auth.User", user.id)
+    missing = ("auth.User", 999999900)
+    with local_cache.context():
+        cached = CoreHandler.get_subjects([reference, missing])
+        display = CoreHandler.get_subjects([reference], include_trash=True)
+        assert cached[missing] is None
+        User.objects_and_identities.filter(id=user.id).update(first_name="After")
+        created = data_fixture.create_user(id=missing[1])
+        fresh = CoreHandler.get_subjects([reference, missing], with_cache=False)
+        assert fresh[reference].first_name == "After"
+        assert fresh[missing] == created
+        assert (
+            CoreHandler.get_subjects([reference, missing])[reference].first_name
+            == "Before"
+        )
+        assert CoreHandler.get_subjects([missing])[missing] is None
+        assert (
+            CoreHandler.get_subjects([reference], include_trash=True)[reference]
+            is display[reference]
+        )
+        assert display[reference].first_name == "Before"
+    with local_cache.context():
+        current = CoreHandler.get_subjects([reference, missing])
+        assert current[reference].first_name == "After"
+        assert current[missing] == created
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("change", ["workspace", "deletion"])
+def test_delegate_validation_ignores_primed_subject_cache(data_fixture, change):
+    """Cached name-display data must never authorize a new invalid delegate."""
+    from baserow.core.cache import local_cache
+    from baserow.core.models import WorkspaceUser
+
+    workspace = data_fixture.create_workspace()
+    user = data_fixture.create_user(workspace=workspace)
+    policy = [person(user)]
+    with local_cache.context():
+        UsagePermissions.prepare_subject_names([policy])
+        UsagePermissions.validate(policy, workspace)
+        if change == "workspace":
+            membership = WorkspaceUser.objects.get(user=user, workspace=workspace)
+            membership.workspace = data_fixture.create_workspace()
+            membership.save()
+        else:
+            user.delete()
+        with pytest.raises(ValidationError):
+            UsagePermissions.validate(policy, workspace)
