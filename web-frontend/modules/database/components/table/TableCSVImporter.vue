@@ -244,6 +244,7 @@ export default {
       const fileName = this.values.filename
       this.resetImporterState()
       this.values.filename = fileName
+      this.containsNulCharacters = false
 
       this.state = 'parsing'
       await this.$ensureRender()
