@@ -152,20 +152,48 @@ def formula_ids_casting_files_to_text() -> Set[int]:
     """
 
     from baserow.contrib.database.fields.field_cache import FieldCache
-    from baserow.contrib.database.fields.models import FormulaField
+    from baserow.contrib.database.fields.models import (
+        Field,
+        FileField,
+        FormulaField,
+    )
     from baserow.contrib.database.formula.types.typer import (
         calculate_typed_expression,
     )
 
-    field_cache = FieldCache()
+    # Only formulas that cast to text and reference a file field, or a formula
+    # giving files, can change. Same-table formulas are inlined, so their file
+    # field ids appear in the internal formula too.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"""
+            SELECT DISTINCT formula.field_ptr_id
+            FROM {FormulaField._meta.db_table} formula
+            CROSS JOIN LATERAL regexp_matches(
+                formula.internal_formula, 'field_([0-9]{{1,18}})', 'g'
+            ) AS found
+            JOIN {Field._meta.db_table} field ON field.id = found[1]::bigint
+            LEFT JOIN {FileField._meta.db_table} file
+                ON file.field_ptr_id = field.id
+            LEFT JOIN {FormulaField._meta.db_table} referenced
+                ON referenced.field_ptr_id = field.id
+            WHERE (
+                formula.internal_formula LIKE '%%totext(%%'
+                OR formula.internal_formula LIKE '%%get_single_select_value(%%'
+            )
+            AND (
+                file.field_ptr_id IS NOT NULL
+                OR referenced.formula_type = 'single_file'
+                OR referenced.array_formula_type = 'single_file'
+            )
+            """  # noqa: S608
+        )
+        candidate_ids = [row[0] for row in cursor.fetchall()]
+
     formula_ids = set()
-    candidates = FormulaField.objects_and_trash.filter(
-        Q(internal_formula__contains="totext(")
-        | Q(internal_formula__contains="get_single_select_value(")
-    )
-    for formula in candidates.iterator():
+    for formula in FormulaField.objects_and_trash.filter(id__in=candidate_ids):
         try:
-            internal_formula = str(calculate_typed_expression(formula, field_cache))
+            internal_formula = str(calculate_typed_expression(formula, FieldCache()))
         except BaserowFormulaException:
             continue
         if (
