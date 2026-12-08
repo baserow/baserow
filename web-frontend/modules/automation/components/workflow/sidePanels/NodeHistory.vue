@@ -372,8 +372,9 @@ const statusBadgeColor = computed(() => {
 
 /**
  * When a waiting node is due to resume, in the user's time zone. The label
- * shows the time of day, which is what a wait of up to a few hours needs; the
- * full date sits in the title for a wait that crosses midnight.
+ * shows only the time of day when the node resumes today, and the date as well
+ * when it resumes on another day, since a wait can last for days. The full date
+ * is always in the title.
  */
 const waitingUntil = computed(() => {
   if (status.value !== 'waiting' || !props.nodeHistory.resume_at) return null
@@ -382,8 +383,13 @@ const waitingUntil = computed(() => {
 
 const waitingUntilLabel = computed(() => {
   if (!waitingUntil.value) return null
+  // `isSame` compares the calendar day in the zone of `waitingUntil`, which is
+  // the user's.
+  const format = waitingUntil.value.isSame(moment(), 'day')
+    ? 'HH:mm:ss'
+    : 'YYYY-MM-DD HH:mm:ss'
   return app.$i18n.t('historySidePanel.waitingUntil', {
-    time: waitingUntil.value.format('HH:mm:ss'),
+    time: waitingUntil.value.format(format),
   })
 })
 
