@@ -118,8 +118,6 @@ import moment from '@baserow/modules/core/moment'
 import {
   DEFAULT_DURATION_FORMAT,
   DURATION_FORMATS,
-  MAX_BACKEND_DURATION_VALUE_NUMBER_OF_SECS,
-  MIN_BACKEND_DURATION_VALUE_NUMBER_OF_SECS,
   Timedelta,
   parseDurationValue,
   roundDurationValueToFormat,
@@ -2534,6 +2532,11 @@ export class DateTimePickerElementType extends FormElementType {
   }
 }
 
+// The longest duration a duration input accepts, in both directions: 999999999
+// days, the most days a Python timedelta can hold. Keep in sync with the backend
+// `DurationInputElementType.is_valid`.
+const MAX_DURATION_INPUT_VALUE_NUMBER_OF_SECS = 999999999 * 86400
+
 export class DurationInputElementType extends FormElementType {
   static getType() {
     return 'duration_input'
@@ -2621,8 +2624,7 @@ export class DurationInputElementType extends FormElementType {
     }
     return (
       Number.isFinite(value) &&
-      value >= MIN_BACKEND_DURATION_VALUE_NUMBER_OF_SECS &&
-      value <= MAX_BACKEND_DURATION_VALUE_NUMBER_OF_SECS
+      Math.abs(value) <= MAX_DURATION_INPUT_VALUE_NUMBER_OF_SECS
     )
   }
 }

@@ -1,7 +1,7 @@
 import abc
 import uuid
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import (
     Any,
@@ -2526,7 +2526,8 @@ class DurationInputElementType(InputElementType):
         """
         Validate the duration value. The value is a number of seconds, or empty.
         Text is not accepted: the page parses what is typed and always sends a
-        number of seconds. The number is rounded to the element's duration format.
+        number of seconds. The number is rounded to the element's duration format
+        and can't be longer than 999999999 days, in both directions.
 
         :param element: The duration input element.
         :param value: The number of seconds we want to validate.
@@ -2546,6 +2547,12 @@ class DurationInputElementType(InputElementType):
             duration = duration_value_to_timedelta(value, element.duration_format)
         except (ValueError, OverflowError) as exc:
             raise ValueError(f"{value} is not a valid duration in seconds") from exc
+
+        # A timedelta holds a bit more than this on the positive side only. Keep in
+        # sync with `MAX_DURATION_INPUT_VALUE_NUMBER_OF_SECS` in the web-frontend,
+        # so that the page and the server refuse the same durations.
+        if abs(duration) > timedelta(days=timedelta.max.days):
+            raise ValueError(f"{value} is out of the range of a duration")
 
         total_seconds = duration.total_seconds()
         return int(total_seconds) if total_seconds.is_integer() else total_seconds

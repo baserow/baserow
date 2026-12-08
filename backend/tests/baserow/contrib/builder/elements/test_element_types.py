@@ -1758,6 +1758,17 @@ def test_datetime_picker_element_is_valid(
         (False, "h:mm", 1e20, ValueError),
         (False, "h:mm", float("nan"), ValueError),
         (False, "h:mm", float("inf"), ValueError),
+        # 999999999 days is the longest duration, as in the web-frontend.
+        (False, "h:mm", 86399999913600, 86399999913600),
+        (False, "h:mm", -86399999913600, -86399999913600),
+        (False, "h:mm:ss.sss", 86399999913600, 86399999913600),
+        (False, "h:mm", 86399999913620, 86399999913600),
+        (False, "h:mm", 86399999913660, ValueError),
+        (False, "h:mm", -86399999913660, ValueError),
+        (False, "h:mm:ss", 86399999913601, ValueError),
+        (False, "h:mm:ss", -86399999913601, ValueError),
+        (False, "h:mm", 86400000000000, ValueError),
+        (False, "h:mm", -86400000000000, ValueError),
     ],
 )
 def test_duration_input_element_is_valid(required, duration_format, value, expected):

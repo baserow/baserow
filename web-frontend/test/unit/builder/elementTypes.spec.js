@@ -1118,11 +1118,16 @@ describe('elementTypes tests', () => {
       [0, true],
       [5400, true],
       [-5400, true],
-      [86400000000000, true],
+      // 999999999 days, the longest duration the backend accepts.
+      [86399999913600, true],
+      [-86399999913600, true],
       ['abc', false],
       [NaN, false],
       [Infinity, false],
-      [86400000000001, false],
+      [86399999913601, false],
+      [-86399999913601, false],
+      [86400000000000, false],
+      [-86400000000000, false],
     ])(
       'DurationInputElementType | required | value=%j is valid: %s',
       (value, expected) => {
