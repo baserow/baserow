@@ -332,6 +332,35 @@ def test_create_table_with_data_containing_null_characters(data_fixture):
 
 
 @pytest.mark.django_db
+def test_create_table_with_null_header_is_an_invalid_field_name(data_fixture):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+
+    with pytest.raises(InvalidBaserowFieldName):
+        TableHandler().create_table(
+            user, database, name="Table", data=[["A", None]], first_row_header=True
+        )
+
+    # A null and an empty header are both blank, not duplicates.
+    with pytest.raises(InvalidBaserowFieldName):
+        TableHandler().create_table(
+            user, database, name="Table", data=[[None, ""]], first_row_header=True
+        )
+
+
+@pytest.mark.django_db
+def test_create_table_removes_null_characters_from_non_string_headers(data_fixture):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+
+    table, _ = TableHandler().create_table(
+        user, database, name="Table", data=[[["A\x00"]]], first_row_header=True
+    )
+
+    assert [f.name for f in TextField.objects.filter(table=table)] == ["['A']"]
+
+
+@pytest.mark.django_db
 @patch("baserow.contrib.database.table.signals.table_updated.send")
 def test_update_database_table(send_mock, data_fixture):
     user = data_fixture.create_user()
