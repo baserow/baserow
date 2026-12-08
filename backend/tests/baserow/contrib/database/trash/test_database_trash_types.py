@@ -323,8 +323,12 @@ def test_rows_can_be_written_with_a_model_built_before_trashed_fields_are_delete
             .create_rows(user, table, [{primary.db_column: "created"}], model=model)
             .created_rows[0]
         )
-        RowHandler().update_rows(
-            user, table, [{"id": row.id, primary.db_column: "updated"}], model=model
+        RowHandler().update_row(
+            user,
+            table,
+            model.objects.get(id=row.id),
+            {primary.db_column: "updated"},
+            model=model,
         )
 
     TrashHandler.restore_item(user, "field", kept_boolean.id)

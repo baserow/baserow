@@ -2728,6 +2728,15 @@ class RowHandler:
         field_rules_handler.on_rows_updated(rows_to_update, prepared_rows_values_by_id)
 
         field_objects_to_always_update = model.get_field_objects_to_always_update()
+        # Always update fields are written even when trashed, so they hold the right
+        # value when restored. Skip those whose column the trash cleanup dropped
+        # after the model was built, both here and in the bulk update below.
+        purged_field_names = model.get_names_of_purged_trashed_fields(
+            field_objects_to_always_update
+        )
+        purged_attnames = {
+            model._meta.get_field(name).attname for name in purged_field_names
+        }
         rows_relationships = []
         for obj in rows_to_update:
             # The `updated_on` field is not updated with `bulk_update`, so we manually
@@ -2767,6 +2776,10 @@ class RowHandler:
             fields_with_pre_save = model.fields_requiring_refresh_after_update()
             deferred_fields = obj.get_deferred_fields()
             for field_name in fields_with_pre_save:
+                # Setting it would make it no longer deferred, so a later refresh
+                # would select the dropped column.
+                if field_name in purged_attnames:
+                    continue
                 model_field = model._meta.get_field(field_name)
                 # A deferred formula belongs to a trashed field. Its `pre_save` would
                 # only load the value to set it back, costing a query per row.
@@ -2861,12 +2874,7 @@ class RowHandler:
             field_rules_handler.collector.starting_rows_updated_field_ids
         )
 
-        # Add always update fields to update also fields that are trashed, so they
-        # hold the right value when restored. Skip those whose column the trash
-        # cleanup dropped after the model was built.
-        purged_field_names = model.get_names_of_purged_trashed_fields(
-            field_objects_to_always_update
-        )
+        # Add always update fields to update also fields that are trashed
         for field_object in field_objects_to_always_update:
             if field_object["name"] not in purged_field_names:
                 bulk_update_fields.append(field_object["name"])
