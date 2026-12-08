@@ -1450,3 +1450,39 @@ def test_delete_entries_over_max_count_stops_on_the_time_limit(data_fixture):
         AutomationWorkflowHistory.objects.filter(original_workflow=workflow_b).count()
         == 4
     )
+
+
+@pytest.mark.django_db
+def test_delete_entries_over_max_count_stops_on_the_time_limit_between_workflows(
+    data_fixture,
+):
+    now = timezone.now()
+    # Each workflow has fewer eligible runs than a batch, so the time limit can
+    # only be checked between two workflows.
+    workflows = [data_fixture.create_automation_workflow() for _ in range(2)]
+    for workflow in workflows:
+        for days in range(3, 8):
+            _create_run_with_children(
+                data_fixture,
+                workflow,
+                started_on=now - timedelta(days=days),
+                with_response=False,
+            )
+
+    def runs_left():
+        return [
+            AutomationWorkflowHistory.objects.filter(original_workflow=workflow).count()
+            for workflow in workflows
+        ]
+
+    assert AutomationHistoryHandler().delete_entries_over_max_count(
+        2, now - timedelta(days=2), batch_size=10, time_limit=0
+    ) == (3, True)
+    assert runs_left() == [2, 5]
+
+    # The second workflow is now the last candidate: nothing is left after it,
+    # so the pass doesn't report that it stopped.
+    assert AutomationHistoryHandler().delete_entries_over_max_count(
+        2, now - timedelta(days=2), batch_size=10, time_limit=0
+    ) == (3, False)
+    assert runs_left() == [2, 2]
