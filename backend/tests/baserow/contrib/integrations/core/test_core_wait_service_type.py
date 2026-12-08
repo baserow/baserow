@@ -423,6 +423,72 @@ def test_core_wait_service_dispatch_until_now_or_past_completes_at_once(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
+    "formula,zone",
+    [
+        pytest.param("'0001-01-01'", "Asia/Tokyo", id="date"),
+        pytest.param("'0001-01-01 00:00'", "Europe/Amsterdam", id="local time"),
+        pytest.param("'0001-01-01T00:00:00+02:00'", "UTC", id="with an offset"),
+    ],
+)
+@pytest.mark.parametrize("use_sample_data", [False, True])
+def test_core_wait_service_dispatch_until_before_the_first_date_completes_at_once(
+    data_fixture, formula, zone, use_sample_data
+):
+    """
+    A value that falls before year 1 once in UTC is a past target like any
+    other, given as the first moment a date can hold.
+    """
+
+    service = data_fixture.create_core_wait_service(
+        mode="until", until=formula, timezone=zone
+    )
+
+    with freeze_time(NOW):
+        result = dispatch(service, use_sample_data=use_sample_data)
+
+    assert result.pending is None
+    assert result.data == {
+        "wait_until": "0001-01-01T00:00:00+00:00",
+        "resumed_at": NOW_ISO,
+    }
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_MAX_SECONDS=10)
+@pytest.mark.parametrize(
+    "formula,zone",
+    [
+        pytest.param("'9999-12-31 23:59'", "America/Los_Angeles", id="local time"),
+        pytest.param("'9999-12-31T23:59:00-08:00'", "UTC", id="with an offset"),
+    ],
+)
+@pytest.mark.parametrize("use_sample_data", [False, True])
+def test_core_wait_service_dispatch_until_after_the_last_date_is_over_the_maximum(
+    data_fixture, formula, zone, use_sample_data
+):
+    """
+    A value that falls after year 9999 once in UTC is refused like any other
+    target over the maximum, named as the last moment a date can hold.
+    """
+
+    service = data_fixture.create_core_wait_service(
+        mode="until", until=formula, timezone=zone
+    )
+
+    with (
+        freeze_time(NOW),
+        pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc_info,
+    ):
+        dispatch(service, use_sample_data=use_sample_data)
+
+    assert str(exc_info.value) == (
+        "The wait until 9999-12-31T23:59:59.999999+00:00 exceeds the maximum of "
+        "10 seconds."
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
     "formula,error",
     [
         pytest.param("", "The value is required", id="empty"),

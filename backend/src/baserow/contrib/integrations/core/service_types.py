@@ -6,7 +6,7 @@ import re
 import socket
 import time
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import MINYEAR, UTC, datetime, timedelta
 from functools import partial
 from smtplib import (
     SMTPAuthenticationError,
@@ -2722,7 +2722,15 @@ class CoreWaitServiceType(CoreServiceType):
                     f"The timezone `{zone_name}` is not a valid timezone."
                 ) from exc
             target = target.replace(tzinfo=zone)
-        target = target.astimezone(UTC)
+        try:
+            target = target.astimezone(UTC)
+        except OverflowError:
+            # The offset takes the value out of the years a datetime can hold,
+            # so it is within a day of the first or the last moment there is:
+            # that moment stands for it. It is then a past target or one over
+            # the maximum, like any other date.
+            bound = datetime.min if target.year == MINYEAR else datetime.max
+            target = bound.replace(tzinfo=UTC)
 
         remaining = (target - timezone.now()).total_seconds()
         max_seconds = settings.AUTOMATION_WAIT_MAX_SECONDS
