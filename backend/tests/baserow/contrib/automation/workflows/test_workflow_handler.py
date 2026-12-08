@@ -2639,6 +2639,69 @@ def test_clear_old_history_killed_mid_pass_keeps_the_runs_it_already_deleted(
     assert AutomationNodeResult.objects.count() == 100
 
 
+@override_settings(
+    AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS=30,
+    AUTOMATION_WORKFLOW_HISTORY_MAX_ENTRIES=2,
+    AUTOMATION_WORKFLOW_HISTORY_MIN_RETENTION_DAYS=2,
+)
+@pytest.mark.django_db
+def test_clear_old_history_does_not_load_the_large_json_columns(data_fixture):
+    workflow = data_fixture.create_automation_workflow()
+    node = workflow.get_trigger()
+    now = timezone.now()
+    runs = AutomationWorkflowHistory.objects.bulk_create(
+        [
+            AutomationWorkflowHistory(
+                workflow=workflow,
+                original_workflow=workflow,
+                started_on=now - datetime.timedelta(days=days, minutes=i),
+                completed_on=now - datetime.timedelta(days=days),
+                status=HistoryStatusChoices.SUCCESS,
+                event_payload={"body": "x" * 1000},
+            )
+            for days in (60, 5)
+            for i in range(5)
+        ]
+    )
+    node_histories = AutomationNodeHistory.objects.bulk_create(
+        [
+            AutomationNodeHistory(
+                workflow_history=run,
+                node=node,
+                started_on=run.started_on,
+                status=HistoryStatusChoices.SUCCESS,
+            )
+            for run in runs
+        ]
+    )
+    AutomationNodeResult.objects.bulk_create(
+        [
+            AutomationNodeResult(node_history=nh, result={"v": 1})
+            for nh in node_histories
+        ]
+    )
+
+    with CaptureQueriesContext(connection) as ctx:
+        AutomationWorkflowHandler().clear_old_history()
+
+    # Both rules deleted runs: the age rule the 5 runs of 60 days ago, the count
+    # rule 3 of the 5 runs of 5 days ago.
+    newest_run_ids = {run.id for run in runs[5:7]}
+    assert (
+        set(AutomationWorkflowHistory.objects.values_list("id", flat=True))
+        == newest_run_ids
+    )
+    assert AutomationNodeResult.objects.count() == 2
+
+    queries_loading_json = [
+        q["sql"]
+        for q in ctx.captured_queries
+        if '"automation_automationworkflowhistory"."event_payload"' in q["sql"]
+        or '"automation_automationnoderesult"."result"' in q["sql"]
+    ]
+    assert queries_loading_json == []
+
+
 @pytest.mark.django_db
 @patch(f"{WORKFLOWS_MODULE}.handler.start_workflow_celery_task")
 def test_async_start_workflow_test_run_creates_test_clone(

@@ -4,7 +4,7 @@ from typing import Any, Dict, Iterable, List, Optional, Union
 
 from django.contrib.auth.models import AbstractUser
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Count, Prefetch, QuerySet
 from django.utils import timezone
 
 from baserow.contrib.automation.history.constants import (
@@ -190,6 +190,64 @@ class AutomationHistoryHandler:
             ).filter(started_on__lt=cutoff),
             batch_size,
         )
+
+    def delete_entries_over_max_count(
+        self,
+        max_entries: int,
+        cutoff: datetime,
+        batch_size: int = HISTORY_CLEANUP_BATCH_SIZE,
+    ) -> int:
+        """
+        Deletes, for every workflow, the runs beyond its `max_entries` newest runs
+        that started before the given cutoff, with their node histories, node
+        results and responses. Runs that are still `started` are never deleted.
+
+        Runs started after the cutoff are always kept whatever their number, so
+        that recent history is available for investigation even when a workflow
+        runs excessively (e.g. in a tight loop).
+
+        The `max_entries`-th newest run of each workflow is looked up once per
+        workflow instead of with a correlated subquery, because such a subquery
+        is evaluated again for every candidate row.
+
+        :param max_entries: The number of newest runs to keep per workflow.
+        :param cutoff: The date and time after which runs are always kept.
+        :param batch_size: The maximum number of runs to delete per transaction.
+        :return: The number of runs deleted.
+        """
+
+        workflow_ids = list(
+            AutomationWorkflowHistory.objects.order_by()
+            .values("original_workflow_id")
+            .annotate(run_count=Count("id"))
+            .filter(run_count__gt=max_entries)
+            .order_by("original_workflow_id")
+            .values_list("original_workflow_id", flat=True)
+        )
+
+        deleted = 0
+        for workflow_id in workflow_ids:
+            newest = list(
+                AutomationWorkflowHistory.objects.filter(
+                    original_workflow_id=workflow_id
+                )
+                .order_by("-started_on")
+                .values_list("started_on", flat=True)[max_entries - 1 : max_entries]
+            )
+            if not newest:
+                # The workflow lost runs since the candidates were loaded.
+                continue
+
+            deleted += self._delete_entries_in_batches(
+                AutomationWorkflowHistory.objects.exclude(
+                    status=HistoryStatusChoices.STARTED
+                ).filter(
+                    original_workflow_id=workflow_id,
+                    started_on__lt=min(newest[0], cutoff),
+                ),
+                batch_size,
+            )
+        return deleted
 
     def request_workflow_history_cancellation(
         self, workflow_history: AutomationWorkflowHistory, user: AbstractUser

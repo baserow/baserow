@@ -1125,28 +1125,14 @@ class AutomationWorkflowHandler:
         )
 
         # Delete history entries beyond max entries, but only if they are also
-        # older than min retention days. Entries within the retention window are
-        # always kept regardless of count, so that recent history is available
-        # for investigation even when a workflow runs excessively.
+        # older than min retention days.
         max_entries = settings.AUTOMATION_WORKFLOW_HISTORY_MAX_ENTRIES
         recent_threshold = timezone.now() - timedelta(
             days=settings.AUTOMATION_WORKFLOW_HISTORY_MIN_RETENTION_DAYS
         )
-        cutoff_date = Subquery(
-            AutomationWorkflowHistory.objects.filter(
-                original_workflow_id=OuterRef("original_workflow_id")
-            )
-            .order_by("-started_on")
-            # A Subquery must return a single value, so we return
-            # the started_on of the oldest history entry from the
-            # latest max_entries entries.
-            .values("started_on")[max_entries - 1 : max_entries]
+        AutomationHistoryHandler().delete_entries_over_max_count(
+            max_entries, recent_threshold, batch_size=batch_size
         )
-        AutomationWorkflowHistory.objects.exclude(
-            status=HistoryStatusChoices.STARTED
-        ).filter(
-            Q(started_on__lt=cutoff_date) & Q(started_on__lt=recent_threshold),
-        ).delete()
 
         # Clean up published automations that no longer have any history entries
         empty_published = (

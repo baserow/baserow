@@ -1273,3 +1273,113 @@ def test_delete_entries_older_than_deletes_old_finished_runs_in_batches(
         "node_results": 1,
         "responses": 1,
     }
+
+
+@pytest.mark.django_db
+def test_delete_entries_over_max_count_deletes_the_runs_over_the_limit_in_batches(
+    data_fixture,
+):
+    now = timezone.now()
+    workflow = data_fixture.create_automation_workflow()
+    runs = [
+        _create_run_with_children(
+            data_fixture, workflow, started_on=now - timedelta(days=days)
+        )
+        for days in range(3, 13)
+    ]
+    other_workflow = data_fixture.create_automation_workflow()
+    other_runs = [
+        _create_run_with_children(
+            data_fixture, other_workflow, started_on=now - timedelta(days=5)
+        )
+        for _ in range(2)
+    ]
+
+    deleted = AutomationHistoryHandler().delete_entries_over_max_count(
+        3, now - timedelta(days=2), batch_size=2
+    )
+
+    assert deleted == 7
+    kept_runs, deleted_runs = runs[:3], runs[3:]
+    assert set(
+        AutomationWorkflowHistory.objects.filter(
+            original_workflow=workflow
+        ).values_list("id", flat=True)
+    ) == {run.id for run in kept_runs}
+    assert _rows_of_runs([run.id for run in deleted_runs]) == {
+        "runs": 0,
+        "node_histories": 0,
+        "node_results": 0,
+        "responses": 0,
+    }
+    assert _rows_of_runs([run.id for run in kept_runs + other_runs]) == {
+        "runs": 5,
+        "node_histories": 5,
+        "node_results": 5,
+        "responses": 5,
+    }
+
+
+@pytest.mark.django_db
+def test_delete_entries_over_max_count_keeps_the_runs_newer_than_the_cutoff(
+    data_fixture,
+):
+    now = timezone.now()
+    workflow = data_fixture.create_automation_workflow()
+    recent_runs = [
+        _create_run_with_children(
+            data_fixture, workflow, started_on=now - timedelta(hours=hours)
+        )
+        for hours in range(1, 6)
+    ]
+    old_runs = [
+        _create_run_with_children(
+            data_fixture, workflow, started_on=now - timedelta(days=5, minutes=i)
+        )
+        for i in range(4)
+    ]
+
+    deleted = AutomationHistoryHandler().delete_entries_over_max_count(
+        2, now - timedelta(days=2), batch_size=2
+    )
+
+    assert deleted == 4
+    assert set(
+        AutomationWorkflowHistory.objects.filter(
+            original_workflow=workflow
+        ).values_list("id", flat=True)
+    ) == {run.id for run in recent_runs}
+    assert _rows_of_runs([run.id for run in old_runs])["runs"] == 0
+
+
+@pytest.mark.django_db
+def test_delete_entries_over_max_count_never_deletes_started_runs(data_fixture):
+    now = timezone.now()
+    workflow = data_fixture.create_automation_workflow()
+    started_runs = [
+        _create_run_with_children(
+            data_fixture,
+            workflow,
+            started_on=now - timedelta(days=10, minutes=i),
+            status=HistoryStatusChoices.STARTED,
+            with_response=False,
+        )
+        for i in range(3)
+    ]
+    finished_runs = [
+        _create_run_with_children(
+            data_fixture, workflow, started_on=now - timedelta(days=days)
+        )
+        for days in range(1, 6)
+    ]
+
+    deleted = AutomationHistoryHandler().delete_entries_over_max_count(
+        2, now, batch_size=2
+    )
+
+    assert deleted == 3
+    assert set(
+        AutomationWorkflowHistory.objects.filter(
+            original_workflow=workflow
+        ).values_list("id", flat=True)
+    ) == {run.id for run in started_runs + finished_runs[:2]}
