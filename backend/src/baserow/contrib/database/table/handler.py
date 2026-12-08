@@ -537,8 +537,16 @@ class TableHandler:
             raise InvalidInitialTableData("At least one column should be provided.")
 
         # PostgreSQL can't store NUL characters, and a header taken from an imported
-        # file can contain them.
-        fields = remove_null_characters(data.pop(0)) if first_row_header else []
+        # file can contain them. A `null` header is an empty name, so it's rejected
+        # below like any other empty name.
+        fields = (
+            [
+                remove_null_characters("" if name is None else str(name))
+                for name in data.pop(0)
+            ]
+            if first_row_header
+            else []
+        )
 
         for i in range(len(fields), largest_column_count):
             fields.append(_("Field %d") % (i + 1,))

@@ -114,6 +114,9 @@
       <template #title> {{ $t('common.wrong') }} </template>
       {{ error }}
     </Alert>
+    <Alert v-else-if="containsNulCharacters" type="warning">
+      {{ $t('tableCSVImporter.nulCharactersWarning') }}
+    </Alert>
   </div>
 </template>
 
@@ -144,6 +147,7 @@ export default {
       encoding: 'utf-8',
       rawData: null,
       parsedData: null,
+      containsNulCharacters: false,
       values: {
         filename: '',
       },
@@ -244,8 +248,22 @@ export default {
       this.state = 'parsing'
       await this.$ensureRender()
 
-      const decoder = new TextDecoder(this.encoding)
+      // A byte order mark overrides the chosen encoding, like browsers do for web
+      // pages, so a UTF-16 file (like Excel's "Unicode Text") is decoded properly.
+      const [first, second, third] = new Uint8Array(this.rawData.slice(0, 3))
+      let encoding = this.encoding
+      if (first === 0xff && second === 0xfe) {
+        encoding = 'utf-16le'
+      } else if (first === 0xfe && second === 0xff) {
+        encoding = 'utf-16be'
+      } else if (first === 0xef && second === 0xbb && third === 0xbf) {
+        encoding = 'utf-8'
+      }
+      const decoder = new TextDecoder(encoding)
       const decodedData = decoder.decode(this.rawData)
+      // A text file doesn't contain NUL characters, so the file is probably in
+      // another encoding or not a CSV file at all.
+      this.containsNulCharacters = decodedData.includes('\0')
       const limit = parseInt(this.config.public.initialTableDataLimit, 10)
       const count = decodedData.split(/\r\n|\r|\n/).length
 

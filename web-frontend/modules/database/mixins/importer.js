@@ -182,16 +182,17 @@ export default {
      * @return A new array of field names which are guaranteed to be unique and valid.
      */
     makeHeaderUniqueAndValid(head) {
+      // The backend removes NUL characters from field names, so remove them first
+      // to rename names that are blank or duplicates without them.
+      const truncatedHead = head.map((column) =>
+        column.replace(/\0/g, '').trim().slice(0, MAX_FIELD_NAME_LENGTH)
+      )
       const nextFreeIndexMap = new Map()
-      for (let i = 0; i < head.length; i++) {
-        const truncatedColumn = head[i].trim().slice(0, MAX_FIELD_NAME_LENGTH)
+      for (const truncatedColumn of truncatedHead) {
         nextFreeIndexMap.set(truncatedColumn, 0)
       }
       const uniqueAndValidHeader = []
-      for (let i = 0; i < head.length; i++) {
-        const column = head[i]
-        const trimmedColumn = column.trim()
-        const truncatedColumn = trimmedColumn.slice(0, MAX_FIELD_NAME_LENGTH)
+      for (const truncatedColumn of truncatedHead) {
         const uniqueValidName = this.makeColumnNameUniqueAndValidIfNotAlready(
           truncatedColumn,
           nextFreeIndexMap

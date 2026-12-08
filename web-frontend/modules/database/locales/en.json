@@ -439,7 +439,8 @@
     "firstRowHeader": "First row is header",
     "limitFileSize": "The maximum file size is {limit}MB.",
     "limitError": "It is not possible to import more than {limit} rows.",
-    "emptyCSV": "This CSV file is empty."
+    "emptyCSV": "This CSV file is empty.",
+    "nulCharactersWarning": "This file contains NUL characters, so it might not be a CSV file or might use another encoding. Check the preview and the encoding before importing."
   },
   "importer": {
     "fieldDefaultName": "Field {count}",
