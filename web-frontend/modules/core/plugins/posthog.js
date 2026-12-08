@@ -91,6 +91,16 @@ export default defineNuxtPlugin({
       }
 
       nextTick(() => {
+        // The first event of a visit makes its URL the one of the session and
+        // of the person, so nothing is sent while the page isn't tracked. The
+        // current route can differ from `to` when the URL was changed since.
+        if (
+          preventsTracking(to) ||
+          preventsTracking(router.currentRoute.value)
+        ) {
+          return
+        }
+
         const isAuthenticated = nuxtApp.$store.getters['auth/isAuthenticated']
         const userId = nuxtApp.$store.getters['auth/getUserId']
         const userEmail = nuxtApp.$store.getters['auth/getUsername']
@@ -101,10 +111,6 @@ export default defineNuxtPlugin({
           userId.toString() !== posthog.get_distinct_id()
         ) {
           posthog.identify(userId, { user_email: userEmail })
-        }
-
-        if (preventsTracking(to)) {
-          return
         }
 
         posthog.capture('$pageview', {

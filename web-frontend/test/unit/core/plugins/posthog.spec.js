@@ -13,6 +13,7 @@ const { posthog } = vi.hoisted(() => ({
     init: vi.fn(),
     capture: vi.fn(),
     identify: vi.fn(),
+    get_distinct_id: vi.fn(),
     startSessionRecording: vi.fn(),
     stopSessionRecording: vi.fn(),
   },
@@ -196,6 +197,48 @@ describe('posthog plugin', () => {
     expect(posthog.capture.mock.calls).toStrictEqual([
       ['$pageview', { $current_url: `${window.location.origin}/login` }],
     ])
+  })
+
+  test('identifies the user only once the page is tracked', async () => {
+    Object.assign(config, {
+      posthogProjectApiKey: 'phc_test',
+      posthogHost: HOST,
+      publicWebFrontendUrl: window.location.origin,
+    })
+    const store = useNuxtApp().$store
+    const router = useRouter()
+    const getters = store.getters
+    const currentRoute = router.currentRoute.value
+    store.getters = {
+      'auth/isAuthenticated': true,
+      'auth/getUserId': 1,
+      'auth/getUsername': 'user@baserow.io',
+    }
+    try {
+      await plugin.setup()
+      const afterEachHook = routerAfterEach.mock.calls[0][0]
+      const signIn = router.resolve('/login?token=secret&user_session=secret')
+      const page = router.resolve('/login')
+
+      afterEachHook(signIn)
+      await nextTick()
+      router.currentRoute.value = signIn
+      afterEachHook(page)
+      await nextTick()
+      expect(posthog.identify).not.toHaveBeenCalled()
+      expect(posthog.capture).not.toHaveBeenCalled()
+
+      router.currentRoute.value = page
+      afterEachHook(page)
+      await nextTick()
+      expect(posthog.identify.mock.calls).toStrictEqual([
+        [1, { user_email: 'user@baserow.io' }],
+      ])
+      expect(posthog.capture).toHaveBeenCalledOnce()
+    } finally {
+      store.getters = getters
+      router.currentRoute.value = currentRoute
+    }
   })
 
   test('does not touch the recording when it is not enabled', async () => {
