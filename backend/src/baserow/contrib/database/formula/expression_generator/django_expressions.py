@@ -137,25 +137,25 @@ class JSONBArrayUniqueByValue(Func):
 
 class JSONBArrayJoinValues(Func):
     """
-    Extract the `value_key` text from each element of a JSONB array and join them
-    with a separator, preserving the original array order.
+    Extract the text `item_sql` reads from each element `t.elem` of a JSONB array
+    and join them with a separator, preserving the original array order.
     """
 
     function = "jsonb_array_join_values"
     template = (
-        "(SELECT COALESCE(string_agg(t.elem->>'%(value_key)s', %(separator)s "
+        "(SELECT COALESCE(string_agg(%(item_sql)s, %(separator)s "
         "ORDER BY t.rn), '') "
         "FROM jsonb_array_elements(%(expressions)s) WITH ORDINALITY AS t(elem, rn))"
     )
     output_field: typing.ClassVar[Field] = None  # set in __init__
 
-    def __init__(self, expression, separator, value_key="value", **extra):
+    def __init__(self, expression, separator, item_sql="t.elem->>'value'", **extra):
         from django.db.models import fields as model_fields
 
         super().__init__(
             expression,
             output_field=model_fields.TextField(),
-            value_key=value_key,
+            item_sql=item_sql,
             **extra,
         )
         self.separator = separator

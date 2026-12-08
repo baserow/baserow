@@ -2743,7 +2743,13 @@ class BaserowArrayJoinFileVisibleNames(BaserowArrayJoinValues):
     type = "array_join_file_visible_names"
 
     def to_django_expression(self, arg1: Expression, arg2: Expression) -> Expression:
-        return JSONBArrayJoinValues(arg1, arg2, value_key="visible_name")
+        # array_agg nests each file under `value`, a file list holds it directly.
+        return JSONBArrayJoinValues(
+            arg1,
+            arg2,
+            item_sql="COALESCE(t.elem->>'visible_name', "
+            "t.elem->'value'->>'visible_name')",
+        )
 
 
 class BaserowFilter(TwoArgumentBaserowFunction):
@@ -3217,12 +3223,14 @@ class BaserowJsonbExtractPathText(BaserowFunctionDefinition):
     def to_django_expression_given_args(
         self, expr_args: List[WrappedExpressionWithMetadata], *args, **kwargs
     ) -> WrappedExpressionWithMetadata:
-        return WrappedExpressionWithMetadata(
+        # Keep the args' joins, so a lookup of files can still be aggregated.
+        return WrappedExpressionWithMetadata.from_args(
             Func(
                 *[e.expression for e in expr_args],
                 function="jsonb_extract_path_text",
                 output_field=fields.TextField(),
-            )
+            ),
+            expr_args,
         )
 
     def __call__(

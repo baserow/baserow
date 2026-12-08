@@ -949,6 +949,60 @@ def test_file_values_cast_to_their_visible_names_as_text(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,expected",
+    [
+        (
+            "totext(lookup('link', 'first'))",
+            [[{"id": 1, "value": "one.txt"}, {"id": 2, "value": ""}], []],
+        ),
+        ("totext(array_agg(lookup('link', 'first')))", ["one.txt", ""]),
+    ],
+)
+def test_lookup_of_a_single_file_casts_to_its_visible_name(
+    data_fixture, formula, expected
+):
+    user = data_fixture.create_user()
+    table_a, table_b, link_field = data_fixture.create_two_linked_tables(user=user)
+    FieldHandler().update_field(user, link_field, name="link")
+    file_field = data_fixture.create_file_field(table=table_b, name="file")
+    user_file = data_fixture.create_user_file()
+    FieldHandler().create_field(
+        user, table_b, "formula", name="first", formula="index(field('file'), 0)"
+    )
+    b_rows = (
+        RowHandler()
+        .create_rows(
+            user,
+            table_b,
+            [
+                {
+                    file_field.db_column: [
+                        {"name": user_file.name, "visible_name": "one.txt"},
+                        {"name": user_file.name, "visible_name": "two.txt"},
+                    ]
+                },
+                {file_field.db_column: []},
+            ],
+        )
+        .created_rows
+    )
+    assert [row.id for row in b_rows] == [1, 2]
+    RowHandler().create_rows(
+        user,
+        table_a,
+        [{link_field.db_column: [b_rows[0].id, b_rows[1].id]}, {}],
+    )
+
+    formula_field = FieldHandler().create_field(
+        user, table_a, "formula", name="f", formula=formula
+    )
+
+    rows = data_fixture.get_rows(fields=[formula_field])
+    assert [r[0] for r in rows] == expected
+
+
+@pytest.mark.django_db
 def test_can_use_has_option_on_lookup_of_single_select_fields(data_fixture):
     user = data_fixture.create_user()
     table_a, table_b, link_field = data_fixture.create_two_linked_tables(user=user)

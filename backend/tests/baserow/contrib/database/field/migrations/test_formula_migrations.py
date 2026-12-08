@@ -1599,3 +1599,29 @@ def test_v8_recalculates_the_formulas_casting_files_to_text(data_fixture):
         ["a.txt!", "xa.txt", "xa.txt"],
         ["!", "x", "x"],
     ]
+
+
+@pytest.mark.django_db
+def test_v8_selector_queries_do_not_grow_with_the_number_of_formulas(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    file_field = data_fixture.create_file_field(table=table, name="file")
+    # The cast version 7 stored, which version 8 recalculates.
+    legacy = f"error_to_null(totext(field('{file_field.db_column}')))"
+
+    def count_selector_queries(formula_count):
+        for _ in range(formula_count):
+            FieldHandler().create_field(
+                user,
+                table,
+                "formula",
+                name=f"f{FormulaField.objects.count()}",
+                formula="totext(field('file'))",
+            )
+        FormulaField.objects.update(internal_formula=legacy)
+        with CaptureQueriesContext(connection) as queries:
+            selected = formula_ids_casting_files_to_text()
+        assert len(selected) == FormulaField.objects.count()
+        return len(queries)
+
+    assert count_selector_queries(1) == count_selector_queries(4)

@@ -190,10 +190,14 @@ def formula_ids_casting_files_to_text() -> Set[int]:
         )
         candidate_ids = [row[0] for row in cursor.fetchall()]
 
+    field_cache = FieldCache()
     formula_ids = set()
-    for formula in FormulaField.objects_and_trash.filter(id__in=candidate_ids):
+    candidates = FormulaField.objects_and_trash.filter(
+        id__in=candidate_ids
+    ).select_related("table")
+    for formula in candidates:
         try:
-            internal_formula = str(calculate_typed_expression(formula, FieldCache()))
+            internal_formula = str(calculate_typed_expression(formula, field_cache))
         except BaserowFormulaException:
             continue
         if (
