@@ -70,7 +70,12 @@ const getApplicationHoldingIntegration = (store, workspace, integrationId) => {
  * builder open in the editor has data sources on screen, so its data sources are
  * the ones looked up.
  */
-const redispatchForIntegration = (store, application, integrationId) => {
+const redispatchForIntegration = (
+  store,
+  application,
+  integrationId,
+  dispatched = null
+) => {
   let builder = application
   if (isSharedApplication(application)) {
     const selectedPage = store.getters['page/getSelected']
@@ -79,6 +84,10 @@ const redispatchForIntegration = (store, application, integrationId) => {
       return
     }
   }
+  if (builder?.type !== 'builder') return
+  const key = `${builder.id}:${integrationId}`
+  if (dispatched?.has(key)) return
+  dispatched?.add(key)
   store.dispatch('dataSource/redispatchForIntegration', {
     builder,
     integrationId,
@@ -111,6 +120,183 @@ const redispatchForAuthorizedIdentity = (
         redispatchForIntegration(store, application, integration.id)
       })
   })
+}
+
+/**
+ * Coalesce invalidation events per store. Payloads, including legacy ones, only
+ * supply IDs: REST responses decide what the current viewer may retain.
+ * Events received during a fetch form a following batch rather than being lost.
+ */
+const createIntegrationRefresher = () => {
+  const queues = new WeakMap()
+  const delay = 50
+
+  const queueTask = (pending, task) => {
+    const existing = pending.get(task.key)
+    if (existing) {
+      task.integrationIds.forEach((id) => existing.integrationIds.add(id))
+    } else {
+      pending.set(task.key, task)
+    }
+  }
+
+  const flush = async (store, queue) => {
+    queue.timer = null
+    queue.running = true
+    const tasks = [...queue.pending.values()]
+    const waiters = queue.waiters
+    queue.pending.clear()
+    queue.waiters = []
+    const refreshed = []
+    await Promise.all(
+      tasks.map(async (task) => {
+        // A route change or logout can unload the application during the debounce.
+        const application = store.getters['application/get'](task.applicationId)
+        if (!application) return
+        try {
+          const result = await store.dispatch(task.action, {
+            application,
+            ...(task.action === 'integration/fetchWorkspaceIntegrations'
+              ? { force: true }
+              : {}),
+          })
+          if (result !== null) refreshed.push(task)
+        } catch (error) {
+          // REST errors have the regular API handler; a later event or panel reload
+          // retries the list. Never merge the event's unfiltered configuration.
+          error.handler?.notifyIf()
+        }
+      })
+    )
+    const dispatched = new Set()
+    for (const task of refreshed) {
+      const application =
+        task.action === 'integration/fetchWorkspaceIntegrations'
+          ? store.getters['application/getSharedApplication']({
+              id: task.workspaceId,
+            })
+          : store.getters['application/get'](task.applicationId)
+      if (!application) continue
+      for (const integrationId of task.integrationIds) {
+        redispatchForIntegration(store, application, integrationId, dispatched)
+      }
+    }
+    queue.running = false
+    waiters.forEach((resolve) => resolve())
+    if (queue.pending.size && queue.timer === null) {
+      queue.timer = setTimeout(() => flush(store, queue), delay)
+    }
+  }
+
+  return ({ store, app }, data) => {
+    const integrationId = data.integration_id ?? data.integration?.id
+    const applicationId =
+      data.application_id ?? data.integration?.application_id
+    if (!integrationId || !applicationId) return Promise.resolve()
+    const current = store.getters['application/get'](applicationId)
+    const previous = store.getters['application/get'](
+      data.previous_application_id
+    )
+    const sharedHolder = getSharedApplicationHoldingIntegration(
+      store,
+      integrationId
+    )
+    const workspaceId =
+      data.workspace_id ??
+      current?.workspace?.id ??
+      previous?.workspace?.id ??
+      sharedHolder?.workspace?.id
+    const workspace = workspaceId ? { id: workspaceId } : null
+    const holder = workspace
+      ? getApplicationHoldingIntegration(store, workspace, integrationId)
+      : null
+    const own = [current, previous, holder].filter(
+      (application) => application && !isSharedApplication(application)
+    )
+    const refreshWorkspace =
+      [current, previous, holder, sharedHolder].some(
+        (application) => application && isSharedApplication(application)
+      ) ||
+      (!current && workspaceId)
+    const tasks = new Map()
+    for (const application of own) {
+      queueTask(tasks, {
+        key: `own:${application.id}`,
+        action: 'integration/fetch',
+        applicationId: application.id,
+        workspaceId,
+        integrationIds: new Set([integrationId]),
+      })
+    }
+    if (refreshWorkspace && workspace) {
+      const sharedApplication =
+        store.getters['application/getSharedApplication'](workspace)
+      const canManageWorkspace =
+        app?.$hasPermission?.(
+          'workspace.list_integrations',
+          workspace,
+          workspaceId
+        ) === true
+      if (sharedApplication && canManageWorkspace) {
+        queueTask(tasks, {
+          key: `own:${sharedApplication.id}`,
+          action: 'integration/fetch',
+          applicationId: sharedApplication.id,
+          workspaceId,
+          integrationIds: new Set([integrationId]),
+        })
+      } else {
+        const consumers = store.getters['application/getAllOfWorkspace'](
+          workspace
+        )
+          .filter(
+            (application) =>
+              !isSharedApplication(application) &&
+              application._workspaceIntegrationTypes?.length !== 0
+          )
+          .filter(
+            (application) =>
+              !app?.$hasPermission ||
+              app.$hasPermission(
+                'application.list_integrations',
+                application,
+                workspaceId
+              )
+          )
+        for (const application of consumers) {
+          const signature = application._workspaceIntegrationTypes
+            ? [...application._workspaceIntegrationTypes].sort().join(',')
+            : application.type
+          queueTask(tasks, {
+            key: `workspace:${workspaceId}:${signature}`,
+            action: 'integration/fetchWorkspaceIntegrations',
+            applicationId: application.id,
+            workspaceId,
+            integrationIds: new Set([integrationId]),
+          })
+        }
+      }
+    }
+    if (!tasks.size) return Promise.resolve()
+    // Invalidate before any in-flight list response can commit stale metadata.
+    const affectedIds = new Set(
+      [applicationId, data.previous_application_id, holder?.id].filter(Boolean)
+    )
+    affectedIds.forEach((id) =>
+      store.dispatch('integration/invalidate', { application: { id } })
+    )
+    let queue = queues.get(store)
+    if (!queue) {
+      queue = { pending: new Map(), waiters: [], timer: null, running: false }
+      queues.set(store, queue)
+    }
+    tasks.forEach((task) => queueTask(queue.pending, task))
+    const done = new Promise((resolve) => queue.waiters.push(resolve))
+    if (!queue.running && queue.timer === null) {
+      queue.timer = setTimeout(() => flush(store, queue), delay)
+    }
+    return done
+  }
 }
 
 export const registerRealtimeEvents = (realtime) => {
@@ -401,115 +587,15 @@ export const registerRealtimeEvents = (realtime) => {
     })
   })
 
-  /**
-   * Apply an integration event before refreshing its dependent data sources.
-   * The previous shared owner also covers demotion to an unloaded application.
-   */
-  const registerIntegrationEvent = (type, handler) => {
-    realtime.registerEvent(type, (context, data) => {
-      const { store } = context
-      const integrationId = data.integration?.id ?? data.integration_id
-      const applicationId =
-        data.integration?.application_id ?? data.application_id
-      const application = getApplicationContext(
-        store,
-        applicationId
-      )?.application
-      const previousSharedApplication =
-        type === 'integration_updated'
-          ? getSharedApplicationHoldingIntegration(store, integrationId)
-          : null
-
-      handler(context, data)
-
-      const owner = previousSharedApplication || application
-      if (owner) {
-        redispatchForIntegration(store, owner, integrationId)
-      }
-    })
+  const refreshIntegrations = createIntegrationRefresher()
+  for (const type of [
+    'integration_invalidated',
+    'integration_created',
+    'integration_updated',
+    'integration_deleted',
+  ]) {
+    realtime.registerEvent(type, refreshIntegrations)
   }
-
-  // Integration events, for every application type and the shared application:
-  // no other module handles them.
-  registerIntegrationEvent('integration_created', ({ store }, data) => {
-    const ctx = getApplicationContext(store, data.integration.application_id)
-    if (!ctx) return
-
-    store.dispatch('integration/forceCreate', {
-      application: ctx.application,
-      integration: data.integration,
-      beforeId: data.before_id,
-    })
-  })
-
-  registerIntegrationEvent('integration_updated', ({ store }, data) => {
-    const ctx = getApplicationContext(store, data.integration.application_id)
-    if (!ctx) {
-      // Moved out of the workspace to an application this tab doesn't have, like
-      // the undo of a promotion seen by a builder of another application. It no
-      // longer belongs in the workspace list, which offers it everywhere.
-      const sharedApplication = getSharedApplicationHoldingIntegration(
-        store,
-        data.integration.id
-      )
-      if (sharedApplication) {
-        store.dispatch('integration/forceDelete', {
-          application: sharedApplication,
-          integrationId: data.integration.id,
-        })
-      }
-      return
-    }
-
-    // A promotion, and its undo, move the integration between an application and
-    // the shared application of its workspace, so another application can still
-    // hold it. Relocate it first, otherwise it would stay in that list too: an
-    // application looks up the workspace integrations as well, and would find the
-    // integration there before the update.
-    const holder = getApplicationHoldingIntegration(
-      store,
-      ctx.application.workspace,
-      data.integration.id
-    )
-    if (holder && holder.id !== ctx.application.id) {
-      store.dispatch('integration/forceMoveToApplication', {
-        applicationSource: holder,
-        applicationDest: ctx.application,
-        integrationId: data.integration.id,
-      })
-    } else if (!holder && isSharedApplication(ctx.application)) {
-      // A promotion from an application whose integrations weren't loaded here
-      // reaches the shared application as an update of an integration it doesn't
-      // have, so it's added like a created one.
-      store.dispatch('integration/forceCreate', {
-        application: ctx.application,
-        integration: data.integration,
-      })
-      return
-    }
-
-    const integration = store.getters['integration/getIntegrationById'](
-      ctx.application,
-      data.integration.id
-    )
-    if (!integration) return
-
-    store.dispatch('integration/forceUpdate', {
-      application: ctx.application,
-      integration,
-      values: data.integration,
-    })
-  })
-
-  registerIntegrationEvent('integration_deleted', ({ store }, data) => {
-    const ctx = getApplicationContext(store, data.application_id)
-    if (!ctx) return
-
-    store.dispatch('integration/forceDelete', {
-      application: ctx.application,
-      integrationId: data.integration_id,
-    })
-  })
 
   // User source events
   realtime.registerEvent('user_source_created', ({ store }, data) => {

@@ -77,6 +77,29 @@ describe('integration store', () => {
     expect(application().integrations.map((i) => i.name)).toEqual(['Bot'])
   })
 
+  test('a list reload updates retained objects in place and applies membership and order', async () => {
+    for (const id of [1, 2, 3]) {
+      await store.dispatch('integration/forceCreate', {
+        application: application(),
+        integration: { id, type: 'smtp', name: `Mailer ${id}`, order: `${id}` },
+      })
+    }
+    const retained = application().integrations.find(({ id }) => id === 2)
+    testApp.mock
+      .onGet(`application/${APPLICATION_ID}/integrations/`)
+      .reply(200, [
+        { id: 3, type: 'smtp', name: 'Third first', order: '1' },
+        { id: 2, type: 'smtp', name: 'Updated retained', order: '2' },
+        { id: 4, type: 'smtp', name: 'New', order: '3' },
+      ])
+
+    await store.dispatch('integration/fetch', { application: application() })
+
+    expect(application().integrations.map(({ id }) => id)).toEqual([3, 2, 4])
+    expect(application().integrations[1]).toBe(retained)
+    expect(retained.name).toBe('Updated retained')
+  })
+
   test('a delayed fetch does not erase an integration created after it started', async () => {
     // The response snapshots an empty list. By the time it lands the list
     // holds a bot, and replacing it with the snapshot would lose that bot.
@@ -256,7 +279,7 @@ describe('integration store', () => {
     // the window a restored counter reopened.
     let created = false
     const unsubscribe = store.subscribe(({ type }) => {
-      if (type === 'integration/ADD_ITEM' && !created) {
+      if (type === 'integration/SET_ITEMS' && !created) {
         created = true
         store.dispatch('integration/forceCreate', {
           application: application(),
@@ -628,6 +651,33 @@ describe('workspace integrations in the integration store', () => {
       id: 2,
       can_associate: false,
     })
+  })
+
+  test('a workspace reload preserves an object referenced by an open editor', async () => {
+    await store.dispatch('application/forceCreate', { ...SHARED_APPLICATION })
+    await store.dispatch('integration/forceCreate', {
+      application: get(SHARED_APPLICATION.id),
+      integration: localBaserow(['Old']),
+    })
+    const retained = store.getters['integration/getIntegrationById'](
+      get(100),
+      2
+    )
+    testApp.mock
+      .onGet(WORKSPACE_INTEGRATIONS_URL)
+      .reply(
+        200,
+        workspaceIntegrations([localBaserow(['New'])], SHARED_APPLICATION)
+      )
+
+    await fetchForced(100)
+
+    expect(store.getters['integration/getIntegrationById'](get(100), 2)).toBe(
+      retained
+    )
+    expect(
+      retained.context_data.databases[0].tables.map(({ name }) => name)
+    ).toEqual(['New'])
   })
 
   test('a forced fetch loads the workspace integrations again', async () => {

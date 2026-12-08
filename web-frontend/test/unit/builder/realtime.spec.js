@@ -220,111 +220,158 @@ describe('builder realtime workflow_actions_reordered', () => {
   })
 })
 
-describe('builder realtime integration events', () => {
-  const application = { id: 1, workspace: { id: 2 } }
-
-  const buildAppStore = ({ integration = null } = {}) => ({
+describe('builder realtime integration invalidation', () => {
+  const application = { id: 1, type: 'builder', workspace: { id: 2 } }
+  const buildAppStore = () => ({
     getters: {
       'application/get': (id) =>
         id === application.id ? application : undefined,
       'workspace/getAll': [],
       'application/getAllOfWorkspace': () => [application],
       'application/getSharedApplication': () => undefined,
-      'integration/getIntegrations': (app) =>
-        app === application && integration ? [integration] : [],
-      'integration/getIntegrationById': () => integration,
+      'integration/getIntegrations': () => [],
     },
-    dispatch: vi.fn(),
+    dispatch: vi.fn().mockResolvedValue([]),
   })
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
 
-  test('integration_created dispatches forceCreate', () => {
+  test.each([
+    'integration_invalidated',
+    'integration_created',
+    'integration_updated',
+    'integration_deleted',
+  ])(
+    '%s refetches an owned list before redispatching sources',
+    async (event) => {
+      const handlers = getHandlers()
+      const store = buildAppStore()
+      const completed = handlers[event](
+        { store },
+        { integration_id: 5, application_id: application.id }
+      )
+      expect(dispatchedWith(store, 'integration/invalidate')).toEqual([
+        { application: { id: application.id } },
+      ])
+      expect(dispatchedWith(store, 'integration/fetch')).toEqual([])
+      await vi.advanceTimersByTimeAsync(50)
+      await completed
+      expect(dispatchedWith(store, 'integration/fetch')).toEqual([
+        { application },
+      ])
+      expect(
+        dispatchedWith(store, 'dataSource/redispatchForIntegration')
+      ).toEqual([{ builder: application, integrationId: 5 }])
+    }
+  )
+
+  test('legacy configuration is ignored rather than merged', async () => {
     const handlers = getHandlers()
     const store = buildAppStore()
-    const integration = { id: 5, application_id: application.id }
-
-    handlers.integration_created({ store }, { integration, before_id: 3 })
-
-    expect(dispatchedWith(store, 'integration/forceCreate')).toEqual([
-      { application, integration, beforeId: 3 },
-    ])
-    // Restoring an integration re-dispatches its data sources so collection
-    // elements repopulate.
-    expect(
-      dispatchedWith(store, 'dataSource/redispatchForIntegration')
-    ).toEqual([{ builder: application, integrationId: 5 }])
-  })
-
-  test('integration_updated dispatches forceUpdate for a known integration', () => {
-    const handlers = getHandlers()
-    const existing = { id: 5, application_id: application.id, name: 'Old' }
-    const store = buildAppStore({ integration: existing })
-    const values = { id: 5, application_id: application.id, name: 'New' }
-
-    handlers.integration_updated({ store }, { integration: values })
-
-    expect(dispatchedWith(store, 'integration/forceUpdate')).toEqual([
-      { application, integration: existing, values },
-    ])
-    expect(
-      dispatchedWith(store, 'dataSource/redispatchForIntegration')
-    ).toEqual([{ builder: application, integrationId: 5 }])
-    expect(store.dispatch.mock.calls.map(([name]) => name)).toEqual([
-      'integration/forceUpdate',
-      'dataSource/redispatchForIntegration',
-    ])
-    // It's in the event's application already.
-    expect(dispatchedWith(store, 'integration/forceMoveToApplication')).toEqual(
-      []
-    )
-  })
-
-  test('integration_updated is a no-op when the integration is unknown', () => {
-    const handlers = getHandlers()
-    const store = buildAppStore({ integration: null })
-
-    handlers.integration_updated(
+    const completed = handlers.integration_updated(
       { store },
-      { integration: { id: 5, application_id: application.id } }
+      {
+        integration: {
+          id: 5,
+          application_id: application.id,
+          name: 'Private canary',
+          context_data: { secret: true },
+        },
+      }
     )
-
+    await vi.advanceTimersByTimeAsync(50)
+    await completed
+    expect(
+      store.dispatch.mock.calls.some(([, value]) =>
+        JSON.stringify(value).includes('canary')
+      )
+    ).toBe(false)
     expect(dispatchedWith(store, 'integration/forceUpdate')).toEqual([])
     expect(dispatchedWith(store, 'integration/forceCreate')).toEqual([])
   })
 
-  test('integration_deleted dispatches forceDelete', () => {
+  test('a burst of changes shares one list reload', async () => {
     const handlers = getHandlers()
     const store = buildAppStore()
-
-    handlers.integration_deleted(
+    const first = handlers.integration_invalidated(
       { store },
-      { integration_id: 5, application_id: application.id }
+      { integration_id: 5, application_id: 1 }
     )
-
-    expect(dispatchedWith(store, 'integration/forceDelete')).toEqual([
-      { application, integrationId: 5 },
-    ])
-    // Trashing an integration re-dispatches its data sources so collection
-    // elements bound to them reset their content.
+    const second = handlers.integration_invalidated(
+      { store },
+      { integration_id: 6, application_id: 1 }
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    await Promise.all([first, second])
+    expect(dispatchedWith(store, 'integration/fetch')).toHaveLength(1)
     expect(
-      dispatchedWith(store, 'dataSource/redispatchForIntegration')
-    ).toEqual([{ builder: application, integrationId: 5 }])
+      dispatchedWith(store, 'dataSource/redispatchForIntegration').map(
+        ({ integrationId }) => integrationId
+      )
+    ).toEqual([5, 6])
   })
 
-  test('integration events are a no-op when the application is not loaded', () => {
+  test('an event arriving during a reload gets a following reload', async () => {
     const handlers = getHandlers()
     const store = buildAppStore()
-
-    handlers.integration_created(
+    let release
+    const pending = new Promise((resolve) => {
+      release = resolve
+    })
+    let fetches = 0
+    store.dispatch.mockImplementation((action) => {
+      if (action === 'integration/fetch' && ++fetches === 1) return pending
+      return Promise.resolve([])
+    })
+    const first = handlers.integration_invalidated(
       { store },
-      { integration: { id: 5, application_id: 999 }, before_id: null }
+      { integration_id: 5, application_id: 1 }
     )
-    handlers.integration_deleted(
+    await vi.advanceTimersByTimeAsync(50)
+    const second = handlers.integration_invalidated(
+      { store },
+      { integration_id: 6, application_id: 1 }
+    )
+    expect(dispatchedWith(store, 'integration/fetch')).toHaveLength(1)
+    release([])
+    await first
+    await vi.advanceTimersByTimeAsync(50)
+    await second
+    expect(dispatchedWith(store, 'integration/fetch')).toHaveLength(2)
+    expect(
+      dispatchedWith(store, 'dataSource/redispatchForIntegration').map(
+        ({ integrationId }) => integrationId
+      )
+    ).toEqual([5, 6])
+  })
+
+  test('queues do not combine different stores', async () => {
+    const handlers = getHandlers()
+    const firstStore = buildAppStore()
+    const secondStore = buildAppStore()
+    const first = handlers.integration_invalidated(
+      { store: firstStore },
+      { integration_id: 5, application_id: 1 }
+    )
+    const second = handlers.integration_invalidated(
+      { store: secondStore },
+      { integration_id: 5, application_id: 1 }
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    await Promise.all([first, second])
+    expect(dispatchedWith(firstStore, 'integration/fetch')).toHaveLength(1)
+    expect(dispatchedWith(secondStore, 'integration/fetch')).toHaveLength(1)
+  })
+
+  test('unloaded applications are not reloaded', async () => {
+    const handlers = getHandlers()
+    const store = buildAppStore()
+    await handlers.integration_invalidated(
       { store },
       { integration_id: 5, application_id: 999 }
     )
-
-    expect(dispatchedWith(store, 'integration/forceCreate')).toEqual([])
-    expect(dispatchedWith(store, 'integration/forceDelete')).toEqual([])
+    await vi.advanceTimersByTimeAsync(50)
+    expect(dispatchedWith(store, 'integration/fetch')).toEqual([])
   })
 })
 
@@ -420,116 +467,173 @@ describe('builder realtime identity events', () => {
   })
 })
 
-describe('builder realtime workspace integration events', () => {
+describe('builder realtime shared integration invalidation', () => {
   const sharedApplication = { id: 99, type: 'shared', workspace: { id: 2 } }
-  const builder = { id: 1, type: 'builder', workspace: { id: 2 } }
-  const otherWorkspaceBuilder = { id: 3, type: 'builder', workspace: { id: 4 } }
-  const applications = [sharedApplication, builder, otherWorkspaceBuilder]
-
-  const buildAppStore = ({ selectedPage }) => ({
+  const builder = {
+    id: 1,
+    type: 'builder',
+    workspace: { id: 2 },
+    _workspaceIntegrationTypes: ['smtp'],
+  }
+  const otherBuilder = { id: 3, type: 'builder', workspace: { id: 4 } }
+  const buildAppStore = ({
+    selectedPage = { id: 10, builder_id: builder.id },
+    consumers = [builder],
+  } = {}) => ({
     getters: {
-      'application/get': (id) => applications.find((app) => app.id === id),
+      'application/get': (id) =>
+        [sharedApplication, builder, otherBuilder, ...consumers].find(
+          (application) => application.id === id
+        ),
       'page/getSelected': selectedPage,
       'workspace/getAll': [sharedApplication.workspace],
       'application/getSharedApplication': () => sharedApplication,
-      'application/getAllOfWorkspace': () => [builder],
-      'integration/getIntegrations': (app) =>
-        app?.id === sharedApplication.id
-          ? [{ id: 5, application_id: sharedApplication.id }]
-          : [],
-      'integration/getIntegrationById': () => ({
-        id: 5,
-        application_id: sharedApplication.id,
-      }),
+      'application/getAllOfWorkspace': () => consumers,
+      'integration/getIntegrations': (application) =>
+        application?.id === sharedApplication.id ? [{ id: 5 }] : [],
     },
-    dispatch: vi.fn(),
+    dispatch: vi.fn().mockResolvedValue([]),
   })
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
 
-  const update = (handlers, store) =>
-    handlers.integration_updated(
-      { store },
-      {
-        integration: {
-          id: 5,
-          application_id: sharedApplication.id,
-          name: 'Updated',
-        },
-      }
-    )
-  const restore = (handlers, store) =>
-    handlers.integration_created(
-      { store },
-      { integration: { id: 5, application_id: sharedApplication.id } }
-    )
-  const trash = (handlers, store) =>
-    handlers.integration_deleted(
-      { store },
-      { integration_id: 5, application_id: sharedApplication.id }
-    )
-
-  test.each([
-    ['updated', update],
-    ['restored', restore],
-    ['trashed', trash],
-  ])(
-    'a %s one re-dispatches the data sources of the open builder',
-    (_, event) => {
+  test.each(['created', 'updated', 'deleted'])(
+    '%s uses a consumer endpoint for app-only viewers',
+    async (changeType) => {
       const handlers = getHandlers()
-      const store = buildAppStore({
-        selectedPage: { id: 10, builder_id: builder.id },
-      })
-
-      event(handlers, store)
-
+      const store = buildAppStore()
+      const completed = handlers.integration_invalidated(
+        { store },
+        {
+          change_type: changeType,
+          integration_id: 5,
+          application_id: sharedApplication.id,
+          workspace_id: 2,
+        }
+      )
+      await vi.advanceTimersByTimeAsync(50)
+      await completed
+      expect(dispatchedWith(store, 'integration/fetch')).toEqual([])
+      expect(
+        dispatchedWith(store, 'integration/fetchWorkspaceIntegrations')
+      ).toEqual([{ application: builder, force: true }])
       expect(
         dispatchedWith(store, 'dataSource/redispatchForIntegration')
       ).toEqual([{ builder, integrationId: 5 }])
     }
   )
 
-  test.each([
-    ['updated', update],
-    ['restored', restore],
-    ['trashed', trash],
-  ])(
-    'a %s one re-dispatches nothing when the open builder is of another workspace',
-    (_, event) => {
+  test('consumers offering the same types share a workspace reload', async () => {
+    const handlers = getHandlers()
+    const store = buildAppStore({ consumers: [builder, { ...builder, id: 7 }] })
+    const completed = handlers.integration_invalidated(
+      { store },
+      { integration_id: 5, application_id: 99, workspace_id: 2 }
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    await completed
+    expect(
+      dispatchedWith(store, 'integration/fetchWorkspaceIntegrations')
+    ).toHaveLength(1)
+  })
+
+  test('an unpermitted consumer does not hide a permitted one offering the same types', async () => {
+    const handlers = getHandlers()
+    const viewer = { ...builder, id: 7 }
+    const store = buildAppStore({ consumers: [viewer, builder] })
+    const app = {
+      $hasPermission: vi.fn(
+        (operation, application) =>
+          operation === 'application.list_integrations' &&
+          application.id === builder.id
+      ),
+    }
+    const completed = handlers.integration_invalidated(
+      { store, app },
+      { integration_id: 5, application_id: 99, workspace_id: 2 }
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    await completed
+    expect(
+      dispatchedWith(store, 'integration/fetchWorkspaceIntegrations')
+    ).toEqual([{ application: builder, force: true }])
+    expect(app.$hasPermission).toHaveBeenCalledWith(
+      'application.list_integrations',
+      viewer,
+      2
+    )
+  })
+
+  test('a demotion to an unloaded application reloads the previous shared owner', async () => {
+    const handlers = getHandlers()
+    const store = buildAppStore()
+    const completed = handlers.integration_invalidated(
+      { store },
+      {
+        integration_id: 5,
+        application_id: 300,
+        previous_application_id: 99,
+        workspace_id: 2,
+      }
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    await completed
+    expect(dispatchedWith(store, 'integration/fetch')).toEqual([])
+    expect(
+      dispatchedWith(store, 'integration/fetchWorkspaceIntegrations')
+    ).toEqual([{ application: builder, force: true }])
+  })
+
+  test('workspace settings viewers can reload the shared management list', async () => {
+    const handlers = getHandlers()
+    const store = buildAppStore()
+    const app = { $hasPermission: vi.fn().mockReturnValue(true) }
+    const completed = handlers.integration_invalidated(
+      { store, app },
+      { integration_id: 5, application_id: 99, workspace_id: 2 }
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    await completed
+    expect(dispatchedWith(store, 'integration/fetch')).toEqual([
+      { application: sharedApplication },
+    ])
+    expect(
+      dispatchedWith(store, 'integration/fetchWorkspaceIntegrations')
+    ).toEqual([])
+  })
+
+  test.each([null, { id: 10, builder_id: otherBuilder.id }])(
+    'does not redispatch an absent builder or one in another workspace',
+    async (selectedPage) => {
       const handlers = getHandlers()
-      const store = buildAppStore({
-        selectedPage: { id: 10, builder_id: otherWorkspaceBuilder.id },
-      })
-
-      event(handlers, store)
-
+      const store = buildAppStore({ selectedPage })
+      const completed = handlers.integration_invalidated(
+        { store },
+        { integration_id: 5, application_id: 99, workspace_id: 2 }
+      )
+      await vi.advanceTimersByTimeAsync(50)
+      await completed
       expect(
         dispatchedWith(store, 'dataSource/redispatchForIntegration')
       ).toEqual([])
     }
   )
-
-  test('a trashed one re-dispatches nothing when no builder is open', () => {
-    const handlers = getHandlers()
-    const store = buildAppStore({ selectedPage: null })
-
-    trash(handlers, store)
-
-    expect(dispatchedWith(store, 'integration/forceDelete')).toEqual([
-      { application: sharedApplication, integrationId: 5 },
-    ])
-    expect(
-      dispatchedWith(store, 'dataSource/redispatchForIntegration')
-    ).toEqual([])
-  })
 })
 
-describe('builder realtime integration promotion', () => {
-  const WORKSPACE_ID = 1
-  const SHARED_ID = 99
+describe('builder realtime integration REST reloads', () => {
+  const workspace = { id: 1 }
+  const sharedApplication = {
+    id: 99,
+    type: 'shared',
+    workspace,
+    name: '__shared__',
+    order: 0,
+  }
   const database = (id) => ({
     id,
     name: `Database ${id}`,
     type: 'database',
-    workspace: { id: WORKSPACE_ID },
+    workspace,
     tables: [],
   })
   const integration = (id, applicationId, name) => ({
@@ -538,118 +642,106 @@ describe('builder realtime integration promotion', () => {
     type: 'smtp',
     name,
     order: `${id}`,
+    can_associate: true,
   })
-
-  let testApp = null
-  let store = null
-
+  let testApp
+  let store
   beforeEach(async () => {
     testApp = new TestApp()
     store = testApp.store
     await store.dispatch('workspace/forceCreate', {
-      id: WORKSPACE_ID,
+      ...workspace,
       name: 'Acme',
     })
-    await store.dispatch('application/forceCreate', {
-      id: SHARED_ID,
-      name: '__shared__',
-      type: 'shared',
-      order: 0,
-      workspace: { id: WORKSPACE_ID },
-    })
+    await store.dispatch('application/forceCreate', sharedApplication)
     await store.dispatch('application/forceCreate', database(100))
     await store.dispatch('application/forceCreate', database(101))
+    vi.useFakeTimers()
   })
-
   afterEach(async () => {
+    vi.useRealTimers()
     await testApp.afterEach()
   })
-
   const get = (id) => store.getters['application/get'](id)
-  const names = (integrations) => integrations.map(({ name }) => name)
-  const own = (id) =>
-    names(store.getters['integration/getIntegrations'](get(id)))
-  const usable = (id) =>
-    names(store.getters['integration/getUsableIntegrations'](get(id)))
-  const generation = (id) => store.getters['integration/getGeneration'](get(id))
+  const items = (id) => store.getters['integration/getIntegrations'](get(id))
   const add = (applicationId, value) =>
     store.dispatch('integration/forceCreate', {
       application: get(applicationId),
       integration: value,
     })
-  const updated = (value) =>
-    getHandlers().integration_updated({ store }, { integration: value })
+  const workspaceReply = (values) =>
+    testApp.mock.onGet('application/100/workspace-integrations/').reply(200, {
+      shared_application: sharedApplication,
+      integration_types: ['smtp'],
+      integrations: values,
+    })
+  const invalidate = async (data) => {
+    const done = getHandlers().integration_invalidated({ store }, data)
+    await vi.advanceTimersByTimeAsync(50)
+    await done
+  }
 
-  test('a promotion moves the integration to the shared application, last', async () => {
-    await add(SHARED_ID, integration(1, SHARED_ID, 'Team'))
-    await add(100, integration(5, 100, 'Mail'))
-    const before = [generation(100), generation(SHARED_ID)]
-
-    updated(integration(5, SHARED_ID, 'Mail for everyone'))
-
-    expect(own(100)).toEqual([])
-    expect(own(SHARED_ID)).toEqual(['Team', 'Mail for everyone'])
-    // Listed once, among the workspace ones, by every application.
-    expect(usable(100)).toEqual(['Team', 'Mail for everyone'])
-    expect(usable(101)).toEqual(['Team', 'Mail for everyone'])
+  test('a promotion reloads both owners and uses REST ordering', async () => {
+    await add(100, integration(5, 100, 'Old name'))
+    await add(99, integration(1, 99, 'Team'))
+    testApp.mock.onGet('application/100/integrations/').reply(200, [])
+    workspaceReply([
+      integration(1, 99, 'Team'),
+      integration(5, 99, 'Shared name'),
+    ])
+    await invalidate({
+      integration_id: 5,
+      application_id: 99,
+      previous_application_id: 100,
+      workspace_id: 1,
+    })
+    expect(items(100)).toEqual([])
+    expect(items(99).map(({ name }) => name)).toEqual(['Team', 'Shared name'])
     expect(
-      store.getters['integration/getIntegrationById'](get(100), 5)
-    ).toMatchObject({ application_id: SHARED_ID })
-    // Both lists changed, so the settings pages listing them refresh.
-    expect(generation(100)).toBeGreaterThan(before[0])
-    expect(generation(SHARED_ID)).toBeGreaterThan(before[1])
+      store.getters['integration/getUsableIntegrations'](get(101)).map(
+        ({ name }) => name
+      )
+    ).toEqual(['Team', 'Shared name'])
   })
 
-  test('undoing a promotion moves the integration back to its application', async () => {
-    await add(100, integration(2, 100, 'Own'))
-    await add(SHARED_ID, integration(5, SHARED_ID, 'Mail'))
-
-    updated(integration(5, 100, 'Mail'))
-
-    expect(own(SHARED_ID)).toEqual([])
-    expect(own(100)).toEqual(['Own', 'Mail'])
-    expect(usable(101)).toEqual([])
+  test('a demotion to an unloaded owner removes the old shared reference', async () => {
+    await add(99, integration(5, 99, 'Old name'))
+    workspaceReply([])
+    await invalidate({
+      integration_id: 5,
+      application_id: 300,
+      previous_application_id: 99,
+      workspace_id: 1,
+    })
+    expect(items(99)).toEqual([])
+    expect(
+      testApp.mock.history.get.some(({ url }) => url.includes('/300/'))
+    ).toBe(false)
   })
 
-  test('a promotion from an application not loaded here adds the integration', async () => {
-    await add(SHARED_ID, integration(1, SHARED_ID, 'Team'))
-
-    updated(integration(5, SHARED_ID, 'Mail'))
-
-    expect(own(SHARED_ID)).toEqual(['Team', 'Mail'])
-    expect(usable(101)).toEqual(['Team', 'Mail'])
+  test('a restricted REST response updates eligibility while preserving cached editor state', async () => {
+    await add(99, {
+      ...integration(5, 99, 'Private canary'),
+      context_data: { secret: true },
+    })
+    const retained = items(99)[0]
+    workspaceReply([{ id: 5, can_associate: false }])
+    await invalidate({ integration_id: 5, application_id: 99, workspace_id: 1 })
+    expect(items(99)[0]).toBe(retained)
+    expect(retained.can_associate).toBe(false)
+    expect(retained.name).toBe('Private canary')
   })
 
-  test('an update of a workspace integration keeps it in place', async () => {
-    await add(SHARED_ID, integration(1, SHARED_ID, 'Team'))
-    await add(SHARED_ID, integration(5, SHARED_ID, 'Mail'))
-
-    updated(integration(1, SHARED_ID, 'Renamed'))
-
-    expect(own(SHARED_ID)).toEqual(['Renamed', 'Mail'])
-    expect(usable(100)).toEqual(['Renamed', 'Mail'])
-  })
-
-  test('undoing a promotion to an application not loaded here takes it out of the workspace', async () => {
-    await add(SHARED_ID, integration(1, SHARED_ID, 'Team'))
-    await add(SHARED_ID, integration(5, SHARED_ID, 'Mail'))
-    const before = generation(SHARED_ID)
-
-    // Like a builder of another application: 300 isn't in this store.
-    updated(integration(5, 300, 'Mail'))
-
-    expect(own(SHARED_ID)).toEqual(['Team'])
-    expect(usable(100)).toEqual(['Team'])
-    // So a settings page listing the workspace ones refreshes.
-    expect(generation(SHARED_ID)).toBeGreaterThan(before)
-  })
-
-  test('an update of an integration this store holds nowhere is ignored', async () => {
-    await add(SHARED_ID, integration(1, SHARED_ID, 'Team'))
-
-    updated(integration(5, 300, 'Mail'))
-
-    expect(own(SHARED_ID)).toEqual(['Team'])
+  test('deletion removes an owned integration after refreshing its list', async () => {
+    await add(100, integration(5, 100, 'Deleted'))
+    testApp.mock.onGet('application/100/integrations/').reply(200, [])
+    await invalidate({
+      change_type: 'deleted',
+      integration_id: 5,
+      application_id: 100,
+      workspace_id: 1,
+    })
+    expect(items(100)).toEqual([])
   })
 })
 
