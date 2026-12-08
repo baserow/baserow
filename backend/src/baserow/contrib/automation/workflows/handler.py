@@ -69,6 +69,7 @@ from baserow.core.cache import global_cache, local_cache
 from baserow.core.deferred_callbacks import deferred_callback_context
 from baserow.core.exceptions import IdDoesNotExist, UntrustedContentCannotBePublished
 from baserow.core.import_export.untrusted_content import defer_untrusted_content_update
+from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.registries import ImportExportConfig, subject_type_registry
 from baserow.core.services.deferred_deletion import deferred_service_deletion_context
 from baserow.core.storage import ExportZipFile, get_default_storage
@@ -421,10 +422,13 @@ class AutomationWorkflowHandler:
         self,
         workflow: AutomationWorkflow,
         progress_automation: Optional[ChildProgressBuilder] = None,
-    ):
+        *,
+        copied_by: AbstractUser | None = None,
+    ) -> AutomationWorkflow:
         """
         Duplicates an existing AutomationWorkflow instance.
 
+        :param copied_by: The actor requesting new integration associations.
         :param workflow: The AutomationWorkflow that is being duplicated.
         :param progress_automation: A progress object that can be used to
             report progress.
@@ -444,6 +448,7 @@ class AutomationWorkflowHandler:
             reduce_disk_space_usage=False,
             exclude_sensitive_data=False,
             is_duplicate=True,
+            copied_by=copied_by,
         )
 
         exported_workflow = self.export_workflow(
@@ -461,6 +466,10 @@ class AutomationWorkflowHandler:
         id_mapping = defaultdict(lambda: MirrorDict())
         id_mapping["integrations"] = MirrorDict()
         id_mapping["automation_workflows"] = MirrorDict()
+
+        IntegrationHandler().prepare_integration_id_mapping(
+            id_mapping, automation.workspace_id, import_export_config
+        )
 
         new_workflow_clone = self.import_workflow(
             automation,

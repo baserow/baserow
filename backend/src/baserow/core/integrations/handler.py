@@ -115,24 +115,41 @@ class IntegrationHandler:
         workspace_id: int | None,
         import_export_config: ImportExportConfig,
     ) -> None:
-        """Seed existing shared references before importing an application's copies.
+        """Seed shared references that the copying or restoring actor may associate.
 
-        Internal copies can retain integrations shared by their destination workspace,
-        including trashed ones that may be restored later. Archives and publications
-        start with an empty mapping; imported integrations populate it normally.
-        Explicit mappings, including MirrorDict for copies within an app, take priority.
+        Actorless snapshot storage retains its references. Explicit remappings
+        take priority; identity mappings, including MirrorDict, are filtered so
+        copies within an application enforce the same delegation policy.
+
+        :param id_mapping: Import mappings, updated in place.
+        :param workspace_id: The workspace containing shared integrations.
+        :param import_export_config: Copy mode and the copying or restoring actor.
         """
-        if "integrations" in id_mapping:
+        has_mapping = "integrations" in id_mapping
+        integrations = id_mapping.setdefault("integrations", {})
+        if workspace_id is None or not import_export_config.keeps_unmapped_references:
             return
 
-        integrations = id_mapping["integrations"] = {}
-        if workspace_id is not None and import_export_config.keeps_unmapped_references:
-            integrations.update(
-                (integration_id, integration_id)
-                for integration_id in Integration.objects_and_trash.filter(
-                    application__sharedapplication__isnull=False,
-                    application__workspace_id=workspace_id,
-                ).values_list("id", flat=True)
+        actor = import_export_config.copied_by or import_export_config.restored_by
+        if has_mapping and actor is None:
+            return
+        shared = self.get_integrations(
+            base_queryset=Integration.objects_and_trash.filter(
+                application__sharedapplication__isnull=False,
+                application__workspace_id=workspace_id,
+            ),
+            specific=actor is not None,
+        )
+        for integration in shared:
+            if has_mapping and integrations.get(integration.id) != integration.id:
+                continue
+            integrations[integration.id] = (
+                integration.id
+                if actor is None
+                or IntegrationUsagePermissionsHandler.allows_association(
+                    integration, actor
+                )
+                else None
             )
 
     def get_integration_for_import(

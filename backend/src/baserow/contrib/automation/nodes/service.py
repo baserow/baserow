@@ -345,7 +345,7 @@ class AutomationNodeService:
 
         source_node.get_type().raise_if_deactivated(workflow.automation.workspace)
 
-        duplicated_node = self.handler.duplicate_node(source_node)
+        duplicated_node = self.handler.duplicate_node(source_node, copied_by=user)
 
         workflow.get_graph().insert(duplicated_node, source_node, "south", "")
 

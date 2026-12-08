@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Type, Union
 
 from django.conf import settings
+from django.contrib.auth.models import AbstractUser
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files.storage import Storage
@@ -77,6 +78,7 @@ from baserow.core.formula.exceptions import (
 from baserow.core.formula.registries import formula_runtime_function_registry
 from baserow.core.formula.validator import ensure_boolean
 from baserow.core.graph.handler import BaseGraphHandler
+from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.registries import ImportExportConfig
 from baserow.core.services.exceptions import (
     RuntimeDispatchException,
@@ -315,11 +317,14 @@ class AutomationNodeHandler:
 
         return node
 
-    def duplicate_node(self, source_node: AutomationNode) -> AutomationNode:
+    def duplicate_node(
+        self, source_node: AutomationNode, *, copied_by: AbstractUser | None = None
+    ) -> AutomationNode:
         """
         Duplicates an existing AutomationNode instance.
 
         :param source_node: The AutomationNode that is being duplicated.
+        :param copied_by: The actor requesting new integration associations.
         :raises ValueError: When the provided node is not an instance of
             AutomationNode.
         :return: The duplicated node.
@@ -340,6 +345,13 @@ class AutomationNodeHandler:
             reduce_disk_space_usage=False,
             is_duplicate=True,
             exclude_sensitive_data=False,
+            copied_by=copied_by,
+        )
+
+        IntegrationHandler().prepare_integration_id_mapping(
+            id_mapping,
+            source_node.workflow.automation.workspace_id,
+            import_export_config,
         )
 
         duplicated_node = self.import_node(
