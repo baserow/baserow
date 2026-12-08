@@ -393,6 +393,21 @@ describe('PageElement visibility loops', () => {
     expect(hiddenWrappers(wrapper)).toHaveLength(0)
   })
 
+  test('in editing mode the visibility conditions are not resolved', async () => {
+    // Every element is shown in the editor, so the guard has nothing to watch.
+    const isVisible = vi.spyOn(
+      testApp.getRegistry().get('element', 'input_text'),
+      'isVisible'
+    )
+    const { wrapper } = await mountPage({
+      elements: pairAB(),
+      mode: 'editing',
+    })
+
+    await typeInto(wrapper, 1, '')
+    expect(isVisible).not.toHaveBeenCalled()
+  })
+
   test('a kept element stays hidden when its repeat is collapsed and expanded', async () => {
     // In the editor only the first row of a repeat is editable: the other rows
     // are rendered in public mode, and the repeat hides them when collapsed.

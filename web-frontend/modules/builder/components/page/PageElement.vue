@@ -148,6 +148,11 @@ export default {
         applicationContext: this.applicationContext,
       })
     },
+    guardedVisibility() {
+      // What the loop guard watches. The editor shows every element, so the
+      // visibility is not resolved there.
+      return this.elementMode === 'editing' || this.isVisible
+    },
     wrapperClasses() {
       if (
         this.$store.getters['element/getParent'](this.elementPage, this.element)
@@ -256,7 +261,7 @@ export default {
     },
   },
   watch: {
-    isVisible() {
+    guardedVisibility() {
       if (this.elementMode === 'editing' || this.keepMounted) {
         return
       }
