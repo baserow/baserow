@@ -61,6 +61,25 @@ describe('LocalBaserowForm', () => {
     await flushPromises()
   }
 
+  test('a retained forbidden identity uses only the unavailable label', async () => {
+    const wrapper = await mountComponent({
+      authorized_subject_type: 'auth.User',
+      authorized_subject_id: 99,
+      authorized_subject: {
+        type: 'auth.User',
+        id: 99,
+        name: 'Private identity canary',
+        can_associate: false,
+      },
+    })
+    await openDropdown(wrapper)
+    expect(wrapper.text()).not.toContain('Private identity canary')
+    const retained = wrapper
+      .findAllComponents({ name: 'DropdownItem' })
+      .find((item) => item.props('name') === 'integrationDropdown.restricted')
+    expect(retained.props('disabled')).toBe(true)
+  })
+
   test('lists the current user and the identities in their sections', async () => {
     const wrapper = await mountComponent()
     await openDropdown(wrapper)

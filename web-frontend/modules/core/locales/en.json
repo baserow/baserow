@@ -1448,6 +1448,7 @@
     "namePlaceholder": "Enter integration name..."
   },
   "integrationDropdown": {
+    "restricted": "Restricted",
     "addIntegration": "Add new integration",
     "noIntegrations": "No integrations found.",
     "selectTypeFirst": "Choose the type first",

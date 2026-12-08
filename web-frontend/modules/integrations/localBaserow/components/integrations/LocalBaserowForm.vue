@@ -22,6 +22,16 @@
               :description="$t('localBaserowForm.currentUserDescription')"
             />
           </DropdownSection>
+          <DropdownItem
+            v-if="
+              defaultValues.authorized_subject?.can_associate === false &&
+              values.authorized_subject_id ===
+                defaultValues.authorized_subject.id
+            "
+            :name="$t('integrationDropdown.restricted')"
+            :value="authenticationSubject"
+            disabled
+          />
           <DropdownSection
             v-if="canBindIdentities"
             :title="$t('subjectType.identities')"
@@ -134,6 +144,9 @@ export default {
         return this.createdIdentityName
       }
       const subject = this.defaultValues.authorized_subject
+      if (subject?.can_associate === false) {
+        return this.$t('integrationDropdown.restricted')
+      }
       // A trashed identity isn't selectable, and an integration without a
       // subject acts as nobody, so show nothing selected and let the user pick
       // a subject.

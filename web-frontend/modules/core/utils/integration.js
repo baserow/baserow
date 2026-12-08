@@ -10,6 +10,7 @@
  */
 export function integrationsErrorMessage(app, integrations) {
   for (const integration of integrations || []) {
+    if (!integration.type && integration.can_associate === false) continue
     const message = app.$registry
       .get('integration', integration.type)
       .getErrorMessage(integration)

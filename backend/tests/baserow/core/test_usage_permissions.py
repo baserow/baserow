@@ -519,8 +519,11 @@ def test_renaming_integration_preserves_retained_identity_access(
     assert integration.authorized_subject_id == identity.id
     assert response.status_code == 200
     assert integration.name == "Renamed integration"
-    assert response.data["authorized_subject"]["id"] == identity.id
-    assert database.name in str(response.data["context_data"])
+    if grant == "denied":
+        assert response.data == {"id": integration.id, "can_associate": False}
+    else:
+        assert response.data["authorized_subject"]["id"] == identity.id
+        assert database.name in str(response.data["context_data"])
 
 
 @pytest.mark.django_db
@@ -698,6 +701,72 @@ def test_database_button_retains_integration_after_association_revocation(
             },
             member,
         )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("shared", [False, True])
+def test_selector_minimizes_forbidden_references_and_preserves_management(
+    api_client, data_fixture, shared
+):
+    """Forbidden entries expose only IDs; administrators retain complete details."""
+    admin, admin_token = data_fixture.create_user_and_token()
+    member, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    builder = data_fixture.create_builder_application(workspace=workspace)
+    owner = (
+        data_fixture.create_shared_application(workspace=workspace)
+        if shared
+        else builder
+    )
+    identity = data_fixture.create_identity(
+        workspace=workspace, name="Private identity canary"
+    )
+    IdentityUsagePermissionsHandler.set(identity, [person(admin)])
+    used = data_fixture.create_local_baserow_integration(
+        application=owner, authorized_identity=identity, name="Private used canary"
+    )
+    unused = data_fixture.create_local_baserow_integration(
+        application=owner, authorized_identity=identity, name="Private unused canary"
+    )
+    service = data_fixture.create_local_baserow_list_rows_service(integration=used)
+    data_fixture.create_builder_data_source(builder=builder, service=service)
+    url = f"/api/application/{builder.id}/{'workspace-integrations' if shared else 'integrations'}/"
+    response = api_client.get(url, HTTP_AUTHORIZATION=f"JWT {token}")
+    assert response.status_code == 200
+    choices = response.json()["integrations"] if shared else response.json()
+    assert choices == [
+        {"id": used.id, "can_associate": False},
+        {"id": unused.id, "can_associate": False},
+    ]
+    assert "canary" not in str(choices)
+    IdentityUsagePermissionsHandler.set(identity, [person(member)])
+    response = api_client.get(
+        f"/api/application/{owner.id}/integrations/",
+        HTTP_AUTHORIZATION=f"JWT {admin_token}",
+    )
+    assert response.status_code == 200
+    assert {item["name"] for item in response.json()} == {used.name, unused.name}
+
+
+@pytest.mark.django_db
+def test_agent_configuration_minimizes_retained_forbidden_identity(data_fixture):
+    from baserow.contrib.agent.api.serializers import AgentConfigurationSerializer
+    from baserow.contrib.agent.service import AgentService
+
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    identity = data_fixture.create_identity(workspace=workspace, name="Identity canary")
+    agent = data_fixture.create_agent_application(workspace=workspace)
+    service = AgentService()
+    service.update_configuration(
+        admin, agent.id, run_as_subject_type="auth.User", run_as_subject_id=identity.id
+    )
+    IdentityUsagePermissionsHandler.set(identity, [person(admin)])
+    configuration = service.get_configuration(member, agent.id)
+    payload = AgentConfigurationSerializer(configuration, context={"user": member}).data
+    assert payload["run_as"] == {"id": identity.id, "can_associate": False}
+    assert list(service.get_run_as_identities(member, agent.id)) == []
 
 
 @pytest.mark.django_db

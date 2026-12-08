@@ -80,7 +80,7 @@ const mutations = {
   REPLACE_ITEMS_OF_TYPES(state, { application, types, integrations }) {
     application.integrations = [
       ...application.integrations.filter(
-        (integration) => !types.includes(integration.type)
+        (integration) => integration.type && !types.includes(integration.type)
       ),
       ...integrations,
     ]

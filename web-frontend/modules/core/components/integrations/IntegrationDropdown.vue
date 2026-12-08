@@ -21,7 +21,11 @@
         <DropdownItem
           v-for="integrationItem in applicationIntegrations"
           :key="integrationItem.id"
-          :name="integrationItem.name"
+          :name="
+            integrationItem.can_associate === false
+              ? $t('integrationDropdown.restricted')
+              : integrationItem.name
+          "
           :value="integrationItem.id"
           :disabled="
             !integrationItem.can_associate &&
@@ -34,22 +38,34 @@
         <DropdownItem
           v-for="integrationItem in workspaceIntegrations"
           :key="integrationItem.id"
-          :name="integrationItem.name"
+          :name="
+            integrationItem.can_associate === false
+              ? $t('integrationDropdown.restricted')
+              : integrationItem.name
+          "
           :value="integrationItem.id"
           :disabled="
             !integrationItem.can_associate &&
             integrationItem.id !== currentValue
           "
           :image="integrationType?.image"
-          :description="integrationType?.getWorkspaceHint(integrationItem)"
+          :description="
+            integrationItem.can_associate === false
+              ? null
+              : integrationType?.getWorkspaceHint(integrationItem)
+          "
         />
       </DropdownSection>
     </template>
     <template v-else>
       <DropdownItem
-        v-for="integrationItem in integrations"
+        v-for="integrationItem in selectableIntegrations"
         :key="integrationItem.id"
-        :name="integrationItem.name"
+        :name="
+          integrationItem.can_associate === false
+            ? $t('integrationDropdown.restricted')
+            : integrationItem.name
+        "
         :value="integrationItem.id"
         :disabled="
           !integrationItem.can_associate && integrationItem.id !== currentValue
@@ -187,6 +203,19 @@ export default {
   },
   emits: ['input', 'update:modelValue'],
   computed: {
+    selectableIntegrations() {
+      const available = this.integrations.filter(
+        (item) => item.can_associate || item.id === this.currentValue
+      )
+      if (
+        this.currentValue &&
+        !available.some(({ id }) => id === this.currentValue)
+      ) {
+        return [...available, { id: this.currentValue, can_associate: false }]
+      }
+      return available
+    },
+
     /**
      * What the parent has selected, whichever way it bound it: `v-model`
      * sends `modelValue`, older callers send `value`.
@@ -199,13 +228,13 @@ export default {
      * application of the workspace.
      */
     workspaceIntegrations() {
-      return this.integrations.filter(
+      return this.selectableIntegrations.filter(
         ({ application_id: applicationId }) =>
           applicationId !== this.application.id
       )
     },
     applicationIntegrations() {
-      return this.integrations.filter(
+      return this.selectableIntegrations.filter(
         ({ application_id: applicationId }) =>
           applicationId === this.application.id
       )
@@ -221,7 +250,7 @@ export default {
       }
       return (
         this.applicationIntegrations.find(
-          ({ id }) => id === this.currentValue
+          ({ id, can_associate }) => id === this.currentValue && can_associate
         ) || null
       )
     },

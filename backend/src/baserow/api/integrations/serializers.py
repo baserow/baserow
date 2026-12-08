@@ -33,7 +33,9 @@ class IntegrationSerializer(serializers.ModelSerializer):
         )
 
     def to_representation(self, instance: Integration) -> dict:
-        """Keep user-specific eligibility out of shared realtime event payloads."""
+        """Minimize selector references and omit actor-specific realtime fields."""
+        if "user" in self.context and not self.get_can_associate(instance):
+            return {"id": instance.id, "can_associate": False}
         data = super().to_representation(instance)
         if "user" not in self.context:
             data.pop("can_associate", None)
@@ -73,6 +75,12 @@ class PolymorphicIntegrationSerializer(PolymorphicSerializer):
     base_class = IntegrationSerializer
     registry = integration_type_registry
     request = False
+
+    def to_representation(self, instance: Integration) -> dict:
+        data = super().to_representation(instance)
+        if data.get("can_associate") is False:
+            return {"id": data["id"], "can_associate": False}
+        return data
 
 
 class CreateIntegrationSerializer(serializers.ModelSerializer):

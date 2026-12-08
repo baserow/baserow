@@ -15,6 +15,7 @@ from baserow.contrib.integrations.api.local_baserow.serializers import (
     LocalBaserowContextDataSerializer,
 )
 from baserow.contrib.integrations.local_baserow.models import LocalBaserowIntegration
+from baserow.core.identities.handler import IdentityHandler
 from baserow.core.identities.service import IdentityService
 from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.integrations.exceptions import IntegrationImproperlyConfigured
@@ -38,6 +39,17 @@ class AuthorizedSubjectSerializerField(serializers.Field):
             return None
         serialized = subject_type_registry.get_serializer(subject).data
         serialized["type"] = subject_type_registry.get_by_model(subject).type
+        user = self.context.get("user")
+        if (
+            user is not None
+            and is_identity(subject)
+            and not UsagePermissions.allows(
+                IdentityUsagePermissionsHandler.get(subject),
+                user,
+                IdentityHandler.get_workspace(subject),
+            )
+        ):
+            serialized["can_associate"] = False
         return serialized
 
 

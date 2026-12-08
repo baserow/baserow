@@ -30,8 +30,12 @@ from baserow.contrib.agent.validators import (
 )
 from baserow.core.chat_runs.constants import ChatRunStepStatus
 from baserow.core.generative_ai.constants import ReasoningEffort
+from baserow.core.identities.handler import IdentityHandler
+from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.services.registries import service_type_registry
 from baserow.core.tools.errors import ToolErrorCode
+from baserow.core.usage_permissions.handler import UsagePermissions
+from baserow.core.user.identity import is_identity
 
 READINESS_CHOICES = [state.value for state in AgentReadinessState]
 REASONING_EFFORT_CHOICES = [effort.value for effort in ReasoningEffort]
@@ -80,14 +84,16 @@ class AgentApplicationSerializer(serializers.ModelSerializer):
 
 
 class AgentRunAsSerializer(serializers.Serializer):
-    type = serializers.CharField(allow_null=True)
+    type = serializers.CharField(allow_null=True, required=False)
     id = serializers.IntegerField(allow_null=True)
-    name = serializers.CharField(allow_null=True)
-    trashed = serializers.BooleanField()
+    name = serializers.CharField(allow_null=True, required=False)
+    trashed = serializers.BooleanField(required=False)
+    can_associate = serializers.BooleanField(required=False)
     status = serializers.ChoiceField(
+        required=False,
         choices=[
             state.value for state in AgentRunAsState if state != AgentRunAsState.UNSET
-        ]
+        ],
     )
 
 
@@ -236,6 +242,17 @@ class AgentConfigurationSerializer(serializers.Serializer):
         run_as = configuration.run_as
         if run_as.status == AgentRunAsState.UNSET:
             return None
+        user = self.context.get("user")
+        if (
+            user is not None
+            and is_identity(run_as.subject)
+            and not UsagePermissions.allows(
+                IdentityUsagePermissionsHandler.get(run_as.subject),
+                user,
+                IdentityHandler.get_workspace(run_as.subject),
+            )
+        ):
+            return {"id": run_as.subject_id, "can_associate": False}
         return {
             "type": run_as.subject_type,
             "id": run_as.subject_id,

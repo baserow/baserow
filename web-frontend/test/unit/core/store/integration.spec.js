@@ -614,18 +614,17 @@ describe('workspace integrations in the integration store', () => {
   const requested = (url) =>
     testApp.mock.history.get.filter((request) => request.url === url)
 
-  test('revocation preserves configured integration context in the store', async () => {
+  test('revocation preserves only the configured integration reference in the store', async () => {
     testApp.mock.onGet(WORKSPACE_INTEGRATIONS_URL).reply(200, {
       ...workspaceIntegrations(
-        [{ ...localBaserow(['Customers']), can_associate: false }],
+        [{ id: 2, can_associate: false }],
         SHARED_APPLICATION
       ),
     })
     await fetchForced(100)
-    expect(reachableTables(100)).toEqual(['Customers'])
     expect(
       store.getters['integration/getIntegrationById'](get(100), 2)
-    ).toMatchObject({
+    ).toEqual({
       id: 2,
       can_associate: false,
     })

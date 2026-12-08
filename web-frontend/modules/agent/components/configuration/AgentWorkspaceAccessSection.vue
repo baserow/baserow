@@ -29,6 +29,12 @@
           icon="iconoir-prohibition"
         />
         <DropdownItem
+          v-if="configuration.run_as?.can_associate === false"
+          :name="$t('integrationDropdown.restricted')"
+          :value="configuration.run_as.id"
+          disabled
+        />
+        <DropdownItem
           v-for="identity in results"
           :key="identity.id"
           :name="identity.name"
@@ -157,6 +163,7 @@ const errorMessage = computed(() => {
 })
 const helperText = computed(() => {
   if (unavailable.value) return ''
+  if (props.configuration.run_as?.can_associate === false) return ''
   if (props.configuration.run_as) {
     return t('agent.runAsHelper', { name: props.configuration.run_as.name })
   }
@@ -173,7 +180,9 @@ const selected = computed(() => {
 })
 const initialName = computed(
   () =>
-    props.configuration.run_as?.name ??
+    (props.configuration.run_as?.can_associate === false
+      ? t('integrationDropdown.restricted')
+      : props.configuration.run_as?.name) ??
     t(
       status.value === RUN_AS_STATUS.MISSING
         ? 'agent.runAsMissingLabel'

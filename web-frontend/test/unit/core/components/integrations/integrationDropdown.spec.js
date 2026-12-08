@@ -42,21 +42,25 @@ describe('IntegrationDropdown', () => {
       },
     })
 
-  test('restricted metadata stays visible but cannot create a new association', async () => {
+  test('only a retained forbidden ID appears with a generic label', async () => {
     const wrapper = await mountDropdown({
       integrations: [
-        ofWorkspace({ id: 12, name: 'Restricted', can_associate: false }),
+        ofWorkspace({ id: 12, name: 'Private canary', can_associate: false }),
       ],
       autoSelectFirst: true,
     })
     await wrapper.findComponent({ name: 'Dropdown' }).vm.show()
     await wrapper.vm.$nextTick()
-    const item = wrapper.findComponent({ name: 'DropdownItem' })
-    expect(item.props('disabled')).toBe(true)
-    await item.find('a').trigger('click')
+    expect(wrapper.findComponent({ name: 'DropdownItem' }).exists()).toBe(false)
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     await wrapper.setProps({ modelValue: 12 })
-    expect(item.props('disabled')).toBe(false)
+    const item = wrapper.findComponent({ name: 'DropdownItem' })
+    expect(item.props('name')).toBe('integrationDropdown.restricted')
+    expect(wrapper.text()).not.toContain('Private canary')
+    await wrapper.setProps({ integrations: [{ id: 12, can_associate: false }] })
+    expect(wrapper.findComponent({ name: 'DropdownItem' }).props('name')).toBe(
+      'integrationDropdown.restricted'
+    )
   })
 
   test('creating an integration selects it through the v-model event', async () => {

@@ -295,7 +295,11 @@ class AgentConfigurationView(
         """Responds with the configuration if the user can read it."""
 
         configuration = AgentService().get_configuration(request.user, agent_id)
-        return Response(AgentConfigurationSerializer(configuration).data)
+        return Response(
+            AgentConfigurationSerializer(
+                configuration, context={"user": request.user}
+            ).data
+        )
 
     @extend_schema(
         parameters=[AGENT_ID_PATH_PARAMETER],
@@ -329,7 +333,11 @@ class AgentConfigurationView(
         configuration = action_type_registry.get_by_type(
             UpdateAgentConfigurationActionType
         ).do(request.user, agent_id, **data)
-        return Response(AgentConfigurationSerializer(configuration).data)
+        return Response(
+            AgentConfigurationSerializer(
+                configuration, context={"user": request.user}
+            ).data
+        )
 
 
 class AgentRunAsIdentitiesView(RealtimeRecoveryPrimaryReadMixin, APIView):
