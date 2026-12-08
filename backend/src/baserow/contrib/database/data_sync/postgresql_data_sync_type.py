@@ -1,5 +1,8 @@
 import contextlib
 import ipaddress
+import uuid
+from datetime import datetime, timezone
+from decimal import MAX_PREC, ROUND_HALF_UP, Context, Decimal, localcontext
 from typing import Any, Dict, List, Optional
 
 from django.conf import settings
@@ -7,6 +10,7 @@ from django.db import DatabaseError, connections, transaction
 
 from loguru import logger
 
+from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import (
     NUMBER_MAX_DECIMAL_PLACES,
     BooleanField,
@@ -24,7 +28,7 @@ from baserow.core.utils import (
 )
 
 from .exceptions import SyncError
-from .models import PostgreSQLDataSync
+from .models import DataSyncSyncedProperty, PostgreSQLDataSync
 from .registries import DataSyncProperty, DataSyncType
 from .utils import compare_date
 
@@ -38,6 +42,9 @@ class BasePostgreSQLSyncProperty(DataSyncProperty):
 
 class TextPostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
     immutable_properties = True
+
+    def prepare_value(self, value):
+        return str(value) if isinstance(value, uuid.UUID) else value
 
     def to_baserow_field(self) -> TextField:
         return TextField(name=self.name)
@@ -60,18 +67,44 @@ class BooleanPostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
         return bool(value)
 
 
+def count_decimal_places(value: Decimal) -> int:
+    exponent = value.normalize(Context(prec=MAX_PREC)).as_tuple().exponent
+    return max(-exponent, 0)
+
+
 class NumberPostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
     immutable_properties = False
     decimal_places = 0
+    """
+    The scale of the column, or `None` when the column has none (`numeric`, `real`,
+    `double precision`). Then the field's decimal places grow to fit the values.
+    """
+
+    field_decimal_places = NUMBER_MAX_DECIMAL_PLACES
+    """The decimal places of the synced field, set before the rows are compared."""
 
     def __init__(self, key, name):
         super().__init__(key, name)
 
+    def prepare_value(self, value):
+        if value is None:
+            return None
+        value = Decimal(str(value))
+        if value.is_finite():
+            return value
+        if self.unique_primary:
+            raise SyncError(
+                f'The primary key column "{self.key}" contains {value}, which can\'t '
+                "be synced."
+            )
+        return None
+
     def is_equal(self, baserow_row_value: Any, data_sync_row_value: Any) -> bool:
         try:
-            return round(baserow_row_value, self.decimal_places) == round(
-                data_sync_row_value, self.decimal_places
-            )
+            with localcontext(prec=MAX_PREC, rounding=ROUND_HALF_UP):
+                return round(baserow_row_value, self.field_decimal_places) == round(
+                    data_sync_row_value, self.field_decimal_places
+                )
         except TypeError:
             return super().is_equal(baserow_row_value, data_sync_row_value)
 
@@ -88,6 +121,11 @@ class NumberPostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
 class DatePostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
     immutable_properties = False
     include_time = False
+
+    def prepare_value(self, value):
+        if isinstance(value, datetime) and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
 
     def is_equal(self, baserow_row_value, data_sync_row_value) -> bool:
         return compare_date(baserow_row_value, data_sync_row_value)
@@ -136,20 +174,24 @@ def _source_server_id(cursor) -> Optional[int]:
     return server_id
 
 
-# The key of the mapping must be in the column type to map to it. `integer` column
-# type would therefore map to `NumberPostgreSQLSyncProperty`.
+# Keyed by `information_schema.columns.data_type`. Columns of any other type
+# (interval, point, ranges, time, json, arrays, enums, ...) are not offered.
 column_type_to_baserow_field_type = {
-    "int": NumberPostgreSQLSyncProperty,
-    "serial": NumberPostgreSQLSyncProperty,
-    "boolean": BooleanPostgreSQLSyncProperty,
-    "real": NumberPostgreSQLSyncProperty,
-    "double": NumberPostgreSQLSyncProperty,
+    "smallint": NumberPostgreSQLSyncProperty,
+    "integer": NumberPostgreSQLSyncProperty,
+    "bigint": NumberPostgreSQLSyncProperty,
     "numeric": NumberPostgreSQLSyncProperty,
-    "char": TextPostgreSQLSyncProperty,
+    "real": NumberPostgreSQLSyncProperty,
+    "double precision": NumberPostgreSQLSyncProperty,
+    "boolean": BooleanPostgreSQLSyncProperty,
+    "character varying": TextPostgreSQLSyncProperty,
+    "character": TextPostgreSQLSyncProperty,
+    '"char"': TextPostgreSQLSyncProperty,
+    "uuid": TextPostgreSQLSyncProperty,
     "text": LongTextPostgreSQLSyncProperty,
     "date": DatePostgreSQLSyncProperty,
-    "timestamp": DateTimePostgreSQLSyncProperty,
-    "uuid": TextPostgreSQLSyncProperty,
+    "timestamp without time zone": DateTimePostgreSQLSyncProperty,
+    "timestamp with time zone": DateTimePostgreSQLSyncProperty,
 }
 
 
@@ -404,22 +446,60 @@ class PostgreSQLDataSyncType(DataSyncType):
         primary_columns, columns = self._get_table_columns(instance)
         properties = []
         for column_name, column_type, decimal_places in columns:
-            is_primary = column_name in primary_columns
-            property_class = [
-                column_type_to_baserow_field_type[key]
-                for key in column_type_to_baserow_field_type.keys()
-                if key.lower() in column_type.lower()
-            ]
-
-            if len(property_class) == 0:
+            property_class = column_type_to_baserow_field_type.get(column_type)
+            if property_class is None and column_name in primary_columns:
+                raise SyncError(
+                    f'The primary key column "{column_name}" has a type that can\'t '
+                    "be synced."
+                )
+            if property_class is None:
                 continue
 
-            property_class = property_class[0]
             property_instance = property_class(column_name, column_name)
-            property_instance.unique_primary = is_primary
-            property_instance.decimal_places = decimal_places or 0
+            property_instance.unique_primary = column_name in primary_columns
+            property_instance.decimal_places = decimal_places
             properties.append(property_instance)
         return properties
+
+    def before_rows_written(self, user, instance, properties, rows):
+        """
+        Raises the decimal places of the fields of columns without a scale to the
+        most decimals among the fetched values, so they're stored as the source has
+        them. They're never lowered, and the decimal places of the fields of the
+        other columns are left to the user.
+        """
+
+        number_properties = {
+            p.key: p for p in properties if isinstance(p, NumberPostgreSQLSyncProperty)
+        }
+        field_keys = dict(
+            DataSyncSyncedProperty.objects.filter(
+                data_sync=instance, key__in=number_properties.keys()
+            ).values_list("field_id", "key")
+        )
+        fields = NumberField.objects.filter(id__in=field_keys).select_for_update(
+            of=("field_ptr",)
+        )
+        for field in fields:
+            key = field_keys[field.id]
+            data_sync_property = number_properties[key]
+            if data_sync_property.decimal_places is None:
+                needed_decimal_places = field.number_decimal_places
+                for row in rows:
+                    if needed_decimal_places >= NUMBER_MAX_DECIMAL_PLACES:
+                        break
+                    if row[key] is not None:
+                        needed_decimal_places = max(
+                            needed_decimal_places, count_decimal_places(row[key])
+                        )
+                needed_decimal_places = min(
+                    needed_decimal_places, NUMBER_MAX_DECIMAL_PLACES
+                )
+                if needed_decimal_places > field.number_decimal_places:
+                    field = FieldHandler().update_field(
+                        user, field, number_decimal_places=needed_decimal_places
+                    )
+            data_sync_property.field_decimal_places = field.number_decimal_places
 
     def get_all_rows(
         self,
