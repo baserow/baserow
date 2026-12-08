@@ -69,3 +69,37 @@ describe('WorkflowNodeContent note', () => {
     expect(wrapper.emitted('select-node')).toBeUndefined()
   })
 })
+
+describe('WorkflowNodeContent Authorization header', () => {
+  const httpNode = (headers) =>
+    buildNode({
+      type: 'http_request',
+      label: 'Call the API',
+      service: {
+        id: 20,
+        type: 'http_request',
+        url: { formula: "'https://example.test'" },
+        headers,
+      },
+    })
+
+  test('points out a request sending an Authorization header', async () => {
+    const wrapper = await mountNode(
+      httpNode([
+        { id: 1, key: 'Authorization', value: { formula: "'Bearer abc'" } },
+      ])
+    )
+
+    expect(wrapper.find('.workflow-node-content__warning').exists()).toBe(true)
+  })
+
+  test('shows no warning without an Authorization header', async () => {
+    const wrapper = await mountNode(
+      httpNode([
+        { id: 1, key: 'Accept', value: { formula: "'application/json'" } },
+      ])
+    )
+
+    expect(wrapper.find('.workflow-node-content__warning').exists()).toBe(false)
+  })
+})

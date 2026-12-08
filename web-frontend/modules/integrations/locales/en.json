@@ -103,6 +103,7 @@
     "misconfigured": "Misconfigured",
     "trashedField": "Trashed field",
     "errorUrlMissing": "Missing Url property",
+    "warningAuthorizationHeader": "This request has an Authorization header: anyone who can edit this application can read it.",
     "errorHTTPDataSourceNotTested": "Test the request to see its fields",
     "errorNoTableSelected": "No table selected",
     "errorMisconfiguredIntegration": "The integration is missing or has been trashed",
