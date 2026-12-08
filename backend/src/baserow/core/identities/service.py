@@ -131,10 +131,14 @@ class IdentityService:
             workspace=workspace,
             context=workspace,
         )
-        if "usage_permissions" in values:
-            UsagePermissions.validate(values["usage_permissions"], workspace)
         # A membership lock can't serialize team edits when the team set is empty.
         identity = IdentityHandler().get_identity(identity.id, for_update=True)
+        if "usage_permissions" in values:
+            UsagePermissions.validate(
+                values["usage_permissions"],
+                workspace,
+                previous_policy=IdentityUsagePermissionsHandler.get(identity),
+            )
         # A license change can hide the stored role; resubmitting it must keep it.
         if (
             "role_uid" in values

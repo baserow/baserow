@@ -49,7 +49,11 @@ class IntegrationService:
         self.handler = IntegrationHandler()
 
     def _validate_usage_permissions(
-        self, user: AbstractUser, application: Application, policy: UsagePolicy
+        self,
+        user: AbstractUser,
+        application: Application,
+        policy: UsagePolicy,
+        previous_policy: UsagePolicy = None,
     ) -> None:
         """Only workspace administrators may restrict workspace integrations."""
         from rest_framework import serializers
@@ -68,7 +72,7 @@ class IntegrationService:
             workspace=application.workspace,
             context=application.workspace,
         )
-        UsagePermissions.validate(policy, application.workspace)
+        UsagePermissions.validate(policy, application.workspace, previous_policy)
 
     def get_default_integration(
         self, user: AbstractUser, application: Application, integration_type: str | None
@@ -536,6 +540,13 @@ class IntegrationService:
                 user,
                 target_application or integration.application,
                 kwargs["usage_permissions"],
+                previous_policy=(
+                    IntegrationUsagePermissionsHandler.policy_model.objects.filter(
+                        integration_id=integration.id
+                    )
+                    .values_list("subjects", flat=True)
+                    .first()
+                ),
             )
 
         integration_type = integration.get_type()

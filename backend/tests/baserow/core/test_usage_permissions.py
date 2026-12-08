@@ -1181,3 +1181,79 @@ def test_actor_integration_reads_resolve_base_queryset_with_polymorphic_iterator
         payload = PolymorphicIntegrationSerializer(integrations, many=True).data
     assert len(payload) == count
     assert all(item["type"] == "smtp" and item["can_associate"] for item in payload)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("resource", ["identity", "integration"])
+@pytest.mark.parametrize("stale_kind", ["former_member", "deleted_user"])
+def test_updates_retain_stale_delegates_but_reject_new_invalid_references(
+    api_client, data_fixture, resource, stale_kind
+):
+    """Round-tripped restrictions survive stale delegates until explicitly removed."""
+    from baserow.core.models import WorkspaceUser
+
+    admin, token = data_fixture.create_user_and_token()
+    former = data_fixture.create_user()
+    observer = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[former, observer])
+    if resource == "identity":
+        owner = data_fixture.create_identity(workspace=workspace)
+        handler = IdentityUsagePermissionsHandler
+        url = reverse("api:identities:item", kwargs={"identity_id": owner.id})
+    else:
+        owner = data_fixture.create_smtp_integration(
+            application=data_fixture.create_shared_application(workspace=workspace)
+        )
+        handler = IntegrationUsagePermissionsHandler
+        url = reverse("api:integrations:item", kwargs={"integration_id": owner.id})
+    policy = [person(former)]
+    handler.set(owner, policy)
+    if stale_kind == "former_member":
+        WorkspaceUser.objects.get(user=former, workspace=workspace).delete()
+    else:
+        former.delete()
+    with pytest.raises(ValidationError):
+        UsagePermissions.validate(policy, workspace)
+
+    def patch(values):
+        return api_client.patch(
+            url, values, format="json", HTTP_AUTHORIZATION=f"JWT {token}"
+        )
+
+    # Omitting the policy and round-tripping it are both valid metadata edits.
+    renamed = patch({"name": "Renamed once"})
+    assert renamed.status_code == 200
+    assert renamed.json()["usage_permissions"] is not None
+    owner.refresh_from_db()
+    assert handler.get(owner) == policy
+    response = patch({"name": "Renamed twice", "usage_permissions": policy})
+    assert response.status_code == 200, response.json()
+    assert [
+        {key: entry[key] for key in ("subject_type", "subject_id")}
+        for entry in response.json()["usage_permissions"]
+    ] == policy
+    assert handler.get(owner) == policy
+    assert not UsagePermissions.allows(policy, observer, workspace)
+    assert UsagePermissions.allows(policy, admin, workspace)
+    outside = data_fixture.create_user()
+    identity = data_fixture.create_identity(workspace=workspace)
+    for invalid in [
+        person(outside),
+        person(identity),
+        {"subject_type": "auth.User", "subject_id": 999999999},
+    ]:
+        response = patch({"usage_permissions": [*policy, invalid]})
+        assert response.status_code == 400
+        owner.refresh_from_db()
+        assert handler.get(owner) == policy
+    if stale_kind == "former_member":
+        data_fixture.create_user_workspace(
+            user=former, workspace=workspace, permissions="MEMBER"
+        )
+        assert UsagePermissions.allows(policy, former, workspace)
+    # Clearing is intentional: stale references are never silently dropped to Everyone.
+    response = patch({"usage_permissions": []})
+    assert response.status_code == 200
+    assert response.json()["usage_permissions"] is None
+    owner.refresh_from_db()
+    assert handler.get(owner) is None

@@ -162,16 +162,32 @@ class UsagePermissions:
                 )
 
     @classmethod
-    def validate(cls, policy: UsagePolicy, workspace: Workspace) -> None:
+    def validate(
+        cls,
+        policy: UsagePolicy,
+        workspace: Workspace,
+        previous_policy: UsagePolicy = None,
+    ) -> None:
         """Validate delegate references against their authoritative workspace.
 
         An absent or empty policy allows everyone. Explicit policies may contain
         only existing people or teams from this workspace, excluding identities.
+        Existing references may remain when a delegate is no longer available.
 
         :param policy: The proposed delegate references.
         :param workspace: The workspace whose members may be selected.
+        :param previous_policy: Stored references retained by an update, if any.
         :raises serializers.ValidationError: If any reference is ineligible.
         """
+        previous = {
+            (entry["subject_type"], entry["subject_id"])
+            for entry in previous_policy or []
+        }
+        policy = [
+            entry
+            for entry in policy or []
+            if (entry["subject_type"], entry["subject_id"]) not in previous
+        ]
         if not policy:
             return
         subjects = cls.subjects(policy)

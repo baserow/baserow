@@ -208,7 +208,7 @@ class IdentityView(APIView):
         },
     )
     @transaction.atomic
-    @validate_body(UpdateIdentityRequestSerializer)
+    @validate_body(UpdateIdentityRequestSerializer, return_validated=True)
     @map_exceptions(
         {
             IdentityDoesNotExist: ERROR_IDENTITY_DOES_NOT_EXIST,
