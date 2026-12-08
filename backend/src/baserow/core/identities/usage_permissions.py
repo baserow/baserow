@@ -1,7 +1,11 @@
+from collections import defaultdict
+from collections.abc import Iterable
+
 from django.contrib.auth.models import AbstractUser
-from django.db.models import Prefetch, Q, QuerySet, prefetch_related_objects
+from django.db.models import Q, QuerySet
 
 from baserow.core.cache import local_cache
+from baserow.core.identities.exceptions import IdentityDoesNotExist
 from baserow.core.identities.models import IdentityUsagePermissions
 from baserow.core.models import User, Workspace, WorkspaceUser
 from baserow.core.types import Subject
@@ -13,43 +17,34 @@ class IdentityUsagePermissionsHandler(UsagePermissions):
 
     policy_model = IdentityUsagePermissions
 
+    @staticmethod
+    def _get_memberships(identity_ids: Iterable[int]) -> QuerySet[WorkspaceUser]:
+        """Read authoritative identity memberships and policies together."""
+        return WorkspaceUser.objects_and_identities_and_trash.filter(
+            user_id__in=identity_ids
+        ).select_related("workspace", "user__identity_usage_permissions")
+
     @classmethod
     def prepare_subjects(cls, subjects: list[Subject]) -> None:
-        """Load policy and authoritative workspace data for the referenced identities.
-
-        Discard ORM relation snapshots after extracting values: another instance
-        may change the policy or membership later in this same request.
-        """
-        from baserow.core.identities.handler import IdentityHandler
+        """Load current policy and workspace data without changing subject snapshots."""
         from baserow.core.user.identity import is_identity
 
-        subjects = [subject for subject in subjects if is_identity(subject)]
-        for subject in subjects:
-            subject._state.fields_cache.pop("identity_usage_permissions", None)
-            getattr(subject, "_prefetched_objects_cache", {}).pop(
-                "workspaceuser_set", None
-            )
-        prefetch_related_objects(
-            subjects,
-            Prefetch(
-                "workspaceuser_set",
-                queryset=WorkspaceUser.objects_and_identities_and_trash.select_related(
-                    "workspace", "user__identity_usage_permissions"
-                ),
-            ),
-        )
+        identity_ids = {subject.id for subject in subjects if is_identity(subject)}
+        memberships = defaultdict(list)
+        for membership in cls._get_memberships(identity_ids):
+            memberships[membership.user_id].append(membership)
         policies = []
-        for subject in subjects:
-            membership = IdentityHandler.get_workspace_user(subject)
+        for identity_id in identity_ids:
+            if len(memberships[identity_id]) != 1:
+                raise IdentityDoesNotExist()
+            membership = memberships[identity_id][0]
             local_cache.get(
-                f"identity_usage_workspace_{subject.id}", membership.workspace
+                f"identity_usage_workspace_{identity_id}", membership.workspace
             )
             manager = cls.policy_model.objects
             policy = manager.get_for(membership.user)
             policies.append(policy)
-            local_cache.get(manager.cache_key(subject.id), policy)
-            subject._state.fields_cache.pop("identity_usage_permissions", None)
-            subject._prefetched_objects_cache.pop("workspaceuser_set", None)
+            local_cache.get(manager.cache_key(identity_id), policy)
         cls.prepare_usage_permissions(policies)
 
     @classmethod
@@ -65,25 +60,25 @@ class IdentityUsagePermissionsHandler(UsagePermissions):
         Request-local data can be preloaded by list handlers. Permission decisions
         are always evaluated; standalone callers read current state.
         """
-        from baserow.core.identities.handler import IdentityHandler
+        from baserow.core.user.identity import is_identity
 
-        if not with_cache:
-            # Domain checks must not inherit a previous owner instance snapshot.
-            identity._state.fields_cache.pop("identity_usage_permissions", None)
-        workspace = (
-            local_cache.get(
+        def get_membership():
+            memberships = list(cls._get_memberships([identity.id])[:2])
+            if not is_identity(identity) or len(memberships) != 1:
+                raise IdentityDoesNotExist()
+            return memberships[0]
+
+        if with_cache:
+            workspace = local_cache.get(
                 f"identity_usage_workspace_{identity.id}",
-                lambda: IdentityHandler.get_workspace(identity),
+                lambda: get_membership().workspace,
             )
-            if with_cache
-            else IdentityHandler.get_workspace(identity)
-        )
-        return cls.allows(
-            cls.get(identity, with_cache=with_cache),
-            user,
-            workspace,
-            with_cache=with_cache,
-        )
+            policy = cls.get(identity, with_cache=True)
+        else:
+            membership = get_membership()
+            workspace = membership.workspace
+            policy = cls.policy_model.objects.get_for(membership.user)
+        return cls.allows(policy, user, workspace, with_cache=with_cache)
 
     @classmethod
     def filter_queryset(

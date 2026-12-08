@@ -1497,3 +1497,78 @@ def test_handlers_populate_policy_names_before_serialization(
     handler.set(response, policy)
     assert not hasattr(response, "usage_permissions_for_response")
     assert serializer(response).data["usage_permissions"] == policy
+
+
+@pytest.mark.django_db
+def test_identity_permission_reads_preserve_stale_input_snapshots(
+    data_fixture, django_assert_num_queries
+):
+    """Fresh permission inputs must not replace the caller's ORM relation snapshots."""
+    from baserow.core.cache import local_cache
+    from baserow.core.identities.handler import IdentityHandler
+    from baserow.core.models import User, WorkspaceUser
+
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    original_workspace = data_fixture.create_workspace(user=admin)
+    current_workspace = data_fixture.create_workspace(user=admin, members=[member])
+    identity = data_fixture.create_identity(workspace=original_workspace)
+    original_policy = [person(admin)]
+    IdentityUsagePermissionsHandler.set(identity, original_policy)
+    snapshot = IdentityHandler._identities().get(pk=identity.pk)
+    original_membership = IdentityHandler.get_workspace_user(snapshot)
+    membership = WorkspaceUser.objects_and_identities_and_trash.get(
+        pk=original_membership.pk
+    )
+    membership.workspace = current_workspace
+    membership.save()
+    other_instance = User.objects_and_identities.get(pk=identity.pk)
+    IdentityUsagePermissionsHandler.set(other_instance, [person(member)])
+
+    with local_cache.context():
+        with django_assert_num_queries(2):
+            assert IdentityUsagePermissionsHandler.allows_association(snapshot, member)
+        with django_assert_num_queries(1):
+            IdentityUsagePermissionsHandler.prepare_subjects([snapshot])
+        assert IdentityUsagePermissionsHandler.allows_association(
+            snapshot, member, with_cache=True
+        )
+        assert snapshot.identity_usage_permissions.subjects == original_policy
+        assert IdentityHandler.get_workspace_user(snapshot) is original_membership
+        assert IdentityHandler.get_workspace(snapshot) == original_workspace
+        assert (
+            local_cache.get_if_cached(f"identity_usage_workspace_{identity.pk}")
+            == current_workspace
+        )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("membership_count", [0, 2])
+def test_identity_permission_reads_reject_invalid_current_membership_count(
+    data_fixture, membership_count
+):
+    """A previously valid prefetched membership cannot conceal invalid current state."""
+    from baserow.core.cache import local_cache
+    from baserow.core.identities.exceptions import IdentityDoesNotExist
+    from baserow.core.identities.handler import IdentityHandler
+    from baserow.core.models import WorkspaceUser
+
+    admin = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin)
+    identity = data_fixture.create_identity(workspace=workspace)
+    snapshot = IdentityHandler._identities().get(pk=identity.pk)
+    original_membership = IdentityHandler.get_workspace_user(snapshot)
+    if membership_count == 0:
+        WorkspaceUser.objects_and_identities_and_trash.filter(user=identity).delete()
+    else:
+        data_fixture.create_user_workspace(
+            user=identity,
+            workspace=data_fixture.create_workspace(user=admin),
+            permissions="MEMBER",
+        )
+    with local_cache.context():
+        with pytest.raises(IdentityDoesNotExist):
+            IdentityUsagePermissionsHandler.prepare_subjects([snapshot])
+        with pytest.raises(IdentityDoesNotExist):
+            IdentityUsagePermissionsHandler.allows_association(snapshot, admin)
+    assert IdentityHandler.get_workspace_user(snapshot) is original_membership
