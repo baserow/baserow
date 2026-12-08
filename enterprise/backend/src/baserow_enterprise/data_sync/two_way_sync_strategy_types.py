@@ -2,17 +2,21 @@ from django.conf import settings
 from django.db import transaction
 
 from baserow.contrib.database.data_sync.exceptions import SyncError
-from baserow.contrib.database.data_sync.models import DataSync, DataSyncSyncedProperty
+from baserow.contrib.database.data_sync.models import DataSync
 from baserow.contrib.database.data_sync.registries import (
     TwoWaySyncStrategy,
     data_sync_type_registry,
 )
 from baserow.contrib.database.fields.models import Field
+from baserow.contrib.database.fields.signals import field_updated
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.table.cache import invalidate_table_in_model_cache
 from baserow.contrib.database.table.signals import table_updated
+from baserow.core.db import specific_iterator
 from baserow_enterprise.features import DATA_SYNC
 from baserow_premium.license.handler import LicenseHandler
 
+from .models import DEACTIVATION_REASON_FAILURE, DEACTIVATION_REASON_LICENSE_UNAVAILABLE
 from .notification_types import (
     TwoWaySyncDeactivatedNotificationType,
     TwoWaySyncUpdateFailedNotificationType,
@@ -44,27 +48,56 @@ class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
     def before_enable(self, workspace):
         LicenseHandler.raise_if_workspace_doesnt_have_feature(DATA_SYNC, workspace)
 
-    def _deactivate_two_way_sync(self, data_sync):
-        data_sync.two_way_sync = False
-        data_sync.save()
-        # Change all the fields to read only because it should not be
-        # possible to change the cell value after the two-way sync is
-        # disabled.
-        Field.objects.filter(
-            id__in=DataSyncSyncedProperty.objects.filter(
-                data_sync=data_sync,
-                field__read_only=False,
-            ).values_list("field_id", flat=True)
-        ).update(read_only=True)
-        TwoWaySyncDeactivatedNotificationType.notify_admins_in_workspace(data_sync)
-        table_updated.send(
-            self, table=data_sync.table, user=None, force_table_refresh=False
-        )
+    def deactivate_two_way_sync(self, data_sync, deactivation_reason):
+        with transaction.atomic():
+            data_sync = (
+                DataSync.objects.filter(pk=data_sync.id, two_way_sync=True)
+                .select_for_update(no_key=True)
+                .first()
+            )
+            if not data_sync:
+                return
+
+            data_sync.two_way_sync = False
+            data_sync.save()
+            # Change all the fields to read only because it should not be
+            # possible to change the cell value after the two-way sync is
+            # disabled.
+            fields = list(
+                specific_iterator(
+                    Field.objects.filter(
+                        datasyncsyncedproperty__data_sync=data_sync, read_only=False
+                    )
+                )
+            )
+            Field.objects_and_trash.filter(
+                datasyncsyncedproperty__data_sync=data_sync, read_only=False
+            ).update(read_only=True)
+            invalidate_table_in_model_cache(data_sync.table_id)
+            TwoWaySyncDeactivatedNotificationType.notify_admins_in_workspace(
+                data_sync, deactivation_reason
+            )
+            for field in fields:
+                field.read_only = True
+                field_updated.send(self, field=field, related_fields=[], user=None)
+            table_updated.send(
+                self, table=data_sync.table, user=None, force_table_refresh=False
+            )
+
+    def _can_push(self, data_sync):
+        if not data_sync.two_way_sync:
+            return False
+        if LicenseHandler.workspace_has_feature(
+            DATA_SYNC, data_sync.table.database.workspace
+        ):
+            return True
+        self.deactivate_two_way_sync(data_sync, DEACTIVATION_REASON_LICENSE_UNAVAILABLE)
+        return False
 
     def retry_of_fail_with_notification(self, sync_error, task_context, data_sync):
         if task_context.request.retries >= settings.BASEROW_TWO_WAY_SYNC_MAX_RETRIES:
             data_sync.two_way_sync_consecutive_failures += 1
-            data_sync.save()
+            data_sync.save(update_fields=["two_way_sync_consecutive_failures"])
 
             TwoWaySyncUpdateFailedNotificationType.notify_admins_in_workspace(
                 data_sync, str(sync_error)
@@ -77,16 +110,7 @@ class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
                 data_sync.two_way_sync_consecutive_failures
                 >= settings.BASEROW_TWO_WAY_SYNC_MAX_CONSECUTIVE_FAILURES
             ):
-                with transaction.atomic():
-                    # Do a select_for_update to avoid creating multiple notifications if
-                    # errors occur concurrently.
-                    data_sync = (
-                        DataSync.objects.filter(pk=data_sync.id, two_way_sync=True)
-                        .select_for_update()
-                        .first()
-                    )
-                    if data_sync:
-                        self._deactivate_two_way_sync(data_sync)
+                self.deactivate_two_way_sync(data_sync, DEACTIVATION_REASON_FAILURE)
         else:
             # Retries the task with an exponential backoff.
             task_context.retry(countdown=2**task_context.request.retries)
@@ -94,12 +118,10 @@ class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
     def reset_failures_if_needed(self, data_sync):
         if data_sync.two_way_sync_consecutive_failures > 0:
             data_sync.two_way_sync_consecutive_failures = 0
-            data_sync.save()
+            data_sync.save(update_fields=["two_way_sync_consecutive_failures"])
 
     def rows_created(self, task_context, serialized_rows, data_sync):
-        if not LicenseHandler.workspace_has_feature(
-            DATA_SYNC, data_sync.table.database.workspace
-        ):
+        if not self._can_push(data_sync):
             return
 
         data_sync_type = data_sync_type_registry.get_by_model(data_sync.specific_class)
@@ -142,9 +164,7 @@ class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
             )
 
     def rows_updated(self, task_context, serialized_rows, data_sync, updated_field_ids):
-        if not LicenseHandler.workspace_has_feature(
-            DATA_SYNC, data_sync.table.database.workspace
-        ):
+        if not self._can_push(data_sync):
             return
 
         data_sync_type = data_sync_type_registry.get_by_model(data_sync.specific_class)
@@ -159,9 +179,7 @@ class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
         self.reset_failures_if_needed(data_sync)
 
     def rows_deleted(self, task_context, serialized_rows, data_sync):
-        if not LicenseHandler.workspace_has_feature(
-            DATA_SYNC, data_sync.table.database.workspace
-        ):
+        if not self._can_push(data_sync):
             return
 
         data_sync_type = data_sync_type_registry.get_by_model(data_sync.specific_class)

@@ -26,6 +26,8 @@ def call_periodic_data_sync_syncs_that_are_due(self):
     with transaction.atomic():
         EnterpriseDataSyncHandler().call_periodic_data_sync_syncs_that_are_due()
 
+    EnterpriseDataSyncHandler().deactivate_two_way_syncs_without_license()
+
 
 @app.on_after_finalize.connect
 def setup_periodic_enterprise_data_sync_tasks(sender, **kwargs):

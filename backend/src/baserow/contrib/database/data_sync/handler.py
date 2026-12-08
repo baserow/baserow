@@ -448,6 +448,11 @@ class DataSyncHandler:
         # it, and an altered or removed one would have ended up the same way once
         # a sync succeeded.
         with transaction.atomic():
+            data_sync.two_way_sync = (
+                DataSync.objects.select_for_update(no_key=True)
+                .values_list("two_way_sync", flat=True)
+                .get(id=data_sync.id)
+            )
             self.set_data_sync_synced_properties(
                 user,
                 data_sync,
