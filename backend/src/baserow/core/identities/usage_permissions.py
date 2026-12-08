@@ -22,6 +22,7 @@ class IdentityUsagePermissionsHandler(UsagePermissions):
         from baserow.core.identities.handler import IdentityHandler
         from baserow.core.user.identity import is_identity
 
+        policies = []
         for subject in subjects:
             if not is_identity(subject):
                 continue
@@ -30,9 +31,12 @@ class IdentityUsagePermissionsHandler(UsagePermissions):
                 IdentityHandler.get_workspace(subject),
             )
             manager = cls.policy_model.objects
-            local_cache.get(manager.cache_key(subject.id), manager.get_for(subject))
+            policy = manager.get_for(subject)
+            policies.append(policy)
+            local_cache.get(manager.cache_key(subject.id), policy)
             subject._state.fields_cache.pop("identity_usage_permissions", None)
             subject._prefetched_objects_cache.pop("workspaceuser_set", None)
+        cls.prepare_usage_permissions(policies)
 
     @classmethod
     def allows_association(
@@ -81,12 +85,16 @@ class IdentityUsagePermissionsHandler(UsagePermissions):
         :param workspace: The workspace owning those identities.
         :return: A queryset preserving the original filters and ordering.
         """
+        restricted = list(
+            queryset.filter(identity_usage_permissions__isnull=False).select_related(
+                "identity_usage_permissions"
+            )
+        )
+        cls.prepare_usage_permissions([cls.get(identity) for identity in restricted])
         allowed_ids = [
             identity.id
-            for identity in queryset.filter(
-                identity_usage_permissions__isnull=False
-            ).select_related("identity_usage_permissions")
-            if cls.allows(cls.get(identity), user, workspace)
+            for identity in restricted
+            if cls.allows(cls.get(identity), user, workspace, with_cache=True)
         ]
         return queryset.filter(
             Q(identity_usage_permissions__isnull=True) | Q(id__in=allowed_ids)

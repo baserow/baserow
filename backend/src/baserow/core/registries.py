@@ -1963,6 +1963,17 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
 
         pass
 
+    def get_user_ids_included_in_subjects(
+        self, subjects: List[Subject]
+    ) -> dict[int, set[int]]:
+        """Resolve included user IDs in bulk when the subject type supports it."""
+        return {
+            subject.id: {
+                user.id for user in self.get_users_included_in_subject(subject)
+            }
+            for subject in subjects
+        }
+
     @abc.abstractmethod
     def get_users_included_in_subject(self, subject) -> List["AbstractUser"]:
         """

@@ -420,6 +420,9 @@ class IntegrationHandler:
                 UsagePermissions.prepare_subject_names(
                     [integration.usage_permissions for integration in integrations]
                 )
+                UsagePermissions.prepare_usage_permissions(
+                    [integration.usage_permissions for integration in integrations]
+                )
             return integrations
         else:
             return queryset

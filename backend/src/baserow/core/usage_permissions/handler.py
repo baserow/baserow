@@ -130,6 +130,38 @@ class UsagePermissions:
         )
 
     @classmethod
+    def prepare_usage_permissions(cls, policies: list[UsagePolicy]) -> None:
+        """Preload raw team membership data shared by response policy checks."""
+        if not settings.BASEROW_USE_LOCAL_CACHE:
+            return
+        team_entries = [
+            entry
+            for policy in policies
+            if policy
+            for entry in policy
+            if entry["subject_type"] == "baserow_enterprise.Team"
+        ]
+        subjects = cls.subjects(team_entries, with_cache=True)
+        subject_type = subject_type_registry.registry.get("baserow_enterprise.Team")
+        if subject_type is None or not subjects:
+            return
+        missing = object()
+        unresolved = [
+            subject
+            for (type_name, _), subject in subjects.items()
+            if local_cache.get_if_cached(
+                f"usage_members_{type_name}_{subject.id}", missing
+            )
+            is missing
+        ]
+        if unresolved:
+            included = subject_type.get_user_ids_included_in_subjects(unresolved)
+            for subject_id, user_ids in included.items():
+                local_cache.get(
+                    f"usage_members_{subject_type.type}_{subject_id}", user_ids
+                )
+
+    @classmethod
     def validate(cls, policy: UsagePolicy, workspace: Workspace) -> None:
         """Validate delegate references against their authoritative workspace.
 
@@ -205,6 +237,8 @@ class UsagePermissions:
             return False
         if role_uid == "ADMIN":
             return True
+        if with_cache and settings.BASEROW_USE_LOCAL_CACHE:
+            UsagePermissions.prepare_usage_permissions([policy])
         for entry in policy:
             if entry["subject_type"] == "auth.User":
                 if entry["subject_id"] == user.id:
@@ -213,6 +247,19 @@ class UsagePermissions:
                 subject_type = subject_type_registry.registry.get(entry["subject_type"])
                 if subject_type is None:
                     continue
+                if with_cache and settings.BASEROW_USE_LOCAL_CACHE:
+                    team = UsagePermissions.subjects([entry], with_cache=True).get(
+                        (entry["subject_type"], entry["subject_id"])
+                    )
+                    if team is None:
+                        continue
+                    user_ids = local_cache.get_if_cached(
+                        f"usage_members_{entry['subject_type']}_{entry['subject_id']}"
+                    )
+                    if user_ids is not None:
+                        if team.workspace_id == workspace.id and user.id in user_ids:
+                            return True
+                        continue
                 team = (
                     subject_type.get_queryset().filter(pk=entry["subject_id"]).first()
                 )
