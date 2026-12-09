@@ -150,7 +150,7 @@ BASEROW_EMBEDDED_SHARE_URL = "http://localhost:3000"
 FEATURE_FLAGS = "*"
 
 # We must allow this because we're connecting to the same database in the tests.
-BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE = False
+BASEROW_POSTGRESQL_PREVENT_CONNECTION_TO_DATABASE = False
 
 # Make sure that default storage is used for the tests.
 BASE_FILE_STORAGE = "django.core.files.storage.FileSystemStorage"

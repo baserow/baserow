@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Add a PostgreSQL integration that stores a database connection, with its password encrypted, and can test the connection.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "integration",
+    "bullet_points": [],
+    "created_at": "2026-12-07"
+}

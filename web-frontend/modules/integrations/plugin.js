@@ -7,6 +7,7 @@ import {
   SMTPIntegrationType,
   HTTPAuthIntegrationType,
 } from '@baserow/modules/integrations/core/integrationTypes'
+import { PostgreSQLIntegrationType } from '@baserow/modules/integrations/postgresql/integrationTypes'
 import { AIIntegrationType } from '@baserow/modules/integrations/ai/integrationTypes'
 import {
   LocalBaserowGetRowServiceType,
@@ -56,6 +57,7 @@ export default defineNuxtPlugin({
     $registry.register('integration', new HTTPAuthIntegrationType(context))
     $registry.register('integration', new GoogleIntegrationType(context))
     $registry.register('service', new GoogleGmailSendEmailServiceType(context))
+    $registry.register('integration', new PostgreSQLIntegrationType(context))
     $registry.register('integration', new AIIntegrationType(context))
     $registry.register('integration', new SlackBotIntegrationType(context))
     $registry.register('integration', new MicrosoftIntegrationType(context))

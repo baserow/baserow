@@ -1,0 +1,81 @@
+.postgresql-form__section {
+  margin-bottom: 24px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.postgresql-form__section-title {
+  margin: 0 0 12px;
+  color: $palette-neutral-900;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.postgresql-form__section-description {
+  margin: -8px 0 12px;
+  color: $palette-neutral-900;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.postgresql-form__row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.postgresql-form__field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+// Port and SSL mode share one column, so the rows line up.
+.postgresql-form__field--narrow {
+  flex: 0 0 200px;
+}
+
+// The SSL modes have descriptions, so their list opens wider than the field,
+// lined up with its right edge.
+.postgresql-form__sslmode .dropdown__items {
+  width: 380px;
+}
+
+.postgresql-form__test {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.postgresql-form__test-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+
+  &::before {
+    content: '';
+    flex: 0 0 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: currentColor;
+  }
+}
+
+.postgresql-form__test-status--success {
+  color: $palette-green-800;
+}
+
+.postgresql-form__test-status--error {
+  color: $palette-red-800;
+}

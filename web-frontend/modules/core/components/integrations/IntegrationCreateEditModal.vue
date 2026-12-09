@@ -28,7 +28,10 @@
 
       <Error :error="error"></Error>
 
-      <div v-if="!createsItself" class="actions actions--right">
+      <div v-if="!createsItself" class="actions actions--right actions--gap">
+        <!-- An integration's form may put its own controls here, beside the
+        button, through the injected `integrationModalFooter`. -->
+        <div :ref="setFooter"></div>
         <Button
           size="large"
           :loading="loading"
@@ -43,6 +46,7 @@
 </template>
 
 <script>
+import { computed } from 'vue'
 import { mapActions } from 'vuex'
 import error from '@baserow/modules/core/mixins/error'
 import modal from '@baserow/modules/core/mixins/modal'
@@ -53,6 +57,9 @@ import { ResponseErrorMessage } from '@baserow/modules/core/plugins/clientHandle
 export default {
   components: { IntegrationEditForm },
   mixins: [modal, error],
+  provide() {
+    return { integrationModalFooter: computed(() => this.footer) }
+  },
   props: {
     application: {
       type: Object,
@@ -94,7 +101,12 @@ export default {
   },
   emits: ['created'],
   data() {
-    return { loading: false, initialValues: null, typeValues: null }
+    return {
+      loading: false,
+      initialValues: null,
+      typeValues: null,
+      footer: null,
+    }
   },
   computed: {
     actualIntegrationType() {
@@ -122,6 +134,9 @@ export default {
     },
   },
   methods: {
+    setFooter(element) {
+      this.footer = element
+    },
     ...mapActions({
       actionUpdateIntegration: 'integration/update',
       actionCreateIntegration: 'integration/create',

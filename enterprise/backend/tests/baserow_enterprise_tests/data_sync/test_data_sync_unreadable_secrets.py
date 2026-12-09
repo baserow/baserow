@@ -47,9 +47,7 @@ def test_a_sync_with_an_unreadable_secret_contacts_nothing(data_fixture, model, 
 
     with (
         responses.RequestsMock() as requests_out,
-        patch(
-            "baserow.contrib.database.data_sync.postgresql_data_sync_type.psycopg"
-        ) as postgresql,
+        patch("baserow.core.postgresql.connection.psycopg") as postgresql,
     ):
         synced = DataSyncHandler().sync_data_sync_table(user, data_sync)
 
@@ -76,9 +74,7 @@ def test_listing_properties_with_an_unreadable_secret_contacts_nothing(
 
     with (
         responses.RequestsMock(),
-        patch(
-            "baserow.contrib.database.data_sync.postgresql_data_sync_type.psycopg"
-        ) as postgresql,
+        patch("baserow.core.postgresql.connection.psycopg") as postgresql,
         pytest.raises(SyncError, match="can't be read"),
     ):
         data_sync_type.get_properties(data_sync)
