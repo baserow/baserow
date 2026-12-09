@@ -755,7 +755,9 @@ def test_tool_and_account_changes_are_audited_and_sent_to_other_editors(
     data_fixture, api_client, mocker
 ):
     fake = serve_oauth(mocker, FakeAuthorizationServer())
-    broadcast = mocker.patch("baserow.ws.tasks.broadcast_to_users")
+    broadcast = mocker.patch(
+        "baserow.core.integrations.ws.signals.broadcast_to_permitted_users.delay"
+    )
     audited = []
 
     def audit(sender, action_type, action_params, **kwargs):
@@ -787,8 +789,24 @@ def test_tool_and_account_changes_are_audited_and_sent_to_other_editors(
         "disconnect_mcp_server_account",
     ]
     assert audited[1][1]["enabled_tools"] == ["search"]
-    sent = [call.args[1]["type"] for call in broadcast.call_args_list]
-    assert sent.count("integration_updated") == 3
+    events = [
+        call.args[4]
+        for call in broadcast.call_args_list
+        if call.args[4]["type"] == "integration_invalidated"
+    ]
+    assert (
+        events
+        == [
+            {
+                "type": "integration_invalidated",
+                "change_type": "updated",
+                "integration_id": integration.id,
+                "application_id": integration.application_id,
+                "workspace_id": integration.application.workspace_id,
+            }
+        ]
+        * 3
+    )
 
 
 @pytest.mark.parametrize(
@@ -904,7 +922,7 @@ def test_a_tool_change_is_audited_even_when_telling_other_editors_fails(
     data_fixture, api_client, mocker
 ):
     mocker.patch(
-        "baserow.core.integrations.ws.signals.broadcast_to_application_integration_users.delay",
+        "baserow.core.integrations.ws.signals.broadcast_to_permitted_users.delay",
         side_effect=ConnectionError("broker down"),
     )
     audited = []

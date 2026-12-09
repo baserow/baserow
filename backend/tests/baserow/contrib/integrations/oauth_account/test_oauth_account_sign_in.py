@@ -629,7 +629,9 @@ def test_the_tab_that_started_the_sign_in_isnt_sent_the_real_time_update(
 ):
     user, token = data_fixture.create_user_and_token()
     application = data_fixture.create_builder_application(user=user)
-    broadcast = mocker.patch("baserow.ws.tasks.broadcast_to_users")
+    broadcast = mocker.patch(
+        "baserow.core.integrations.ws.signals.broadcast_to_permitted_users.delay"
+    )
 
     response = api_client.post(
         url("start"),
@@ -641,12 +643,21 @@ def test_the_tab_that_started_the_sign_in_isnt_sent_the_real_time_update(
     state, _, _ = state_and_params(response)
     mocker.patch(PROVIDER_REQUEST, return_value=token_response())
     # The popup finishes the sign-in, without the opener's websocket id.
-    complete(api_client, token, state, code="code")
+    completed = complete(api_client, token, state, code="code")
+    assert completed.status_code == 200
+    integration = completed.json()["integration"]
+    assert integration["connected"] is True
 
     [call] = broadcast.call_args_list
-    assert call.args[1]["type"] == "integration_created"
-    assert call.args[1]["integration"]["connected"] is True
-    assert call.kwargs["ignore_web_socket_id"] == "opener-tab"
+    assert call.args[4] == {
+        "type": "integration_invalidated",
+        "change_type": "created",
+        "integration_id": integration["id"],
+        "application_id": application.id,
+        "workspace_id": application.workspace_id,
+    }
+    assert call.args[3] == integration["id"]
+    assert call.args[5] == "opener-tab"
 
 
 @pytest.mark.django_db
