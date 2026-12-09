@@ -15,7 +15,7 @@
       :placeholder="resolvedPlaceholder"
       :multiple="element.multiple"
       :clearable="!element.multiple && !element.required"
-      :before-show="beforeShow"
+      :before-show="activate"
       @hide="onFormElementTouch"
       @update:model-value="onSelectionChange"
       @query-change="adhocSearch = $event"
@@ -53,7 +53,7 @@
         :loading="loading"
         :reverse="false"
         :render-end="false"
-        @load-next-page="nextPage"
+        @load-next-page="loadMore()"
       >
         <template #default>
           <ABDropdownItem
@@ -84,7 +84,10 @@ import _ from 'lodash'
 import { ensureString } from '@baserow/modules/core/utils/validator'
 import InfiniteScroll from '@baserow/modules/core/components/helpers/InfiniteScroll.vue'
 import { useCollectionElement } from '@baserow/modules/builder/composables/useCollectionElement'
-import { useFormElement } from '@baserow/modules/builder/composables/useFormElement'
+import {
+  formContextAdditions,
+  useChangeableFormElement,
+} from '@baserow/modules/builder/composables/useFormElement'
 import DataSourceService from '@baserow/modules/builder/services/dataSource'
 import { handleDispatchError } from '@baserow/modules/builder/utils/error'
 import { DATA_SCOPES } from '@baserow/modules/builder/constants'
@@ -106,48 +109,44 @@ const { t } = $i18n
 
 const recordSelectorDropdown = ref(null)
 const infiniteScroll = ref(null)
-const loading = ref(false)
-const openedOnce = ref(false)
+const loadingDefaultNames = ref(false)
 const defaultValueOptions = ref([])
 let shouldDebounceDefaultValue = false
 let defaultValueTimeout
 
-const collection = useCollectionElement(
-  {
-    element: toRef(props, 'element'),
-    applicationContextAdditions: computed(() => ({
-      ...props.applicationContextAdditions,
-      dataScope: DATA_SCOPES.PRECEDING_FORM_DATA,
-    })),
-  },
-  { shouldFetch: () => openedOnce.value }
-)
+const collection = useCollectionElement({
+  element: toRef(props, 'element'),
+  applicationContextAdditions: computed(() =>
+    formContextAdditions(props.applicationContextAdditions)
+  ),
+})
 const {
   elementType,
   builder,
   applicationContext,
   resolveFormula,
-  isEditMode,
   getStyleOverride,
   workflowActionsInProgress,
-  fireEvent,
   dataSource,
   dataSourceType,
   adhocSearch,
   currentOffset,
   hasMorePage,
-  fetchContent,
+  contentLoading,
+  activate,
   loadMore,
 } = collection
+const loading = computed(
+  () => contentLoading.value || loadingDefaultNames.value
+)
 const {
   inputValue,
   resolvedDefaultValue,
   displayFormDataError,
-  handleFormElementChange,
-  onFormElementEdit,
+  onSelectionChange,
   onFormElementTouch,
   setFormData,
-} = useFormElement(collection)
+} = useChangeableFormElement(collection)
 
 const adhocSearchEnabled = computed(
   () =>
@@ -223,50 +222,6 @@ async function refreshSelectedValue() {
   recordSelectorDropdown.value?.forceRefreshSelectedValue()
 }
 
-async function beforeShow() {
-  if (!openedOnce.value) {
-    openedOnce.value = true
-    loading.value = true
-    try {
-      await fetchContent([0, props.element.items_per_page])
-    } finally {
-      loading.value = false
-    }
-  }
-}
-
-async function nextPage() {
-  loading.value = true
-  try {
-    await loadMore()
-  } finally {
-    loading.value = false
-  }
-}
-
-async function onSelectionChange(value) {
-  if (workflowActionsInProgress.value) {
-    return
-  }
-
-  const changed = !_.isEqual(inputValue.value, value)
-  inputValue.value = value
-  handleFormElementChange()
-
-  if (
-    !changed ||
-    isEditMode.value ||
-    applicationContext.value.mode === 'editing'
-  ) {
-    return
-  }
-
-  onFormElementEdit()
-  // Let the form data watcher store the selection before the workflow reads it.
-  await nextTick()
-  return fireEvent(elementType.value.getEventByName(props.element, 'change'))
-}
-
 async function updateDefaultRecordNames(value) {
   const source = dataSource.value
   const serviceType = dataSourceType.value
@@ -297,7 +252,7 @@ async function updateDefaultRecordNames(value) {
     return
   }
 
-  loading.value = true
+  loadingDefaultNames.value = true
   try {
     // The editor renders some Repeat instances in public display mode while
     // the page still uses editor credentials.
@@ -322,7 +277,7 @@ async function updateDefaultRecordNames(value) {
       t('builderToast.errorDataSourceDispatch', { name: source.name })
     )
   } finally {
-    loading.value = false
+    loadingDefaultNames.value = false
   }
 }
 

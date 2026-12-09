@@ -7,7 +7,7 @@ import { handleDispatchError } from '@baserow/modules/builder/utils/error'
 import _ from 'lodash'
 import { useElement } from './useElement'
 
-export function useCollectionElement(props, { shouldFetch = () => true } = {}) {
+export function useCollectionElement(props) {
   const store = useStore()
   const nuxtApp = useNuxtApp()
 
@@ -23,6 +23,7 @@ export function useCollectionElement(props, { shouldFetch = () => true } = {}) {
     elementType,
   } = allElement
   const fetchAtLoad = unref(elementType).fetchAtLoad
+  const active = ref(fetchAtLoad)
 
   // Only eagerly fetched collections need pagination and error state from SSR.
   // Lazy dropdowns keep this state local to each instance.
@@ -98,7 +99,7 @@ export function useCollectionElement(props, { shouldFetch = () => true } = {}) {
 
   const contentLoading = computed(() => {
     const loading = store.getters['elementContent/getLoading'](unref(element))
-    return loading && !elementIsInError.value
+    return active.value && loading && !elementIsInError.value
   })
 
   const dispatchContext = computed(() =>
@@ -130,9 +131,7 @@ export function useCollectionElement(props, { shouldFetch = () => true } = {}) {
     store.dispatch('elementContent/clearElementContent', payload)
 
   const canFetch = () => {
-    return (
-      shouldFetch() && !dataSourceInError.value && contentFetchEnabled.value
-    )
+    return active.value && !dataSourceInError.value && contentFetchEnabled.value
   }
 
   /** Override this if you want to handle content fetch errors */
@@ -198,7 +197,19 @@ export function useCollectionElement(props, { shouldFetch = () => true } = {}) {
     )
   }
 
+  const activate = async () => {
+    if (!active.value) {
+      active.value = true
+      await loadMore()
+    }
+  }
+
   const debouncedReset = () => {
+    // A lazy collection reads the latest inputs on activation. Scheduling a
+    // reset now would fetch page one twice if it opens during the debounce.
+    if (!active.value) {
+      return
+    }
     clearTimeout(resetTimeout.value)
     resetTimeout.value = setTimeout(() => {
       contentFetchEnabled.value = true
@@ -323,6 +334,7 @@ export function useCollectionElement(props, { shouldFetch = () => true } = {}) {
     clearElementContent,
 
     // methods
+    activate,
     debouncedReset,
     fetchContent,
     loadMore,

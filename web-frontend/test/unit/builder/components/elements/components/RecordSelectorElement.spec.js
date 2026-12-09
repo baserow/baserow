@@ -101,7 +101,7 @@ describe('RecordSelectorElement', () => {
     wrapper.unmount()
   })
 
-  test('does not paginate if API returns 400/404', async () => {
+  test.each([400, 404])('stops paginating after HTTP %i', async (status) => {
     const page = {
       id: 1,
       dataSources: [
@@ -140,14 +140,14 @@ describe('RecordSelectorElement', () => {
     }
     const workspace = {}
     const mode = 'public'
-    const element = {
+    const element = reactive({
       id: 1,
       type: 'record_selector',
       data_source_id: page.dataSources[0].id,
       items_per_page: 5,
       page_id: page.id,
-    }
-    store.dispatch('element/forceCreate', { page, element })
+    })
+    await store.dispatch('element/forceCreate', { page, element })
 
     const wrapper = await mountComponent({
       props: {
@@ -164,9 +164,6 @@ describe('RecordSelectorElement', () => {
       },
     })
 
-    // A mock server that mimics the data source dispatch endpoints.
-    // The first time it is called it returns a successful message, but the
-    // second time it returns a 400 response.
     const url = `builder/domains/published/data-source/${page.dataSources[0].id}/dispatch/`
     mockServer.mock
       .onPost(url)
@@ -181,38 +178,32 @@ describe('RecordSelectorElement', () => {
         has_next_page: true,
       })
       .onPost(url)
-      .reply(400, { message: 'Bad Request' })
+      .reply(status, { message: 'Could not load the next page' })
 
-    // The first time we trigger a next page, the server responds with 200
-    // therefore we should be able to fetch more content
-    await wrapper
-      .findAllComponents({ name: 'ABDropdown' })
-      .at(0)
-      .find('.ab-dropdown__selected')
-      .trigger('click')
-    await flushPromises()
-    expect(wrapper.element).toMatchSnapshot()
-    expect(mockServer.mock.history.post.length).toBe(1)
+    const expectFirstPage = () => {
+      expect(wrapper.find('.loading').exists()).toBe(false)
+      expect(
+        wrapper
+          .findAll('.ab-dropdownitem__item-link')
+          .map((item) => item.text())
+      ).toEqual(['First', 'Second', 'Third', 'Fourth', 'Fifth'])
+    }
 
-    // Then we trigger a few scroll events in the record selector element and
-    // confirm that the API is only called once
-    await wrapper
-      .findAllComponents({ name: 'ABDropdown' })
-      .at(0)
-      .find('.select__items')
-      .trigger('scroll')
+    await wrapper.get('.ab-dropdown__selected').trigger('click')
     await flushPromises()
-    expect(wrapper.element).toMatchSnapshot()
-    expect(mockServer.mock.history.post.length).toBe(2)
+    expectFirstPage()
+    expect(mockServer.mock.history.post).toHaveLength(1)
 
-    await wrapper
-      .findAllComponents({ name: 'ABDropdown' })
-      .at(0)
-      .find('.select__items')
-      .trigger('scroll')
+    await wrapper.get('.select__items').trigger('scroll')
     await flushPromises()
-    expect(wrapper.element).toMatchSnapshot()
-    expect(mockServer.mock.history.post.length).toBe(2)
+    expectFirstPage()
+    expect(mockServer.mock.history.post).toHaveLength(2)
+
+    await wrapper.get('.select__items').trigger('scroll')
+    await flushPromises()
+    expectFirstPage()
+    expect(mockServer.mock.history.post).toHaveLength(2)
+    wrapper.unmount()
   })
 
   test('uses the service type id property for record ids', async () => {

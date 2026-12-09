@@ -1,7 +1,21 @@
-import { computed, onBeforeUnmount, ref, unref, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  proxyRefs,
+  ref,
+  unref,
+  watch,
+} from 'vue'
 import _ from 'lodash'
 import { useNuxtApp } from '#app'
 import { FormContainerElementType } from '@baserow/modules/builder/elementTypes'
+import { DATA_SCOPES } from '@baserow/modules/builder/constants'
+
+// A field can only read earlier form values, so defaults cannot depend on each other.
+export function formContextAdditions(additions) {
+  return { ...additions, dataScope: DATA_SCOPES.PRECEDING_FORM_DATA }
+}
 
 export function useFormElement({
   element,
@@ -30,6 +44,7 @@ export function useFormElement({
       uniqueElementId.value
     )
   )
+  const formElementEdited = computed(() => formElementData.value.edited)
   const displayFormDataError = computed(
     () =>
       formElementData.value?.touched &&
@@ -63,11 +78,16 @@ export function useFormElement({
   }
 
   function onFormElementEdit() {
+    // Repetitions can have a public display mode inside the editor.
+    if (isEditMode.value || applicationContext.value.mode === 'editing') {
+      return false
+    }
     $store.dispatch('formData/setElementEdited', {
       page: unref(elementPage),
       wasEdited: true,
       uniqueElementId: uniqueElementId.value,
     })
+    return true
   }
 
   function handleFormElementChange() {
@@ -88,8 +108,10 @@ export function useFormElement({
       inputValue.value = value
     }
   )
+  // Reactive dependencies can yield a fresh array with the same contents.
+  // Only follow a changed default until the visitor edits the field.
   watch(resolvedDefaultValue, (value, previousValue) => {
-    if (!_.isEqual(value, previousValue) && !formElementData.value.edited) {
+    if (!_.isEqual(value, previousValue) && !formElementEdited.value) {
       inputValue.value = value
     }
   })
@@ -103,11 +125,39 @@ export function useFormElement({
 
   return {
     inputValue,
+    formElementData,
+    formElementEdited,
     resolvedDefaultValue,
     displayFormDataError,
     setFormData,
     onFormElementTouch,
     handleFormElementChange,
     onFormElementEdit,
+  }
+}
+
+export async function changeSelection(form, value) {
+  if (form.workflowActionsInProgress) {
+    return
+  }
+
+  const changed = !_.isEqual(form.inputValue, value)
+  form.inputValue = value
+  form.handleFormElementChange()
+  if (!changed || !form.onFormElementEdit()) {
+    return
+  }
+
+  // Store the new value before workflow formulas read it.
+  await nextTick()
+  return form.fireEvent(form.elementType.getEventByName(form.element, 'change'))
+}
+
+export function useChangeableFormElement(element) {
+  const form = useFormElement(element)
+  const selection = proxyRefs({ ...element, ...form })
+  return {
+    ...form,
+    onSelectionChange: (value) => changeSelection(selection, value),
   }
 }
