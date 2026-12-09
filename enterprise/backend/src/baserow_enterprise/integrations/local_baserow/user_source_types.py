@@ -148,7 +148,7 @@ class LocalBaserowUserSourceType(UserSourceType):
         """Load the table instance instead of the ID."""
 
         # We resolve the integration first
-        values = super().prepare_values(values, user)
+        values = super().prepare_values(values, user, instance=instance)
 
         if "table_id" in values:
             table_id = values.pop("table_id")

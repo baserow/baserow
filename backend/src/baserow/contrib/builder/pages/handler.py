@@ -3,6 +3,7 @@ from copy import deepcopy
 from typing import Any, Dict, List, Optional, Set, Tuple
 from zipfile import ZipFile
 
+from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.storage import Storage
 from django.db import IntegrityError, transaction
@@ -54,6 +55,7 @@ from baserow.contrib.builder.workflow_actions.handler import (
 )
 from baserow.core.cache import global_cache
 from baserow.core.exceptions import IdDoesNotExist
+from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.psycopg import is_unique_violation_error
 from baserow.core.registries import ImportExportConfig
 from baserow.core.storage import ExportZipFile
@@ -362,12 +364,17 @@ class PageHandler:
         )
 
     def duplicate_page(
-        self, page: Page, progress_builder: Optional[ChildProgressBuilder] = None
-    ):
+        self,
+        page: Page,
+        progress_builder: Optional[ChildProgressBuilder] = None,
+        *,
+        copied_by: AbstractUser | None = None,
+    ) -> Page:
         """
         Duplicates an existing page instance.
 
         :param page: The page that is being duplicated
+        :param copied_by: The actor requesting new integration associations.
         :param progress_builder: A progress object that can be used to report progress
         :raises ValueError: When the provided page is not an instance of Page.
         :return: The duplicated page
@@ -406,21 +413,27 @@ class PageHandler:
             ds.id: ds.id for ds in shared_data_sources
         }
 
+        # A page copy retains references within its application.
+        import_export_config = ImportExportConfig(
+            include_permission_data=True,
+            reduce_disk_space_usage=False,
+            exclude_sensitive_data=False,
+            is_duplicate=True,
+            copied_by=copied_by,
+        )
+        IntegrationHandler().prepare_integration_id_mapping(
+            id_mapping,
+            builder.workspace_id,
+            import_export_config,
+            application_id=builder.id,
+        )
+
         new_page_clone = self.import_page(
             builder,
             exported_page,
             progress=progress.create_child_builder(represents_progress=import_progress),
             id_mapping=id_mapping,
-            # Service types read `is_duplicate` to keep ids the mapping does
-            # not remap, such as the workflow an action starts or the table it
-            # writes to. A duplicate stays on this instance, so those ids still
-            # refer to the right objects; a file import would drop them.
-            import_export_config=ImportExportConfig(
-                include_permission_data=True,
-                reduce_disk_space_usage=False,
-                exclude_sensitive_data=False,
-                is_duplicate=True,
-            ),
+            import_export_config=import_export_config,
         )
 
         return new_page_clone

@@ -8,6 +8,7 @@ from baserow.api.applications.serializers import (
     PolymorphicApplicationResponseSerializer,
 )
 from baserow.api.polymorphic import PolymorphicSerializer
+from baserow.api.usage_permissions.serializers import UsagePermissionsField
 from baserow.core.integrations.models import Integration
 from baserow.core.integrations.registries import integration_type_registry
 
@@ -17,6 +18,15 @@ class IntegrationSerializer(serializers.ModelSerializer):
     Basic integration serializer mostly for returned values.
     """
 
+    usage_permissions = UsagePermissionsField(read_only=True)
+    can_associate = serializers.BooleanField(read_only=True)
+
+    def to_representation(self, instance: Integration) -> dict:
+        """Minimize response objects whose prepared association decision denies access."""
+        if getattr(instance, "can_associate", None) is False:
+            return {"id": instance.id, "can_associate": False}
+        return super().to_representation(instance)
+
     type = serializers.SerializerMethodField(help_text="The type of the integration.")
 
     @extend_schema_field(OpenApiTypes.STR)
@@ -25,7 +35,15 @@ class IntegrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Integration
-        fields = ("id", "application_id", "type", "name", "order")
+        fields = (
+            "id",
+            "application_id",
+            "type",
+            "name",
+            "order",
+            "usage_permissions",
+            "can_associate",
+        )
         extra_kwargs = {
             "id": {"read_only": True},
             "application_id": {"read_only": True},
@@ -44,6 +62,12 @@ class PolymorphicIntegrationSerializer(PolymorphicSerializer):
     registry = integration_type_registry
     request = False
 
+    def to_representation(self, instance: Integration) -> dict:
+        data = super().to_representation(instance)
+        if data.get("can_associate") is False:
+            return {"id": data["id"], "can_associate": False}
+        return data
+
 
 class CreateIntegrationSerializer(serializers.ModelSerializer):
     """
@@ -56,6 +80,7 @@ class CreateIntegrationSerializer(serializers.ModelSerializer):
         required=True,
         help_text="The type of the integration.",
     )
+    usage_permissions = UsagePermissionsField()
     before_id = serializers.IntegerField(
         required=False,
         help_text="If provided, creates the integration before the integration with "
@@ -64,10 +89,11 @@ class CreateIntegrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Integration
-        fields = ("before_id", "type", "name")
+        fields = ("before_id", "type", "name", "usage_permissions")
 
 
 class UpdateIntegrationSerializer(serializers.ModelSerializer):
+    usage_permissions = UsagePermissionsField()
     application_id = serializers.IntegerField(
         required=False,
         help_text="Moves the integration to this application, which can only be the "
@@ -77,7 +103,7 @@ class UpdateIntegrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Integration
-        fields = ("name", "application_id")
+        fields = ("name", "application_id", "usage_permissions")
         extra_kwargs = {
             "name": {"required": False},
         }

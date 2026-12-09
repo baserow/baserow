@@ -16,12 +16,14 @@ from baserow.contrib.integrations.api.local_baserow.serializers import (
 )
 from baserow.contrib.integrations.local_baserow.models import LocalBaserowIntegration
 from baserow.core.identities.service import IdentityService
+from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.integrations.exceptions import IntegrationImproperlyConfigured
 from baserow.core.integrations.registries import IntegrationType
 from baserow.core.integrations.types import IntegrationDict
 from baserow.core.models import Application, Workspace
 from baserow.core.registries import ImportExportConfig, subject_type_registry
 from baserow.core.types import Subject
+from baserow.core.usage_permissions.handler import UsagePermissions
 from baserow.core.user.identity import is_identity
 
 logger = logging.getLogger(__name__)
@@ -42,6 +44,7 @@ class AuthorizedSubjectSerializerField(serializers.Field):
 class LocalBaserowIntegrationType(IntegrationType):
     type = "local_baserow"
     model_class = LocalBaserowIntegration
+    usage_subject_fields = ("authorized_subject_type", "authorized_subject_id")
 
     class SerializedDict(IntegrationDict):
         authorized_subject_type: Optional[str]
@@ -139,12 +142,10 @@ class LocalBaserowIntegrationType(IntegrationType):
                 # An unavailable subject must not silently grant the editor's authority.
                 values.pop("authorized_subject_id", None)
                 values.pop("authorized_subject_type", None)
-                return super().prepare_values(
-                    values, user, application=application, instance=instance
-                )
-            subject_type = subject_type_registry.get_by_model(user)
-            values["authorized_subject_type"] = subject_type.type
-            values["authorized_subject_id"] = user.id
+            else:
+                subject_type = subject_type_registry.get_by_model(user)
+                values["authorized_subject_type"] = subject_type.type
+                values["authorized_subject_id"] = user.id
         elif subject_id is None or subject_type_name is None:
             raise serializers.ValidationError(
                 "authorized_subject_id and authorized_subject_type must be provided together."
@@ -171,6 +172,9 @@ class LocalBaserowIntegrationType(IntegrationType):
             ) == (subject_type_name, subject_id)
             if is_identity(subject) and not is_current_binding:
                 IdentityService().check_can_bind(user, workspace)
+                UsagePermissions.check(
+                    IdentityUsagePermissionsHandler.get(subject), user, workspace
+                )
 
         return super().prepare_values(
             values, user, application=application, instance=instance
@@ -262,7 +266,7 @@ class LocalBaserowIntegrationType(IntegrationType):
             subject_type, subject_id, include_trash=True
         )
         return is_identity(subject) and not IdentityService().can_copy_binding(
-            workspace, import_export_config
+            workspace, import_export_config, identity=subject
         )
 
     def import_serialized(
@@ -327,6 +331,10 @@ class LocalBaserowIntegrationType(IntegrationType):
             cache=cache,
         )
         return integration
+
+    def get_usage_subject(self, instance: LocalBaserowIntegration) -> Subject | None:
+        """Return the authorization subject whose usage policy also applies."""
+        return instance.specific.authorized_subject_including_trash
 
     def get_context_data(self, instance: LocalBaserowIntegration) -> Optional[Dict]:
         try:

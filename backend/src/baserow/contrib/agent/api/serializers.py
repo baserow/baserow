@@ -80,14 +80,16 @@ class AgentApplicationSerializer(serializers.ModelSerializer):
 
 
 class AgentRunAsSerializer(serializers.Serializer):
-    type = serializers.CharField(allow_null=True)
+    type = serializers.CharField(allow_null=True, required=False)
     id = serializers.IntegerField(allow_null=True)
-    name = serializers.CharField(allow_null=True)
-    trashed = serializers.BooleanField()
+    name = serializers.CharField(allow_null=True, required=False)
+    trashed = serializers.BooleanField(required=False)
+    can_associate = serializers.BooleanField(required=False)
     status = serializers.ChoiceField(
+        required=False,
         choices=[
             state.value for state in AgentRunAsState if state != AgentRunAsState.UNSET
-        ]
+        ],
     )
 
 
@@ -236,6 +238,8 @@ class AgentConfigurationSerializer(serializers.Serializer):
         run_as = configuration.run_as
         if run_as.status == AgentRunAsState.UNSET:
             return None
+        if run_as.can_associate is False:
+            return {"id": run_as.subject_id, "can_associate": False}
         return {
             "type": run_as.subject_type,
             "id": run_as.subject_id,
