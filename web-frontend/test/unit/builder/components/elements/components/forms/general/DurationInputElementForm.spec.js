@@ -1,7 +1,16 @@
-import { defineComponent } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 
 import DurationInputElementForm from '@baserow/modules/builder/components/elements/components/forms/general/DurationInputElementForm.vue'
+
+const InjectedFormulaInputStub = defineComponent({
+  name: 'InjectedFormulaInput',
+  props: {
+    modelValue: { type: Object, default: () => ({}) },
+    placeholder: { type: String, default: '' },
+  },
+  template: '<div />',
+})
 
 const DropdownItemStub = defineComponent({
   name: 'DropdownItem',
@@ -13,7 +22,7 @@ const DropdownItemStub = defineComponent({
 })
 
 describe('DurationInputElementForm', () => {
-  const mountComponent = () => {
+  const mountComponent = (durationFormat = 'h:mm') => {
     return mountSuspended(DurationInputElementForm, {
       props: {
         defaultValues: {
@@ -21,7 +30,7 @@ describe('DurationInputElementForm', () => {
           default_value: {},
           placeholder: {},
           required: false,
-          duration_format: 'h:mm',
+          duration_format: durationFormat,
           styles: {},
         },
       },
@@ -35,7 +44,7 @@ describe('DurationInputElementForm', () => {
         },
         stubs: {
           FormGroup: { template: '<div><slot /></div>' },
-          InjectedFormulaInput: true,
+          InjectedFormulaInput: InjectedFormulaInputStub,
           CustomStyleButton: true,
           Checkbox: true,
           Dropdown: { template: '<div><slot /></div>' },
@@ -63,6 +72,20 @@ describe('DurationInputElementForm', () => {
       ['d h mm', 'd h m (1d 2h 3m)'],
       ['d h mm ss', 'd h m s (1d 2h 3m 4s)'],
     ])
+
+    wrapper.unmount()
+  })
+
+  test('hints the selected format example in the placeholder input', async () => {
+    const wrapper = await mountComponent('d h')
+    const placeholderInput = () =>
+      wrapper.findAllComponents(InjectedFormulaInputStub)[2]
+
+    expect(placeholderInput().props('placeholder')).toBe('1d 2h')
+
+    wrapper.vm.values.duration_format = 'h:mm:ss'
+    await nextTick()
+    expect(placeholderInput().props('placeholder')).toBe('1:23:40')
 
     wrapper.unmount()
   })

@@ -37,7 +37,7 @@
     >
       <InjectedFormulaInput
         v-model="values.placeholder"
-        :placeholder="$t('generalForm.placeholderPlaceholder')"
+        :placeholder="placeholderHint"
       />
     </FormGroup>
     <FormGroup
@@ -99,6 +99,16 @@ export default {
     }
   },
   computed: {
+    /**
+     * The example of the selected format, which the input shows to visitors
+     * while the placeholder is left empty.
+     */
+    placeholderHint() {
+      return (
+        DURATION_FORMATS.get(this.values.duration_format)?.example ||
+        this.$t('generalForm.placeholderPlaceholder')
+      )
+    },
     /**
      * The format choices with labels written the way formulas write them, so
      * `h:mm:ss.sss` reads `h:mm:ss.fff` like in `to_duration()`. The stored keys
