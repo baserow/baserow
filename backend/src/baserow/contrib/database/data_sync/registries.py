@@ -462,6 +462,19 @@ class TwoWaySyncStrategy(Instance, ABC):
         sync is enabled.
         """
 
+    def deactivate_two_way_sync(self, data_sync: DataSync, deactivation_reason: str):
+        """
+        Turns off the two-way sync of the data sync and makes its synced fields
+        read-only.
+
+        :param data_sync: The data sync to turn the two-way sync off for.
+        :param deactivation_reason: Why the two-way sync was turned off.
+        """
+
+        raise NotImplementedError(
+            "Two-way sync strategy must implement the `deactivate_two_way_sync` method."
+        )
+
     def rows_created(
         self, task_context: Context, serialized_rows: List[dict], data_sync: DataSync
     ):
