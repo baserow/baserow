@@ -626,6 +626,8 @@
     "description": "Send an email from a connected Google account.",
     "integrationRequired": "Select a Google integration.",
     "recipientRequired": "Enter at least one recipient.",
-    "consentRequired": "Connect Google and grant permission to send Gmail messages."
+    "consentRequired": "Connect Google and grant permission to send Gmail messages.",
+    "messageId": "Message ID",
+    "threadId": "Thread ID"
   }
 }

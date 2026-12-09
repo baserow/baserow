@@ -80,7 +80,9 @@ for the web-client configuration.
 
 For a local test, use a custom client:
 
-1. Open a Baserow Automation application, then open its **Integrations** settings.
+1. Open a Baserow Automation or Application Builder application, then open its
+   **Integrations** settings. Database button actions also offer integration
+   creation and editing from their integration dropdown.
 2. Add a **Google** integration and give it a recognizable name.
 3. Choose **Custom client**, then paste the **Client ID** and **Client secret**
    from Google into the corresponding fields.
@@ -97,7 +99,8 @@ Builders do not need to enter the installation's secret in each integration.
 
 ## Test a Gmail action
 
-1. Add a **Gmail send email** action to an Automation workflow.
+1. Add a **Gmail send email** action to an Automation workflow, an Application
+   Builder workflow, or a Database button field.
 2. Select the connected Google integration.
 3. If Baserow asks for Gmail sending permission, sign in through the action's
    account form and grant that permission.

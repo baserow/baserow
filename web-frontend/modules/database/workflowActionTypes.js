@@ -13,6 +13,7 @@ import {
 } from '@baserow/modules/integrations/core/serviceTypes'
 import { SlackWriteMessageServiceType } from '@baserow/modules/integrations/slack/serviceTypes'
 import { SlackBotIntegrationType } from '@baserow/modules/integrations/slack/integrationTypes'
+import { GoogleGmailSendEmailServiceType } from '@baserow/modules/integrations/google/serviceTypes'
 import { WORKFLOW_STATES } from '@baserow/modules/automation/components/enums'
 import { resolveFormula } from '@baserow/modules/core/formula'
 import RuntimeFormulaContext from '@baserow/modules/core/runtimeFormulaContext'
@@ -995,5 +996,48 @@ export class CoreStartWorkflowWorkflowActionType extends DatabaseWorkflowActionS
       return this.app.$i18n.t('databaseWorkflowActionType.startWorkflowNotLive')
     }
     return null
+  }
+}
+
+export class GoogleGmailSendEmailWorkflowActionType extends DatabaseExternalWorkflowActionType {
+  static getType() {
+    return 'google_gmail_send_email'
+  }
+  getOrder() {
+    return 65
+  }
+  get icon() {
+    return 'iconoir-mail'
+  }
+  get name() {
+    return this.app.$i18n.t('googleGmail.name')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleGmailSendEmailServiceType.getType()
+    )
+  }
+  get serviceFormProps() {
+    return { allowIntegrationEditing: true }
+  }
+  get needsIntegration() {
+    return true
+  }
+  /** Expose message references to formulas before a service instance exists. */
+  get baselineDataSchema() {
+    return {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'string',
+          title: this.app.$i18n.t('googleGmail.messageId'),
+        },
+        threadId: {
+          type: 'string',
+          title: this.app.$i18n.t('googleGmail.threadId'),
+        },
+      },
+    }
   }
 }

@@ -1,6 +1,6 @@
 {
     "type": "feature",
-    "message": "Adds Google integrations and Gmail email actions to automations",
+    "message": "Adds Gmail email actions to automations, applications and database buttons",
     "issue_origin": "github",
     "issue_number": 6589,
     "domain": "integration",
