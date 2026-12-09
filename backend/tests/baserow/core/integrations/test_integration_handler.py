@@ -735,3 +735,47 @@ def test_preparation_preserves_explicit_and_mirrored_integration_mappings():
         IntegrationHandler().prepare_integration_id_mapping(id_mapping, 1, DUPLICATE)
         assert id_mapping["integrations"] is integrations
     assert integrations.get(7) == 7
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("mapping_kind", ["new", "identity", "mirror", "remapped"])
+@pytest.mark.parametrize("allowed", [False, True])
+def test_prepare_mapping_filters_shared_references_but_preserves_copies(
+    data_fixture, mapping_kind, allowed
+):
+    """Delegation filters retained IDs without overwriting an imported copy's ID."""
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    shared = data_fixture.create_local_baserow_integration(
+        application=data_fixture.create_shared_application(workspace=workspace),
+        user=admin,
+        usage_permissions=[
+            {
+                "subject_type": "auth.User",
+                "subject_id": member.id if allowed else admin.id,
+            }
+        ],
+    )
+    copy = data_fixture.create_local_baserow_integration(
+        application=data_fixture.create_builder_application(workspace=workspace),
+        user=member,
+    )
+    mapping = {}
+    if mapping_kind == "mirror":
+        mapping["integrations"] = MirrorDict()
+    elif mapping_kind != "new":
+        mapping["integrations"] = {
+            shared.id: copy.id if mapping_kind == "remapped" else shared.id
+        }
+
+    IntegrationHandler().prepare_integration_id_mapping(
+        mapping,
+        workspace.id,
+        ImportExportConfig(
+            include_permission_data=True, is_duplicate=True, copied_by=member
+        ),
+    )
+
+    expected = copy.id if mapping_kind == "remapped" else shared.id if allowed else None
+    assert mapping["integrations"].get(shared.id) == expected

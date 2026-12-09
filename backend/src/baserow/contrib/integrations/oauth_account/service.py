@@ -83,7 +83,11 @@ class OAuthAccountService:
         :return: The integration.
         """
 
-        integration = IntegrationHandler().get_integration(integration_id).specific
+        integration = (
+            IntegrationHandler()
+            .get_integration(integration_id, with_cache=True)
+            .specific
+        )
         if type(integration) is not self.model:
             raise IntegrationDoesNotExist()
         CoreHandler().check_permissions(
@@ -310,6 +314,10 @@ class OAuthAccountService:
         :return: The integration.
         """
 
-        integration = IntegrationHandler().get_integration(integration_id).specific
+        integration = (
+            IntegrationHandler()
+            .get_integration(integration_id, with_cache=True)
+            .specific
+        )
         integration_updated.send(self, integration=integration, user=user)
         return integration

@@ -16,6 +16,7 @@ from baserow.core.registry import (
     ModelRegistryMixin,
     Registry,
 )
+from baserow.core.types import Subject
 
 from .exceptions import IntegrationCredentialRequired
 from .models import Integration
@@ -58,6 +59,7 @@ class IntegrationType(
     SerializedDict: Type[IntegrationDictSubClass]
     parent_property_name = "application"
     id_mapping_name = "integrations"
+    usage_subject_fields: tuple[str, str] | None = None
 
     """
     An integration type define a specific integration with a given external service.
@@ -259,6 +261,14 @@ class IntegrationType(
         """
         Hook to trigger any post import logic.
         """
+
+    def get_usage_subject(self, instance: Integration) -> Subject | None:
+        """Return the identity supplying usage permissions, if this type has one.
+
+        The default does not resolve the subtype: credential-based integrations
+        have no subject whose usage policy needs checking.
+        """
+        return None
 
     def get_context_data(self, instance: Integration) -> Optional[Dict]:
         """

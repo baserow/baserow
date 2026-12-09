@@ -33,15 +33,46 @@ from baserow.core.integrations.signals import (
     integration_updated,
 )
 from baserow.core.integrations.types import IntegrationForUpdate, UpdatedIntegration
+from baserow.core.integrations.usage_permissions import (
+    IntegrationUsagePermissionsHandler,
+)
 from baserow.core.models import Application, SharedApplication, Workspace
 from baserow.core.registries import application_type_registry
 from baserow.core.trash.handler import TrashHandler
+from baserow.core.usage_permissions.handler import UsagePermissions
+from baserow.core.usage_permissions.types import UsagePolicy
 from baserow.core.utils import extract_undo_redo_values
 
 
 class IntegrationService:
     def __init__(self):
         self.handler = IntegrationHandler()
+
+    def _validate_usage_permissions(
+        self,
+        user: AbstractUser,
+        application: Application,
+        policy: UsagePolicy,
+        previous_policy: UsagePolicy = None,
+    ) -> None:
+        """Only workspace administrators may restrict workspace integrations."""
+        from rest_framework import serializers
+
+        if not self.handler.is_shared_application(application):
+            if policy is None:
+                return
+            raise serializers.ValidationError(
+                {
+                    "usage_permissions": "Only workspace integrations have a usage policy."
+                }
+            )
+        CoreHandler().check_permissions(
+            user,
+            CreateIntegrationWorkspaceOperationType.type,
+            workspace=application.workspace,
+            context=application.workspace,
+        )
+        UsagePermissions.validate(policy, application.workspace, previous_policy)
 
     def get_default_integration(
         self, user: AbstractUser, application: Application, integration_type: str | None
@@ -65,6 +96,7 @@ class IntegrationService:
             integration
             for integration in self.handler.get_usable_integrations(application)
             if integration.get_type().type == integration_type
+            and IntegrationUsagePermissionsHandler.allows_association(integration, user)
         ]
         if not integrations:
             return None
@@ -148,6 +180,19 @@ class IntegrationService:
             context=integration,
         )
 
+    @staticmethod
+    def _with_usage_permissions(
+        user: AbstractUser, integrations: List[Integration]
+    ) -> List[Integration]:
+        """Add response eligibility only to freshly read instances, never domain caches."""
+        for integration in integrations:
+            integration.can_associate = (
+                IntegrationUsagePermissionsHandler.allows_association(
+                    integration, user, with_cache=True
+                )
+            )
+        return integrations
+
     def get_integration(self, user: AbstractUser, integration_id: int) -> Integration:
         """
         Returns an integration instance from the database. Also checks the user
@@ -158,7 +203,7 @@ class IntegrationService:
         :return: The integration instance.
         """
 
-        integration = self.handler.get_integration(integration_id)
+        integration = self.handler.get_integration(integration_id, with_cache=True)
 
         CoreHandler().check_permissions(
             user,
@@ -167,7 +212,7 @@ class IntegrationService:
             context=integration,
         )
 
-        return integration
+        return self._with_usage_permissions(user, [integration])[0]
 
     def get_integrations(
         self, user: AbstractUser, application: Application
@@ -200,8 +245,15 @@ class IntegrationService:
             workspace=application.workspace,
         )
 
-        return self.handler.get_integrations(
-            application=application, base_queryset=user_integrations
+        return self._with_usage_permissions(
+            user,
+            list(
+                self.handler.get_integrations(
+                    application=application,
+                    base_queryset=user_integrations,
+                    with_cache=True,
+                )
+            ),
         )
 
     def check_can_use_workspace_integrations(
@@ -250,7 +302,9 @@ class IntegrationService:
         user: AbstractUser,
         integration: Integration,
         application: Application,
-    ):
+        *,
+        existing_integration_id: int | None = None,
+    ) -> None:
         """
         Checks that the user may use the integration from the given application:
         read it when it is one of the application's own, and see the workspace
@@ -261,9 +315,14 @@ class IntegrationService:
         :param user: The user to check.
         :param integration: The integration the user wants to use.
         :param application: The application the integration is used from.
+        :param existing_integration_id: The integration ID already stored on the
+            consumer, if any. Retaining it skips association permissions while
+            preserving the general read and workspace checks.
         :raises PermissionException: When the user isn't allowed.
         """
 
+        if integration.id != existing_integration_id:
+            IntegrationUsagePermissionsHandler.check_association(integration, user)
         if integration.application_id == application.id:
             CoreHandler().check_permissions(
                 user,
@@ -310,13 +369,16 @@ class IntegrationService:
         return (
             shared_application,
             integration_types,
-            [
-                integration
-                for integration in self.handler.get_integrations(
-                    application=shared_application
-                )
-                if integration.get_type().type in integration_types
-            ],
+            self._with_usage_permissions(
+                user,
+                [
+                    integration
+                    for integration in self.handler.get_integrations(
+                        application=shared_application, with_cache=True
+                    )
+                    if integration.get_type().type in integration_types
+                ],
+            ),
         )
 
     def create_integration(
@@ -351,6 +413,10 @@ class IntegrationService:
             context=context,
         )
 
+        if "usage_permissions" in kwargs:
+            self._validate_usage_permissions(
+                user, application, kwargs["usage_permissions"]
+            )
         prepared_values = integration_type.prepare_values(
             kwargs, user, application=application
         )
@@ -378,7 +444,9 @@ class IntegrationService:
             before_id=before.id if before else None,
         )
 
-        return new_integration
+        return self._with_usage_permissions(
+            user, [self.handler.get_integration(new_integration.id, with_cache=True)]
+        )[0]
 
     def _check_secret_dependencies(
         self,
@@ -465,6 +533,20 @@ class IntegrationService:
                 context=context,
             )
 
+        if "usage_permissions" in kwargs:
+            self._validate_usage_permissions(
+                user,
+                target_application or integration.application,
+                kwargs["usage_permissions"],
+                previous_policy=(
+                    IntegrationUsagePermissionsHandler.policy_model.objects.filter(
+                        integration_id=integration.id
+                    )
+                    .values_list("subjects", flat=True)
+                    .first()
+                ),
+            )
+
         integration_type = integration.get_type()
 
         self._check_secret_dependencies(integration, integration_type, kwargs)
@@ -505,7 +587,10 @@ class IntegrationService:
             previous_application=previous_application,
         )
 
-        return UpdatedIntegration(integration, original_values, new_values)
+        response = self._with_usage_permissions(
+            user, [self.handler.get_integration(integration.id, with_cache=True)]
+        )[0]
+        return UpdatedIntegration(response, original_values, new_values)
 
     def delete_integration(self, user: AbstractUser, integration: IntegrationForUpdate):
         """
@@ -582,7 +667,9 @@ class IntegrationService:
 
         integration_moved.send(self, integration=integration, before=before, user=user)
 
-        return integration
+        return self._with_usage_permissions(
+            user, [self.handler.get_integration(integration.id, with_cache=True)]
+        )[0]
 
     def recalculate_full_orders(self, user: AbstractUser, application: Application):
         """

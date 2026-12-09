@@ -7,6 +7,9 @@ from baserow.contrib.integrations.mcp.models import MCPServerIntegration
 from baserow.contrib.integrations.microsoft.models import MicrosoftIntegration
 from baserow.contrib.integrations.slack.models import SlackBotIntegration
 from baserow.core.integrations.registries import integration_type_registry
+from baserow.core.integrations.usage_permissions import (
+    IntegrationUsagePermissionsHandler,
+)
 
 
 class IntegrationFixtures:
@@ -99,6 +102,8 @@ class IntegrationFixtures:
         if "order" not in kwargs:
             kwargs["order"] = model_class.get_last_order(application)
 
+        policy = kwargs.pop("usage_permissions", None)
         integration = model_class.objects.create(application=application, **kwargs)
-
+        if policy is not None:
+            IntegrationUsagePermissionsHandler.set(integration, policy)
         return integration
