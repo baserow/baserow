@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Write PostgreSQL queries with Kuma, which suggests queries from the columns of a table you pick.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "integration",
+    "bullet_points": [],
+    "created_at": "2026-12-08"
+}

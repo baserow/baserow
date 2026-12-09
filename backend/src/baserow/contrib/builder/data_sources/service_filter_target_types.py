@@ -19,6 +19,7 @@ from baserow.contrib.integrations.local_baserow.service_filters.exceptions impor
 )
 from baserow.contrib.integrations.local_baserow.service_filters.registries import (
     ServiceFilterTargetType,
+    ServiceTargetContext,
 )
 from baserow.core.exceptions import InstanceTypeDoesNotExist
 from baserow.core.formula import get_parse_tree_for_formula
@@ -35,6 +36,7 @@ from baserow.core.formula.parser.parser import convert_string_literal_token_to_s
 from baserow.core.formula.registries import formula_runtime_function_registry
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Workspace
+from baserow.core.user_sources.models import UserSource
 from baserow.core.utils import to_path
 
 # Only earlier data sources are available, matching the formula picker and dispatch.
@@ -159,6 +161,47 @@ class BuilderDataSourceServiceFilterTargetType(ServiceFilterTargetType):
             return None
 
         return check
+
+    def get_context(
+        self, user: AbstractUser, owner: DataSource
+    ) -> ServiceTargetContext:
+        page = owner.page
+        where = (
+            "shared by all the pages of the application"
+            if page.shared
+            else f"on the page {page.name}, at {page.path}"
+        )
+        return ServiceTargetContext(
+            description=(
+                f"The data source {owner.name} of an application, {where}. Its "
+                "rows are shown on the page."
+            ),
+            query_rules=[
+                "Don't add a LIMIT or OFFSET: Baserow pages the rows itself.",
+                "A list has an ORDER BY, so a row keeps its place from one page to "
+                "the next.",
+                "One row is e.g. the row whose id is in a page parameter.",
+            ],
+            ideas_rules=[
+                "Each is something a page like this one would really show, e.g. the "
+                "orders of the customer the page is about, the account of the "
+                "logged-in user, or the latest rows.",
+                "Use the page's parameters when they fit: a parameter fits a column "
+                "when its name matches it, e.g. `customer_id`, or when it's the "
+                "page's `id` and the page path names the table the column belongs "
+                "or points to, e.g. `customer_id` on /customer/:id. A parameter "
+                "that fits no column of the tables is left out: on /customer/:id, "
+                "`id` is a customer's id, never a product's.",
+                "Use the logged-in user only when it's listed under \"Available "
+                "data for formulas\", e.g. a customer whose email is the user's "
+                "email.",
+                'In a request, say "the page parameter <name>" or "the '
+                "logged-in user's <property>\".",
+            ],
+            can_read_user=UserSource.objects.filter(
+                application_id=page.builder_id
+            ).exists(),
+        )
 
     def describe_formula_values(self) -> str:
         return (

@@ -262,3 +262,35 @@
   align-items: center;
   gap: 4px;
 }
+
+.kuma-inline-prompt__done-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kuma-inline-prompt__done-details {
+  font-size: 12px;
+  color: $palette-neutral-900;
+}
+
+.kuma-inline-prompt__label {
+  padding: 12px 14px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: $palette-neutral-1200;
+}
+
+// Under the host's own fields, the request is a field like them.
+.kuma-inline-prompt__textarea--framed.form-textarea {
+  width: auto;
+  margin: 0 14px 12px;
+  padding: 8px 12px;
+  border: 1px solid $palette-neutral-400;
+
+  @include elevation($elevation-low);
+
+  &:focus {
+    border: 1px solid $palette-blue-500;
+  }
+}

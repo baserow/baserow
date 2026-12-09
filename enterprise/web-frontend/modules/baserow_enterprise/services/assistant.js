@@ -163,11 +163,11 @@ export default (client) => {
     },
 
     /** Run a targeted Kuma action with the common inline-prompt contract. */
-    async runAction(action, prompt, parameters) {
+    async runAction(action, prompt, parameters, { signal } = {}) {
       const { data } = await client.post(
         '/assistant/actions/',
         { action, prompt, parameters },
-        { baseURL: getAssistantBaseURL(client) }
+        { baseURL: getAssistantBaseURL(client), signal }
       )
       return data
     },
