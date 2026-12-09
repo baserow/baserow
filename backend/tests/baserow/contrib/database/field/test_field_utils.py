@@ -49,7 +49,7 @@ def test_deferred_field_import_in_the_same_table(data_fixture):
             table, field_name, field_deps, partial(import_field_callback, field_name)
         )
 
-    deferred_field_importer.run_deferred_field_imports({table.id: {}})
+    deferred_field_importer.run_deferred_field_imports({table.id: {}}, {})
 
     assert imported_fields == ["f1", "f2", "f3", "f4"]
 
@@ -99,7 +99,8 @@ def test_deferred_field_import_in_different_tables(data_fixture):
         {
             table_a.id: {link_a_to_b.name: link_a_to_b},
             table_b.id: {link_b_to_a.name: link_b_to_a},
-        }
+        },
+        {},
     )
 
     assert imported_fields == [
