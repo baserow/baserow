@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "iCal, GitLab and Jira data syncs check every address they connect to, including redirects, and sync errors show fixed messages",
+    "issue_origin": "github",
+    "issue_number": 7066,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-08"
+}

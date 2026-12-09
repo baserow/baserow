@@ -8,6 +8,7 @@ from baserow.contrib.database.data_sync.exceptions import SyncError
 from baserow.contrib.database.data_sync.registries import DataSyncProperty, DataSyncType
 from baserow.contrib.database.data_sync.utils import (
     compare_date,
+    get_data_sync_blocked_url_error,
     get_data_sync_request_function,
 )
 from baserow.contrib.database.fields.models import (
@@ -324,11 +325,13 @@ class GitLabIssuesDataSyncType(DataSyncType):
                 page += 1
         except UnacceptableAddressException:
             raise SyncError(
-                "The provided GitLab URL is not allowed because it points to a "
-                "private address or non-standard port."
+                get_data_sync_blocked_url_error(
+                    "The provided GitLab URL is not allowed because it points to a "
+                    "private address or non-standard port."
+                )
             )
-        except RequestException as e:
-            raise SyncError(f"Error fetching GitLab Issues: {str(e)}")
+        except RequestException:
+            raise SyncError("Could not fetch GitLab issues from the provided URL.")
 
         return issues
 

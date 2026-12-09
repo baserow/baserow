@@ -280,8 +280,8 @@ class GitHubIssuesDataSyncType(DataSyncType):
 
                 issues.extend(data)
                 page += 1
-        except RequestException as e:
-            raise SyncError(f"Error fetching GitHub Issues: {str(e)}")
+        except RequestException:
+            raise SyncError("Could not fetch GitHub issues from the provided URL.")
 
         return issues
 

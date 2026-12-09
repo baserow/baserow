@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, time, timezone
 from unittest.mock import patch
 
@@ -7,6 +8,7 @@ from django.test.utils import override_settings
 from django.utils import timezone as django_timezone
 
 import pytest
+import requests
 import responses
 from freezegun.api import freeze_time
 
@@ -1288,3 +1290,61 @@ def test_update_data_sync_target_change_needs_token(
     )
     data_sync.refresh_from_db()
     assert getattr(data_sync, target_field) == new_value
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@responses.activate
+@pytest.mark.parametrize(
+    "type_name,synced_property,values,source",
+    [
+        (
+            "gitlab_issues",
+            "id",
+            {
+                "gitlab_url": "http://10.0.0.5:9",
+                "gitlab_project_id": "1",
+                "gitlab_access_token": "test",
+            },
+            "GitLab",
+        ),
+        (
+            "jira_issues",
+            "jira_id",
+            {
+                "jira_url": "http://10.0.0.5:9",
+                "jira_project_key": "",
+                "jira_username": "test@test.nl",
+                "jira_api_token": "test",
+            },
+            "Jira",
+        ),
+    ],
+)
+def test_sync_connection_error_hides_details(
+    enterprise_data_fixture, type_name, synced_property, values, source
+):
+    responses.add(
+        responses.GET,
+        re.compile(r".*"),
+        body=requests.ConnectionError("HTTPConnectionPool(host='10.0.0.5', port=9)"),
+    )
+    enterprise_data_fixture.enable_enterprise()
+    user = enterprise_data_fixture.create_user()
+    database = enterprise_data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name=type_name,
+        synced_properties=[synced_property],
+        **values,
+    )
+
+    data_sync = handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    assert (
+        data_sync.last_error
+        == f"Could not fetch {source} issues from the provided URL."
+    )

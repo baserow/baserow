@@ -483,7 +483,7 @@ def test_create_data_sync_table_invalid_access_token(
     assert response_json["error"] == "ERROR_SYNC_ERROR"
     assert (
         response_json["detail"]
-        == "Error fetching HubSpot properties: 401 Client Error: Unauthorized for url: https://api.hubapi.com/crm/v3/properties/contacts?archived=false"
+        == "Could not fetch HubSpot contacts: HubSpot answered with status 401."
     )
 
 
