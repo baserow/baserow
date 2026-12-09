@@ -192,6 +192,7 @@ def test_only_services_that_reach_outside_are_external():
     }
 
     assert external == {
+        "google_gmail_send_email",
         "http_request",
         "http_get",
         "smtp_email",

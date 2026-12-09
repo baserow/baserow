@@ -101,6 +101,14 @@ class OAuthAccountIntegrationTypeMixin:
             for name in self.model_class.get_connection_fields()
         ]
 
+    def get_sign_in_creation_values(self) -> dict:
+        """
+        :return: The values an integration a sign-in creates starts with, so
+            the client the sign-in went through is the one it keeps using.
+        """
+
+        return {}
+
     def get_api_urls(self) -> list[URLResolver]:
         # The sign-in endpoints are shared by every OAuth account type, and
         # registered once by the integrations plugin.

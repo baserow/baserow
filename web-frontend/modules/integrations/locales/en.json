@@ -608,5 +608,24 @@
   "microsoftIntegrationForm": {
     "workAccount": "Work or school account",
     "personalAccount": "Personal account"
+  },
+  "googleIntegration": {
+    "name": "Google",
+    "clientMode": "OAuth client",
+    "defaultClient": "Baserow client",
+    "customClient": "Custom client",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "clientSecretKeep": "Client secret (leave empty to keep)",
+    "redirectUri": "Authorized redirect URI",
+    "saveFirst": "Save this integration, then edit it to connect your Google account.",
+    "saveChanges": "Save client changes before connecting. Changing the OAuth client requires reconnecting."
+  },
+  "googleGmail": {
+    "name": "Gmail send email",
+    "description": "Send an email from a connected Google account.",
+    "integrationRequired": "Select a Google integration.",
+    "recipientRequired": "Enter at least one recipient.",
+    "consentRequired": "Connect Google and grant permission to send Gmail messages."
   }
 }
