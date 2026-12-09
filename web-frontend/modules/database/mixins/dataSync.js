@@ -135,6 +135,7 @@ export default {
       }
     },
     async update(table, values, syncTable = true) {
+      this.hideError()
       this.updateLoading = true
 
       try {
@@ -150,6 +151,7 @@ export default {
         if (syncTable) {
           await this.syncTable(this.table)
         }
+        return true
       } catch (error) {
         if (error.handler && error.handler.code === 'ERROR_SYNC_ERROR') {
           this.showError(
@@ -157,9 +159,10 @@ export default {
             error.handler.detail
           )
           error.handler.handled()
-          return
+          return false
         }
         this.handleError(error)
+        return false
       } finally {
         this.updateLoading = false
       }

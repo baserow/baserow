@@ -130,18 +130,35 @@ class DataSyncType(
     integrations.
     """
 
+    extending_sync_requires_secrets: bool = False
+    """
+    If True, an update that turns on a property that wasn't synced before,
+    `auto_add_new_properties` or two-way sync must re-supply every secret in
+    `secret_field_dependencies` in the same request.
+    """
+
     sensitive_fields: List[str] = []
     """
     Fields that contain secrets (passwords, tokens, API keys) and must be excluded
     from workspace exports.
     """
 
-    def prepare_values(self, user: AbstractUser, values: Dict) -> Dict:
+    def prepare_values(
+        self,
+        user: AbstractUser,
+        values: Dict,
+        instance: Optional["DataSync"] = None,
+        extends_sync: bool = False,
+    ) -> Dict:
         """
         A hook that can validate or changes the provided values.
 
         :param user: The user on whose behalf the data sync is created or updated.
         :param values: The values that were provided.
+        :param instance: The data sync as it is before the update, or `None` when
+            it's created.
+        :param extends_sync: Whether the update turns on a property that wasn't
+            synced before, `auto_add_new_properties` or two-way sync.
         :return: The values that were validated and updates by the data sync type.
         """
 
