@@ -42,9 +42,15 @@ from baserow.core.generative_ai.exceptions import (
 from baserow.core.handler import CoreHandler
 from baserow.core.jobs.handler import JobHandler
 from baserow.core.jobs.registries import job_type_registry
-from baserow_premium.api.fields.errors import ERROR_AI_FIELD_PROMPT_INVALID
+from baserow_premium.api.fields.errors import (
+    ERROR_AI_FIELD_PROMPT_INVALID,
+    ERROR_AI_FIELD_READ_ONLY,
+)
 from baserow_premium.fields.actions import GenerateFormulaWithAIActionType
-from baserow_premium.fields.exceptions import AIFieldPromptInvalidError
+from baserow_premium.fields.exceptions import (
+    AIFieldPromptInvalidError,
+    AIFieldReadOnlyError,
+)
 from baserow_premium.fields.job_types import GenerateAIValuesJobType
 from baserow_premium.fields.models import AIField
 from baserow_premium.license.features import PREMIUM
@@ -87,6 +93,7 @@ class AsyncGenerateAIFieldValuesView(APIView):
                     "ERROR_GENERATIVE_AI_DOES_NOT_EXIST",
                     "ERROR_MODEL_DOES_NOT_BELONG_TO_TYPE",
                     "ERROR_AI_FIELD_PROMPT_INVALID",
+                    "ERROR_AI_FIELD_READ_ONLY",
                 ]
             ),
             404: get_error_schema(
@@ -107,6 +114,7 @@ class AsyncGenerateAIFieldValuesView(APIView):
             ModelDoesNotBelongToType: ERROR_MODEL_DOES_NOT_BELONG_TO_TYPE,
             ViewDoesNotExist: ERROR_VIEW_DOES_NOT_EXIST,
             AIFieldPromptInvalidError: ERROR_AI_FIELD_PROMPT_INVALID,
+            AIFieldReadOnlyError: ERROR_AI_FIELD_READ_ONLY,
         }
     )
     @validate_body(GenerateAIFieldValueViewSerializer, return_validated=True)

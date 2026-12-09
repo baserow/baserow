@@ -30,12 +30,13 @@ from baserow_premium.prompts import get_generate_formula_prompt
 
 from .ai_file import AIFile
 from .constants import AI_FIELD_USAGE_FEATURE, AI_FORMULA_USAGE_FEATURE
-from .exceptions import AIFieldEmptyPromptError
+from .exceptions import AIFieldEmptyPromptError, AIFieldReadOnlyError
 from .pydantic_models import BaserowFormulaModel
 from .registries import ai_field_output_registry
 
 if TYPE_CHECKING:
     from baserow.contrib.database.table.models import GeneratedTableModel
+    from baserow.contrib.database.views.models import View
     from baserow.core.generative_ai.registries import GenerativeAIModelType
     from baserow_premium.fields.models import AIField
 
@@ -49,19 +50,22 @@ class AIFieldHandler:
         row_id: int,
         value: Any,
         model: type[GeneratedTableModel],
+        view: View | None = None,
     ) -> bool:
         """
         Save a generated value using the field's current rich text setting.
 
         The row read also retrieves the setting, avoiding a separate field query
         for every result. A missing setting means the field was trashed, converted,
-        or changed output type, so the prepared result must not be written.
+        changed output type or became read only, so the prepared result must not be
+        written.
 
         :param user: The user on whose behalf the value is saved.
         :param ai_field: The field configuration used to generate the value.
         :param row_id: The row receiving the value.
         :param value: The prepared AI output.
         :param model: The generated table model used by the job.
+        :param view: The view the job generates values for, if any.
         :return: Whether the field still accepts this generation's output.
         :raises RowDoesNotExist: If the row was trashed during generation.
         """
@@ -70,11 +74,13 @@ class AIFieldHandler:
         from .models import AIField
 
         current_setting = AIField.objects.filter(
-            pk=ai_field.pk, ai_output_type=ai_field.ai_output_type
+            pk=ai_field.pk, ai_output_type=ai_field.ai_output_type, read_only=False
         ).values("long_text_enable_rich_text")[:1]
         queryset = model.objects.annotate(
             _ai_generation_rich_text=Subquery(current_setting)
         ).enhance_by_fields()
+        if view is not None:
+            view.refresh_from_db()
         row_handler = RowHandler()
         with transaction.atomic():
             row = row_handler.get_row_for_update(
@@ -104,9 +110,36 @@ class AIFieldHandler:
                 row,
                 {ai_field.db_column: value},
                 model=model,
+                view=view,
                 values_already_prepared=True,
             )
         return True
+
+    @classmethod
+    def check_can_generate_values(
+        cls,
+        user: AbstractUser,
+        ai_field: AIField,
+        model: type[GeneratedTableModel] | None = None,
+        view: View | None = None,
+    ):
+        """
+        Checks that the user may write generated values in the AI field, like when
+        editing its cells by hand.
+
+        :param user: The user on whose behalf the values are generated.
+        :param ai_field: The AI field to generate values for.
+        :param model: The table model, if it has already been generated.
+        :param view: The view the values are generated for, if any.
+        :raises PermissionDenied: If the user may not edit the field's cells.
+        :raises AIFieldReadOnlyError: If the field is read only.
+        """
+
+        RowHandler().check_can_update_row_values(
+            user, ai_field.table, [{ai_field.db_column: None}], model=model, view=view
+        )
+        if ai_field.read_only:
+            raise AIFieldReadOnlyError()
 
     @classmethod
     def get_valid_model_type_or_raise(

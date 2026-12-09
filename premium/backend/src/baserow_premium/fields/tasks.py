@@ -7,8 +7,13 @@ from celery_singleton import DuplicateTaskError, Singleton
 
 from baserow.celery_singleton_backend import SingletonAutoRescheduleFlag
 from baserow.config.celery import app
+from baserow.contrib.database.fields.signals import field_updated
+from baserow.core.exceptions import PermissionException
 from baserow.core.jobs.handler import JobHandler
-from baserow_premium.fields.exceptions import AIFieldPromptInvalidError
+from baserow_premium.fields.exceptions import (
+    AIFieldPromptInvalidError,
+    AIFieldReadOnlyError,
+)
 from baserow_premium.fields.job_types import GenerateAIValuesJobType
 from baserow_premium.fields.models import AIField, AIFieldScheduledUpdate
 from baserow_premium.license.features import PREMIUM
@@ -20,6 +25,14 @@ PERIODIC_CHECK_TIME_LIMIT = 60 * PERIODIC_CHECK_MINUTES
 
 def _get_singleton_autoreschedule_flag(field_id: int) -> SingletonAutoRescheduleFlag:
     return SingletonAutoRescheduleFlag(f"ai_field_generation_lock_{field_id}")
+
+
+def _turn_auto_update_off(field: AIField):
+    field.ai_auto_update = False
+    field.ai_auto_update_user = None
+    field.save(update_fields=["ai_auto_update", "ai_auto_update_user"])
+    field.refresh_from_db()
+    field_updated.send(None, field=field, related_fields=[], user=None)
 
 
 def _schedule_generate_ai_value_generation(field_id: int):
@@ -81,9 +94,7 @@ def generate_scheduled_ai_field_generation(field_id: int):
     if not user or not LicenseHandler.user_has_feature(
         PREMIUM, user, field.table.database.workspace
     ):
-        field.ai_auto_update = False
-        field.ai_auto_update_user = None
-        field.save()
+        _turn_auto_update_off(field)
         return
 
     flag = _get_singleton_autoreschedule_flag(field_id)
@@ -102,6 +113,9 @@ def generate_scheduled_ai_field_generation(field_id: int):
     except AIFieldPromptInvalidError:
         # The prompt is broken, so there's nothing to generate. The scheduled rows
         # are kept so they can be processed once the prompt is fixed.
+        return
+    except (PermissionException, AIFieldReadOnlyError):
+        _turn_auto_update_off(field)
         return
 
     if job.failed:
