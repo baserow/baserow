@@ -16,14 +16,12 @@ from baserow.contrib.integrations.api.local_baserow.serializers import (
 )
 from baserow.contrib.integrations.local_baserow.models import LocalBaserowIntegration
 from baserow.core.identities.service import IdentityService
-from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.integrations.exceptions import IntegrationImproperlyConfigured
 from baserow.core.integrations.registries import IntegrationType
 from baserow.core.integrations.types import IntegrationDict
 from baserow.core.models import Application, Workspace
 from baserow.core.registries import ImportExportConfig, subject_type_registry
 from baserow.core.types import Subject
-from baserow.core.usage_permissions.handler import UsagePermissions
 from baserow.core.user.identity import is_identity
 
 logger = logging.getLogger(__name__)
@@ -172,8 +170,17 @@ class LocalBaserowIntegrationType(IntegrationType):
             ) == (subject_type_name, subject_id)
             if is_identity(subject) and not is_current_binding:
                 IdentityService().check_can_bind(user, workspace)
-                UsagePermissions.check(
-                    IdentityUsagePermissionsHandler.get(subject), user, workspace
+                from baserow.core.handler import CoreHandler
+                from baserow.core.identities.handler import IdentityHandler
+                from baserow.core.identities.operations import (
+                    AssociateIdentityOperationType,
+                )
+
+                CoreHandler().check_permissions(
+                    user,
+                    AssociateIdentityOperationType.type,
+                    workspace=workspace,
+                    context=IdentityHandler.get_workspace_user(subject),
                 )
 
         return super().prepare_values(
@@ -331,10 +338,6 @@ class LocalBaserowIntegrationType(IntegrationType):
             cache=cache,
         )
         return integration
-
-    def get_usage_subject(self, instance: LocalBaserowIntegration) -> Subject | None:
-        """Return the authorization subject whose usage policy also applies."""
-        return instance.specific.authorized_subject_including_trash
 
     def get_context_data(self, instance: LocalBaserowIntegration) -> Optional[Dict]:
         try:

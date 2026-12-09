@@ -162,17 +162,34 @@ class IntegrationHandler:
             specific=actor is not None,
             with_cache=actor is not None,
         )
-        for integration in candidates:
-            if has_mapping and integrations.get(integration.id) != integration.id:
-                continue
-            integrations[integration.id] = (
-                integration.id
-                if actor is None
-                or IntegrationUsagePermissionsHandler.allows_association(
-                    integration, actor, with_cache=True
-                )
-                else None
+        candidates = [
+            integration
+            for integration in candidates
+            if not has_mapping or integrations.get(integration.id) == integration.id
+        ]
+        if actor is None:
+            for integration in candidates:
+                integrations[integration.id] = integration.id
+        else:
+            from baserow.core.integrations.operations import (
+                AssociateIntegrationOperationType,
             )
+            from baserow.core.models import Workspace
+            from baserow.core.types import PermissionCheck
+
+            checks = [
+                PermissionCheck(
+                    actor, AssociateIntegrationOperationType.type, integration
+                )
+                for integration in candidates
+            ]
+            decisions = CoreHandler().check_multiple_permissions(
+                checks, workspace=Workspace.objects.get(pk=workspace_id)
+            )
+            for check in checks:
+                integrations[check.context.id] = (
+                    check.context.id if decisions[check] else None
+                )
 
     def get_integration_for_import(
         self,

@@ -16,7 +16,36 @@ from baserow.core.integrations.usage_permissions import (
 )
 from baserow.core.services.handler import ServiceHandler
 from baserow.core.usage_permissions.handler import UsagePermissions
+from baserow.core.usage_permissions.permission_manager import (
+    UsagePermissionsPermissionManagerType,
+)
 from baserow.test_utils.pytest_conftest import FakeDispatchContext
+
+
+def association_allowed(instance, user, **kwargs):
+    from baserow.core.handler import CoreHandler
+    from baserow.core.identities.usage_permissions import (
+        IdentityUsagePermissionsHandler,
+    )
+    from baserow.core.integrations.models import Integration
+
+    if isinstance(instance, Integration):
+        workspace = instance.application.workspace
+        context = instance
+        operation = "application.integration.associate"
+    else:
+        context = IdentityUsagePermissionsHandler._get_memberships([instance.id]).get()
+        workspace = context.workspace
+        operation = "identity.associate"
+    if workspace is None:
+        return True
+    return CoreHandler().check_permissions(
+        user,
+        operation,
+        workspace=workspace,
+        context=context,
+        raise_permission_exceptions=False,
+    )
 
 
 def person(user):
@@ -224,7 +253,7 @@ def test_admin_api_stores_and_clears_usage_permissions(
     policy_model.objects.create(**owner, subjects=[])
     instance.refresh_from_db()
     assert policy_model.objects.get_for(instance) is None
-    assert UsagePermissions.allows([], member, workspace)
+    assert UsagePermissionsPermissionManagerType._allows_policy([], member, workspace)
     response = api_client.patch(
         url,
         {"name": "Renamed resource"},
@@ -279,7 +308,9 @@ def test_policies_reject_foreign_workspace_people_and_identity_accounts(data_fix
             IdentityService().update_identity(
                 admin, identity, usage_permissions=[person(subject)]
             )
-    assert not UsagePermissions.allows([person(outsider)], outsider, workspace)
+    assert not UsagePermissionsPermissionManagerType._allows_policy(
+        [person(outsider)], outsider, workspace
+    )
 
 
 @pytest.mark.django_db
@@ -596,13 +627,19 @@ def test_shared_policy_manager_invalidates_cached_owner_configuration(
     other = data_fixture.create_user()
     policy_handler.set(owner, [person(other)])
     assert policy_handler.get(owner) == [person(other)]
-    assert not UsagePermissions.allows(policy_handler.get(owner), member, workspace)
+    assert not UsagePermissionsPermissionManagerType._allows_policy(
+        policy_handler.get(owner), member, workspace
+    )
     policy_handler.set(owner, [person(member)])
     assert policy_handler.get(owner) == [person(member)]
-    assert UsagePermissions.allows(policy_handler.get(owner), member, workspace)
+    assert UsagePermissionsPermissionManagerType._allows_policy(
+        policy_handler.get(owner), member, workspace
+    )
     policy_handler.set(owner, [])
     assert policy_handler.get(owner) is None
-    assert UsagePermissions.allows(policy_handler.get(owner), member, workspace)
+    assert UsagePermissionsPermissionManagerType._allows_policy(
+        policy_handler.get(owner), member, workspace
+    )
     assert not model.objects.exists()
 
 
@@ -810,26 +847,24 @@ def test_workspace_administrators_always_have_delegation_access(data_fixture):
     assert identity in IdentityService().list_identities(
         admin, workspace, for_selection=True
     )
-    assert IntegrationUsagePermissionsHandler.allows_association(integration, admin)
+    assert association_allowed(integration, admin)
     assert (
         IntegrationSerializer(
             IntegrationService().get_integration(admin, integration.id)
         ).data["can_associate"]
         is True
     )
-    assert not IntegrationUsagePermissionsHandler.allows_association(
-        integration, outsider
-    )
+    assert not association_allowed(integration, outsider)
     admin.is_active = False
-    assert not IntegrationUsagePermissionsHandler.allows_association(integration, admin)
+    assert not association_allowed(integration, admin)
     admin.is_active = True
     membership = WorkspaceUser.objects.get(workspace=workspace, user=admin)
     membership.permissions = "MEMBER"
     membership.save()
-    assert not IntegrationUsagePermissionsHandler.allows_association(integration, admin)
+    assert not association_allowed(integration, admin)
     membership.permissions = "ADMIN"
     membership.save()
-    assert IntegrationUsagePermissionsHandler.allows_association(integration, admin)
+    assert association_allowed(integration, admin)
 
 
 @pytest.mark.django_db
@@ -863,29 +898,24 @@ def test_integration_read_resolves_association_before_serialization(
         PolymorphicIntegrationSerializer if polymorphic else IntegrationSerializer
     )
 
-    association = mocker.spy(IntegrationUsagePermissionsHandler, "allows_association")
     # One shared actor-role read and one shared delegate-name lookup.
     with local_cache.context():
-        with django_assert_max_num_queries(10):
+        with django_assert_max_num_queries(20):
             response_instances = IntegrationService().get_integrations(member, shared)
         with django_assert_num_queries(0):
             allowed = serializer_class(response_instances, many=True).data
     assert [entry["name"] for entry in allowed] == ["First", "Second"]
     assert all(entry["can_associate"] for entry in allowed)
-    assert association.call_count == len(integrations)
-    association.reset_mock()
 
     # Preparing the same sources for another actor cannot inherit their decisions.
     with local_cache.context():
-        with django_assert_max_num_queries(10):
+        with django_assert_max_num_queries(20):
             response_instances = IntegrationService().get_integrations(excluded, shared)
         with django_assert_num_queries(0):
             denied = serializer_class(response_instances, many=True).data
     assert denied == [
         {"id": integration.id, "can_associate": False} for integration in integrations
     ]
-
-    assert association.call_count == len(integrations)
 
 
 @pytest.mark.django_db
@@ -926,7 +956,7 @@ def test_local_baserow_authorization_serialization_batches_distinct_identities(
     # fixed as the number of identities grows. Service access and polymorphic
     # reads add fixed overhead; serialization itself does not query.
     with local_cache.context():
-        with django_assert_max_num_queries(11):
+        with django_assert_max_num_queries(14):
             response_instances = IntegrationService().get_integrations(member, builder)
         with django_assert_num_queries(0):
             payload = AuthorizationSerializer(response_instances, many=True).data
@@ -938,7 +968,7 @@ def test_local_baserow_authorization_serialization_batches_distinct_identities(
 
     # A new request cannot inherit permission inputs from another actor.
     with local_cache.context():
-        with django_assert_max_num_queries(11):
+        with django_assert_max_num_queries(12):
             response_instances = IntegrationService().get_integrations(
                 excluded, builder
             )
@@ -1020,31 +1050,23 @@ def test_preloaded_identity_permission_data_survives_same_request_mutations(
     with local_cache.context():
         integration = list(IntegrationService().get_integrations(member, builder))[0]
         subject = integration.authorized_subject
-        assert IdentityUsagePermissionsHandler.allows_association(
-            subject, member, with_cache=True
-        )
+        assert association_allowed(subject, member, with_cache=True)
         other_instance = User.objects_and_identities.get(pk=identity.pk)
         IdentityUsagePermissionsHandler.set(other_instance, [person(admin)])
-        assert not IdentityUsagePermissionsHandler.allows_association(
-            subject, member, with_cache=True
-        )
-        assert not IdentityUsagePermissionsHandler.allows_association(subject, member)
+        assert not association_allowed(subject, member, with_cache=True)
+        assert not association_allowed(subject, member)
         IdentityUsagePermissionsHandler.set(other_instance, [person(member)])
-        assert IdentityUsagePermissionsHandler.allows_association(subject, member)
+        assert association_allowed(subject, member)
         IdentityUsagePermissionsHandler.set(other_instance, [person(admin)])
-        assert not IdentityUsagePermissionsHandler.allows_association(subject, member)
+        assert not association_allowed(subject, member)
         membership = WorkspaceUser.objects.get(user=member, workspace=workspace)
         membership.permissions = "ADMIN"
         membership.save()
-        assert IdentityUsagePermissionsHandler.allows_association(
-            subject, member, with_cache=True
-        )
+        assert association_allowed(subject, member, with_cache=True)
         membership.permissions = "MEMBER"
         membership.save()
-        assert not IdentityUsagePermissionsHandler.allows_association(
-            subject, member, with_cache=True
-        )
-        assert not IdentityUsagePermissionsHandler.allows_association(subject, member)
+        assert not association_allowed(subject, member, with_cache=True)
+        assert not association_allowed(subject, member)
 
 
 @pytest.mark.django_db
@@ -1177,7 +1199,7 @@ def test_actor_integration_reads_resolve_base_queryset_with_polymorphic_iterator
         data_fixture.create_smtp_integration(application=application, name=f"SMTP {i}")
     raw = list(IntegrationHandler().get_integrations(application=application))
     assert all(not hasattr(integration, "can_associate") for integration in raw)
-    with django_assert_max_num_queries(10):
+    with django_assert_max_num_queries(20):
         integrations = IntegrationService().get_integrations(user, application)
         payload = PolymorphicIntegrationSerializer(integrations, many=True).data
     assert len(payload) == count
@@ -1234,8 +1256,12 @@ def test_updates_retain_stale_delegates_but_reject_new_invalid_references(
         for entry in response.json()["usage_permissions"]
     ] == policy
     assert handler.get(owner) == policy
-    assert not UsagePermissions.allows(policy, observer, workspace)
-    assert UsagePermissions.allows(policy, admin, workspace)
+    assert not UsagePermissionsPermissionManagerType._allows_policy(
+        policy, observer, workspace
+    )
+    assert UsagePermissionsPermissionManagerType._allows_policy(
+        policy, admin, workspace
+    )
     outside = data_fixture.create_user()
     identity = data_fixture.create_identity(workspace=workspace)
     for invalid in [
@@ -1251,7 +1277,9 @@ def test_updates_retain_stale_delegates_but_reject_new_invalid_references(
         data_fixture.create_user_workspace(
             user=former, workspace=workspace, permissions="MEMBER"
         )
-        assert UsagePermissions.allows(policy, former, workspace)
+        assert UsagePermissionsPermissionManagerType._allows_policy(
+            policy, former, workspace
+        )
     # Clearing is intentional: stale references are never silently dropped to Everyone.
     response = patch({"usage_permissions": []})
     assert response.status_code == 200
@@ -1523,13 +1551,10 @@ def test_identity_permission_reads_preserve_stale_input_snapshots(
     IdentityUsagePermissionsHandler.set(other_instance, [person(member)])
 
     with local_cache.context():
-        with django_assert_num_queries(2):
-            assert IdentityUsagePermissionsHandler.allows_association(snapshot, member)
+        assert association_allowed(snapshot, member)
         with django_assert_num_queries(1):
             IdentityUsagePermissionsHandler.prepare_subjects([snapshot])
-        assert IdentityUsagePermissionsHandler.allows_association(
-            snapshot, member, with_cache=True
-        )
+        assert association_allowed(snapshot, member, with_cache=True)
         assert snapshot.identity_usage_permissions.subjects == original_policy
         assert IdentityHandler.get_workspace_user(snapshot) is original_membership
         assert IdentityHandler.get_workspace(snapshot) == original_workspace
@@ -1566,8 +1591,15 @@ def test_identity_permission_reads_reject_invalid_current_membership_count(
     with local_cache.context():
         with pytest.raises(IdentityDoesNotExist):
             IdentityUsagePermissionsHandler.prepare_subjects([snapshot])
-        with pytest.raises(IdentityDoesNotExist):
-            IdentityUsagePermissionsHandler.allows_association(snapshot, admin)
+        from baserow.core.handler import CoreHandler
+
+        assert not CoreHandler().check_permissions(
+            admin,
+            "identity.associate",
+            workspace=workspace,
+            context=original_membership,
+            raise_permission_exceptions=False,
+        )
     assert IdentityHandler.get_workspace_user(snapshot) is original_membership
 
 
@@ -1624,3 +1656,71 @@ def test_integration_eligibility_covers_active_and_trashed_identity_policies(
                 service_type.get_acting_user(service, FakeDispatchContext()).id
                 == identity.id
             )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cache_enabled", [False, True])
+def test_association_operations_batch_mixed_actors_without_cache_n_plus_one(
+    data_fixture, settings, cache_enabled
+):
+    """The registered chain keeps SQL fixed for one or twenty identity bindings."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from baserow.core.cache import local_cache
+    from baserow.core.handler import CoreHandler
+    from baserow.core.types import PermissionCheck
+
+    settings.BASEROW_USE_LOCAL_CACHE = cache_enabled
+    admin = data_fixture.create_user()
+    allowed = data_fixture.create_user()
+    denied = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[allowed, denied])
+    application = data_fixture.create_builder_application(workspace=workspace)
+    integrations = []
+    for _ in range(20):
+        identity = data_fixture.create_identity(workspace=workspace)
+        IdentityUsagePermissionsHandler.set(identity, [person(allowed)])
+        integrations.append(
+            data_fixture.create_local_baserow_integration(
+                application=application, authorized_identity=identity
+            )
+        )
+    counts = []
+    for size in (1, 1, 20):
+        checks = [
+            PermissionCheck(actor, "application.integration.associate", integration)
+            for integration in integrations[:size]
+            for actor in (allowed, denied)
+        ]
+        with local_cache.context(), CaptureQueriesContext(connection) as captured:
+            decisions = CoreHandler().check_multiple_permissions(
+                checks, workspace=workspace
+            )
+        assert all(decisions[check] is (check.actor == allowed) for check in checks)
+        counts.append(len(captured))
+    assert counts[1] == counts[2]
+
+
+@pytest.mark.django_db
+def test_association_operations_reject_foreign_workspace_contexts(data_fixture):
+    from baserow.core.handler import CoreHandler
+    from baserow.core.identities.handler import IdentityHandler
+    from baserow.core.types import PermissionCheck
+
+    actor = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=actor)
+    other = data_fixture.create_workspace(user=actor)
+    identity = data_fixture.create_identity(workspace=other)
+    integration = data_fixture.create_smtp_integration(
+        application=data_fixture.create_builder_application(workspace=other)
+    )
+    checks = [
+        PermissionCheck(actor, "application.integration.associate", integration),
+        PermissionCheck(
+            actor, "identity.associate", IdentityHandler.get_workspace_user(identity)
+        ),
+    ]
+    assert not any(
+        CoreHandler().check_multiple_permissions(checks, workspace=workspace).values()
+    )

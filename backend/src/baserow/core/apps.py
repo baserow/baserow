@@ -198,6 +198,13 @@ class CoreConfig(AppConfig):
         permission_manager_type_registry.register(
             WorkspaceRoleAvailabilityPermissionManagerType()
         )
+        from baserow.core.usage_permissions.permission_manager import (
+            UsagePermissionsPermissionManagerType,
+        )
+
+        permission_manager_type_registry.register(
+            UsagePermissionsPermissionManagerType()
+        )
         permission_manager_type_registry.register(CorePermissionManagerType())
         permission_manager_type_registry.register(StaffOnlyPermissionManagerType())
         permission_manager_type_registry.register(BasicPermissionManagerType())
@@ -345,6 +352,13 @@ class CoreConfig(AppConfig):
         operation_type_registry.register(CreateIdentityOperationType())
         operation_type_registry.register(UpdateIdentityOperationType())
         operation_type_registry.register(DeleteIdentityOperationType())
+        from baserow.core.identities.operations import AssociateIdentityOperationType
+        from baserow.core.integrations.operations import (
+            AssociateIntegrationOperationType,
+        )
+
+        operation_type_registry.register(AssociateIdentityOperationType())
+        operation_type_registry.register(AssociateIntegrationOperationType())
         operation_type_registry.register(BindIdentityOperationType())
         operation_type_registry.register(CreateScopedIdentityOperationType())
 

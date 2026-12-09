@@ -7,6 +7,9 @@ from django.test.utils import CaptureQueriesContext
 import pytest
 
 from baserow.core.cache import local_cache
+from baserow.core.usage_permissions.permission_manager import (
+    UsagePermissionsPermissionManagerType,
+)
 from baserow_enterprise.role.handler import RoleAssignmentHandler
 from baserow_enterprise.role.models import Role
 from baserow_enterprise.teams.exceptions import (
@@ -455,7 +458,9 @@ def test_usage_policies_batch_team_data(
         UsagePermissions.prepare_subject_names(policies)
         UsagePermissions.prepare_usage_permissions(policies)
         assert all(
-            UsagePermissions.allows(policy, member, workspace, with_cache=True)
+            UsagePermissionsPermissionManagerType._allows_policy(
+                policy, member, workspace, with_cache=True
+            )
             for policy in policies
         )
         payloads = [
@@ -488,15 +493,25 @@ def test_usage_team_data_refreshes_after_mutations(
     policy = [{"subject_type": "baserow_enterprise.Team", "subject_id": team.id}]
     with local_cache.context():
         UsagePermissions.prepare_usage_permissions([policy])
-        assert UsagePermissions.allows(policy, member, workspace, with_cache=True)
-        assert not UsagePermissions.allows(policy, identity, workspace, with_cache=True)
+        assert UsagePermissionsPermissionManagerType._allows_policy(
+            policy, member, workspace, with_cache=True
+        )
+        assert not UsagePermissionsPermissionManagerType._allows_policy(
+            policy, identity, workspace, with_cache=True
+        )
         membership.delete()
-        assert not UsagePermissions.allows(policy, member, workspace, with_cache=True)
-        assert not UsagePermissions.allows(policy, member, workspace)
+        assert not UsagePermissionsPermissionManagerType._allows_policy(
+            policy, member, workspace, with_cache=True
+        )
+        assert not UsagePermissionsPermissionManagerType._allows_policy(
+            policy, member, workspace
+        )
         TeamHandler().bulk_create_subjects(
             team, [{"subject_id": member.id, "subject_type": "auth.User"}]
         )
-        assert UsagePermissions.allows(policy, member, workspace, with_cache=True)
+        assert UsagePermissionsPermissionManagerType._allows_policy(
+            policy, member, workspace, with_cache=True
+        )
         team.name = "Updated team"
         team.save()
         assert (
@@ -507,13 +522,19 @@ def test_usage_team_data_refreshes_after_mutations(
         )
         team.workspace = other_workspace
         team.save()
-        assert not UsagePermissions.allows(policy, member, workspace, with_cache=True)
+        assert not UsagePermissionsPermissionManagerType._allows_policy(
+            policy, member, workspace, with_cache=True
+        )
         team.workspace = workspace
         team.trashed = True
         team.save()
-        assert not UsagePermissions.allows(policy, member, workspace, with_cache=True)
+        assert not UsagePermissionsPermissionManagerType._allows_policy(
+            policy, member, workspace, with_cache=True
+        )
         # Direct workspace admins keep their bypass even for an unavailable team.
-        assert UsagePermissions.allows(policy, admin, workspace, with_cache=True)
+        assert UsagePermissionsPermissionManagerType._allows_policy(
+            policy, admin, workspace, with_cache=True
+        )
 
 
 @pytest.mark.django_db
