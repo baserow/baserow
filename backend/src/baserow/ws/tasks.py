@@ -7,6 +7,7 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE, REALTIME_QUEUE
 from baserow.ws.telemetry import run_database_sync
 from baserow.ws.types import ChannelGroupMessage, PayloadMap
 
@@ -168,7 +169,7 @@ def _run_ai_provider_renderer(
             pass
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def force_disconnect_users(
     self, user_ids: List[int], ignore_web_socket_ids: Optional[List[str]] = None
 ):
@@ -245,7 +246,7 @@ async def send_messages_to_channel_group(
         )
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_to_users(
     self,
     user_ids: List[int],
@@ -287,7 +288,7 @@ def broadcast_to_users(
     )
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_to_permitted_users(
     self,
     workspace_id: int,
@@ -357,7 +358,7 @@ def broadcast_to_permitted_users(
     broadcast_to_users(user_ids, payload, ignore_web_socket_id=ignore_web_socket_id)
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_to_users_individual_payloads(
     self, payload_map: PayloadMap, ignore_web_socket_id: Optional[str] = None
 ):
@@ -386,7 +387,7 @@ def broadcast_to_users_individual_payloads(
     )
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_ai_provider_update(
     self, workspace_id: int | None, model_availability_updated: bool
 ) -> None:
@@ -650,7 +651,7 @@ def _send_ai_provider_instance_update(
         broadcast_to_users(user_ids, dict(bounded_payload))
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_many_to_channel_group(
     self,
     payloads: list[tuple[str, Dict[str, Any]]],
@@ -685,7 +686,7 @@ def broadcast_many_to_channel_group(
     async_to_sync(send_messages_to_channel_group)(channel_layer, messages)
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_to_channel_group(
     self,
     channel_group_name: str,
@@ -722,7 +723,7 @@ def broadcast_to_channel_group(
     )
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_to_group(
     self,
     workspace_id: int,
@@ -755,7 +756,7 @@ def broadcast_to_group(
     broadcast_to_users(user_ids, payload, ignore_web_socket_id)
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_to_groups(
     self,
     workspace_ids: Iterable[int],
@@ -812,7 +813,7 @@ def _get_application_readers(application: "Application") -> list["AbstractUser"]
     )
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_application_created(
     self, application_id: int, ignore_web_socket_id: Optional[str] = None
 ):
@@ -872,7 +873,7 @@ def broadcast_application_created(
     broadcast_to_users_individual_payloads(payload_map, ignore_web_socket_id)
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def broadcast_application_pending_counts(
     self, application_id: int, user_ids: list[int] | None
 ) -> None:
@@ -922,7 +923,7 @@ def broadcast_application_pending_counts(
     )
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def cleanup_old_realtime_events(self):
     """
     Trim expired replay data, including data left after recording is disabled.

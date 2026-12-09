@@ -146,7 +146,10 @@ def test_celery_queue_size_exceed_outside_limits(
 @pytest.mark.django_db
 @override_settings(BASEROW_MAX_HEALTHY_CELERY_QUEUE_SIZE=10)
 @patch("baserow.api.health.views.get_celery_queue_size", kwargs={"queue": "celery"})
-@pytest.mark.parametrize("queue", ["celery", "export", "chat_run"])
+@pytest.mark.parametrize(
+    "queue",
+    ["celery", "realtime", "automation_workflow", "export", "maintenance", "chat_run"],
+)
 def test_celery_queue_size_exceed_queue_name(
     mock_get_size, data_fixture, api_client, queue
 ):

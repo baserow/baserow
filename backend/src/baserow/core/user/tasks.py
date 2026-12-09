@@ -4,11 +4,12 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 
 User = get_user_model()
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def check_pending_account_deletion(self):
     """
     Periodic tasks that delete pending deletion user account that has overcome the
@@ -20,7 +21,7 @@ def check_pending_account_deletion(self):
     UserHandler().delete_expired_users_and_related_workspaces_if_last_admin()
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def flush_expired_tokens(self):
     """
     Flushes the expired blacklisted refresh tokens.
@@ -33,7 +34,7 @@ def flush_expired_tokens(self):
     ).delete()
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def clean_up_user_log_entry(self):
     """
     Execute job cleanup for UserLogEntry.
@@ -47,7 +48,7 @@ def clean_up_user_log_entry(self):
     UserHandler().delete_user_log_entries_older_than(cutoff_datetime)
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def share_onboarding_details_with_baserow(self, **kwargs):
     """
     Task wrapper that calls the `share_onboarding_details_with_baserow` method.

@@ -5,6 +5,7 @@ from django.conf import settings
 from celery_singleton import Singleton
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 
 CLEANUP_TIME_LIMIT_SECONDS = (
     settings.BASEROW_ENTERPRISE_AUDIT_LOG_CLEANUP_INTERVAL_MINUTES * 60
@@ -13,7 +14,7 @@ CLEANUP_TIME_LIMIT_SECONDS = (
 
 @app.task(
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     base=Singleton,
     raise_on_duplicate=False,
     lock_expiry=CLEANUP_TIME_LIMIT_SECONDS,

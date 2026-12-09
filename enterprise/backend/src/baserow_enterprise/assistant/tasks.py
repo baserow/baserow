@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 
 from .handler import AssistantHandler
 from .tools.search_user_docs.handler import KnowledgeBaseHandler
@@ -9,14 +10,14 @@ from .tools.search_user_docs.handler import KnowledgeBaseHandler
 SYNC_KNOWLEDGE_BASE_TIME_LIMIT = 60 * 30
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def delete_old_unrated_predictions(self):
     AssistantHandler().delete_predictions(older_than_days=30, exclude_rated=True)
 
 
 @app.task(
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     soft_time_limit=SYNC_KNOWLEDGE_BASE_TIME_LIMIT,
     time_limit=SYNC_KNOWLEDGE_BASE_TIME_LIMIT + 60,
 )

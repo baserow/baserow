@@ -6,6 +6,7 @@ from django.db import transaction
 from celery_singleton import Singleton
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 
 CHECK_DUE_TIME_LIMIT = 60
 CREATE_SNAPSHOT_TIME_LIMIT = settings.BASEROW_JOB_SOFT_TIME_LIMIT
@@ -13,7 +14,7 @@ CREATE_SNAPSHOT_TIME_LIMIT = settings.BASEROW_JOB_SOFT_TIME_LIMIT
 
 @app.task(
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     base=Singleton,
     raise_on_duplicate=False,
     lock_expiry=CHECK_DUE_TIME_LIMIT,

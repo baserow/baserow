@@ -6,6 +6,7 @@ from django.conf import settings
 from celery_singleton import Singleton
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 
 from .action.tasks import cleanup_old_actions, setup_periodic_action_tasks
 from .chat_runs.tasks import (
@@ -61,8 +62,7 @@ CREATE_MISSING_SHARED_APPLICATIONS_INTERVAL_SECONDS = 60 * 60
 # next run, so that it doesn't hold an export worker for long. Locked workspaces
 # are skipped, so a run doesn't wait on row locks. The Celery limits below are a
 # safety net for a run that still can't reach its own check, e.g. a slow query: the
-# soft limit is only raised once that query returns, the hard limit kills the
-# worker process.
+# soft limit is only raised once that query returns, the hard limit stops it.
 CREATE_MISSING_SHARED_APPLICATIONS_TIME_LIMIT = 5 * 60
 CREATE_MISSING_SHARED_APPLICATIONS_SOFT_TIME_LIMIT = (
     CREATE_MISSING_SHARED_APPLICATIONS_TIME_LIMIT + 60
@@ -76,7 +76,7 @@ CREATE_MISSING_SHARED_APPLICATIONS_HARD_TIME_LIMIT = (
     base=Singleton,
     raise_on_duplicate=False,
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     soft_time_limit=CREATE_MISSING_SHARED_APPLICATIONS_SOFT_TIME_LIMIT,
     time_limit=CREATE_MISSING_SHARED_APPLICATIONS_HARD_TIME_LIMIT,
     lock_expiry=CREATE_MISSING_SHARED_APPLICATIONS_HARD_TIME_LIMIT,

@@ -114,11 +114,6 @@
     // which is required for Debugpy breakpoints to work reliably — the pool
     // strategies that use forked sub-processes suffer the same issue as the
     // Django autoreloader.
-    //
-    // Queues consumed by this worker:
-    //   celery              — default / general task queue
-    //   export              — file-export tasks (spreadsheet, PDF, …)
-    //   automation_workflow — automation trigger / action tasks
     "label": "backend: celery worker (launch)",
     "adapter": "Debugpy",
     "request": "launch",
@@ -128,7 +123,7 @@
       "baserow",
       "worker",
       "-Q",
-      "celery,export,automation_workflow",
+      "celery,realtime,export,maintenance,automation_workflow,chat_run",
       "-l",
       "INFO",
       "--pool=solo",

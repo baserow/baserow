@@ -19,6 +19,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import ReadOnlyError as RedisReadOnlyError
 from redis.retry import Retry
 
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.config.settings.utils import (
     Setting,
     crontab,
@@ -217,10 +218,10 @@ REDIS_URL = os.getenv(
     f"{REDIS_PROTOCOL}://{redis_auth}{REDIS_HOST}:{REDIS_PORT}/0{redis_url_suffix}",
 )
 
-BASEROW_GROUP_STORAGE_USAGE_QUEUE = os.getenv(
-    "BASEROW_GROUP_STORAGE_USAGE_QUEUE", "export"
+BASEROW_GROUP_STORAGE_USAGE_QUEUE = (
+    os.getenv("BASEROW_GROUP_STORAGE_USAGE_QUEUE") or MAINTENANCE_QUEUE
 )
-BASEROW_ROLE_USAGE_QUEUE = os.getenv("BASEROW_GROUP_STORAGE_USAGE_QUEUE", "export")
+BASEROW_ROLE_USAGE_QUEUE = os.getenv("BASEROW_ROLE_USAGE_QUEUE") or MAINTENANCE_QUEUE
 
 CELERY_BROKER_URL = REDIS_URL
 # Without these, a broker connection that is dropped silently (e.g. by a NAT or
@@ -248,14 +249,18 @@ CELERY_BROKER_TRANSPORT_OPTIONS = {
 }
 CELERY_TASK_ROUTES = {
     "baserow.contrib.database.export.tasks.run_export_job": {"queue": "export"},
-    "baserow.contrib.database.export.tasks.clean_up_old_jobs": {"queue": "export"},
-    "baserow.core.trash.tasks.mark_old_trash_for_permanent_deletion": {
-        "queue": "export"
+    "baserow.contrib.database.export.tasks.clean_up_old_jobs": {
+        "queue": MAINTENANCE_QUEUE
     },
-    "baserow.core.trash.tasks.permanently_delete_marked_trash": {"queue": "export"},
+    "baserow.core.trash.tasks.mark_old_trash_for_permanent_deletion": {
+        "queue": MAINTENANCE_QUEUE
+    },
+    "baserow.core.trash.tasks.permanently_delete_marked_trash": {
+        "queue": MAINTENANCE_QUEUE
+    },
     "baserow.core.usage.tasks": {"queue": BASEROW_GROUP_STORAGE_USAGE_QUEUE},
     "baserow.contrib.database.table.tasks.run_row_count_job": {"queue": "export"},
-    "baserow.core.jobs.tasks.clean_up_jobs": {"queue": "export"},
+    "baserow.core.jobs.tasks.clean_up_jobs": {"queue": MAINTENANCE_QUEUE},
 }
 CELERY_TASK_SOFT_TIME_LIMIT = int(
     os.getenv("CELERY_TASK_SOFT_TIME_LIMIT") or 60 * 5
@@ -1685,8 +1690,8 @@ PERIODIC_FIELD_UPDATE_CRONTAB = get_crontab_from_env(
 BASEROW_PERIODIC_FIELD_UPDATE_UNUSED_WORKSPACE_INTERVAL_MIN = int(
     os.getenv("BASEROW_PERIODIC_FIELD_UPDATE_UNUSED_WORKSPACE_INTERVAL_MIN", 60)
 )
-PERIODIC_FIELD_UPDATE_QUEUE_NAME = os.getenv(
-    "BASEROW_PERIODIC_FIELD_UPDATE_QUEUE_NAME", "export"
+PERIODIC_FIELD_UPDATE_QUEUE_NAME = (
+    os.getenv("BASEROW_PERIODIC_FIELD_UPDATE_QUEUE_NAME") or MAINTENANCE_QUEUE
 )
 # Number of tasks the periodic field update is split into. Defaults to 1 (a single
 # task, like the original job); raise it to spread the work across more workers.

@@ -3,9 +3,10 @@ from datetime import datetime, time, timedelta, timezone
 from django.conf import settings
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def clean_up_row_history_entries(self):
     """
     Execute job cleanup for row history entries.

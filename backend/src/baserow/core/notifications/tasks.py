@@ -14,12 +14,13 @@ from loguru import logger
 
 from baserow.api.notifications.serializers import NotificationRecipientSerializer
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE, REALTIME_QUEUE
 from baserow.core.datetime import get_timezones
 from baserow.core.models import UserProfile
 from baserow.ws.tasks import broadcast_to_users
 
 
-@app.task(bind=True)
+@app.task(bind=True, queue=REALTIME_QUEUE)
 def send_queued_notifications_to_users(self):
     from .models import NotificationRecipient
 
@@ -90,7 +91,7 @@ def send_queued_notifications_to_users(self):
         queued_notificationrecipients.update(queued=False)
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def beat_send_instant_notifications_summary_by_email(self):
     """
     This tasks send the emails to users that have set the notification setting
@@ -111,7 +112,7 @@ def beat_send_instant_notifications_summary_by_email(self):
 @app.task(
     base=Singleton,
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     raise_on_duplicate=True,
     lock_expiry=settings.CELERY_TASK_TIME_LIMIT * 2,
     time_limit=settings.CELERY_TASK_TIME_LIMIT * 2,
@@ -222,7 +223,7 @@ def send_weekly_notifications_email_to_users(now: Optional[datetime] = None):
 
 @app.task(
     bind=True,
-    queue="export",
+    queue=MAINTENANCE_QUEUE,
     autoretry_for=(SoftTimeLimitExceeded,),
 )
 def send_daily_and_weekly_notifications_summary_by_email(self, now=None):

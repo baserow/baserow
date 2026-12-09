@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.conf import settings
 
 from baserow.config.celery import app
+from baserow.config.celery_queues import MAINTENANCE_QUEUE
 from baserow.contrib.database.table.tasks import (
     unsubscribe_subject_from_tables_currently_subscribed_to,
 )
@@ -23,7 +24,7 @@ from baserow_enterprise.date_dependency.tasks import date_dependency_recalculate
 from baserow_enterprise.semantic_search.tasks import update_semantic_search_data
 
 
-@app.task(bind=True, queue="export")
+@app.task(bind=True, queue=MAINTENANCE_QUEUE)
 def count_all_user_source_users(self):
     """
     Responsible for periodically looping through all user sources, counting the number
