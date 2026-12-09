@@ -1,6 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.db.models import Model, QuerySet
 
+from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.operations import UpdateIdentityOperationType
 from baserow.core.models import Workspace
@@ -20,6 +21,7 @@ class UsagePermissionsService:
         :return: A lazy queryset of subject references and display names.
         :raises PermissionException: If the actor cannot update workspace identities.
         """
+        feature_flag_is_enabled(FF_USAGE_PERMISSIONS, raise_if_disabled=True)
         CoreHandler().check_permissions(
             user,
             UpdateIdentityOperationType.type,

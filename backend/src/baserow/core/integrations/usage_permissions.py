@@ -1,6 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 
 from baserow.core.exceptions import PermissionDenied
+from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.integrations.models import Integration, IntegrationUsagePermissions
 from baserow.core.usage_permissions.handler import UsagePermissions
@@ -29,6 +30,8 @@ class IntegrationUsagePermissionsHandler(UsagePermissions):
         :param user: The actor requesting access, if one is available.
         :return: Whether both applicable policies permit a new association.
         """
+        if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            return True
         from baserow.core.integrations.handler import IntegrationHandler
         from baserow.core.user.identity import is_identity
 

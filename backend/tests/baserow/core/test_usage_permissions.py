@@ -1624,3 +1624,79 @@ def test_integration_eligibility_covers_active_and_trashed_identity_policies(
                 service_type.get_acting_user(service, FakeDispatchContext()).id
                 == identity.id
             )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("enabled", [False, True])
+@pytest.mark.parametrize("resource", ["identity", "integration"])
+def test_rollout_flag_preserves_policy_storage_but_controls_owner_behavior(
+    api_client, data_fixture, settings, enabled, resource
+):
+    """Disabling restores association access without erasing stored restrictions."""
+    from baserow.core.identities.handler import IdentityHandler
+    from baserow.core.integrations.handler import IntegrationHandler
+    from baserow.core.registries import ImportExportConfig
+    from baserow.core.utils import MirrorDict
+
+    settings.FEATURE_FLAGS = [
+        "identities",
+        "agents",
+        *(["usage_permissions"] if enabled else []),
+    ]
+    admin, token = data_fixture.create_user_and_token()
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    builder = data_fixture.create_builder_application(workspace=workspace)
+    if resource == "identity":
+        owner = data_fixture.create_identity(workspace=workspace)
+        handler = IdentityUsagePermissionsHandler
+        integration = data_fixture.create_local_baserow_integration(
+            application=builder, authorized_identity=owner
+        )
+        url = reverse("api:identities:item", kwargs={"identity_id": owner.id})
+    else:
+        owner = integration = data_fixture.create_smtp_integration(
+            application=data_fixture.create_shared_application(workspace=workspace)
+        )
+        handler = IntegrationUsagePermissionsHandler
+        url = reverse("api:integrations:item", kwargs={"integration_id": owner.id})
+    policy = [person(admin)]
+    handler.set(owner, policy)
+    response = IntegrationService().get_integrations(member, integration.application)[0]
+    assert response.can_associate is not enabled
+    if resource == "identity":
+        identities = IdentityUsagePermissionsHandler.filter_queryset(
+            IdentityHandler().get_queryset(workspace), member, workspace
+        )
+        assert (owner in identities) is not enabled
+    mapping = MirrorDict()
+    IntegrationHandler().prepare_integration_id_mapping(
+        {"integrations": mapping},
+        workspace.id,
+        ImportExportConfig(
+            include_permission_data=True, is_duplicate=True, copied_by=member
+        ),
+        application_id=builder.id,
+    )
+    assert mapping[integration.id] == (None if enabled else integration.id)
+    renamed = api_client.patch(
+        url, {"name": "Renamed"}, format="json", HTTP_AUTHORIZATION=f"JWT {token}"
+    )
+    assert renamed.status_code == 200
+    owner.refresh_from_db()
+    assert handler.get(owner) == policy
+    written = api_client.patch(
+        url,
+        {"usage_permissions": policy},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert written.status_code == (200 if enabled else 403)
+    owner.refresh_from_db()
+    assert handler.get(owner) == policy
+    cleared = api_client.patch(
+        url, {"usage_permissions": []}, format="json", HTTP_AUTHORIZATION=f"JWT {token}"
+    )
+    assert cleared.status_code == 200
+    owner.refresh_from_db()
+    assert handler.get(owner) is None

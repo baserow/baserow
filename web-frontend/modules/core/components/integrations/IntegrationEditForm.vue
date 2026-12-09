@@ -69,7 +69,9 @@ export default {
     return { v$: useVuelidate({ $lazy: true }) }
   },
   data() {
-    const isShared = this.application.type === 'shared'
+    const isShared =
+      this.application.type === 'shared' &&
+      this.$featureFlagIsEnabled('usage_permissions', { instanceOnly: true })
     return {
       values: { name: '', ...(isShared ? { usage_permissions: null } : {}) },
       allowedValues: isShared ? ['name', 'usage_permissions'] : ['name'],
@@ -78,6 +80,9 @@ export default {
   computed: {
     canManageUsagePermissions() {
       return (
+        this.$featureFlagIsEnabled('usage_permissions', {
+          instanceOnly: true,
+        }) &&
         this.application.type === 'shared' &&
         !this.hiddenFormFields.includes('usage_permissions') &&
         this.$hasPermission(

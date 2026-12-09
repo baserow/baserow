@@ -227,7 +227,9 @@ describe('UsagePermissionsForm', () => {
   })
 
   test('identity settings preserve the everyone default and submit the policy', () => {
-    const setting = new UsagePermissionsIdentitySettingsType({})
+    const setting = new UsagePermissionsIdentitySettingsType({
+      app: { $featureFlagIsEnabled: () => true },
+    })
     expect(setting.getInitialValues(null)).toEqual({ usage_permissions: null })
     expect(
       setting.getSubmitValues({ name: 'Identity', usage_permissions: [member] })

@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from baserow.core.cache import local_cache
 from baserow.core.exceptions import PermissionDenied
+from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.models import Workspace
 from baserow.core.registries import subject_type_registry
 from baserow.core.usage_permissions.models import UsagePermissionsPolicy
@@ -129,7 +130,10 @@ class UsagePermissions:
     @classmethod
     def prepare_usage_permissions(cls, policies: list[UsagePolicy]) -> None:
         """Preload raw team membership data shared by response policy checks."""
-        if not settings.BASEROW_USE_LOCAL_CACHE:
+        if (
+            not feature_flag_is_enabled(FF_USAGE_PERMISSIONS)
+            or not settings.BASEROW_USE_LOCAL_CACHE
+        ):
             return
         team_entries = [
             entry
@@ -176,6 +180,8 @@ class UsagePermissions:
         :param previous_policy: Stored references retained by an update, if any.
         :raises serializers.ValidationError: If any reference is ineligible.
         """
+        if policy:
+            feature_flag_is_enabled(FF_USAGE_PERMISSIONS, raise_if_disabled=True)
         previous = {
             (entry["subject_type"], entry["subject_id"])
             for entry in previous_policy or []
@@ -230,6 +236,8 @@ class UsagePermissions:
         :param with_cache: Reuse role data within the current request.
         :return: Whether this policy permits the actor.
         """
+        if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            return True
         if not policy:
             return True
         if user is None or not user.is_authenticated or not user.is_active:

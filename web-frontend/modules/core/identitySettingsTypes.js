@@ -118,10 +118,17 @@ export class UsagePermissionsIdentitySettingsType extends IdentitySettingsType {
   getOrder() {
     return 15
   }
+  isActive() {
+    return this.app.$featureFlagIsEnabled('usage_permissions', {
+      instanceOnly: true,
+    })
+  }
   getInitialValues(identity) {
-    return { usage_permissions: identity?.usage_permissions ?? null }
+    return this.isActive()
+      ? { usage_permissions: identity?.usage_permissions ?? null }
+      : {}
   }
   getSubmitValues({ usage_permissions }) {
-    return { usage_permissions }
+    return this.isActive() ? { usage_permissions } : {}
   }
 }

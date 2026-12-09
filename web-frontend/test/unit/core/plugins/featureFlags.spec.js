@@ -41,3 +41,20 @@ describe('featureFlagIsEnabled', () => {
     )
   })
 })
+
+test('instance-only features ignore per-user grants', () => {
+  const store = makeStore(true, { feature_flags: ['usage_permissions'] })
+  expect(featureFlagIsEnabled([], 'usage_permissions', store)).toBe(true)
+  expect(featureFlagIsEnabled([], 'usage_permissions', store, true)).toBe(false)
+  expect(
+    featureFlagIsEnabled(
+      ['usage_permissions'],
+      'usage_permissions',
+      store,
+      true
+    )
+  ).toBe(true)
+  expect(featureFlagIsEnabled(['*'], 'usage_permissions', store, true)).toBe(
+    true
+  )
+})

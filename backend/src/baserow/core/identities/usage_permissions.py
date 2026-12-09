@@ -5,6 +5,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db.models import Q, QuerySet
 
 from baserow.core.cache import local_cache
+from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.identities.exceptions import IdentityDoesNotExist
 from baserow.core.identities.models import IdentityUsagePermissions
 from baserow.core.models import User, Workspace, WorkspaceUser
@@ -27,6 +28,8 @@ class IdentityUsagePermissionsHandler(UsagePermissions):
     @classmethod
     def prepare_subjects(cls, subjects: list[Subject]) -> None:
         """Load current policy and workspace data without changing subject snapshots."""
+        if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            return
         from baserow.core.user.identity import is_identity
 
         identity_ids = {subject.id for subject in subjects if is_identity(subject)}
@@ -60,6 +63,8 @@ class IdentityUsagePermissionsHandler(UsagePermissions):
         Request-local data can be preloaded by list handlers. Permission decisions
         are always evaluated; standalone callers read current state.
         """
+        if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            return True
         from baserow.core.user.identity import is_identity
 
         def get_membership():
@@ -94,6 +99,8 @@ class IdentityUsagePermissionsHandler(UsagePermissions):
         :param workspace: The workspace owning those identities.
         :return: A queryset preserving the original filters and ordering.
         """
+        if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            return queryset
         restricted = list(
             queryset.filter(identity_usage_permissions__isnull=False).select_related(
                 "identity_usage_permissions"

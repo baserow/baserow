@@ -22,6 +22,7 @@ from baserow.contrib.integrations.mcp.toolset import (
     approval_key,
 )
 from baserow.core.exceptions import PermissionDenied
+from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.handler import IdentityHandler
 from baserow.core.identities.service import IdentityService
@@ -119,6 +120,8 @@ class AgentService:
         user: AbstractUser, configuration: AgentConfiguration
     ) -> AgentConfiguration:
         """Prepare a response snapshot without changing the saved configuration."""
+        if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            return configuration
         run_as = configuration.run_as
         can_associate = (
             IdentityUsagePermissionsHandler.allows_association(run_as.subject, user)

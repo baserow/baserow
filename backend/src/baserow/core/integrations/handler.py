@@ -14,6 +14,7 @@ from loguru import logger
 from baserow.core.cache import local_cache
 from baserow.core.db import specific_iterator
 from baserow.core.exceptions import ApplicationOperationNotSupported
+from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.integrations.exceptions import (
@@ -147,6 +148,8 @@ class IntegrationHandler:
             return
 
         actor = import_export_config.copied_by or import_export_config.restored_by
+        if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            actor = None
         if has_mapping and actor is None:
             return
         scope = Q(application__sharedapplication__isnull=False)

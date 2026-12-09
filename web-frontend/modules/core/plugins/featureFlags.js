@@ -8,11 +8,17 @@ function getFeatureFlags(env) {
     .map((flag) => flag.trim().toLowerCase())
 }
 
-export function featureFlagIsEnabled(featureFlags, flag, store) {
+export function featureFlagIsEnabled(
+  featureFlags,
+  flag,
+  store,
+  instanceOnly = false
+) {
   const name = flag.toLowerCase()
   if (featureFlags.includes(FF_ENABLE_ALL) || featureFlags.includes(name)) {
     return true
   }
+  if (instanceOnly) return false
   // Sign-out keeps the last user's additional data in the store.
   if (!store.getters['auth/isAuthenticated']) {
     return false
@@ -34,8 +40,13 @@ export default defineNuxtPlugin({
 
     return {
       provide: {
-        featureFlagIsEnabled: (flag) =>
-          featureFlagIsEnabled(FEATURE_FLAGS, flag, nuxtApp.$store),
+        featureFlagIsEnabled: (flag, { instanceOnly = false } = {}) =>
+          featureFlagIsEnabled(
+            FEATURE_FLAGS,
+            flag,
+            nuxtApp.$store,
+            instanceOnly
+          ),
       },
     }
   },
