@@ -146,8 +146,9 @@ def capture_application_event(
     a request returned, or anything about a published-site visitor or app user (id,
     email, IP address, user agent, referrer, page URL or session).
 
-    :param application: The application. For a published builder this must be its
-        draft builder, which has the workspace: the published copy has none.
+    :param application: The application. A published copy, which has no
+        workspace, is replaced by the application it was published from, so its
+        events carry the same id and workspace as the editor's.
     :param user: The member who caused the event. None, an anonymous user and a
         published-site app user are never captured as a person.
     :param event: The event type name.
@@ -157,7 +158,10 @@ def capture_application_event(
         to `{application_type}_{application_id}`, like `builder_1`.
     """
 
-    application_type = application.get_type().type
+    type_ = application.get_type()
+    if application.workspace_id is None:
+        application = type_.get_draft_application(application)
+    application_type = type_.type
     properties = {
         **properties,
         "application_id": application.id,

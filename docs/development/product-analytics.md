@@ -62,8 +62,9 @@ it keeps the three parts:
   event as the member who caused it, and otherwise without a person profile
   under an id like `builder_1`, which the caller can replace (for instance with
   `automation_workflow_1`). Use it for published-site visitors, automation runs
-  and triggers. Pass the draft application, which has the workspace: a
-  published builder has none.
+  and triggers. A published copy, like a published builder or the automation
+  of a published workflow, is replaced by the application it was published
+  from, so its events carry the editor's application id and workspace.
 - `capture_event_without_person` is the lower-level helper both use for events
   no person did.
 
@@ -82,7 +83,8 @@ an action that runs in the browser. Use `captureEvent` from
 ```js
 import { captureEvent } from '@baserow/modules/core/utils/analytics'
 
-captureEvent(this.$posthog, 'builder_client_action', { action_type: type })
+const { $posthog } = useNuxtApp()
+captureEvent($posthog, 'builder_client_action', { action_type: type })
 ```
 
 Published sites have no `$posthog`, only anonymous page views, so add no

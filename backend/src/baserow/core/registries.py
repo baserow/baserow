@@ -869,6 +869,19 @@ class ApplicationType(
 
         return self.model_class.objects_and_trash.none()
 
+    def get_draft_application(self, application: "Application") -> "Application":
+        """
+        Return the application a published copy was published from, so analytics
+        attribute it to the application its workspace members edit. Types without
+        publication, and an application that isn't a published copy, return the
+        application itself.
+
+        :param application: An application of this type, possibly a published copy.
+        :return: The application it was published from, or itself.
+        """
+
+        return application
+
     def get_pending_counts(
         self, users: list["AbstractUser"], applications: list["Application"]
     ) -> dict[int, dict[int, int]]:

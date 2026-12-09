@@ -354,3 +354,55 @@ def test_posthog_events_fixture_collects_action_events(
     )
     with pytest.raises(AssertionError):
         posthog_events.one("test").assert_property_keys(["must_be_kept"])
+
+
+@pytest.mark.django_db
+def test_capture_application_event_attributes_a_published_builder_to_its_draft(
+    data_fixture,
+):
+    builder = data_fixture.create_builder_application()
+    published = data_fixture.create_builder_application(workspace=None)
+    data_fixture.create_builder_custom_domain(builder=builder, published_to=published)
+
+    with collect_posthog_events() as events:
+        capture_application_event(published, None, "test", {})
+
+    event = events.one("test")
+    assert event.distinct_id == f"builder_{builder.id}"
+    assert event.properties["application_id"] == builder.id
+    assert event.properties["workspace_id"] == builder.workspace_id
+
+
+@pytest.mark.django_db
+def test_capture_application_event_attributes_a_published_automation_to_its_draft(
+    data_fixture,
+):
+    workflow = data_fixture.create_automation_workflow()
+    automation = workflow.automation
+    published = data_fixture.create_automation_application(
+        workspace=None, published_from=workflow
+    )
+
+    with collect_posthog_events() as events:
+        capture_application_event(
+            published, None, "test", {}, distinct_id="automation_workflow_1"
+        )
+        capture_application_event(published.application_ptr, None, "test2", {})
+
+    event = events.one("test")
+    assert event.distinct_id == "automation_workflow_1"
+    assert event.properties["application_id"] == automation.id
+    assert event.properties["workspace_id"] == automation.workspace_id
+    assert events.one("test2").distinct_id == f"automation_{automation.id}"
+
+
+@pytest.mark.django_db
+def test_capture_application_event_keeps_an_unpublished_copy_without_workspace(
+    data_fixture,
+):
+    orphan = data_fixture.create_builder_application(workspace=None)
+
+    with collect_posthog_events() as events:
+        capture_application_event(orphan, None, "test", {})
+
+    assert events.one("test").properties["application_id"] == orphan.id
