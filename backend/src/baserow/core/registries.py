@@ -1795,6 +1795,10 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
 
         return self
 
+    def get_human_subject_type(self) -> "SubjectType":
+        """Return the type used for human-only option selection."""
+        return self
+
     def get_workspace_subjects(self, workspace: "Workspace", include_trash=False):
         """Return the subjects whose direct roles belong to a workspace.
 

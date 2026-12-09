@@ -260,7 +260,7 @@ def test_human_options_exclude_identities_without_changing_generic_options(
     data_fixture.create_user()
 
     generic = UserSubjectType()
-    humans = HumanSubjectType()
+    humans = generic.get_human_subject_type()
     assert set(
         generic.get_options_queryset(workspace).values_list("subject_id", flat=True)
     ) == {person.id, identity.id}
