@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from django.contrib.auth.models import AbstractUser
 
 from baserow.core.exceptions import CannotCalculateIntermediateOrder, PermissionDenied
+from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.integrations.exceptions import (
     IntegrationNotInSameApplication,
@@ -10,6 +11,7 @@ from baserow.core.integrations.exceptions import (
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.models import Integration
 from baserow.core.integrations.operations import (
+    AssociateIntegrationOperationType,
     CreateIntegrationOperationType,
     CreateIntegrationWorkspaceOperationType,
     DeleteIntegrationOperationType,
@@ -39,6 +41,7 @@ from baserow.core.integrations.usage_permissions import (
 from baserow.core.models import Application, SharedApplication, Workspace
 from baserow.core.registries import application_type_registry
 from baserow.core.trash.handler import TrashHandler
+from baserow.core.types import PermissionCheck
 from baserow.core.usage_permissions.handler import UsagePermissions
 from baserow.core.usage_permissions.types import UsagePolicy
 from baserow.core.utils import extract_undo_redo_values
@@ -94,9 +97,11 @@ class IntegrationService:
 
         integrations = [
             integration
-            for integration in self.handler.get_usable_integrations(application)
+            for integration in self._with_usage_permissions(
+                user, list(self.handler.get_usable_integrations(application))
+            )
             if integration.get_type().type == integration_type
-            and IntegrationUsagePermissionsHandler.allows_association(integration, user)
+            and integration.can_associate
         ]
         if not integrations:
             return None
@@ -185,12 +190,25 @@ class IntegrationService:
         user: AbstractUser, integrations: List[Integration]
     ) -> List[Integration]:
         """Add response eligibility only to freshly read instances, never domain caches."""
+        by_workspace = {}
         for integration in integrations:
-            integration.can_associate = (
-                IntegrationUsagePermissionsHandler.allows_association(
-                    integration, user, with_cache=True
+            workspace = integration.application.workspace
+            if workspace is None or not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+                integration.can_associate = True
+            else:
+                by_workspace.setdefault(workspace.id, (workspace, []))[1].append(
+                    integration
                 )
+        for workspace, items in by_workspace.values():
+            checks = [
+                PermissionCheck(user, AssociateIntegrationOperationType.type, item)
+                for item in items
+            ]
+            decisions = CoreHandler().check_multiple_permissions(
+                checks, workspace=workspace
             )
+            for check in checks:
+                check.context.can_associate = decisions[check]
         return integrations
 
     def get_integration(self, user: AbstractUser, integration_id: int) -> Integration:
@@ -322,7 +340,13 @@ class IntegrationService:
         """
 
         if integration.id != existing_integration_id:
-            IntegrationUsagePermissionsHandler.check_association(integration, user)
+            if integration.application.workspace_id is not None:
+                CoreHandler().check_permissions(
+                    user,
+                    AssociateIntegrationOperationType.type,
+                    workspace=integration.application.workspace,
+                    context=integration,
+                )
         if integration.application_id == application.id:
             CoreHandler().check_permissions(
                 user,

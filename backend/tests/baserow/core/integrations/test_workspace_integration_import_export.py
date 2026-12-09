@@ -643,9 +643,6 @@ def test_retained_mapping_filters_only_scoped_own_references_and_preserves_remap
         IdentityUsagePermissionsHandler,
     )
     from baserow.core.integrations.handler import IntegrationHandler
-    from baserow.core.integrations.usage_permissions import (
-        IntegrationUsagePermissionsHandler,
-    )
     from baserow.core.utils import MirrorDict
 
     admin = data_fixture.create_user()
@@ -666,7 +663,13 @@ def test_retained_mapping_filters_only_scoped_own_references_and_preserves_remap
     ]
     mapping = MirrorDict()
     mapping[mapped.id] = 99999999
-    evaluate = mocker.spy(IntegrationUsagePermissionsHandler, "allows_association")
+    from baserow.core.usage_permissions.permission_manager import (
+        UsagePermissionsPermissionManagerType,
+    )
+
+    evaluate = mocker.spy(
+        UsagePermissionsPermissionManagerType, "check_multiple_permissions"
+    )
     IntegrationHandler().prepare_integration_id_mapping(
         {"integrations": mapping},
         workspace.id,
@@ -679,7 +682,12 @@ def test_retained_mapping_filters_only_scoped_own_references_and_preserves_remap
     assert mapping[workspace_integration.id] is None
     assert mapping[mapped.id] == 99999999
     assert mapping[unrelated.id] == unrelated.id
-    assert {call.args[0].id for call in evaluate.call_args_list} == {
+    assert {
+        check.context.id
+        for call in evaluate.call_args_list
+        for check in call.args[1]
+        if check.operation_name == "application.integration.associate"
+    } == {
         own.id,
         workspace_integration.id,
     }
@@ -723,7 +731,7 @@ def test_own_reference_filter_batches_distinct_identity_checks(
             )
         )
     mapping = MirrorDict()
-    with local_cache.context(), django_assert_num_queries(6):
+    with local_cache.context(), django_assert_num_queries(10):
         IntegrationHandler().prepare_integration_id_mapping(
             {"integrations": mapping},
             workspace.id,

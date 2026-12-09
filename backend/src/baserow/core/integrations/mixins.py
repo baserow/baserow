@@ -9,9 +9,6 @@ from baserow.core.integrations.exceptions import (
     IntegrationTypeNotAllowed,
 )
 from baserow.core.integrations.handler import IntegrationHandler
-from baserow.core.integrations.usage_permissions import (
-    IntegrationUsagePermissionsHandler,
-)
 from baserow.core.models import Application
 
 if TYPE_CHECKING:
@@ -101,7 +98,18 @@ class IntegrationConsumerMixin:
         if integration is not None and (
             instance is None or instance.integration_id != integration.id
         ):
-            IntegrationUsagePermissionsHandler.check_association(integration, user)
+            if integration.application.workspace_id is not None:
+                from baserow.core.handler import CoreHandler
+                from baserow.core.integrations.operations import (
+                    AssociateIntegrationOperationType,
+                )
+
+                CoreHandler().check_permissions(
+                    user,
+                    AssociateIntegrationOperationType.type,
+                    workspace=integration.application.workspace,
+                    context=integration,
+                )
         return values
 
     def resolve_integration(
