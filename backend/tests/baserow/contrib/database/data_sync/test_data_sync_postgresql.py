@@ -1576,3 +1576,53 @@ def test_postgresql_data_sync_takes_only_column_types_and_keys_it_can_hold(
         data_sync.refresh_from_db()
         assert f'"{refused_column}"' in data_sync.last_error
         assert list(model.objects.values_list("id", n_field)) == rows
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("delete_unmatched_rows", [True, False])
+def test_sync_postgresql_data_sync_keeps_one_row_per_key_also_zero_empty_or_false(
+    data_fixture, delete_unmatched_rows
+):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "CREATE TABLE falsy_key (num integer, code text, flag boolean, name text, "
+            "PRIMARY KEY (num, code, flag));"
+            "INSERT INTO falsy_key VALUES (0, '', false, 'zero'), (1, 'a', true, 'one')"
+        )
+    try:
+        default_database = settings.DATABASES["default"]
+        user = data_fixture.create_user()
+        database = data_fixture.create_database_application(user=user)
+        handler = DataSyncHandler()
+        data_sync = handler.create_data_sync_table(
+            user=user,
+            database=database,
+            table_name="Test",
+            type_name="postgresql",
+            synced_properties=["num", "code", "flag", "name"],
+            delete_unmatched_rows=delete_unmatched_rows,
+            postgresql_host=default_database["HOST"],
+            postgresql_username=default_database["USER"],
+            postgresql_password=default_database["PASSWORD"],
+            postgresql_port=default_database["PORT"],
+            postgresql_database=default_database["NAME"],
+            postgresql_table="falsy_key",
+            postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+        )
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
+        model = data_sync.table.get_model()
+        first_ids = list(model.objects.order_by("id").values_list("id", flat=True))
+        copy = model.objects.get(id=first_ids[0])
+        copy.id = None
+        copy.save()
+
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+        assert list(model.objects.order_by("id").values_list("id", flat=True)) == (
+            first_ids
+        )
+        assert model.objects_and_trash.get(id=copy.id).trashed
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("DROP TABLE IF EXISTS falsy_key")

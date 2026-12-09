@@ -612,6 +612,9 @@ class DataSyncHandler:
         # Re-read schema and existing rows under the field/table lock so the diff is
         # computed against a schema that can't change underneath it.
         with read_committed_single_table_transaction(data_sync.table_id):
+            # A sync whose write step overlaps this one waits here until it commits,
+            # then reads the rows it wrote, so both can't add the same new row.
+            DataSync.objects.select_for_update(no_key=True).get(id=data_sync.id)
             model = self._get_current_model(data_sync)
             key_to_property = {p.key: p for p in all_properties}
             # The enabled properties are read again because they can have changed
@@ -637,16 +640,26 @@ class DataSyncHandler:
                 name for name in pre_fetch_field_names if name in model_field_names
             ]
             fingerprints_comparable = fingerprint_field_names == pre_fetch_field_names
-            existing_rows_queryset = model.objects.all().values(
-                *{"id", *key_to_field_id.values(), *fingerprint_field_names}
+            existing_rows_queryset = (
+                model.objects.all()
+                .order_by("id")
+                .values(*{"id", *key_to_field_id.values(), *fingerprint_field_names})
             )
             progress.increment(by=6)  # makes the total `66`
 
-            existing_rows_in_table = {
-                tuple(row[key_to_field_id[key]] for key in unique_primary_keys): row
-                for row in existing_rows_queryset
-                if all(row[key_to_field_id[key]] for key in unique_primary_keys)
-            }
+            existing_rows_in_table = {}
+            keyless_row_ids = []
+            copy_row_ids = []
+            for row in existing_rows_queryset:
+                row_key = tuple(
+                    row[key_to_field_id[key]] for key in unique_primary_keys
+                )
+                if None in row_key:
+                    keyless_row_ids.append(row["id"])
+                elif row_key in existing_rows_in_table:
+                    copy_row_ids.append(row["id"])
+                else:
+                    existing_rows_in_table[row_key] = row
             progress.increment(by=2)  # makes the total `68`
 
             rows_to_create = []
@@ -728,16 +741,11 @@ class DataSyncHandler:
 
             row_ids_to_delete = []
             if data_sync.delete_unmatched_rows:
-                for existing_id in existing_rows_in_table.keys():
-                    if existing_id is None or existing_id not in rows_of_data_sync:
-                        row_ids_to_delete.append(
-                            existing_rows_in_table[existing_id]["id"]
-                        )
-                for row in existing_rows_queryset:
-                    if any(
-                        not row[key_to_field_id[key]] for key in unique_primary_keys
-                    ):
-                        row_ids_to_delete.append(row["id"])
+                row_ids_to_delete = [
+                    row["id"]
+                    for row_key, row in existing_rows_in_table.items()
+                    if row_key not in rows_of_data_sync
+                ] + keyless_row_ids
                 # Rows that did not exist when the fetch started can't be missing
                 # from the source; they were created by a user in the meantime.
                 if pre_fetch_row_ids is not None:
@@ -786,6 +794,22 @@ class DataSyncHandler:
                     send_realtime_update=False,
                     send_webhook_events=False,
                     permanently_delete=True,
+                    signal_params={"skip_two_way_sync": True},
+                )
+            if len(copy_row_ids) > 0:
+                copy_row_ids = list(
+                    model.objects.filter(id__in=copy_row_ids)
+                    .select_for_update()
+                    .values_list("id", flat=True)
+                )
+            if len(copy_row_ids) > 0:
+                RowHandler().delete_rows(
+                    user=user,
+                    table=data_sync.table,
+                    row_ids=copy_row_ids,
+                    model=model,
+                    send_realtime_update=False,
+                    send_webhook_events=False,
                     signal_params={"skip_two_way_sync": True},
                 )
             progress.increment(by=9)  # makes the total `100`
