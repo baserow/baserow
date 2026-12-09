@@ -53,6 +53,7 @@ export default {
       set(newValue) {
         this.inputValue = this.fromInternalValue(newValue)
         this.internalValue = newValue
+        this.onFormElementEdit()
       },
     },
     durationFormat() {

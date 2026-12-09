@@ -564,4 +564,67 @@ describe('form elements reading preceding form data', () => {
     expect(dateInput().element.value).toBe('2024-05-01')
     expect(formDataValue(page, 2).toJSON()).toBe('2024-05-01')
   })
+
+  const durationInput = (id, overrides = {}) => ({
+    id,
+    type: 'duration_input',
+    duration_format: 'h:mm',
+    label: { formula: '' },
+    default_value: { formula: '' },
+    placeholder: { formula: '' },
+    required: false,
+    styles: {},
+    ...overrides,
+  })
+
+  test('a duration input follows its default value until the visitor types in it', async () => {
+    const {
+      wrappers: [a, duration],
+      page,
+    } = await mountElements([
+      textInput(1),
+      durationInput(2, { default_value: { formula: "get('form_data.1')" } }),
+    ])
+    const durationField = () => duration.get('input')
+
+    await a.get('input').setValue('1:00')
+    await nextTick()
+    expect(durationField().element.value).toBe('1:00')
+    expect(formDataValue(page, 2)).toBe(3600)
+
+    // The visitor goes through the input without changing it.
+    await durationField().trigger('blur')
+    await nextTick()
+    await a.get('input').setValue('2:00')
+    await nextTick()
+    expect(durationField().element.value).toBe('2:00')
+    expect(formDataValue(page, 2)).toBe(7200)
+
+    // Then types a duration, which is kept.
+    await durationField().setValue('2:30')
+    await nextTick()
+    await a.get('input').setValue('3:00')
+    await nextTick()
+    expect(durationField().element.value).toBe('2:30')
+    expect(formDataValue(page, 2)).toBe(9000)
+  })
+
+  test('a duration input still follows its default value in the editor after typing in it', async () => {
+    const {
+      wrappers: [a, duration],
+    } = await mountElements(
+      [
+        textInput(1),
+        durationInput(2, { default_value: { formula: "get('form_data.1')" } }),
+      ],
+      'editing'
+    )
+
+    await duration.get('input').setValue('2:30')
+    await nextTick()
+
+    await a.get('input').setValue('3:00')
+    await nextTick()
+    expect(duration.get('input').element.value).toBe('3:00')
+  })
 })
