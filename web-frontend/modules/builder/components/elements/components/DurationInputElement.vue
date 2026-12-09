@@ -61,10 +61,12 @@ export default {
     resolvedLabel() {
       return ensureString(this.resolveFormula(this.element.label))
     },
+    // Without a placeholder, show an example duration rather than the format
+    // notation, which visitors would not know.
     resolvedPlaceholder() {
       return (
         ensureString(this.resolveFormula(this.element.placeholder)) ||
-        this.durationFormat
+        DURATION_FORMATS.get(this.durationFormat).example
       )
     },
   },

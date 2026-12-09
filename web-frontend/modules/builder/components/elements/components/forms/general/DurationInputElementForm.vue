@@ -56,9 +56,9 @@
     >
       <Dropdown v-model="values.duration_format" :fixed-items="true">
         <DropdownItem
-          v-for="[value, { description }] in durationFormats"
+          v-for="[value, label] in durationFormats"
           :key="value"
-          :name="description"
+          :name="label"
           :value="value"
         />
       </Dropdown>
@@ -99,8 +99,21 @@ export default {
     }
   },
   computed: {
+    /**
+     * The format choices with labels written the way formulas write them, so
+     * `h:mm:ss.sss` reads `h:mm:ss.fff` like in `to_duration()`. The stored keys
+     * keep the duration field's `s` notation.
+     */
     durationFormats() {
-      return Array.from(DURATION_FORMATS.entries())
+      return Array.from(DURATION_FORMATS.entries()).map(
+        ([value, { description }]) => [
+          value,
+          description.replace(
+            /ss\.(s+)/,
+            (_, fraction) => `ss.${'f'.repeat(fraction.length)}`
+          ),
+        ]
+      )
     },
   },
 }

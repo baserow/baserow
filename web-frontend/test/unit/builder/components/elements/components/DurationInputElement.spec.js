@@ -177,12 +177,13 @@ describe('DurationInputElement', () => {
   })
 
   test.each([
-    ['', 'h:mm'],
-    ["'e.g. 2:00'", 'e.g. 2:00'],
+    ['h:mm', '', '1:23'],
+    ['h:mm:ss.sss', '', '1:23:40.000'],
+    ['h:mm', "'e.g. 2:00'", 'e.g. 2:00'],
   ])(
-    'renders the placeholder formula %p as %p',
-    async (placeholder, expected) => {
-      const wrapper = await mountDurationInput({ placeholder })
+    'renders a %p duration input with placeholder formula %p as %p',
+    async (durationFormat, placeholder, expected) => {
+      const wrapper = await mountDurationInput({ durationFormat, placeholder })
       try {
         expect(wrapper.get('input').attributes('placeholder')).toBe(expected)
       } finally {
