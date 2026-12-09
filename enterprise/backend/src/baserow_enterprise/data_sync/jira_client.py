@@ -40,7 +40,11 @@ def _first_error_message(http_error: HTTPError) -> str:
                 return messages[0]
         except Exception:
             pass
-    return str(http_error)
+        return (
+            "Could not fetch Jira issues: Jira answered with status "
+            f"{response.status_code}."
+        )
+    return "Could not fetch Jira issues from the provided URL."
 
 
 def _is_cloud_from_server_info(info: Optional[dict[str, Any]]) -> bool:
