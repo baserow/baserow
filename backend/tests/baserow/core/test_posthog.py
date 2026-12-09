@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock, patch
 
+from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.test.utils import override_settings
 
@@ -8,11 +9,14 @@ import pytest
 from baserow.core.action.registries import ActionType
 from baserow.core.action.signals import ActionCommandType
 from baserow.core.posthog import (
+    capture_application_event,
     capture_event_action_done,
     capture_event_without_person,
     capture_user_event,
     get_posthog_client,
 )
+from baserow.core.user_sources.user_source_user import UserSourceUser
+from baserow.test_utils.posthog import collect_posthog_events
 
 
 @pytest.fixture(autouse=True)
@@ -249,3 +253,104 @@ def test_capture_event_without_person_skips_the_person_profile():
     capture_event.assert_called_once_with(
         "agent_1", "test", {"a": 1, "$process_person_profile": False}
     )
+
+
+@override_settings(POSTHOG_ENABLED=True)
+def test_posthog_client_turns_geoip_off():
+    assert get_posthog_client().disable_geoip is True
+
+
+@pytest.mark.django_db
+def test_capture_application_event_captures_a_member_as_a_person(data_fixture):
+    user = data_fixture.create_user()
+    builder = data_fixture.create_builder_application(user=user)
+
+    with collect_posthog_events() as events:
+        capture_application_event(builder, user, "test", {"page_id": 1})
+
+    event = events.one("test")
+    assert event.distinct_id == user.id
+    assert event.has_person
+    assert event.properties == {
+        "page_id": 1,
+        "application_id": builder.id,
+        "application_type": "builder",
+        "workspace_id": builder.workspace_id,
+        "user_email": user.email,
+    }
+
+
+@pytest.mark.django_db
+def test_capture_application_event_without_a_member_has_no_person(data_fixture):
+    builder = data_fixture.create_builder_application()
+    app_user = UserSourceUser(
+        user_source=None,
+        original_user=None,
+        user_id=7,
+        username="Visitor",
+        email="visitor@example.com",
+    )
+
+    with collect_posthog_events() as events:
+        for user in (None, AnonymousUser(), app_user):
+            capture_application_event(builder, user, "test", {"page_id": 1})
+
+    assert len(events) == 3
+    for event in events:
+        assert event.distinct_id == f"builder_{builder.id}"
+        assert not event.has_person
+        # Nothing names the visitor or the app user.
+        assert event.properties == {
+            "page_id": 1,
+            "application_id": builder.id,
+            "application_type": "builder",
+            "workspace_id": builder.workspace_id,
+            "$process_person_profile": False,
+        }
+
+
+@pytest.mark.django_db
+def test_capture_application_event_takes_another_distinct_id(data_fixture):
+    automation = data_fixture.create_automation_application()
+
+    with collect_posthog_events() as events:
+        capture_application_event(
+            automation, None, "test", {}, distinct_id="automation_workflow_3"
+        )
+
+    event = events.one("test")
+    assert event.distinct_id == "automation_workflow_3"
+    event.assert_property_keys(
+        [
+            "application_id",
+            "application_type",
+            "workspace_id",
+            "$process_person_profile",
+        ]
+    )
+
+
+@pytest.mark.django_db
+def test_posthog_events_fixture_collects_action_events(
+    posthog_events, data_fixture, django_capture_on_commit_callbacks
+):
+    user = data_fixture.create_user()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        capture_event_action_done(
+            sender=None,
+            user=user,
+            action_type=TestActionType(),
+            action_params={"must_be_kept": "yes", "must_be_removed": "yes"},
+            action_timestamp=None,
+            action_command_type=ActionCommandType.DO,
+            workspace=None,
+            session=None,
+            action_source="browser",
+        )
+
+    posthog_events.one("test").assert_property_keys(
+        ["must_be_kept", "action_source", "user_email"]
+    )
+    with pytest.raises(AssertionError):
+        posthog_events.one("test").assert_property_keys(["must_be_kept"])
