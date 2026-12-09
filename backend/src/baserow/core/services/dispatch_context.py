@@ -23,6 +23,7 @@ class DispatchContext(RuntimeFormulaContext, ABC):
         "actor",
         "workspace",
         "resolved_values",
+        "test_values",
     ]
 
     """
@@ -85,6 +86,7 @@ class DispatchContext(RuntimeFormulaContext, ABC):
         force_outputs: Dict[int, str] = None,
         actor: Optional[AbstractUser] = None,
         resolved_values: Optional[Dict[int, Dict[str, Any]]] = None,
+        test_values: Optional[Dict[int, Dict[str, Any]]] = None,
     ):
         """
         This abstract base class provides context needed by specific
@@ -108,6 +110,9 @@ class DispatchContext(RuntimeFormulaContext, ABC):
             already resolved for them. Such a service is dispatched with these
             values rather than resolving its formulas again, so that what was
             shown before the dispatch is exactly what it sends.
+        :param test_values: Mapping of service IDs and values typed in to test
+            them. Each stands in for the formula its service type maps its key
+            to, for that dispatch only. See `ServiceType.get_test_value_keys`.
         """
 
         self.cache = {}  # can be used by data providers to save queries
@@ -120,6 +125,7 @@ class DispatchContext(RuntimeFormulaContext, ABC):
         self.actor = actor
         self.workspace = workspace
         self.resolved_values = resolved_values
+        self.test_values = test_values
         super().__init__()
 
     # Contexts with a viewer timezone can interpret a plain ISO date in a

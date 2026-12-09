@@ -43,6 +43,7 @@ class BuilderDispatchContext(DispatchContext):
         "only_record_id",
         "only_expose_public_allowed_properties",
         "workspace",
+        "test_values",
     ]
 
     action_source = APPLICATION_ACTION_SOURCE

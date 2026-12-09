@@ -31,6 +31,95 @@
   color: $palette-neutral-1200;
 }
 
+.data-source-test-form__result-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+// The same size as the PostgreSQL query form's Returns control.
+.data-source-test-form__view {
+  flex-shrink: 0;
+  padding: 2px;
+
+  &.segment-control--small .segment-control__button {
+    flex: none;
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+
+.data-source-test-form__fields th {
+  width: 1%;
+  background-color: $palette-neutral-25;
+  color: $palette-neutral-900;
+  font-weight: 500;
+}
+
+.data-source-test-form__table {
+  border: 1px solid $palette-neutral-200;
+  font-size: 12px;
+  overflow: hidden;
+
+  @include rounded($rounded);
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 7px 10px;
+    border-bottom: 1px solid $palette-neutral-100;
+    text-align: left;
+    white-space: nowrap;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background-color: $palette-neutral-25;
+    border-bottom-color: $palette-neutral-200;
+    color: $palette-neutral-1200;
+    font-weight: 600;
+  }
+
+  tbody tr:last-child th,
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+.data-source-test-form__table-scroll {
+  max-height: 220px;
+  overflow: auto;
+}
+
+.data-source-test-form__cell--number {
+  text-align: right !important;
+}
+
+.data-source-test-form__cell--null {
+  color: $palette-neutral-500;
+  font-style: italic;
+}
+
+.data-source-test-form__table-footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-top: 1px solid $palette-neutral-200;
+  background-color: $palette-neutral-25;
+  color: $palette-neutral-900;
+  font-size: 11px;
+}
+
 .data-source-test-form__code {
   margin: 0;
   padding: 14px 16px;

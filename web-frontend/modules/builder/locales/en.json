@@ -40,7 +40,9 @@
     "currentRecord": "Data source",
     "formData": "Form data",
     "previousAction": "Previous action",
-    "user": "User"
+    "user": "User",
+    "pageParameterValueSource": "From the page address",
+    "userValueSource": "From \"View as {name}\""
   },
   "formDataProviderType": {
     "nodeMissing": "Missing"
@@ -598,7 +600,11 @@
     "lastResponse": "Last response",
     "succeeded": "Succeeded",
     "failed": "Failed",
-    "openInFull": "Open in full"
+    "openInFull": "Open in full",
+    "table": "Table",
+    "json": "JSON",
+    "rowCount": "{count} row | {count} rows",
+    "columnCount": "{count} column | {count} columns"
   },
   "dataSourceContext": {
     "addDataSource": "Add new data source",
@@ -1096,8 +1102,8 @@
     "label": "Data source",
     "noDataSources": "No data sources available",
     "noSharedDataSources": "No shared data sources available",
-    "shared": "shared",
-    "pageOnly": "this page",
+    "thisPage": "This page",
+    "sharedDataSources": "Shared",
     "addNew": "Add new data source"
   },
   "multiPageContainerElementForm": {

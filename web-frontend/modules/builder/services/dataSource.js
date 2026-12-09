@@ -61,10 +61,14 @@ export default (client) => {
         config
       )
     },
-    simulateDispatch(dataSourceId, dispatchContext) {
+    simulateDispatch(dataSourceId, dispatchContext, testValues = null) {
+      const body = { metadata: dispatchContext }
+      if (testValues && Object.keys(testValues).length) {
+        body.test_values = testValues
+      }
       return client.post(
         `builder/data-source/${dataSourceId}/simulate-dispatch/`,
-        { metadata: dispatchContext }
+        body
       )
     },
     dispatchAll(pageId, params) {

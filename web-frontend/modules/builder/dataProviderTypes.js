@@ -374,6 +374,10 @@ export class PageParameterDataProviderType extends DataProviderType {
     return this.app.$i18n.t('dataProviderType.pageParameter')
   }
 
+  getEditorValueSource() {
+    return this.app.$i18n.t('dataProviderType.pageParameterValueSource')
+  }
+
   async init(applicationContext) {
     const { page, mode, pageParamsValue } = applicationContext
     const pageParams = [...page.path_params, ...page.query_params]
@@ -1029,6 +1033,19 @@ export class UserDataProviderType extends DataProviderType {
 
   get name() {
     return this.app.$i18n.t('dataProviderType.user')
+  }
+
+  getEditorValueSource(applicationContext) {
+    const user = applicationContext?.builder
+      ? this.app.$store.getters['userSourceUser/getUser'](
+          applicationContext.builder
+        )
+      : null
+    return user?.username
+      ? this.app.$i18n.t('dataProviderType.userValueSource', {
+          name: user.username,
+        })
+      : ''
   }
 
   getDataSourceDispatchContext(applicationContext) {

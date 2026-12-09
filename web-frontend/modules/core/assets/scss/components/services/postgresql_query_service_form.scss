@@ -1,0 +1,179 @@
+.postgresql-query-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// The editor of the query, with the bar of its actions inside its border.
+.postgresql-query-editor {
+  border: 1px solid $palette-neutral-400;
+  background-color: $palette-neutral-25;
+  overflow: hidden;
+
+  @include elevation($elevation-low);
+  @include rounded($rounded-md);
+}
+
+.postgresql-query-editor__code {
+  padding: 6px;
+  background-color: $white;
+
+  /* stylelint-disable-next-line selector-class-pattern */
+  .tiptap.ProseMirror {
+    min-height: 100px;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  /* stylelint-disable-next-line selector-class-pattern */
+  .ProseMirror .is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: $palette-neutral-600;
+    pointer-events: none;
+    float: left;
+    height: 0;
+  }
+}
+
+// Why the query can't run, once, between the SQL and the bar.
+.postgresql-query-form__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid $palette-red-100;
+  background-color: $palette-red-50;
+  color: $palette-red-800;
+  font-size: 12px;
+  line-height: 18px;
+
+  i {
+    font-size: 14px;
+    line-height: 18px;
+  }
+}
+
+.postgresql-query-form__warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid $palette-yellow-100;
+  background-color: $palette-yellow-50;
+  color: $palette-yellow-900;
+  font-size: 12px;
+  line-height: 18px;
+
+  i {
+    font-size: 14px;
+    line-height: 18px;
+  }
+}
+
+.postgresql-query-form__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border-top: 1px solid $palette-neutral-200;
+}
+
+.postgresql-query-form__returns {
+  color: $palette-neutral-900;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+// A compact toggle, as wide as its labels, that fits in the bar.
+.postgresql-query-form__shape {
+  flex-shrink: 0;
+  padding: 2px;
+
+  &.segment-control--small .segment-control__button {
+    flex: none;
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+
+.postgresql-query-form__bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.postgresql-query-form__info {
+  display: flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $palette-neutral-700;
+  font-size: 16px;
+  cursor: pointer;
+
+  &:hover {
+    color: $palette-neutral-900;
+  }
+}
+
+// The lines of the query are as tall with chips as without.
+.postgresql-query-editor .code-editor__code-wrapper {
+  line-height: 22px;
+}
+
+// A value between the SQL of the query, as a chip that fits in a line.
+.postgresql-query-value {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: 20px;
+  margin-top: 1px;
+  align-items: center;
+  gap: 4px;
+  max-width: 260px;
+  margin-right: 1px;
+  margin-left: 1px;
+  padding: 0 6px;
+  border: 1px solid $palette-blue-100;
+  background-color: $palette-blue-50;
+  color: $palette-blue-900;
+  font-family: Inter, sans-serif;
+  font-size: 12px;
+  line-height: 18px;
+  vertical-align: top;
+  cursor: pointer;
+  user-select: none;
+
+  @include rounded($rounded-2xl);
+
+  &:hover {
+    border-color: $palette-blue-200;
+  }
+}
+
+.postgresql-query-value--selected {
+  border-color: $palette-blue-500;
+  background-color: $palette-blue-100;
+}
+
+.postgresql-query-value--empty {
+  border-style: dashed;
+  color: $palette-neutral-900;
+}
+
+.postgresql-query-value__icon {
+  font-size: 12px;
+}
+
+.postgresql-query-value__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.postgresql-query-value--error {
+  border-color: $palette-red-200;
+  background-color: $palette-red-50;
+  color: $palette-red-900;
+}

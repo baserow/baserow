@@ -258,7 +258,14 @@ export default {
         }
         this.changed = false
       } catch (error) {
-        this.handleError(error)
+        // Like a query the service refuses: say why, it's for the user to fix.
+        const detail = error.handler?.getRequestBodyErrorDetail()
+        if (detail) {
+          this.showError(this.$t('clientHandler.notCompletedTitle'), detail)
+          error.handler.handled()
+        } else {
+          this.handleError(error)
+        }
       } finally {
         this.loading = false
         await this.$nextTick()

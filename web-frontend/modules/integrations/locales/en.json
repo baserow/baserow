@@ -140,7 +140,10 @@
     "slackWriteMessageDescription": "Sends a message to a specific Slack #channel",
     "slackWriteMessageMissingChannel": "A channel is required.",
     "slackWriteMessageMissingMessage": "A message is required.",
-    "slackWriteMessageMissingIntegration": "No Slack integration selected."
+    "slackWriteMessageMissingIntegration": "No Slack integration selected.",
+    "postgresqlQuery": "PostgreSQL query",
+    "postgresqlQueryDescription": "Reads the rows of a SELECT query on a PostgreSQL database.",
+    "errorPostgreSQLQueryMissing": "Missing query"
   },
   "userSourceType": {
     "localBaserow": "Baserow table authentication"
@@ -636,5 +639,34 @@
   "microsoftIntegrationForm": {
     "workAccount": "Work or school account",
     "personalAccount": "Personal account"
+  },
+  "postgresqlQueryServiceForm": {
+    "returns": "Returns",
+    "oneRow": "One row",
+    "listOfRows": "A list of rows",
+    "query": "SQL query",
+    "databaseUser": "Queries run as the integration's database user. Everyone who can edit this application can run them.",
+    "queryPlaceholder": "SELECT id, name FROM customers",
+    "queryHelper": "One SELECT, run read-only. Pick data where the query needs a value. It's sent apart from the SQL, never written into it.",
+    "valueInText": "A value can't be inside quotes or a comment, where it would be text. To find text containing it, write '%' {'||'} value {'||'} '%' instead.",
+    "format": "Format SQL",
+    "formatFailed": "The query couldn't be formatted. Check that it's valid SQL.",
+    "test": "Test",
+    "parameterNameInvalid": "Use letters, digits and underscores, starting with a letter or underscore.",
+    "noIdColumn": "The rows have no id column, so a button finds its row by its position, which changes when rows do. Add an id column so buttons act on the right row.",
+    "noIdColumnOrdered": "The rows have no id column, so a button finds its row by its position in the ORDER BY. Add an id column so buttons still act on the right row when rows are added or removed."
+  },
+  "postgresqlQueryEditor": {
+    "emptyValue": "Empty value"
+  },
+  "postgresqlQueryTestValues": {
+    "title": "Values for this test",
+    "description": "Check the values for this test. | One value has nothing in the editor right now. | {count} values have nothing in the editor right now.",
+    "emptyPlaceholder": "Empty: type a test value",
+    "fromEditor": "From the editor",
+    "runEmpty": "Test with empty values",
+    "run": "Run test",
+    "invalidList": "Enter a JSON list, like [1, 2].",
+    "invalidObject": "Enter a JSON object, like {'{'}\"a\": 1{'}'}."
   }
 }

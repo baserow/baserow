@@ -155,6 +155,49 @@ def test_create_data_source(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_create_data_source_with_formulas(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    page = data_fixture.create_builder_page(user=user)
+    url = reverse("api:builder:data_source:list", kwargs={"page_id": page.id})
+
+    response = api_client.post(
+        url,
+        {
+            "type": "postgresql_query",
+            "parameters": [
+                {
+                    "key": "customer_id",
+                    "value": {
+                        "formula": "get('page_parameter.id')",
+                        "mode": "simple",
+                        "version": "0.1",
+                    },
+                }
+            ],
+        },
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK, response.json()
+    assert response.json()["parameters"][0]["key"] == "customer_id"
+    assert (
+        response.json()["parameters"][0]["value"]["formula"]
+        == "get('page_parameter.id')"
+    )
+
+    response = api_client.post(
+        url,
+        {"type": "local_baserow_get_row", "row_id": "get('page_parameter.id')"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK, response.json()
+    assert response.json()["row_id"]["formula"] == "get('page_parameter.id')"
+
+
+@pytest.mark.django_db
 def test_create_data_source_bad_request(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     page = data_fixture.create_builder_page(user=user)

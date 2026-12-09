@@ -197,3 +197,14 @@ class DispatchDataSourceRequestSerializer(serializers.Serializer):
         "serialized string.",
         allow_null=True,
     )
+
+
+class SimulateDispatchDataSourceRequestSerializer(DispatchDataSourceRequestSerializer):
+    test_values = serializers.DictField(
+        child=serializers.JSONField(),
+        required=False,
+        help_text="Values to test the data source with, by key, in place of the "
+        "formulas the service type maps these keys to: text, or a list or an "
+        "object for a value that is one. They're used for this test only and "
+        "never stored.",
+    )

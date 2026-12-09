@@ -372,6 +372,17 @@ export class DataProviderType extends Registerable {
   }
 
   /**
+   * Where the editor takes the data of this provider from, e.g. "From the page
+   * address", shown beside a value tested in the editor.
+   *
+   * @param {Object} applicationContext The context the data is read in.
+   * @returns {string} Where the data comes from, empty when it's the editor's.
+   */
+  getEditorValueSource(applicationContext) {
+    return ''
+  }
+
+  /**
    * This function lets you hook into the path translation. Sometimes the path uses an
    * ID to reference an item, but we want to show the name of the item to the user
    * instead.
