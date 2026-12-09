@@ -295,6 +295,54 @@ def test_rows_can_be_read_with_a_model_built_before_a_trashed_field_is_deleted(
 
 
 @pytest.mark.django_db
+def test_rows_can_be_written_with_a_model_built_before_trashed_fields_are_deleted(
+    data_fixture,
+):
+    table, user, row, _, _ = setup_interesting_test_table(data_fixture)
+    primary = table.get_primary_field()
+    fields_to_purge = list(table.field_set.exclude(id=primary.id))
+    # These stay in the trash, so their columns must still be written.
+    kept_boolean = FieldHandler().create_field(
+        user, table, "boolean", name="Kept boolean", boolean_default=True
+    )
+    kept_last_modified = FieldHandler().create_field(
+        user, table, "last_modified", name="Kept last modified"
+    )
+    for field in fields_to_purge + [kept_boolean, kept_last_modified]:
+        FieldHandler().delete_field(user, field)
+
+    model = table.get_model()
+    for field in Field.objects_and_trash.filter(table=table, trashed=True).exclude(
+        id__in=[kept_boolean.id, kept_last_modified.id]
+    ):
+        TrashHandler.permanently_delete(field)
+
+    with freeze_time("2026-01-02 03:04"):
+        created_row = (
+            RowHandler()
+            .create_rows(user, table, [{primary.db_column: "created"}], model=model)
+            .created_rows[0]
+        )
+        RowHandler().update_row(
+            user,
+            table,
+            model.objects.get(id=row.id),
+            {primary.db_column: "updated"},
+            model=model,
+        )
+
+    TrashHandler.restore_item(user, "field", kept_boolean.id)
+    TrashHandler.restore_item(user, "field", kept_last_modified.id)
+    rows = table.get_model().objects.in_bulk([created_row.id, row.id])
+    assert getattr(rows[created_row.id], primary.db_column) == "created"
+    assert getattr(rows[created_row.id], kept_boolean.db_column) is True
+    assert getattr(rows[row.id], primary.db_column) == "updated"
+    assert getattr(rows[row.id], kept_last_modified.db_column) == datetime(
+        2026, 1, 2, 3, 4, tzinfo=timezone.utc
+    )
+
+
+@pytest.mark.django_db
 def test_perm_delete_link_row_field(data_fixture):
     user = data_fixture.create_user()
     database = data_fixture.create_database_application(user=user, name="Placeholder")
