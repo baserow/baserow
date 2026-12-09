@@ -48,7 +48,7 @@ class PostgreSQLDataSyncType(BaserowPostgreSQLDataSyncType):
                 cursor.execute(query, params)
                 if fetch_all:
                     returning = cursor.fetchall()
-                cursor.connection.commit()
+                cursor.commit()
             except psycopg.OperationalError:
                 logger.warning("PostgreSQL data sync connection error", exc_info=True)
                 raise SyncError(

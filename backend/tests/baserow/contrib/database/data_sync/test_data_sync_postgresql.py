@@ -33,6 +33,7 @@ from baserow.contrib.database.fields.models import NumberField
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.core.db import specific_iterator
 from baserow.core.registries import ImportExportConfig, application_type_registry
+from tests.baserow.contrib.database.data_sync.fake_pg import FakePostgreSQLServer
 
 
 @pytest.mark.django_db(transaction=True)
@@ -832,6 +833,83 @@ def test_postgresql_data_sync_initial_table_limit(
 
     assert data_sync.last_sync is None
     assert data_sync.last_error == "The table can't contain more than 1 records."
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(INITIAL_TABLE_DATA_LIMIT=5)
+def test_postgresql_data_sync_initial_table_limit_when_source_lies_about_count(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+    with FakePostgreSQLServer("lie_count", count=1, rows=50) as server:
+        data_sync = handler.create_data_sync_table(
+            user=user,
+            database=database,
+            table_name="Test",
+            type_name="postgresql",
+            synced_properties=["id", "name"],
+            **server.source,
+        )
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    assert data_sync.last_error == "The table can't contain more than 5 records."
+    assert data_sync.table.get_model().objects.count() == 0
+    assert server.rows_sent <= 6
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(BASEROW_POSTGRESQL_DATA_SYNC_STATEMENT_TIMEOUT=1)
+@patch(
+    "baserow.contrib.database.data_sync.postgresql_data_sync_type.SYNC_READ_MARGIN_SECONDS",
+    0,
+)
+def test_postgresql_data_sync_gives_up_when_source_stops_answering(data_fixture):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+    with FakePostgreSQLServer("hang_select") as server:
+        data_sync = handler.create_data_sync_table(
+            user=user,
+            database=database,
+            table_name="Test",
+            type_name="postgresql",
+            synced_properties=["id", "name"],
+            **server.source,
+        )
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    assert data_sync.last_error == "The PostgreSQL server did not answer in time."
+
+
+@pytest.mark.django_db
+@patch(
+    "baserow.contrib.database.data_sync.postgresql_data_sync_type.COLUMN_READ_SECONDS",
+    1,
+)
+def test_postgresql_data_sync_get_properties_gives_up_when_source_stops_answering(
+    data_fixture, api_client
+):
+    user, token = data_fixture.create_user_and_token()
+    database = data_fixture.create_database_application(user=user)
+    url = reverse(
+        "api:database:data_sync:properties",
+        kwargs={"database_id": database.id},
+    )
+    with FakePostgreSQLServer("hang_query") as server:
+        response = api_client.post(
+            url,
+            {"type": "postgresql", **server.source},
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json() == {
+        "error": "ERROR_SYNC_ERROR",
+        "detail": "The PostgreSQL server did not answer in time.",
+    }
 
 
 @pytest.mark.django_db(transaction=True)
