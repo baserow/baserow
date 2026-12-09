@@ -24,6 +24,7 @@ from baserow.core.utils import ChildProgressBuilder
 
 class CreateAutomationWorkflowActionType(UndoableActionType):
     type = "create_automation_workflow"
+    analytics_params = ["automation_id", "workflow_id"]
     description = ActionTypeDescription(
         _("Create automation workflow"),
         _('Workflow "%(workflow_name)s" (%(workflow_id)s) created'),
@@ -86,6 +87,7 @@ class CreateAutomationWorkflowActionType(UndoableActionType):
 
 class UpdateAutomationWorkflowActionType(UndoableActionType):
     type = "update_automation_workflow"
+    analytics_params = ["automation_id", "workflow_id"]
     description = ActionTypeDescription(
         _("Update automation workflow"),
         _('Workflow "%(workflow_name)s" (%(workflow_id)s) updated'),
@@ -166,6 +168,7 @@ class UpdateAutomationWorkflowActionType(UndoableActionType):
 
 class DeleteAutomationWorkflowActionType(UndoableActionType):
     type = "delete_automation_workflow"
+    analytics_params = ["automation_id", "workflow_id"]
     description = ActionTypeDescription(
         _("Delete workflow"),
         _('Workflow "%(workflow_name)s" (%(workflow_id)s) deleted'),
@@ -223,6 +226,7 @@ class DeleteAutomationWorkflowActionType(UndoableActionType):
 
 class DuplicateAutomationWorkflowActionType(UndoableActionType):
     type = "duplicate_automation_workflow"
+    analytics_params = ["automation_id", "workflow_id"]
     description = ActionTypeDescription(
         _("Duplicate automation workflow"),
         _(
@@ -295,6 +299,7 @@ class DuplicateAutomationWorkflowActionType(UndoableActionType):
 
 class OrderAutomationWorkflowActionType(UndoableActionType):
     type = "order_automation_workflows"
+    analytics_params = ["automation_id"]
     description = ActionTypeDescription(
         _("Order workflows"),
         _("Workflow order changed"),

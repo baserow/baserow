@@ -291,10 +291,12 @@ class AutomationConfig(AppConfig):
         import baserow.contrib.automation.workflows.ws.signals  # noqa: F403, F401
         import baserow.contrib.integrations.tasks  # noqa: F403, F401
         from baserow.contrib.automation.nodes.receivers import (
+            connect_to_node_dispatch_signals,
             connect_to_node_pre_delete_signal,
         )
 
         connect_to_node_pre_delete_signal()
+        connect_to_node_dispatch_signals()
 
         from baserow.contrib.automation.search_types import AutomationSearchType
         from baserow.core.search.registries import workspace_search_registry
