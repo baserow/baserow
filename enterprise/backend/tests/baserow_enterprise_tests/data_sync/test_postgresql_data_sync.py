@@ -16,7 +16,9 @@ from baserow.contrib.database.data_sync.registries import (
 )
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.trash.models import TrashedRows
 from baserow.core.db import specific_iterator
+from baserow.core.trash.handler import TrashHandler
 
 
 @pytest.mark.django_db(transaction=True)
@@ -621,7 +623,7 @@ def test_two_way_sync_writes_the_decimals_with_the_sync_that_raises_the_places(
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(DEBUG=True)
-def test_sync_trashing_a_copy_keeps_the_source_row(
+def test_trashing_and_restoring_a_copy_keeps_the_source_rows(
     enterprise_data_fixture,
     create_postgresql_test_table,
     synced_roles,
@@ -639,7 +641,7 @@ def test_sync_trashing_a_copy_keeps_the_source_row(
         table_name="Test",
         type_name="postgresql",
         two_way_sync=True,
-        synced_properties=["id"],
+        synced_properties=["id", "text_col"],
         postgresql_host=default_database["HOST"],
         postgresql_username=default_database["USER"],
         postgresql_password=default_database["PASSWORD"],
@@ -649,10 +651,12 @@ def test_sync_trashing_a_copy_keeps_the_source_row(
         postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
     )
     handler.sync_data_sync_table(user=user, data_sync=data_sync)
-    id_field = data_sync.table.field_set.get()
-    data_sync.table.get_model().objects.create(**{f"field_{id_field.id}": 1})
+    id_field = data_sync.synced_properties.get(key="id").field
+    copy = data_sync.table.get_model().objects.create(**{f"field_{id_field.id}": 1})
 
     handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    trashed_copy = TrashedRows.objects.get(row_ids=[copy.id])
+    TrashHandler.restore_item(user, "rows", trashed_copy.id, data_sync.table.id)
 
     with connection.cursor() as cursor:
         cursor.execute(f"SELECT id FROM {create_postgresql_test_table} ORDER BY id")
