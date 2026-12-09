@@ -2,10 +2,12 @@ from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
 from baserow.core.exceptions import PermissionDenied
+from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.exceptions import IdentityRoleDoesNotExist
 from baserow.core.identities.handler import IdentityHandler
 from baserow.core.identities.operations import (
+    AssociateIdentityOperationType,
     BindIdentityOperationType,
     CreateIdentityOperationType,
     CreateScopedIdentityOperationType,
@@ -23,6 +25,7 @@ from baserow.core.identities.types import UpdatedIdentity
 from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.models import User, Workspace
 from baserow.core.registries import ImportExportConfig
+from baserow.core.types import PermissionCheck
 from baserow.core.usage_permissions.handler import UsagePermissions
 from baserow.core.user.identity import is_identity
 
@@ -51,9 +54,18 @@ class IdentityService:
         queryset = IdentityHandler().get_queryset(
             workspace, for_selection=for_selection
         )
-        if for_selection:
-            queryset = IdentityUsagePermissionsHandler.filter_queryset(
-                queryset, user, workspace
+        if for_selection and feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            checks = [
+                PermissionCheck(user, AssociateIdentityOperationType.type, membership)
+                for membership in IdentityUsagePermissionsHandler._get_memberships(
+                    queryset.values("id")
+                )
+            ]
+            decisions = CoreHandler().check_multiple_permissions(
+                checks, workspace=workspace
+            )
+            queryset = queryset.filter(
+                id__in=[check.context.user_id for check in checks if decisions[check]]
             )
         return queryset
 
@@ -348,8 +360,12 @@ class IdentityService:
                 identity is None
                 or (
                     is_identity(identity)
-                    and UsagePermissions.allows(
-                        IdentityUsagePermissionsHandler.get(identity), binder, workspace
+                    and CoreHandler().check_permissions(
+                        binder,
+                        AssociateIdentityOperationType.type,
+                        workspace=workspace,
+                        context=IdentityHandler.get_workspace_user(identity),
+                        raise_permission_exceptions=False,
                     )
                 )
             )

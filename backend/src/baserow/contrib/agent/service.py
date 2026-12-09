@@ -25,6 +25,7 @@ from baserow.core.exceptions import PermissionDenied
 from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.handler import IdentityHandler
+from baserow.core.identities.operations import AssociateIdentityOperationType
 from baserow.core.identities.service import IdentityService
 from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.integrations.operations import UpdateIntegrationOperationType
@@ -36,7 +37,6 @@ from baserow.core.operations import (
 from baserow.core.signals import application_pending_count_updated, application_updated
 from baserow.core.subjects import UserSubjectType
 from baserow.core.types import PermissionCheck
-from baserow.core.usage_permissions.handler import UsagePermissions
 from baserow.core.user.identity import is_identity
 
 from .action_tools.handler import AgentActionHandler
@@ -124,7 +124,13 @@ class AgentService:
             return configuration
         run_as = configuration.run_as
         can_associate = (
-            IdentityUsagePermissionsHandler.allows_association(run_as.subject, user)
+            CoreHandler().check_permissions(
+                user,
+                AssociateIdentityOperationType.type,
+                workspace=IdentityHandler.get_workspace(run_as.subject),
+                context=IdentityHandler.get_workspace_user(run_as.subject),
+                raise_permission_exceptions=False,
+            )
             if is_identity(run_as.subject)
             else None
         )
@@ -199,9 +205,19 @@ class AgentService:
             identities = identities.none()
         if search := search.strip():
             identities = identities.filter(first_name__icontains=search)
-        identities = IdentityUsagePermissionsHandler.filter_queryset(
-            identities, user, agent.workspace
-        )
+        if feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            checks = [
+                PermissionCheck(user, AssociateIdentityOperationType.type, membership)
+                for membership in IdentityUsagePermissionsHandler._get_memberships(
+                    identities.values("id")
+                )
+            ]
+            decisions = CoreHandler().check_multiple_permissions(
+                checks, workspace=agent.workspace
+            )
+            identities = identities.filter(
+                id__in=[check.context.user_id for check in checks if decisions[check]]
+            )
         return identities.values("id", name=F("first_name"))
 
     @transaction.atomic
@@ -243,10 +259,15 @@ class AgentService:
             for field in self.handler.run_as_fields
         ]
         if all(resulting_run_as) and resulting_run_as != current_run_as:
-            subject = self.handler.get_run_as_subject(*resulting_run_as)
+            subject = self.handler.get_usable_run_as_subject(
+                *resulting_run_as, agent.workspace
+            )
             if is_identity(subject):
-                UsagePermissions.check(
-                    IdentityUsagePermissionsHandler.get(subject), user, agent.workspace
+                CoreHandler().check_permissions(
+                    user,
+                    AssociateIdentityOperationType.type,
+                    workspace=agent.workspace,
+                    context=IdentityHandler.get_workspace_user(subject),
                 )
         allowed_tools = values.get("allowed_tools") or []
         for name in allowed_tools:
