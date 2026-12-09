@@ -353,6 +353,18 @@ describe('FormulaInputField mode changes', () => {
     return wrapper
   }
 
+  it('keeps absent placeholders empty and displays supplied placeholders', async () => {
+    const wrapper = await mountField()
+    const placeholderStyle = () =>
+      wrapper.find('.formula-input-field').attributes('style')
+
+    expect(placeholderStyle()).toMatchSnapshot('omitted placeholder')
+    await wrapper.setProps({ placeholder: 'Enter an email address' })
+    expect(placeholderStyle()).toMatchSnapshot('supplied placeholder')
+    await wrapper.setProps({ placeholder: null })
+    expect(placeholderStyle()).toMatchSnapshot('null placeholder')
+  })
+
   it('does not show the raw mode toggle unless raw values are allowed', async () => {
     const wrapper = await mountField({ allowRawValues: false })
 

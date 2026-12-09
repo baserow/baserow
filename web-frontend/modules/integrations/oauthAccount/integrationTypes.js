@@ -83,12 +83,8 @@ export class OAuthAccountIntegrationType extends IntegrationType {
    * The account form needs this type, even when the provider's own form saves
    * the integration before anyone signs in.
    */
-  getFormProps(context) {
-    return {
-      ...super.getFormProps(context),
-      integrationType: this,
-      serviceTypes: context.serviceTypes,
-    }
+  getFormProps({ integrationName, serviceTypes }) {
+    return { integrationName, serviceTypes, integrationType: this }
   }
 
   /** The sign-in creates the integration, not the modal's create button. */
