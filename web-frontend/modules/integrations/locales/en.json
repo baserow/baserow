@@ -612,6 +612,7 @@
     "personalAccount": "Personal account"
   },
   "googleIntegration": {
+    "featureDisabled": "Google integrations are not enabled on this installation.",
     "name": "Google",
     "account": "Google account",
     "signInThrough": "Sign in through",
@@ -640,6 +641,8 @@
     "permissionName": "Send Gmail messages",
     "permissionMissing": "Not allowed yet",
     "permissionHelp": "Google asks you to allow this once. Baserow can then send email as this account.",
-    "allowAccess": "Allow Gmail access"
+    "allowAccess": "Allow Gmail access",
+    "messageId": "Message ID",
+    "threadId": "Thread ID"
   }
 }

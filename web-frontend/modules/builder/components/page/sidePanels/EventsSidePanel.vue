@@ -29,7 +29,9 @@ export default {
   },
   computed: {
     availableWorkflowActionTypes() {
-      return this.$registry.getOrderedList('workflowAction')
+      return this.$registry
+        .getOrderedList('workflowAction')
+        .filter((type) => type.isEnabled())
     },
     workflowActions() {
       if (!this.elementPage || !this.element) return []

@@ -11,6 +11,11 @@ export class GoogleGmailSendEmailServiceType extends WorkflowActionServiceTypeMi
   static getType() {
     return 'google_gmail_send_email'
   }
+  isDeactivatedReason() {
+    return this.integrationType.isEnabled()
+      ? null
+      : this.app.$i18n.t('googleIntegration.featureDisabled')
+  }
   get name() {
     return this.app.$i18n.t('googleGmail.name')
   }
@@ -51,6 +56,8 @@ export class GoogleGmailSendEmailServiceType extends WorkflowActionServiceTypeMi
   getErrorMessage(args) {
     const { service, application } = args
     if (!service) return null
+    const disabledReason = this.isDeactivatedReason()
+    if (disabledReason) return disabledReason
     if (!service.integration_id)
       return this.app.$i18n.t('googleGmail.integrationRequired')
     if (service.to_emails !== undefined && !service.to_emails?.formula?.length)

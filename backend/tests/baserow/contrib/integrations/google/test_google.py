@@ -429,10 +429,14 @@ def test_gmail_header_injection_rejected_before_send(google):
         request.assert_not_called()
 
 
-def test_google_automation_action_roundtrip(data_fixture):
+@pytest.mark.parametrize("surface", ["automation", "builder", "database"])
+def test_google_action_roundtrip_for_each_surface(data_fixture, surface):
     """Product wrappers must keep Gmail formulas and remap their integration on import."""
     user = data_fixture.create_user()
-    app = data_fixture.create_automation_application(user=user)
+    app = getattr(
+        data_fixture,
+        f"create_{'builder' if surface == 'builder' else surface}_application",
+    )(user=user)
     integration = GoogleIntegration.objects.create(
         application=app, client_id="client", client_secret="secret"
     )
@@ -443,21 +447,82 @@ def test_google_automation_action_roundtrip(data_fixture):
         subject="'Subject'",
         body="'Body'",
     )
-    kind = automation_node_type_registry.get("google_gmail_send_email")
-    workflow = data_fixture.create_automation_workflow(user=user, automation=app)
-    action = data_fixture.create_automation_node(
-        user=user, type=kind, workflow=workflow, service=service
-    )
+    if surface == "automation":
+        kind = automation_node_type_registry.get("google_gmail_send_email")
+        workflow = data_fixture.create_automation_workflow(user=user, automation=app)
+        action = data_fixture.create_automation_node(
+            user=user, type=kind, workflow=workflow, service=service
+        )
+        parent = workflow
+    elif surface == "builder":
+        from baserow.contrib.builder.workflow_actions.registries import (
+            builder_workflow_action_type_registry,
+        )
+
+        kind = builder_workflow_action_type_registry.get("google_gmail_send_email")
+        page = data_fixture.create_builder_page(builder=app)
+        action = data_fixture.create_workflow_action(
+            kind.model_class, page=page, service=service
+        )
+        parent = page
+    else:
+        from baserow.contrib.database.workflow_actions.registries import (
+            database_workflow_action_type_registry,
+        )
+
+        kind = database_workflow_action_type_registry.get("google_gmail_send_email")
+        table = data_fixture.create_database_table(database=app)
+        field = data_fixture.create_button_field(table=table)
+        action = data_fixture.create_database_workflow_action(
+            kind.model_class, field=field, service=service
+        )
+        parent = field
     serialized = kind.export_serialized(action)
     replacement = GoogleIntegration.objects.create(application=app)
     mapping = {
         "integrations": {integration.id: replacement.id},
+        "builder_page_elements": {None: None},
+        "builder_pages": {parent.id: parent.id},
     }
     with deferred_callback_context():
-        imported = kind.import_serialized(workflow, serialized, mapping)
+        imported = kind.import_serialized(parent, serialized, mapping)
     assert imported.service.specific.integration_id == replacement.id
     assert imported.service.specific.subject == service.subject
     assert imported.service.specific.to_emails == service.to_emails
+
+
+def test_gmail_builder_public_serialization_hides_composer(data_fixture):
+    """Public actions must not reveal recipient or message formulas to visitors."""
+    from baserow.contrib.builder.api.workflow_actions.serializers import (
+        BuilderWorkflowActionSerializer,
+    )
+    from baserow.contrib.builder.workflow_actions.registries import (
+        builder_workflow_action_type_registry,
+    )
+
+    builder = data_fixture.create_builder_application()
+    page = data_fixture.create_builder_page(builder=builder)
+    integration = GoogleIntegration.objects.create(application=builder)
+    kind = GoogleGmailSendEmailServiceType()
+    service = ServiceHandler().create_service(
+        kind,
+        integration=integration,
+        **{field: "'secret@example.com'" for field in kind.simple_formula_fields},
+        body_type="html",
+    )
+    action_type = builder_workflow_action_type_registry.get(kind.type)
+    action = data_fixture.create_workflow_action(
+        action_type.model_class, page=page, service=service
+    )
+    public = action_type.get_serializer(
+        action, BuilderWorkflowActionSerializer, extra_params={"public": True}
+    ).data["service"]
+    assert public["integration_id"] == integration.id
+    assert not set([*kind.simple_formula_fields, "body_type"]) & public.keys()
+    private = action_type.get_serializer(action, BuilderWorkflowActionSerializer).data[
+        "service"
+    ]
+    assert set(kind.simple_formula_fields) <= private.keys()
 
 
 @pytest.mark.parametrize("wrong_type", [False, True])
