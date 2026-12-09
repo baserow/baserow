@@ -133,7 +133,7 @@ You can specify a particular Baserow version by updating your `config.yaml`:
 ```yaml
 global:
   baserow:
-    image: 3.0.0
+    image: 3.0.1
 ```
 
 Or specify the chart version directly:
