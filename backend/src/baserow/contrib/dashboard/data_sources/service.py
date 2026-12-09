@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+from time import perf_counter
 from typing import Any, Iterable
 
 from django.contrib.auth.models import AbstractUser
@@ -31,9 +33,11 @@ from .exceptions import DashboardDataSourceDoesNotExist, ServiceConfigurationNot
 from .signals import (
     dashboard_data_source_created,
     dashboard_data_source_deleted,
+    dashboard_data_source_dispatched,
     dashboard_data_source_updated,
 )
-from .types import UpdatedDashboardDataSource
+from .telemetry import outcome_for
+from .types import DashboardDispatchOutcome, UpdatedDashboardDataSource
 
 
 class DashboardDataSourceService:
@@ -346,15 +350,45 @@ class DashboardDataSourceService:
 
         data_source = self.handler.get_data_source(data_source_id)
 
-        if data_source.dashboard.trashed:
-            raise DashboardDataSourceDoesNotExist()
+        with self.observe_dispatch(data_source, is_public=False):
+            if data_source.dashboard.trashed:
+                raise DashboardDataSourceDoesNotExist()
 
-        CoreHandler().check_permissions(
-            user,
-            DispatchDashboardDataSourceOperationType.type,
-            context=data_source,
-            workspace=data_source.dashboard.workspace,
-        )
+            CoreHandler().check_permissions(
+                user,
+                DispatchDashboardDataSourceOperationType.type,
+                context=data_source,
+                workspace=data_source.dashboard.workspace,
+            )
 
-        result = self.handler.dispatch_data_source(data_source, dispatch_context)
+            result = self.handler.dispatch_data_source(data_source, dispatch_context)
         return result
+
+    @contextmanager
+    def observe_dispatch(self, data_source: DashboardDataSource, is_public: bool):
+        """
+        Sends `dashboard_data_source_dispatched` once the block, which dispatches
+        the data source, is done, with what became of it.
+
+        :param data_source: The data source being dispatched.
+        :param is_public: Whether a public dashboard dispatches it.
+        """
+
+        started = perf_counter()
+
+        def send_dispatched(outcome: DashboardDispatchOutcome):
+            dashboard_data_source_dispatched.send_robust(
+                self,
+                data_source=data_source,
+                outcome=outcome,
+                duration_ms=(perf_counter() - started) * 1000,
+                is_public=is_public,
+            )
+
+        try:
+            yield
+        except Exception as exc:
+            send_dispatched(outcome_for(exc))
+            raise
+
+        send_dispatched(DashboardDispatchOutcome.COMPLETED)

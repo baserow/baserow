@@ -34,11 +34,16 @@ from baserow.contrib.dashboard.data_sources.exceptions import (
 )
 from baserow.contrib.dashboard.data_sources.handler import DashboardDataSourceHandler
 from baserow.contrib.dashboard.data_sources.models import DashboardDataSource
+from baserow.contrib.dashboard.data_sources.service import DashboardDataSourceService
 from baserow.contrib.dashboard.exceptions import (
     DashboardDoesNotExist,
     NoAuthorizationToPublicDashboard,
 )
 from baserow.contrib.dashboard.handler import DashboardHandler
+from baserow.contrib.dashboard.signals import (
+    public_dashboard_auth_failed,
+    public_dashboard_viewed,
+)
 from baserow.contrib.dashboard.widgets.exceptions import InvalidDashboardFilterValue
 from baserow.contrib.dashboard.widgets.handler import WidgetHandler
 from baserow.core.services.exceptions import (
@@ -103,6 +108,13 @@ class PublicDashboardInfoView(APIView):
         )
         widgets = WidgetHandler().get_widgets(dashboard)
         data_sources = DashboardDataSourceHandler().get_data_sources(dashboard)
+
+        if dashboard.public:
+            # A member opening the slug of a private dashboard is previewing it,
+            # which isn't a public view.
+            public_dashboard_viewed.send_robust(
+                self, dashboard=dashboard, widgets=widgets
+            )
 
         return Response(
             PublicDashboardInfoSerializer(
@@ -181,6 +193,7 @@ class PublicDashboardAuthView(APIView):
         )
 
         if not dashboard.check_public_password(data["password"]):
+            public_dashboard_auth_failed.send_robust(self, dashboard=dashboard)
             raise AuthenticationFailed()
 
         access_token = handler.encode_public_access_token(dashboard)
@@ -269,4 +282,6 @@ class PublicDashboardDataSourceDispatchView(APIView):
             dashboard=dashboard,
             data=serializer.validated_data,
         )
-        return Response(handler.dispatch_data_source(data_source, dispatch_context))
+        with DashboardDataSourceService().observe_dispatch(data_source, is_public=True):
+            result = handler.dispatch_data_source(data_source, dispatch_context)
+        return Response(result)
