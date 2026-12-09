@@ -22,6 +22,7 @@ from baserow.contrib.automation.workflows.signals import (
     automation_workflow_created,
     automation_workflow_deleted,
     automation_workflow_published,
+    automation_workflow_test_run_started,
     automation_workflow_updated,
     automation_workflows_reordered,
 )
@@ -336,9 +337,17 @@ class AutomationWorkflowService:
             context=workflow.automation,
         )
 
+        is_first_publish = (
+            self.handler.get_published_workflow(workflow, with_cache=False) is None
+        )
         published_workflow = self.handler.publish(workflow, progress)
 
-        automation_workflow_published.send(self, user=user, workflow=published_workflow)
+        automation_workflow_published.send(
+            self,
+            user=user,
+            workflow=published_workflow,
+            is_first_publish=is_first_publish,
+        )
 
         return published_workflow
 
@@ -366,6 +375,20 @@ class AutomationWorkflowService:
             context=workflow,
         )
 
+        # A second toggle cancels the test run the first one started.
+        starts_test_run = (
+            workflow.simulate_until_node_id is None
+            and not workflow.allow_test_run_until
+        )
+
         self.handler.toggle_test_run(
             workflow, simulate_until_node=simulate_until_node, triggered_by=user
         )
+
+        if starts_test_run:
+            automation_workflow_test_run_started.send_robust(
+                self,
+                user=user,
+                workflow=workflow,
+                simulate_until_node=simulate_until_node,
+            )

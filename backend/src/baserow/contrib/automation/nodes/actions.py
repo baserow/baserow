@@ -29,6 +29,7 @@ from baserow.core.trash.handler import TrashHandler
 
 class CreateAutomationNodeActionType(UndoableActionType):
     type = "create_automation_node"
+    analytics_params = ["automation_id", "workflow_id", "node_id", "node_type"]
     description = ActionTypeDescription(
         _("Create automation node"),
         _("Node (%(node_id)s) created"),
@@ -47,6 +48,8 @@ class CreateAutomationNodeActionType(UndoableActionType):
         # among them included, so undo can tell a node another session added
         # there since.
         moved_node_ids: list[int] = field(default_factory=list)
+        # Optional, so that the actions stored before it was added still load.
+        workflow_id: int | None = None
 
     @classmethod
     def do(
@@ -77,6 +80,7 @@ class CreateAutomationNodeActionType(UndoableActionType):
                 # added on that output later.
                 next_output if moved_ids else "",
                 moved_node_ids=[int(node_id) for node_id in moved_ids],
+                workflow_id=node.workflow_id,
             ),
             scope=cls.scope(node.workflow.id),
             workspace=node.workflow.automation.workspace,
@@ -197,6 +201,9 @@ class CreateAutomationNodeActionType(UndoableActionType):
 
 class UpdateAutomationNodeActionType(UndoableActionType):
     type = "update_automation_node"
+    # Sent for every change made in the node's side panel, which would drown the
+    # other automation events.
+    capture_analytics_event = False
     description = ActionTypeDescription(
         _("Update automation node"),
         _("Node (%(node_id)s) updated"),
@@ -266,6 +273,7 @@ class UpdateAutomationNodeActionType(UndoableActionType):
 
 class DeleteAutomationNodeActionType(UndoableActionType):
     type = "delete_automation_node"
+    analytics_params = ["automation_id", "workflow_id", "node_id", "node_type"]
     description = ActionTypeDescription(
         _("Delete automation node"),
         _("Node (%(node_id)s) deleted"),
@@ -278,6 +286,8 @@ class DeleteAutomationNodeActionType(UndoableActionType):
         automation_name: str
         node_id: int
         node_type: str
+        # Optional, so that the actions stored before it was added still load.
+        workflow_id: int | None = None
 
     @classmethod
     def do(cls, user: AbstractUser, node_id: int) -> None:
@@ -290,6 +300,7 @@ class DeleteAutomationNodeActionType(UndoableActionType):
                 automation.name,
                 node_id,
                 node.get_type().type,
+                workflow_id=node.workflow_id,
             ),
             scope=cls.scope(node.workflow.id),
             workspace=automation.workspace,
@@ -324,6 +335,7 @@ class DeleteAutomationNodeActionType(UndoableActionType):
 
 class DuplicateAutomationNodeActionType(UndoableActionType):
     type = "duplicate_automation_node"
+    analytics_params = ["automation_id", "workflow_id", "node_id", "node_type"]
     description = ActionTypeDescription(
         _("Duplicate automation node"),
         _("Node (%(node_id)s) duplicated"),
@@ -396,6 +408,14 @@ class DuplicateAutomationNodeActionType(UndoableActionType):
 
 class ReplaceAutomationNodeActionType(UndoableActionType):
     type = "replace_automation_node"
+    # `node_type` is the type the node was replaced with.
+    analytics_params = [
+        "automation_id",
+        "workflow_id",
+        "node_id",
+        "node_type",
+        "original_node_type",
+    ]
     description = ActionTypeDescription(
         _("Replace automation node"),
         _(
@@ -484,6 +504,7 @@ class ReplaceAutomationNodeActionType(UndoableActionType):
 
 class MoveAutomationNodeActionType(UndoableActionType):
     type = "move_automation_node"
+    analytics_params = ["automation_id", "workflow_id", "node_id", "node_type"]
     description = ActionTypeDescription(
         _("Moved automation node"),
         _("Node (%(node_id)s) moved"),
