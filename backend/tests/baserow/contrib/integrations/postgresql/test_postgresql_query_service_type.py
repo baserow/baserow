@@ -15,7 +15,12 @@ from baserow.contrib.integrations.postgresql.models import (
 from baserow.contrib.integrations.postgresql.service_types import (
     PostgreSQLQueryServiceType,
 )
-from baserow.core.postgresql.connection import PostgreSQLStatementTimeout
+from baserow.core.postgresql.connection import (
+    PostgreSQLQueryError,
+    PostgreSQLStatementTimeout,
+)
+from baserow.core.postgresql.query import InvalidQuery, check_query
+from baserow.core.postgresql.schema import TableNotFound
 from baserow.core.registries import ImportExportConfig
 from baserow.core.services.exceptions import (
     DoesNotExist,
@@ -793,3 +798,61 @@ def test_postgresql_query_test_finds_the_columns_again(
     assert set(response.json()["schema"]["items"]["properties"]) == {"id", "name"}
     service = PostgreSQLQueryService.objects.get(id=data_source.service_id)
     assert [column["name"] for column in service.columns] == ["id", "name"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_postgresql_query_lists_and_describes_tables(
+    data_fixture, customers_table, monkeypatch
+):
+    # The test database can hold more tables than are listed.
+    monkeypatch.setattr("baserow.core.postgresql.schema.MAX_LISTED_TABLES", 100_000)
+    service = create_query_service(data_fixture, "")
+    service_type = service.get_type()
+
+    assert customers_table in service_type.list_tables(service)
+    assert service_type.describe_table(service, customers_table) == [
+        {
+            "name": customers_table,
+            "columns": [
+                {"name": "id", "type": "integer", "nullable": False},
+                {"name": "name", "type": "text", "nullable": True},
+                {"name": "score", "type": "numeric(6,2)", "nullable": True},
+                {"name": "active", "type": "boolean", "nullable": True},
+            ],
+            "primary_key": ["id"],
+            "foreign_keys": [],
+        }
+    ]
+    with pytest.raises(TableNotFound):
+        service_type.describe_table(service, "postgresql_query_missing")
+
+
+@pytest.mark.django_db
+def test_postgresql_query_tables_need_an_integration(data_fixture):
+    service = PostgreSQLQueryService.objects.create(query="")
+
+    with pytest.raises(ServiceImproperlyConfiguredDispatchException):
+        service.get_type().list_tables(service)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_check_query_runs_the_query_without_reading_a_row(
+    data_fixture, customers_table
+):
+    service = create_query_service(data_fixture, "")
+    config = service.get_type().get_connection_config(service)
+
+    columns = check_query(
+        config,
+        f"SELECT id, name FROM {customers_table} WHERE score > :min",
+        statement_timeout=5,
+    )
+
+    assert [column["name"] for column in columns] == ["id", "name"]
+    with pytest.raises(PostgreSQLQueryError) as error:
+        check_query(
+            config, f"SELECT nickname FROM {customers_table}", statement_timeout=5
+        )
+    assert "nickname" in error.value.detail
+    with pytest.raises(InvalidQuery):
+        check_query(config, f"DELETE FROM {customers_table}", statement_timeout=5)

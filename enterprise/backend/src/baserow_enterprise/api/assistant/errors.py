@@ -57,3 +57,16 @@ ERROR_ASSISTANT_SERVICE_FILTER_GENERATION_FAILED = (
     HTTP_400_BAD_REQUEST,
     "Kuma could not create valid filters for this request. Try rephrasing it.",
 )
+
+ERROR_ASSISTANT_POSTGRESQL_QUERY_NOT_SUPPORTED = (
+    "ERROR_ASSISTANT_POSTGRESQL_QUERY_NOT_SUPPORTED",
+    HTTP_400_BAD_REQUEST,
+    "Kuma can only write SQL for a data source running a PostgreSQL query.",
+)
+
+ERROR_ASSISTANT_POSTGRESQL_QUERY_GENERATION_FAILED = (
+    "ERROR_ASSISTANT_POSTGRESQL_QUERY_GENERATION_FAILED",
+    HTTP_400_BAD_REQUEST,
+    "Kuma could not write a query that runs against your database. Try "
+    "rephrasing the request.",
+)

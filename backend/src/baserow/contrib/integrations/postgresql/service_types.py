@@ -10,6 +10,7 @@ from rest_framework import serializers
 from baserow.api.exceptions import RequestBodyValidationException
 from baserow.contrib.integrations.postgresql.constants import (
     POSTGRESQL_QUERY_DEFAULT_RESULT_LIMIT,
+    POSTGRESQL_QUERY_MAX_DESCRIBED_TABLES,
     POSTGRESQL_QUERY_MAX_RESULT_LIMIT,
     POSTGRESQL_QUERY_STATEMENT_TIMEOUT,
 )
@@ -24,6 +25,7 @@ from baserow.contrib.integrations.postgresql.models import (
 from baserow.core.formula.types import BaserowFormulaObject
 from baserow.core.postgresql.connection import (
     CONNECT_TIMEOUT,
+    PostgreSQLConnectionConfig,
     PostgreSQLConnectionError,
     PostgreSQLQueryError,
     PostgreSQLStatementTimeout,
@@ -38,6 +40,11 @@ from baserow.core.postgresql.query import (
     json_schema_for_oid,
     start_read_only,
     validate_select,
+)
+from baserow.core.postgresql.schema import (
+    describe_table,
+    describe_table_and_related,
+    list_tables,
 )
 from baserow.core.registry import Instance
 from baserow.core.services.dispatch_context import DispatchContext
@@ -268,6 +275,62 @@ class PostgreSQLQueryServiceType(ListServiceTypeMixin, ServiceType):
         if not isinstance(integration, PostgreSQLIntegration):
             return None
         return integration
+
+    def get_connection_config(
+        self, service: PostgreSQLQueryService
+    ) -> PostgreSQLConnectionConfig:
+        """
+        :raises ServiceImproperlyConfiguredDispatchException: When the service has
+            no PostgreSQL integration.
+        :return: How to connect to the database of the service's integration.
+        """
+
+        integration = self._get_integration(service)
+        if integration is None:
+            raise ServiceImproperlyConfiguredDispatchException(
+                "Choose a PostgreSQL integration first."
+            )
+        return integration.get_connection_config()
+
+    def list_tables(self, service: PostgreSQLQueryService) -> List[str]:
+        """
+        Lists the tables of the database of the service's integration that its
+        user can read. No row is read.
+
+        :raises ServiceImproperlyConfiguredDispatchException: Without integration.
+        :raises PostgreSQLConnectionError: When the database can't be reached.
+        """
+
+        with postgresql_cursor(
+            self.get_connection_config(service),
+            statement_timeout=POSTGRESQL_QUERY_STATEMENT_TIMEOUT,
+        ) as cursor:
+            start_read_only(cursor)
+            return list_tables(cursor)
+
+    def describe_table(
+        self, service: PostgreSQLQueryService, table: str, with_related: bool = False
+    ) -> List[Dict[str, Any]]:
+        """
+        Describes a table of the database of the service's integration, and the
+        tables its foreign keys point to when `with_related` is set, see
+        `describe_table_and_related`. No row is read.
+
+        :raises TableNotFound: When the table doesn't exist or can't be read.
+        :raises ServiceImproperlyConfiguredDispatchException: Without integration.
+        :raises PostgreSQLConnectionError: When the database can't be reached.
+        """
+
+        with postgresql_cursor(
+            self.get_connection_config(service),
+            statement_timeout=POSTGRESQL_QUERY_STATEMENT_TIMEOUT,
+        ) as cursor:
+            start_read_only(cursor)
+            if with_related:
+                return describe_table_and_related(
+                    cursor, table, POSTGRESQL_QUERY_MAX_DESCRIBED_TABLES
+                )
+            return [describe_table(cursor, table)]
 
     def refresh_columns(self, service: PostgreSQLQueryService):
         """

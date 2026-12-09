@@ -26,10 +26,15 @@ from baserow.api.errors import ERROR_GROUP_DOES_NOT_EXIST, ERROR_USER_NOT_IN_GRO
 from baserow.api.pagination import LimitOffsetPagination
 from baserow.api.schemas import get_error_schema
 from baserow.api.serializers import get_example_pagination_serializer_class
+from baserow.api.services.errors import ERROR_SERVICE_IMPROPERLY_CONFIGURED
 from baserow.api.sessions import (
     set_untrusted_client_session_id_from_request_or_raise_if_invalid,
 )
 from baserow.config.db_routers import set_db_alias
+from baserow.contrib.integrations.api.postgresql.errors import (
+    ERROR_POSTGRESQL_CONNECTION_FAILED,
+    ERROR_POSTGRESQL_TABLE_NOT_FOUND,
+)
 from baserow.contrib.integrations.local_baserow.service_filters.exceptions import (
     ServiceFilterTargetDoesNotExist,
     ServiceFilterTargetNotSupported,
@@ -43,6 +48,11 @@ from baserow.core.chat_runs.models import ChatRun
 from baserow.core.chat_runs.service import ChatRunService, serialize_run
 from baserow.core.exceptions import UserNotInWorkspace, WorkspaceDoesNotExist
 from baserow.core.handler import CoreHandler
+from baserow.core.postgresql.connection import PostgreSQLConnectionError
+from baserow.core.postgresql.schema import TableNotFound
+from baserow.core.services.exceptions import (
+    ServiceImproperlyConfiguredDispatchException,
+)
 from baserow.core.tools import ToolContext
 from baserow_enterprise.assistant.actions import (
     get_action_workspace,
@@ -54,6 +64,8 @@ from baserow_enterprise.assistant.exceptions import (
     AssistantConfiguredModelNotAvailableError,
     AssistantModelDisabledError,
     AssistantModelNotSupportedError,
+    PostgreSQLQueryGenerationFailed,
+    PostgreSQLQueryNotSupported,
     ServiceFilterGenerationFailed,
 )
 from baserow_enterprise.assistant.handler import AssistantHandler
@@ -75,6 +87,8 @@ from .errors import (
     ERROR_ASSISTANT_CONFIGURED_MODEL_NOT_AVAILABLE,
     ERROR_ASSISTANT_MODEL_DISABLED,
     ERROR_ASSISTANT_MODEL_NOT_SUPPORTED,
+    ERROR_ASSISTANT_POSTGRESQL_QUERY_GENERATION_FAILED,
+    ERROR_ASSISTANT_POSTGRESQL_QUERY_NOT_SUPPORTED,
     ERROR_ASSISTANT_SERVICE_FILTER_GENERATION_FAILED,
     ERROR_ASSISTANT_SERVICE_FILTER_TARGET_DOES_NOT_EXIST,
     ERROR_ASSISTANT_SERVICE_FILTER_TARGET_NOT_SUPPORTED,
@@ -482,10 +496,17 @@ class AssistantActionsView(APIView):
                     "ERROR_ASSISTANT_CONFIGURED_MODEL_NOT_AVAILABLE",
                     "ERROR_ASSISTANT_SERVICE_FILTER_TARGET_NOT_SUPPORTED",
                     "ERROR_ASSISTANT_SERVICE_FILTER_GENERATION_FAILED",
+                    "ERROR_ASSISTANT_POSTGRESQL_QUERY_NOT_SUPPORTED",
+                    "ERROR_ASSISTANT_POSTGRESQL_QUERY_GENERATION_FAILED",
+                    "ERROR_SERVICE_IMPROPERLY_CONFIGURED",
+                    "ERROR_POSTGRESQL_CONNECTION_FAILED",
                 ]
             ),
             404: get_error_schema(
-                ["ERROR_ASSISTANT_SERVICE_FILTER_TARGET_DOES_NOT_EXIST"]
+                [
+                    "ERROR_ASSISTANT_SERVICE_FILTER_TARGET_DOES_NOT_EXIST",
+                    "ERROR_POSTGRESQL_TABLE_NOT_FOUND",
+                ]
             ),
         },
     )
@@ -507,6 +528,15 @@ class AssistantActionsView(APIView):
             ServiceFilterGenerationFailed: (
                 ERROR_ASSISTANT_SERVICE_FILTER_GENERATION_FAILED
             ),
+            PostgreSQLQueryNotSupported: ERROR_ASSISTANT_POSTGRESQL_QUERY_NOT_SUPPORTED,
+            PostgreSQLQueryGenerationFailed: (
+                ERROR_ASSISTANT_POSTGRESQL_QUERY_GENERATION_FAILED
+            ),
+            ServiceImproperlyConfiguredDispatchException: (
+                ERROR_SERVICE_IMPROPERLY_CONFIGURED
+            ),
+            PostgreSQLConnectionError: ERROR_POSTGRESQL_CONNECTION_FAILED,
+            TableNotFound: ERROR_POSTGRESQL_TABLE_NOT_FOUND,
         }
     )
     def post(self, request: Request, data) -> Response:

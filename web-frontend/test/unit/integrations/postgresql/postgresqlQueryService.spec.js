@@ -1,4 +1,4 @@
-import { defineComponent } from 'vue'
+import { defineComponent, inject } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { useNuxtApp } from '#app'
@@ -124,7 +124,10 @@ describe('PostgreSQLQueryServiceForm', () => {
     await findButton(wrapper, 'postgresqlQueryServiceForm.format').trigger(
       'click'
     )
-    await vi.waitFor(() => expect(wrapper.vm.values.query).toMatch(/^SELECT/))
+    // The formatter is loaded on first use, which can take a while on CI.
+    await vi.waitFor(() => expect(wrapper.vm.values.query).toMatch(/^SELECT/), {
+      timeout: 10000,
+    })
 
     expect(wrapper.vm.values.query).toBe(
       [
@@ -514,5 +517,127 @@ describe('PostgreSQLQueryServiceType description', () => {
       describeQuery('SELECT :value_1', [{ key: 'value_1', value: null }])
     ).toBe('SELECT')
     expect(describeQuery('', [])).toBe('serviceType.postgresqlQuery')
+  })
+})
+
+describe('PostgreSQLQueryServiceForm generated queries', () => {
+  test('applies a generated query, and puts the previous one back', async () => {
+    const previous = {
+      query: 'SELECT * FROM orders WHERE id = :id',
+      returns_list: false,
+      parameters: [
+        { key: 'id', value: { formula: "get('page_parameter.id')" }, id: 1 },
+      ],
+    }
+    const wrapper = await mountForm(previous)
+
+    wrapper.vm.applyGenerated({
+      query: 'SELECT id FROM orders WHERE customer_id = :customer ORDER BY id',
+      parameters: [
+        { name: 'customer', formula: "get('page_parameter.id')" },
+        { name: 'since', formula: "concat('2024-', get('page_parameter.m'))" },
+      ],
+      returns_list: true,
+    })
+
+    expect(wrapper.vm.values.query).toBe(
+      'SELECT id FROM orders WHERE customer_id = :customer ORDER BY id'
+    )
+    expect(wrapper.vm.values.returns_list).toBe(true)
+    expect(
+      wrapper.vm.values.parameters.map(({ key, value }) => [key, value])
+    ).toEqual([
+      ['customer', { formula: "get('page_parameter.id')", mode: 'simple' }],
+      [
+        'since',
+        {
+          formula: "concat('2024-', get('page_parameter.m'))",
+          mode: 'advanced',
+        },
+      ],
+    ])
+
+    wrapper.vm.undoGenerated()
+
+    expect(wrapper.vm.values.query).toBe(previous.query)
+    expect(wrapper.vm.values.returns_list).toBe(false)
+    expect(wrapper.vm.values.parameters).toEqual(previous.parameters)
+  })
+
+  test('shows the components of the plugins beside the label', async () => {
+    const LabelComponent = defineComponent({
+      inject: ['postgresqlQueryForm'],
+      template:
+        '<span class="label-component">{{ postgresqlQueryForm.query.value }}</span>',
+    })
+    const getAll = vi.fn(() => ({
+      kuma: { getPostgreSQLQueryFormComponents: () => [LabelComponent] },
+    }))
+    const wrapper = await mountSuspended(PostgreSQLQueryServiceForm, {
+      props: { defaultValues: { query: 'SELECT 1' }, service: null },
+      global: {
+        stubs: {
+          FormGroup: FormGroupStub,
+          PostgreSQLQueryEditor: QueryEditorStub,
+          PostgreSQLQueryTestValues: TestValuesStub,
+        },
+        mocks: { $t: (key) => key, $registry: { getAll } },
+      },
+    })
+
+    expect(getAll).toHaveBeenCalledWith('plugin')
+    expect(wrapper.find('.label-component').text()).toBe('SELECT 1')
+  })
+
+  test('folds the query to one line, until it is clicked', async () => {
+    let queryForm
+    const LabelComponent = defineComponent({
+      setup() {
+        queryForm = inject('postgresqlQueryForm')
+        return () => null
+      },
+    })
+    const wrapper = await mountSuspended(PostgreSQLQueryServiceForm, {
+      props: {
+        defaultValues: { query: 'SELECT id\nFROM orders\nORDER BY id' },
+        service: null,
+      },
+      global: {
+        stubs: {
+          FormGroup: FormGroupStub,
+          PostgreSQLQueryEditor: QueryEditorStub,
+          PostgreSQLQueryTestValues: TestValuesStub,
+        },
+        mocks: {
+          $t: (key, count) =>
+            typeof count === 'number' ? `${key}:${count}` : key,
+          $registry: {
+            getAll: () => ({
+              kuma: {
+                getPostgreSQLQueryFormComponents: () => [LabelComponent],
+              },
+            }),
+          },
+        },
+      },
+    })
+    const folded = () => wrapper.find('.postgresql-query-form__folded')
+    expect(folded().exists()).toBe(false)
+
+    queryForm.fold('Replaced when you write SQL')
+    await flushPromises()
+    expect(folded().text()).toContain('SELECT id')
+    expect(folded().text()).not.toContain('FROM orders')
+    expect(folded().text()).toContain('postgresqlQueryServiceForm.lines:3')
+    expect(folded().text()).toContain('Replaced when you write SQL')
+
+    await folded().trigger('click')
+    expect(folded().exists()).toBe(false)
+
+    queryForm.fold('Replaced when you write SQL')
+    await flushPromises()
+    queryForm.fold('')
+    await flushPromises()
+    expect(folded().exists()).toBe(false)
   })
 })

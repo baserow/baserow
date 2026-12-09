@@ -1,3 +1,4 @@
+from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable
 
 from django.contrib.auth.models import AbstractUser
@@ -5,6 +6,27 @@ from django.contrib.auth.models import AbstractUser
 from baserow.core.models import Application, Workspace
 from baserow.core.registry import Instance, Registry
 from baserow.core.services.registries import ServiceType
+
+
+@dataclass
+class ServiceTargetContext:
+    """
+    Where an object's service is used, for an assistant writing its query or its
+    filters, e.g. the page a data source is on.
+    """
+
+    description: str
+    """What and where the object is, e.g. 'The data source Orders, on the page
+    Customer at /customer/:id.'"""
+
+    query_rules: list[str] = field(default_factory=list)
+    """Rules a query written for the object must follow, e.g. about paging."""
+
+    ideas_rules: list[str] = field(default_factory=list)
+    """What makes a good idea of what the object could read."""
+
+    can_read_user: bool = False
+    """Whether its formulas can read a logged-in user."""
 
 
 class ServiceFilterTargetType(Instance):
@@ -86,6 +108,16 @@ class ServiceFilterTargetType(Instance):
         """
 
         return None
+
+    def get_context(self, user: AbstractUser, owner: Any) -> ServiceTargetContext:
+        """
+        Describes where the object's service is used, for an assistant writing
+        its query, e.g. Kuma writing a PostgreSQL query.
+        """
+
+        return ServiceTargetContext(
+            description=f"{self.get_name(owner)}, in {self.get_location(owner)}."
+        )
 
     def describe_formula_values(self) -> str:
         """Explains which data the object's filter formulas can read."""

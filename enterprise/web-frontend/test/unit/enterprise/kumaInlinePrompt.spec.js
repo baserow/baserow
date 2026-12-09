@@ -254,3 +254,87 @@ test('runs the action with its parameters', async () => {
   )
   expect(wrapper.find('.kuma-inline-prompt__done').text()).toContain('Updated.')
 })
+
+describe('KumaInlinePrompt applied in the page', () => {
+  afterEach(() => {
+    mocks.runAction.mockReset()
+    mocks.dispatch = null
+  })
+
+  test('only sends the request once the host is ready', async () => {
+    const wrapper = await mount({ ready: false })
+    await openAndType(wrapper, 'every order')
+
+    expect(submitButton(wrapper).attributes('disabled')).toBeDefined()
+    await wrapper.setProps({ ready: true })
+    expect(submitButton(wrapper).attributes('disabled')).toBeUndefined()
+  })
+
+  test('shows the host content around the request', async () => {
+    const wrapper = await mountSuspended(KumaInlinePrompt, {
+      props: {
+        title: 'Write SQL',
+        placeholder: 'Describe the rows',
+        submitLabel: 'Write SQL',
+        workingLabel: 'Writing…',
+        action: 'generate_postgresql_query',
+        promptLabel: 'Request',
+      },
+      slots: {
+        'before-prompt': `<template #before-prompt="{ fill }">
+          <button class="before" @click="fill('Newest orders')">Newest</button>
+        </template>`,
+        'after-prompt': `<template #after-prompt="{ prompt }">
+          <div class="after">{{ prompt }}</div>
+        </template>`,
+      },
+    })
+    await openAndType(wrapper, 'every order')
+
+    expect(wrapper.find('.after').text()).toBe('every order')
+    expect(wrapper.find('.kuma-inline-prompt__label').text()).toBe('Request')
+    expect(
+      wrapper
+        .find('.kuma-inline-prompt__textarea')
+        .classes('kuma-inline-prompt__textarea--framed')
+    ).toBe(true)
+
+    await wrapper.find('.before').trigger('click')
+
+    expect(wrapper.find('textarea').element.value).toBe('Newest orders')
+    expect(wrapper.find('.after').text()).toBe('Newest orders')
+  })
+
+  test('applies the result, and undoes it through the host', async () => {
+    mocks.dispatch = vi.fn()
+    const result = { query: 'SELECT 1' }
+    mocks.runAction.mockResolvedValue({
+      changed: false,
+      summary: 'Wrote the query.',
+      result,
+    })
+    const apply = vi.fn(() => ({ changed: true, details: 'Checked.' }))
+    const undo = vi.fn()
+    const wrapper = await mount({ applyResult: apply, undoResult: undo })
+    await openAndType(wrapper, 'every order')
+    await submitButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(apply).toHaveBeenCalledWith(result)
+    expect(wrapper.emitted('done')).toEqual([
+      [{ changed: false, summary: 'Wrote the query.', result }],
+    ])
+    const done = wrapper.find('.kuma-inline-prompt__done')
+    expect(done.text()).toContain('Wrote the query.')
+    expect(done.find('.kuma-inline-prompt__done-details').text()).toBe(
+      'Checked.'
+    )
+
+    await wrapper
+      .find('.kuma-inline-prompt__done-actions button')
+      .trigger('click')
+
+    expect(undo).toHaveBeenCalled()
+    expect(mocks.dispatch).not.toHaveBeenCalled()
+  })
+})
