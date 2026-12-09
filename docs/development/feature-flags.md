@@ -7,6 +7,12 @@ and/or released.
 
 Add/remove features flags to the list below:
 
+- `usage_permissions`: enables identity and integration delegation policies while the
+  feature is being rolled out. Enable it for the whole instance (backend and
+  frontend), not individual users. It is disabled by default. When disabled, stored
+  policies remain intact but do not restrict associations; new nonempty policy
+  writes are rejected, and explicit clearing remains available.
+
 ## Enabling feature flags
 
 To enable specific feature flags set the environment variable

@@ -1,5 +1,7 @@
 from django.urls import include, path, re_path
 
+from baserow.api.usage_permissions.views import UsageSubjectsView
+
 from .invitation_links import urls as invitation_link_urls
 from .invitations import urls as invitation_urls
 from .users import urls as user_urls
@@ -20,6 +22,11 @@ from .views import (
 app_name = "baserow.api.workspaces"
 
 urlpatterns = [
+    path(
+        "<int:workspace_id>/usage-permissions-subjects/",
+        UsageSubjectsView.as_view(),
+        name="usage_permissions_subjects",
+    ),
     path("users/", include(user_urls, namespace="users")),
     path("invitations/", include(invitation_urls, namespace="invitations")),
     path(

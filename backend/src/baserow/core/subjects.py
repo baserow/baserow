@@ -294,6 +294,17 @@ class UserSubjectType(SubjectType):
             ),
         )
 
+    def are_valid_usage_delegates(
+        self, subjects: List[Subject], workspace: Workspace
+    ) -> List[bool]:
+        """Ask each user kind without fetching profiles once per subject."""
+        return self._ask_specific_types(
+            subjects,
+            lambda specific_type, type_subjects: (
+                specific_type.are_valid_usage_delegates(type_subjects, workspace)
+            ),
+        )
+
     def are_in_workspace(
         self,
         subjects: List[Subject],
@@ -352,6 +363,12 @@ class HumanSubjectType(UserSubjectType):
         self, subjects: List[AbstractUser], workspace: Workspace
     ) -> List[bool]:
         return [True] * len(subjects)
+
+    def are_valid_usage_delegates(
+        self, subjects: List[Subject], workspace: Workspace
+    ) -> List[bool]:
+        """Only workspace members may be selected as human delegates."""
+        return self.are_in_workspace(subjects, workspace)
 
     def are_in_workspace(
         self,
@@ -440,6 +457,12 @@ class IdentitySubjectType(UserSubjectType):
             for uid in set(roles.values())
         }
         return [available.get(roles.get(subject.id), False) for subject in subjects]
+
+    def are_valid_usage_delegates(
+        self, subjects: List[Subject], workspace: Workspace
+    ) -> List[bool]:
+        """Identities execute services but cannot receive delegation grants."""
+        return [False] * len(subjects)
 
     def are_in_workspace(
         self,
