@@ -179,6 +179,23 @@ class DataSyncType(
         :param instance: The related data sync instance.
         """
 
+    def before_rows_written(
+        self,
+        user: AbstractUser,
+        instance: "DataSync",
+        properties: List[DataSyncProperty],
+        rows: List[Dict],
+    ):
+        """
+        A hook that's called after the rows are fetched and before they're written
+        to the table. It can for example adjust the synced fields to the values.
+
+        :param user: The user on whose behalf the table is synced.
+        :param instance: The related data sync instance.
+        :param properties: The properties the fetched rows carry.
+        :param rows: The rows returned by `get_all_rows`.
+        """
+
     @abstractmethod
     def get_properties(self, instance: "DataSync") -> List[DataSyncProperty]:
         """

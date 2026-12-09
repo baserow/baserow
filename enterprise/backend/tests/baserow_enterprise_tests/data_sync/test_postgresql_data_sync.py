@@ -14,6 +14,7 @@ from baserow.contrib.database.data_sync.registries import (
     data_sync_type_registry,
     two_way_sync_strategy_type_registry,
 )
+from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.core.db import specific_iterator
 
@@ -574,3 +575,43 @@ def test_skip_delete_row_in_postgresql_table_if_unique_primary_is_empty(
         )
         result = cursor.fetchone()
         assert result[0] == 1
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(DEBUG=True)
+def test_two_way_sync_writes_the_decimals_with_the_sync_that_raises_the_places(
+    enterprise_data_fixture, create_postgresql_test_table, synced_roles
+):
+    enterprise_data_fixture.enable_enterprise()
+    default_database = settings.DATABASES["default"]
+    user = enterprise_data_fixture.create_user()
+    database = enterprise_data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        two_way_sync=True,
+        synced_properties=["id", "decimal_col"],
+        postgresql_host=default_database["HOST"],
+        postgresql_username=default_database["USER"],
+        postgresql_password=default_database["PASSWORD"],
+        postgresql_port=default_database["PORT"],
+        postgresql_database=default_database["NAME"],
+        postgresql_table=create_postgresql_test_table,
+        postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+    )
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    field = data_sync.synced_properties.get(key="decimal_col").field.specific
+    FieldHandler().update_field(user=user, field=field, number_decimal_places=0)
+
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    field.refresh_from_db()
+    model = data_sync.table.get_model()
+    values = model.objects.order_by("id").values_list(f"field_{field.id}", flat=True)
+    assert (field.number_decimal_places, list(values)) == (
+        2,
+        [Decimal("99999999.22"), None],
+    )

@@ -1,4 +1,5 @@
 from copy import deepcopy
+from decimal import MAX_PREC, Context, Decimal
 from typing import List, Optional
 
 from django.contrib.auth.models import AbstractUser
@@ -512,10 +513,21 @@ class DataSyncHandler:
         """
         Reduces the given columns of a row to a single integer that changes
         whenever one of their values does, so the row can be compared against an
-        earlier read without keeping the values themselves around.
+        earlier read without keeping the values themselves around. Trailing zeros
+        of a number don't count, so raising a field's decimal places isn't an edit.
         """
 
-        return hash(tuple(repr(row.get(name)) for name in field_names))
+        values = (row.get(name) for name in field_names)
+        return hash(
+            tuple(
+                repr(
+                    value.normalize(Context(prec=MAX_PREC))
+                    if isinstance(value, Decimal)
+                    else value
+                )
+                for value in values
+            )
+        )
 
     def _fetch_and_write_rows(
         self, user, data_sync, data_sync_type, all_properties, progress
@@ -575,13 +587,21 @@ class DataSyncHandler:
                 progress_builder=progress.create_child_builder(represents_progress=56),
             )
         }
-        # The keys the rows were actually fetched with, for the write phase below.
+        # The keys the rows were actually fetched with, for the hook and the write
+        # phase below.
         # An empty source has no rows to take the keys from, so every property
         # counts as fetched; there is nothing to look up in that case anyway.
         fetched_property_keys = set().union(
             *[row.keys() for row in rows_of_data_sync.values()]
             or [{p.key for p in all_properties}]
         )
+        with transaction.atomic():
+            data_sync_type.before_rows_written(
+                user,
+                data_sync,
+                [p for p in all_properties if p.key in fetched_property_keys],
+                list(rows_of_data_sync.values()),
+            )
 
         # --- Write phase (inside READ COMMITTED transaction) ---
         # Re-read schema and existing rows under the field/table lock so the diff is
