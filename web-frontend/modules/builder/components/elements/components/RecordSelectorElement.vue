@@ -104,7 +104,7 @@ const props = defineProps({
 })
 
 const nuxtApp = useNuxtApp()
-const { $client, $store, $i18n } = nuxtApp
+const { $client, $i18n } = nuxtApp
 const { t } = $i18n
 
 const recordSelectorDropdown = ref(null)
@@ -162,7 +162,7 @@ const resolvedPlaceholder = computed(() =>
 
 // All repetitions use the selector's own options stored on the element.
 const elementContent = computed(() =>
-  $store.getters['elementContent/getElementContent'](props.element)
+  elementType.value.getElementContentInStore(props.element)
 )
 const fallbackOptions = computed(() =>
   asRecordIds(resolvedDefaultValue.value).map((id) => ({
