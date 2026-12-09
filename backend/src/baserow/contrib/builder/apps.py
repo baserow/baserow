@@ -433,19 +433,29 @@ class BuilderConfig(AppConfig):
         collection_field_type_registry.register(ButtonCollectionFieldType())
         collection_field_type_registry.register(ImageCollectionFieldType())
 
-        from .domains.receivers import connect_to_domain_pre_delete_signal
+        from .domains.receivers import (
+            connect_to_domain_analytics_signals,
+            connect_to_domain_pre_delete_signal,
+        )
 
         connect_to_domain_pre_delete_signal()
+        connect_to_domain_analytics_signals()
 
-        from .data_sources.receivers import connect_to_data_source_pre_delete_signal
+        from .data_sources.receivers import (
+            connect_to_data_source_pre_delete_signal,
+            connect_to_data_source_signals,
+        )
 
         connect_to_data_source_pre_delete_signal()
+        connect_to_data_source_signals()
 
         from baserow.contrib.builder.workflow_actions.receivers import (
             connect_to_builder_workflow_action_pre_delete_signal,
+            connect_to_builder_workflow_action_signals,
         )
 
         connect_to_builder_workflow_action_pre_delete_signal()
+        connect_to_builder_workflow_action_signals()
 
         # The signals must always be imported last because they use the registries
         # which need to be filled first.

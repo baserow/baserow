@@ -1,3 +1,4 @@
+from time import perf_counter
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
 
 from django.contrib.auth.models import AbstractUser
@@ -23,6 +24,7 @@ from baserow.contrib.builder.data_sources.signals import (
     data_source_moved,
     data_source_orders_recalculated,
     data_source_updated,
+    data_sources_dispatched,
 )
 from baserow.contrib.builder.data_sources.types import (
     DataSourceForUpdate,
@@ -30,6 +32,8 @@ from baserow.contrib.builder.data_sources.types import (
 )
 from baserow.contrib.builder.pages.exceptions import PageNotInBuilder
 from baserow.contrib.builder.pages.models import Page
+from baserow.contrib.builder.workflow_actions.telemetry import outcome_for
+from baserow.contrib.builder.workflow_actions.types import BuilderDispatchOutcome
 from baserow.core.exceptions import (
     CannotCalculateIntermediateOrder,
     PermissionException,
@@ -327,6 +331,45 @@ class DataSourceService:
         :param data_sources: The data sources to be dispatched.
         :param dispatch_context: The context used for the dispatch.
         :return: The result of dispatching the data source mapped by data_source ID.
+        """
+
+        started = perf_counter()
+
+        def send_dispatched(outcomes):
+            data_sources_dispatched.send_robust(
+                self,
+                outcomes=outcomes,
+                duration_ms=(perf_counter() - started) * 1000,
+            )
+
+        try:
+            results = self._dispatch_data_sources(user, data_sources, dispatch_context)
+        except Exception as exc:
+            outcome = outcome_for(exc)
+            send_dispatched([(data_source, outcome) for data_source in data_sources])
+            raise
+
+        send_dispatched(
+            [
+                (
+                    data_source,
+                    outcome_for(results[data_source.id])
+                    if isinstance(results.get(data_source.id), Exception)
+                    else BuilderDispatchOutcome.COMPLETED,
+                )
+                for data_source in data_sources
+            ]
+        )
+        return results
+
+    def _dispatch_data_sources(
+        self,
+        user,
+        data_sources: List[DataSource],
+        dispatch_context: BuilderDispatchContext,
+    ) -> Dict[int, Union[Any, Exception]]:
+        """
+        Dispatches the data sources for `dispatch_data_sources`.
         """
 
         checks = [

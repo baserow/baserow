@@ -48,6 +48,7 @@ def element_action_scope(page: Page) -> ActionScopeStr:
 
 class CreateElementActionType(UndoableActionType):
     type = "create_element"
+    analytics_params = ["builder_id", "page_id", "element_id", "element_type"]
     description = ActionTypeDescription(
         _("Create element"),
         _("Element (%(element_id)s) created"),
@@ -107,6 +108,9 @@ class CreateElementActionType(UndoableActionType):
 
 class UpdateElementActionType(UndoableActionType):
     type = "update_element"
+    # Sent for every change made in the property panel, which would drown the
+    # other builder events.
+    capture_analytics_event = False
     description = ActionTypeDescription(
         _("Update element"),
         _("Element (%(element_id)s) updated"),
@@ -201,6 +205,7 @@ class UpdateElementActionType(UndoableActionType):
 
 class DeleteElementActionType(UndoableActionType):
     type = "delete_element"
+    analytics_params = ["builder_id", "page_id", "element_id", "element_type"]
     description = ActionTypeDescription(
         _("Delete element"),
         _("Element (%(element_id)s) deleted"),
@@ -257,6 +262,7 @@ class DeleteElementActionType(UndoableActionType):
 
 class DuplicateElementActionType(UndoableActionType):
     type = "duplicate_element"
+    analytics_params = ["builder_id", "page_id", "element_id", "element_type"]
     description = ActionTypeDescription(
         _("Duplicate element"),
         _("Element (%(element_id)s) duplicated"),
@@ -318,6 +324,7 @@ class DuplicateElementActionType(UndoableActionType):
 
 class MoveElementActionType(UndoableActionType):
     type = "move_element"
+    analytics_params = ["builder_id", "page_id", "element_id", "element_type"]
     description = ActionTypeDescription(
         _("Move element"),
         _("Element (%(element_id)s) moved"),

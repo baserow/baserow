@@ -44,8 +44,20 @@ def data_source_action_scope(page: Page) -> ActionScopeStr:
     return PageActionScopeType.value(page.id)
 
 
+def service_type_of(data_source: DataSource) -> Optional[str]:
+    """
+    :param data_source: A data source.
+    :return: The type of its service, or None when it has none yet.
+    """
+
+    if data_source.service_id is None:
+        return None
+    return data_source.service.get_type().type
+
+
 class CreateDataSourceActionType(UndoableActionType):
     type = "create_data_source"
+    analytics_params = ["builder_id", "page_id", "data_source_id", "service_type"]
     description = ActionTypeDescription(
         _("Create data source"),
         _("Data source (%(data_source_id)s) created"),
@@ -110,6 +122,7 @@ class CreateDataSourceActionType(UndoableActionType):
 
 class UpdateDataSourceActionType(UndoableActionType):
     type = "update_data_source"
+    analytics_params = ["builder_id", "page_id", "data_source_id"]
     description = ActionTypeDescription(
         _("Update data source"),
         _("Data source (%(data_source_id)s) updated"),
@@ -125,6 +138,9 @@ class UpdateDataSourceActionType(UndoableActionType):
         service_type: Optional[str]
         data_source_original_params: Dict[str, Any]
         data_source_new_params: Dict[str, Any]
+        # The type of the service once updated, which `new_service_type` can
+        # change, for analytics.
+        current_service_type: Optional[str] = None
 
     @classmethod
     def do(
@@ -150,11 +166,19 @@ class UpdateDataSourceActionType(UndoableActionType):
                 service_type.type if service_type else None,
                 updated.original_values,
                 updated.new_values,
+                service_type_of(updated.data_source),
             ),
             scope=cls.scope(page),
             workspace=builder.workspace,
         )
         return updated.data_source
+
+    @classmethod
+    def get_analytics_properties(cls, action_params: Dict[str, Any]) -> Dict[str, Any]:
+        properties = super().get_analytics_properties(action_params)
+        # The type the data source has now, not the one it was updated from.
+        properties["service_type"] = action_params.get("current_service_type")
+        return properties
 
     # The recorded values which belong to the data source rather than to its
     # service.
@@ -224,6 +248,7 @@ class UpdateDataSourceActionType(UndoableActionType):
 
 class DeleteDataSourceActionType(UndoableActionType):
     type = "delete_data_source"
+    analytics_params = ["builder_id", "page_id", "data_source_id", "service_type"]
     description = ActionTypeDescription(
         _("Delete data source"),
         _("Data source (%(data_source_id)s) deleted"),
@@ -236,6 +261,7 @@ class DeleteDataSourceActionType(UndoableActionType):
         builder_name: str
         page_id: int
         data_source_id: int
+        service_type: Optional[str] = None
 
     @classmethod
     def do(cls, user: AbstractUser, data_source: DataSource) -> None:
@@ -247,6 +273,7 @@ class DeleteDataSourceActionType(UndoableActionType):
             builder.name,
             page.id,
             data_source.id,
+            service_type_of(data_source),
         )
 
         DataSourceService().delete_data_source(user, data_source)
@@ -280,6 +307,7 @@ class DeleteDataSourceActionType(UndoableActionType):
 
 class MoveDataSourceActionType(UndoableActionType):
     type = "move_data_source"
+    analytics_params = ["builder_id", "page_id", "data_source_id", "service_type"]
     description = ActionTypeDescription(
         _("Move data source"),
         _("Data source (%(data_source_id)s) moved"),
@@ -294,6 +322,7 @@ class MoveDataSourceActionType(UndoableActionType):
         data_source_id: int
         original_before_id: Optional[int]
         new_before_id: Optional[int]
+        service_type: Optional[str] = None
 
     @classmethod
     def _ordered_sibling_ids(cls, data_source: DataSource) -> List[int]:
@@ -334,6 +363,7 @@ class MoveDataSourceActionType(UndoableActionType):
                 data_source.id,
                 original_before_id,
                 before.id if before else None,
+                service_type_of(data_source),
             ),
             scope=cls.scope(page),
             workspace=builder.workspace,
