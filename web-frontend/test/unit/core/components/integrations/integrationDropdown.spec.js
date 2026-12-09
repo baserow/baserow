@@ -3,6 +3,7 @@ import IntegrationDropdown from '@baserow/modules/core/components/integrations/I
 import IntegrationCreateEditModal from '@baserow/modules/core/components/integrations/IntegrationCreateEditModal'
 import WorkspaceSettingsModal from '@baserow/modules/core/components/workspace/WorkspaceSettingsModal'
 import { SlackBotIntegrationType } from '@baserow/modules/integrations/slack/integrationTypes'
+import { flushPromises } from '@vue/test-utils'
 
 const APPLICATION = {
   id: 100,
@@ -154,6 +155,7 @@ describe('IntegrationDropdown', () => {
   const sections = (wrapper) =>
     wrapper
       .findAllComponents({ name: 'DropdownSection' })
+      .filter((section) => section.props('title'))
       .map((section) => [
         section.props('title'),
         section
@@ -189,6 +191,7 @@ describe('IntegrationDropdown', () => {
     await wrapper.vm.$nextTick()
 
     expect(sections(wrapper)).toEqual([])
+    expect(wrapper.find('.dropdown-section').exists()).toBe(false)
     expect(
       wrapper
         .findAllComponents({ name: 'DropdownItem' })
@@ -352,6 +355,55 @@ describe('IntegrationDropdown', () => {
     await wrapper.find(selector).trigger('click')
 
     expect(show).toHaveBeenCalled()
+  })
+
+  test('adding stays at hand when a search hides even the "none" choice', async () => {
+    // The footer is gone once the workspace has integrations, so the empty
+    // state is the only place left to add one from.
+    const wrapper = await withWorkspace({ noneLabel: 'No authentication' })
+    const dropdown = wrapper.findComponent({ name: 'Dropdown' })
+    await dropdown.vm.show()
+    dropdown.vm.search('nothing like it')
+    await wrapper.vm.$nextTick()
+
+    const empty = wrapper.find('.select__items--empty')
+    expect(empty.text()).toContain('dropdown.empty')
+    expect(empty.text()).not.toContain('integrationDropdown.noIntegrations')
+    expect(empty.find('.integration-dropdown__empty-add').exists()).toBe(true)
+  })
+
+  test('editing moves the focus into the modal and keeps it there', async () => {
+    // Left on the pencil of the closed dropdown, the focus would send what's
+    // typed to the form behind the modal. The modal has to really be moved
+    // to the body, as in the app, or its focus would reopen the dropdown.
+    const wrapper = await mountDropdown(
+      { integrations: [own({ id: 9, name: 'Bot', token: '' })] },
+      { global: { stubs: { Teleport: false } } }
+    )
+    await wrapper.findComponent({ name: 'Dropdown' }).vm.show()
+    await wrapper.vm.$nextTick()
+
+    const pencil = wrapper.find('.integration-dropdown__action')
+    pencil.element.focus()
+    await pencil.trigger('click')
+    await flushPromises()
+
+    const editing = wrapper
+      .findAllComponents(IntegrationCreateEditModal)
+      .find((modal) => !modal.props('create'))
+    const element = editing.vm.getTeleportedElement()
+    expect(element.contains(document.activeElement)).toBe(true)
+
+    // Going back from the first field wraps round to the last.
+    const back = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    document.activeElement.dispatchEvent(back)
+    expect(back.defaultPrevented).toBe(true)
+    expect(element.contains(document.activeElement)).toBe(true)
   })
 })
 

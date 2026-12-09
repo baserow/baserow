@@ -355,3 +355,58 @@ export const isInsideTeleportedElement = (componentRef, event) => {
   const roots = collectTeleportRootsForOutsideClick(componentRef)
   return roots.some((el) => isElement(el, event.target))
 }
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[contenteditable="true"]',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',')
+
+const isShown = (element) =>
+  element.offsetParent !== null || element.getClientRects().length > 0
+
+/**
+ * Moves the focus into `element`, on its first field, and keeps Tab and
+ * Shift+Tab going round within it. Meant for a dialog's root, which is
+ * removed when it closes, taking the listener with it.
+ *
+ * @param {HTMLElement} element The element to keep the focus in.
+ */
+export const trapFocus = (element) => {
+  const focusables = () =>
+    [...element.querySelectorAll(FOCUSABLE_SELECTOR)].filter(isShown)
+
+  element.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') {
+      return
+    }
+    const items = focusables()
+    const index = items.indexOf(document.activeElement)
+    if (items.length === 0) {
+      event.preventDefault()
+    } else if (event.shiftKey && index <= 0) {
+      event.preventDefault()
+      items[items.length - 1].focus()
+    } else if (
+      !event.shiftKey &&
+      (index === -1 || index === items.length - 1)
+    ) {
+      event.preventDefault()
+      items[0].focus()
+    }
+  })
+
+  const [first] = focusables()
+  if (first) {
+    first.focus()
+  }
+  // Nothing to focus yet, or it can't be: the dialog itself takes it.
+  if (!element.contains(document.activeElement)) {
+    element.setAttribute('tabindex', '-1')
+    element.focus()
+  }
+}
