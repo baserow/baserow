@@ -13,7 +13,7 @@
           :title="$t('guidedTourVideoModal.close')"
           @click="hide()"
         >
-          <i class="iconoir-cancel"></i>
+          <i class="iconoir-xmark"></i>
         </a>
         <div class="guided-tour-video-modal__body">
           <a
@@ -97,6 +97,7 @@ export default {
     return {
       selected: 0,
       player: null,
+      showRequestId: 0,
     }
   },
   computed: {
@@ -116,16 +117,25 @@ export default {
       return getYouTubeThumbnailUrl(videoId)
     },
     async show(index = 0) {
+      const requestId = ++this.showRequestId
       this.selected = index
       baseModal.methods.show.call(this)
       await this.$nextTick()
 
       try {
-        this.player = await createYouTubePlayer(
+        const player = await createYouTubePlayer(
           this.$refs.player,
           this.videos[this.selected],
           () => this.next()
         )
+        if (requestId !== this.showRequestId) {
+          player.destroy()
+          return
+        }
+        this.player = player
+        if (this.selected !== index) {
+          this.player.loadVideoById(this.videos[this.selected])
+        }
       } catch (error) {
         // Without internet access the API can't be loaded. There is nothing to play
         // then, so the modal closes again.
@@ -133,6 +143,7 @@ export default {
       }
     },
     hide(emit = true) {
+      this.showRequestId++
       // The player must be destroyed, otherwise the video keeps playing in the
       // background.
       this.player?.destroy()

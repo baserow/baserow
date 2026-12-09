@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
+from baserow.core.constants import DATE_FORMAT_CHOICES
 from baserow.core.formula.field import FormulaField
 from baserow.core.mixins import (
     CreatedAndUpdatedOnMixin,
@@ -110,21 +111,12 @@ class SummaryWidget(Widget):
     )
 
 
-class TextFilterWidget(Widget):
-    """A text filter whose viewer value remains local to the browser."""
+class FilterWidget(Widget):
+    """A dashboard filter with per-target conditions stored in related tables."""
 
-    class Mode(models.TextChoices):
-        INPUT = "input", "Input"
-        DROPDOWN = "dropdown", "Dropdown"
+    class Meta:
+        abstract = True
 
-    mode = models.CharField(
-        max_length=16, choices=Mode.choices, default=Mode.INPUT, db_default=Mode.INPUT
-    )
-    options = FormulaField(db_default="")
-    multiple = models.BooleanField(default=False, db_default=False)
-
-    placeholder = models.TextField(blank=True, default="", db_default="")
-    default_value = models.JSONField(blank=True, default=str, db_default="")
     apply_to_new_widgets = models.BooleanField(
         default=True,
         db_default=True,
@@ -166,6 +158,48 @@ class TextFilterWidget(Widget):
         super().refresh_from_db(*args, **kwargs)
         self.__dict__.pop("_target_filters", None)
         self.__dict__.pop("_saved_target_filters", None)
+
+
+class TextFilterWidget(FilterWidget):
+    """A text filter whose viewer value remains local to the browser."""
+
+    class Mode(models.TextChoices):
+        INPUT = "input", "Input"
+        DROPDOWN = "dropdown", "Dropdown"
+
+    class InputFormat(models.TextChoices):
+        TEXT = "text", "Text"
+        NUMBER = "number", "Number"
+
+    mode = models.CharField(
+        max_length=16, choices=Mode.choices, default=Mode.INPUT, db_default=Mode.INPUT
+    )
+    input_format = models.CharField(
+        max_length=16,
+        choices=InputFormat.choices,
+        default=InputFormat.TEXT,
+        db_default=InputFormat.TEXT,
+    )
+    options = FormulaField(db_default="")
+    multiple = models.BooleanField(default=False, db_default=False)
+
+    placeholder = models.TextField(blank=True, default="", db_default="")
+    default_value = models.JSONField(blank=True, default=str, db_default="")
+
+
+class DateFilterWidget(FilterWidget):
+    class Mode(models.TextChoices):
+        DATE = "date", "Date"
+        RANGE = "range", "Date range"
+
+    mode = models.CharField(
+        max_length=16, choices=Mode.choices, default=Mode.DATE, db_default=Mode.DATE
+    )
+    default_end_date = models.DateField(null=True, blank=True)
+    default_value = models.DateField(null=True, blank=True)
+    date_format = models.CharField(
+        choices=DATE_FORMAT_CHOICES, default="ISO", db_default="ISO", max_length=32
+    )
 
 
 class WidgetFilterTarget(models.Model):

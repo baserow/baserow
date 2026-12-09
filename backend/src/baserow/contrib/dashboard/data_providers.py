@@ -23,7 +23,7 @@ class WidgetDataProviderType(DataProviderType):
             and path[0][0] != "0"
             and (
                 len(path) == 1
-                or path[1] == "*"
+                or path[1] in {"*", "start", "end"}
                 or (path[1].isascii() and path[1].isdigit() and len(path[1]) <= 9)
             )
         ):

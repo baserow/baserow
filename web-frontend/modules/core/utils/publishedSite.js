@@ -114,14 +114,46 @@ export const getPublishedPageViewProperties = ({ origin, hostname }, page) => ({
 })
 
 /**
+ * The `POSTHOG_OPTIONS` environment variable as an object. Nuxt already parses
+ * a runtime config value that is valid JSON, so a string is only received when
+ * the value is set in another way, or when it's not valid JSON.
+ *
+ * @param {object|string} overrides The value of the runtime config.
+ */
+export const parsePosthogOptionOverrides = (overrides) => {
+  let parsed = overrides
+  if (typeof overrides === 'string' && overrides.trim() !== '') {
+    try {
+      parsed = JSON.parse(overrides)
+    } catch {
+      parsed = null
+    }
+  }
+  const isObject =
+    typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+  if (!isObject) {
+    if (overrides) {
+      console.warn(
+        'POSTHOG_OPTIONS is ignored because it is not a JSON object.'
+      )
+    }
+    return {}
+  }
+  return parsed
+}
+
+/**
  * The options PostHog is initialized with.
  *
  * @param {object} options
  * @param {string} options.host The host of PostHog.
  * @param {boolean} options.publishedSite Whether the page is a published
  *   application.
+ * @param {object|string} options.overrides The `POSTHOG_OPTIONS` that replace
+ *   the options of Baserow itself. They never apply to a published application,
+ *   because nothing but anonymous page views may be collected there.
  */
-export const getPosthogOptions = ({ host, publishedSite }) => {
+export const getPosthogOptions = ({ host, publishedSite, overrides }) => {
   if (!publishedSite) {
     return {
       api_host: host,
@@ -131,6 +163,8 @@ export const getPosthogOptions = ({ host, publishedSite }) => {
       autocapture: {
         css_selector_allowlist: ['[ph-autocapture]'],
       },
+      ...parsePosthogOptionOverrides(overrides),
+      // Not overridable, so that the private links are always redacted.
       before_send: redactPrivateLinks,
     }
   }

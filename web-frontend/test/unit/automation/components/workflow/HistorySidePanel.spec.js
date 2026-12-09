@@ -72,7 +72,7 @@ describe('HistorySidePanel pagination', () => {
     const wrapper = await mountPanel()
     expect(wrapper.find('.loading').exists()).toBe(true)
     expect(wrapper.find('.history-side-panel__counts').exists()).toBe(false)
-    expect(wrapper.find('.iconoir-cancel').exists()).toBe(true)
+    expect(wrapper.find('.iconoir-xmark').exists()).toBe(true)
     finishLoad([
       200,
       { count: 0, success_count: 0, fail_count: 0, results: [] },
@@ -221,7 +221,7 @@ describe('HistorySidePanel pagination', () => {
     expect(wrapper.text()).toContain('historySidePanel.noRunsTitle')
     expect(wrapper.find('.paginator').exists()).toBe(false)
     expect(wrapper.find('.iconoir-refresh').exists()).toBe(true)
-    expect(wrapper.find('.iconoir-cancel').exists()).toBe(true)
+    expect(wrapper.find('.iconoir-xmark').exists()).toBe(true)
   })
 
   test.each([200, 500])(

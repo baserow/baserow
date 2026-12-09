@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, time, timezone
 from unittest.mock import patch
 
@@ -7,9 +8,11 @@ from django.test.utils import override_settings
 from django.utils import timezone as django_timezone
 
 import pytest
+import requests
 import responses
 from freezegun.api import freeze_time
 
+from baserow.contrib.database.data_sync.exceptions import DataSyncCredentialRequired
 from baserow.contrib.database.data_sync.handler import DataSyncHandler
 from baserow.contrib.database.data_sync.models import (
     DATA_SYNC_JOB_TRIGGERED_BY_PERIODIC,
@@ -26,6 +29,7 @@ from baserow_enterprise.data_sync.models import (
     DATA_SYNC_INTERVAL_MANUAL,
     DEACTIVATION_REASON_FAILURE,
     DEACTIVATION_REASON_LICENSE_UNAVAILABLE,
+    JIRA_ISSUES_DATA_SYNC_PERSONAL_ACCESS_TOKEN,
     PeriodicDataSyncInterval,
 )
 from baserow_enterprise.data_sync.notification_types import (
@@ -841,6 +845,7 @@ END:VCALENDAR""",
     assert job.data_sync_id == periodic_data_sync.data_sync_id
     assert job.triggered_by == DATA_SYNC_JOB_TRIGGERED_BY_PERIODIC
     assert job.state == JOB_FINISHED
+    assert job.action_source == "scheduled"
 
 
 @pytest.mark.django_db(transaction=True)
@@ -1006,6 +1011,7 @@ def test_create_two_way_data_sync_table_and_add_properties(
         data_sync=data_sync,
         synced_properties=["id", "text_col"],
         two_way_sync=True,
+        postgresql_password=default_database["PASSWORD"],
     )
 
     fields = specific_iterator(data_sync.table.field_set.all().order_by("id"))
@@ -1112,6 +1118,7 @@ def test_create_and_set_two_way_data_sync_table(
             data_sync=data_sync,
             synced_properties=["id", "text_col"],
             two_way_sync=True,
+            postgresql_password=default_database["PASSWORD"],
         )
 
     # THis value should be reset when the two-way data sync is enabled.
@@ -1188,3 +1195,156 @@ def test_identity_periodic_sync_runs_as_the_identity(enterprise_data_fixture):
     assert job.user == identity
     assert job.triggered_by == DATA_SYNC_JOB_TRIGGERED_BY_PERIODIC
     assert data_sync.table.get_model().objects.count() == 1
+
+
+GITLAB_VALUES = {
+    "gitlab_url": "https://gitlab.com",
+    "gitlab_project_id": "1",
+    "gitlab_access_token": "token",
+}
+JIRA_VALUES = {
+    "jira_url": "https://test.atlassian.net",
+    "jira_project_key": "",
+    "jira_username": "test@test.nl",
+    "jira_api_token": "token",
+}
+GITHUB_VALUES = {
+    "github_issues_owner": "baserow_owner",
+    "github_issues_repo": "baserow_repo",
+    "github_issues_api_token": "token",
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.data_sync
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize(
+    "type_name,values,token_field,target_field,new_value",
+    [
+        (
+            "gitlab_issues",
+            GITLAB_VALUES,
+            "gitlab_access_token",
+            "gitlab_project_id",
+            "2",
+        ),
+        ("jira_issues", JIRA_VALUES, "jira_api_token", "jira_project_key", "OTHER"),
+        ("jira_issues", JIRA_VALUES, "jira_api_token", "jira_username", "x@y.nl"),
+        (
+            "jira_issues",
+            JIRA_VALUES,
+            "jira_api_token",
+            "jira_authentication",
+            JIRA_ISSUES_DATA_SYNC_PERSONAL_ACCESS_TOKEN,
+        ),
+        (
+            "github_issues",
+            GITHUB_VALUES,
+            "github_issues_api_token",
+            "github_issues_owner",
+            "other",
+        ),
+        (
+            "github_issues",
+            GITHUB_VALUES,
+            "github_issues_api_token",
+            "github_issues_repo",
+            "other",
+        ),
+    ],
+)
+def test_update_data_sync_target_change_needs_token(
+    enterprise_data_fixture, type_name, values, token_field, target_field, new_value
+):
+    enterprise_data_fixture.enable_enterprise()
+    primary_key = "jira_id" if type_name == "jira_issues" else "id"
+    user = enterprise_data_fixture.create_user()
+    database = enterprise_data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name=type_name,
+        synced_properties=[primary_key],
+        **values,
+    )
+    data_sync.refresh_from_db()
+    original_value = getattr(data_sync, target_field)
+
+    with pytest.raises(DataSyncCredentialRequired):
+        handler.update_data_sync_table(
+            user=user,
+            data_sync=data_sync,
+            synced_properties=[primary_key],
+            **{target_field: new_value},
+        )
+    data_sync.refresh_from_db()
+    assert getattr(data_sync, target_field) == original_value
+
+    data_sync = handler.update_data_sync_table(
+        user=user,
+        data_sync=data_sync,
+        synced_properties=[primary_key],
+        **{target_field: new_value, token_field: "new_token"},
+    )
+    data_sync.refresh_from_db()
+    assert getattr(data_sync, target_field) == new_value
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@responses.activate
+@pytest.mark.parametrize(
+    "type_name,synced_property,values,source",
+    [
+        (
+            "gitlab_issues",
+            "id",
+            {
+                "gitlab_url": "http://10.0.0.5:9",
+                "gitlab_project_id": "1",
+                "gitlab_access_token": "test",
+            },
+            "GitLab",
+        ),
+        (
+            "jira_issues",
+            "jira_id",
+            {
+                "jira_url": "http://10.0.0.5:9",
+                "jira_project_key": "",
+                "jira_username": "test@test.nl",
+                "jira_api_token": "test",
+            },
+            "Jira",
+        ),
+    ],
+)
+def test_sync_connection_error_hides_details(
+    enterprise_data_fixture, type_name, synced_property, values, source
+):
+    responses.add(
+        responses.GET,
+        re.compile(r".*"),
+        body=requests.ConnectionError("HTTPConnectionPool(host='10.0.0.5', port=9)"),
+    )
+    enterprise_data_fixture.enable_enterprise()
+    user = enterprise_data_fixture.create_user()
+    database = enterprise_data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name=type_name,
+        synced_properties=[synced_property],
+        **values,
+    )
+
+    data_sync = handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    assert (
+        data_sync.last_error
+        == f"Could not fetch {source} issues from the provided URL."
+    )

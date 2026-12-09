@@ -1,5 +1,4 @@
 import asyncio
-from contextlib import suppress
 
 from django.db import transaction
 
@@ -12,6 +11,7 @@ from baserow.core.tools.errors import describe_failure
 from .buffer import close_buffer_redis
 from .constants import (
     RUN_DEADLINE_SECONDS,
+    RUN_DRAIN_SECONDS,
     ChatRunErrorCode,
     ChatRunEventKind,
     ChatRunStopReason,
@@ -46,9 +46,23 @@ async def run_chat_run(run: ChatRun, run_type: ChatRunType) -> None:
     deadline = asyncio.get_running_loop().call_later(
         RUN_DEADLINE_SECONDS, journal.request_stop, ChatRunStopReason.TIMEOUT
     )
+    execution = asyncio.create_task(run_type.execute(run, journal))
+    stop = asyncio.create_task(journal.wait_for_stop())
     try:
         try:
-            outcome = await run_type.execute(run, journal)
+            await asyncio.wait((execution, stop), return_when=asyncio.FIRST_COMPLETED)
+            if not execution.done():
+                await asyncio.wait((execution,), timeout=RUN_DRAIN_SECONDS)
+            if execution.done():
+                outcome = execution.result()
+            else:
+                logger.warning("Chat run {} exceeded its stop grace period", run.id)
+                if journal.stop_reason == ChatRunStopReason.CANCELLED:
+                    outcome = ChatRunOutcome(ChatRunStatus.CANCELLED)
+                else:
+                    outcome = ChatRunOutcome(
+                        ChatRunStatus.FAILED, ChatRunErrorCode.TIMEOUT
+                    )
         except Exception as exc:
             logger.error("Chat run {} failed ({})", run.id, describe_failure(exc))
             outcome = ChatRunOutcome(ChatRunStatus.FAILED, ChatRunErrorCode.FAILED)
@@ -62,12 +76,14 @@ async def run_chat_run(run: ChatRun, run_type: ChatRunType) -> None:
             await journal.publish_finished(snapshot)
     finally:
         deadline.cancel()
+        execution.cancel()
+        stop.cancel()
         for task in background:
             task.cancel()
-        for task in background:
-            with suppress(asyncio.CancelledError):
-                await task
+        await asyncio.gather(*background, stop, return_exceptions=True)
         await close_buffer_redis()
+        # Prefork can enforce its hard limit only while this Celery task is active.
+        await asyncio.gather(execution, return_exceptions=True)
 
 
 @with_usable_db_connection

@@ -127,12 +127,20 @@ def user_permanently_deleted(sender, user_id, workspace_ids, **kwargs):
 
 @receiver(signals.workspace_created)
 def workspace_created(sender, workspace, user, **kwargs):
+    # The creator's other tabs add this to their workspaces, so it needs the same
+    # data, including the users, as the create workspace response.
+    workspace_user = (
+        CoreHandler()
+        .get_workspaceuser_workspace_queryset()
+        .get(workspace=workspace, user=user)
+    )
+    # Sent only to the creator, because it holds their own permissions and order.
     transaction.on_commit(
-        lambda: broadcast_to_group.delay(
-            workspace.id,
+        lambda: broadcast_to_users.delay(
+            [user.id],
             {
                 "type": "group_created",
-                "workspace": WorkspaceSerializer(workspace).data,
+                "workspace": WorkspaceUserWorkspaceSerializer(workspace_user).data,
             },
             getattr(user, "web_socket_id", None),
         )

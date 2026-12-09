@@ -19,6 +19,7 @@ from pydantic_ai.models.function import DeltaToolCall
 from pytest_mock import MockerFixture
 
 from baserow.config.db_routers import get_db_alias
+from baserow.core.action.context import get_action_source
 from baserow.core.action.models import Action
 from baserow.core.actions import CreateApplicationActionType
 from baserow.core.chat_runs import runner as runner_module
@@ -288,6 +289,7 @@ def test_tools_run_with_the_context_of_the_sending_request(
                 "language": translation.get_language(),
                 "timezone": user.profile.timezone,
                 "web_socket_id": getattr(user, "web_socket_id", "unset"),
+                "source": get_action_source(user),
             }
         )
         return find_builder(ctx, builder_type, name)
@@ -304,6 +306,7 @@ def test_tools_run_with_the_context_of_the_sending_request(
             "language": "fr",
             "timezone": "Europe/Rome",
             "web_socket_id": None,
+            "source": "assistant",
         }
     ]
     action = Action.objects.get(type=CreateApplicationActionType.type)

@@ -6,6 +6,7 @@ describe('runOutcomeKey', () => {
   test.each([
     ['cancelled', '', 'assistant.runStopped'],
     ['cancelled', 'interrupted', 'assistant.runErrorInterrupted'],
+    ['failed', 'timeout', 'assistant.runErrorTimeout'],
     ['failed', 'not_started', 'assistant.runErrorNotStarted'],
     ['failed', 'added_later', 'assistant.runErrorFailed'],
     [null, null, null],

@@ -44,7 +44,7 @@ export default {
       },
     },
     /**
-     * The full icon class, like `iconoir-info-empty`, so that the production
+     * The full icon class, like `iconoir-info-circle`, so that the production
      * build finds the icon and includes it.
      * */
     icon: {

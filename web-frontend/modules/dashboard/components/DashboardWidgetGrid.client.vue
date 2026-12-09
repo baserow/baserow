@@ -54,7 +54,7 @@
         }"
         :style="getGridItemResizeStyle(layoutItem)"
         :data-testid="`dashboard-widget-grid-item-${layoutItem.i}`"
-        drag-allow-from=".widget__header, .dashboard-text-filter-widget > .control__label"
+        drag-allow-from=".widget__header, .dashboard-filter-widget > .control__label"
         drag-ignore-from=".widget__header-context-menu, a, button"
         @pointerdown.capture="startResize(layoutItem, $event)"
         @pointerup.capture="clearResizeState"

@@ -84,6 +84,33 @@ def test_builder_list_filter_values_keep_string_conversion(data_fixture):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
+    "value, matches",
+    [("2026-11-30", False), ("America/New_York?2026-11-30?exact_date", True)],
+)
+def test_builder_date_filter_requires_an_explicit_operator(
+    data_fixture, value, matches
+):
+    user = data_fixture.create_user()
+    integration, table, *_ = _build_ingredient_cost_table(data_fixture, user)
+    field = data_fixture.create_date_field(table=table, date_include_time=True)
+    order = RowHandler().create_row(
+        user, table, {field.db_column: "2026-12-01T04:59:59Z"}
+    )
+    service = data_fixture.create_local_baserow_list_rows_service(
+        table=table, integration=integration
+    )
+    data_fixture.create_local_baserow_table_service_filter(
+        service=service, field=field, type="date_is", value=raw_formula(value)
+    )
+    service_type = LocalBaserowListRowsUserServiceType()
+    context = FakeDispatchContext()
+    values = service_type.resolve_service_formulas(service, context)
+    result = service_type.dispatch_data(service, values, context)
+    assert [row.id for row in result["results"]] == ([order.id] if matches else [])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
     "with_filters,with_groups,nested",
     [
         pytest.param(True, True, False, id="grouped-filters"),

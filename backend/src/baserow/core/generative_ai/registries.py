@@ -80,8 +80,8 @@ def call_with_supported_kwargs(method: Any, **kwargs) -> Any:
     )
 
 
-def get_known_model_names(model_name_type: Any) -> list[str]:
-    """Extract the known string literals from a Pydantic AI model-name type."""
+def get_known_model_names(model_name_type: Any, *additional_types: Any) -> list[str]:
+    """Collect model IDs from ordered type hints, keeping the first occurrence."""
 
     names: list[str] = []
 
@@ -96,6 +96,8 @@ def get_known_model_names(model_name_type: Any) -> list[str]:
             collect(type_arg)
 
     collect(model_name_type)
+    for additional_type in additional_types:
+        collect(additional_type)
     return list(dict.fromkeys(names))
 
 

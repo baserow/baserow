@@ -45,6 +45,7 @@ from baserow.contrib.database.fields.exceptions import (
     IncompatibleField,
 )
 from baserow.contrib.database.fields.field_cache import FieldCache
+from baserow.contrib.database.fields.fields import BaserowExpressionField
 from baserow.contrib.database.fields.operations import WriteFieldValuesOperationType
 from baserow.contrib.database.fields.registries import FieldType, field_type_registry
 from baserow.contrib.database.fields.utils import get_field_id_from_field_key
@@ -1287,6 +1288,12 @@ class RowHandler:
         unique_orders = self.get_unique_orders_before_row(
             before_row, model, amount=len(rows_values)
         )
+        # Inserts fill the columns of trashed fields, so they can be restored with a
+        # value. If the trash cleanup dropped one after the model was built, the
+        # insert must use a model built without it. The local and model caches
+        # can still hold the old model.
+        if model.get_names_of_purged_trashed_fields():
+            model = table.get_model(use_cache=False)
 
         report = {}
         if values_already_prepared:
@@ -2721,6 +2728,15 @@ class RowHandler:
         field_rules_handler.on_rows_updated(rows_to_update, prepared_rows_values_by_id)
 
         field_objects_to_always_update = model.get_field_objects_to_always_update()
+        # Always update fields are written even when trashed, so they hold the right
+        # value when restored. Skip those whose column the trash cleanup dropped
+        # after the model was built, both here and in the bulk update below.
+        purged_field_names = model.get_names_of_purged_trashed_fields(
+            field_objects_to_always_update
+        )
+        purged_attnames = {
+            model._meta.get_field(name).attname for name in purged_field_names
+        }
         rows_relationships = []
         for obj in rows_to_update:
             # The `updated_on` field is not updated with `bulk_update`, so we manually
@@ -2758,11 +2774,23 @@ class RowHandler:
             obj._m2m_values = relations
 
             fields_with_pre_save = model.fields_requiring_refresh_after_update()
+            deferred_fields = obj.get_deferred_fields()
             for field_name in fields_with_pre_save:
+                # Setting it would make it no longer deferred, so a later refresh
+                # would select the dropped column.
+                if field_name in purged_attnames:
+                    continue
+                model_field = model._meta.get_field(field_name)
+                # A deferred formula belongs to a trashed field. Its `pre_save` would
+                # only load the value to set it back, costing a query per row.
+                if field_name in deferred_fields and isinstance(
+                    model_field, BaserowExpressionField
+                ):
+                    continue
                 setattr(
                     obj,
                     field_name,
-                    model._meta.get_field(field_name).pre_save(obj, add=False),
+                    model_field.pre_save(obj, add=False),
                 )
 
             field_rules_handler.validate_row(obj)
@@ -2848,7 +2876,8 @@ class RowHandler:
 
         # Add always update fields to update also fields that are trashed
         for field_object in field_objects_to_always_update:
-            bulk_update_fields.append(field_object["name"])
+            if field_object["name"] not in purged_field_names:
+                bulk_update_fields.append(field_object["name"])
 
         if getattr(model, LAST_MODIFIED_BY_COLUMN_NAME, None):
             bulk_update_fields.append(LAST_MODIFIED_BY_COLUMN_NAME)

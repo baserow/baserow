@@ -1026,6 +1026,32 @@ class TemplateQuerySet(QuerySet):
             )
         )
 
+    def old_revision_workspace_ids(self) -> "TemplateQuerySet":
+        """
+        The ids of the workspaces holding only old user template revisions. A
+        revision isn't old while people can still open it in normal use: the latest
+        revision, the public one (also while blocked, since unblocking lists it
+        again) and the open review. Every revision of a template marked for deletion
+        is old.
+
+        :return: The workspace ids, as a subquery.
+        """
+
+        user_templates = self.user()
+        kept = user_templates.filter(
+            Q(id__in=user_templates.latest_revisions().values("id"))
+            | template_root_q(public_revision=F("id"))
+            | Q(id__in=user_templates.open_reviews().values("id"))
+        ).filter_by_root(marked_for_deletion_at__isnull=True)
+        # NOT IN matches no row once the list holds a null.
+        kept_workspace_ids = kept.filter(workspace__isnull=False).values("workspace_id")
+        return (
+            user_templates.filter(workspace__isnull=False)
+            .exclude(workspace_id__in=kept_workspace_ids)
+            .order_by()
+            .values_list("workspace_id", flat=True)
+        )
+
     def review_queue(self) -> "TemplateQuerySet":
         """
         The open reviews of templates not blocked nor marked for deletion.

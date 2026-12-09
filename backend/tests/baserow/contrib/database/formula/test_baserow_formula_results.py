@@ -840,6 +840,176 @@ def test_can_use_formula_on_lookup_of_multiple_select_fields(
 
 
 @pytest.mark.django_db
+def test_isblank_on_file_field_and_its_lookups(data_fixture):
+    user = data_fixture.create_user()
+    table_a, table_b, link_field = data_fixture.create_two_linked_tables(user=user)
+    file_field = data_fixture.create_file_field(table=table_b, name="file")
+    user_file = data_fixture.create_user_file()
+    data_fixture.create_formula_field(
+        table=table_a,
+        name="file_lookup",
+        formula=f"lookup('{link_field.name}', 'file')",
+    )
+    b_rows = (
+        RowHandler()
+        .create_rows(
+            user,
+            table_b,
+            [
+                {file_field.db_column: [{"name": user_file.name}]},
+                {file_field.db_column: []},
+            ],
+        )
+        .created_rows
+    )
+    RowHandler().create_rows(
+        user,
+        table_a,
+        [
+            {link_field.db_column: [b_rows[0].id]},
+            {link_field.db_column: [b_rows[1].id]},
+            {},
+        ],
+    )
+
+    handler = FieldHandler()
+    file_formula = handler.create_field(
+        user, table_b, "formula", name="f", formula="isblank(field('file'))"
+    )
+    lookup_formula = handler.create_field(
+        user, table_a, "formula", name="f1", formula="'x'"
+    )
+    lookup_formula = handler.update_field(
+        user, lookup_formula, formula=f"isblank(lookup('{link_field.name}', 'file'))"
+    )
+    lookup_field_formula = handler.create_field(
+        user,
+        table_a,
+        "formula",
+        name="f2",
+        formula="if(isblank(field('file_lookup')), 'empty', 'has files')",
+    )
+
+    rows = data_fixture.get_rows(fields=[file_formula])
+    assert [r[0] for r in rows] == [False, True]
+    rows = data_fixture.get_rows(fields=[lookup_formula, lookup_field_formula])
+    assert rows == [
+        [
+            [{"id": b_rows[0].id, "value": False}],
+            [{"id": b_rows[0].id, "value": "has files"}],
+        ],
+        [
+            [{"id": b_rows[1].id, "value": True}],
+            [{"id": b_rows[1].id, "value": "empty"}],
+        ],
+        [[], []],
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,expected",
+    [
+        # A file list casts to its visible names, and to "" when it is empty.
+        ("totext(field('file'))", ["first.txt, second.png", ""]),
+        ("isblank(totext(field('file')))", [False, True]),
+        # A single file casts to its visible name.
+        ("totext(index(field('file'), 1))", ["second.png", ""]),
+        ("isblank(index(field('file'), 0))", [False, True]),
+        # Joining files joins their visible names.
+        ("join(field('file'), ' | ')", ["first.txt | second.png", ""]),
+    ],
+)
+def test_file_values_cast_to_their_visible_names_as_text(
+    data_fixture, formula, expected
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    file_field = data_fixture.create_file_field(table=table, name="file")
+    file_a = data_fixture.create_user_file(original_name="a.txt")
+    file_b = data_fixture.create_user_file(original_name="b.png")
+    RowHandler().create_rows(
+        user,
+        table,
+        [
+            {
+                file_field.db_column: [
+                    {"name": file_a.name, "visible_name": "first.txt"},
+                    {"name": file_b.name, "visible_name": "second.png"},
+                ]
+            },
+            {file_field.db_column: []},
+        ],
+    )
+
+    formula_field = FieldHandler().create_field(
+        user, table, "formula", name="f", formula=formula
+    )
+
+    rows = data_fixture.get_rows(fields=[formula_field])
+    assert [r[0] for r in rows] == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,expected",
+    [
+        (
+            "totext(lookup('link', 'first'))",
+            [[{"id": 1, "value": "one.txt"}, {"id": 2, "value": ""}], []],
+        ),
+        ("totext(array_agg(lookup('link', 'first')))", ["one.txt", ""]),
+        ("totext(array_agg(lookup('link', 'file')))", ["one.txt, two.txt", ""]),
+        (
+            "join(lookup('link', 'file'), ' | ')",
+            [[{"id": 1, "value": "one.txt | two.txt"}, {"id": 2, "value": ""}], []],
+        ),
+    ],
+)
+def test_lookup_of_a_single_file_casts_to_its_visible_name(
+    data_fixture, formula, expected
+):
+    user = data_fixture.create_user()
+    table_a, table_b, link_field = data_fixture.create_two_linked_tables(user=user)
+    FieldHandler().update_field(user, link_field, name="link")
+    file_field = data_fixture.create_file_field(table=table_b, name="file")
+    user_file = data_fixture.create_user_file()
+    FieldHandler().create_field(
+        user, table_b, "formula", name="first", formula="index(field('file'), 0)"
+    )
+    b_rows = (
+        RowHandler()
+        .create_rows(
+            user,
+            table_b,
+            [
+                {
+                    file_field.db_column: [
+                        {"name": user_file.name, "visible_name": "one.txt"},
+                        {"name": user_file.name, "visible_name": "two.txt"},
+                    ]
+                },
+                {file_field.db_column: []},
+            ],
+        )
+        .created_rows
+    )
+    assert [row.id for row in b_rows] == [1, 2]
+    RowHandler().create_rows(
+        user,
+        table_a,
+        [{link_field.db_column: [b_rows[0].id, b_rows[1].id]}, {}],
+    )
+
+    formula_field = FieldHandler().create_field(
+        user, table_a, "formula", name="f", formula=formula
+    )
+
+    rows = data_fixture.get_rows(fields=[formula_field])
+    assert [r[0] for r in rows] == expected
+
+
+@pytest.mark.django_db
 def test_can_use_has_option_on_lookup_of_single_select_fields(data_fixture):
     user = data_fixture.create_user()
     table_a, table_b, link_field = data_fixture.create_two_linked_tables(user=user)

@@ -17,6 +17,7 @@ const widget = {
 let store
 let post
 let requests
+const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const source = (id) => ({ id })
 
 beforeEach(() => {
@@ -24,7 +25,9 @@ beforeEach(() => {
   requests = []
   post = vi.fn(
     (url, payload) =>
-      new Promise((resolve) => requests.push({ url, payload, resolve }))
+      new Promise((resolve, reject) =>
+        requests.push({ url, payload, resolve, reject })
+      )
   )
   store = createStore({
     modules: {
@@ -81,6 +84,108 @@ const settle = async () => {
 }
 
 describe('Dashboard filter dispatch', () => {
+  test('recovers once when an open public dashboard sends a stale text selection', async () => {
+    await vi.advanceTimersByTimeAsync(300)
+    await settle()
+    store.commit('dashboardApplication/SET_PUBLIC', {
+      slug: 'public-slug',
+      authToken: 'public-token',
+    })
+    const state = store.state.dashboardApplication
+    const publishedWidgets = state.widgets.map((widget) =>
+      widget.id === 12
+        ? {
+            ...widget,
+            mode: 'input',
+            input_format: 'number',
+            default_value: '',
+          }
+        : widget
+    )
+    const get = vi.fn().mockResolvedValue({
+      data: { widgets: publishedWidgets, data_sources: state.dataSources },
+    })
+    store.$client.get = get
+
+    await change(12, 'ORD-1042')
+    await change(13, 'Keep this selection')
+    const unrelated = store.dispatch(
+      'dashboardApplication/dispatchDataSource',
+      4
+    )
+    await vi.advanceTimersByTimeAsync(300)
+    expect(requests.map(({ payload }) => payload)).toEqual(
+      Array(4).fill({
+        timezone,
+        widget_data: { 12: 'ORD-1042', 13: 'Keep this selection' },
+      })
+    )
+
+    requests.splice(0).forEach(({ reject }) =>
+      reject({
+        response: {
+          status: 400,
+          data: { error: 'ERROR_INVALID_DASHBOARD_FILTER_VALUE' },
+        },
+      })
+    )
+    await unrelated
+    await vi.advanceTimersByTimeAsync(0)
+    expect(get).toHaveBeenCalledExactlyOnceWith(
+      '/dashboard/public/public-slug/',
+      {
+        headers: { 'Baserow-Dashboard-Authorization': 'JWT public-token' },
+      }
+    )
+    expect(state.widgets.find(({ id }) => id === 12).input_format).toBe(
+      'number'
+    )
+    expect(state.widgetValues).toEqual({ 12: '', 13: 'Keep this selection' })
+
+    await vi.advanceTimersByTimeAsync(300)
+    expect(requests.map(({ payload }) => payload)).toEqual(
+      Array(4).fill({
+        timezone,
+        widget_data: { 12: '', 13: 'Keep this selection' },
+      })
+    )
+    await settle()
+    expect(Object.values(state.data)).toEqual(
+      Array(4).fill({ result: 'new', _loaded: true })
+    )
+  })
+
+  test('does not retry a public dispatch if the filter formats are already current', async () => {
+    await store.dispatch('dashboardApplication/forceUpdateWidget', {
+      widgetId: 12,
+      values: { mode: 'input', input_format: 'number', default_value: '' },
+    })
+    await vi.advanceTimersByTimeAsync(300)
+    await settle()
+    post.mockClear()
+    store.commit('dashboardApplication/SET_PUBLIC', { slug: 'public-slug' })
+    const state = store.state.dashboardApplication
+    const get = vi.fn().mockResolvedValue({
+      data: { widgets: state.widgets, data_sources: state.dataSources },
+    })
+    store.$client.get = get
+
+    const pending = store.dispatch('dashboardApplication/dispatchDataSource', 1)
+    await vi.advanceTimersByTimeAsync(0)
+    requests.shift().reject({
+      response: {
+        status: 400,
+        data: { error: 'ERROR_INVALID_DASHBOARD_FILTER_VALUE' },
+      },
+    })
+    await pending
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(get).toHaveBeenCalledOnce()
+    expect(post).toHaveBeenCalledOnce()
+    expect(state.data[1]).toEqual({ _error: true })
+  })
+
   test('disabling a link refreshes its target once and stops refreshing it on selection changes', async () => {
     await vi.advanceTimersByTimeAsync(300)
     await settle()
@@ -646,6 +751,7 @@ describe('Dashboard filter dispatch', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(requests[0].payload).toEqual({
       widget_data: { 12: 'Alpha', 13: '' },
+      timezone,
     })
     await settle()
     await initial
@@ -664,7 +770,7 @@ describe('Dashboard filter dispatch', () => {
       '/dashboard/data-sources/2/dispatch/',
     ])
     expect(requests.map(({ payload }) => payload)).toEqual(
-      Array(3).fill({ widget_data: { 12: 'Beta', 13: 'Other' } })
+      Array(3).fill({ widget_data: { 12: 'Beta', 13: 'Other' }, timezone })
     )
     await settle()
   })
@@ -721,7 +827,7 @@ describe('Dashboard filter dispatch', () => {
     store.commit('dashboardApplication/RESET')
     await vi.advanceTimersByTimeAsync(300)
     expect(requests.map(({ payload }) => payload)).toEqual([
-      { widget_data: { 12: 'Template' } },
+      { widget_data: { 12: 'Template' }, timezone },
     ])
     expect(requests[0].url).toBe('/dashboard/data-sources/5/dispatch/')
     await settle()
@@ -731,7 +837,7 @@ describe('Dashboard filter dispatch', () => {
     await store.dispatch('dashboardApplication/handleWidgetDeleted', 12)
     await vi.advanceTimersByTimeAsync(300)
     expect(requests).toHaveLength(2)
-    expect(requests[0].payload).toEqual({ widget_data: { 13: '' } })
+    expect(requests[0].payload).toEqual({ widget_data: { 13: '' }, timezone })
     await settle()
   })
   test('derives refreshes after input creation and target source changes', async () => {
@@ -808,7 +914,10 @@ describe('Dashboard filter dispatch', () => {
     expect(requests[0].url).toBe(
       '/dashboard/public/public/data-sources/1/dispatch/'
     )
-    expect(requests[0].payload).toEqual({ widget_data: { 12: 'Beta', 13: '' } })
+    expect(requests[0].payload).toEqual({
+      widget_data: { 12: 'Beta', 13: '' },
+      timezone,
+    })
     expect(post.mock.calls[0][2]).toEqual({
       headers: { 'Baserow-Dashboard-Authorization': 'JWT password-token' },
     })

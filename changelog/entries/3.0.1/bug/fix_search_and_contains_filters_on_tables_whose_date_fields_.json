@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix search and \"contains\" filters on tables whose date fields were imported with an unsupported date or time format",
+    "issue_origin": "github",
+    "issue_number": 7053,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-07"
+}

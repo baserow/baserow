@@ -17,6 +17,11 @@ from baserow.contrib.database.data_sync.models import (
     DataSync,
 )
 from baserow.contrib.database.data_sync.operations import SyncTableOperationType
+from baserow.contrib.database.data_sync.registries import (
+    data_sync_type_registry,
+    two_way_sync_strategy_type_registry,
+)
+from baserow.core.action.context import SCHEDULED_ACTION_SOURCE, set_action_source
 from baserow.core.handler import CoreHandler
 from baserow.core.jobs.exceptions import MaxJobCountExceeded
 from baserow.core.jobs.handler import JobHandler
@@ -183,6 +188,37 @@ class EnterpriseDataSyncHandler:
                 )
 
     @classmethod
+    def deactivate_two_way_syncs_without_license(cls):
+        """
+        Turns off the two-way sync of every data sync whose workspace no longer has
+        the data sync feature, so that its synced fields become read-only instead of
+        accepting edits that can't be pushed to the source anymore. This method is
+        typically called by the same async task as the periodic data syncs.
+        """
+
+        two_way_data_syncs = DataSync.objects.filter(
+            two_way_sync=True,
+            table__trashed=False,
+            table__database__trashed=False,
+            table__database__workspace__trashed=False,
+        ).select_related("table__database__workspace")
+
+        for data_sync in two_way_data_syncs:
+            if LicenseHandler.workspace_has_feature(
+                DATA_SYNC, data_sync.table.database.workspace
+            ):
+                continue
+
+            data_sync_type = data_sync_type_registry.get_by_model(
+                data_sync.specific_class
+            )
+            two_way_sync_strategy_type_registry.get(
+                data_sync_type.two_way_sync_strategy_type
+            ).deactivate_two_way_sync(
+                data_sync, DEACTIVATION_REASON_LICENSE_UNAVAILABLE
+            )
+
+    @classmethod
     def sync_periodic_data_sync(cls, periodic_data_sync_id):
         """
         Syncs the data sync of a periodic data sync by running a
@@ -208,6 +244,7 @@ class EnterpriseDataSyncHandler:
             return False
 
         authorized_user = periodic_data_sync.authorized_user
+        set_action_source(authorized_user, SCHEDULED_ACTION_SOURCE)
         data_sync_id = periodic_data_sync.data_sync_id
 
         # The job runs outside a transaction.

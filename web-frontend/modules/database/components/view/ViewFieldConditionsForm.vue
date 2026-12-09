@@ -150,6 +150,7 @@ export default {
     ViewFieldConditionItem,
     ViewFieldConditionGroup,
   },
+  inject: { availableViewFilterTypes: { default: null } },
   props: {
     // Lock filter configuration independently of database-view read permissions.
     filterReadOnly: { type: Boolean, default: false },
@@ -259,7 +260,9 @@ export default {
   },
   computed: {
     filterTypes() {
-      return this.$registry.getAll('viewFilter')
+      return (
+        this.availableViewFilterTypes ?? this.$registry.getAll('viewFilter')
+      )
     },
     filtersTree() {
       const root = new GroupNode(null, null, this.sorted)

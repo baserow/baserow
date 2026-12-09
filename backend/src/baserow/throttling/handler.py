@@ -181,7 +181,8 @@ class ConcurrentUserRequestsThrottle(SimpleRateThrottle):
         - Staff users are always exempt.
 
         - if the user is authenticated, the key is base on the user ID, so all tokens
-          for the same user share the same concurrency limit.
+          for the same user share the same concurrency limit. An app user's ID is a
+          row ID of its user source's table, so the key also holds the user source.
 
         - If the user is anonymous and IP-based throttling is enabled, the key is based
           on the client IP.
@@ -190,13 +191,19 @@ class ConcurrentUserRequestsThrottle(SimpleRateThrottle):
           returned to skip throttling.
         """
 
+        # A module-level import is circular.
+        from baserow.core.user_sources.user_source_user import UserSourceUser
+
         user = request.user
 
         if user.is_authenticated:
             if user.is_staff:  # Don't throttle staff users
                 return None
 
-            ident = str(user.id)
+            if isinstance(user, UserSourceUser):
+                ident = f"user_source_{user.user_source.id}_{user.id}"
+            else:
+                ident = str(user.id)
         elif settings.BASEROW_THROTTLE_IP_ENABLED:
             ident = cls._get_ip(request)
         else:

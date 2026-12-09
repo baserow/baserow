@@ -16,6 +16,7 @@ from baserow.api.app_auth_providers.serializers import (
 )
 from baserow.api.polymorphic import PolymorphicSerializer
 from baserow.core.user.exceptions import UserNotFound
+from baserow.core.user.utils import SESSION_ID_CLAIM, get_refresh_token_session_id
 from baserow.core.user_sources.constants import USER_SOURCE_CLAIM
 from baserow.core.user_sources.exceptions import UserSourceDoesNotExist
 from baserow.core.user_sources.jwt_token import UserSourceToken
@@ -323,7 +324,12 @@ class TokenRefreshSerializer(serializers.Serializer):
 
         refresh, updated = user.update_refresh_token(refresh)
 
-        data = {"access_token": str(refresh.access_token)}
+        access = refresh.access_token
+        # Refresh tokens issued before access tokens were linked to their session
+        # have no session claim, their own id is then the session id.
+        access[SESSION_ID_CLAIM] = get_refresh_token_session_id(refresh)
+
+        data = {"access_token": str(access)}
 
         if jwt_settings.ROTATE_REFRESH_TOKENS:
             if jwt_settings.BLACKLIST_AFTER_ROTATION:

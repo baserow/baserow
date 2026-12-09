@@ -863,7 +863,7 @@ def test_empty_groq_stream_logs_the_original_error_in_debug_mode(
     assert reply_state(reply_run.context["reply_id"]) == ("failed", "failed", "")
     assert len(logs) == 1
     assert (
-        "UnexpectedModelBehavior: Streamed response ended without content or tool calls"
+        "ModelEmptyResponseError: Streamed response ended without content or tool calls"
         in logs[0].record["message"]
     )
     assert "PRIVATE_KEY_CANARY" not in str(logs[0])

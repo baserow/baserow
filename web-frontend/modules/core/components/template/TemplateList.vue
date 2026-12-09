@@ -92,7 +92,7 @@
             >
               <div class="template-list__card-title">
                 <div class="template-list__card-icon">
-                  <i :class="template.icon || 'iconoir-view-grid'"></i>
+                  <i :class="getTemplateIconClass(template.icon)"></i>
                 </div>
                 <div class="template-list__card-name">{{ template.name }}</div>
               </div>
@@ -119,6 +119,7 @@ import { useNuxtApp } from '#app'
 
 import { escapeRegExp } from '@baserow/modules/core/utils/string'
 import { createTemplateSearchTracker } from '@baserow/modules/core/utils/templateAnalytics'
+import { getTemplateIconClass } from '@baserow/modules/core/utils/templateIcons'
 import {
   getCategoryName,
   sortCategories,

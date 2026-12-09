@@ -1,31 +1,31 @@
 dependencies:
 - name: baserow
   repository: file://charts/baserow-common
-  version: 1.1.4
+  version: 1.1.5
 - name: baserow
   repository: file://charts/baserow-common
-  version: 1.1.4
+  version: 1.1.5
 - name: baserow
   repository: file://charts/baserow-common
-  version: 1.1.4
+  version: 1.1.5
 - name: baserow
   repository: file://charts/baserow-common
-  version: 1.1.4
+  version: 1.1.5
 - name: baserow
   repository: file://charts/baserow-common
-  version: 1.1.4
+  version: 1.1.5
 - name: baserow
   repository: file://charts/baserow-common
-  version: 1.1.4
+  version: 1.1.5
 - name: baserow
   repository: file://charts/baserow-common
-  version: 1.1.4
+  version: 1.1.5
 - name: baserow
   repository: file://charts/baserow-common
-  version: 1.1.4
+  version: 1.1.5
 - name: baserow
   repository: file://charts/baserow-common
-  version: 1.1.4
+  version: 1.1.5
 - name: redis
   repository: https://charts.bitnami.com/bitnami
   version: 19.5.5
@@ -38,5 +38,5 @@ dependencies:
 - name: caddy-ingress-controller
   repository: https://caddyserver.github.io/ingress
   version: 1.1.0
-digest: sha256:49dfe6a058c1d0b538f9e6862587c7fd1a6f673658efb100332197f145eba8d5
-generated: "2026-12-01T17:11:28.641257+01:00"
+digest: sha256:c1476c96b68d3e46d882f0d9b649c13a3bd0725e7828b8f344bf16126ab91c3f
+generated: "2026-12-09T14:59:11.46057+01:00"

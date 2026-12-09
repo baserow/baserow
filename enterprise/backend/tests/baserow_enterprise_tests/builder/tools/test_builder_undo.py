@@ -327,9 +327,7 @@ def test_create_user_source_is_undoable(data_fixture, site):
 
 @pytest.mark.django_db
 @pytest.mark.undo_redo
-def test_undo_of_create_login_page_removes_the_form_and_keeps_the_page(
-    data_fixture, site
-):
+def test_undo_of_login_setup_preserves_an_existing_login_page(data_fixture, site):
     table = site["table"]
     field_map = {
         "name": table.field_set.first(),
@@ -340,18 +338,17 @@ def test_undo_of_create_login_page_removes_the_form_and_keeps_the_page(
         site["user"], site["builder"], "Members", table, field_map, site["integration"]
     )
 
-    page = login.create_login_page(site["user"], site["builder"], user_source.id)
-    assert page.path == "/login"
+    page = data_fixture.create_builder_page(builder=site["builder"], path="/login")
+    set_client_undo_redo_action_group_id(site["user"], str(uuid.uuid4()))
+    login.create_login_page(site["user"], site["builder"], user_source.id)
     assert site["builder"].login_page_id == page.id
     assert Element.objects.filter(page=page).count() == 1
 
     undo(site, page)
+    site["builder"].refresh_from_db()
+    assert site["builder"].login_page_id is None
     assert not Element.objects.filter(page=page).exists()
     assert Page.objects.filter(id=page.id).exists()
-    # The audit log still sees the page, outside the undo stack.
-    assert Action.objects.filter(
-        type="create_page", params__page_id=page.id, session__isnull=True
-    ).exists()
 
 
 @pytest.mark.django_db
@@ -424,19 +421,20 @@ def test_setup_after_an_undone_setup_reuses_the_page_with_a_new_form(
     data_fixture.create_email_field(table=table, name="Email")
     data_fixture.create_password_field(table=table, name="Password")
     setup = UserSourceSetup(name="Members", table_id=table.id)
+    page = data_fixture.create_builder_page(builder=site["builder"], path="/login")
+    set_client_undo_redo_action_group_id(site["user"], str(uuid.uuid4()))
 
     first = setup_user_source(
         site["ctx"], application_id=site["builder"].id, setup=setup, thought="t"
     )
-    first_page = Page.objects.get(id=first["login_page_id"])
-    undo(site, first_page)
-    undo(site, first_page)
-    assert not AuthFormElement.objects.filter(page=first_page).exists()
+    assert first["login_page_id"] == page.id
+    undo(site, page)
+    assert not AuthFormElement.objects.filter(page=page).exists()
 
     result = setup_user_source(
         site["ctx"], application_id=site["builder"].id, setup=setup, thought="t"
     )
 
-    assert result["login_page_id"] == first_page.id
-    form = AuthFormElement.objects.get(page=first_page)
+    assert result["login_page_id"] == page.id
+    form = AuthFormElement.objects.get(page=page)
     assert form.user_source_id == result["user_source_id"]

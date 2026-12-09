@@ -8,7 +8,7 @@
       }"
       @click="$refs.context.toggle($refs.contextLink, 'bottom', 'left', 4)"
     >
-      <i class="header__filter-icon iconoir-eye-off"></i>
+      <i class="header__filter-icon baserow-icon-eye-off"></i>
       <span class="header__filter-name">{{
         $t('gridViewHide.hideField', {
           count: hiddenFields.length,

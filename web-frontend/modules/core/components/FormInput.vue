@@ -11,7 +11,7 @@
       'form-input--small': size === 'small',
       'form-input--large': size === 'large',
       'form-input--xlarge': size === 'xlarge',
-      'form-input--suffix': hasSuffixSlot,
+      'form-input--suffix': !!$slots.suffix,
       'form-input--no-controls': removeNumberInputControls,
       'form-input--can-clear': canClear,
     }"
@@ -42,6 +42,8 @@
         :required="required"
         :autocomplete="autocomplete"
         :maxlength="maxlength"
+        :aria-invalid="error || undefined"
+        :aria-describedby="error ? errorDescriptionId : undefined"
         @blur="onBlur"
         @click="$emit('click', $event)"
         @focus="$emit('focus', $event)"
@@ -63,22 +65,23 @@
         class="form-input__clear"
         @click="updateValue('')"
       >
-        <i class="iconoir-cancel"></i>
+        <i class="iconoir-xmark"></i>
       </a>
     </div>
 
-    <div v-if="hasSuffixSlot" class="form-input__suffix">
+    <div v-if="$slots.suffix" class="form-input__suffix">
       <slot name="suffix"></slot>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, inject } from 'vue'
+import { ref, inject } from 'vue'
 import vPreHydrationInput from '@baserow/modules/core/directives/preHydrationInput'
 
 const props = defineProps({
   error: Boolean,
+  errorDescriptionId: { type: String, default: null },
   label: { type: String, default: '' },
   size: {
     type: String,
@@ -173,9 +176,6 @@ function focus() {
 function blur() {
   input.value?.blur()
 }
-
-const slots = useSlots()
-const hasSuffixSlot = computed(() => !!slots.suffix)
 
 defineExpose({ focus, blur })
 </script>

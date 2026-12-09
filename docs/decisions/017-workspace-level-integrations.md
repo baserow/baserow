@@ -1,8 +1,8 @@
-# ADR 016: Workspace-level integrations
+# ADR 017: Workspace-level integrations
 
 |              |                                                |
 | ------------ | ---------------------------------------------- |
-| Status       | Proposed                                       |
+| Status       | Accepted                                       |
 | Date         | 2026-10-29                                     |
 | Issue        | https://github.com/baserow/baserow/issues/6015 |
 | Author       | Tsering Paljor (@paljort)                      |
@@ -66,7 +66,7 @@ Workspace integrations are created, edited and deleted in an Integrations tab in
 
 Inside an app, a workspace integration is picked through the integration selector of decision 3. Promotion is triggered from the app's own integration settings by an Admin, after which the integration appears in Workspace settings and in the workspace group of the selector in every app.
 
-No new endpoints are added. The existing integration endpoints are addressed at the shared application, and the backend chooses the workspace-level or app-level permission operation by whether the target application is the shared one. The frontend learns the shared application's id from the application list, which is why that listing is where lazy creation lives (decision 1).
+Workspace integrations are created, updated, ordered, deleted and promoted through the existing integration endpoints, addressed at the shared application, and the backend chooses the workspace-level or app-level permission operation by whether the target application is the shared one. One read endpoint is added, `GET /api/application/{application_id}/workspace-integrations/`: it returns the shared application and the workspace integrations the given application can use (decision 7), to anyone who may list that application's integrations (decision 6). The Workspace settings page learns the shared application's id from the application list, which is why that listing is where lazy creation lives (decision 1). Inside an app the frontend takes it from the new endpoint, because the application list leaves the shared application out for someone whose only role is on that app.
 
 ### 3. A service or user source may use an integration of its own application or of the workspace
 
@@ -116,7 +116,7 @@ Promotion is undoable unless new services or user sources began referencing the 
 
 A dashboard's integration is not promoted. Dashboards have no integration selector: every new data source takes the dashboard's own integration, so promoting it would leave new widgets without one, with no way to repair them from the dashboard. Promotion opens up to dashboards once their data sources can choose an integration.
 
-For a Local Baserow integration authorised as a person other than the promoting Admin, promotion must re-authorise it as the Admin or be rejected. Workspaces with duplicate integrations can promote one and manually repoint other apps' services to it in v1. Bulk replacement is deferred to v2. Demotion is not offered; an Admin who wants to stop sharing an integration deletes it and recreates it at the app level.
+A Local Baserow integration authorised as a person other than the promoting Admin is re-authorised as that Admin when it is promoted, and the promotion dialog says so. Undoing the promotion moves the integration back but doesn't restore the previous person's authorisation, which only that person can give again. An integration that runs as a workspace identity ([ADR 013](013-identities.md)) keeps that identity. Workspaces with duplicate integrations can promote one and manually repoint other apps' services to it in v1. Bulk replacement is deferred to v2. Demotion is not offered; an Admin who wants to stop sharing an integration deletes it and recreates it at the app level.
 
 ## Options considered
 

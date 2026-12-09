@@ -3,6 +3,9 @@ import { jwtDecode } from 'jwt-decode'
 import UserSourceService from '@baserow/modules/core/services/userSource'
 
 import {
+  getRefreshTokenSessionId,
+  getToken,
+  isRefreshTokenAlreadyRevoked,
   setToken,
   unsetToken,
   userSourceCookieTokenName,
@@ -35,6 +38,7 @@ const checkApplication = (application) => {
       tokenPayload: null,
       user: { email: '', id: 0, username: '', role: '', user_source_uid: '' },
       authenticated: false,
+      savedInCookie: false,
     }
   }
 }
@@ -79,12 +83,18 @@ export const mutations = {
       tokenPayload: null,
       user: {},
       authenticated: false,
+      savedInCookie: false,
     }
   },
   SET_AUTHENTICATED(state, { application, authenticated }) {
     checkApplication(application)
 
     application.userSourceUser.authenticated = authenticated
+  },
+  SET_SAVED_IN_COOKIE(state, { application, savedInCookie }) {
+    checkApplication(application)
+
+    application.userSourceUser.savedInCookie = savedInCookie
   },
   SET_REFRESHING(state, { application, refreshing }) {
     checkApplication(application)
@@ -160,6 +170,7 @@ export const actions = {
     })
     commit('SET_AUTHENTICATED', { application, authenticated: true })
 
+    let savedInCookie = false
     if (setCookie) {
       const userSourceCookie = getUserSourceCookie(getters)
       // Set the token for next page load
@@ -173,7 +184,17 @@ export const actions = {
           ...userSourceCookie.options,
         }
       )
+      // The browser can refuse the cookie, when the application is embedded in
+      // an iframe on another site for example, so it's read back to know whether
+      // it holds this login.
+      const cookieToken = await getToken(nuxtApp, userSourceCookie.name, {
+        path: userSourceCookie.options.path,
+      })
+      const sessionId = getRefreshTokenSessionId(refresh)
+      savedInCookie =
+        !!sessionId && sessionId === getRefreshTokenSessionId(cookieToken)
     }
+    commit('SET_SAVED_IN_COOKIE', { application, savedInCookie })
   },
 
   /**
@@ -196,10 +217,7 @@ export const actions = {
       try {
         await UserSourceService(this.$client).blacklistToken(refreshToken)
       } catch (e) {
-        // blacklistToken() could return a 401 ERROR_INVALID_REFRESH_TOKEN
-        // error if the refresh token has already expired. We swallow the
-        // error here because the user source session has already been cleared.
-        if (e.response?.status !== 401) {
+        if (!isRefreshTokenAlreadyRevoked(e)) {
           throw e
         }
       }
@@ -207,9 +225,52 @@ export const actions = {
   },
 
   /**
+   * Forgets the login of this tab without touching the cookie or the server,
+   * because the login has already ended.
+   */
+  forgetLogin({ commit }, { application }) {
+    commit('LOGOFF', { application })
+  },
+
+  /**
+   * The tabs of a browser share the refresh token cookie, but each one keeps its
+   * own copy of the tokens. When another tab logs out, the session and its tokens
+   * are revoked and the cookie is removed. When another tab logs in again, the
+   * cookie holds another session. In both cases the login of this tab has ended
+   * and it's forgotten.
+   *
+   * A login that was never saved in the cookie only lives in this tab, so the
+   * cookie tells nothing about it and it's kept.
+   *
+   * @returns {Promise<boolean>} Whether the login has been forgotten.
+   */
+  async forgetLoginEndedElsewhere({ dispatch, getters }, { application }) {
+    if (
+      !getters.isAuthenticated(application) ||
+      !application.userSourceUser.savedInCookie
+    ) {
+      return false
+    }
+
+    const userSourceCookie = getUserSourceCookie(getters)
+    const cookieToken = await getToken(this.app, userSourceCookie.name, {
+      path: userSourceCookie.options.path,
+    })
+    const sessionId = getRefreshTokenSessionId(
+      getters.refreshToken(application)
+    )
+    if (sessionId && sessionId === getRefreshTokenSessionId(cookieToken)) {
+      return false
+    }
+
+    await dispatch('forgetLogin', { application })
+    return true
+  },
+
+  /**
    * Refresh the existing token. If successful commit the new token and start a
-   * new refresh timeout. If unsuccessful the existing cookie and user data is
-   * cleared.
+   * new refresh timeout. If the refresh token is refused, because the user logged
+   * out in another tab for example, the login is forgotten.
    */
   async refreshAuth(
     { getters, dispatch, commit },
@@ -240,6 +301,11 @@ export const actions = {
         access,
         tokenUpdatedAt,
       })
+    } catch (error) {
+      if (error.response?.status === 401) {
+        await dispatch('forgetLogin', { application })
+      }
+      throw error
     } finally {
       commit('SET_REFRESHING', { application, refreshing: false })
     }

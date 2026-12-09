@@ -18,7 +18,7 @@
 </template>
 
 <script setup>
-import { computed, watch, onMounted, provide } from 'vue'
+import { computed, watch, onMounted, onBeforeUnmount, provide } from 'vue'
 import { useStore } from 'vuex'
 import { useHead, useNuxtApp } from '#app'
 import PageContent from '@baserow/modules/builder/components/page/PageContent'
@@ -328,10 +328,27 @@ watch(
   }
 )
 
+/**
+ * When the visitor comes back to this tab, their login may have ended in another
+ * tab. It's then forgotten, and the page reacts like after a logout.
+ */
+const forgetLoginEndedElsewhere = () => {
+  if (document.visibilityState === 'visible') {
+    store.dispatch('userSourceUser/forgetLoginEndedElsewhere', {
+      application: props.builder,
+    })
+  }
+}
+
 onMounted(async () => {
+  document.addEventListener('visibilitychange', forgetLoginEndedElsewhere)
   checkProviderLoginError()
   checkStaleSiteReloadNotice()
   await maybeRedirectUserToLoginPage()
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', forgetLoginEndedElsewhere)
 })
 
 /**

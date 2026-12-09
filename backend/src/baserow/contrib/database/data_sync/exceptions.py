@@ -44,6 +44,6 @@ class TwoWayDataSyncNotSupported(Exception):
 
 class DataSyncCredentialRequired(Exception):
     """
-    Raised when a connection target field is changed without re-supplying the
-    associated credential field.
+    Raised when an update changes the connection target or syncs more properties
+    without re-supplying the credential.
     """

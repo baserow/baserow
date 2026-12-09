@@ -58,7 +58,9 @@ export class WidgetDataProviderType extends DataProviderType {
       path.length >= 1 &&
       path.length <= 2 &&
       /^[1-9][0-9]{0,18}$/.test(path[0]) &&
-      (path.length === 1 || path[1] === '*' || /^[0-9]{1,9}$/.test(path[1]))
+      (path.length === 1 ||
+        ['*', 'start', 'end'].includes(path[1]) ||
+        /^[0-9]{1,9}$/.test(path[1]))
     )
   }
 }

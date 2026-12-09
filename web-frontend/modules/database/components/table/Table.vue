@@ -716,7 +716,7 @@ export default {
       )
     },
     openTableViewsContext() {
-      this.$refs.viewsContext.toggle(
+      this.$refs.viewsContext?.toggle(
         this.$refs.viewsSelectToggle,
         'bottom',
         'left',
@@ -724,7 +724,7 @@ export default {
       )
     },
     closeTableViewsContext() {
-      this.$refs.viewsContext.hide()
+      this.$refs.viewsContext?.hide()
     },
     openTableViewContext() {
       this.$refs.viewContext.toggle(

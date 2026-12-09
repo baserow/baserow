@@ -14,8 +14,11 @@ from baserow.contrib.database.data_sync.registries import (
     data_sync_type_registry,
     two_way_sync_strategy_type_registry,
 )
+from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.trash.models import TrashedRows
 from baserow.core.db import specific_iterator
+from baserow.core.trash.handler import TrashHandler
 
 
 @pytest.mark.django_db(transaction=True)
@@ -233,10 +236,12 @@ def test_update_row_in_postgresql_table(
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(DEBUG=True)
+@pytest.mark.parametrize("pk2", ["A", ""])
 def test_update_row_in_postgresql_table_with_multiple_primary_keys(
     enterprise_data_fixture,
     create_postgresql_test_table,
     synced_roles,
+    pk2,
 ):
     enterprise_data_fixture.enable_enterprise()
     default_database = settings.DATABASES["default"]
@@ -258,7 +263,7 @@ def test_update_row_in_postgresql_table_with_multiple_primary_keys(
 
     with connection.cursor() as cursor:
         cursor.execute(create_table_sql)
-        cursor.execute(insert_sql, (1, "A", "original"))
+        cursor.execute(insert_sql, (1, pk2, "original"))
     transaction.commit()
 
     try:
@@ -574,3 +579,85 @@ def test_skip_delete_row_in_postgresql_table_if_unique_primary_is_empty(
         )
         result = cursor.fetchone()
         assert result[0] == 1
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(DEBUG=True)
+def test_two_way_sync_writes_the_decimals_with_the_sync_that_raises_the_places(
+    enterprise_data_fixture, create_postgresql_test_table, synced_roles
+):
+    enterprise_data_fixture.enable_enterprise()
+    default_database = settings.DATABASES["default"]
+    user = enterprise_data_fixture.create_user()
+    database = enterprise_data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        two_way_sync=True,
+        synced_properties=["id", "decimal_col"],
+        postgresql_host=default_database["HOST"],
+        postgresql_username=default_database["USER"],
+        postgresql_password=default_database["PASSWORD"],
+        postgresql_port=default_database["PORT"],
+        postgresql_database=default_database["NAME"],
+        postgresql_table=create_postgresql_test_table,
+        postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+    )
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    field = data_sync.synced_properties.get(key="decimal_col").field.specific
+    FieldHandler().update_field(user=user, field=field, number_decimal_places=0)
+
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    field.refresh_from_db()
+    model = data_sync.table.get_model()
+    values = model.objects.order_by("id").values_list(f"field_{field.id}", flat=True)
+    assert (field.number_decimal_places, list(values)) == (
+        2,
+        [Decimal("99999999.22"), None],
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(DEBUG=True)
+def test_trashing_and_restoring_a_copy_keeps_the_source_rows(
+    enterprise_data_fixture,
+    create_postgresql_test_table,
+    synced_roles,
+):
+    enterprise_data_fixture.enable_enterprise()
+    default_database = settings.DATABASES["default"]
+    user = enterprise_data_fixture.create_user()
+
+    database = enterprise_data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        two_way_sync=True,
+        synced_properties=["id", "text_col"],
+        postgresql_host=default_database["HOST"],
+        postgresql_username=default_database["USER"],
+        postgresql_password=default_database["PASSWORD"],
+        postgresql_port=default_database["PORT"],
+        postgresql_database=default_database["NAME"],
+        postgresql_table=create_postgresql_test_table,
+        postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+    )
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    id_field = data_sync.synced_properties.get(key="id").field
+    copy = data_sync.table.get_model().objects.create(**{f"field_{id_field.id}": 1})
+
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    trashed_copy = TrashedRows.objects.get(row_ids=[copy.id])
+    TrashHandler.restore_item(user, "rows", trashed_copy.id, data_sync.table.id)
+
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT id FROM {create_postgresql_test_table} ORDER BY id")
+        assert cursor.fetchall() == [(1,), (2,)]

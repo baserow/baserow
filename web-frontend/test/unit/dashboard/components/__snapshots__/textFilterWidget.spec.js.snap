@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`TextFilterWidget > renders an accessible input and preserves viewer values across unrelated changes 1`] = `
-"<div data-form-error="false" class="control dashboard-text-filter-widget"><label for="v-0-0-0" class="control__label control__label--small"><span>Search</span>
+"<div data-form-error="false" class="control dashboard-filter-widget"><label for="v-0-0-0" class="control__label control__label--small"><span>Search</span>
     <!--v-if-->
     <!--v-if-->
     <!--v-if-->
@@ -9,7 +9,7 @@ exports[`TextFilterWidget > renders an accessible input and preserves viewer val
   <div class="control__wrapper">
     <div class="control__elements">
       <div class="control__elements-wrapper">
-        <div class="form-input form-input--icon-left form-input--suffix dashboard-text-filter-widget__input dashboard-text-filter-widget__input--active"><i class="form-input__icon form-input__icon-left iconoir-filter"></i>
+        <div class="form-input form-input--icon-left form-input--suffix dashboard-filter-widget__input dashboard-filter-widget__input--active"><i class="form-input__icon form-input__icon-left iconoir-filter"></i>
           <div class="form-input__wrapper"><input id="v-0-0-0" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="Type here" autocomplete="" maxlength="1000" value="Initial">
             <!--v-if-->
             <!--v-if-->

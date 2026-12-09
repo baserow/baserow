@@ -57,11 +57,20 @@ from baserow.contrib.integrations.core.exceptions import (
     CoreHTTPTriggerServiceMethodNotAllowed,
     CoreInboundEmailTriggerServiceDoesNotExist,
 )
+from baserow.contrib.integrations.core.http_auth import (
+    URLNotOnBaseURL,
+    apply_http_auth,
+    hide_key,
+    join_url,
+)
 from baserow.contrib.integrations.core.inbound_email import (
     InboundEmail,
     InboundEmailAddress,
 )
-from baserow.contrib.integrations.core.integration_types import SMTPIntegrationType
+from baserow.contrib.integrations.core.integration_types import (
+    HTTPAuthIntegrationType,
+    SMTPIntegrationType,
+)
 from baserow.contrib.integrations.core.models import (
     CoreCSVFileReaderService,
     CoreGotoService,
@@ -79,6 +88,7 @@ from baserow.contrib.integrations.core.models import (
     CoreSMTPEmailService,
     CoreStartWorkflowService,
     CoreWaitService,
+    HTTPAuthIntegration,
     HTTPFormData,
     HTTPHeader,
     HTTPQueryParam,
@@ -99,6 +109,7 @@ from baserow.core.deferred_callbacks import (
 )
 from baserow.core.emails import can_deliver_emails
 from baserow.core.exceptions import PermissionException
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.formula.registries import formula_runtime_function_registry
 from baserow.core.formula.types import (
     BASEROW_FORMULA_MODE_ADVANCED,
@@ -185,17 +196,23 @@ class CoreHTTPRequestServiceType(CoreServiceType):
     model_class = CoreHTTPRequestService
     dispatch_types = [DispatchTypes.ACTION]
     is_external = True
+    # An HTTP authentication integration keeps the key of the API, which the
+    # server adds when the request is sent. Without one the request goes out
+    # with only what the form sets.
+    integration_type = HTTPAuthIntegrationType.type
+    integration_is_optional = True
 
-    # Where a credential on a request can sit. This service has no integration,
-    # so there is nowhere else for one to be kept, and which header or field
-    # holds it is not knowable: every value goes rather than a guess at the
-    # secret one, unless it only points at data such as an action input. The
-    # keys stay, so an import says what has to be entered again. `url` is not here, since blanking it leaves an action that names
-    # nothing at all; a key in its query string is the one placement an export
-    # still carries.
+    # Where a credential typed on the request itself can sit, rather than in an
+    # HTTP authentication integration. Which header or field holds it is not
+    # knowable: every value goes rather than a guess at the secret one, unless
+    # it only points at data such as an action input. The keys stay, so an
+    # import says what has to be entered again. `url` is not here, since
+    # blanking it leaves an action that names nothing at all; a key in its
+    # query string is the one placement an export still carries.
     sensitive_fields = ["headers", "query_params", "form_data", "body_content"]
 
     allowed_fields = [
+        "integration_id",
         "http_method",
         "url",
         "body_type",
@@ -204,6 +221,7 @@ class CoreHTTPRequestServiceType(CoreServiceType):
     ]
 
     _serializer_field_names = [
+        "integration_id",
         "http_method",
         "url",
         "headers",
@@ -215,6 +233,7 @@ class CoreHTTPRequestServiceType(CoreServiceType):
     ]
 
     request_serializer_field_names = [
+        "integration_id",
         "http_method",
         "url",
         "headers",
@@ -251,6 +270,12 @@ class CoreHTTPRequestServiceType(CoreServiceType):
         from baserow.core.formula.serializers import FormulaSerializerField
 
         return {
+            "integration_id": serializers.IntegerField(
+                required=False,
+                allow_null=True,
+                help_text="The id of the HTTP authentication integration whose "
+                "key is sent with the request, or null to send none.",
+            ),
             "http_method": serializers.ChoiceField(
                 choices=HTTP_METHOD.choices,
                 help_text=CoreHTTPRequestService._meta.get_field(
@@ -532,12 +557,34 @@ class CoreHTTPRequestServiceType(CoreServiceType):
             .prefetch_related("headers", "query_params", "form_data")
         )
 
+    def with_default_integration(
+        self, values: Dict[str, Any], user: AbstractUser, application
+    ) -> Dict[str, Any]:
+        """
+        A new request starts without authentication, even when the application
+        has an HTTP authentication integration, so a key is never sent
+        somewhere nobody chose to send it.
+        """
+
+        return values.copy()
+
     def get_configuration_errors(
         self, service: CoreHTTPRequestService
     ) -> dict[str, str]:
-        if not (service.url or {}).get("formula", "").strip():
-            return {"url": "required"}
-        return {}
+        errors = {}
+        has_integration = service.integration_id and service.integration is not None
+        # With an HTTP authentication, an empty URL is its base URL.
+        if not has_integration and not (service.url or {}).get("formula", "").strip():
+            errors["url"] = "required"
+        if has_integration:
+            integration = service.integration.specific
+            if isinstance(integration, HTTPAuthIntegration) and (
+                not integration.base_url
+                or not integration.key
+                or is_unreadable_secret(integration.key)
+            ):
+                errors["integration_id"] = "invalid"
+        return errors
 
     def max_dispatch_seconds(self, service: CoreHTTPRequestService) -> int:
         # For a click, whose request gets one timeout in all. The watchdog
@@ -746,6 +793,55 @@ class CoreHTTPRequestServiceType(CoreServiceType):
             for match in RE_FORMULA_FUNCTION.finditer(formula)
         )
 
+    def _get_http_auth_integration(
+        self, service: CoreHTTPRequestService
+    ) -> Optional[HTTPAuthIntegration]:
+        """
+        :return: The HTTP authentication integration of the service, if it has
+            one. Whether it may be used from here was already checked by the
+            service handler before the dispatch.
+        """
+
+        if not service.integration_id:
+            return None
+
+        integration = service.integration.specific
+        if not isinstance(integration, HTTPAuthIntegration):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The integration has the wrong type for this service."
+            )
+        return integration
+
+    def _authenticate(
+        self,
+        integration: HTTPAuthIntegration,
+        url: str,
+        headers: Dict[str, str],
+        query_params: Dict[str, str],
+    ) -> Tuple[str, Dict[str, str], Dict[str, str]]:
+        """
+        Joins the URL to the base URL of the integration, and adds its key.
+
+        :raises ServiceImproperlyConfiguredDispatchException: When the key isn't
+            set or can't be read, or the URL isn't on the base URL. Nothing is
+            sent then.
+        """
+
+        if not integration.key or is_unreadable_secret(integration.key):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The HTTP authentication has no key. Enter it again in the integration."
+            )
+
+        try:
+            url = join_url(url, integration.base_url)
+        except URLNotOnBaseURL as exc:
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The URL must be a path, or a full URL on the base URL of the HTTP "
+                f"authentication ({integration.base_url}). The request was not sent."
+            ) from exc
+
+        return apply_http_auth(integration, url, headers, query_params)
+
     def _send_request(
         self,
         service: CoreHTTPRequestService,
@@ -768,6 +864,25 @@ class CoreHTTPRequestServiceType(CoreServiceType):
         query_params = {
             q.key: resolved_values[f"param_{q.id}"] for q in service.query_params.all()
         }
+        url = resolved_values["url"]
+
+        auth_kwargs = {}
+        integration = self._get_http_auth_integration(service)
+
+        def without_key(message: str) -> str:
+            # A failure can quote the URL as sent, a query parameter key in it.
+            return message if integration is None else hide_key(message, integration)
+
+        if integration is not None:
+            url, headers, query_params = self._authenticate(
+                integration, url, headers, query_params
+            )
+            auth_kwargs = {
+                "redirects_stay_on_base_url": integration.base_url,
+                # Requests would replace the `Authorization` header with the
+                # worker's `.netrc` credentials for a matching host.
+                "send_netrc_credentials": False,
+            }
 
         # One deadline for the whole exchange, every redirect and every body
         # included. Requests' own timeout starts again on every hop and every
@@ -780,13 +895,14 @@ class CoreHTTPRequestServiceType(CoreServiceType):
         try:
             return send_http_request(
                 method=http_method,
-                url=resolved_values["url"],
+                url=url,
                 headers=headers,
                 params=query_params,
                 deadline=deadline,
                 operation_timeout=service.timeout,
                 redirects_stay_on_host=dispatch_context.redirects_stay_on_host,
                 refuse_private_addresses=dispatch_context.refuse_private_addresses,
+                **auth_kwargs,
                 **body_kwargs,
             )
         except (
@@ -800,20 +916,16 @@ class CoreHTTPRequestServiceType(CoreServiceType):
         except UnacceptableAddressException as e:
             # Refused before anything was sent, so a caller counting outbound
             # traffic must not count it.
-            raise AddressNotAllowedDispatchException(
-                f"Invalid URL: {resolved_values['url']}"
-            ) from e
+            raise AddressNotAllowedDispatchException(f"Invalid URL: {url}") from e
         except ConnectionError as e:
             # A lookup, refused or reset connection: transient, so retryable.
-            raise RuntimeDispatchException(
-                f"Invalid URL: {resolved_values['url']}"
-            ) from e
+            raise RuntimeDispatchException(f"Invalid URL: {url}") from e
         except request_exceptions.Timeout:
             raise
         except request_exceptions.RequestException as e:
             # Dropped connection, broken chunked encoding and the like, which a
             # later attempt may not hit again.
-            raise RuntimeDispatchException(str(e)) from e
+            raise RuntimeDispatchException(without_key(str(e))) from e
         except Exception as e:
             # Not `logger.exception`: loguru prints the frame locals beside the
             # traceback, and this frame holds the URL, every resolved header
@@ -824,7 +936,9 @@ class CoreHTTPRequestServiceType(CoreServiceType):
                 "was sent with it.",
                 exception=type(e).__name__,
             )
-            raise UnexpectedDispatchException(f"Unknown error: {str(e)}") from e
+            raise UnexpectedDispatchException(
+                f"Unknown error: {without_key(str(e))}"
+            ) from e
 
     def dispatch_data(
         self,
@@ -948,9 +1062,10 @@ class CoreHTTPDataSourceServiceType(ListServiceTypeMixin, CoreHTTPRequestService
     # The URL stays for the same reason as on the action.
     sensitive_fields = ["headers", "query_params"]
 
-    allowed_fields = ["url", "timeout", "returns_list", "list_path"]
+    allowed_fields = ["integration_id", "url", "timeout", "returns_list", "list_path"]
 
     _serializer_field_names = [
+        "integration_id",
         "url",
         "headers",
         "query_params",
@@ -960,6 +1075,7 @@ class CoreHTTPDataSourceServiceType(ListServiceTypeMixin, CoreHTTPRequestService
     ]
 
     request_serializer_field_names = [
+        "integration_id",
         "url",
         "headers",
         "query_params",
@@ -989,6 +1105,7 @@ class CoreHTTPDataSourceServiceType(ListServiceTypeMixin, CoreHTTPRequestService
     def serializer_field_overrides(self):
         overrides = super().serializer_field_overrides
         return {
+            "integration_id": overrides["integration_id"],
             "url": overrides["url"],
             "headers": overrides["headers"],
             "query_params": overrides["query_params"],
@@ -1256,7 +1373,8 @@ class CoreHTTPDataSourceServiceType(ListServiceTypeMixin, CoreHTTPRequestService
             any other status outside 2xx, or with a body that isn't JSON.
         """
 
-        if not resolved_values["url"]:
+        # With an HTTP authentication, an empty URL is its base URL.
+        if not resolved_values["url"] and not service.integration_id:
             raise ServiceImproperlyConfiguredDispatchException("The URL is missing.")
 
         # A data source's errors reach the visitors of a published page, so
@@ -2666,40 +2784,6 @@ class CorePeriodicTriggerServiceType(TriggerServiceTypeMixin, CoreServiceType):
 
         return super().prepare_values(values, user, instance)
 
-    def create_instance_from_serialized(
-        self,
-        serialized_values: Dict[str, Any],
-        id_mapping,
-        files_zip=None,
-        storage=None,
-        cache=None,
-        import_export_config: Optional[ImportExportConfig] = None,
-        **kwargs,
-    ) -> CorePeriodicService:
-        """
-        Arms the copy when publishing. `next_run_at` is runtime state that is
-        never serialized, so every other import produces an unscheduled service.
-
-        :param serialized_values: The deserialized values.
-        :param id_mapping: The map of exported ids to newly created ids.
-        :param import_export_config: The configuration of this import, if any.
-        :return: The created service.
-        """
-
-        service = super().create_instance_from_serialized(
-            serialized_values,
-            id_mapping,
-            files_zip=files_zip,
-            storage=storage,
-            cache=cache,
-            **kwargs,
-        )
-
-        if import_export_config and import_export_config.is_publishing:
-            self.arm(service)
-
-        return service
-
     def arm(self, service: CorePeriodicService) -> None:
         """
         Schedules the next run from now. A service without an interval hasn't
@@ -3264,6 +3348,24 @@ class CoreResponseServiceType(CoreServiceType):
         return DispatchResult(data=data["data"])
 
 
+def _exclude_test_run_copies(queryset: QuerySet) -> QuerySet:
+    """
+    Leaves out the trigger services of a test run's copy of an automation
+    workflow. A copy gets its own address, but one made by an earlier version, for
+    instance while a deploy still runs it, can share the live version's address
+    and be newer, so it would otherwise receive that address's real events.
+
+    :param queryset: The trigger services to filter.
+    :return: The trigger services, without those of test run copies.
+    """
+
+    from baserow.contrib.automation.workflows.constants import WorkflowState
+
+    return queryset.exclude(
+        automation_workflow_node__workflow__state=WorkflowState.TEST_CLONE
+    )
+
+
 class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
     type = "http_trigger"
     model_class = CoreHTTPTriggerService
@@ -3381,7 +3483,9 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         # uid is the same between the two, a filter is necessary to fetch only
         # the latest published service.
         service = (
-            self.model_class.objects.filter(uid=webhook_uid, is_public=not simulate)
+            _exclude_test_run_copies(
+                self.model_class.objects.filter(uid=webhook_uid, is_public=not simulate)
+            )
             .order_by("-id")
             .first()
         )
@@ -3491,10 +3595,11 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         **kwargs,
     ) -> CoreHTTPTriggerService:
         """
-        Publishing keeps the uid, so the published URL is the one shown next to
-        the draft, and arms the copy. Every other import (duplicating, installing
-        a template, importing an exported application) gets its own uid, since
-        the newest public service with a uid receives that URL's requests.
+        Publishing the live version keeps the uid, so the published URL is the
+        one shown next to the draft, without activating the copy. Every other import
+        (duplicating, installing a template, importing an exported application,
+        a test run's copy) gets its own uid, since the newest public service
+        with a uid receives that URL's requests.
 
         :param parent: The parent of the imported service.
         :param serialized_values: The exported values.
@@ -3503,24 +3608,22 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         :return: The imported service.
         """
 
+        # Import configuration first; only publication activates the trigger.
+        serialized_values = {**serialized_values, "is_public": False}
+
         is_publishing = bool(
             import_export_config and import_export_config.is_publishing
         )
         if not is_publishing:
             serialized_values["uid"] = str(uuid.uuid4())
 
-        service = super().import_serialized(
+        return super().import_serialized(
             parent,
             serialized_values,
             id_mapping,
             import_export_config=import_export_config,
             **kwargs,
         )
-
-        if is_publishing:
-            self.arm(service)
-
-        return service
 
     def arm(self, service: CoreHTTPTriggerService) -> None:
         """
@@ -3630,7 +3733,9 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         # kept (e.g. see `AutomationWorkflowHandler::publish()`). Since the
         # token is the same between the two, only the latest one is used.
         service = (
-            self.model_class.objects.filter(token=token, is_public=not simulate)
+            _exclude_test_run_copies(
+                self.model_class.objects.filter(token=token, is_public=not simulate)
+            )
             .order_by("-id")
             .first()
         )
@@ -3766,11 +3871,12 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         **kwargs,
     ) -> CoreInboundEmailTriggerService:
         """
-        Publishing keeps the token, so the published address is the one shown
-        next to the draft, and arms the copy. Every other configured import gets
-        a new address: the token is the address's only secret, and keeping it
-        would let an import of someone's export take over their trigger's mail,
-        since the newest public service with a token wins.
+        Publishing the live version keeps the token, so the published address
+        is the one shown next to the draft, without activating the copy. Every other
+        configured import, a test run's copy included, gets a new address: the
+        newest public service with a token receives that address's mail, and the
+        token is the address's only secret, so keeping it would let an import of
+        someone's export take over their trigger's mail.
 
         :param parent: The parent of the imported service.
         :param serialized_values: The exported values.
@@ -3779,24 +3885,22 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         :return: The imported service.
         """
 
+        # Import configuration first; only publication activates the trigger.
+        serialized_values = {**serialized_values, "is_public": False}
+
         is_publishing = bool(
             import_export_config and import_export_config.is_publishing
         )
         if import_export_config and not is_publishing:
             serialized_values["token"] = generate_inbound_email_token()
 
-        service = super().import_serialized(
+        return super().import_serialized(
             parent,
             serialized_values,
             id_mapping,
             import_export_config=import_export_config,
             **kwargs,
         )
-
-        if is_publishing:
-            self.arm(service)
-
-        return service
 
     def arm(self, service: CoreInboundEmailTriggerService) -> None:
         """

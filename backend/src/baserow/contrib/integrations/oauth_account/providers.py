@@ -205,7 +205,7 @@ class OAuthProvider(ABC):
     keep_connection_in_published_copies: bool = True
     """
     Behaviour flag. Whether a published copy gets a copy of the tokens, so it
-    keeps working until it's published again (ADR 016 §4).
+    keeps working until it's published again (ADR 017 §4).
     """
 
     # The OAuth client.

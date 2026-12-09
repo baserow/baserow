@@ -88,6 +88,21 @@ describe('test stub interceptors', () => {
     ])
   })
 
+  test('a refused refresh only rejects the request that waited for it', async () => {
+    const refused = new Error('refused')
+    const refreshAuthInterceptor = makeRefreshAuthInterceptor(
+      stubClient(),
+      () => Promise.reject(refused),
+      () => true,
+      (error) => error.response.status === 401,
+      vi.fn()
+    )
+
+    await expect(
+      refreshAuthInterceptor({ response: { status: 401 }, config: {} })
+    ).rejects.toBe(refused)
+  })
+
   test('should not intercept different errors', async () => {
     const operations = []
     const client = stubClient(operations)

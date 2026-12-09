@@ -30,9 +30,9 @@
           'tooltip__content--expandable',
           'tooltip__content--expandable-plain-text',
         ]"
-        icon="iconoir-info-empty"
+        icon="iconoir-info-circle"
       />
-      <span v-if="hasAfterLabelSlot" class="control__after-label">
+      <span v-if="$slots['after-label']" class="control__after-label">
         <slot name="after-label" />
       </span>
     </label>
@@ -43,7 +43,7 @@
       :class="{ 'control__label--small': smallLabel }"
     >
       <slot name="label"></slot>
-      <span v-if="hasAfterLabelSlot" class="control__after-label">
+      <span v-if="$slots['after-label']" class="control__after-label">
         <slot name="after-label" />
       </span>
     </span>
@@ -160,7 +160,6 @@ const hasError = computed(
 // Slots aren't reactive, so these are read on every render instead of cached.
 const hasErrorSlot = () => Boolean(slots.error)
 const hasLabelSlot = computed(() => Boolean(slots.label))
-const hasAfterLabelSlot = computed(() => Boolean(slots['after-label']))
 const hasWarningSlot = () => Boolean(slots.warning)
 const hasHelperSlot = () => Boolean(slots.helper)
 const hasAfterInputSlot = computed(() =>

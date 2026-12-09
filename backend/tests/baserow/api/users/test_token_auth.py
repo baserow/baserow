@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -6,6 +6,7 @@ from django.core.signing import TimestampSigner
 from django.shortcuts import reverse
 from django.test.utils import override_settings
 
+import jwt
 import pytest
 from freezegun import freeze_time
 from rest_framework.status import (
@@ -14,7 +15,9 @@ from rest_framework.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
 )
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.settings import api_settings as jwt_settings
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
+from rest_framework_simplejwt.utils import datetime_from_epoch
 
 from baserow.core.handler import CoreHandler
 from baserow.core.models import BlacklistedToken, Settings, UserLogEntry
@@ -929,6 +932,246 @@ def test_token_refresh_without_rotation(api_client, data_fixture):
     with freeze_time("2026-10-27 10:00:00"):
         response = _refresh(api_client, refresh_token)
         assert response.status_code == HTTP_200_OK
+
+
+def _login(api_client):
+    response = api_client.post(
+        reverse("api:user:token_auth"),
+        {"email": "test@test.nl", "password": "password"},
+        format="json",
+    )
+    assert response.status_code == HTTP_200_OK
+    return response.json()
+
+
+def _logout(api_client, refresh_token):
+    response = api_client.post(
+        reverse("api:user:token_blacklist"),
+        {"refresh_token": refresh_token},
+        format="json",
+    )
+    assert response.status_code == HTTP_204_NO_CONTENT
+
+
+def _list_workspaces(api_client, access_token):
+    return api_client.get(
+        reverse("api:workspaces:list"),
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {access_token}",
+    )
+
+
+def _assert_access_token_rejected(api_client, access_token):
+    response = _list_workspaces(api_client, access_token)
+    assert response.status_code == HTTP_401_UNAUTHORIZED
+    assert response.json()["error"] == "ERROR_INVALID_ACCESS_TOKEN"
+
+
+@pytest.mark.django_db
+def test_access_token_rejected_after_logout(api_client, data_fixture):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+    login = _login(api_client)
+
+    _logout(api_client, login["refresh_token"])
+
+    response = api_client.post(
+        reverse("api:workspaces:list"),
+        {"name": "Created after logout"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {login['access_token']}",
+    )
+    assert response.status_code == HTTP_401_UNAUTHORIZED
+    assert response.json()["error"] == "ERROR_INVALID_ACCESS_TOKEN"
+
+
+@pytest.mark.django_db
+def test_refreshed_access_token_rejected_after_logout(api_client, data_fixture):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+    login = _login(api_client)
+
+    # Another tab refreshed and holds a different access token.
+    refreshed = _refresh(api_client, login["refresh_token"]).json()
+    assert _list_workspaces(api_client, refreshed["access_token"]).status_code == (
+        HTTP_200_OK
+    )
+
+    _logout(api_client, refreshed["refresh_token"])
+
+    _assert_access_token_rejected(api_client, login["access_token"])
+    _assert_access_token_rejected(api_client, refreshed["access_token"])
+
+
+@pytest.mark.django_db
+def test_access_tokens_rejected_after_logout_with_a_rotated_refresh_token(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+    login = _login(api_client)
+
+    # Another tab refreshed, so the tab that logs out holds a rotated token.
+    refreshed = _refresh(api_client, login["refresh_token"]).json()
+    assert _list_workspaces(api_client, refreshed["access_token"]).status_code == (
+        HTTP_200_OK
+    )
+
+    response = api_client.post(
+        reverse("api:user:token_blacklist"),
+        {"refresh_token": login["refresh_token"]},
+        format="json",
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_REFRESH_TOKEN_ALREADY_BLACKLISTED"
+
+    _assert_access_token_rejected(api_client, login["access_token"])
+    _assert_access_token_rejected(api_client, refreshed["access_token"])
+
+
+@pytest.mark.django_db
+def test_logout_keeps_the_other_logins_of_the_user_working(api_client, data_fixture):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+    first_login = _login(api_client)
+    second_login = _login(api_client)
+
+    _logout(api_client, first_login["refresh_token"])
+
+    _assert_access_token_rejected(api_client, first_login["access_token"])
+    response = _list_workspaces(api_client, second_login["access_token"])
+    assert response.status_code == HTTP_200_OK
+    response = _refresh(api_client, second_login["refresh_token"])
+    assert response.status_code == HTTP_200_OK
+
+
+@pytest.mark.django_db
+def test_access_token_without_session_keeps_working_after_logout(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    user = data_fixture.create_user(email="test@test.nl", password="password")
+    access_token = data_fixture.generate_token(user)
+    login = _login(api_client)
+
+    _logout(api_client, login["refresh_token"])
+
+    _assert_access_token_rejected(api_client, login["access_token"])
+    response = _list_workspaces(api_client, access_token)
+    assert response.status_code == HTTP_200_OK
+
+
+@pytest.mark.django_db
+def test_reusing_a_rotated_refresh_token_revokes_the_session_access_tokens(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+
+    with freeze_time("2026-10-27 09:00:00"):
+        login = _login(api_client)
+        rotated = _refresh(api_client, login["refresh_token"]).json()
+
+    with freeze_time("2026-10-27 09:01:00"):
+        response = _list_workspaces(api_client, rotated["access_token"])
+        assert response.status_code == HTTP_200_OK
+
+        # Replaying the first token after the grace period revokes the session.
+        response = _refresh(api_client, login["refresh_token"])
+        assert response.status_code == HTTP_401_UNAUTHORIZED
+
+        _assert_access_token_rejected(api_client, login["access_token"])
+        _assert_access_token_rejected(api_client, rotated["access_token"])
+
+
+@pytest.mark.django_db
+def test_access_token_rejected_after_logout_with_an_expired_refresh_token(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+
+    with freeze_time("2026-10-27 09:00:00"):
+        login = _login(api_client)
+        expires_at = datetime_from_epoch(RefreshToken(login["refresh_token"])["exp"])
+
+    # The access token of a refresh made just before the refresh token expires
+    # outlives it.
+    with freeze_time(expires_at - timedelta(minutes=1)):
+        refreshed = _refresh(api_client, login["refresh_token"]).json()
+
+    with freeze_time(expires_at + timedelta(minutes=1)):
+        response = _list_workspaces(api_client, refreshed["access_token"])
+        assert response.status_code == HTTP_200_OK
+
+        response = api_client.post(
+            reverse("api:user:token_blacklist"),
+            {"refresh_token": refreshed["refresh_token"]},
+            format="json",
+        )
+        assert response.status_code == HTTP_401_UNAUTHORIZED
+        assert response.json()["error"] == "ERROR_INVALID_REFRESH_TOKEN"
+
+        _assert_access_token_rejected(api_client, refreshed["access_token"])
+
+
+@pytest.mark.django_db
+def test_logout_with_an_expired_token_that_is_not_a_refresh_token_keeps_the_session(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+
+    with freeze_time("2026-10-27 09:00:00"):
+        login = _login(api_client)
+        refresh_token = RefreshToken(login["refresh_token"])
+        expires_at = datetime_from_epoch(refresh_token["exp"])
+        forged_refresh_token = jwt.encode(
+            refresh_token.payload, "another_signing_key", jwt_settings.ALGORITHM
+        )
+
+    with freeze_time(expires_at - timedelta(minutes=1)):
+        refreshed = _refresh(api_client, login["refresh_token"]).json()
+
+    with freeze_time(expires_at + timedelta(minutes=1)):
+        # The expired access token of the login is authentic and carries the
+        # session, but it's not a refresh token.
+        for token in [forged_refresh_token, login["access_token"]]:
+            response = api_client.post(
+                reverse("api:user:token_blacklist"),
+                {"refresh_token": token},
+                format="json",
+            )
+            assert response.status_code == HTTP_401_UNAUTHORIZED
+            assert response.json()["error"] == "ERROR_INVALID_REFRESH_TOKEN"
+
+        response = _list_workspaces(api_client, refreshed["access_token"])
+        assert response.status_code == HTTP_200_OK
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("rotate_refresh_tokens", [True, False])
+def test_refreshed_access_token_carries_the_session_id(
+    api_client, data_fixture, settings, rotate_refresh_tokens
+):
+    settings.ROTATE_REFRESH_TOKENS = rotate_refresh_tokens
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+    login = _login(api_client)
+    session_id = RefreshToken(login["refresh_token"])["jti"]
+    assert AccessToken(login["access_token"])["session_id"] == session_id
+
+    response = _refresh(api_client, login["refresh_token"])
+    assert response.status_code == HTTP_200_OK
+    refreshed = response.json()
+    assert AccessToken(refreshed["access_token"])["session_id"] == session_id
+
+    # A refresh with the rotated token stays in the same session.
+    response = _refresh(
+        api_client, refreshed.get("refresh_token", login["refresh_token"])
+    )
+    assert response.status_code == HTTP_200_OK
+    assert AccessToken(response.json()["access_token"])["session_id"] == session_id
 
 
 def test_token_refresh_schema_documents_the_rotated_refresh_token(api_client):

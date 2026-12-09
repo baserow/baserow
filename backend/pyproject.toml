@@ -15,14 +15,14 @@ dynamic = ["version"]
 classifiers = []
 
 dependencies = [
-    "django==5.2.17",
+    "django==5.2.20",
     "django-cors-headers==4.9.0",
     "djangorestframework==3.18.3",
     "djangorestframework-simplejwt==5.5.1",
     "psycopg2-binary==2.9.13",
-    "faker==40.1.0",
+    "faker==40.63.0",
     "gunicorn==23.0.0",
-    "uvicorn[standard]==0.52.4",
+    "uvicorn[standard]==0.55.0",
     "websockets==16.0.0",
     "requests==2.34.2",
     "itsdangerous==2.2.0",
@@ -45,7 +45,7 @@ dependencies = [
     "regex==2026.6.28",
     "antlr4-python3-runtime==4.9.3",
     "tqdm==4.70.1",
-    "boto3==1.43.104",
+    "boto3==1.44.13",
     "django-storages==1.14.6",
     "django-storages[azure]==1.14.6",
     "django-storages[google]==1.14.6",
@@ -98,7 +98,7 @@ dependencies = [
     "genson==1.4.0",
     "pyotp==2.9.0",
     "qrcode==8.2",
-    "pydantic-ai-slim[anthropic,bedrock,google,groq,mistral,openai,web-fetch]==2.55.0",
+    "pydantic-ai-slim[anthropic,bedrock,google,groq,mistral,openai,web-fetch]==2.77.0",
     "opentelemetry-sdk>=1.20.0",
     "netifaces==0.11.0",
     "requests-futures>=1.1.0",
@@ -119,7 +119,7 @@ baserow = "baserow.manage:main"
 
 [dependency-groups]
 dev = [
-    "pre-commit>=4.6.2",
+    "pre-commit>=4.7.0",
     "ruff>=0.16.7",
     "pytest==9.1.1",
     "pytest-django==4.12.0",

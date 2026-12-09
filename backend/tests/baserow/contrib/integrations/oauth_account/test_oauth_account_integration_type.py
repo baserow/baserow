@@ -617,3 +617,38 @@ def test_an_account_isnt_shared_with_the_workspace(data_fixture, fake_oauth):
     assert FAKE_TYPE not in IntegrationHandler().get_workspace_integration_types(
         builder
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("state", ["live", "test_clone"])
+@pytest.mark.parametrize("keep", [True, False])
+@pytest.mark.parametrize("member", [True, False])
+def test_automation_execution_copy_preserves_only_allowed_oauth_connections(
+    data_fixture, fake_oauth, state, keep, member
+):
+    """Live and test copies share execution policy, never snapshot or duplicate policy."""
+
+    from baserow.contrib.automation.workflows.handler import AutomationWorkflowHandler
+
+    user = data_fixture.create_user()
+    workflow = data_fixture.create_automation_workflow(user=user)
+    connector = user if member else data_fixture.create_user()
+    fake_oauth.provider.keep_connection_in_published_copies = keep
+    fake_oauth.provider.keep_connection_in_duplicates = False
+    original = fake_oauth.create(
+        application=workflow.automation, connected_by=connector
+    )
+
+    cloned_automation, _ = AutomationWorkflowHandler()._clone_workflow(workflow, state)
+    copied = fake_oauth.model.objects.get(application=cloned_automation)
+    assert cloned_automation.workspace_id is None
+    assert cloned_automation.get_workspace() == workflow.automation.workspace
+    assert copied.connected is (keep and member)
+    if keep and member:
+        assert copied.access_token == original.access_token
+        assert copied.refresh_token == original.refresh_token
+        assert copied.connected_by == connector
+    else:
+        assert copied.access_token == ""
+        assert copied.refresh_token == ""
+        assert copied.connected_by is None

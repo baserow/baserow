@@ -1,4 +1,8 @@
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -7,7 +11,23 @@ from baserow.contrib.database.rows.handler import RowHandler
 from baserow.core.generative_ai.exceptions import GenerativeAIPromptError
 from baserow.core.storage import get_default_storage
 from baserow.core.user_files.handler import UserFileHandler
+from baserow_premium.config.settings.settings import setup
 from baserow_premium.fields.job_types import AIValueGenerator
+
+
+@pytest.mark.parametrize(
+    "configured,expected", [("0", 1), ("-1", 1), ("1", 1), ("3", 3), ("invalid", 5)]
+)
+def test_ai_generation_concurrency_setting(monkeypatch, configured, expected, mocker):
+    monkeypatch.setenv("BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS", configured)
+    warn = mocker.patch("baserow_premium.config.settings.settings.logger.warning")
+    config = SimpleNamespace()
+    setup(config)
+    assert config.BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS == expected
+    if configured in ("0", "-1"):
+        assert "BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS" in warn.call_args.args[0]
+    else:
+        warn.assert_not_called()
 
 
 @pytest.mark.django_db
@@ -119,3 +139,50 @@ def test_ai_parallel_execution_with_error(premium_data_fixture):
     assert gen.finished == 5
     assert gen.error_msg is not None
     assert on_progress_mock.called
+
+
+@pytest.mark.django_db
+def test_concurrent_generations_share_one_thread_limit(premium_data_fixture):
+    user = premium_data_fixture.create_user()
+    ai_field = premium_data_fixture.create_ai_field(
+        table=premium_data_fixture.create_database_table(user=user)
+    )
+    lock = threading.Lock()
+    running = []
+    peak = []
+
+    def generate(field, row, *args, **kwargs):
+        with lock:
+            running.append(row)
+            peak.append(len(running))
+        time.sleep(0.02)
+        with lock:
+            running.remove(row)
+        return "value"
+
+    def process(generator, first_id):
+        rows = [SimpleNamespace(id=first_id + i) for i in range(10)]
+        generator.process(SimpleNamespace(iterator=lambda chunk_size: iter(rows)))
+
+    generators = [AIValueGenerator(user, ai_field) for _ in range(3)]
+    with (
+        mock.patch(
+            "baserow_premium.fields.job_types._generation_executor",
+            ThreadPoolExecutor(2),
+        ),
+        mock.patch(
+            "baserow_premium.fields.handler.AIFieldHandler.generate_value_with_ai",
+            side_effect=generate,
+        ),
+    ):
+        threads = [
+            threading.Thread(target=process, args=(generator, index * 100))
+            for index, generator in enumerate(generators)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(10)
+
+    assert [generator.finished for generator in generators] == [10, 10, 10]
+    assert max(peak) == 2

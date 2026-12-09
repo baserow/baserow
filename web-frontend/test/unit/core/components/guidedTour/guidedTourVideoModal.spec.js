@@ -1,5 +1,6 @@
 import GuidedTourVideoModal from '@baserow/modules/core/components/guidedTour/GuidedTourVideoModal'
 import { TestApp } from '@baserow/test/helpers/testApp'
+import { createYouTubePlayer } from '@baserow/modules/core/utils/youtube'
 
 const player = {
   loadVideoById: vi.fn(),
@@ -88,6 +89,45 @@ describe('GuidedTourVideoModal component', () => {
     // The last video must not restart the first one.
     endVideo()
     expect(player.loadVideoById).toHaveBeenCalledTimes(1)
+  })
+
+  const showBeforePlayerIsReady = async (videos) => {
+    const ready = Promise.withResolvers()
+    createYouTubePlayer.mockReturnValueOnce(ready.promise)
+    const wrapper = await testApp.mount(GuidedTourVideoModal, {
+      props: { videos },
+    })
+    const showing = wrapper.vm.show(0)
+    await wrapper.vm.$nextTick()
+    const playerReady = async () => {
+      ready.resolve(player)
+      await showing
+    }
+    return { wrapper, playerReady }
+  }
+
+  test('closing before the player is ready destroys it once it is', async () => {
+    const { wrapper, playerReady } = await showBeforePlayerIsReady(['abc'])
+
+    wrapper.vm.hide()
+    await playerReady()
+
+    expect(player.destroy).toHaveBeenCalled()
+    expect(wrapper.vm.player).toBe(null)
+  })
+
+  test('a video picked before the player is ready plays once it is', async () => {
+    const { wrapper, playerReady } = await showBeforePlayerIsReady([
+      'abc',
+      'def',
+    ])
+
+    const secondThumbnail = thumbnails(wrapper)[1]
+    await secondThumbnail.trigger('mousedown')
+    await secondThumbnail.trigger('click')
+    await playerReady()
+
+    expect(player.loadVideoById).toHaveBeenCalledWith('def')
   })
 
   test('closing destroys the player so the video stops playing', async () => {

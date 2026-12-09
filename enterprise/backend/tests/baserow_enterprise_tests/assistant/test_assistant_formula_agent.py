@@ -12,7 +12,6 @@ import pytest
 from pydantic_ai import ModelRetry
 from pydantic_ai.messages import (
     ModelResponse,
-    RetryPromptPart,
     ToolCallPart,
     ToolReturnPart,
 )
@@ -264,8 +263,9 @@ def _tool_call(call_id: str, formula: str) -> ToolCallPart:
     )
 
 
-def _rejection(call_id: str) -> RetryPromptPart:
-    return RetryPromptPart(
+def _rejection(call_id: str) -> ToolReturnPart:
+    return ToolReturnPart(
+        outcome="retried",
         content="Invalid formula",
         tool_name=GET_FORMULA_TYPE_TOOL_NAME,
         tool_call_id=call_id,

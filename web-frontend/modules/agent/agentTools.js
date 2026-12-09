@@ -1,5 +1,5 @@
 const GROUPS = {
-  database: { label: 'agent.toolGroupDatabase', icon: 'iconoir-db' },
+  database: { label: 'agent.toolGroupDatabase', icon: 'iconoir-database' },
 }
 
 /**

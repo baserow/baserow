@@ -170,6 +170,7 @@ def test_a_decision_sends_its_labelled_tools_and_wait_to_posthog(
             "rejected": ["update_rows", "mcp"],
             "always_allowed_tools": [],
             "waited_seconds": pytest.approx(30, abs=5),
+            "action_source": "api",
         },
         workspace=agent.workspace,
         session=ANY,

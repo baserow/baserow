@@ -2,6 +2,8 @@ import os
 
 from django.core.exceptions import ImproperlyConfigured
 
+from loguru import logger
+
 from baserow.config.settings.utils import try_int
 
 
@@ -37,9 +39,16 @@ def setup(settings):
     )
 
     # Used to limit thread pool size for running AI field generation in parallel
-    settings.BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS = try_int(
+    max_generations = try_int(
         os.getenv("BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS"), 5
     )
+
+    if max_generations < 1:
+        logger.warning(
+            "BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS must be positive. Using 1."
+        )
+        max_generations = 1
+    settings.BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS = max_generations
 
     # Debounce time for AI field generation, if changes are triggered from
     # auto-update feature. In seconds.

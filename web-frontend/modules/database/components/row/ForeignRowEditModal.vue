@@ -136,6 +136,11 @@ export default {
         this.tableId,
         rowId
       )
+      // The parent, such as a grid cell or row modal, can be closed while the
+      // requests above are running.
+      if (this.$.isUnmounted) {
+        return
+      }
       this.$refs.modal.show(rowData.id, rowData)
     },
     /**

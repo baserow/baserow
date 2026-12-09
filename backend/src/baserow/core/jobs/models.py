@@ -71,6 +71,12 @@ class Job(CreatedAndUpdatedOnMixin, PolymorphicContentTypeMixin, models.Model):
         db_default="",
         help_text="A machine readable error code indicating why the job failed.",
     )
+    action_source = models.CharField(
+        max_length=32,
+        null=True,
+        help_text="The channel the job was started from, which its actions are "
+        "reported as made by.",
+    )
 
     END_STATE_FIELDS = (
         "state",

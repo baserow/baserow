@@ -61,8 +61,8 @@ UNEXPECTED_ERROR_MESSAGE = "Something went wrong while creating the snapshot."
 NO_ROOM_FOR_SNAPSHOT_MESSAGE = "There is not enough room to create a new snapshot."
 REPLACED_RIGHT_AWAY_MESSAGE = (
     "The new snapshot was deleted right after it was created, because the "
-    "application's other snapshots were protected or its max snapshots was lowered "
-    "in the meantime."
+    "builder's other snapshots were protected or its max snapshots was lowered in "
+    "the meantime."
 )
 
 # The most due schedules a single check handles. The rest are still due, so the next
@@ -687,7 +687,7 @@ class AutomaticSnapshotScheduleHandler:
         elif isinstance(exc, (MaximumSnapshotsReached, MaxSnapshotsFullOfProtected)):
             message = NO_ROOM_FOR_SNAPSHOT_MESSAGE
         elif isinstance(exc, ApplicationOperationNotSupported):
-            message = "The application doesn't support snapshots."
+            message = "The builder doesn't support snapshots."
         else:
             message = UNEXPECTED_ERROR_MESSAGE
         self._record_run_result(schedule, application, message)

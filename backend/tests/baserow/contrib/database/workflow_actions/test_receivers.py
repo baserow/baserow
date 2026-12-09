@@ -41,6 +41,7 @@ POSTHOG_PROPERTIES = {
     "server_action_count",
     "client_action_count",
     "external_action_count",
+    "action_source",
 }
 
 
@@ -107,6 +108,7 @@ def test_the_posthog_event_carries_the_documented_properties(
         "server_action_count": 2,
         "client_action_count": 1,
         "external_action_count": 1,
+        "action_source": "browser",
     }
     assert kwargs["workspace"] == table.database.workspace
     assert kwargs["session"] == "session-1"

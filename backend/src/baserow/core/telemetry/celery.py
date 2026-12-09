@@ -1,4 +1,7 @@
+import threading
+from collections.abc import Iterator, MutableMapping
 from timeit import default_timer
+from typing import Any
 
 from django.conf import settings
 
@@ -35,6 +38,54 @@ task_open_transaction_counter = meter.create_counter(
     ),
     unit="1",
 )
+
+
+class _PerThreadDict(MutableMapping):
+    """
+    A dict each thread sees on its own. The Celery instrumentation keys a task's
+    state by the task's id, but on a threads worker two tasks can share an id at
+    once: a task replaced with `self.replace()` keeps its id, and the replacement
+    can start before the original ends. All signals of a task run in its thread.
+    """
+
+    def __init__(self) -> None:
+        self._local = threading.local()
+
+    def _dict(self) -> dict:
+        if not hasattr(self._local, "dict"):
+            self._local.dict = {}
+        return self._local.dict
+
+    def __getitem__(self, key: Any) -> Any:
+        return self._dict()[key]
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        self._dict()[key] = value
+
+    def __delitem__(self, key: Any) -> None:
+        del self._dict()[key]
+
+    def __iter__(self) -> Iterator:
+        return iter(self._dict())
+
+    def __len__(self) -> int:
+        return len(self._dict())
+
+
+_task_contexts_lock = threading.Lock()
+
+
+def _keep_task_contexts_per_thread(task) -> None:
+    """
+    Makes the upstream instrumentation store the spans of a task per thread, in the
+    dict it keeps on the task.
+    """
+
+    if task is None or isinstance(getattr(task, utils.CTX_KEY, None), _PerThreadDict):
+        return
+    with _task_contexts_lock:
+        if not isinstance(getattr(task, utils.CTX_KEY, None), _PerThreadDict):
+            setattr(task, utils.CTX_KEY, _PerThreadDict())
 
 
 def _get_task_queue(task) -> str:
@@ -77,9 +128,19 @@ class BaserowCeleryInstrumentor(CeleryInstrumentor):
     _is_instrumented_by_opentelemetry = False
 
     def __init__(self):
-        self._baserow_task_started_at = {}
+        self._baserow_task_started_at = _PerThreadDict()
+
+    @property
+    def task_id_to_start_time(self) -> MutableMapping:
+        return self._task_id_to_start_time
+
+    @task_id_to_start_time.setter
+    def task_id_to_start_time(self, value: dict) -> None:
+        # The upstream instrumentation resets it with a plain dict.
+        self._task_id_to_start_time = _PerThreadDict()
 
     def _trace_before_publish(self, *args, **kwargs):
+        _keep_task_contexts_per_thread(utils.retrieve_task_from_sender(kwargs))
         super()._trace_before_publish(*args, **kwargs)
         _inject_force_full_trace_baggage(kwargs.get("headers"))
 
@@ -90,6 +151,7 @@ class BaserowCeleryInstrumentor(CeleryInstrumentor):
         if task is None or task_id is None:
             return
 
+        _keep_task_contexts_per_thread(task)
         self.update_task_duration_time(task_id)
         self._baserow_task_started_at[task_id] = default_timer()
 

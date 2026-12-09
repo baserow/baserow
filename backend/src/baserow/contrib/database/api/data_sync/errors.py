@@ -34,5 +34,5 @@ ERROR_TWO_WAY_DATA_SYNC_NOT_SUPPORTED = (
 ERROR_DATA_SYNC_CREDENTIAL_REQUIRED = (
     "ERROR_DATA_SYNC_CREDENTIAL_REQUIRED",
     HTTP_400_BAD_REQUEST,
-    "When changing the connection target, the credential must be re-supplied.",
+    "{e}",
 )

@@ -3,7 +3,12 @@ from types import SimpleNamespace
 
 import pytest
 from pydantic_ai import Agent, DeferredToolRequests, ModelRetry
-from pydantic_ai.messages import ModelResponse, RetryPromptPart, TextPart, ToolCallPart
+from pydantic_ai.messages import (
+    ModelResponse,
+    RetryFeedbackPart,
+    TextPart,
+    ToolCallPart,
+)
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.tools import ToolDefinition
 
@@ -110,7 +115,6 @@ def test_printing_a_call_does_not_bypass_deferred_tools(kind):
 
 def test_the_model_must_issue_a_real_call_after_printing_tool_json():
     mutations = []
-    retries = []
     responses = iter(
         [
             TextPart('{"name":"create_tables","arguments":{"name":"Projects"}}'),
@@ -124,11 +128,6 @@ def test_the_model_must_issue_a_real_call_after_printing_tool_json():
         return name
 
     def model(messages, info):
-        retries.extend(
-            part.content
-            for part in messages[-1].parts
-            if isinstance(part, RetryPromptPart)
-        )
         return ModelResponse(parts=[next(responses)])
 
     agent = Agent(tools=[create_tables], retries={"output": 2})
@@ -138,5 +137,11 @@ def test_the_model_must_issue_a_real_call_after_printing_tool_json():
 
     assert result.output == "Created Projects."
     assert mutations == ["Projects"]
+    retries = [
+        part.content
+        for message in result.all_messages()
+        for part in message.parts
+        if isinstance(part, RetryFeedbackPart)
+    ]
     assert len(retries) == 1
     assert "Use the tool interface" in retries[0]

@@ -593,6 +593,28 @@ def _check_redirect_stays_on_host(response: requests.Response) -> None:
         )
 
 
+def _check_redirect_stays_on_base_url(
+    response: requests.Response, base_url: str
+) -> None:
+    """
+    :raises RedirectNotAllowedDispatchException: When the redirect leaves the
+        base URL, which the request's key may not be sent outside of.
+    """
+
+    from baserow.contrib.integrations.core.http_auth import is_url_on_base_url
+
+    try:
+        target = urljoin(response.url, response.headers["location"])
+    except ValueError:
+        target = ""
+    if not is_url_on_base_url(target, base_url):
+        response.close()
+        raise RedirectNotAllowedDispatchException(
+            "The request was redirected outside the base URL of its HTTP "
+            "authentication."
+        )
+
+
 def _no_auth(request):
     return request
 
@@ -605,6 +627,7 @@ def send_http_request(
     redirects_stay_on_host: bool = False,
     refuse_private_addresses: bool = False,
     send_netrc_credentials: bool = True,
+    redirects_stay_on_base_url: Optional[str] = None,
     **kwargs,
 ) -> requests.Response:
     """
@@ -622,6 +645,9 @@ def send_http_request(
         `INTEGRATIONS_ALLOW_PRIVATE_ADDRESS` is on, for URLs a model picks.
     :param send_netrc_credentials: Whether Requests may add the credentials of
         the worker's `.netrc` for a matching host, redirects included.
+    :param redirects_stay_on_base_url: Only follow a redirect to this base URL,
+        or below it, for a request carrying the key of an HTTP authentication
+        integration.
     :param kwargs: Anything else `requests.Session.request` accepts, except
         `timeout`, `stream` and `hooks`, which this function sets itself and
         must not be passed in.
@@ -633,7 +659,7 @@ def send_http_request(
     :raises ResponseTooLargeDispatchException: When a body, the final one or a
         redirect's, is larger than this installation accepts.
     :raises RedirectNotAllowedDispatchException: When `redirects_stay_on_host`
-        and a redirect points elsewhere.
+        or `redirects_stay_on_base_url` and a redirect points elsewhere.
     """
 
     session_class = (
@@ -652,6 +678,8 @@ def send_http_request(
             _read_body(response, request_deadline)
             if redirects_stay_on_host:
                 _check_redirect_stays_on_host(response)
+            if redirects_stay_on_base_url is not None:
+                _check_redirect_stays_on_base_url(response, redirects_stay_on_base_url)
 
     _watchdog.watch(request_deadline)
     token = _current_request_deadline.set(request_deadline)

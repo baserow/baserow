@@ -439,7 +439,8 @@
     "firstRowHeader": "First row is header",
     "limitFileSize": "The maximum file size is {limit}MB.",
     "limitError": "It is not possible to import more than {limit} rows.",
-    "emptyCSV": "This CSV file is empty."
+    "emptyCSV": "This CSV file is empty.",
+    "nulCharactersWarning": "This file contains NUL characters, so it might not be a CSV file or might use another encoding. If the preview looks wrong, save the file as a UTF-8 CSV and try again."
   },
   "importer": {
     "fieldDefaultName": "Field {count}",
@@ -782,7 +783,7 @@
   },
   "hiddenRows": {
     "title": "Row hidden | Rows hidden",
-    "createdMessage": "The new row doesn't match the filters of this view, so it isn't shown. Ask the view's builder to set default values that match the filters. | {count} new rows don't match the filters of this view, so they aren't shown. Ask the view's builder to set default values that match the filters.",
+    "createdMessage": "The new row doesn't match the filters of this view, so it isn't shown. Ask someone with the builder or admin role to set default values that match the filters. | {count} new rows don't match the filters of this view, so they aren't shown. Ask someone with the builder or admin role to set default values that match the filters.",
     "updatedMessage": "The row no longer matches the filters of this view, so it's hidden. | {count} rows no longer match the filters of this view, so they're hidden."
   },
   "gridView": {
@@ -1000,8 +1001,8 @@
     "maxSnapshotsZeroRaise": "Taking a snapshot raises its max snapshots to {count}.",
     "allProtectedRaise": "It's at its max snapshots and every one is protected, so taking another raises its max to {count}. Or unprotect or delete one below so it's replaced instead.",
     "allProtectedCantRaise": "All {count} snapshots are protected. Unprotect or delete one to make room.",
-    "cantRaiseAboveMaximum": "Its max can't go higher: an application can have at most {count} snapshots.",
-    "cantRaiseAllowance": "Its max can't go higher: the workspace's snapshot allowance is fully reserved. Lower another application's max snapshots to free some.",
+    "cantRaiseAboveMaximum": "Its max can't go higher: a builder can have at most {count} snapshots.",
+    "cantRaiseAllowance": "Its max can't go higher: the workspace's snapshot allowance is fully reserved. Lower another builder's max snapshots to free some.",
     "replaces": "It's at its max snapshots, so a new snapshot replaces “{name}”, its oldest unprotected one.",
     "confirmReplace": "Replace “{name}”? It's deleted once the new snapshot is ready.",
     "replaceAndCreate": "Replace and take snapshot",
@@ -1379,6 +1380,8 @@
     "smtpWorkspaceIntegrationIncomplete": "This workspace SMTP integration has no server. A workspace admin can fill in its host in the workspace settings, under Integrations.",
     "slackTokenMissing": "This bot has no token. Add a new bot with its token, or paste one into this bot, before the button can post.",
     "slackWorkspaceTokenMissing": "This workspace bot has no token. Add a new bot with its token, or have a workspace admin paste one into this bot in the workspace settings, under Integrations.",
+    "httpAuthKeyMissing": "This HTTP authentication has no key. Enter it in the authentication before the button can send the request.",
+    "httpAuthWorkspaceKeyMissing": "This workspace HTTP authentication has no key. Have a workspace admin enter it in the workspace settings, under Integrations.",
     "slackData": "Data",
     "startWorkflowMissing": "This action's workflow can't be found. It may have been deleted, or you may not have access to it. Pick another workflow, or ask someone who can see this one.",
     "startWorkflowUnpublished": "This workflow hasn't been published yet. Publish it before the button can start it.",

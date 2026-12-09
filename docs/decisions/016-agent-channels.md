@@ -103,8 +103,10 @@ the visitor's and the agent's messages.
 
 ### 4. A visitor sees text only
 
-The visitor API exposes a message's id, role, content, status and time. Steps, tool
-calls, approvals, error codes, senders and other conversations stay private.
+The visitor API exposes a message's id, role, content, status and time. A
+`timed_out` flag lets the page warn that repeating a request could repeat an
+action. Steps, tool calls, approvals, error codes, senders and other
+conversations stay private.
 
 The answer streams only when the reply can't call a tool. What a reply writes before
 it calls a tool isn't its answer, and can't be told from the answer while it arrives,

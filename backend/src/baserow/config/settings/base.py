@@ -722,7 +722,7 @@ SPECTACULAR_SETTINGS = {
         "name": "MIT",
         "url": "https://github.com/baserow/baserow/blob/develop/LICENSE",
     },
-    "VERSION": "3.0.0",
+    "VERSION": "3.0.1",
     "SERVE_INCLUDE_SCHEMA": False,
     "REDOC_DIST": f"./{sidecar_version}",
     "TAGS": [
@@ -1534,6 +1534,8 @@ if os.getenv("EMAIL_SMTP", ""):
 
     EMAIL_SSL_CERTFILE = os.getenv("EMAIL_SMTP_SSL_CERTFILE_PATH", None)
     EMAIL_SSL_KEYFILE = os.getenv("EMAIL_SMTP_SSL_KEYFILE_PATH", None)
+    # A silent SMTP server would block a threads-pool worker forever.
+    EMAIL_TIMEOUT = 60
 else:
     CELERY_EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
@@ -1755,6 +1757,30 @@ INTEGRATIONS_SLACK_API_URL = (
     os.getenv("BASEROW_INTEGRATIONS_SLACK_API_URL") or "https://slack.com/api"
 ).rstrip("/")
 
+# The Entra app Microsoft integrations sign in through. One per instance: the
+# people connecting their account never see it. Without a client id and secret,
+# Microsoft accounts can't be connected.
+INTEGRATIONS_MICROSOFT_CLIENT_ID = os.getenv(
+    "BASEROW_INTEGRATIONS_MICROSOFT_CLIENT_ID", ""
+)
+INTEGRATIONS_MICROSOFT_CLIENT_SECRET = os.getenv(
+    "BASEROW_INTEGRATIONS_MICROSOFT_CLIENT_SECRET", ""
+)
+# `common` accepts work, school and personal accounts. A single-tenant Entra app
+# sets its tenant id, or `organizations` for work and school accounts only.
+INTEGRATIONS_MICROSOFT_TENANT = (
+    os.getenv("BASEROW_INTEGRATIONS_MICROSOFT_TENANT") or "common"
+)
+# Only national clouds, or a stub in a stack without access to Microsoft, point
+# these somewhere else. Graph scopes are then asked for of that cloud's Graph.
+INTEGRATIONS_MICROSOFT_LOGIN_URL = (
+    os.getenv("BASEROW_INTEGRATIONS_MICROSOFT_LOGIN_URL")
+    or "https://login.microsoftonline.com"
+).rstrip("/")
+INTEGRATIONS_MICROSOFT_GRAPH_URL = (
+    os.getenv("BASEROW_INTEGRATIONS_MICROSOFT_GRAPH_URL")
+    or "https://graph.microsoft.com"
+).rstrip("/")
 # How often one user may start signing in to connect an account to an
 # integration, whatever the provider. Each start keeps a pending sign-in in the
 # cache for ten minutes.

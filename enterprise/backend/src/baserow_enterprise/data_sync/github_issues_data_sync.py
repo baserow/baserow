@@ -170,6 +170,9 @@ class GitHubIssuesDataSyncType(DataSyncType):
         "github_issues_owner",
         "github_issues_repo",
     ]
+    secret_field_dependencies = {
+        "github_issues_api_token": ["github_issues_owner", "github_issues_repo"],
+    }
 
     def prepare_sync_job_values(self, instance):
         # Raise the error so that the job doesn't start and the user is informed with
@@ -277,8 +280,8 @@ class GitHubIssuesDataSyncType(DataSyncType):
 
                 issues.extend(data)
                 page += 1
-        except RequestException as e:
-            raise SyncError(f"Error fetching GitHub Issues: {str(e)}")
+        except RequestException:
+            raise SyncError("Could not fetch GitHub issues from the provided URL.")
 
         return issues
 

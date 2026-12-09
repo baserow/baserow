@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fixes the error page breaking on the preview domain and when a published application fails to load",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-04"
+}

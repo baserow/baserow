@@ -682,6 +682,9 @@ class IntegrationHandler:
                         values["import_export_config"],
                         files_zip=values.get("files_zip"),
                         storage=values.get("storage"),
+                        copy_workspace_integrations=values.get(
+                            "copy_workspace_integrations", False
+                        ),
                     )
                 )
 
@@ -701,6 +704,7 @@ class IntegrationHandler:
         import_export_config: ImportExportConfig,
         files_zip: Optional[ExportZipFile] = None,
         storage: Optional[Storage] = None,
+        copy_workspace_integrations: bool = False,
     ) -> List[Dict[str, Any]]:
         """
         Exports the workspace integrations an application's services and user
@@ -719,10 +723,15 @@ class IntegrationHandler:
         :param import_export_config: How the application is exported.
         :param files_zip: The zip the export's files are written to, if any.
         :param storage: The storage the files are read from.
+        :param copy_workspace_integrations: Copy dependencies even for an internal
+            duplicate when its destination has no workspace of its own.
         :return: The serialized integrations, to add to the application's own.
         """
 
-        if import_export_config.keeps_unmapped_references:
+        if (
+            import_export_config.keeps_unmapped_references
+            and not copy_workspace_integrations
+        ):
             return []
 
         integration_ids = set(integration_ids)

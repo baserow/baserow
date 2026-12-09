@@ -189,14 +189,19 @@ def test_prepare_values_regenerates_token(data_fixture):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("is_publishing", [True, False])
-def test_import_serialized_sets_is_public(data_fixture, is_publishing):
-    trigger_node = data_fixture.create_core_inbound_email_trigger_node()
+@pytest.mark.parametrize("source_is_public", [True, False])
+def test_import_serialized_keeps_the_trigger_private(
+    data_fixture, is_publishing, source_is_public
+):
+    trigger_node = data_fixture.create_core_inbound_email_trigger_node(
+        service_kwargs={"is_public": source_is_public}
+    )
     service = trigger_node.service.specific
 
     service_type = CoreInboundEmailTriggerServiceType()
 
     serialized_service = service_type.export_serialized(service)
-    assert serialized_service["is_public"] is False
+    assert serialized_service["is_public"] is source_is_public
 
     import_export_config = ImportExportConfig(
         include_permission_data=True,
@@ -212,7 +217,7 @@ def test_import_serialized_sets_is_public(data_fixture, is_publishing):
         import_formula=fake_import_formula,
     )
 
-    assert instance.is_public is is_publishing
+    assert instance.is_public is False
     if is_publishing:
         # Publishing must keep the same token so the address keeps working.
         assert instance.token == service.token

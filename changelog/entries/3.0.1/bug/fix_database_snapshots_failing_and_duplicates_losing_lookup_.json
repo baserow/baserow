@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix database snapshots failing and duplicates losing lookup values when a lookup reads a link to a table whose primary field is a formula or lookup.",
+    "issue_origin": "github",
+    "issue_number": 7097,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-09"
+}

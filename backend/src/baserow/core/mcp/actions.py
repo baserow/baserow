@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 
 from baserow.api.sessions import get_untrusted_client_session_id
 from baserow.core import posthog
+from baserow.core.action.context import get_action_source
 from baserow.core.action.registries import ActionType, ActionTypeDescription
 from baserow.core.action.scopes import (
     WORKSPACE_ACTION_CONTEXT,
@@ -271,6 +272,7 @@ class ConnectMCPOAuthClientActionType(OAuthClientAnalyticsMixin, ActionType):
         cls.register_action(user, params, cls.scope(workspace.id), workspace)
 
         properties = cls.get_analytics_properties(dataclasses.asdict(params))
+        properties["action_source"] = get_action_source(user)
         session = get_untrusted_client_session_id(user)
         transaction.on_commit(
             lambda: posthog.capture_user_event(

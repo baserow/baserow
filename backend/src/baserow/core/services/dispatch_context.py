@@ -59,6 +59,9 @@ class DispatchContext(RuntimeFormulaContext, ABC):
     # person typed.
     refuse_private_addresses = False
 
+    # What the changes of this context's dispatches are reported as made by.
+    action_source: Optional[str] = None
+
     def get_sample_data_table_ids(self, service: Service) -> Optional[List[int]]:
         """
         The IDs of the database tables the sample data about to be stored for the
@@ -118,6 +121,10 @@ class DispatchContext(RuntimeFormulaContext, ABC):
         self.workspace = workspace
         self.resolved_values = resolved_values
         super().__init__()
+
+    # Contexts with a viewer timezone can interpret a plain ISO date in a
+    # service filter as a calendar day in the target field's local time.
+    runtime_filter_timezone: str | None = None
 
     def get_runtime_filters(self, service: Service) -> list[dict]:
         """Return additional groups applied with AND after the stored service filters."""

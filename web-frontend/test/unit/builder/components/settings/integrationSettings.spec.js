@@ -296,6 +296,11 @@ describe('Builder IntegrationSettings', () => {
       workspaceIntegrations: [workspaceSmtpIntegration],
       inModal: true,
     })
+    // The workspace settings modal loads them when it opens.
+    testApp.mock
+      .onGet(`/workspaces/${WORKSPACE.id}/permissions/`)
+      .reply(200, [])
+    testApp.mock.onGet(`/workspaces/${WORKSPACE.id}/roles/`).reply(200, [])
     const button = wrapper
       .findAll('button')
       .find(

@@ -998,14 +998,13 @@ def test_sync_data_sync_table_keeps_dangling_rows_when_disabled(data_fixture):
     uid_field = f"field_{fields['uid'].id}"
     model = data_sync.table.get_model()
 
-    # Make one of the rows "dangling" by clearing its unique primary value. With
-    # `delete_unmatched_rows` disabled, sync must preserve it instead of deleting it.
-    dangling_row = model.objects.all()[0]
-    setattr(dangling_row, uid_field, "")
-    dangling_row.save()
+    # Make the rows "dangling" by clearing their unique primary value. With
+    # `delete_unmatched_rows` disabled, sync must preserve them instead of deleting.
+    dangling_ids = list(model.objects.values_list("id", flat=True))
+    model.objects.update(**{uid_field: None})
 
     handler.sync_data_sync_table(user=user, data_sync=data_sync)
-    assert model.objects.filter(id=dangling_row.id).exists()
+    assert model.objects.filter(id__in=dangling_ids).count() == 2
 
     # When the option is enabled again, dangling rows are cleaned up as before.
     handler.update_data_sync_table(
@@ -1015,7 +1014,7 @@ def test_sync_data_sync_table_keeps_dangling_rows_when_disabled(data_fixture):
         delete_unmatched_rows=True,
     )
     handler.sync_data_sync_table(user=user, data_sync=data_sync)
-    assert not model.objects.filter(id=dangling_row.id).exists()
+    assert not model.objects.filter(id__in=dangling_ids).exists()
 
 
 @pytest.mark.django_db

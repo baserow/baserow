@@ -17,6 +17,18 @@ class ChatRunsPageType(PageType):
     type = "chat_runs"
     parameters = ["run_type", "chat_id"]
 
+    def clean_parameters(self, **kwargs: Any) -> dict[str, Any] | None:
+        """
+        :param kwargs: The run type and the chat id, as the tab sent them.
+        :return: The run type and the chat id as an integer, or None when either
+            is not valid.
+        """
+
+        cleaned = super().clean_parameters(**kwargs)
+        if cleaned is None or not isinstance(cleaned.get("run_type"), str):
+            return None
+        return cleaned
+
     def can_add(
         self,
         user: AbstractUser,

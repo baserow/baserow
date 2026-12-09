@@ -25,6 +25,7 @@ from baserow.core.telemetry.utils import (
     baserow_trace,
 )
 
+from .context import get_action_source
 from .models import Action
 from .signals import ActionCommandType, action_done
 
@@ -318,6 +319,7 @@ class ActionType(
             action_timestamp=action_timestamp,
             workspace=workspace,
             session=session,
+            action_source=get_action_source(user),
             scope=scope,
             action_group=action_group,
             action_uuid=str(uuid4()),

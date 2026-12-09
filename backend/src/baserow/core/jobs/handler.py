@@ -10,6 +10,7 @@ from django.db.models import Q, QuerySet
 
 from celery.exceptions import SoftTimeLimitExceeded
 
+from baserow.core.action.context import get_action_source, set_action_source
 from baserow.core.utils import Progress
 
 from .constants import JOB_CANCELLED
@@ -95,6 +96,7 @@ class JobHandler:
         progress = Progress(100)
         progress.register_updated_event(progress_updated)
 
+        set_action_source(job.user, job.action_source)
         job_started.send(JobHandler, job=job, user=job.user)
 
         job_type = job_type_registry.get_by_model(job)
@@ -279,7 +281,9 @@ class JobHandler:
         job_type = job_type_registry.get(job_type_name)
         model_class = job_type.model_class
         job_values = job_type.prepare_values(kwargs, user)
-        job: AnyJob = model_class(user=user, **job_values)
+        job: AnyJob = model_class(
+            user=user, action_source=get_action_source(user), **job_values
+        )
         job_type.can_schedule_or_raise(job)
         job.save()
         job_type.after_job_creation(job, kwargs)

@@ -59,7 +59,11 @@ def test_deleting_an_integration_makes_the_next_test_run_use_a_new_copy(
     user, workflow, integration = _workflow_using_an_integration(data_fixture, owner)
     handler = AutomationWorkflowHandler()
     copy_before = handler._ensure_published_for_run(workflow)
-    assert _action_integration_id(copy_before) is not None
+    copied_id = _action_integration_id(copy_before)
+    assert copied_id is not None
+    assert copied_id != integration.id
+    copied_integration = IntegrationHandler().get_integration(copied_id)
+    assert copied_integration.application_id == copy_before.automation_id
 
     IntegrationService().delete_integration(
         user, IntegrationHandler().get_integration_for_update(integration.id)

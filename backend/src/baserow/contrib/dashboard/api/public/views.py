@@ -16,6 +16,7 @@ from baserow.contrib.dashboard.api.data_sources.errors import (
     ERROR_DASHBOARD_DATA_DOES_NOT_EXIST,
     ERROR_DASHBOARD_DATA_SOURCE_DOES_NOT_EXIST,
     ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
+    ERROR_INVALID_DASHBOARD_FILTER_VALUE,
 )
 from baserow.contrib.dashboard.api.data_sources.serializers import (
     DashboardDispatchSerializer,
@@ -38,6 +39,7 @@ from baserow.contrib.dashboard.exceptions import (
     NoAuthorizationToPublicDashboard,
 )
 from baserow.contrib.dashboard.handler import DashboardHandler
+from baserow.contrib.dashboard.widgets.exceptions import InvalidDashboardFilterValue
 from baserow.contrib.dashboard.widgets.handler import WidgetHandler
 from baserow.core.services.exceptions import (
     DoesNotExist,
@@ -216,7 +218,10 @@ class PublicDashboardDataSourceDispatchView(APIView):
         request=DashboardDispatchSerializer,
         responses={
             400: get_error_schema(
-                ["ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED"]
+                [
+                    "ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED",
+                    "ERROR_INVALID_DASHBOARD_FILTER_VALUE",
+                ]
             ),
             401: get_error_schema(["ERROR_NO_AUTHORIZATION_TO_PUBLIC_DASHBOARD"]),
             404: get_error_schema(
@@ -236,6 +241,7 @@ class PublicDashboardDataSourceDispatchView(APIView):
             DashboardDataSourceDoesNotExist: ERROR_DASHBOARD_DATA_SOURCE_DOES_NOT_EXIST,
             DashboardDataSourceImproperlyConfigured: ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
             ServiceImproperlyConfiguredDispatchException: ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
+            InvalidDashboardFilterValue: ERROR_INVALID_DASHBOARD_FILTER_VALUE,
             DoesNotExist: ERROR_DASHBOARD_DATA_DOES_NOT_EXIST,
         }
     )

@@ -6,6 +6,7 @@ import AuthService from '@baserow/modules/core/services/auth'
 import WorkspaceService from '@baserow/modules/core/services/workspace'
 import {
   getToken,
+  isRefreshTokenAlreadyRevoked,
   setToken,
   setUserSessionCookie,
   unsetToken,
@@ -206,15 +207,21 @@ export const actions = {
    */
   logoff({ getters, dispatch }, { invalidateToken = false }) {
     const refreshToken = getters.refreshToken
-    const $client = this.$client
 
     dispatch('forceLogoff')
 
     if (invalidateToken) {
       // Invalidate the token async because we don't have to wait for that.
-      setTimeout(() => {
-        AuthService($client).blacklistToken(refreshToken)
-      })
+      setTimeout(() => dispatch('revokeRefreshToken', refreshToken))
+    }
+  },
+  async revokeRefreshToken(context, refreshToken) {
+    try {
+      await AuthService(this.$client).blacklistToken(refreshToken)
+    } catch (error) {
+      if (!isRefreshTokenAlreadyRevoked(error)) {
+        throw error
+      }
     }
   },
   async forceLogoff({ commit }) {
