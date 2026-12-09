@@ -67,8 +67,8 @@ class BooleanPostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
         return bool(value)
 
 
-def count_decimal_places(value: Decimal) -> int:
-    exponent = value.normalize(Context(prec=MAX_PREC)).as_tuple().exponent
+def count_decimal_places(value: Decimal, significant_digits: int = MAX_PREC) -> int:
+    exponent = value.normalize(Context(prec=significant_digits)).as_tuple().exponent
     return max(-exponent, 0)
 
 
@@ -82,6 +82,8 @@ class NumberPostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
 
     field_decimal_places = NUMBER_MAX_DECIMAL_PLACES
     """The decimal places of the synced field, set before the rows are compared."""
+
+    significant_digits = MAX_PREC
 
     def __init__(self, key, name):
         super().__init__(key, name)
@@ -140,6 +142,11 @@ class DatePostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
         )
 
 
+class FloatPostgreSQLSyncProperty(NumberPostgreSQLSyncProperty):
+    significant_digits = 15
+    """Digits past these are float noise, e.g. 0.1 + 0.2 = 0.30000000000000004."""
+
+
 class DateTimePostgreSQLSyncProperty(DatePostgreSQLSyncProperty):
     include_time = True
 
@@ -181,8 +188,8 @@ column_type_to_baserow_field_type = {
     "integer": NumberPostgreSQLSyncProperty,
     "bigint": NumberPostgreSQLSyncProperty,
     "numeric": NumberPostgreSQLSyncProperty,
-    "real": NumberPostgreSQLSyncProperty,
-    "double precision": NumberPostgreSQLSyncProperty,
+    "real": FloatPostgreSQLSyncProperty,
+    "double precision": FloatPostgreSQLSyncProperty,
     "boolean": BooleanPostgreSQLSyncProperty,
     "character varying": TextPostgreSQLSyncProperty,
     "character": TextPostgreSQLSyncProperty,
@@ -490,7 +497,10 @@ class PostgreSQLDataSyncType(DataSyncType):
                         break
                     if row[key] is not None:
                         needed_decimal_places = max(
-                            needed_decimal_places, count_decimal_places(row[key])
+                            needed_decimal_places,
+                            count_decimal_places(
+                                row[key], data_sync_property.significant_digits
+                            ),
                         )
                 needed_decimal_places = min(
                     needed_decimal_places, NUMBER_MAX_DECIMAL_PLACES

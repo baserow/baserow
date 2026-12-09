@@ -197,9 +197,14 @@ def test_sync_postgresql_data_sync_nothing_changed(
 ):
     with connection.cursor() as cursor:
         cursor.execute(
+            f"ALTER TABLE {create_postgresql_test_table} "
+            "ALTER float_col TYPE double precision"
+        )
+        cursor.execute(
             f"UPDATE {create_postgresql_test_table} SET numeric_col = CASE id "
             "WHEN 1 THEN 0.12345678901 ELSE 12345678901234567890.5 END, "
-            "numeric2_col = CASE id WHEN 1 THEN 10.45 END"
+            "numeric2_col = CASE id WHEN 1 THEN 10.45 END, "
+            "float_col = 0.1::float8 + 0.2::float8"
         )
     default_database = settings.DATABASES["default"]
     user = data_fixture.create_user()
@@ -238,8 +243,12 @@ def test_sync_postgresql_data_sync_nothing_changed(
     with transaction.atomic():
         handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
-    numeric_field = data_sync.synced_properties.get(key="numeric_col").field.specific
-    assert numeric_field.number_decimal_places == 10
+    assert {
+        key: data_sync.synced_properties.get(
+            key=key
+        ).field.specific.number_decimal_places
+        for key in ("numeric_col", "float_col")
+    } == {"numeric_col": 10, "float_col": 1}
     user_set_places = {"numeric2_col": 1, "float_col": 3}
     for key, places in user_set_places.items():
         field = data_sync.synced_properties.get(key=key).field.specific
