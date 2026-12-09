@@ -47,8 +47,31 @@ class DeferredFieldImporter:
         self.deferred_field_imports[unique_field_name] = (table, field_dependencies)
         self.field_import_callback_mapping[unique_field_name] = import_field_callback
 
+    def _linked_table_primary_field(
+        self,
+        table_id: int | str,
+        field_name: str,
+        field_name_fields_mapping: Dict[int, Dict[str, "Field"]],
+        primary_field_names: Dict[int, str],
+    ) -> str | None:
+        """
+        A link row field renders the primary field of the table it links to, so a
+        field depending on it also depends on that primary field. This is the
+        import-time counterpart of the link row field's `get_field_dependencies`.
+        """
+
+        field = field_name_fields_mapping.get(table_id, {}).get(field_name)
+        linked_table_id = getattr(field, "link_row_table_id", None)
+        if linked_table_id not in primary_field_names:
+            return None
+        return self._unique_field_name(
+            linked_table_id, primary_field_names[linked_table_id]
+        )
+
     def get_all_fields_dependencies(
-        self, field_name_fields_mapping: Dict[int, Dict[str, "Field"]]
+        self,
+        field_name_fields_mapping: Dict[int, Dict[str, "Field"]],
+        primary_field_names: Dict[int, str],
     ) -> Dict[str, Set[str]]:
         """
         Merges all the field dependencies into a single dictionary. Dependencies use the
@@ -57,6 +80,8 @@ class DeferredFieldImporter:
         the value.
 
         :param field_name_fields_mapping: A mapping from table id to field name to field
+        :param primary_field_names: A mapping from table id to the name of its primary
+            field, for the tables being imported.
         :return: A dictionary with the field name as the key and a set of field names
             representing the dependencies.
         """
@@ -87,10 +112,21 @@ class DeferredFieldImporter:
                 )
                 dependencies[field_temp_id].add(dep_field_temp_id)
 
+                linked_primary_temp_id = self._linked_table_primary_field(
+                    dep_table_id,
+                    dep_field_name,
+                    field_name_fields_mapping,
+                    primary_field_names,
+                )
+                if linked_primary_temp_id is not None:
+                    dependencies[field_temp_id].add(linked_primary_temp_id)
+
         return dependencies
 
     def run_deferred_field_imports(
-        self, field_name_fields_mapping: Dict[int, Dict[str, "Field"]]
+        self,
+        field_name_fields_mapping: Dict[int, Dict[str, "Field"]],
+        primary_field_names: Dict[int, str],
     ) -> List["Field"]:
         """
         Performs the deferred field imports in the correct order. The fields will be
@@ -100,6 +136,8 @@ class DeferredFieldImporter:
         based on the field names and the table where they belong.
 
         :param field_name_fields_mapping: A mapping from table id to field name to field
+        :param primary_field_names: A mapping from table id to the name of its primary
+            field, for the tables being imported.
         :return: The imported fields.
         """
 
@@ -107,7 +145,9 @@ class DeferredFieldImporter:
             FieldDependencyHandler,
         )
 
-        dependencies = self.get_all_fields_dependencies(field_name_fields_mapping)
+        dependencies = self.get_all_fields_dependencies(
+            field_name_fields_mapping, primary_field_names
+        )
 
         # Now we can import the fields in the correct order
         imported_fields: List[Field] = []
