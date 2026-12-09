@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('core', '0141_ai_provider_excluded_workspaces'),
-        ('integrations', '0046_mcpserverintegration_enabled'),
+        ('integrations', '0048_corehttptriggerservice_uid_idx'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
