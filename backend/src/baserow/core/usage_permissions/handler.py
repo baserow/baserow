@@ -9,6 +9,7 @@ from baserow.core.cache import local_cache
 from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.models import Workspace
 from baserow.core.registries import subject_type_registry
+from baserow.core.subjects import human_subject_type
 from baserow.core.usage_permissions.models import UsagePermissionsPolicy
 from baserow.core.usage_permissions.types import UsagePolicy, UsageSubject
 
@@ -33,14 +34,16 @@ class UsagePermissions:
         :param search: Search text handled by each registered subject type.
         :return: Rows containing subject_type, subject_id and subject_name.
         """
+        subject_types = {
+            **subject_type_registry.registry,
+            human_subject_type.type: human_subject_type,
+        }
         options = []
         for type_name in sorted(USAGE_SUBJECT_TYPES):
-            subject_type = subject_type_registry.registry.get(type_name)
+            subject_type = subject_types.get(type_name)
             if subject_type is None:
                 continue
             queryset = subject_type.get_options_queryset(workspace, search=search)
-            if type_name == "auth.User":
-                queryset = queryset.filter(profile__user_type="human")
             options.append(
                 queryset.values("subject_type", "subject_id", "subject_name")
             )

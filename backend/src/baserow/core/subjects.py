@@ -171,7 +171,9 @@ class UserSubjectType(SubjectType):
     ):
         """Return searchable user options, optionally scoped to a workspace."""
 
-        queryset = User.objects_and_identities.exclude(id__in=exclude_ids or [])
+        queryset = self.get_queryset(include_trash=True).exclude(
+            id__in=exclude_ids or []
+        )
         if not include_inactive_and_scheduled_for_deletion:
             queryset = queryset.filter(
                 is_active=True, profile__to_be_deleted=False, profile__trashed=False
@@ -333,6 +335,13 @@ class HumanSubjectType(UserSubjectType):
     """Holds what is specific to a person."""
 
     is_interactive_user = True
+
+    def get_queryset(self, include_trash: bool = False) -> QuerySet[User]:
+        """Return people through their canonical manager, excluding identities."""
+        users = User.objects.select_related("profile")
+        if not include_trash:
+            users = users.filter(profile__trashed=False)
+        return users
 
     def get_specific_type(self, subject: AbstractUser) -> "HumanSubjectType":
         return self
