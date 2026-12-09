@@ -1,0 +1,9 @@
+{
+    "type": "refactor",
+    "message": "Add BASEROW_POSTGRESQL_PREVENT_CONNECTION_TO_DATABASE and BASEROW_POSTGRESQL_HOST_BLACKLIST for every PostgreSQL connection. BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE and BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST are deprecated but still used when the new settings aren't set.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "integration",
+    "bullet_points": [],
+    "created_at": "2026-12-08"
+}

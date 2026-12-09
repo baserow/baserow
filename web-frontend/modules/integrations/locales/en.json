@@ -8,7 +8,8 @@
     "smtp": "SMTP Email",
     "slackBot": "Slack",
     "ai": "AI",
-    "httpAuth": "HTTP"
+    "httpAuth": "HTTP",
+    "postgresql": "PostgreSQL"
   },
   "localBaserowIntegrationType": {
     "localBaserowNoUser": "Not configured",
@@ -461,6 +462,33 @@
     "replaceKey": "Replace",
     "keepSavedKey": "Keep the saved key",
     "keyRequiredAgain": "Where the key is sent changed, so enter it again."
+  },
+  "postgresqlIntegrationType": {
+    "summary": "{username}{'@'}{host}:{port}/{database}",
+    "errorNoHost": "No PostgreSQL host has been set."
+  },
+  "postgresqlForm": {
+    "server": "Server",
+    "signIn": "Sign in",
+    "signInDescription": "Use a database user that can only reach what your features need.",
+    "host": "Host",
+    "hostPlaceholder": "db.example.com",
+    "port": "Port",
+    "database": "Database",
+    "username": "Username",
+    "password": "Password",
+    "passwordKeepPlaceholder": "Leave blank to keep the saved password",
+    "sslmode": "SSL mode",
+    "testConnection": "Test connection",
+    "testFailed": "The connection could not be tested.",
+    "sslmodeDisable": "Never use SSL.",
+    "sslmodeAllow": "Use SSL only if the server insists.",
+    "sslmodePrefer": "Try SSL first, fall back to an unencrypted connection.",
+    "sslmodeRequire": "Always use SSL, without checking the certificate.",
+    "sslmodeVerifyCa": "Use SSL and check the certificate is signed by a trusted authority.",
+    "sslmodeVerifyFull": "Use SSL, check the certificate and that it matches the host name.",
+    "testConnected": "Connected · PostgreSQL {version}",
+    "testPasswordRequired": "Enter the password again to test another host, port, database, username or SSL mode."
   },
   "smtpEmailForm": {
     "smtpConfigurationMode": "SMTP configuration",

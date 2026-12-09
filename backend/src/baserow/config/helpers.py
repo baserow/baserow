@@ -8,6 +8,32 @@ from django.core.handlers.asgi import ASGIHandler
 
 from loguru import logger
 
+# The deprecated names of the PostgreSQL connection settings, and their new names.
+DEPRECATED_POSTGRESQL_ENV_NAMES = {
+    "BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE": (
+        "BASEROW_POSTGRESQL_PREVENT_CONNECTION_TO_DATABASE"
+    ),
+    "BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST": "BASEROW_POSTGRESQL_HOST_BLACKLIST",
+}
+
+
+def log_postgresql_env_deprecations() -> None:
+    """
+    Warns about each deprecated PostgreSQL connection environment variable that
+    is set while its new name is empty or not set, so it's the one in use.
+
+    :returns: None.
+    """
+
+    for old_name, new_name in DEPRECATED_POSTGRESQL_ENV_NAMES.items():
+        if os.environ.get(old_name) and not os.environ.get(new_name):
+            logger.warning(
+                "{} is deprecated and will be removed in a future version. Set {} "
+                "instead.",
+                old_name,
+                new_name,
+            )
+
 
 def log_ai_provider_env_deprecations() -> None:
     """

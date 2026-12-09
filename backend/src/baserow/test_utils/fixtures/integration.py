@@ -5,6 +5,7 @@ from baserow.contrib.integrations.core.models import (
 from baserow.contrib.integrations.local_baserow.models import LocalBaserowIntegration
 from baserow.contrib.integrations.mcp.models import MCPServerIntegration
 from baserow.contrib.integrations.microsoft.models import MicrosoftIntegration
+from baserow.contrib.integrations.postgresql.models import PostgreSQLIntegration
 from baserow.contrib.integrations.slack.models import SlackBotIntegration
 from baserow.core.integrations.registries import integration_type_registry
 
@@ -44,6 +45,15 @@ class IntegrationFixtures:
         kwargs.setdefault("auth_type", "bearer")
         kwargs.setdefault("key", "secret-key")  # nosec B105
         return self.create_integration(HTTPAuthIntegration, **kwargs)
+
+    def create_postgresql_integration(self, **kwargs):
+        kwargs.setdefault("host", "db.example.com")
+        kwargs.setdefault("port", 5432)
+        kwargs.setdefault("database", "shop")
+        kwargs.setdefault("username", "reader")
+        kwargs.setdefault("password", "secret")
+        kwargs.setdefault("sslmode", "prefer")
+        return self.create_integration(PostgreSQLIntegration, **kwargs)
 
     def create_slack_bot_integration(self, **kwargs):
         if "token" not in kwargs:

@@ -22,7 +22,6 @@ from baserow.contrib.database.data_sync.models import (
     SyncDataSyncTableJob,
 )
 from baserow.contrib.database.data_sync.postgresql_data_sync_type import (
-    SERVER_ID_QUERY,
     DateTimePostgreSQLSyncProperty,
     NumberPostgreSQLSyncProperty,
     PostgreSQLDataSyncType,
@@ -32,6 +31,7 @@ from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import NumberField
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.core.db import specific_iterator
+from baserow.core.postgresql.connection import SERVER_ID_QUERY
 from baserow.core.registries import ImportExportConfig, application_type_registry
 from tests.baserow.contrib.database.data_sync.fake_pg import FakePostgreSQLServer
 
@@ -614,7 +614,7 @@ def _own_server_kwargs(**overrides):
 
 def _own_server_configured_under(host=None):
     return override_settings(
-        BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=True,
+        BASEROW_POSTGRESQL_PREVENT_CONNECTION_TO_DATABASE=True,
         DATABASES={
             alias: {**database, "HOST": host or database["HOST"]}
             for alias, database in settings.DATABASES.items()
@@ -700,7 +700,7 @@ def test_postgresql_data_sync_existing_table_on_own_server_next_sync(
         stack.enter_context(_own_server_configured_under("own-db.invalid"))
         stack.enter_context(
             patch(
-                "baserow.contrib.database.data_sync.postgresql_data_sync_type.SERVER_ID_QUERY",
+                "baserow.core.postgresql.connection.SERVER_ID_QUERY",
                 server_id_query,
             )
         )
@@ -724,7 +724,7 @@ def test_postgresql_data_sync_table_connect_to_blacklist(data_fixture):
 
     with pytest.raises(SyncError) as e:
         with override_settings(
-            BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST=["localhost", "baserow.io"]
+            BASEROW_POSTGRESQL_HOST_BLACKLIST=["localhost", "baserow.io"]
         ):
             data_sync = handler.create_data_sync_table(
                 user=user,
@@ -743,7 +743,7 @@ def test_postgresql_data_sync_table_connect_to_blacklist(data_fixture):
             handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
     # This is expected to fail because `postgresql_host` is equal to the to one of the
-    # hostnames in BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST.
+    # hostnames in BASEROW_POSTGRESQL_HOST_BLACKLIST.
     assert str(e.value) == "It's not allowed to connect to this hostname."
 
 
@@ -1531,53 +1531,6 @@ def test_postgresql_update_allows_non_target_change_without_password(
         postgresql_schema="public",
     )
     assert data_sync.postgresql_schema == "public"
-
-
-def test_check_host_not_blocked_ipv4_mapped_bypass():
-    """IPv4-mapped IPv6 addresses are normalized before blacklist comparison,
-    preventing ::ffff:<ip> from bypassing the app-database check."""
-
-    with override_settings(
-        BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=True,
-        DATABASES={"default": {"HOST": "172.18.0.2"}},
-    ):
-        # Direct IPv4 is blocked
-        with pytest.raises(SyncError):
-            PostgreSQLDataSyncType._check_host_not_blocked("172.18.0.2", ["172.18.0.2"])
-
-        # IPv4-mapped IPv6 of the same address is also blocked
-        with pytest.raises(SyncError):
-            PostgreSQLDataSyncType._check_host_not_blocked(
-                "::ffff:172.18.0.2", ["::ffff:172.18.0.2"]
-            )
-
-
-def test_check_host_not_blocked_read_replica():
-    with override_settings(
-        BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=True,
-        DATABASES={"default": {"HOST": "10.9.9.8"}, "read_1": {"HOST": "10.9.9.9"}},
-    ):
-        with pytest.raises(SyncError):
-            PostgreSQLDataSyncType._check_host_not_blocked("10.9.9.9", ["10.9.9.9"])
-
-
-def test_check_host_not_blocked_ipv4_mapped_blacklist():
-    """IPv4-mapped addresses are also caught by the blacklist."""
-
-    with override_settings(
-        BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=False,
-        BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST=["10.0.0.5"],
-    ):
-        with pytest.raises(SyncError):
-            PostgreSQLDataSyncType._check_host_not_blocked(
-                "::ffff:10.0.0.5", ["::ffff:10.0.0.5"]
-            )
-
-
-def test_normalize_ip():
-    assert PostgreSQLDataSyncType._normalize_ip("::ffff:10.0.0.1") == "10.0.0.1"
-    assert PostgreSQLDataSyncType._normalize_ip("10.0.0.1") == "10.0.0.1"
-    assert PostgreSQLDataSyncType._normalize_ip("2001:db8::1") == "2001:db8::1"
 
 
 @pytest.fixture

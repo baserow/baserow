@@ -12,3 +12,13 @@ export const HTTP_DATA_SOURCE_MAX_TIMEOUT = 30
 
 // Matches the backend's `HTTP_DATA_SOURCE_MAX_RESULT_LIMIT`.
 export const HTTP_DATA_SOURCE_MAX_RESULT_LIMIT = 100
+
+// The libpq `sslmode` values a PostgreSQL integration accepts.
+export const POSTGRESQL_SSL_MODES = [
+  'disable',
+  'allow',
+  'prefer',
+  'require',
+  'verify-ca',
+  'verify-full',
+]
