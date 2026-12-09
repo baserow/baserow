@@ -27,7 +27,7 @@ export class OAuthAccountIntegrationType extends IntegrationType {
    * @returns {boolean}
    */
   canSignIn(config, integration) {
-    return Boolean(config?.configured)
+    return this.isEnabled() && Boolean(config?.configured)
   }
 
   /**
