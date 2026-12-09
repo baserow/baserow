@@ -1014,11 +1014,16 @@ class BaserowSplitPart(ThreeArgumentBaserowFunction):
     def to_django_expression(
         self, arg1: Expression, arg2: Expression, arg3: Expression
     ) -> Expression:
+        # Postgres sorts NaN above every number, so `<= 0` doesn't catch it, and
+        # casting it to an integer fails the whole query.
         return Case(
             When(
                 condition=(
                     LessThanEqualOrExpr(
                         arg3, Value(0), output_field=fields.BooleanField()
+                    )
+                    | EqualsExpr(
+                        arg3, Value(Decimal("NaN")), output_field=fields.BooleanField()
                     )
                 ),
                 then=Value(""),

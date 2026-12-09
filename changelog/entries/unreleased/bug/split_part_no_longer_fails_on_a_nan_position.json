@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "split_part returns empty text instead of failing when its position is NaN, for example after a division by zero.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-09"
+}
