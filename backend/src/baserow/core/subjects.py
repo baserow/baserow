@@ -91,6 +91,10 @@ class UserSubjectType(SubjectType):
     def get_specific_type(self, subject: AbstractUser) -> "UserSubjectType":
         return identity_subject_type if is_identity(subject) else human_subject_type
 
+    def get_human_subject_type(self) -> "HumanSubjectType":
+        """Select people rather than identity accounts for user options."""
+        return human_subject_type
+
     def _ask_specific_types(
         self,
         subjects: List[AbstractUser],
