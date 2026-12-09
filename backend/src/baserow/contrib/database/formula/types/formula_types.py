@@ -1271,12 +1271,24 @@ class BaserowFormulaArrayType(
         to_text_func_call: "BaserowFunctionCall[UnTyped]",
         arg: "BaserowExpression[BaserowFormulaValidType]",
     ) -> "BaserowExpression[BaserowFormulaType]":
-        if isinstance(self.sub_type, BaserowFormulaSingleFileType):
+        if self.holds_files:
             # Match how a file cell reads as text: its visible names.
             return formula_function_registry.get("array_join_file_visible_names")(
                 arg, literal(", ")
             )
         return super().cast_to_text(to_text_func_call, arg)
+
+    @property
+    def holds_files(self) -> bool:
+        """
+        Whether this is a list of files, or a list of file lists as `array_agg`
+        of a file lookup gives.
+        """
+
+        sub_type = self.sub_type
+        if isinstance(sub_type, BaserowFormulaArrayType):
+            sub_type = sub_type.sub_type
+        return isinstance(sub_type, BaserowFormulaSingleFileType)
 
     def collapse_many(self, expr: "BaserowExpression[BaserowFormulaType]"):
         return expr.expression_type.sub_type.collapse_array_of_many(expr)

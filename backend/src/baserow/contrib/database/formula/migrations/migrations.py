@@ -146,9 +146,10 @@ def all_aggregate_formulas(formulas: QuerySet) -> Q:
 
 def formula_ids_casting_files_to_text() -> Set[int]:
     """
-    Returns the ids of the formulas that cast a file value to text. A list of files
-    used to become raw JSON and a single file always became "", so these formulas
-    now compile to a different internal formula that reads the visible names.
+    Returns the ids of the formulas that cast a file value to text or join files.
+    A list of files used to become raw JSON, and a single file or a join of files
+    became "", so these formulas now compile to a different internal formula that
+    reads the visible names.
     """
 
     from baserow.contrib.database.fields.field_cache import FieldCache
@@ -161,7 +162,7 @@ def formula_ids_casting_files_to_text() -> Set[int]:
         calculate_typed_expression,
     )
 
-    # Only formulas that cast to text and reference a file field, or a formula
+    # Only formulas that cast to text or join, and reference a file field, or a formula
     # giving files, can change. Same-table formulas are inlined, so their file
     # field ids appear in the internal formula too.
     with connection.cursor() as cursor:
@@ -180,6 +181,7 @@ def formula_ids_casting_files_to_text() -> Set[int]:
             WHERE (
                 formula.internal_formula LIKE '%%totext(%%'
                 OR formula.internal_formula LIKE '%%get_single_select_value(%%'
+                OR formula.internal_formula LIKE '%%array_join_values(%%'
             )
             AND (
                 file.field_ptr_id IS NOT NULL
@@ -284,7 +286,7 @@ FORMULA_MIGRATIONS = FormulaMigrations(
         ),
         FormulaMigration(
             version=8,
-            # v8 casts file values to their visible names instead of raw JSON or "".
+            # v8 casts and joins file values as their visible names, not JSON or "".
             recalculate_formula_attributes_for=FORMULAS_CASTING_FILES_TO_TEXT,
             recalculate_field_dependencies_for=NO_FORMULAS,
             recalculate_cell_values_for=FORMULAS_CASTING_FILES_TO_TEXT,

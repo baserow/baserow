@@ -916,6 +916,8 @@ def test_isblank_on_file_field_and_its_lookups(data_fixture):
         # A single file casts to its visible name.
         ("totext(index(field('file'), 1))", ["second.png", ""]),
         ("isblank(index(field('file'), 0))", [False, True]),
+        # Joining files joins their visible names.
+        ("join(field('file'), ' | ')", ["first.txt | second.png", ""]),
     ],
 )
 def test_file_values_cast_to_their_visible_names_as_text(
@@ -957,6 +959,11 @@ def test_file_values_cast_to_their_visible_names_as_text(
             [[{"id": 1, "value": "one.txt"}, {"id": 2, "value": ""}], []],
         ),
         ("totext(array_agg(lookup('link', 'first')))", ["one.txt", ""]),
+        ("totext(array_agg(lookup('link', 'file')))", ["one.txt, two.txt", ""]),
+        (
+            "join(lookup('link', 'file'), ' | ')",
+            [[{"id": 1, "value": "one.txt | two.txt"}, {"id": 2, "value": ""}], []],
+        ),
     ],
 )
 def test_lookup_of_a_single_file_casts_to_its_visible_name(

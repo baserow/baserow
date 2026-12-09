@@ -2743,12 +2743,17 @@ class BaserowArrayJoinFileVisibleNames(BaserowArrayJoinValues):
     type = "array_join_file_visible_names"
 
     def to_django_expression(self, arg1: Expression, arg2: Expression) -> Expression:
-        # array_agg nests each file under `value`, a file list holds it directly.
+        # A file list holds each file directly. array_agg nests each file, or
+        # each linked row's file list, under `value`.
         return JSONBArrayJoinValues(
             arg1,
             arg2,
             item_sql="COALESCE(t.elem->>'visible_name', "
-            "t.elem->'value'->>'visible_name')",
+            "t.elem->'value'->>'visible_name', "
+            "(SELECT string_agg(f.file->>'visible_name', ', ' ORDER BY f.rn) "
+            "FROM jsonb_array_elements(CASE jsonb_typeof(t.elem->'value') "
+            "WHEN 'array' THEN t.elem->'value' ELSE '[]'::jsonb END) "
+            "WITH ORDINALITY AS f(file, rn)))",
         )
 
 
@@ -2968,6 +2973,8 @@ class BaserowAggJoin(TwoArgumentBaserowFunction):
         arg2: BaserowExpression[BaserowFormulaValidType],
     ) -> BaserowExpression[BaserowFormulaType]:
         if isinstance(arg1.expression_type, BaserowFormulaArrayType):
+            if arg1.expression_type.holds_files:
+                return BaserowArrayJoinFileVisibleNames()(arg1, arg2)
             return BaserowArrayJoinValues()(arg1, arg2)
         return func_call.with_valid_type(BaserowFormulaTextType())
 

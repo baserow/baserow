@@ -1567,6 +1567,9 @@ def test_v8_recalculates_the_formulas_casting_files_to_text(data_fixture):
     single_file = handler.create_field(
         user, table, "formula", name="single", formula="concat('x', index(field('file'), 0))"
     )
+    joined = handler.create_field(
+        user, table, "formula", name="joined", formula="join(field('file'), ',')"
+    )
     unchanged = handler.create_field(
         user,
         table,
@@ -1583,6 +1586,7 @@ def test_v8_recalculates_the_formulas_casting_files_to_text(data_fixture):
             f"index(field('{column}'),0,'single_file')),'')))",
             "x",
         ),
+        joined: (f"error_to_null(array_join_values(field('{column}'),','))", ""),
     }
     for field, (internal_formula, value) in legacy.items():
         FormulaField.objects.filter(id=field.id).update(
@@ -1591,13 +1595,18 @@ def test_v8_recalculates_the_formulas_casting_files_to_text(data_fixture):
         table.get_model().objects.update(**{field.db_column: value})
     FormulaField.objects.update(version=7)
 
-    assert formula_ids_casting_files_to_text() == {file_list.id, single_file.id}
+    assert formula_ids_casting_files_to_text() == {
+        file_list.id,
+        single_file.id,
+        joined.id,
+    }
 
     FormulaMigrationHandler.migrate_formulas_to_latest_version()
 
-    assert data_fixture.get_rows(fields=[file_list, single_file, unchanged]) == [
-        ["a.txt!", "xa.txt", "xa.txt"],
-        ["!", "x", "x"],
+    rows = data_fixture.get_rows(fields=[file_list, single_file, joined, unchanged])
+    assert rows == [
+        ["a.txt!", "xa.txt", "a.txt", "xa.txt"],
+        ["!", "x", "", "x"],
     ]
 
 
