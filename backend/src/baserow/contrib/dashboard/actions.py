@@ -83,7 +83,7 @@ class UpdateDashboardSharingActionType(UndoableActionType):
         _("Sharing settings updated"),
         DASHBOARD_ACTION_CONTEXT,
     )
-    analytics_params = ["dashboard_id"]
+    analytics_params = ["dashboard_id", "is_public", "is_password_protected"]
 
     @dataclass
     class Params:
@@ -93,6 +93,10 @@ class UpdateDashboardSharingActionType(UndoableActionType):
         # the password itself, exactly like `public_view_password` of views.
         data: dict[str, Any]
         original_data: dict[str, Any]
+        # The sharing state once updated, for analytics. None in actions stored
+        # before it was recorded.
+        is_public: bool | None = None
+        is_password_protected: bool | None = None
 
     @classmethod
     def do(cls, user: AbstractUser, dashboard_id: int, **values) -> Dashboard:
@@ -118,6 +122,8 @@ class UpdateDashboardSharingActionType(UndoableActionType):
                 dashboard.name,
                 result.new_values,
                 result.original_values,
+                dashboard.public,
+                dashboard.public_has_password,
             ),
             scope=cls.scope(dashboard.id),
             workspace=dashboard.workspace,
