@@ -499,6 +499,9 @@ class TeamHandler:
                 subj_kwargs["pk"] = pk_override
             bulk_teamsubjects.append(TeamSubject(**subj_kwargs))
 
+        from baserow_enterprise.teams.subjects import TeamSubjectType
+
+        TeamSubjectType.invalidate_usage_cache(team.id)
         return TeamSubject.objects.bulk_create(bulk_teamsubjects)
 
     def _check_subject_lookups(

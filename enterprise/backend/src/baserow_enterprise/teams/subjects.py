@@ -5,6 +5,7 @@ from django.contrib.auth.models import AbstractUser
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import CharField, Count, F, QuerySet, Value
 
+from baserow.core.cache import local_cache
 from baserow.core.models import Workspace
 from baserow.core.registries import SubjectType
 from baserow.core.types import Subject
@@ -19,6 +20,12 @@ class TeamSubjectType(SubjectType):
     type = "baserow_enterprise.Team"
     model_class = Team
     options_list_operation_type = ListTeamsOperationType.type
+
+    @classmethod
+    def invalidate_usage_cache(cls, team_id: int) -> None:
+        """Refresh request-local team metadata and membership data after writes."""
+        local_cache.delete(f"subject_{cls.type}_{team_id}_*")
+        local_cache.delete(f"usage_members_{cls.type}_{team_id}")
 
     def get_type_display_name(self):
         return "Team"
@@ -81,6 +88,20 @@ class TeamSubjectType(SubjectType):
 
     def get_serializer(self, model_instance, **kwargs):
         return SubjectTeamSerializer(model_instance, **kwargs)
+
+    def get_user_ids_included_in_subjects(
+        self, subjects: List[Team]
+    ) -> dict[int, set[int]]:
+        """Fetch human membership IDs for all teams without materializing users."""
+        included = {subject.id: set() for subject in subjects}
+        memberships = TeamSubject.objects_and_trash.filter(
+            team_id__in=included,
+            subject_type=ContentType.objects.get_for_model(User),
+            subject_id__in=User.objects.values("id"),
+        ).values_list("team_id", "subject_id")
+        for team_id, user_id in memberships:
+            included[team_id].add(user_id)
+        return included
 
     def get_users_included_in_subject(self, subject: Team) -> List[AbstractUser]:
         return list(

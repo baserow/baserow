@@ -1917,6 +1917,12 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
 
         return [True] * len(subjects)
 
+    def are_valid_usage_delegates(
+        self, subjects: List[Subject], workspace: "Workspace"
+    ) -> List[bool]:
+        """Return which subjects may be selected as delegates in this workspace."""
+        return self.are_in_workspace(subjects, workspace)
+
     def is_in_workspace(
         self,
         subject: Subject,
@@ -1960,6 +1966,17 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
         """
 
         pass
+
+    def get_user_ids_included_in_subjects(
+        self, subjects: List[Subject]
+    ) -> dict[int, set[int]]:
+        """Resolve included user IDs in bulk when the subject type supports it."""
+        return {
+            subject.id: {
+                user.id for user in self.get_users_included_in_subject(subject)
+            }
+            for subject in subjects
+        }
 
     @abc.abstractmethod
     def get_users_included_in_subject(self, subject) -> List["AbstractUser"]:
