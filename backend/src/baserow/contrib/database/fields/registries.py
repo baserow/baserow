@@ -74,6 +74,7 @@ from .exceptions import (
     ReadOnlyFieldHasNoInternalDbValueError,
 )
 from .fields import DurationFieldUsingPostgresFormatting
+from .mixins import get_date_format, get_time_format
 from .models import Field, FieldConstraint, LinkRowField
 from .utils import (
     DeferredForeignKeyUpdater,
@@ -1337,7 +1338,8 @@ class FieldType(
     ) -> Field:
         """
         Imported an exported serialized field dict that was exported via the
-        `export_serialized` method.
+        `export_serialized` method. An unsupported date format is stored as ISO and an
+        unsupported time format as 24 hour.
 
         :param table: The table where the field should be added to.
         :param serialized_values: The exported serialized field values that need to
@@ -1365,6 +1367,12 @@ class FieldType(
             id_mapping["database_field_names"][table.id] = {}
 
         serialized_copy = serialized_values.copy()
+        for key, get_supported in (
+            ("date_format", get_date_format),
+            ("date_time_format", get_time_format),
+        ):
+            if serialized_copy.get(key) is not None:
+                serialized_copy[key] = get_supported(serialized_copy[key])
         extension_values = serialized_copy.pop("extensions", {})
         field_id = serialized_copy.pop("id")
         serialized_copy.pop("type")

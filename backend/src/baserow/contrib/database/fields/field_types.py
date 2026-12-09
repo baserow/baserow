@@ -267,6 +267,7 @@ from .fields import (
 )
 from .fields import DurationField as DurationModelField
 from .handler import FieldHandler
+from .mixins import get_date_format
 from .models import (
     AbstractSelectOption,
     AutonumberField,
@@ -1998,9 +1999,10 @@ class DateFieldType(FieldType):
                 value = parser.isoparse(value)
             except Exception:
                 try:
-                    if instance.date_format == "EU":
+                    date_format = get_date_format(instance.date_format)
+                    if date_format == "EU":
                         value = parser.parse(value, dayfirst=True)
-                    elif instance.date_format == "ISO":
+                    elif date_format == "ISO":
                         value = parser.parse(value, yearfirst=True)
                     else:
                         value = parser.parse(value)
