@@ -456,6 +456,39 @@ describe('Selection change workflows', () => {
     })
   })
 
+  test('waits for the first opening to fetch records even after a reset', async () => {
+    const { wrapper, element } = await mountSelection('record_selector')
+    vi.useFakeTimers()
+    await testApp.store.dispatch('elementContent/triggerElementContentReset', {
+      element,
+    })
+    await vi.advanceTimersByTimeAsync(600)
+    expect(testApp.mock.history.post).toHaveLength(0)
+
+    await open(wrapper)
+    expect(testApp.mock.history.post).toHaveLength(1)
+    await close(wrapper)
+    await open(wrapper)
+    expect(testApp.mock.history.post).toHaveLength(1)
+  })
+
+  test('resolves each option suffix from the selector data source inside a Repeat', async () => {
+    const { wrapper } = await mountSelection('record_selector', {
+      withRepeat: true,
+      elementValues: {
+        option_name_suffix: { formula: "get('current_record.name')" },
+      },
+    })
+
+    await open(wrapper)
+
+    expect(
+      wrapper
+        .findAll('.ab-dropdownitem__item-link')
+        .map((option) => option.text())
+    ).toEqual(['Alpha - Alpha', 'Beta - Beta'])
+  })
+
   test('does not fire when a required dropdown option is selected again', async () => {
     const { wrapper } = await mountSelection('choice', {
       elementValues: {

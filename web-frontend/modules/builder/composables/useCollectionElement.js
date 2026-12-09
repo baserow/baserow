@@ -1,4 +1,4 @@
-import { ref, computed, watch, unref } from 'vue'
+import { ref, computed, watch, unref, onBeforeUnmount } from 'vue'
 import { useStore } from 'vuex'
 import { useNuxtApp } from '#app'
 import { DataProviderType } from '@baserow/modules/core/dataProviderTypes'
@@ -7,7 +7,7 @@ import { handleDispatchError } from '@baserow/modules/builder/utils/error'
 import _ from 'lodash'
 import { useElement } from './useElement'
 
-export function useCollectionElement(props) {
+export function useCollectionElement(props, { shouldFetch = () => true } = {}) {
   const store = useStore()
   const nuxtApp = useNuxtApp()
 
@@ -22,6 +22,14 @@ export function useCollectionElement(props) {
     applicationContext,
     elementType,
   } = allElement
+  const fetchAtLoad = unref(elementType).fetchAtLoad
+
+  // Only eagerly fetched collections need pagination and error state from SSR.
+  // Lazy dropdowns keep this state local to each instance.
+  const useCollectionState = (name, initialValue) =>
+    fetchAtLoad
+      ? useState(`element-${name}-${unref(element).id}`, () => initialValue)
+      : ref(initialValue)
 
   // =========
   // state
@@ -29,16 +37,10 @@ export function useCollectionElement(props) {
   const adhocFilters = ref()
   const adhocSortings = ref()
   const adhocSearch = ref()
-  const currentOffset = useState(`element-offset-${unref(element).id}`, () => 0)
-  const errorNotified = useState(
-    `element-error-notified-${unref(element).id}`,
-    () => false
-  )
+  const currentOffset = useCollectionState('offset', 0)
+  const errorNotified = useCollectionState('error-notified', false)
   const resetTimeout = ref(null)
-  const contentFetchEnabled = useState(
-    `element-content-fetch-enabled-${unref(element).id}`,
-    () => true
-  )
+  const contentFetchEnabled = useCollectionState('content-fetch-enabled', true)
 
   const reset = computed(() =>
     store.getters['elementContent/getReset'](unref(element))
@@ -128,7 +130,9 @@ export function useCollectionElement(props) {
     store.dispatch('elementContent/clearElementContent', payload)
 
   const canFetch = () => {
-    return !dataSourceInError.value && contentFetchEnabled.value
+    return (
+      shouldFetch() && !dataSourceInError.value && contentFetchEnabled.value
+    )
   }
 
   /** Override this if you want to handle content fetch errors */
@@ -175,7 +179,6 @@ export function useCollectionElement(props) {
       if (!errorNotified.value) {
         errorNotified.value = true
         const dsName = dataSource.value?.name
-        const t = nuxtApp.$i18n.t
 
         handleDispatchError(
           error,
@@ -204,6 +207,8 @@ export function useCollectionElement(props) {
       loadMore(true)
     }, 500)
   }
+
+  onBeforeUnmount(() => clearTimeout(resetTimeout.value))
 
   const getPerRecordApplicationContextAddition = ({
     applicationContext,
@@ -274,22 +279,18 @@ export function useCollectionElement(props) {
     }
   })
 
-  useAsyncData(
-    // Include uid in the cache key so a cross-page move (which generates a new
-    // uid via populateElement) always triggers a fresh fetch instead of returning
-    // the stale Nuxt-cached result and leaving contentLoading stuck at true.
-    () => `element-content-${unref(element).id}-${unref(element)._.uid}`,
-    async () => {
-      const elType = unref(elementType)
-      const el = unref(element)
-
-      if (elType.fetchAtLoad) {
+  if (fetchAtLoad) {
+    useAsyncData(
+      // Include uid so a cross-page move fetches fresh content instead of
+      // reusing a cached result and leaving contentLoading stuck at true.
+      () => `element-content-${unref(element).id}-${unref(element)._.uid}`,
+      async () => {
+        const el = unref(element)
         await fetchContent([0, el.items_per_page], false)
+        return {}
       }
-
-      return {}
-    }
-  )
+    )
+  }
 
   return {
     ...allElement,
