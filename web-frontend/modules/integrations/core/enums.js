@@ -22,3 +22,8 @@ export const POSTGRESQL_SSL_MODES = [
   'verify-ca',
   'verify-full',
 ]
+
+export const POSTGRESQL_QUERY_TYPE = 'postgresql_query'
+
+// Matches the backend's `POSTGRESQL_QUERY_MAX_RESULT_LIMIT`.
+export const POSTGRESQL_QUERY_MAX_RESULT_LIMIT = 100

@@ -1,7 +1,7 @@
 <template>
   <Avatar
     :image="integrationType.image || ''"
-    :icon="integrationType.iconClass || ''"
+    :icon="integrationType.image ? '' : integrationType.iconClass || ''"
     color="transparent"
     :size="size"
   />

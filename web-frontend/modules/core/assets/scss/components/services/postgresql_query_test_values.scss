@@ -1,0 +1,73 @@
+// Asks for the values of a test of a PostgreSQL query, above its Test button.
+.postgresql-query-test-values {
+  width: 380px;
+  padding: 0;
+}
+
+.postgresql-query-test-values__head {
+  padding: 14px 16px 10px;
+}
+
+.postgresql-query-test-values__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: $palette-neutral-1200;
+}
+
+.postgresql-query-test-values__description {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: $palette-neutral-900;
+}
+
+.postgresql-query-test-values__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px 14px;
+}
+
+.postgresql-query-test-values__row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+
+// The chip of the value, as the query shows it, lined up with its input.
+.postgresql-query-test-values__chip.postgresql-query-value {
+  max-width: 100%;
+  margin-top: 6px;
+  cursor: default;
+}
+
+.postgresql-query-test-values__field {
+  min-width: 0;
+}
+
+.postgresql-query-test-values__hint {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  color: $palette-neutral-700;
+
+  @extend %ellipsis;
+}
+
+.postgresql-query-test-values__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid $palette-neutral-200;
+  background-color: $palette-neutral-25;
+}
+
+.postgresql-query-test-values__error {
+  margin-top: 4px;
+  color: $palette-red-800;
+  font-size: 12px;
+  line-height: 16px;
+}

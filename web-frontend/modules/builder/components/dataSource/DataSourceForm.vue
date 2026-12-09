@@ -108,6 +108,7 @@ import applicationContext from '@baserow/modules/builder/mixins/applicationConte
 import { required, requiredIf, maxLength, helpers } from '@vuelidate/validators'
 import { DATA_PROVIDERS_ALLOWED_DATA_SOURCES } from '@baserow/modules/builder/enums'
 import { getNextAvailableNameInSequence } from '@baserow/modules/core/utils/string'
+import { createFormulaData } from '@baserow/modules/builder/utils/formulaData'
 
 export default {
   name: 'DataSourceForm',
@@ -116,6 +117,13 @@ export default {
   provide() {
     return {
       dataProvidersAllowed: DATA_PROVIDERS_ALLOWED_DATA_SOURCES,
+      // The data of the page, for service forms that read data paths without
+      // a formula input, e.g. to name the data in a PostgreSQL query.
+      formulaData: createFormulaData(
+        this,
+        DATA_PROVIDERS_ALLOWED_DATA_SOURCES,
+        () => this.applicationContext
+      ),
       // Shared by the service form, which can have a Test button of its own,
       // and the test form showing the result.
       dataSourceTest: this.dataSourceTest,

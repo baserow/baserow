@@ -1,10 +1,14 @@
 from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
 
+from baserow.contrib.integrations.postgresql.models import PostgreSQLQueryParameter
+from baserow.core.formula.serializers import FormulaSerializerField
 from baserow.core.postgresql.connection import (
     DEFAULT_PORT,
     DEFAULT_SSLMODE,
     SSLMODE_CHOICES,
 )
+from baserow.core.postgresql.query import PARAMETER_NAME_PATTERN
 
 
 class PostgreSQLTestConnectionSerializer(serializers.Serializer):
@@ -71,3 +75,27 @@ class PostgreSQLTestUnsavedConnectionRequestSerializer(
         default=DEFAULT_SSLMODE,
         help_text="How the connection uses SSL.",
     )
+
+
+def validate_postgresql_parameter_name(value):
+    if not PARAMETER_NAME_PATTERN.match(value):
+        raise ValidationError(
+            "The name must start with a letter or an underscore, and contain only "
+            "letters, digits and underscores."
+        )
+    return value
+
+
+class PostgreSQLQueryParameterSerializer(serializers.ModelSerializer):
+    """
+    Serializer for the PostgreSQLQueryParameter model.
+    """
+
+    key = serializers.CharField(
+        max_length=63, validators=[validate_postgresql_parameter_name]
+    )
+    value = FormulaSerializerField()
+
+    class Meta:
+        model = PostgreSQLQueryParameter
+        fields = ["id", "key", "value"]

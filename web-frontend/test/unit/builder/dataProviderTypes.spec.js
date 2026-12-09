@@ -1310,4 +1310,21 @@ describe('Builder data provider types', () => {
       properties: { 10: { ...contextDataSchema, order: 0 } },
     })
   })
+
+  test('says where the editor takes the data of a provider from', () => {
+    const registry = testApp.getRegistry()
+    const get = (type) => registry.get('builderDataProvider', type)
+    const viewingAs = {
+      userSourceUser: { authenticated: true, user: { username: 'Ada' } },
+    }
+
+    expect(get('page_parameter').getEditorValueSource({})).toBe(
+      'dataProviderType.pageParameterValueSource'
+    )
+    expect(get('user').getEditorValueSource({ builder: viewingAs })).toBe(
+      'dataProviderType.userValueSource'
+    )
+    expect(get('user').getEditorValueSource({ builder: {} })).toBe('')
+    expect(get('data_source').getEditorValueSource({})).toBe('')
+  })
 })

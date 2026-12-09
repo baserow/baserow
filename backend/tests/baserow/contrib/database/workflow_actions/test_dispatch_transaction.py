@@ -198,6 +198,7 @@ def test_only_services_that_reach_outside_are_external():
         "smtp_email",
         "slack_write_message",
         "ai_agent",
+        "postgresql_query",
         # Enterprise, posting to Microsoft Graph.
         "microsoft_teams_write_message",
     }

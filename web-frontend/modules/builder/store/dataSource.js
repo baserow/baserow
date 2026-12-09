@@ -170,14 +170,15 @@ const actions = {
    */
   async simulateDispatch(
     { commit, getters },
-    { page, dataSourceId, dispatchContext }
+    { page, dataSourceId, dispatchContext, testValues = null }
   ) {
     const { $client } = this
     const dataSource = getters.getPageDataSourceById(page, dataSourceId)
 
     const { data } = await DataSourceService($client).simulateDispatch(
       dataSourceId,
-      dispatchContext
+      dispatchContext,
+      testValues
     )
     commit('FULL_UPDATE_ITEM', { page, dataSource, values: data })
     return data
