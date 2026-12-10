@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fixes the HTTP request data source sending several requests when tested, saved or when a page loads",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-09"
+}
