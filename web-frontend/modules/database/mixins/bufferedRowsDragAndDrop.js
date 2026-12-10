@@ -114,6 +114,12 @@ export default {
      * dragging state already, it must be started if the user moves more than 3 pixels.
      */
     async rowMove(event) {
+      if (event.type === 'mousemove' && (event.buttons & 1) === 0) {
+        this.cancelDraggingRow()
+        this.rowCancel()
+        return
+      }
+
       if (
         this.dragAndDropDraggingRow === null &&
         // We only want to allow ordering by drag and drop if there aren't any

@@ -23,7 +23,10 @@ describe('bufferedRowsDragAndDrop', () => {
     const getters = reactive({
       'page/view/gallery/getDraggingRow': draggingRow,
     })
-    const dispatch = vi.fn((action) => {
+    const dispatch = vi.fn((action, payload) => {
+      if (action === 'page/view/gallery/startRowDrag') {
+        getters['page/view/gallery/getDraggingRow'] = payload.row
+      }
       if (action === 'page/view/gallery/cancelRowDrag') {
         getters['page/view/gallery/getDraggingRow'] = null
       }
@@ -71,6 +74,32 @@ describe('bufferedRowsDragAndDrop', () => {
       expect.anything()
     )
     expect(wrapper.vm.clicked).toEqual([moss])
+    wrapper.unmount()
+  })
+
+  test('moving the mouse after a lost release cancels the drag instead of saving it', async () => {
+    const { wrapper, dispatch, press } = mountCards()
+
+    wrapper.vm.rowDown(press, fern)
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { clientX: 50, clientY: 50, buttons: 1 })
+    )
+    await vi.waitFor(() =>
+      expect(wrapper.vm.dragAndDropDraggingRow).toEqual(fern)
+    )
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { clientX: 90, clientY: 90, buttons: 0 })
+    )
+    window.dispatchEvent(new MouseEvent('mouseup'))
+
+    expect(dispatch).toHaveBeenCalledWith(
+      'page/view/gallery/cancelRowDrag',
+      expect.objectContaining({ row: fern })
+    )
+    expect(dispatch).not.toHaveBeenCalledWith(
+      'page/view/gallery/stopRowDrag',
+      expect.anything()
+    )
     wrapper.unmount()
   })
 })
