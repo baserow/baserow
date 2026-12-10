@@ -461,6 +461,9 @@ class IntegrationService:
                 integration_type, application, before=before, **prepared_values
             )
 
+        new_integration = self._with_usage_permissions(
+            user, [self.handler.get_integration(new_integration.id, with_cache=True)]
+        )[0]
         integration_created.send(
             self,
             integration=new_integration,
@@ -468,9 +471,7 @@ class IntegrationService:
             before_id=before.id if before else None,
         )
 
-        return self._with_usage_permissions(
-            user, [self.handler.get_integration(new_integration.id, with_cache=True)]
-        )[0]
+        return new_integration
 
     def _check_secret_dependencies(
         self,
