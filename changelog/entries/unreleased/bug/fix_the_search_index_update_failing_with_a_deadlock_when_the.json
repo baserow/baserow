@@ -2,7 +2,7 @@
     "type": "bug",
     "message": "Fix the search index update failing with a deadlock when the same cells are edited while it runs",
     "issue_origin": "github",
-    "issue_number": null,
+    "issue_number": 7125,
     "domain": "database",
     "bullet_points": [],
     "created_at": "2026-12-10"
