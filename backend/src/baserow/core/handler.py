@@ -209,34 +209,39 @@ class CoreHandler:
         Uncached reads neither consume nor replace the request's data snapshot.
         """
         subjects = {}
-        unresolved = defaultdict(set)
-        missing = object()
-        for type_name, subject_id in set(references):
-            key = f"subject_{type_name}_{subject_id}_{include_trash}"
-            subject = local_cache.get_if_cached(key, missing) if with_cache else missing
-            if subject is missing:
-                unresolved[type_name].add(subject_id)
-            else:
-                subjects[(type_name, subject_id)] = subject
-        for type_name, ids in unresolved.items():
-            subject_type = subject_type_registry.registry.get(type_name)
-            queryset = (
-                subject_type.get_queryset(include_trash=include_trash)
-                if subject_type
-                else None
-            )
-            loaded = (
-                {subject.id: subject for subject in queryset.filter(id__in=ids)}
-                if queryset is not None
-                else {}
-            )
-            for subject_id in ids:
-                subject = loaded.get(subject_id)
-                if with_cache:
-                    local_cache.get(
-                        f"subject_{type_name}_{subject_id}_{include_trash}", subject
+        ids_by_type = defaultdict(set)
+        for type_name, subject_id in references:
+            ids_by_type[type_name].add(subject_id)
+
+        for type_name, ids in ids_by_type.items():
+            loaded = None
+
+            def load_subject(subject_id: int) -> Subject | None:
+                """Load this type's batch once, on the first cache miss."""
+                nonlocal loaded
+                if loaded is None:
+                    subject_type = subject_type_registry.registry.get(type_name)
+                    queryset = (
+                        subject_type.get_queryset(include_trash=include_trash)
+                        if subject_type
+                        else None
                     )
-                subjects[(type_name, subject_id)] = subject
+                    loaded = (
+                        {subject.id: subject for subject in queryset.filter(id__in=ids)}
+                        if queryset is not None
+                        else {}
+                    )
+                return loaded.get(subject_id)
+
+            for subject_id in ids:
+                subjects[(type_name, subject_id)] = (
+                    local_cache.get(
+                        f"subject_{type_name}_{subject_id}_{include_trash}",
+                        lambda: load_subject(subject_id),
+                    )
+                    if with_cache
+                    else load_subject(subject_id)
+                )
         return subjects
 
     default_create_allowed_fields = ["name", "init_with_data"]
