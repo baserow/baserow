@@ -1,6 +1,9 @@
 from django.urls import include, path
 
-from ..integrations.microsoft_teams.api import urls as microsoft_teams_urls
+from baserow_enterprise.integrations.microsoft_teams.api import (
+    urls as microsoft_teams_urls,
+)
+
 from .admin import urls as admin_urls
 from .agent_permissions import urls as agent_permissions_urls
 from .agent_public_chat import urls as agent_public_chat_urls
