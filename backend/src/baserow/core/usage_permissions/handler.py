@@ -4,7 +4,6 @@ from django.db.models import Model, QuerySet
 
 from rest_framework import serializers
 
-from baserow.core.cache import local_cache
 from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.models import Workspace
 from baserow.core.registries import subject_type_registry
@@ -93,46 +92,6 @@ class UsagePermissions:
             ).items()
             if subject is not None
         }
-
-    @classmethod
-    def prepare_subject_names(cls, policies: list[UsagePolicy]) -> None:
-        """Load unique delegate references for the policies in one response."""
-        cls.subjects(
-            [entry for policy in policies if policy for entry in policy],
-            with_cache=True,
-        )
-
-    @classmethod
-    def prepare_usage_permissions(cls, policies: list[UsagePolicy]) -> None:
-        """Preload raw team membership data shared by response policy checks."""
-        if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
-            return
-        team_entries = [
-            entry
-            for policy in policies
-            if policy
-            for entry in policy
-            if entry["subject_type"] == "baserow_enterprise.Team"
-        ]
-        subjects = cls.subjects(team_entries, with_cache=True)
-        subject_type = subject_type_registry.registry.get("baserow_enterprise.Team")
-        if subject_type is None or not subjects:
-            return
-        missing = object()
-        unresolved = [
-            subject
-            for (type_name, _), subject in subjects.items()
-            if local_cache.get_if_cached(
-                f"usage_members_{type_name}_{subject.id}", missing
-            )
-            is missing
-        ]
-        if unresolved:
-            included = subject_type.get_user_ids_included_in_subjects(unresolved)
-            for subject_id, user_ids in included.items():
-                local_cache.get(
-                    f"usage_members_{subject_type.type}_{subject_id}", user_ids
-                )
 
     @classmethod
     def validate(
