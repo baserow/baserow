@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "message": "Add Google Sheets spreadsheet, worksheet and row services using shared Google connections",
+  "issue_origin": "github",
+  "issue_number": 7131,
+  "domain": "integration",
+  "bullet_points": [],
+  "created_at": "2026-12-10"
+}

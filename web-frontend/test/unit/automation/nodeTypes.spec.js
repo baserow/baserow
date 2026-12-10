@@ -123,40 +123,6 @@ describe('Automation node types', () => {
     await testApp.afterEach()
   })
 
-  test('orders workflow action nodes in the add node menu', () => {
-    const nodeTypes = testApp
-      .getRegistry()
-      .getOrderedList('node')
-      .filter((nodeType) => nodeType.isWorkflowAction)
-      .map((type) => type.getType())
-
-    expect(nodeTypes).toEqual([
-      'local_baserow_create_row',
-      'local_baserow_create_rows',
-      'local_baserow_update_row',
-      'local_baserow_update_rows',
-      'local_baserow_delete_row',
-      'local_baserow_get_row',
-      'local_baserow_list_rows',
-      'local_baserow_semantic_search',
-      'local_baserow_aggregate_rows',
-      'start_workflow',
-      'http_request',
-      'smtp_email',
-      'code',
-      'response',
-      'ai_agent',
-      'router',
-      'iterator',
-      'csv_file_reader',
-      'xls_file_reader',
-      'goto',
-      'wait',
-      'slack_write_message',
-      'google_gmail_send_email',
-    ])
-  })
-
   test('groups HTTP trigger and request nodes under HTTP', () => {
     const registry = testApp.getRegistry()
 

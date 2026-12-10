@@ -21,6 +21,16 @@ from baserow.contrib.builder.workflow_actions.models import (
     CoreHTTPRequestWorkflowAction,
     CoreSMTPEmailWorkflowAction,
     CoreStartWorkflowWorkflowAction,
+    GoogleSheetsAppendRowsWorkflowAction,
+    GoogleSheetsBatchUpdateValuesWorkflowAction,
+    GoogleSheetsClearRangeWorkflowAction,
+    GoogleSheetsCreateSpreadsheetWorkflowAction,
+    GoogleSheetsCreateWorksheetWorkflowAction,
+    GoogleSheetsDeleteRowsWorkflowAction,
+    GoogleSheetsDeleteWorksheetWorkflowAction,
+    GoogleSheetsInsertRowsWorkflowAction,
+    GoogleSheetsRenameWorksheetWorkflowAction,
+    GoogleSheetsUpdateRangeWorkflowAction,
     LocalBaserowCreateRowsWorkflowAction,
     LocalBaserowCreateRowWorkflowAction,
     LocalBaserowDeleteRowWorkflowAction,
@@ -45,6 +55,18 @@ from baserow.contrib.integrations.core.service_types import (
 )
 from baserow.contrib.integrations.google.service_types import (
     GoogleGmailSendEmailServiceType,
+)
+from baserow.contrib.integrations.google.sheets_service_types import (
+    GoogleSheetsAppendRowsServiceType,
+    GoogleSheetsBatchUpdateValuesServiceType,
+    GoogleSheetsClearRangeServiceType,
+    GoogleSheetsCreateSpreadsheetServiceType,
+    GoogleSheetsCreateWorksheetServiceType,
+    GoogleSheetsDeleteRowsServiceType,
+    GoogleSheetsDeleteWorksheetServiceType,
+    GoogleSheetsInsertRowsServiceType,
+    GoogleSheetsRenameWorksheetServiceType,
+    GoogleSheetsUpdateRangeServiceType,
 )
 from baserow.contrib.integrations.local_baserow.mixins import (
     UpdateRowRequiresRowIdMixin,
@@ -648,5 +670,135 @@ class GoogleGmailSendEmailWorkflowActionType(BuilderWorkflowServiceActionType):
         return {
             "service": pytest_data_fixture.create_service(
                 GoogleGmailSendEmailServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsCreateSpreadsheetWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_sheets_create_spreadsheet"
+    model_class = GoogleSheetsCreateSpreadsheetWorkflowAction
+    service_type = GoogleSheetsCreateSpreadsheetServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsCreateSpreadsheetServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsCreateWorksheetWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_sheets_create_worksheet"
+    model_class = GoogleSheetsCreateWorksheetWorkflowAction
+    service_type = GoogleSheetsCreateWorksheetServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsCreateWorksheetServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsRenameWorksheetWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_sheets_rename_worksheet"
+    model_class = GoogleSheetsRenameWorksheetWorkflowAction
+    service_type = GoogleSheetsRenameWorksheetServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsRenameWorksheetServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsDeleteWorksheetWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_sheets_delete_worksheet"
+    model_class = GoogleSheetsDeleteWorksheetWorkflowAction
+    service_type = GoogleSheetsDeleteWorksheetServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsDeleteWorksheetServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsAppendRowsWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_sheets_append_rows"
+    model_class = GoogleSheetsAppendRowsWorkflowAction
+    service_type = GoogleSheetsAppendRowsServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsAppendRowsServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsUpdateRangeWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_sheets_update_range"
+    model_class = GoogleSheetsUpdateRangeWorkflowAction
+    service_type = GoogleSheetsUpdateRangeServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsUpdateRangeServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsBatchUpdateValuesWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_sheets_batch_update_values"
+    model_class = GoogleSheetsBatchUpdateValuesWorkflowAction
+    service_type = GoogleSheetsBatchUpdateValuesServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsBatchUpdateValuesServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsClearRangeWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_sheets_clear_range"
+    model_class = GoogleSheetsClearRangeWorkflowAction
+    service_type = GoogleSheetsClearRangeServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsClearRangeServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsInsertRowsWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_sheets_insert_rows"
+    model_class = GoogleSheetsInsertRowsWorkflowAction
+    service_type = GoogleSheetsInsertRowsServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsInsertRowsServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsDeleteRowsWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_sheets_delete_rows"
+    model_class = GoogleSheetsDeleteRowsWorkflowAction
+    service_type = GoogleSheetsDeleteRowsServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsDeleteRowsServiceType.model_class, integration=None
             )
         }

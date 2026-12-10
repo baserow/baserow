@@ -39,6 +39,21 @@ from baserow.contrib.automation.nodes.models import (
     CoreStartWorkflowActionNode,
     CoreWaitActionNode,
     GoogleGmailSendEmailActionNode,
+    GoogleSheetsAppendRowsActionNode,
+    GoogleSheetsBatchUpdateValuesActionNode,
+    GoogleSheetsClearRangeActionNode,
+    GoogleSheetsCreateSpreadsheetActionNode,
+    GoogleSheetsCreateWorksheetActionNode,
+    GoogleSheetsDeleteRowsActionNode,
+    GoogleSheetsDeleteWorksheetActionNode,
+    GoogleSheetsFindRowsActionNode,
+    GoogleSheetsGetSpreadsheetActionNode,
+    GoogleSheetsInsertRowsActionNode,
+    GoogleSheetsListRowsActionNode,
+    GoogleSheetsListWorksheetsActionNode,
+    GoogleSheetsReadRangeActionNode,
+    GoogleSheetsRenameWorksheetActionNode,
+    GoogleSheetsUpdateRangeActionNode,
     LocalBaserowAggregateRowsActionNode,
     LocalBaserowCreateRowActionNode,
     LocalBaserowCreateRowsActionNode,
@@ -79,6 +94,23 @@ from baserow.contrib.integrations.core.service_types import (
 )
 from baserow.contrib.integrations.google.service_types import (
     GoogleGmailSendEmailServiceType,
+)
+from baserow.contrib.integrations.google.sheets_service_types import (
+    GoogleSheetsAppendRowsServiceType,
+    GoogleSheetsBatchUpdateValuesServiceType,
+    GoogleSheetsClearRangeServiceType,
+    GoogleSheetsCreateSpreadsheetServiceType,
+    GoogleSheetsCreateWorksheetServiceType,
+    GoogleSheetsDeleteRowsServiceType,
+    GoogleSheetsDeleteWorksheetServiceType,
+    GoogleSheetsFindRowsServiceType,
+    GoogleSheetsGetSpreadsheetServiceType,
+    GoogleSheetsInsertRowsServiceType,
+    GoogleSheetsListRowsServiceType,
+    GoogleSheetsListWorksheetsServiceType,
+    GoogleSheetsReadRangeServiceType,
+    GoogleSheetsRenameWorksheetServiceType,
+    GoogleSheetsUpdateRangeServiceType,
 )
 from baserow.contrib.integrations.local_baserow.mixins import (
     UpdateRowRequiresRowIdMixin,
@@ -1059,5 +1091,215 @@ class GoogleGmailSendEmailActionNodeType(AutomationActionNodeType):
         return {
             "service": pytest_data_fixture.create_service(
                 GoogleGmailSendEmailServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsCreateSpreadsheetActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_create_spreadsheet"
+    model_class = GoogleSheetsCreateSpreadsheetActionNode
+    service_type = GoogleSheetsCreateSpreadsheetServiceType.type
+    display_name = _("Google Sheets create spreadsheet")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsCreateSpreadsheetServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsGetSpreadsheetActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_get_spreadsheet"
+    model_class = GoogleSheetsGetSpreadsheetActionNode
+    service_type = GoogleSheetsGetSpreadsheetServiceType.type
+    display_name = _("Google Sheets get spreadsheet")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsGetSpreadsheetServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsListWorksheetsActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_list_worksheets"
+    model_class = GoogleSheetsListWorksheetsActionNode
+    service_type = GoogleSheetsListWorksheetsServiceType.type
+    display_name = _("Google Sheets list worksheets")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsListWorksheetsServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsCreateWorksheetActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_create_worksheet"
+    model_class = GoogleSheetsCreateWorksheetActionNode
+    service_type = GoogleSheetsCreateWorksheetServiceType.type
+    display_name = _("Google Sheets create worksheet")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsCreateWorksheetServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsRenameWorksheetActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_rename_worksheet"
+    model_class = GoogleSheetsRenameWorksheetActionNode
+    service_type = GoogleSheetsRenameWorksheetServiceType.type
+    display_name = _("Google Sheets rename worksheet")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsRenameWorksheetServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsDeleteWorksheetActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_delete_worksheet"
+    model_class = GoogleSheetsDeleteWorksheetActionNode
+    service_type = GoogleSheetsDeleteWorksheetServiceType.type
+    display_name = _("Google Sheets delete worksheet")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsDeleteWorksheetServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsReadRangeActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_read_range"
+    model_class = GoogleSheetsReadRangeActionNode
+    service_type = GoogleSheetsReadRangeServiceType.type
+    display_name = _("Google Sheets read range")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsReadRangeServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsListRowsActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_list_rows"
+    model_class = GoogleSheetsListRowsActionNode
+    service_type = GoogleSheetsListRowsServiceType.type
+    display_name = _("Google Sheets list rows")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsListRowsServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsFindRowsActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_find_rows"
+    model_class = GoogleSheetsFindRowsActionNode
+    service_type = GoogleSheetsFindRowsServiceType.type
+    display_name = _("Google Sheets find rows")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsFindRowsServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsAppendRowsActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_append_rows"
+    model_class = GoogleSheetsAppendRowsActionNode
+    service_type = GoogleSheetsAppendRowsServiceType.type
+    display_name = _("Google Sheets append rows")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsAppendRowsServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsUpdateRangeActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_update_range"
+    model_class = GoogleSheetsUpdateRangeActionNode
+    service_type = GoogleSheetsUpdateRangeServiceType.type
+    display_name = _("Google Sheets update range")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsUpdateRangeServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsBatchUpdateValuesActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_batch_update_values"
+    model_class = GoogleSheetsBatchUpdateValuesActionNode
+    service_type = GoogleSheetsBatchUpdateValuesServiceType.type
+    display_name = _("Google Sheets batch update values")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsBatchUpdateValuesServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsClearRangeActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_clear_range"
+    model_class = GoogleSheetsClearRangeActionNode
+    service_type = GoogleSheetsClearRangeServiceType.type
+    display_name = _("Google Sheets clear range")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsClearRangeServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsInsertRowsActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_insert_rows"
+    model_class = GoogleSheetsInsertRowsActionNode
+    service_type = GoogleSheetsInsertRowsServiceType.type
+    display_name = _("Google Sheets insert rows")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsInsertRowsServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleSheetsDeleteRowsActionNodeType(AutomationActionNodeType):
+    type = "google_sheets_delete_rows"
+    model_class = GoogleSheetsDeleteRowsActionNode
+    service_type = GoogleSheetsDeleteRowsServiceType.type
+    display_name = _("Google Sheets delete rows")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleSheetsDeleteRowsServiceType.model_class, integration=None
             )
         }

@@ -1,3 +1,20 @@
+import {
+  GoogleSheetsCreateSpreadsheetServiceType,
+  GoogleSheetsGetSpreadsheetServiceType,
+  GoogleSheetsListWorksheetsServiceType,
+  GoogleSheetsCreateWorksheetServiceType,
+  GoogleSheetsRenameWorksheetServiceType,
+  GoogleSheetsDeleteWorksheetServiceType,
+  GoogleSheetsReadRangeServiceType,
+  GoogleSheetsListRowsServiceType,
+  GoogleSheetsFindRowsServiceType,
+  GoogleSheetsAppendRowsServiceType,
+  GoogleSheetsUpdateRangeServiceType,
+  GoogleSheetsBatchUpdateValuesServiceType,
+  GoogleSheetsClearRangeServiceType,
+  GoogleSheetsInsertRowsServiceType,
+  GoogleSheetsDeleteRowsServiceType,
+} from '@baserow/modules/integrations/google/sheetsServiceTypes'
 import { Registerable } from '@baserow/modules/core/registry'
 import {
   ActionNodeTypeMixin,
@@ -1666,6 +1683,396 @@ export class GoogleGmailSendEmailActionNodeType extends ActionNodeTypeMixin(
     return this.app.$registry.get(
       'service',
       GoogleGmailSendEmailServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsCreateSpreadsheetActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_create_spreadsheet'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_create_spreadsheet')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsCreateSpreadsheetServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsGetSpreadsheetActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_get_spreadsheet'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_get_spreadsheet')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsGetSpreadsheetServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsListWorksheetsActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_list_worksheets'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_list_worksheets')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsListWorksheetsServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsCreateWorksheetActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_create_worksheet'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_create_worksheet')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsCreateWorksheetServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsRenameWorksheetActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_rename_worksheet'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_rename_worksheet')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsRenameWorksheetServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsDeleteWorksheetActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_delete_worksheet'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_delete_worksheet')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsDeleteWorksheetServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsReadRangeActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_read_range'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_read_range')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsReadRangeServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsListRowsActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_list_rows'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_list_rows')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsListRowsServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsFindRowsActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_find_rows'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_find_rows')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsFindRowsServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsAppendRowsActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_append_rows'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_append_rows')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsAppendRowsServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsUpdateRangeActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_update_range'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_update_range')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsUpdateRangeServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsBatchUpdateValuesActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_batch_update_values'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_batch_update_values')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsBatchUpdateValuesServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsClearRangeActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_clear_range'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_clear_range')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsClearRangeServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsInsertRowsActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_insert_rows'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_insert_rows')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsInsertRowsServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleSheetsDeleteRowsActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_sheets_delete_rows'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_delete_rows')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsDeleteRowsServiceType.getType()
     )
   }
   getDefaultLabel() {

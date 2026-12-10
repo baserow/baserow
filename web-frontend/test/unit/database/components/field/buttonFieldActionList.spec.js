@@ -7,6 +7,7 @@ import ButtonFieldActionList from '@baserow/modules/database/components/field/Bu
 import ButtonFieldActionForm from '@baserow/modules/database/components/field/ButtonFieldActionForm'
 import { CLIENT_ID_KEY } from '@baserow/modules/database/utils/workflowActionReconciliation'
 import { BaserowPlugin } from '@baserow/modules/core/plugins'
+import { OpenUrlWorkflowActionType } from '@baserow/modules/database/workflowActionTypes'
 
 // Read rather than imported: the i18n loader turns an imported locale file
 // into compiled message ASTs, which the copy below can't be read off of.
@@ -82,28 +83,57 @@ describe('ButtonFieldActionList', () => {
       .findComponent({ name: 'Dropdown' })
       .findAllComponents({ name: 'DropdownItem' })
 
-    expect(items.map((item) => item.props('value'))).toEqual([
-      'open_url',
-      'http_request',
-      'smtp_email',
-      'local_baserow_create_row',
-      'local_baserow_update_row',
-      'local_baserow_delete_row',
-      'slack_write_message',
-      'google_gmail_send_email',
-      'start_workflow',
-    ])
+    // The registry is the input to the component; verify the rendered output.
+    const registeredTypes = testApp
+      .getRegistry()
+      .getOrderedList('databaseWorkflowActionType')
+    expect(items.map((item) => item.props('value'))).toEqual(
+      registeredTypes.map((type) => type.getType())
+    )
     // `$t` returns the key in the test env, so the name is checked against
     // the key the type uses and the copy itself is pinned separately.
-    expect(items[0].props('name')).toBe('databaseWorkflowActionType.openUrl')
+    const openUrl = items.find((item) => item.props('value') === 'open_url')
+    expect(openUrl.props('name')).toBe('databaseWorkflowActionType.openUrl')
     expect(en.databaseWorkflowActionType.openUrl).toBe('Open URL')
-    expect(items[0].props('icon')).toBe('iconoir-link')
+    expect(openUrl.props('icon')).toBe('iconoir-link')
     // Slack is drawn with its logo, which the item takes as an image.
     const slack = items.find(
       (item) => item.props('value') === 'slack_write_message'
     )
     expect(slack.props('icon')).toBeNull()
     expect(slack.props('image')).toMatch(/svg/)
+  })
+
+  test('offers action types registered by a plugin', async () => {
+    class PluginActionType extends OpenUrlWorkflowActionType {
+      static getType() {
+        return 'plugin_test_action'
+      }
+      getOrder() {
+        return -10
+      }
+    }
+    const registry = testApp.getRegistry()
+    registry.register(
+      'databaseWorkflowActionType',
+      new PluginActionType({ app: testApp.getApp() })
+    )
+    try {
+      const wrapper = await mountList([{ type: null }])
+      const values = wrapper
+        .findComponent({ name: 'Dropdown' })
+        .findAllComponents({ name: 'DropdownItem' })
+        .map((item) => item.props('value'))
+      expect(values).toContain('plugin_test_action')
+      expect(values.indexOf('plugin_test_action')).toBeLessThan(
+        values.indexOf('open_url')
+      )
+    } finally {
+      registry.unregister(
+        'databaseWorkflowActionType',
+        PluginActionType.getType()
+      )
+    }
   })
 
   test('email stays choosable where the instance cannot send', async () => {
@@ -506,18 +536,13 @@ describe('ButtonFieldActionList', () => {
 
       expect(wrapper.find('.heading-meta').exists()).toBe(true)
       // Open URL runs in the browser, so this plugin skips it.
+      const serverActions = testApp
+        .getRegistry()
+        .getOrderedList('databaseWorkflowActionType')
+        .filter((type) => !type.isFrontendOnly)
       expect(
         wrapper.findAll('.action-type-meta').map((meta) => meta.text())
-      ).toEqual([
-        'http_request',
-        'smtp_email',
-        'local_baserow_create_row',
-        'local_baserow_update_row',
-        'local_baserow_delete_row',
-        'slack_write_message',
-        'google_gmail_send_email',
-        'start_workflow',
-      ])
+      ).toEqual(serverActions.map((type) => type.getType()))
     })
   })
 

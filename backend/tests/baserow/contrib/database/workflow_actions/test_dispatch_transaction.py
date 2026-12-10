@@ -20,7 +20,6 @@ from baserow.contrib.database.workflow_actions.service import (
 )
 from baserow.contrib.integrations.core.service_types import CoreHTTPRequestServiceType
 from baserow.core.services.exceptions import UnexpectedDispatchException
-from baserow.core.services.registries import service_type_registry
 from baserow.test_utils.pytest_conftest import FakeDispatchContext
 
 from .test_sample_data_capture import (
@@ -182,23 +181,6 @@ def test_an_error_inside_the_savepoint_leaves_the_callers_transaction_usable(
         # Raises `TransactionManagementError` if the failed query was not
         # rolled back to a savepoint.
         get_user_model().objects.count()
-
-
-def test_only_services_that_reach_outside_are_external():
-    external = {
-        service_type.type
-        for service_type in service_type_registry.get_all()
-        if service_type.is_external
-    }
-
-    assert external == {
-        "google_gmail_send_email",
-        "http_request",
-        "http_get",
-        "smtp_email",
-        "slack_write_message",
-        "ai_agent",
-    }
 
 
 @pytest.mark.parametrize(

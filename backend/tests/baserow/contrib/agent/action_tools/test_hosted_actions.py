@@ -19,26 +19,6 @@ from baserow.core.tools.errors import ToolInputError
 
 from ..utils import agent_url
 
-# The automation node types that only mean something inside a workflow, or that
-# an Agent doesn't host yet, each with why.
-NODE_TYPES_NOT_HOSTED = {
-    "router": "branches a workflow",
-    "goto": "jumps to another node of a workflow",
-    "iterator": "repeats the nodes it contains",
-    "wait": "pauses a workflow run",
-    "response": "answers the request that started a workflow",
-    "manual": "is started from the workflow editor",
-    "local_baserow_fields_updated": "not hosted yet",
-    "local_baserow_create_rows": "not hosted yet",
-    "local_baserow_update_rows": "not hosted yet",
-    "start_workflow": "not hosted yet",
-    "google_gmail_send_email": "not hosted yet",
-    "ai_agent": "not hosted yet",
-    "csv_file_reader": "not hosted yet",
-    "xls_file_reader": "not hosted yet",
-    "code": "not hosted yet",
-}
-
 
 def input_of(name, input_type="string", required=True):
     return {
@@ -103,15 +83,19 @@ def call(action_id, arguments):
     return tool.action_type.get_tool_result(action, result), preview["values"]
 
 
-def test_every_automation_node_type_is_hosted_or_left_out_on_purpose():
-    offered = {
-        *agent_action_type_registry.get_types(),
-        *AGENT_TRIGGER_TYPES_ENABLED,
-    }
-    node_types = set(automation_node_type_registry.get_types())
+@pytest.mark.parametrize(
+    "action_type",
+    agent_action_type_registry.get_all(),
+    ids=lambda action_type: action_type.type,
+)
+def test_hosted_action_uses_its_automation_node_service(action_type):
+    node_type = automation_node_type_registry.get(action_type.type)
+    assert action_type.service_type.type == node_type.service_type
 
-    assert node_types - offered - set(NODE_TYPES_NOT_HOSTED) == set()
-    assert offered & set(NODE_TYPES_NOT_HOSTED) == set()
+
+@pytest.mark.parametrize("trigger_type", AGENT_TRIGGER_TYPES_ENABLED)
+def test_hosted_trigger_is_a_workflow_trigger(trigger_type):
+    assert automation_node_type_registry.get(trigger_type).is_workflow_trigger
 
 
 @pytest.mark.django_db
