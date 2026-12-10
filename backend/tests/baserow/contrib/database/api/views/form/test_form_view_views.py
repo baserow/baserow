@@ -644,6 +644,27 @@ def test_submit_form_view_with_allowed_select_options_override_single_select(
 
 
 @pytest.mark.django_db
+def test_submit_form_view_accepts_text_after_restricted_select_became_text(
+    api_client, data_fixture
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    form = data_fixture.create_form_view(table=table, public=True)
+    field = data_fixture.create_single_select_field(table=table)
+    option = data_fixture.create_select_option(field=field)
+    form_field = data_fixture.create_form_view_field_option(
+        form, field, required=True, enabled=True, include_all_select_options=False
+    )
+    form_field.allowed_select_options.set([option])
+    FieldHandler().update_field(user=user, field=field, new_type_name="text")
+
+    url = reverse("api:database:views:form:submit", kwargs={"slug": form.slug})
+    response = api_client.post(url, {f"field_{field.id}": "text"}, format="json")
+
+    assert response.status_code == HTTP_200_OK
+
+
+@pytest.mark.django_db
 def test_submit_form_view_with_allowed_select_options_override_multiple_select(
     api_client, data_fixture
 ):

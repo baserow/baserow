@@ -1621,6 +1621,42 @@ def test_undo_single_select_conversion_with_default_value(data_fixture):
 
 @pytest.mark.django_db
 @pytest.mark.undo_redo
+@pytest.mark.field_single_select
+@pytest.mark.parametrize(
+    "update",
+    [{"new_type_name": "text"}, {"select_options": []}],
+    ids=["type_change", "option_removal"],
+)
+def test_undo_field_update_allows_deleted_form_select_options_again(
+    data_fixture, update
+):
+    session_id = "session-id"
+    user = data_fixture.create_user(session_id=session_id)
+    field = data_fixture.create_single_select_field(user=user)
+    option = data_fixture.create_select_option(field=field)
+    form_field = data_fixture.create_form_view_field_option(
+        data_fixture.create_form_view(table=field.table),
+        field,
+        include_all_select_options=False,
+    )
+    form_field.allowed_select_options.set([option])
+    scope = [UpdateFieldActionType.scope(field.table_id)]
+
+    action_type_registry.get_by_type(UpdateFieldActionType).do(user, field, **update)
+    assert list(form_field.allowed_select_options.all()) == []
+
+    ActionHandler.undo(user, scope, session_id)
+    assert list(form_field.allowed_select_options.all()) == [option]
+
+    ActionHandler.redo(user, scope, session_id)
+    assert list(form_field.allowed_select_options.all()) == []
+
+    ActionHandler.undo(user, scope, session_id)
+    assert list(form_field.allowed_select_options.all()) == [option]
+
+
+@pytest.mark.django_db
+@pytest.mark.undo_redo
 @pytest.mark.field_multiple_select  # Fix the decorator
 def test_undo_multiple_select_conversion_with_default_value(data_fixture):
     session_id = "session-id"

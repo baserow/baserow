@@ -5942,9 +5942,9 @@ class SingleSelectFieldType(CollationSortMixin, SelectOptionBaseFieldType):
     ):
         if to_delete:
             model = field.table.get_model()
-            model.objects.filter(**{f"{field.db_column}_id__in": to_delete}).update(
-                **{field.db_column: None}
-            )
+            model.objects_and_trash.filter(
+                **{f"{field.db_column}_id__in": to_delete}
+            ).update(**{field.db_column: None})
 
     def get_distribution_group_by_value(self, field_name: str):
         return f"{field_name}__value"

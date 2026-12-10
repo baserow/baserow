@@ -18,7 +18,9 @@ from baserow.contrib.database.fields.registries import field_type_registry
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.core.db import specific_iterator
+from baserow.core.models import TrashEntry
 from baserow.core.registries import ImportExportConfig, application_type_registry
+from baserow.core.trash.handler import TrashHandler
 from baserow.test_utils.helpers import setup_interesting_test_table
 from baserow_enterprise.data_sync.baserow_table_data_sync import (
     BaserowFieldDataSyncProperty,
@@ -1088,6 +1090,18 @@ def test_sync_data_sync_table_single_select_field_and_making_changes(
 
     user = enterprise_data_fixture.create_user()
 
+    purged_table = enterprise_data_fixture.create_database_table(user=user)
+    purged_field = enterprise_data_fixture.create_single_select_field(
+        table=purged_table
+    )
+    purged_option = enterprise_data_fixture.create_select_option(field=purged_field)
+    RowHandler().create_row(
+        user, purged_table, {purged_field.db_column: purged_option.id}
+    )
+    TableHandler().delete_table(user, purged_table)
+    TrashEntry.objects.update(should_be_permanently_deleted=True)
+    TrashHandler.permanently_delete_marked_trash()
+
     source_table = enterprise_data_fixture.create_database_table(
         user=user, name="Source"
     )
@@ -1120,19 +1134,39 @@ def test_sync_data_sync_table_single_select_field_and_making_changes(
 
     database = enterprise_data_fixture.create_database_application(user=user)
     handler = DataSyncHandler()
+    synced_properties = ["id", f"field_{source_single_select_field.id}"]
 
     data_sync = handler.create_data_sync_table(
         user=user,
         database=database,
         table_name="Test",
         type_name="local_baserow_table",
-        synced_properties=["id", f"field_{source_single_select_field.id}"],
+        synced_properties=synced_properties,
         source_table_id=source_table.id,
     )
     with transaction.atomic():
         handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
-    source_option_b.delete()
+    fields = specific_iterator(data_sync.table.field_set.all().order_by("id"))
+    row_id_field = fields[0]
+    single_select_field = fields[1]
+    model = data_sync.table.get_model()
+    trashed_row_id = model.objects.order_by("id")[2].id
+    model.objects_and_trash.filter(id=trashed_row_id).update(trashed=True)
+
+    FieldHandler().update_field_select_options(
+        user,
+        source_single_select_field,
+        [{"id": source_option_a.id, "value": "A", "color": "blue"}],
+    )
+    with transaction.atomic():
+        handler.update_data_sync_table(user, data_sync, synced_properties)
+    cells = model.objects_and_trash.order_by("id").values_list(
+        single_select_field.db_column, flat=True
+    )
+    assert list(cells)[1:] == [None, None]
+    model.objects_and_trash.filter(id=trashed_row_id).update(trashed=False)
+
     source_option_c = enterprise_data_fixture.create_select_option(
         field=source_single_select_field, value="C", color="orange"
     )
@@ -1151,9 +1185,6 @@ def test_sync_data_sync_table_single_select_field_and_making_changes(
     with transaction.atomic():
         handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
-    fields = specific_iterator(data_sync.table.field_set.all().order_by("id"))
-    row_id_field = fields[0]
-    single_select_field = fields[1]
     options = single_select_field.select_options.all()
 
     assert options[0].value == "A"
@@ -1481,7 +1512,7 @@ def test_sync_data_sync_table_single_select_get_metadata_delete(
         metadata = data_sync_property.get_metadata(
             target_single_select_field_1, metadata
         )
-    assert len([c["sql"] for c in captured if c["sql"] not in ["BEGIN", "COMMIT"]]) <= 6
+    assert len([c["sql"] for c in captured if c["sql"] not in ["BEGIN", "COMMIT"]]) <= 9
 
     target_select_options = list(target_single_select_field_1.select_options.all())
     assert len(target_select_options) == 1

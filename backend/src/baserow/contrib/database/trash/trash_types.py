@@ -16,6 +16,7 @@ from baserow.contrib.database.fields.field_cache import FieldCache
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.fields.registries import field_type_registry
+from baserow.contrib.database.fields.select_options import delete_select_options
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.rows.signals import rows_created
 from baserow.contrib.database.table.models import (
@@ -147,6 +148,7 @@ class TableTrashableItemType(TrashableItemType):
             model = trashed_item.get_model()
             schema_editor.delete_model(model)
 
+        delete_select_options(field__table_id=trashed_item.id)
         trashed_item.delete()
 
     # noinspection PyMethodMayBeStatic
@@ -307,6 +309,7 @@ class FieldTrashableItemType(TrashableItemType):
             from_model = table.get_model(field_ids=[], fields=[field])
             model_field = from_model._meta.get_field(field.db_column)
             schema_editor.remove_field(from_model, model_field)
+            delete_select_options(field_id=field.id)
             field.delete()
 
         # After the field is deleted we are going to call the after_delete method of

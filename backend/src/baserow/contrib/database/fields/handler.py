@@ -16,7 +16,7 @@ from typing import (
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
-from django.db import DEFAULT_DB_ALIAS, connection, transaction
+from django.db import connection, transaction
 from django.db.models import Prefetch, QuerySet
 from django.db.utils import DatabaseError, DataError, ProgrammingError
 
@@ -103,6 +103,7 @@ from .registries import (
     field_extension_registry,
     field_type_registry,
 )
+from .select_options import delete_select_options
 from .signals import (
     before_field_deleted,
     field_created,
@@ -816,9 +817,7 @@ class FieldHandler:
             from_field_type.can_have_select_options
             and not to_field_type.can_have_select_options
         ):
-            SelectOption.objects.filter(field_id=field.id)._raw_delete(
-                using=DEFAULT_DB_ALIAS
-            )
+            delete_select_options(field_id=field.id)
 
         view_ids_without_default_value = []
         if to_field_type.should_delete_view_default_values(old_field, field):
@@ -1250,11 +1249,7 @@ class FieldHandler:
         )
 
         if to_delete:
-            # before_field_options_update already set deleted options to NULL,
-            # so we can safely call _raw_delete without violating any constraints.
-            SelectOption.objects.filter(field=field, id__in=to_delete)._raw_delete(
-                using=DEFAULT_DB_ALIAS
-            )
+            delete_select_options(field_id=field.id, id__in=to_delete)
 
         instance_to_create = []
         for order, select_option in enumerate(select_options):
