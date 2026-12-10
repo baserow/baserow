@@ -34,8 +34,8 @@ class MicrosoftTeamsWriteMessageService(Service):
         blank=True,
         help_text="The id of the chat to send the message to.",
     )
-    destination_label = models.CharField(
-        max_length=255,
+    # Not capped: a chat without a topic is named after all its members.
+    destination_label = models.TextField(
         blank=True,
         default="",
         db_default="",

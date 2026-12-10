@@ -392,3 +392,41 @@ def test_the_editor_sees_the_permissions_teams_needs(
         "ChatMessage.Send",
         "Team.ReadBasic.All",
     ]
+
+
+def test_a_long_destination_label_is_saved(api_client, enterprise_data_fixture):
+    user, token = enterprise_data_fixture.create_user_and_token()
+    page = enterprise_data_fixture.create_builder_page(user=user)
+    element = enterprise_data_fixture.create_builder_button_element(page=page)
+    integration = create_teams_integration(
+        enterprise_data_fixture, application=page.builder
+    )
+    service = create_service(
+        enterprise_data_fixture, integration=integration, destination_type="chat"
+    )
+    workflow_action = MicrosoftTeamsWriteMessageWorkflowAction.objects.create(
+        page=page, element=element, event=EventTypes.CLICK, service=service, order=0
+    )
+    # A group chat without a topic is named after all its members.
+    label = ", ".join(f"Firstname{i} Lastname{i}" for i in range(20))
+    assert len(label) > 255
+
+    response = api_client.patch(
+        reverse(
+            "api:builder:workflow_action:item",
+            kwargs={"workflow_action_id": workflow_action.id},
+        ),
+        {
+            "service": {
+                "chat_id": {"formula": "'19:group@thread.v2'", "mode": "simple"},
+                "destination_label": label,
+            }
+        },
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK, response.json()
+    service.refresh_from_db()
+    assert service.destination_label == label
+    assert service.chat_id["formula"] == "'19:group@thread.v2'"

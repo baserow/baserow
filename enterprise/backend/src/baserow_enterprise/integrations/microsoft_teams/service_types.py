@@ -170,9 +170,6 @@ class MicrosoftTeamsWriteMessageServiceType(
             "destination_label": serializers.CharField(
                 required=False,
                 allow_blank=True,
-                max_length=MicrosoftTeamsWriteMessageService._meta.get_field(
-                    "destination_label"
-                ).max_length,
                 help_text=help_text("destination_label"),
             ),
             "message": FormulaSerializerField(
