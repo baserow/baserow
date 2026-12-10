@@ -17,19 +17,45 @@
     </FormGroup>
     <template
       v-if="
-        selectedIntegration &&
-        (!selectedIntegration.connected ||
-          integrationType.getMissingScopes(selectedIntegration, service)
-            .length > 0)
+        selectedIntegration && (!selectedIntegration.connected || missingScope)
       "
     >
-      <p>{{ $t('googleGmail.consentRequired') }}</p>
       <OAuthAccountForm
         :default-values="selectedIntegration"
         :integration-type="integrationType"
         :application="application"
-        :service-types="['google_gmail_send_email']"
-      />
+        :service-types="[serviceType.getType()]"
+        class="margin-bottom-2"
+      >
+        <template #permission="{ signIn, signingIn, busy }">
+          <div class="google-gmail-permission">
+            <div class="google-gmail-permission__header">
+              <img
+                class="google-gmail-permission__image"
+                :src="serviceType.image"
+                alt=""
+              />
+              <span class="google-gmail-permission__name">
+                {{ $t('googleGmail.permissionName') }}
+              </span>
+              <Badge color="yellow" rounded>
+                {{ $t('googleGmail.permissionMissing') }}
+              </Badge>
+            </div>
+            <p class="google-gmail-permission__help">
+              {{ $t('googleGmail.permissionHelp') }}
+            </p>
+            <Button
+              full-width
+              :loading="signingIn"
+              :disabled="busy"
+              @click.prevent="signIn"
+            >
+              {{ $t('googleGmail.allowAccess') }}
+            </Button>
+          </div>
+        </template>
+      </OAuthAccountForm>
     </template>
     <FormGroup
       v-for="field in fields"
@@ -119,5 +145,12 @@ const integrations = computed(() =>
 )
 const selectedIntegration = computed(() =>
   integrations.value.find(({ id }) => id === values.integration_id)
+)
+const serviceType = $registry.get('service', 'google_gmail_send_email')
+const missingScope = computed(
+  () =>
+    selectedIntegration.value &&
+    integrationType.getMissingScopes(selectedIntegration.value, props.service)
+      .length > 0
 )
 </script>

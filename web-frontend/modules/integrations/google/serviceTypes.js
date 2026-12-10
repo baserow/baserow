@@ -2,6 +2,7 @@ import {
   ServiceType,
   WorkflowActionServiceTypeMixin,
 } from '@baserow/modules/core/serviceTypes'
+import gmailImage from '@baserow/modules/integrations/google/assets/images/gmail.svg?url'
 import GoogleGmailSendEmailServiceForm from '@baserow/modules/integrations/google/components/GoogleGmailSendEmailServiceForm'
 
 export class GoogleGmailSendEmailServiceType extends WorkflowActionServiceTypeMixin(
@@ -18,6 +19,9 @@ export class GoogleGmailSendEmailServiceType extends WorkflowActionServiceTypeMi
   }
   get icon() {
     return 'iconoir-mail'
+  }
+  get image() {
+    return gmailImage
   }
   get integrationType() {
     return this.app.$registry.get('integration', 'google')

@@ -18,7 +18,7 @@
     <div v-if="isDraggable" class="workflow-node-content__drag-handle"></div>
     <div class="workflow-node-content__icon">
       <i
-        v-if="nodeType.iconClass"
+        v-if="nodeType.iconClass || loading || !isInteractionReady"
         :style="nodeIconStyle"
         :class="{
           loading: loading,

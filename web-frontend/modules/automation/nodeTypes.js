@@ -1626,6 +1626,11 @@ export class SlackWriteMessageActionNodeType extends ActionNodeTypeMixin(
     return 90
   }
 
+  // Show the Slack logo (the service's image) instead of an icon.
+  get iconClass() {
+    return null
+  }
+
   get name() {
     return this.app.$i18n.t('nodeType.slackWriteMessageName')
   }
@@ -1658,6 +1663,10 @@ export class GoogleGmailSendEmailActionNodeType extends ActionNodeTypeMixin(
   }
   get icon() {
     return 'iconoir-mail'
+  }
+  // Show the Gmail logo (the service's image) instead of an icon.
+  get iconClass() {
+    return null
   }
   get name() {
     return this.app.$i18n.t('googleGmail.name')

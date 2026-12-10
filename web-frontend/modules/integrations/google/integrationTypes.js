@@ -1,4 +1,5 @@
 import { OAuthAccountIntegrationType } from '@baserow/modules/integrations/oauthAccount/integrationTypes'
+import googleImage from '@baserow/modules/integrations/google/assets/images/google.svg?url'
 import GoogleForm from '@baserow/modules/integrations/google/components/GoogleForm'
 
 export class GoogleIntegrationType extends OAuthAccountIntegrationType {
@@ -8,8 +9,8 @@ export class GoogleIntegrationType extends OAuthAccountIntegrationType {
   get providerName() {
     return 'Google'
   }
-  get iconClass() {
-    return 'iconoir-google'
+  get image() {
+    return googleImage
   }
   get formComponent() {
     return GoogleForm

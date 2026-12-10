@@ -1,0 +1,32 @@
+.google-gmail-permission {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.google-gmail-permission__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.google-gmail-permission__image {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.google-gmail-permission__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: $palette-neutral-1200;
+}
+
+.google-gmail-permission__help {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: $palette-neutral-900;
+}
