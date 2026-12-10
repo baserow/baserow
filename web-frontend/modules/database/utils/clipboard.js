@@ -85,11 +85,13 @@ export const getRichClipboard = async (event) => {
 }
 
 /**
- * DEPRECATED: Kept for backward compatibility where the clipboard API is not available.
+ * Writes with the older copy command, for browsers without the clipboard API or pages
+ * where it is refused.
  * Values should be an object with mime types as key and clipboard content for this type
  * as value. This allow add the same data with multiple representation to the clipboard.
  * We can have a row saved as tsv string or as json string. Values must be strings.
  * @param {object} values object of mime types -> clipboard content.
+ * @returns {boolean} Whether the browser ran the copy command.
  */
 export const setRichClipboard = (values) => {
   const listener = (e) => {
@@ -101,7 +103,7 @@ export const setRichClipboard = (values) => {
   }
   document.addEventListener('copy', listener)
   try {
-    document.execCommand('copy')
+    return document.execCommand('copy')
   } finally {
     document.removeEventListener('copy', listener)
   }

@@ -12,6 +12,10 @@ const PAPA_CONFIG = {
   delimiter: '\t',
 }
 
+class SupersededCopyError extends Error {}
+
+let latestCopy = 0
+
 export default {
   methods: {
     /**
@@ -126,11 +130,20 @@ export default {
           LOCAL_STORAGE_CLIPBOARD_KEY,
           JSON.stringify({ text: tsvData, json: jsonData })
         )
-      } catch (e) {
-        this.showCopyClipboardError()
-        throw e
+      } catch {
+        // Without the rich values, pasting back falls back to the copied text.
       }
       return { tsvData, htmlData }
+    },
+    /**
+     * Must be called when a copy starts, so that the slower copies started before it
+     * no longer write to the clipboard.
+     *
+     * @returns {Function} Whether no other copy started since this one.
+     */
+    startCopy() {
+      const copy = ++latestCopy
+      return () => copy === latestCopy
     },
     /**
      * Copies the given selection to the clipboard. The selection is a promise that
@@ -145,9 +158,13 @@ export default {
      * row of the copied data.
      */
     copySelectionToClipboard(selectionPromise, includeHeader = false) {
+      const isLatestCopy = this.startCopy()
       this.$store.dispatch('toast/setCopying', true)
       const dataPromise = selectionPromise
         .then(([fields, rows]) => {
+          if (!isLatestCopy()) {
+            throw new SupersededCopyError()
+          }
           const { textData, jsonData } = this.prepareValuesForCopy(
             fields,
             rows,
@@ -179,41 +196,55 @@ export default {
       }
     },
     /**
-     * Writes the given data to the clipboard. It tries to write both a plain text
-     * representation and a html representation of the data if supported by the browser.
-     * If the ClipboardItem API is not supported, it falls back to writing only the
-     * plain text representation. If that is also not supported, it falls back to using
-     * the rich clipboard utils that uses an older approach to write both a plain text
-     * and html representation of the data.
+     * Writes the tsv and html representation of the data to the clipboard with the
+     * clipboard API, or with the older copy command when the browser doesn't support
+     * ClipboardItem or refuses the write.
      *
      * @param {Promise} dataPromise A promise that resolves to an object containing
      * the tsv and html representation of the data.
      */
     writeToClipboard(dataPromise) {
       if (typeof ClipboardItem !== 'undefined') {
-        const clipboardItem = new ClipboardItem({
-          'text/plain': Promise.resolve(dataPromise).then(({ tsvData }) =>
-            tsvData ? new Blob([tsvData], { type: 'text/plain' }) : null
-          ),
-          'text/html': Promise.resolve(dataPromise).then(({ htmlData }) =>
-            htmlData ? new Blob([htmlData], { type: 'text/html' }) : null
-          ),
-        })
-        navigator.clipboard.write([clipboardItem])
-      } else if (typeof navigator.clipboard?.writeText !== 'undefined') {
-        navigator.clipboard.writeText(
-          Promise.resolve(dataPromise).then(({ tsvData }) => tsvData)
-        )
-      } else {
-        const richClipboardConfig = {
-          'text/plain': Promise.resolve(dataPromise).then(
-            ({ tsvData }) => tsvData || null
-          ),
-          'text/html': Promise.resolve(dataPromise).then(
-            ({ htmlData }) => htmlData || null
-          ),
+        const toBlob = (key, type) => {
+          const blob = Promise.resolve(dataPromise).then((data) =>
+            data[key] ? new Blob([data[key]], { type }) : null
+          )
+          // A refused write may never read it, the fallback reports the failure.
+          blob.catch(() => {})
+          return blob
         }
-        setRichClipboard(richClipboardConfig)
+        const clipboardItem = new ClipboardItem({
+          'text/plain': toBlob('tsvData', 'text/plain'),
+          'text/html': toBlob('htmlData', 'text/html'),
+        })
+        navigator.clipboard
+          .write([clipboardItem])
+          .catch(() => this.writeWithCopyCommand(dataPromise))
+      } else {
+        this.writeWithCopyCommand(dataPromise)
+      }
+    },
+    /**
+     * Writes the given data to the clipboard with the older copy command and shows
+     * the copy failed message when the browser refuses it.
+     *
+     * @param {Promise|Object} data The tsv and html representation of the data.
+     */
+    async writeWithCopyCommand(data) {
+      let copied = false
+      try {
+        const { tsvData, htmlData } = await data
+        copied = setRichClipboard({
+          'text/plain': tsvData,
+          ...(htmlData && { 'text/html': htmlData }),
+        })
+      } catch (error) {
+        if (error instanceof SupersededCopyError) {
+          return
+        }
+      }
+      if (!copied) {
+        this.showCopyClipboardError()
       }
     },
     /**
