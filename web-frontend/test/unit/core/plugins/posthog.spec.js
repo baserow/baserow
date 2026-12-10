@@ -60,6 +60,25 @@ describe('posthog plugin', () => {
     expect(provide).not.toHaveBeenCalled()
   })
 
+  test('does nothing when the PostHog script cannot be loaded', async () => {
+    Object.assign(config, {
+      posthogProjectApiKey: 'phc_test',
+      posthogHost: HOST,
+    })
+    vi.doMock('posthog-js', () => {
+      throw new Error('Blocked by the browser')
+    })
+
+    try {
+      await plugin.setup()
+    } finally {
+      vi.doMock('posthog-js', () => ({ default: posthog }))
+    }
+
+    expect(posthog.init).not.toHaveBeenCalled()
+    expect(provide).not.toHaveBeenCalled()
+  })
+
   test('provides PostHog and tracks the routes on Baserow itself', async () => {
     Object.assign(config, {
       posthogProjectApiKey: 'phc_test',
