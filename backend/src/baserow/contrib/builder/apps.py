@@ -417,6 +417,49 @@ class BuilderConfig(AppConfig):
         builder_workflow_action_type_registry.register(
             GoogleGmailSendEmailWorkflowActionType()
         )
+        from baserow.contrib.builder.workflow_actions.workflow_action_types import (
+            GoogleSheetsAppendRowsWorkflowActionType,
+            GoogleSheetsBatchUpdateValuesWorkflowActionType,
+            GoogleSheetsClearRangeWorkflowActionType,
+            GoogleSheetsCreateSpreadsheetWorkflowActionType,
+            GoogleSheetsCreateWorksheetWorkflowActionType,
+            GoogleSheetsDeleteRowsWorkflowActionType,
+            GoogleSheetsDeleteWorksheetWorkflowActionType,
+            GoogleSheetsInsertRowsWorkflowActionType,
+            GoogleSheetsRenameWorksheetWorkflowActionType,
+            GoogleSheetsUpdateRangeWorkflowActionType,
+        )
+
+        builder_workflow_action_type_registry.register(
+            GoogleSheetsCreateSpreadsheetWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleSheetsCreateWorksheetWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleSheetsRenameWorksheetWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleSheetsDeleteWorksheetWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleSheetsAppendRowsWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleSheetsUpdateRangeWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleSheetsBatchUpdateValuesWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleSheetsClearRangeWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleSheetsInsertRowsWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleSheetsDeleteRowsWorkflowActionType()
+        )
 
         from .elements.collection_field_types import (
             BooleanCollectionFieldType,

@@ -33,6 +33,40 @@ class IntegrationsConfig(AppConfig):
 
         integration_type_registry.register(GoogleIntegrationType())
         service_type_registry.register(GoogleGmailSendEmailServiceType())
+        from baserow.contrib.integrations.google.sheets_service_types import (
+            GoogleSheetsAppendRowsServiceType,
+            GoogleSheetsBatchUpdateValuesServiceType,
+            GoogleSheetsClearRangeServiceType,
+            GoogleSheetsCreateSpreadsheetServiceType,
+            GoogleSheetsCreateWorksheetServiceType,
+            GoogleSheetsDeleteRowsServiceType,
+            GoogleSheetsDeleteWorksheetServiceType,
+            GoogleSheetsFindRowsServiceType,
+            GoogleSheetsGetSpreadsheetServiceType,
+            GoogleSheetsInsertRowsServiceType,
+            GoogleSheetsListRowsServiceType,
+            GoogleSheetsListWorksheetsServiceType,
+            GoogleSheetsReadRangeServiceType,
+            GoogleSheetsRenameWorksheetServiceType,
+            GoogleSheetsUpdateRangeServiceType,
+        )
+
+        service_type_registry.register(GoogleSheetsCreateSpreadsheetServiceType())
+        service_type_registry.register(GoogleSheetsGetSpreadsheetServiceType())
+        service_type_registry.register(GoogleSheetsListWorksheetsServiceType())
+        service_type_registry.register(GoogleSheetsCreateWorksheetServiceType())
+        service_type_registry.register(GoogleSheetsRenameWorksheetServiceType())
+        service_type_registry.register(GoogleSheetsDeleteWorksheetServiceType())
+        service_type_registry.register(GoogleSheetsReadRangeServiceType())
+        service_type_registry.register(GoogleSheetsListRowsServiceType())
+        service_type_registry.register(GoogleSheetsFindRowsServiceType())
+        service_type_registry.register(GoogleSheetsAppendRowsServiceType())
+        service_type_registry.register(GoogleSheetsUpdateRangeServiceType())
+        service_type_registry.register(GoogleSheetsBatchUpdateValuesServiceType())
+        service_type_registry.register(GoogleSheetsClearRangeServiceType())
+        service_type_registry.register(GoogleSheetsInsertRowsServiceType())
+        service_type_registry.register(GoogleSheetsDeleteRowsServiceType())
+
         integration_type_registry.register(LocalBaserowIntegrationType())
         integration_type_registry.register(SMTPIntegrationType())
         integration_type_registry.register(HTTPAuthIntegrationType())

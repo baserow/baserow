@@ -68,3 +68,123 @@ class GoogleGmailSendEmailService(Service):
         choices=[("plain", "Plain text"), ("html", "HTML")],
         default="plain",
     )
+
+
+class GoogleSheetsCreateSpreadsheetService(Service):
+    title = FormulaField(blank=True)
+
+
+class GoogleSheetsGetSpreadsheetService(Service):
+    spreadsheet = FormulaField(blank=True)
+
+
+class GoogleSheetsListWorksheetsService(Service):
+    spreadsheet = FormulaField(blank=True)
+
+
+class GoogleSheetsCreateWorksheetService(Service):
+    spreadsheet = FormulaField(blank=True)
+    title = FormulaField(blank=True)
+
+
+class GoogleSheetsRenameWorksheetService(Service):
+    spreadsheet = FormulaField(blank=True)
+    worksheet_id = FormulaField(blank=True)
+    title = FormulaField(blank=True)
+
+
+class GoogleSheetsDeleteWorksheetService(Service):
+    spreadsheet = FormulaField(blank=True)
+    worksheet_id = FormulaField(blank=True)
+
+
+class GoogleSheetsReadRangeService(Service):
+    spreadsheet = FormulaField(blank=True)
+    worksheet = FormulaField(blank=True)
+    cell_range = FormulaField(blank=True)
+    value_render_option = models.CharField(
+        max_length=32, default="FORMATTED_VALUE", db_default="FORMATTED_VALUE"
+    )
+    date_time_render_option = models.CharField(
+        max_length=32, default="SERIAL_NUMBER", db_default="SERIAL_NUMBER"
+    )
+
+
+class GoogleSheetsListRowsService(Service):
+    spreadsheet = FormulaField(blank=True)
+    worksheet = FormulaField(blank=True)
+    start_row = FormulaField(blank=True)
+    limit = FormulaField(blank=True)
+    last_column = FormulaField(blank=True)
+    value_render_option = models.CharField(
+        max_length=32, default="FORMATTED_VALUE", db_default="FORMATTED_VALUE"
+    )
+    date_time_render_option = models.CharField(
+        max_length=32, default="SERIAL_NUMBER", db_default="SERIAL_NUMBER"
+    )
+    headers = models.BooleanField(default=False, db_default=False)
+
+
+class GoogleSheetsFindRowsService(Service):
+    spreadsheet = FormulaField(blank=True)
+    worksheet = FormulaField(blank=True)
+    start_row = FormulaField(blank=True)
+    limit = FormulaField(blank=True)
+    last_column = FormulaField(blank=True)
+    match_column = FormulaField(blank=True)
+    match_value = FormulaField(blank=True)
+    value_render_option = models.CharField(
+        max_length=32, default="FORMATTED_VALUE", db_default="FORMATTED_VALUE"
+    )
+    date_time_render_option = models.CharField(
+        max_length=32, default="SERIAL_NUMBER", db_default="SERIAL_NUMBER"
+    )
+    headers = models.BooleanField(default=False, db_default=False)
+
+
+class GoogleSheetsAppendRowsService(Service):
+    spreadsheet = FormulaField(blank=True)
+    worksheet = FormulaField(blank=True)
+    cell_range = FormulaField(blank=True)
+    values = FormulaField(blank=True)
+    value_input_option = models.CharField(
+        max_length=16, default="RAW", db_default="RAW"
+    )
+
+
+class GoogleSheetsUpdateRangeService(Service):
+    spreadsheet = FormulaField(blank=True)
+    worksheet = FormulaField(blank=True)
+    cell_range = FormulaField(blank=True)
+    values = FormulaField(blank=True)
+    value_input_option = models.CharField(
+        max_length=16, default="RAW", db_default="RAW"
+    )
+
+
+class GoogleSheetsBatchUpdateValuesService(Service):
+    spreadsheet = FormulaField(blank=True)
+    data = FormulaField(blank=True)
+    value_input_option = models.CharField(
+        max_length=16, default="RAW", db_default="RAW"
+    )
+
+
+class GoogleSheetsClearRangeService(Service):
+    spreadsheet = FormulaField(blank=True)
+    worksheet = FormulaField(blank=True)
+    cell_range = FormulaField(blank=True)
+
+
+class GoogleSheetsInsertRowsService(Service):
+    spreadsheet = FormulaField(blank=True)
+    worksheet_id = FormulaField(blank=True)
+    start_row = FormulaField(blank=True)
+    count = FormulaField(blank=True)
+
+
+class GoogleSheetsDeleteRowsService(Service):
+    spreadsheet = FormulaField(blank=True)
+    worksheet_id = FormulaField(blank=True)
+    start_row = FormulaField(blank=True)
+    count = FormulaField(blank=True)

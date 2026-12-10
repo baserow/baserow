@@ -1,3 +1,20 @@
+import {
+  GoogleSheetsCreateSpreadsheetServiceType,
+  GoogleSheetsGetSpreadsheetServiceType,
+  GoogleSheetsListWorksheetsServiceType,
+  GoogleSheetsCreateWorksheetServiceType,
+  GoogleSheetsRenameWorksheetServiceType,
+  GoogleSheetsDeleteWorksheetServiceType,
+  GoogleSheetsReadRangeServiceType,
+  GoogleSheetsListRowsServiceType,
+  GoogleSheetsFindRowsServiceType,
+  GoogleSheetsAppendRowsServiceType,
+  GoogleSheetsUpdateRangeServiceType,
+  GoogleSheetsBatchUpdateValuesServiceType,
+  GoogleSheetsClearRangeServiceType,
+  GoogleSheetsInsertRowsServiceType,
+  GoogleSheetsDeleteRowsServiceType,
+} from '@baserow/modules/integrations/google/sheetsServiceTypes'
 import { GoogleIntegrationType } from '@baserow/modules/integrations/google/integrationTypes'
 import { GoogleGmailSendEmailServiceType } from '@baserow/modules/integrations/google/serviceTypes'
 import { defineNuxtPlugin } from '#app'
@@ -56,6 +73,57 @@ export default defineNuxtPlugin({
     $registry.register('integration', new HTTPAuthIntegrationType(context))
     $registry.register('integration', new GoogleIntegrationType(context))
     $registry.register('service', new GoogleGmailSendEmailServiceType(context))
+    $registry.register(
+      'service',
+      new GoogleSheetsCreateSpreadsheetServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleSheetsGetSpreadsheetServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleSheetsListWorksheetsServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleSheetsCreateWorksheetServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleSheetsRenameWorksheetServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleSheetsDeleteWorksheetServiceType(context)
+    )
+    $registry.register('service', new GoogleSheetsReadRangeServiceType(context))
+    $registry.register('service', new GoogleSheetsListRowsServiceType(context))
+    $registry.register('service', new GoogleSheetsFindRowsServiceType(context))
+    $registry.register(
+      'service',
+      new GoogleSheetsAppendRowsServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleSheetsUpdateRangeServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleSheetsBatchUpdateValuesServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleSheetsClearRangeServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleSheetsInsertRowsServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleSheetsDeleteRowsServiceType(context)
+    )
     $registry.register('integration', new AIIntegrationType(context))
     $registry.register('integration', new SlackBotIntegrationType(context))
     $registry.register('integration', new MicrosoftIntegrationType(context))

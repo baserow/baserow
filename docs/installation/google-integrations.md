@@ -1,9 +1,9 @@
 # Google integration setup
 
-Google integrations connect accounts for Gmail actions. They use Baserow's
+Google integrations connect accounts for Gmail and Google Sheets services. They use Baserow's
 [shared OAuth account integration](oauth-account-integrations.md), including sign-in,
 reconnection, token refresh, permissions, and the lifecycle of copied connections.
-Calendar actions, attachments, replies and sender aliases are not supported.
+Calendar actions, Gmail attachments, replies and sender aliases are not supported.
 
 ## Before you start
 
@@ -155,3 +155,125 @@ policies may require reconnecting.
 
 See Google's [OAuth web server guide](https://developers.google.com/identity/protocols/oauth2/web-server)
 and [Gmail scope classifications](https://developers.google.com/workspace/gmail/api/auth/scopes).
+
+## Google Sheets services
+
+Sheets uses the same Google integration as Gmail. Select the existing connection
+in each service; create another Google integration to use another account. Sheets
+services do not require Gmail or Calendar permissions. Existing Gmail services do
+not request Sheets permissions. Consent adds service-specific grants to the
+connection, using the existing token refresh and reconnect flow.
+
+### Enable Sheets and choose permissions
+
+Enable **Google Sheets API** in the OAuth client's Google Cloud project, then add
+the scopes needed by your services under **Data Access**:
+
+| Service | Scope | Accessible spreadsheets |
+| --- | --- | --- |
+| Create spreadsheet | `https://www.googleapis.com/auth/drive.file` | Creates a file owned by the connected account. |
+| Metadata, worksheets, range/row reads, find rows | `https://www.googleapis.com/auth/spreadsheets.readonly` | Existing spreadsheets the account can read. |
+| Worksheet changes and row/range writes | `https://www.googleapis.com/auth/spreadsheets` | Existing spreadsheets the account can edit. Also satisfies read services. |
+
+Read/write Sheets scopes apply to entire files, including all their worksheets.
+They cannot be restricted to the range entered in a service. They are sensitive
+scopes: hosted clients must complete Google's applicable OAuth verification.
+`drive.file` is non-sensitive and is recommended by Google for per-file access.
+However, entering an arbitrary existing spreadsheet ID does not authorize that
+file under `drive.file`. This implementation uses it only for creation; subsequent
+read/write services request the corresponding Sheets scope. A future Google Picker
+could grant per-file access for existing spreadsheets. There is no Drive file
+listing or picker here, no broad Drive scope, and no Drive API call; only the
+Sheets API needs enabling for these services.
+
+The self-hosted client, callback URL, installation environment variables and test
+user setup are the same as above. Grant Sheets access from the service's account
+form after saving a custom client. Denied consent leaves that service unavailable
+without requiring existing Gmail connections to be replaced.
+
+See Google's [scope guide](https://developers.google.com/workspace/sheets/api/scopes)
+and [incremental authorization guide](https://developers.google.com/identity/protocols/oauth2/web-server#incrementalAuth).
+
+### Configure and use services
+
+All fifteen services are available as Automation steps. Read services are also
+Application Builder data sources; write services are Application Builder workflow
+actions and Database button actions.
+
+| Services | Behavior |
+| --- | --- |
+| Create/get spreadsheet | Create a titled file or retrieve metadata, including locale/time zone. |
+| List/create/rename/delete worksheet | List tab properties or change a tab. Renaming/deleting takes its numeric worksheet ID, including zero. Deleting removes the entire tab. |
+| Read range | Read a cell, row or rectangular range, such as `A1` or `A2:D2`. |
+| List/find rows | Scan a bounded window, optionally using row 1 as headers. Find uses a one-based column number and exact, case-sensitive, type-sensitive equality. |
+| Append/update range | Write row arrays; append uses Google's detected table within the search range and inserts rows. Its actual written range can differ from the input. |
+| Batch update values | Update up to 100 explicit worksheet/range/value entries atomically. |
+| Clear range | Empty values while preserving formatting and row positions. |
+| Insert/delete rows | Shift subsequent rows down/up; use a one-based starting row and count. |
+
+Spreadsheet inputs accept an ID or a `https://docs.google.com/spreadsheets/d/...`
+URL. A worksheet input accepts a title string or a numeric sheet ID; a string
+`"123"` means the title, while the number `123` means the ID. Range reads/writes
+using numeric IDs require one additional metadata request.
+List/find services always fetch metadata once per call to resolve the worksheet
+and its grid bounds, regardless of whether a title or ID is supplied. Batch entries
+use title strings.
+Ranges contain only explicit A1 cells, without a worksheet prefix: names are
+quoted and escaped separately. Whole-column, whole-row and named ranges are not
+accepted. Values and identifiers can all come from formulas.
+
+For example, an update's values can resolve to `[["Alice", 12, true], ["Bob", "", null]]`.
+Empty text clears a cell, null skips it, and missing cells in a ragged input row
+are untouched. `RAW` is the default and writes strings literally, including text
+starting with `=`. `USER_ENTERED` parses formulas, numbers and dates using the
+spreadsheet's locale; use RAW for literal text from untrusted sources. Reads offer
+formatted values, underlying values or formula text. Date/time rendering can be
+serial numbers or formatted strings; it has no effect with formatted value mode.
+Locale and spreadsheet time zone affect interpretation and display.
+
+Read outputs contain `spreadsheetId`, `worksheet`, `range`, `columns`, and `rows`.
+Each row has `rowNumber`, typed `values`, and `cells` keyed by unique column names.
+Missing headers become `column_1`, etc.; duplicate keys receive `_2`, `_3`, etc.
+Omitted cells are padded with empty text. Interior empty rows remain; trailing
+empty rows omitted by Google are not synthesized. Row numbers are positions, not
+stable record IDs: concurrent edits and insertions/deletions can change them.
+Append outputs include Google's `updates` counts/range and `firstRow`/`lastRow`
+when Google returns a written range. Batch outputs include each range's
+response and aggregate counts.
+
+### Limits and continuation
+
+Each value range supports at most **1,000 rows, 100 columns and 10,000 cells**.
+Writes and transformed results are limited to **2 MB of encoded JSON**, and batch
+writes to **10,000 cells in total**. Oversized results are rejected before they are
+returned or persisted, including expansion caused by repeated header keys. Reduce
+the row limit/range size or shorten headers to retrieve a smaller result. Split
+larger work into separate steps. These are Baserow limits,
+independent of Google's quotas and grid limits.
+
+List/find inputs specify `start_row`, `limit` (rows scanned, not matches returned),
+and `last_column`. With headers enabled, row 1 supplies headers on every call;
+data starts at row 2 or the requested later position. Feed `nextRow` into the next
+call's `start_row`. Continuation uses the worksheet's allocated grid row count,
+not the number of values Google returns: trimmed or entirely empty windows still
+return a next position while rows remain in the grid. The last window is clamped
+to the grid boundary and returns null. This can require scanning empty allocated
+rows after the last populated row. The values API has no page tokens. Continuation
+does not provide a snapshot against concurrent edits.
+
+Transient quota/server errors on reads retry twice, with 1- and 2-second delays
+within the request deadline. Writes are not automatically replayed after errors;
+a timed-out append may already have succeeded. Review the sheet before retrying.
+The shared OAuth transport can refresh a refused token once. Permission failures
+suggest checking consent, sharing, protected cells and API enablement; missing
+files/tabs and invalid inputs have separate errors.
+
+Google currently documents 300 reads and writes per minute per project, with 60
+per user per project for each category. Quotas can vary by project; see
+[usage limits](https://developers.google.com/workspace/sheets/api/limits),
+[value operations](https://developers.google.com/workspace/sheets/api/guides/values)
+and [spreadsheet updates](https://developers.google.com/workspace/sheets/api/guides/batchupdate).
+
+Continuous synchronization, change triggers, formatting, charts, pivots and Apps
+Script are outside these services. Automated tests mock Google; live OAuth and
+spreadsheet mutations require validation with an explicitly authorized test file.

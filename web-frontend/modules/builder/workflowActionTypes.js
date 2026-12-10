@@ -1,3 +1,15 @@
+import {
+  GoogleSheetsCreateSpreadsheetServiceType,
+  GoogleSheetsCreateWorksheetServiceType,
+  GoogleSheetsRenameWorksheetServiceType,
+  GoogleSheetsDeleteWorksheetServiceType,
+  GoogleSheetsAppendRowsServiceType,
+  GoogleSheetsUpdateRangeServiceType,
+  GoogleSheetsBatchUpdateValuesServiceType,
+  GoogleSheetsClearRangeServiceType,
+  GoogleSheetsInsertRowsServiceType,
+  GoogleSheetsDeleteRowsServiceType,
+} from '@baserow/modules/integrations/google/sheetsServiceTypes'
 import { WorkflowActionType } from '@baserow/modules/core/workflowActionTypes'
 import NotificationWorkflowActionForm from '@baserow/modules/builder/components/workflowAction/NotificationWorkflowActionForm.vue'
 import OpenPageWorkflowActionForm from '@baserow/modules/builder/components/workflowAction/OpenPageWorkflowActionForm'
@@ -630,6 +642,216 @@ export class GoogleGmailSendEmailWorkflowActionType extends WorkflowActionServic
     return this.app.$registry.get(
       'service',
       GoogleGmailSendEmailServiceType.getType()
+    )
+  }
+}
+
+export class GoogleSheetsCreateSpreadsheetWorkflowActionType extends WorkflowActionServiceType {
+  static getType() {
+    return 'google_sheets_create_spreadsheet'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_create_spreadsheet')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsCreateSpreadsheetServiceType.getType()
+    )
+  }
+}
+
+export class GoogleSheetsCreateWorksheetWorkflowActionType extends WorkflowActionServiceType {
+  static getType() {
+    return 'google_sheets_create_worksheet'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_create_worksheet')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsCreateWorksheetServiceType.getType()
+    )
+  }
+}
+
+export class GoogleSheetsRenameWorksheetWorkflowActionType extends WorkflowActionServiceType {
+  static getType() {
+    return 'google_sheets_rename_worksheet'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_rename_worksheet')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsRenameWorksheetServiceType.getType()
+    )
+  }
+}
+
+export class GoogleSheetsDeleteWorksheetWorkflowActionType extends WorkflowActionServiceType {
+  static getType() {
+    return 'google_sheets_delete_worksheet'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_delete_worksheet')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsDeleteWorksheetServiceType.getType()
+    )
+  }
+}
+
+export class GoogleSheetsAppendRowsWorkflowActionType extends WorkflowActionServiceType {
+  static getType() {
+    return 'google_sheets_append_rows'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_append_rows')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsAppendRowsServiceType.getType()
+    )
+  }
+}
+
+export class GoogleSheetsUpdateRangeWorkflowActionType extends WorkflowActionServiceType {
+  static getType() {
+    return 'google_sheets_update_range'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_update_range')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsUpdateRangeServiceType.getType()
+    )
+  }
+}
+
+export class GoogleSheetsBatchUpdateValuesWorkflowActionType extends WorkflowActionServiceType {
+  static getType() {
+    return 'google_sheets_batch_update_values'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_batch_update_values')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsBatchUpdateValuesServiceType.getType()
+    )
+  }
+}
+
+export class GoogleSheetsClearRangeWorkflowActionType extends WorkflowActionServiceType {
+  static getType() {
+    return 'google_sheets_clear_range'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_clear_range')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsClearRangeServiceType.getType()
+    )
+  }
+}
+
+export class GoogleSheetsInsertRowsWorkflowActionType extends WorkflowActionServiceType {
+  static getType() {
+    return 'google_sheets_insert_rows'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_insert_rows')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsInsertRowsServiceType.getType()
+    )
+  }
+}
+
+export class GoogleSheetsDeleteRowsWorkflowActionType extends WorkflowActionServiceType {
+  static getType() {
+    return 'google_sheets_delete_rows'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-table'
+  }
+  get name() {
+    return this.app.$i18n.t('googleSheets.google_sheets_delete_rows')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleSheetsDeleteRowsServiceType.getType()
     )
   }
 }

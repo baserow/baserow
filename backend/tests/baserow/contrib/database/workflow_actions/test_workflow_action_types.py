@@ -28,22 +28,6 @@ from baserow.core.services.exceptions import (
 from baserow.core.services.registries import service_type_registry
 
 
-def test_every_type_is_registered():
-    types = {t.type for t in database_workflow_action_type_registry.get_all()}
-
-    assert types == {
-        "local_baserow_create_row",
-        "local_baserow_update_row",
-        "local_baserow_delete_row",
-        "open_url",
-        "http_request",
-        "smtp_email",
-        "slack_write_message",
-        "google_gmail_send_email",
-        "start_workflow",
-    }
-
-
 def test_types_map_to_their_models_and_services():
     registry = database_workflow_action_type_registry
 

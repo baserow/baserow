@@ -1,4 +1,32 @@
 import {
+  GoogleSheetsCreateSpreadsheetWorkflowActionType,
+  GoogleSheetsCreateWorksheetWorkflowActionType,
+  GoogleSheetsRenameWorksheetWorkflowActionType,
+  GoogleSheetsDeleteWorksheetWorkflowActionType,
+  GoogleSheetsAppendRowsWorkflowActionType,
+  GoogleSheetsUpdateRangeWorkflowActionType,
+  GoogleSheetsBatchUpdateValuesWorkflowActionType,
+  GoogleSheetsClearRangeWorkflowActionType,
+  GoogleSheetsInsertRowsWorkflowActionType,
+  GoogleSheetsDeleteRowsWorkflowActionType,
+  GoogleGmailSendEmailWorkflowActionType,
+  CreateRowWorkflowActionType,
+  NotificationWorkflowActionType,
+  OpenPageWorkflowActionType,
+  UpdateRowWorkflowActionType,
+  LocalBaserowUpdateRowsWorkflowActionType,
+  LogoutWorkflowActionType,
+  RefreshDataSourceWorkflowActionType,
+  DeleteRowWorkflowActionType,
+  CoreCSVFileReaderWorkflowActionType,
+  CoreHTTPRequestWorkflowActionType,
+  CoreSMTPEmailWorkflowActionType,
+  CoreStartWorkflowWorkflowActionType,
+  AIAgentWorkflowActionType,
+  LocalBaserowCreateRowsWorkflowActionType,
+  SlackWriteMessageWorkflowActionType,
+} from '@baserow/modules/builder/workflowActionTypes'
+import {
   GeneralBuilderSettingsType,
   BreakpointsBuilderSettingsType,
   DomainsBuilderSettingsType,
@@ -105,24 +133,6 @@ import {
   InputThemeConfigBlockType,
   TableThemeConfigBlockType,
 } from '@baserow/modules/builder/themeConfigBlockTypes'
-import {
-  GoogleGmailSendEmailWorkflowActionType,
-  CreateRowWorkflowActionType,
-  NotificationWorkflowActionType,
-  OpenPageWorkflowActionType,
-  UpdateRowWorkflowActionType,
-  LocalBaserowUpdateRowsWorkflowActionType,
-  LogoutWorkflowActionType,
-  RefreshDataSourceWorkflowActionType,
-  DeleteRowWorkflowActionType,
-  CoreCSVFileReaderWorkflowActionType,
-  CoreHTTPRequestWorkflowActionType,
-  CoreSMTPEmailWorkflowActionType,
-  CoreStartWorkflowWorkflowActionType,
-  AIAgentWorkflowActionType,
-  LocalBaserowCreateRowsWorkflowActionType,
-  SlackWriteMessageWorkflowActionType,
-} from '@baserow/modules/builder/workflowActionTypes'
 
 import {
   BooleanCollectionFieldType,
@@ -400,6 +410,46 @@ export default defineNuxtPlugin({
     $registry.register(
       'workflowAction',
       new GoogleGmailSendEmailWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleSheetsCreateSpreadsheetWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleSheetsCreateWorksheetWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleSheetsRenameWorksheetWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleSheetsDeleteWorksheetWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleSheetsAppendRowsWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleSheetsUpdateRangeWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleSheetsBatchUpdateValuesWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleSheetsClearRangeWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleSheetsInsertRowsWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleSheetsDeleteRowsWorkflowActionType(context)
     )
 
     $registry.register(
