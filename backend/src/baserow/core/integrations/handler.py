@@ -475,10 +475,6 @@ class IntegrationHandler:
         policies = [integration.usage_permissions for integration in integrations]
         UsagePermissions.prepare_subject_names(policies)
         UsagePermissions.prepare_usage_permissions(policies)
-        for integration, policy in zip(integrations, policies):
-            integration.usage_permissions_for_response = (
-                UsagePermissions.get_named_policy(policy)
-            )
 
     def get_workspace_integration_types(self, application: Application) -> List[str]:
         """
