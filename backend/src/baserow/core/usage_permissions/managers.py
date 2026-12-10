@@ -40,8 +40,7 @@ class UsagePermissionsPolicyManager(models.Manager):
         lookup = {self.owner_field.name: owner}
         if not subjects:
             self.filter(**lookup).delete()
+            policy = None
         else:
-            self.update_or_create(**lookup, defaults={"subjects": subjects})
-        owner._state.fields_cache.pop(
-            self.owner_field.remote_field.get_accessor_name(), None
-        )
+            policy, _ = self.update_or_create(**lookup, defaults={"subjects": subjects})
+        setattr(owner, self.owner_field.remote_field.get_accessor_name(), policy)
