@@ -1,5 +1,5 @@
 """
-Signing in to Microsoft through the installation's Entra app: the Microsoft
+Signing in to Microsoft through an instance or custom Entra app: the Microsoft
 identity platform's endpoints, scopes and errors. Everything else, the sign-in
 state, refresh and lifecycle, comes from the OAuth account base.
 
@@ -24,6 +24,7 @@ from baserow.contrib.integrations.oauth_account.providers import (
     TokenEndpointError,
     TokenSet,
 )
+from baserow.core.fields import is_unreadable_secret
 
 # What a scope without a resource means to Microsoft, in every cloud.
 GLOBAL_GRAPH_RESOURCE = "https://graph.microsoft.com/"
@@ -56,6 +57,24 @@ class MicrosoftProvider(OAuthProvider):
             client_id=settings.INTEGRATIONS_MICROSOFT_CLIENT_ID,
             client_secret=settings.INTEGRATIONS_MICROSOFT_CLIENT_SECRET,
         )
+
+    def get_client(self, integration=None) -> OAuthClient | None:
+        """
+        Resolve the selected client without falling back from custom credentials.
+
+        :param integration: The integration, or None for a new instance sign-in.
+        :return: The chosen client, or None when its credentials are unavailable.
+        """
+
+        if integration is not None and integration.client_mode == "custom":
+            if (
+                not integration.client_id
+                or not integration.client_secret
+                or is_unreadable_secret(integration.client_secret)
+            ):
+                return None
+            return OAuthClient(integration.client_id, integration.client_secret)
+        return self.get_instance_client()
 
     def _endpoint(self, name: str) -> str:
         return (
@@ -152,7 +171,10 @@ class MicrosoftProvider(OAuthProvider):
             account_id=account_id,
             email=str(claims.get("preferred_username") or claims.get("email") or ""),
             name=str(claims.get("name") or ""),
-            extra={"tenant_id": str(claims.get("tid") or "")[:64]},
+            extra={
+                "tenant_id": str(claims.get("tid") or "")[:64],
+                "connected_client": client.fingerprint,
+            },
         )
 
     def classify_callback_error(

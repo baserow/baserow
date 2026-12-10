@@ -10,8 +10,9 @@ to register Baserow with it, and links here for what they share.
 Baserow signs in through an OAuth app registered with the provider: the authorization
 code flow with PKCE, as a confidential client, then refresh tokens. By default one app
 is registered for the whole installation and builders never see it. Until an admin
-registers it, accounts of that provider can't be connected, and the integration form
-says so.
+registers it, signing in through the instance application is unavailable. Providers
+that support custom applications, such as Microsoft, let builders enter their own
+client credentials in the integration instead.
 
 Every provider sends the person back to the same kind of page. Register this redirect
 URI with the provider's app, for the provider's integration type:

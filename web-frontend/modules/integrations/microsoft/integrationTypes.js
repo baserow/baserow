@@ -28,6 +28,29 @@ export class MicrosoftIntegrationType extends OAuthAccountIntegrationType {
     return MicrosoftIntegrationForm
   }
 
+  get createsItself() {
+    return false
+  }
+
+  createsItselfWith(values) {
+    return values?.client_mode === 'default'
+  }
+
+  getDefaultValues() {
+    return { name: '', client_mode: 'custom', client_id: '' }
+  }
+
+  canSignIn(config, integration) {
+    if (!this.isEnabled()) return false
+    return integration?.client_mode === 'custom'
+      ? Boolean(
+          integration.id &&
+          integration.client_id &&
+          integration.has_client_secret
+        )
+      : super.canSignIn(config, integration)
+  }
+
   getOrder() {
     return 11
   }

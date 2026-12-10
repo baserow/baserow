@@ -86,6 +86,7 @@ export class OAuthAccountIntegrationType extends IntegrationType {
   getFormProps(context) {
     return {
       ...super.getFormProps(context),
+      integrationName: context.integrationName,
       integrationType: this,
       serviceTypes: context.serviceTypes,
     }
