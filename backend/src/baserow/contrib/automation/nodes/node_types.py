@@ -771,8 +771,11 @@ class CoreWaitActionNodeType(AutomationActionNodeType):
     type = "wait"
     model_class = CoreWaitActionNode
     service_type = CoreWaitServiceType.type
-    # A wait only fails on its duration (not a whole non-negative number, or
-    # over the cap), which a retry evaluates again to the same value.
+    # A wait only fails on what it is told to wait for: a duration or a date
+    # and time that is not valid or is over the maximum, or a time zone that
+    # is not known. A retry evaluates these again from the same data. It does
+    # so a few seconds later, which only helps a date and time that is over
+    # the maximum by less than that.
     has_error_policy = False
 
 

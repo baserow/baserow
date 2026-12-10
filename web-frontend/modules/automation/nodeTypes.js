@@ -1576,7 +1576,8 @@ export class CoreGotoActionNodeType extends ActionNodeTypeMixin(
 let resolvingWaitReferenceName = false
 
 export class CoreWaitActionNodeType extends ActionNodeTypeMixin(NodeType) {
-  // A wait only fails on its duration, which a retry evaluates the same way.
+  // A wait only fails on the duration or the date and time it is told to wait
+  // for, which a retry evaluates again from the same data.
   hasErrorPolicy = false
 
   static getType() {
