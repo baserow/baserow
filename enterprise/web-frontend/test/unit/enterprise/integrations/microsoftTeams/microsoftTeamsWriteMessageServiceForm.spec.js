@@ -289,14 +289,10 @@ describe('Microsoft Teams write message service form', () => {
                 resolve([200, [{ id: 'team-of-7', name: 'Old' }]]))
           )
       )
-    testApp.mock.onGet('/integrations/microsoft-teams/8/teams/').reply(200, [])
     testApp.mock
-      .onGet(/microsoft-teams\/7\/teams\/t1\/channels\/$/)
-      .reply(200, [{ id: 'channel-of-7', name: 'Old', membership_type: '' }])
-    testApp.mock
-      .onGet(/microsoft-teams\/8\/teams\/t1\/channels\/$/)
-      .reply(200, [{ id: 'channel-of-8', name: 'New', membership_type: '' }])
-    const wrapper = await mountForm({ team_id: literal('t1') }, {}, [
+      .onGet('/integrations/microsoft-teams/8/teams/')
+      .reply(200, [{ id: 'team-of-8', name: 'New' }])
+    const wrapper = await mountForm({}, {}, [
       integration({ id: 8, account_email: 'bob@contoso.com' }),
     ])
     expect(wrapper.vm.teams.loading).toBe(true)
@@ -309,11 +305,7 @@ describe('Microsoft Teams write message service form', () => {
     answerOldTeams()
     await flushPromises()
 
-    expect(wrapper.vm.channels.items.map(({ id }) => id)).toEqual([
-      'channel-of-8',
-    ])
-    expect(wrapper.vm.teams.items).toEqual([])
-    expect(wrapper.vm.channels.loading).toBe(false)
+    expect(wrapper.vm.teams.items.map(({ id }) => id)).toEqual(['team-of-8'])
     expect(wrapper.vm.teams.loading).toBe(false)
   })
 
@@ -331,6 +323,87 @@ describe('Microsoft Teams write message service form', () => {
       '/integrations/microsoft-teams/7/teams/',
       '/integrations/microsoft-teams/7/teams/t1/channels/',
     ])
+  })
+
+  test('switching account clears what was picked from the other account', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const wrapper = await mountForm(
+      {
+        team_id: literal('t1'),
+        channel_id: literal('c1'),
+        destination_label: 'General · A',
+      },
+      {},
+      [integration({ id: 8 })]
+    )
+
+    wrapper
+      .findComponent(IntegrationDropdownStub)
+      .vm.$emit('update:modelValue', 8)
+    await flushPromises()
+
+    expect(wrapper.vm.values.integration_id).toBe(8)
+    expect(wrapper.vm.values.team_id.formula).toBe('')
+    expect(wrapper.vm.values.channel_id.formula).toBe('')
+    expect(wrapper.vm.values.destination_label).toBe('')
+  })
+
+  test('switching account keeps a destination from data', async () => {
+    testApp.mock.onGet(/chats\/$/).reply(200, [])
+    const formula = { formula: "get('data_source.Chats.0.id')", mode: 'simple' }
+    const wrapper = await mountForm(
+      { destination_type: 'chat', chat_id: formula },
+      {},
+      [integration({ id: 8 })]
+    )
+
+    wrapper
+      .findComponent(IntegrationDropdownStub)
+      .vm.$emit('update:modelValue', 8)
+    await flushPromises()
+
+    expect(wrapper.vm.values.chat_id).toEqual(formula)
+  })
+
+  test('choosing a first account keeps the ids entered before', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const wrapper = await mountForm({
+      integration_id: null,
+      team_id: literal('t1'),
+      channel_id: literal('c1'),
+    })
+
+    wrapper
+      .findComponent(IntegrationDropdownStub)
+      .vm.$emit('update:modelValue', 7)
+    await flushPromises()
+
+    expect(wrapper.vm.values.team_id).toEqual(literal('t1'))
+    expect(wrapper.vm.values.channel_id).toEqual(literal('c1'))
+  })
+
+  test('an undo restoring another account keeps its destination', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const wrapper = await mountForm({ team_id: literal('t1') }, {}, [
+      integration({ id: 8 }),
+    ])
+
+    await wrapper.setProps({
+      defaultValues: {
+        integration_id: 8,
+        team_id: literal('t2'),
+        channel_id: literal('c2'),
+      },
+    })
+    await wrapper.vm.reset(true)
+    await flushPromises()
+
+    expect(wrapper.vm.values.integration_id).toBe(8)
+    expect(wrapper.vm.values.team_id).toEqual(literal('t2'))
+    expect(wrapper.vm.values.channel_id).toEqual(literal('c2'))
   })
 
   test('a formula restored by undo is shown as a formula', async () => {

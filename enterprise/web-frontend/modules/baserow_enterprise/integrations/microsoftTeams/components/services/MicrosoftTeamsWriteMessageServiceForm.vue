@@ -10,11 +10,12 @@
       class="margin-bottom-2"
     >
       <IntegrationDropdown
-        v-model="values.integration_id"
+        :model-value="values.integration_id"
         :application="application"
         :integrations="integrations"
         :integration-type="integrationType"
         :service-types="[serviceType.getType()]"
+        @update:model-value="selectIntegration"
       />
       <template v-if="integration?.account_email" #helper>
         {{
@@ -355,13 +356,6 @@ export default {
       return this.values.destination_type === DESTINATION_TYPE.CHANNEL
     },
   },
-  watch: {
-    'values.integration_id'(id, oldId) {
-      if (oldId !== undefined && id !== oldId) {
-        this.signInError = ''
-      }
-    },
-  },
   created() {
     // Each list loads for what it needs, and again when that changes: an
     // account, a team, or a field switched back from a formula to its list.
@@ -449,6 +443,26 @@ export default {
         (field !== 'team_id' && this.values.destination_label) ||
         this.$t('microsoftTeamsForm.unknownItem')
       return [{ id, name }, ...items]
+    },
+    /**
+     * Chosen by the person, unlike a value an undo restores. What was picked
+     * from another account's lists may not be reachable from this one, so it's
+     * cleared. Formulas don't depend on an account, and values entered before
+     * any account was chosen are kept.
+     */
+    selectIntegration(integrationId) {
+      const previousId = this.values.integration_id
+      this.values.integration_id = integrationId
+      this.signInError = ''
+      if (previousId === null || previousId === integrationId) {
+        return
+      }
+      for (const field of ['team_id', 'channel_id', 'chat_id']) {
+        if (!this.isFormula(field)) {
+          this.values[field] = formulaForLiteral('')
+        }
+      }
+      this.values.destination_label = ''
     },
     selectDestinationType(index) {
       const type = this.destinationSegments[index].value
