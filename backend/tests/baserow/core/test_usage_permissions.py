@@ -1712,3 +1712,36 @@ def test_association_operations_reject_foreign_workspace_contexts(data_fixture):
     assert not any(
         CoreHandler().check_multiple_permissions(checks, workspace=workspace).values()
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "subjects", [None, [], [{"subject_type": "auth.User", "subject_id": 1}]]
+)
+@pytest.mark.parametrize("preloaded", [True, False])
+def test_policy_cache_reuses_relation_loading(
+    data_fixture, django_assert_num_queries, subjects, preloaded
+):
+    """Cached reads reuse joined policies, including absent and empty policies."""
+    from baserow.core.cache import local_cache
+    from baserow.core.identities.models import IdentityUsagePermissions
+
+    identity = data_fixture.create_identity()
+    if subjects is not None:
+        IdentityUsagePermissions.objects.create(identity=identity, subjects=subjects)
+    queryset = type(identity).objects_and_identities.all()
+    if preloaded:
+        queryset = queryset.select_related("identity_usage_permissions")
+    identity = queryset.get(pk=identity.pk)
+    with local_cache.context():
+        with django_assert_num_queries(0 if preloaded else 1):
+            assert IdentityUsagePermissions.objects.get_for(
+                identity, with_cache=True
+            ) == (subjects or None)
+        with django_assert_num_queries(0):
+            assert IdentityUsagePermissions.objects.get_for(
+                identity, with_cache=True
+            ) == (subjects or None)
+            assert IdentityUsagePermissions.objects.get_for(identity) == (
+                subjects or None
+            )
