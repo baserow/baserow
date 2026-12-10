@@ -42,7 +42,6 @@ class UsagePermissionsPolicyManager(models.Manager):
             policy row and restores unrestricted usage.
         """
         local_cache.delete(self.cache_key(owner.pk))
-        owner.__dict__.pop("usage_permissions_for_response", None)
         lookup = {self.owner_field.name: owner}
         if not subjects:
             self.filter(**lookup).delete()
