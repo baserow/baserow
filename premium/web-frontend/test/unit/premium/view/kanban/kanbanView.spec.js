@@ -139,7 +139,7 @@ describe('KanbanView component', () => {
         _: {
           type: {
             type: 'database',
-            iconClass: 'iconoir-db',
+            iconClass: 'iconoir-database',
             name: 'Database',
             hasSidebarComponent: true,
           },
@@ -220,7 +220,7 @@ describe('KanbanView component', () => {
         _: {
           type: {
             type: 'database',
-            iconClass: 'iconoir-db',
+            iconClass: 'iconoir-database',
             name: 'Database',
             hasSidebarComponent: true,
           },

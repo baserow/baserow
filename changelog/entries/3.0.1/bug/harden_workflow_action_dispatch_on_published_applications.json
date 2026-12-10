@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Harden workflow action dispatch permission checks on published applications",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-04"
+}

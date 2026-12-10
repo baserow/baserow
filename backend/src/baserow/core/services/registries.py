@@ -468,6 +468,12 @@ class ServiceType(
 
         return None
 
+    integration_is_optional: bool = False
+    """
+    Whether the service works without an integration of `integration_type`,
+    which then only adds to what it does, such as the key of an API.
+    """
+
     def requires_integration(self, service: ServiceSubClass) -> bool:
         """
         Whether this service needs an integration to be dispatched.
@@ -475,7 +481,7 @@ class ServiceType(
         :param service: The service in question.
         """
 
-        return self.integration_type is not None
+        return self.integration_type is not None and not self.integration_is_optional
 
     def formulas_to_resolve(self, service: ServiceSubClass) -> list[FormulaToResolve]:
         return []

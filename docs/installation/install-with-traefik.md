@@ -10,7 +10,7 @@ See below for an example docker-compose file that will enable Baserow with Traef
 ```
 services:
   baserow:
-    image: baserow/baserow:3.0.0
+    image: baserow/baserow:3.0.1
     container_name: baserow
     labels:
         # Explicitly tell Traefik to expose this container

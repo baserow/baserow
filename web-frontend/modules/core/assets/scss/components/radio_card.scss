@@ -6,6 +6,9 @@
   border-radius: 6px;
   border: 1.5px solid $palette-neutral-400;
 
+  // The whole card selects it, its text included.
+  cursor: pointer;
+
   @include elevation($elevation-low);
 }
 
@@ -32,6 +35,9 @@
 
 .radio-card__label {
   padding-top: 4px;
+
+  // Browsers give a label the default cursor, not the card's.
+  cursor: inherit;
   font-size: 13px;
   color: $palette-neutral-1200;
   font-weight: 500;

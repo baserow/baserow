@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import resolveFormulaMixin from '@baserow/modules/builder/mixins/resolveFormula'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import HeadingElement from '@baserow/modules/builder/components/elements/components/HeadingElement.vue'
@@ -9,6 +10,8 @@ import ApplicationBuilderFormulaInput from '@baserow/modules/builder/components/
 import FormulaInputField from '@baserow/modules/core/components/formula/FormulaInputField.vue'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { DATA_SCOPES } from '@baserow/modules/builder/constants'
+import { isFormulaValid } from '@baserow/modules/core/formula'
+import { RuntimeFunctionCollection } from '@baserow/modules/core/functionCollection'
 import TableElement from '@baserow/modules/builder/components/elements/components/TableElement'
 import RecordSelectorElement from '@baserow/modules/builder/components/elements/components/RecordSelectorElement'
 
@@ -463,6 +466,154 @@ describe('Builder data provider types', () => {
     ).toEqual([siblingId])
   })
 
+  /** Build a text input at the root of the page, not yet placed in its graph. */
+  const rootInput = (id, namespacePath = []) => ({
+    id,
+    type: 'input_text',
+    page_id: 1,
+    _: { elementNamespacePath: namespacePath },
+    label: { formula: '' },
+    default_value: { formula: '' },
+    placeholder: { formula: '' },
+  })
+
+  const formDataSchemaKeys = (provider, applicationContext) =>
+    Object.keys(provider.getDataSchema(applicationContext).properties)
+
+  test('preceding form data scope reads only the inputs before the target', () => {
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'form_data')
+    const context = formContainerPage()
+    context.dataScope = DATA_SCOPES.PRECEDING_FORM_DATA
+
+    context.element = context.page.elementMap[4]
+    expect(provider.getDataChunk(context, ['3'])).toBe('Ada')
+    expect(provider.getDataChunk(context, ['4'])).toBeNull()
+    expect(formDataSchemaKeys(provider, context)).toEqual(['3'])
+    expect(provider.isValid(['3'], context)).toBe(true)
+    expect(provider.isValid(['4'], context)).toBe(false)
+
+    context.element = context.page.elementMap[3]
+    expect(provider.getDataSchema(context).properties).toEqual({})
+    expect(provider.isValid(['4'], context)).toBe(false)
+    expect(provider.getDataChunk(context, ['4'])).toBeNull()
+  })
+
+  test.each([
+    ['after', ['3', '4']],
+    ['before', []],
+  ])(
+    'a root input %s the form container reads its preceding inputs',
+    (position, expectedKeys) => {
+      const provider = testApp
+        .getRegistry()
+        .get('builderDataProvider', 'form_data')
+      const context = formContainerPage()
+      const { page } = context
+      const input = rootInput(5)
+      page.elementMap[5] = input
+      if (position === 'after') {
+        page.orderedElements.push(input)
+        page.graph[2].next = { '': [5] }
+        page.graph[5] = {}
+      } else {
+        page.orderedElements.unshift(input)
+        page.graph[0] = 5
+        page.graph[5] = { next: { '': [2] } }
+      }
+      context.element = input
+      context.dataScope = DATA_SCOPES.PRECEDING_FORM_DATA
+
+      expect(formDataSchemaKeys(provider, context)).toEqual(expectedKeys)
+      expect(provider.getDataContent(context)).toEqual(
+        position === 'after' ? { 3: 'Ada', 4: 'ada@example.com' } : {}
+      )
+    }
+  )
+
+  test('preceding form data scope keeps the repeat namespace rule', () => {
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'form_data')
+    const context = formContainerPage()
+    const { page } = context
+    // Page order: input 7, repeat 5 (inputs 8 then 9), input 10, then the
+    // form container 2 with its inputs 3 and 4.
+    const repeat = {
+      id: 5,
+      page_id: 1,
+      type: 'repeat',
+      data_source_id: 1,
+      _: { elementNamespacePath: [] },
+    }
+    const beforeRepeat = rootInput(7)
+    const firstInRepeat = rootInput(8, [5])
+    const secondInRepeat = rootInput(9, [5])
+    const afterRepeat = rootInput(10)
+    page.dataSources = [
+      {
+        id: 1,
+        type: 'csv_file_reader',
+        schema: {
+          type: 'array',
+          items: { type: 'object', properties: {} },
+        },
+      },
+    ]
+    for (const element of [
+      repeat,
+      beforeRepeat,
+      firstInRepeat,
+      secondInRepeat,
+      afterRepeat,
+    ]) {
+      page.elementMap[element.id] = element
+    }
+    page.orderedElements.unshift(
+      beforeRepeat,
+      repeat,
+      firstInRepeat,
+      secondInRepeat,
+      afterRepeat
+    )
+    page.graph[0] = 7
+    page.graph[7] = { next: { '': [5] } }
+    page.graph[5] = { children: { '': [8] }, next: { '': [10] } }
+    page.graph[8] = { next: { '': [9] } }
+    page.graph[9] = {}
+    page.graph[10] = { next: { '': [2] } }
+    context.dataScope = DATA_SCOPES.PRECEDING_FORM_DATA
+
+    context.element = secondInRepeat
+    expect(formDataSchemaKeys(provider, context)).toEqual(['7', '8'])
+    expect(provider.isValid(['8'], context)).toBe(true)
+    expect(provider.isValid(['7'], context)).toBe(true)
+    expect(provider.isValid(['10'], context)).toBe(false)
+
+    context.element = afterRepeat
+    expect(formDataSchemaKeys(provider, context)).toEqual(['7'])
+    expect(provider.isValid(['8'], context)).toBe(false)
+    expect(provider.isValid(['9'], context)).toBe(false)
+  })
+
+  test('preceding form data scope reads nothing on a shared page or off the page', () => {
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'form_data')
+    const context = formContainerPage()
+    context.dataScope = DATA_SCOPES.PRECEDING_FORM_DATA
+    context.element = context.page.elementMap[4]
+
+    context.page.shared = true
+    expect(provider.getDataSchema(context).properties).toEqual({})
+    expect(provider.isValid(['3'], context)).toBe(false)
+
+    context.page.shared = false
+    context.element = rootInput(42)
+    expect(provider.getDataSchema(context).properties).toEqual({})
+  })
+
   test.each(['before form', 'after form', 'inside form'])(
     'a heading %s can select and render form inputs',
     async (position) => {
@@ -544,6 +695,281 @@ describe('Builder data provider types', () => {
       rendered.unmount()
     }
   )
+
+  /**
+   * Mounts the General side panel of `selectedId` on the form container page.
+   * The `extraElements` must already be placed in `page.graph`.
+   */
+  const mountGeneralSidePanel = async (context, selectedId, extraElements) => {
+    const { page, builder, workspace } = context
+    builder.theme = {}
+    builder.pages = [page, { id: 2, shared: true, dataSources: [] }]
+    page.dataSources = []
+    const store = useNuxtApp().$store
+    store.commit('element/SET_ITEMS', {
+      builder,
+      page,
+      elements: [...page.orderedElements, ...(extraElements || [])],
+    })
+    for (const element of page.orderedElements) {
+      await store.dispatch('element/_setElementNamespacePath', {
+        page,
+        element,
+      })
+    }
+    builder.selectedElement = page.elementMap[selectedId]
+    const applicationContext = {
+      page,
+      builder,
+      workspace,
+      element: builder.selectedElement,
+      mode: 'editing',
+      dataScope: DATA_SCOPES.EXCLUDE_TARGET_SUBTREE,
+    }
+    return await mountSuspended(GeneralSidePanel, {
+      global: {
+        provide: {
+          builder,
+          workspace,
+          currentPage: page,
+          elementPage: page,
+          mode: 'editing',
+          formulaComponent: ApplicationBuilderFormulaInput,
+          applicationContext,
+        },
+        stubs: { CustomStyleButton: true },
+      },
+    })
+  }
+
+  /** The form data node offered by a formula input, if any. */
+  const formDataNodeOf = (formulaInput) =>
+    formulaInput
+      .props('nodesHierarchy')
+      .flatMap((group) => group.nodes || [])
+      .find((node) => node.identifier === 'form_data')
+
+  const formDataIdentifiersOf = (formulaInput) =>
+    formDataNodeOf(formulaInput).nodes.map((node) => node.identifier)
+
+  test('a form element general panel offers only the form elements before it', async () => {
+    const context = formContainerPage()
+    const editor = await mountGeneralSidePanel(context, 4)
+
+    const formulaInputs = editor.findAllComponents(FormulaInputField)
+    expect(formulaInputs.length).toBeGreaterThan(0)
+    for (const formulaInput of formulaInputs) {
+      expect(formDataIdentifiersOf(formulaInput)).toEqual(['3'])
+    }
+    editor.unmount()
+  })
+
+  test('the first form element general panel offers no form data', async () => {
+    const context = formContainerPage()
+    const editor = await mountGeneralSidePanel(context, 3)
+
+    const formulaInputs = editor.findAllComponents(FormulaInputField)
+    expect(formulaInputs.length).toBeGreaterThan(0)
+    for (const formulaInput of formulaInputs) {
+      expect(formDataNodeOf(formulaInput)).toBeUndefined()
+    }
+    editor.unmount()
+  })
+
+  test.each([
+    [3, "get('form_data.4')", false],
+    [3, "get('form_data.3')", false],
+    [4, "get('form_data.3')", true],
+  ])(
+    'a form element %s general panel validates %s as %s',
+    async (selectedId, formula, valid) => {
+      const context = formContainerPage()
+      const editor = await mountGeneralSidePanel(context, selectedId)
+
+      const validationContext = editor
+        .findComponent(FormulaInputField)
+        .props('validationContext')
+      expect(validationContext.applicationContext.dataScope).toBe(
+        DATA_SCOPES.PRECEDING_FORM_DATA
+      )
+      const functions = new RuntimeFunctionCollection(testApp.getRegistry())
+      expect(
+        isFormulaValid(formula, functions, false, validationContext).valid
+      ).toBe(valid)
+      editor.unmount()
+    }
+  )
+
+  test('a form element general panel follows a move of the selected element', async () => {
+    const context = formContainerPage()
+    const { page } = context
+    page.elementMap[4].label = { formula: "get('form_data.3')" }
+    const editor = await mountGeneralSidePanel(context, 4)
+    const labelInput = editor.findComponent(FormulaInputField)
+    expect(labelInput.vm.isFormulaInvalid).toBe(false)
+
+    // Input 4 is moved above input 3, which its label reads, and stays
+    // selected, so the panel is not mounted again.
+    const store = useNuxtApp().$store
+    await store.dispatch('element/forceMove', {
+      page,
+      elementId: 4,
+      referenceElementId: 3,
+      position: 'north',
+    })
+    await flushPromises()
+    expect(page.orderedElements.map(({ id }) => id)).toEqual([2, 4, 3])
+    expect(formDataNodeOf(labelInput)).toBeUndefined()
+    expect(labelInput.vm.isFormulaInvalid).toBe(true)
+    // Input 3 still exists, so the invalid reference keeps its name.
+    const chip = editor.find('.get-formula-component')
+    expect(chip.classes()).toContain('get-formula-component--error')
+    expect(chip.find('.get-formula-component__leaf').text()).toBe('Name')
+
+    await store.dispatch('element/forceMove', {
+      page,
+      elementId: 4,
+      referenceElementId: 3,
+      position: 'south',
+    })
+    await flushPromises()
+    expect(formDataIdentifiersOf(labelInput)).toEqual(['3'])
+    expect(labelInput.vm.isFormulaInvalid).toBe(false)
+    editor.unmount()
+  })
+
+  // Input 3 is offered no form data and input 4 is offered input 3.
+  test.each([3, 4])(
+    'a form element %s general panel shows a deleted form element as missing',
+    async (selectedId) => {
+      const context = formContainerPage()
+      // No element of the page has the id 96: it was deleted.
+      context.page.elementMap[selectedId].label = {
+        formula: "get('form_data.96')",
+      }
+      const editor = await mountGeneralSidePanel(context, selectedId)
+      await flushPromises()
+
+      const chip = editor.find('.get-formula-component')
+      expect(chip.classes()).toContain('get-formula-component--error')
+      expect(chip.find('.get-formula-component__source').text()).toBe(
+        'dataProviderType.formData'
+      )
+      expect(chip.find('.get-formula-component__leaf').text()).toBe(
+        'formDataProviderType.nodeMissing'
+      )
+      editor.unmount()
+    }
+  )
+
+  // Input 3 can't read itself or input 4, which is placed after it.
+  test.each([
+    [4, 'Email'],
+    [3, 'Name'],
+  ])(
+    'a form element general panel names the form element %s it cannot read',
+    async (readId, name) => {
+      const context = formContainerPage()
+      context.page.elementMap[3].placeholder = {
+        formula: `get('form_data.${readId}')`,
+      }
+      const editor = await mountGeneralSidePanel(context, 3)
+      await flushPromises()
+
+      const chip = editor.find('.get-formula-component')
+      expect(chip.classes()).toContain('get-formula-component--error')
+      expect(chip.find('.get-formula-component__source').text()).toBe(
+        'dataProviderType.formData'
+      )
+      expect(chip.find('.get-formula-component__leaf').text()).toBe(name)
+      editor.unmount()
+    }
+  )
+
+  test('a form element general panel follows the deletion of the element it reads', async () => {
+    const context = formContainerPage()
+    const { page, builder } = context
+    page.elementMap[4].label = { formula: "get('form_data.3')" }
+    const editor = await mountGeneralSidePanel(context, 4)
+    await flushPromises()
+    const chip = editor.find('.get-formula-component')
+    expect(chip.classes()).not.toContain('get-formula-component--error')
+    expect(chip.find('.get-formula-component__leaf').text()).not.toBe(
+      'formDataProviderType.nodeMissing'
+    )
+
+    const store = useNuxtApp().$store
+    await store.dispatch('element/graphRemove', {
+      page,
+      element: page.elementMap[3],
+    })
+    await store.dispatch('element/forceDelete', { builder, page, elementId: 3 })
+    await flushPromises()
+
+    expect(chip.classes()).toContain('get-formula-component--error')
+    expect(chip.find('.get-formula-component__leaf').text()).toBe(
+      'formDataProviderType.nodeMissing'
+    )
+    editor.unmount()
+  })
+
+  test.each([
+    ['after form', ['3', '4']],
+    ['before form', null],
+  ])(
+    'a rating input %s offers only the form elements before it',
+    async (position, expectedIdentifiers) => {
+      const context = formContainerPage()
+      const { page } = context
+      const rating = {
+        id: 5,
+        type: 'rating_input',
+        page_id: page.id,
+        label: { formula: '' },
+        value: { formula: '' },
+        required: false,
+        max_value: 5,
+        color: 'primary',
+        rating_style: 'star',
+        styles: {},
+      }
+      if (position === 'before form') {
+        page.graph[0] = 5
+        page.graph[5] = { next: { '': [2] } }
+      } else {
+        page.graph[2].next = { '': [5] }
+        page.graph[5] = {}
+      }
+      const editor = await mountGeneralSidePanel(context, 5, [rating])
+
+      const formulaInputs = editor.findAllComponents(FormulaInputField)
+      // The label and the value formulas.
+      expect(formulaInputs).toHaveLength(2)
+      for (const formulaInput of formulaInputs) {
+        if (expectedIdentifiers) {
+          expect(formDataIdentifiersOf(formulaInput)).toEqual(
+            expectedIdentifiers
+          )
+        } else {
+          expect(formDataNodeOf(formulaInput)).toBeUndefined()
+        }
+      }
+      editor.unmount()
+    }
+  )
+
+  test('a form element general panel offers no form data on a shared page', async () => {
+    const context = formContainerPage()
+    context.page.shared = true
+    const editor = await mountGeneralSidePanel(context, 4)
+
+    const formulaInputs = editor.findAllComponents(FormulaInputField)
+    expect(formulaInputs.length).toBeGreaterThan(0)
+    for (const formulaInput of formulaInputs) {
+      expect(formDataNodeOf(formulaInput)).toBeUndefined()
+    }
+    editor.unmount()
+  })
 
   test('current record dispatch preserves nested row indexes', () => {
     const dataProvider = testApp

@@ -218,7 +218,7 @@ export class BuilderBrandingPaidFeature extends PaidFeature {
   }
 
   getIconClass() {
-    return 'iconoir-eye-close'
+    return 'iconoir-eye-closed'
   }
 
   getName() {

@@ -74,6 +74,71 @@ describe('getPosthogOptions', () => {
     })
   })
 
+  test.each([
+    [
+      {
+        disable_session_recording: false,
+        session_recording: { a: 1 },
+        before_send: null,
+      },
+    ],
+    [
+      '{"disable_session_recording":false,"session_recording":{"a":1},"before_send":null}',
+    ],
+  ])('overrides the options of Baserow itself with %j', (overrides) => {
+    expect(
+      getPosthogOptions({
+        host: 'https://eu.posthog.com',
+        publishedSite: false,
+        overrides,
+      })
+    ).toStrictEqual({
+      api_host: 'https://eu.posthog.com',
+      capture_pageview: false,
+      capture_pageleave: false,
+      disable_session_recording: false,
+      autocapture: {
+        css_selector_allowlist: ['[ph-autocapture]'],
+      },
+      session_recording: { a: 1 },
+      before_send: redactPrivateLinks,
+    })
+  })
+
+  test.each([[''], [undefined], ['not json'], ['[1]'], ['true'], [[1]]])(
+    'ignores the overrides %j',
+    (overrides) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      expect(
+        getPosthogOptions({
+          host: 'https://eu.posthog.com',
+          publishedSite: false,
+          overrides,
+        })
+      ).toStrictEqual(
+        getPosthogOptions({
+          host: 'https://eu.posthog.com',
+          publishedSite: false,
+        })
+      )
+      expect(warn).toHaveBeenCalledTimes(overrides ? 1 : 0)
+      warn.mockRestore()
+    }
+  )
+
+  test('never overrides the options of a published site', () => {
+    expect(
+      getPosthogOptions({
+        host: 'https://eu.posthog.com',
+        publishedSite: true,
+        overrides: { disable_session_recording: false },
+      })
+    ).toStrictEqual(
+      getPosthogOptions({ host: 'https://eu.posthog.com', publishedSite: true })
+    )
+  })
+
   test('collects nothing but anonymous page views on a published site', () => {
     expect(
       getPosthogOptions({ host: 'https://eu.posthog.com', publishedSite: true })

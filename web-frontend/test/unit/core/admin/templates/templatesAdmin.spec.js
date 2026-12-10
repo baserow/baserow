@@ -832,7 +832,7 @@ describe('TemplatesAdminTable', () => {
 
   test.each([
     [true, 'iconoir-check', 'templatesAdmin.hasPrivateLink'],
-    [false, 'iconoir-cancel', 'templatesAdmin.noPrivateLink'],
+    [false, 'iconoir-xmark', 'templatesAdmin.noPrivateLink'],
   ])(
     'shows whether the private link is on (%s)',
     async (privateLink, icon, label) => {

@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Add a dashboard filter that lets viewers select a date or an inclusive date range to filter linked widgets. Dashboard editors can choose European, US, or ISO date formatting.",
+    "issue_origin": "github",
+    "issue_number": 6886,
+    "domain": "dashboard",
+    "bullet_points": [],
+    "created_at": "2026-11-30"
+}

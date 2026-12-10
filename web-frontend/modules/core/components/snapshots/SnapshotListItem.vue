@@ -121,7 +121,7 @@
                 class="context__menu-item-icon"
                 :class="
                   snapshot.protected
-                    ? 'iconoir-shield-cross'
+                    ? 'iconoir-shield-xmark'
                     : 'iconoir-shield-check'
                 "
               ></i>

@@ -1,4 +1,5 @@
 from copy import deepcopy
+from decimal import MAX_PREC, Context, Decimal
 from typing import List, Optional
 
 from django.contrib.auth.models import AbstractUser
@@ -326,6 +327,33 @@ class DataSyncHandler:
                     "re-supplied."
                 )
 
+        synced_keys = DataSyncSyncedProperty.objects.filter(
+            data_sync=data_sync
+        ).values_list("key", flat=True)
+        extends_sync = (
+            bool(set(synced_properties) - set(synced_keys))
+            or (
+                bool(kwargs.get("auto_add_new_properties"))
+                and not data_sync.auto_add_new_properties
+            )
+            or (bool(kwargs.get("two_way_sync")) and not data_sync.two_way_sync)
+        )
+        if (
+            extends_sync
+            and data_sync_type.extending_sync_requires_secrets
+            and any(
+                field not in kwargs
+                for field in data_sync_type.secret_field_dependencies
+            )
+        ):
+            raise DataSyncCredentialRequired(
+                "When syncing more columns or turning on two-way sync, the "
+                "credential must be re-supplied."
+            )
+        kwargs = data_sync_type.prepare_values(
+            user, kwargs, instance=data_sync, extends_sync=extends_sync
+        )
+
         data_sync = set_allowed_attrs(kwargs, allowed_fields, data_sync)
         data_sync.save()
 
@@ -448,6 +476,11 @@ class DataSyncHandler:
         # it, and an altered or removed one would have ended up the same way once
         # a sync succeeded.
         with transaction.atomic():
+            data_sync.two_way_sync = (
+                DataSync.objects.select_for_update(no_key=True)
+                .values_list("two_way_sync", flat=True)
+                .get(id=data_sync.id)
+            )
             self.set_data_sync_synced_properties(
                 user,
                 data_sync,
@@ -485,10 +518,21 @@ class DataSyncHandler:
         """
         Reduces the given columns of a row to a single integer that changes
         whenever one of their values does, so the row can be compared against an
-        earlier read without keeping the values themselves around.
+        earlier read without keeping the values themselves around. Trailing zeros
+        of a number don't count, so raising a field's decimal places isn't an edit.
         """
 
-        return hash(tuple(repr(row.get(name)) for name in field_names))
+        values = (row.get(name) for name in field_names)
+        return hash(
+            tuple(
+                repr(
+                    value.normalize(Context(prec=MAX_PREC))
+                    if isinstance(value, Decimal)
+                    else value
+                )
+                for value in values
+            )
+        )
 
     def _fetch_and_write_rows(
         self, user, data_sync, data_sync_type, all_properties, progress
@@ -548,18 +592,29 @@ class DataSyncHandler:
                 progress_builder=progress.create_child_builder(represents_progress=56),
             )
         }
-        # The keys the rows were actually fetched with, for the write phase below.
+        # The keys the rows were actually fetched with, for the hook and the write
+        # phase below.
         # An empty source has no rows to take the keys from, so every property
         # counts as fetched; there is nothing to look up in that case anyway.
         fetched_property_keys = set().union(
             *[row.keys() for row in rows_of_data_sync.values()]
             or [{p.key for p in all_properties}]
         )
+        with transaction.atomic():
+            data_sync_type.before_rows_written(
+                user,
+                data_sync,
+                [p for p in all_properties if p.key in fetched_property_keys],
+                list(rows_of_data_sync.values()),
+            )
 
         # --- Write phase (inside READ COMMITTED transaction) ---
         # Re-read schema and existing rows under the field/table lock so the diff is
         # computed against a schema that can't change underneath it.
         with read_committed_single_table_transaction(data_sync.table_id):
+            # A sync whose write step overlaps this one waits here until it commits,
+            # then reads the rows it wrote, so both can't add the same new row.
+            DataSync.objects.select_for_update(no_key=True).get(id=data_sync.id)
             model = self._get_current_model(data_sync)
             key_to_property = {p.key: p for p in all_properties}
             # The enabled properties are read again because they can have changed
@@ -585,16 +640,26 @@ class DataSyncHandler:
                 name for name in pre_fetch_field_names if name in model_field_names
             ]
             fingerprints_comparable = fingerprint_field_names == pre_fetch_field_names
-            existing_rows_queryset = model.objects.all().values(
-                *{"id", *key_to_field_id.values(), *fingerprint_field_names}
+            existing_rows_queryset = (
+                model.objects.all()
+                .order_by("id")
+                .values(*{"id", *key_to_field_id.values(), *fingerprint_field_names})
             )
             progress.increment(by=6)  # makes the total `66`
 
-            existing_rows_in_table = {
-                tuple(row[key_to_field_id[key]] for key in unique_primary_keys): row
-                for row in existing_rows_queryset
-                if all(row[key_to_field_id[key]] for key in unique_primary_keys)
-            }
+            existing_rows_in_table = {}
+            keyless_row_ids = []
+            copy_row_ids = []
+            for row in existing_rows_queryset:
+                row_key = tuple(
+                    row[key_to_field_id[key]] for key in unique_primary_keys
+                )
+                if None in row_key:
+                    keyless_row_ids.append(row["id"])
+                elif row_key in existing_rows_in_table:
+                    copy_row_ids.append(row["id"])
+                else:
+                    existing_rows_in_table[row_key] = row
             progress.increment(by=2)  # makes the total `68`
 
             rows_to_create = []
@@ -676,16 +741,11 @@ class DataSyncHandler:
 
             row_ids_to_delete = []
             if data_sync.delete_unmatched_rows:
-                for existing_id in existing_rows_in_table.keys():
-                    if existing_id is None or existing_id not in rows_of_data_sync:
-                        row_ids_to_delete.append(
-                            existing_rows_in_table[existing_id]["id"]
-                        )
-                for row in existing_rows_queryset:
-                    if any(
-                        not row[key_to_field_id[key]] for key in unique_primary_keys
-                    ):
-                        row_ids_to_delete.append(row["id"])
+                row_ids_to_delete = [
+                    row["id"]
+                    for row_key, row in existing_rows_in_table.items()
+                    if row_key not in rows_of_data_sync
+                ] + keyless_row_ids
                 # Rows that did not exist when the fetch started can't be missing
                 # from the source; they were created by a user in the meantime.
                 if pre_fetch_row_ids is not None:
@@ -734,6 +794,22 @@ class DataSyncHandler:
                     send_realtime_update=False,
                     send_webhook_events=False,
                     permanently_delete=True,
+                    signal_params={"skip_two_way_sync": True},
+                )
+            if len(copy_row_ids) > 0:
+                copy_row_ids = list(
+                    model.objects.filter(id__in=copy_row_ids)
+                    .select_for_update()
+                    .values_list("id", flat=True)
+                )
+            if len(copy_row_ids) > 0:
+                RowHandler().delete_rows(
+                    user=user,
+                    table=data_sync.table,
+                    row_ids=copy_row_ids,
+                    model=model,
+                    send_realtime_update=False,
+                    send_webhook_events=False,
                     signal_params={"skip_two_way_sync": True},
                 )
             progress.increment(by=9)  # makes the total `100`

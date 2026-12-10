@@ -17,7 +17,9 @@ class WidgetLayoutInvalid(Exception):
     """Raised when a dashboard widget layout is malformed or invalid."""
 
 
-class InvalidNumberFilterValue(ValidationError):
-    """Raised when a dispatched filter value is not a valid decimal number."""
+class InvalidDashboardFilterValue(ValidationError):
+    """The viewer's selection is incompatible with the current filter format."""
 
-    default_detail = "Enter a valid number."
+    def __init__(self, message: str):
+        self.message = message
+        super().__init__(message)

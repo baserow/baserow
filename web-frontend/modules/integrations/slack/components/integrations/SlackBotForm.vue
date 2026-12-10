@@ -80,7 +80,7 @@
       </li>
     </ol>
     <div class="slack-bot-form__info">
-      <i class="slack-bot-form__info-icon iconoir-info-empty"></i>
+      <i class="slack-bot-form__info-icon iconoir-info-circle"></i>
       <i18n-t scope="global" keypath="slackBotForm.privateChannels" tag="span">
         <template #command>
           <code class="slack-bot-form__command">/invite @Baserow</code>

@@ -17,7 +17,7 @@
       :aria-label="$t('dropdown.clearSearch')"
       @click="clear"
     >
-      <i class="iconoir-cancel" />
+      <i class="iconoir-xmark" />
     </button>
   </div>
 </template>

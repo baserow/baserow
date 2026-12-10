@@ -7295,3 +7295,50 @@ def test_empty_not_empty_formula_filter(field_factory, data_fixture):
         assert ids == [row_3.id]
 
         view_filter.delete()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "filter_type,at_minimum,at_maximum",
+    [
+        ("date_is", [0], [3]),
+        ("date_is_not", [1, 2, 3, 4], [0, 1, 2, 4]),
+        ("date_is_before", [], [0, 1, 2]),
+        ("date_is_on_or_before", [0], [0, 1, 2, 3]),
+        ("date_is_after", [1, 2, 3], []),
+        ("date_is_on_or_after", [0, 1, 2, 3], [3]),
+    ],
+)
+def test_exact_day_at_calendar_limits(
+    data_fixture, filter_type, at_minimum, at_maximum
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    view = data_fixture.create_grid_view(table=table)
+    day = data_fixture.create_date_field(table=table)
+    timestamp = data_fixture.create_date_field(table=table, date_include_time=True)
+    values = [
+        {day.db_column: calendar_day, timestamp.db_column: instant}
+        for calendar_day, instant in [
+            (date.min, "0001-01-01T00:15:00Z"),
+            (date(1, 1, 2), "0001-01-01T23:15:00Z"),
+            (date(9999, 12, 30), "9999-12-30T00:15:00Z"),
+            (date.max, "9999-12-30T23:15:00Z"),
+            (None, None),
+        ]
+    ]
+    rows = RowHandler().create_rows(user, table, values).created_rows
+    view_filter = data_fixture.create_view_filter(
+        view=view, field=day, type=filter_type
+    )
+    model = table.get_model()
+    for field in (day, timestamp):
+        for limit, expected in [("0001-01-01", at_minimum), ("9999-12-31", at_maximum)]:
+            # UTC+1 puts the late-night timestamps on the next calendar day.
+            view_filter.field = field
+            view_filter.value = f"Etc/GMT-1?{limit}?exact_date"
+            view_filter.save()
+            matches = ViewHandler().apply_filters(view, model.objects.all())
+            assert set(matches.values_list("id", flat=True)) == {
+                rows[index].id for index in expected
+            }

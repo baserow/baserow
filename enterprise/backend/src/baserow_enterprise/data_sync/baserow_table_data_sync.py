@@ -238,10 +238,16 @@ class LocalBaserowTableDataSyncType(DataSyncType):
         # outside service.
         return []
 
-    def prepare_values(self, user, values):
-        # The user that creates the data sync is automatically the one on whose
-        # behalf the data is synced in the future.
-        values["authorized_user_id"] = user.id
+    def prepare_values(self, user, values, instance=None, extends_sync=False):
+        if (
+            instance is None
+            or extends_sync
+            or any(
+                field in values and values[field] != getattr(instance, field)
+                for field in ("source_table_id", "source_table_view_id")
+            )
+        ):
+            values["authorized_user_id"] = user.id
         return values
 
     def prepare_sync_job_values(self, instance):

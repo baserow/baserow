@@ -76,7 +76,7 @@
               <label class="control__label control__label--small">
                 {{ $t('importFileModal.useUpsertField') }}
                 <HelpIcon
-                  :icon="'iconoir-info-empty'"
+                  :icon="'iconoir-info-circle'"
                   :tooltip="$t('importFileModal.upsertTooltip')"
                 />
               </label>
@@ -209,7 +209,7 @@
       </div>
       <div v-if="!uploadingBeforeJobCreated" class="modal__actions">
         <a class="modal__close" @click="hide()">
-          <i class="iconoir-cancel"></i>
+          <i class="iconoir-xmark"></i>
         </a>
       </div>
     </template>

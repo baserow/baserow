@@ -2,7 +2,9 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Dict, List, Optional, Type
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
+from django.utils.functional import SimpleLazyObject
 
 from baserow.contrib.builder.constants import APPLICATION_ACTION_SOURCE
 from baserow.contrib.builder.data_providers.registries import (
@@ -80,6 +82,33 @@ class BuilderDispatchContext(DispatchContext):
         self.page = page
         self.workflow_action = workflow_action
         self.data_source = data_source
+
+        # Only a user of this builder's own user sources is used for the
+        # dispatch; any other user source user is seen as an anonymous visitor.
+        # It's resolved lazily, so that the token is only read when the
+        # dispatch needs it, and only wrapped once per request as a cloned
+        # context runs this again.
+        builder_id = page.builder_id
+        user_source_user = getattr(request, "user_source_user", None)
+        wrapped = getattr(request, "_own_user_source_user", None)
+        already_wrapped = (
+            isinstance(wrapped, tuple)
+            and wrapped[0] == builder_id
+            and wrapped[1] is user_source_user
+        )
+        if user_source_user is not None and not already_wrapped:
+
+            def get_own_user_source_user():
+                if (
+                    not user_source_user.is_anonymous
+                    and user_source_user.user_source.application_id != builder_id
+                ):
+                    return AnonymousUser()
+                return user_source_user
+
+            own_user_source_user = SimpleLazyObject(get_own_user_source_user)
+            request.user_source_user = own_user_source_user
+            request._own_user_source_user = (builder_id, own_user_source_user)
 
         if workflow_action is None:
             # Dispatching data sources only reads, so a request one sends waits

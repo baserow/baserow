@@ -30,7 +30,9 @@ export default {
   emits: ['edit'],
   computed: {
     enabledClass() {
-      return this.fieldMapping.enabled ? 'iconoir-eye-off' : 'iconoir-eye-empty'
+      return this.fieldMapping.enabled
+        ? 'baserow-icon-eye-off'
+        : 'baserow-icon-eye'
     },
     toggleEnabledText() {
       return this.fieldMapping.enabled

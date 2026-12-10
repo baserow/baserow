@@ -36255,7 +36255,7 @@ An agent needs an AI model to work.
 
 ## Create an agent
 
-![Baserow Agent Builder: how it works][2]
+![Baserow Agent Digest][2]
 
 1. Click the **+** icon next to **Agents** in the left sidebar to open the **Create agent** modal.
 2. Enter a name for your agent.
@@ -36717,7 +36717,7 @@ Need help? Visit the [Baserow community][7] or [contact support][8] for assistan
 
 
   [1]: https://baserow-backend-production20240528124524339000000001.s3.amazonaws.com/pagedown-uploads/a8543cc9-1c68-4929-8345-0e47b2e285a0/Agents%20main.png
-  [2]: https://baserow-backend-production20240528124524339000000001.s3.amazonaws.com/pagedown-uploads/4ab01532-4df1-46d8-ae31-53723cf7bd1c/AI%20agent%20scheme.png
+  [2]: https://baserow-backend-production20240528124524339000000001.s3.amazonaws.com/pagedown-uploads/4b52fbb8-07aa-4104-9134-f18d0eade4df/Agent%20Builder%20Baserow.png
   [3]: https://baserow.io/user-docs/agent-builder#what-it-can-do
   [4]: https://baserow.io/user-docs/agent-builder#channels
   [5]: https://baserow-backend-production20240528124524339000000001.s3.amazonaws.com/pagedown-uploads/852b66f6-0dd1-440f-b97c-8c078738ff4e/AI%20agents%20permissions%20and%20approvals-1.png

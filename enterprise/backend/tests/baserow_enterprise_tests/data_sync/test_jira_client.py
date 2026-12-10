@@ -291,7 +291,22 @@ def test_fetch_issues_on_prem_no_issues_error():
 
 
 @responses.activate
-def test_fetch_issues_on_prem_error_response():
+@pytest.mark.parametrize(
+    "status,body,error",
+    [
+        (
+            400,
+            {"json": {"errorMessages": ["JQL query is invalid"]}},
+            "JQL query is invalid",
+        ),
+        (
+            500,
+            {"body": "<html>Internal error</html>"},
+            "Could not fetch Jira issues: Jira answered with status 500.",
+        ),
+    ],
+)
+def test_fetch_issues_on_prem_error_response(status, body, error):
     instance = _make_instance(auth_type=JIRA_ISSUES_DATA_SYNC_PERSONAL_ACCESS_TOKEN)
     responses.add(
         responses.GET,
@@ -302,11 +317,12 @@ def test_fetch_issues_on_prem_error_response():
     responses.add(
         responses.GET,
         f"{BASE_URL}/rest/api/2/search",
-        status=400,
-        json={"errorMessages": ["JQL query is invalid"]},
+        status=status,
+        **body,
     )
-    with pytest.raises(SyncError, match="JQL query is invalid"):
+    with pytest.raises(SyncError) as exc_info:
         fetch_issues(instance, "invalid jql", FIELDS)
+    assert str(exc_info.value) == error
 
 
 @responses.activate

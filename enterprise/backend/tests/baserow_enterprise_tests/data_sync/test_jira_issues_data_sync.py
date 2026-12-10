@@ -12,6 +12,7 @@ from rest_framework.status import HTTP_200_OK, HTTP_402_PAYMENT_REQUIRED
 
 from baserow.contrib.database.data_sync.handler import DataSyncHandler
 from baserow.contrib.database.data_sync.models import DataSync
+from baserow.contrib.database.data_sync.utils import DATA_SYNC_SERVER_URL_ERROR
 from baserow.contrib.database.fields.models import TextField
 from baserow.core.db import specific_iterator
 from baserow_enterprise.data_sync.jira_client import JIRA_NO_ISSUES_ERROR
@@ -901,10 +902,20 @@ def test_create_data_sync_table_invalid_auth(enterprise_data_fixture):
 
 @pytest.mark.django_db
 @override_settings(DEBUG=True)
-def test_sync_data_sync_table_private_address_blocked(enterprise_data_fixture):
-    # By default the Jira client session goes through advocate, so a Jira URL
-    # pointing to a private address must fail with a clear sync error instead of
-    # reaching Baserow's internal network.
+@pytest.mark.parametrize(
+    "allow_private,error",
+    [
+        (True, DATA_SYNC_SERVER_URL_ERROR),
+        (
+            False,
+            "The provided Jira URL is not allowed because it points to a private "
+            "address or non-standard port.",
+        ),
+    ],
+)
+def test_sync_data_sync_table_private_address_blocked(
+    enterprise_data_fixture, allow_private, error
+):
     enterprise_data_fixture.enable_enterprise()
 
     user = enterprise_data_fixture.create_user()
@@ -922,11 +933,9 @@ def test_sync_data_sync_table_private_address_blocked(enterprise_data_fixture):
         jira_username="test@test.nl",
         jira_api_token="test_token",
     )
-    data_sync = handler.sync_data_sync_table(user=user, data_sync=data_sync)
-    assert data_sync.last_error == (
-        "The provided Jira URL is not allowed because it points to a private "
-        "address or non-standard port."
-    )
+    with override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=allow_private):
+        data_sync = handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    assert data_sync.last_error == error
 
 
 @pytest.mark.django_db

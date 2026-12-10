@@ -89,7 +89,7 @@ export class TextFileApplicationType extends ApplicationType {
   }
 
   getIconClass() {
-    return 'iconoir-file-alt'
+    return 'iconoir-page'
   }
 
   getName() {

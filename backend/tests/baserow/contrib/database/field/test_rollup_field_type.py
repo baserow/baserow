@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from baserow.contrib.database.fields.models import (
         CountField,
         LinkRowField,
+        LookupField,
         RollupField,
     )
 
@@ -673,19 +674,20 @@ def test_convert_rollup_to_text_field_via_api(data_fixture, api_client):
 @pytest.mark.parametrize(
     "field_type,field_kwargs",
     [
-        (
-            "rollup",
-            {"rollup_function": "sum"},
-        ),
-        (
-            "count",
-            {},
-        ),
+        ("rollup", {"rollup_function": "sum"}),
+        ("count", {}),
+        ("lookup", {}),
     ],
+    ids=["rollup", "count", "lookup"],
+)
+@pytest.mark.parametrize(
+    "update_kwargs",
+    [{"has_related_field": False}, {"new_type_name": "text"}],
+    ids=["remove_related_field", "change_type"],
 )
 @pytest.mark.django_db
 def test_remove_dependent_count_rollup_field_through_field(
-    data_fixture, api_client, field_type, field_kwargs
+    data_fixture, api_client, field_type, field_kwargs, update_kwargs
 ):
     user, token = data_fixture.create_user_and_token()
     fhandler = FieldHandler()
@@ -716,7 +718,7 @@ def test_remove_dependent_count_rollup_field_through_field(
         name="number", table=referenced_table
     )
 
-    test_field: "CountField|RollupField" = fhandler.create_field(
+    test_field: "CountField|RollupField|LookupField" = fhandler.create_field(
         user,
         table,
         field_type,
@@ -728,14 +730,18 @@ def test_remove_dependent_count_rollup_field_through_field(
 
     assert test_field.through_field_id == linkrowfield.id
 
-    # before the fix, this would raise DoesNotExist for test_field.through_field
+    # Both updates delete the link row field that test_field goes through.
     fhandler.update_field(
-        user=user, field=linkrowfield.link_row_related_field, has_related_field=False
+        user=user, field=linkrowfield.link_row_related_field, **update_kwargs
     )
 
     test_field.refresh_from_db()
     assert test_field.through_field_id is None
-    assert test_field.error == "references the deleted or unknown field "
+    expected_error = "references the deleted or unknown field "
+    if field_type == "lookup":
+        # A lookup also names the field it can't find.
+        expected_error += linkrowfield.name
+    assert test_field.error == expected_error
 
 
 @pytest.mark.django_db

@@ -9,7 +9,7 @@
         :aria-label="$t('guidedTourStep.stopTour')"
         @click.prevent="$emit('stop')"
       >
-        <i class="iconoir-cancel"></i>
+        <i class="iconoir-xmark"></i>
       </a>
       <div class="guided-tour-step__page">
         {{ $t('guidedTourStep.step', { step, totalSteps }) }}

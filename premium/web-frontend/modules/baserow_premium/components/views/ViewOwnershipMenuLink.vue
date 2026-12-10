@@ -5,7 +5,7 @@
       class="context__menu-item-link"
       @click="changeOwnershipType(view.ownership_type)"
     >
-      <i class="context__menu-item-icon iconoir-right-round-arrow"></i>
+      <i class="context__menu-item-icon iconoir-arrow-right-tag"></i>
       {{ changeOwnershipTypeText }}
     </a>
     <a
@@ -14,7 +14,7 @@
       class="context__menu-item-link"
       @click="$refs.paidFeaturesModal.show()"
     >
-      <i class="context__menu-item-icon iconoir-right-round-arrow"></i>
+      <i class="context__menu-item-icon iconoir-arrow-right-tag"></i>
       {{ changeOwnershipTypeText }}
       <div class="deactivated-label">
         <i class="iconoir-lock"></i>

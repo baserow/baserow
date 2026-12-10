@@ -2,11 +2,13 @@
   <div v-if="!redirecting" class="placeholder">
     <div class="placeholder__logo">
       <a
+        v-if="$router.hasRoute('index')"
         :href="$router.resolve({ name: 'index' }).fullPath"
         @click.prevent="clearAndNavigate({ name: 'index' })"
       >
         <Logo class="placeholder__logo-image" />
       </a>
+      <Logo v-else class="placeholder__logo-image" />
     </div>
     <h1 class="placeholder__title">{{ message }}</h1>
     <p v-if="error.statusCode === 404" class="placeholder__content">
@@ -77,7 +79,12 @@ export default {
       return this.error.content ?? this.$t('errorLayout.error')
     },
     showBackButton() {
-      return !this.error.hideBackButton
+      // The routes are missing on a hostname that only serves applications, and
+      // resolving a missing route throws, which would break this page.
+      return (
+        !this.error.hideBackButton &&
+        ['all-workspaces', 'login'].every((name) => this.$router.hasRoute(name))
+      )
     },
     currentRouteName() {
       return this.$route.name

@@ -135,7 +135,7 @@ export default {
         levels.push({
           scopeType: 'application',
           scope: database,
-          icon: 'iconoir-db',
+          icon: 'iconoir-database',
           operation: 'application.read_role',
           manageTarget: {
             type: 'scope',

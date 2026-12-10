@@ -10,6 +10,9 @@ export default {
       const changed = !_.isEqual(this.inputValue, value)
       this.inputValue = value
       this.handleFormElementChange()
+      if (changed) {
+        this.onFormElementEdit()
+      }
 
       if (
         !changed ||

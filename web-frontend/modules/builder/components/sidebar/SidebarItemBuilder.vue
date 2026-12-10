@@ -15,7 +15,7 @@
       ></Editable>
       <i
         v-if="page.visibility === visibilityLoggedIn"
-        class="iconoir-eye-off"
+        class="baserow-icon-eye-off"
       ></i>
     </a>
 

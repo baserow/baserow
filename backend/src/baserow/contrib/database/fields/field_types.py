@@ -267,6 +267,7 @@ from .fields import (
 )
 from .fields import DurationField as DurationModelField
 from .handler import FieldHandler
+from .mixins import get_date_format
 from .models import (
     AbstractSelectOption,
     AutonumberField,
@@ -1998,9 +1999,10 @@ class DateFieldType(FieldType):
                 value = parser.isoparse(value)
             except Exception:
                 try:
-                    if instance.date_format == "EU":
+                    date_format = get_date_format(instance.date_format)
+                    if date_format == "EU":
                         value = parser.parse(value, dayfirst=True)
-                    elif instance.date_format == "ISO":
+                    elif date_format == "ISO":
                         value = parser.parse(value, yearfirst=True)
                     else:
                         value = parser.parse(value)
@@ -4604,29 +4606,6 @@ class LinkRowFieldType(
             ]
         else:
             return []
-
-    def get_import_dependency_when_referenced(
-        self,
-        serialized_field: Dict[str, Any],
-        reference_name: str,
-        serialized_fields_map: Dict[int, Dict[str, Any]],
-        primary_table_fields_map: Dict[int, int],
-    ) -> Optional[Tuple[Union[int, str], Union[int, str]]]:
-        # A link row field renders the linked table's primary field, so referencing it
-        # by name really depends on that primary field, reached via this link row
-        # field. This is the import-time counterpart of `get_field_dependencies`.
-        related_table_id = serialized_field.get("link_row_table_id", None)
-
-        # A missing table means we're referencing a table that already exists before
-        # the import (i.e. duplicating a table/field), so there is nothing to order.
-        if related_table_id is None or related_table_id not in primary_table_fields_map:
-            return None
-
-        primary_field_id = primary_table_fields_map[related_table_id]
-        if primary_field_id not in serialized_fields_map:
-            return None
-
-        return (serialized_fields_map[primary_field_id]["name"], reference_name)
 
     def should_backup_field_data_for_same_type_update(
         self, old_field: LinkRowField, new_field_attrs: Dict[str, Any]

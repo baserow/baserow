@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from baserow.api.services.serializers import ServiceSerializer, UpdateServiceSerializer
 from baserow.contrib.dashboard.data_sources.models import DashboardDataSource
+from baserow.core.datetime import parse_timezone
 
 
 class DashboardDataSourceSerializer(ServiceSerializer):
@@ -114,4 +115,27 @@ class UpdateDashboardDataSourceSerializer(UpdateServiceSerializer):
 
 
 class DashboardDispatchSerializer(serializers.Serializer):
-    widget_data = serializers.DictField(required=False, default=dict)
+    timezone = serializers.CharField(
+        required=False,
+        help_text="The viewer's IANA timezone or fixed UTC offset (±HH:MM).",
+    )
+    widget_data = serializers.DictField(
+        required=False,
+        default=dict,
+        help_text=(
+            "Viewer selections keyed by widget ID. A Date filter accepts an ISO date "
+            "or, in range mode, an object with inclusive start and end dates, e.g. "
+            '{"start": "2026-11-29", "end": "2026-12-01"}. '
+            "Send an empty string to clear a Date filter or omit its key to use its default."
+        ),
+    )
+
+    def validate_timezone(self, value):
+        try:
+            parse_timezone(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(
+                "Expected an IANA timezone or a UTC offset such as +05:45.",
+                code="invalid_choice",
+            ) from exc
+        return value

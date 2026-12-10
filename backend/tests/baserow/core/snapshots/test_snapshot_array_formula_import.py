@@ -333,3 +333,71 @@ def test_duplicate_application_with_implicit_array_primary_dependency(data_fixtu
         )
     )
     assert actual == expected
+
+
+def _cells(database):
+    return {
+        (table.name, field_object["field"].name, row.id): field_object[
+            "type"
+        ].get_human_readable_value(getattr(row, field_object["name"]), field_object)
+        for table in database.table_set.all()
+        for model in [table.get_model()]
+        for row in model.objects.all()
+        for field_object in model._field_objects.values()
+    }
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    "home_formula,copy",
+    [
+        ("lookup('Members', 'Name')", "snapshot"),
+        ("join(lookup('Members', 'Name'), ' & ')", "duplicate"),
+    ],
+)
+def test_copy_keeps_lookup_of_link_to_table_with_computed_primary(
+    data_fixture, home_formula, copy
+):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    people = data_fixture.create_database_table(database=database, name="People")
+    homes = data_fixture.create_database_table(database=database, name="Homes")
+    contacts = data_fixture.create_database_table(database=database, name="Contacts")
+    surname = data_fixture.create_text_field(table=people, name="Surname")
+    name = data_fixture.create_text_field(table=people, name="Name", primary=True)
+    home = data_fixture.create_text_field(table=homes, name="Home", primary=True)
+    data_fixture.create_text_field(table=contacts, name="Contact", primary=True)
+
+    fh = FieldHandler()
+    fh.update_field(
+        user, name, new_type_name="formula", formula="concat('Mr ', field('Surname'))"
+    )
+    members = fh.create_field(
+        user, homes, "link_row", name="Members", link_row_table=people
+    )
+    fh.update_field(user, home, new_type_name="formula", formula=home_formula)
+    person = fh.create_field(
+        user, contacts, "link_row", name="Person", link_row_table=people
+    )
+    fh.create_field(
+        user, contacts, "formula", name="Home", formula="lookup('Person', 'Homes')"
+    )
+
+    rh = RowHandler()
+    jansen = rh.create_row(user, people, {surname.db_column: "Jansen"})
+    smit = rh.create_row(user, people, {surname.db_column: "Smit"})
+    rh.create_row(user, homes, {members.db_column: [jansen.id, smit.id]})
+    contact = rh.create_row(user, contacts, {person.db_column: [jansen.id]})
+    original = _cells(database)
+    assert "Mr Smit" in original[("Contacts", "Home", contact.id)]
+
+    if copy == "snapshot":
+        snapshot = data_fixture.create_snapshot(
+            snapshot_from_application=database, created_by=user
+        )
+        SnapshotHandler().perform_create(snapshot, Progress(total=100))
+        copied = SnapshotHandler().perform_restore(snapshot, Progress(total=100))
+    else:
+        copied = CoreHandler().duplicate_application(user, database)
+
+    assert _cells(copied.specific) == original

@@ -34,7 +34,7 @@
           :title="$t('assistantPanel.close')"
           class="assistant__header-icon"
           @click.prevent="$bus.$emit('toggle-right-sidebar')"
-          ><i class="iconoir-cancel"></i
+          ><i class="iconoir-xmark"></i
         ></a>
       </div>
     </div>

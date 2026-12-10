@@ -215,6 +215,9 @@ class FilterWidgetTypeMixin:
     """Shared explicit links and lifecycle operations for dashboard filter types."""
 
     is_filter_widget = True
+    # Alternative conditions run without the widget's value and can use any
+    # operator supported by their target fields.
+    value_condition_types: frozenset[str] | None = None
     public_serializer_field_names = ["target_widget_ids"]
 
     @property
@@ -285,6 +288,13 @@ class FilterWidgetTypeMixin:
             for key in keys:
                 filters, _ = validate_runtime_filter_group(link.get(key), service)
                 originals = link[key].get("filters", [])
+                if key == "group" and self.value_condition_types is not None:
+                    for condition in originals:
+                        if condition["type"] not in self.value_condition_types:
+                            raise ValidationError(
+                                f"Filter operator {condition['type']!r} is incompatible "
+                                "with this widget's value."
+                            )
                 for condition in filters:
                     originals[condition["index"]]["value"] = condition["value"]
                 # Conditions on deleted fields stay, inactive, like imported ones.

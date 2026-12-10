@@ -152,6 +152,8 @@
     "recordSelectorDescription": "A related record selector",
     "dateTimePicker": "Date time picker",
     "dateTimePickerDescription": "A date and time input field",
+    "durationInput": "Duration input",
+    "durationInputDescription": "A duration input field",
     "header": "Multi-page header",
     "headerDescription": "A container shared across pages",
     "footer": "Multi-page footer",
@@ -350,6 +352,11 @@
   "dateTimePickerElementForm": {
     "includeTime": "Include time",
     "invalidDateError": "Invalid date. Please make sure the input date matches the given format."
+  },
+  "durationInputElementForm": {
+    "durationFormatTitle": "Duration format",
+    "invalidDurationError": "Invalid duration. Enter it like {example}.",
+    "overflowDurationError": "This duration is out of range."
   },
   "imageElementForm": {
     "fileLabel": "Image",
@@ -573,6 +580,8 @@
     "nameLabel": "Name",
     "actionLabel": "Action",
     "integrationLabel": "Connection",
+    "authenticationLabel": "Authentication",
+    "noAuthentication": "No authentication",
     "servicePlaceholder": "Choose action...",
     "integrationPlaceholder": "Choose connection...",
     "searchActionPlaceholder": "Search actions",

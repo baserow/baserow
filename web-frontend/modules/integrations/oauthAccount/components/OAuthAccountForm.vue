@@ -94,7 +94,7 @@
       </div>
 
       <p class="oauth-account-form__note">
-        <i class="iconoir-info-empty"></i>
+        <i class="iconoir-info-circle"></i>
         {{ actsAsNote }}
       </p>
       <p

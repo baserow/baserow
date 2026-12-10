@@ -106,7 +106,7 @@ const canListMembers = computed(() =>
 const inviteAction = computed(() =>
   canInvite.value
     ? {
-        icon: 'iconoir-add-user',
+        icon: 'iconoir-user-plus',
         label: 'sidebar.inviteOthers',
         run: () => {
           emit('hide')

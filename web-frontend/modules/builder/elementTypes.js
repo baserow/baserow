@@ -62,6 +62,8 @@ import MultiPageContainerElementForm from '@baserow/modules/builder/components/e
 import MultiPageContainerElement from '@baserow/modules/builder/components/elements/components/MultiPageContainerElement'
 import DateTimePickerElement from '@baserow/modules/builder/components/elements/components/DateTimePickerElement'
 import DateTimePickerElementForm from '@baserow/modules/builder/components/elements/components/forms/general/DateTimePickerElementForm'
+import DurationInputElement from '@baserow/modules/builder/components/elements/components/DurationInputElement'
+import DurationInputElementForm from '@baserow/modules/builder/components/elements/components/forms/general/DurationInputElementForm'
 import MenuElement from '@baserow/modules/builder/components/elements/components/MenuElement'
 import MenuElementForm from '@baserow/modules/builder/components/elements/components/forms/general/MenuElementForm'
 import { pathParametersInError } from '@baserow/modules/builder/utils/params'
@@ -95,6 +97,7 @@ import elementImageChoice from '@baserow/modules/builder/assets/icons/element-ch
 import elementImageCheckbox from '@baserow/modules/builder/assets/icons/element-checkbox.svg?url'
 import elementImageColumn from '@baserow/modules/builder/assets/icons/element-column.svg?url'
 import elementImageDatetimePicker from '@baserow/modules/builder/assets/icons/element-datetime_picker.svg?url'
+import elementImageDurationInput from '@baserow/modules/builder/assets/icons/element-duration_input.svg?url'
 import elementImageFooter from '@baserow/modules/builder/assets/icons/element-footer.svg?url'
 import elementImageFormContainer from '@baserow/modules/builder/assets/icons/element-form_container.svg?url'
 import elementImageHeader from '@baserow/modules/builder/assets/icons/element-header.svg?url'
@@ -112,6 +115,13 @@ import elementImageSimpleContainer from '@baserow/modules/builder/assets/icons/e
 import elementImageTable from '@baserow/modules/builder/assets/icons/element-table.svg?url'
 import elementImageText from '@baserow/modules/builder/assets/icons/element-text.svg?url'
 import moment from '@baserow/modules/core/moment'
+import {
+  DEFAULT_DURATION_FORMAT,
+  DURATION_FORMATS,
+  Timedelta,
+  parseDurationValue,
+  roundDurationValueToFormat,
+} from '@baserow/modules/core/utils/duration'
 
 import _ from 'lodash'
 import { getValueAtPath } from '../core/utils/object'
@@ -2519,6 +2529,108 @@ export class DateTimePickerElementType extends FormElementType {
     }
 
     return value instanceof Date && !isNaN(value)
+  }
+}
+
+// The longest duration a duration input accepts, in both directions: 999999999
+// days, the most days a Python timedelta can hold. Keep in sync with the backend
+// `DurationInputElementType.is_valid`.
+const MAX_DURATION_INPUT_VALUE_NUMBER_OF_SECS = 999999999 * 86400
+
+export class DurationInputElementType extends FormElementType {
+  static getType() {
+    return 'duration_input'
+  }
+
+  get name() {
+    return this.$t('elementType.durationInput')
+  }
+
+  get description() {
+    return this.$t('elementType.durationInputDescription')
+  }
+
+  get iconClass() {
+    return 'iconoir-clock-rotate-right'
+  }
+
+  get image() {
+    return elementImageDurationInput
+  }
+
+  get component() {
+    return DurationInputElement
+  }
+
+  get generalFormComponent() {
+    return DurationInputElementForm
+  }
+
+  formDataType() {
+    return 'number'
+  }
+
+  // The element's format, or the default one when it is missing or unknown.
+  getDurationFormat(element) {
+    return DURATION_FORMATS.has(element.duration_format)
+      ? element.duration_format
+      : DEFAULT_DURATION_FORMAT
+  }
+
+  // Turns typed text, a number of seconds or a Timedelta into the form data
+  // value: a number of seconds rounded to the format, null when empty, or
+  // the value unchanged when it can't be read as a duration.
+  parseInputValue(element, value) {
+    if (value === null || value === undefined) {
+      return null
+    }
+    if (value instanceof Timedelta) {
+      value = value.ms / 1000
+    }
+    if (typeof value === 'string') {
+      value = value.trim()
+      if (value === '') {
+        return null
+      }
+      // Text without a digit is not a duration, although the parser reads a
+      // lone "-" as 0.
+      if (!/\d/.test(value)) {
+        return value
+      }
+    }
+    const format = this.getDurationFormat(element)
+    let seconds
+    try {
+      seconds = parseDurationValue(value, format)
+    } catch {
+      seconds = null
+    }
+    return Number.isFinite(seconds)
+      ? roundDurationValueToFormat(seconds, format)
+      : value
+  }
+
+  getInitialFormDataValue(element, applicationContext) {
+    try {
+      const value = this.resolveFormula(element.default_value, {
+        element,
+        ...applicationContext,
+      })
+      const parsed = this.parseInputValue(element, value)
+      return Number.isFinite(parsed) ? parsed : null
+    } catch {
+      return null
+    }
+  }
+
+  isValid(element, value) {
+    if (value === null || value === undefined || value === '') {
+      return !element.required
+    }
+    return (
+      Number.isFinite(value) &&
+      Math.abs(value) <= MAX_DURATION_INPUT_VALUE_NUMBER_OF_SECS
+    )
   }
 }
 

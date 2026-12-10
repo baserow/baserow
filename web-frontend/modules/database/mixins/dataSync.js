@@ -9,6 +9,9 @@ export default {
     return {
       loadingProperties: false,
       loadedProperties: false,
+      // Increased for every properties request, so a reply to an older one is
+      // ignored.
+      propertiesRequestId: 0,
       properties: null,
       syncedProperties: [],
       updateLoading: false,
@@ -75,6 +78,7 @@ export default {
 
       values.type = type
 
+      const requestId = ++this.propertiesRequestId
       this.loadingProperties = true
       this.hideError()
 
@@ -83,12 +87,18 @@ export default {
           databaseId,
           values
         )
+        if (requestId !== this.propertiesRequestId) {
+          return
+        }
         this.loadedProperties = true
         this.properties = data
         this.syncedProperties = data
           .filter((p) => p.initially_selected)
           .map((p) => p.key)
       } catch (error) {
+        if (requestId !== this.propertiesRequestId) {
+          return
+        }
         if (error.handler && error.handler.code === 'ERROR_SYNC_ERROR') {
           this.showError(
             this.$t('dataSyncType.syncError'),
@@ -99,7 +109,9 @@ export default {
         }
         this.handleError(error)
       } finally {
-        this.loadingProperties = false
+        if (requestId === this.propertiesRequestId) {
+          this.loadingProperties = false
+        }
       }
     },
     async syncTable(table) {
@@ -123,6 +135,7 @@ export default {
       }
     },
     async update(table, values, syncTable = true) {
+      this.hideError()
       this.updateLoading = true
 
       try {
@@ -138,6 +151,7 @@ export default {
         if (syncTable) {
           await this.syncTable(this.table)
         }
+        return true
       } catch (error) {
         if (error.handler && error.handler.code === 'ERROR_SYNC_ERROR') {
           this.showError(
@@ -145,9 +159,10 @@ export default {
             error.handler.detail
           )
           error.handler.handled()
-          return
+          return false
         }
         this.handleError(error)
+        return false
       } finally {
         this.updateLoading = false
       }

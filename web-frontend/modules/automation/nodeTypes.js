@@ -272,6 +272,34 @@ export class NodeType extends Registerable {
   }
 
   /**
+   * Returns whether the node is in warning or not.
+   * By default, this is derived from the service type's `isInWarning`
+   * method, but can be overridden by the node type.
+   * @param {object} context The node's service and application context, as
+   *  `isInError`.
+   * @returns {boolean} Whether the node is in warning.
+   */
+  isInWarning({ service, workspace = null, application = null }) {
+    return this.serviceType.isInWarning({ service, workspace, application })
+  }
+
+  /**
+   * Returns the warning message we should show when the node is in warning.
+   * By default, this is derived from the service type's `getWarningMessage`
+   * method, but can be overridden by the node type.
+   * @param {object} context The node and its service and application context,
+   *  as `getErrorMessage`.
+   * @returns {string|null} The warning message, or null when there is none.
+   */
+  getWarningMessage({ service, node, workspace = null, application = null }) {
+    return this.serviceType.getWarningMessage({
+      service,
+      workspace,
+      application,
+    })
+  }
+
+  /**
    * Returns whether this individual node is allowed to be deleted.
    * By default, all nodes (except triggers) are allowed to be deleted.
    * This can be overridden by the node type to prevent deletion.

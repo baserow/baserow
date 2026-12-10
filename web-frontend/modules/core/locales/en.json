@@ -1453,7 +1453,7 @@
     "selectTypeFirst": "Choose the type first",
     "integrationPlaceholder": "Select an integration",
     "editIntegration": "Edit integration",
-    "applicationIntegrations": "This builder",
+    "editInWorkspaceSettings": "Edit in workspace settings",
     "workspaceIntegrations": "Workspace"
   },
   "dropdown": {

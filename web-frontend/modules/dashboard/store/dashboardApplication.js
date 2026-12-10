@@ -5,6 +5,7 @@ import DataSourceService from '@baserow/modules/dashboard/services/dataSource'
 import PublicDashboardService from '@baserow/modules/dashboard/services/publicDashboard'
 import IntegrationService from '@baserow/modules/core/services/integration'
 import { getToken, setToken } from '@baserow/modules/core/utils/auth'
+import { getBrowserTimezone } from '@baserow/modules/core/utils/date'
 import { ConcurrentPriorityTaskQueue } from '@baserow/modules/core/utils/queue'
 import debounce from 'lodash/debounce'
 import isEqual from 'lodash/isEqual'
@@ -593,8 +594,21 @@ export const actions = {
   selectWidget({ commit }, widgetId) {
     commit('SELECT_WIDGET', widgetId)
   },
-  updateWidget(context, { widgetId, values, originalValues }) {
+  async updateWidget(context, change) {
     const { state, commit, dispatch } = context
+    const { widgetId, values, originalValues, optimistic = true } = change
+    // A server-confirmed edit can derive other fields from their persisted values.
+    // Send it on its own, in order with earlier and later edits to this widget.
+    const saves = dataSourceRefreshes.get(state)?.saves ?? []
+    const pending = [...saves].filter(
+      (save) => save.widgetId === widgetId && (!optimistic || !save.optimistic)
+    )
+    if (pending.length) {
+      await Promise.all(pending.map((save) => save.run.flush()))
+      if (isDashboardRequestCurrent(state, pending[0].request))
+        return dispatch('updateWidget', change)
+      return
+    }
     return new Promise((resolve, reject) => {
       const { $client, $registry } = this
       commit('INVALIDATE_WIDGET_FETCH')
@@ -611,7 +625,8 @@ export const actions = {
         values
       )
       const previousWidgetValue = state.widgetValues[widgetId]
-      applyWidgetUpdate(context, $registry, { widgetId, values })
+      if (optimistic)
+        applyWidgetUpdate(context, $registry, { widgetId, values })
       const updatedWidgetValue = state.widgetValues[widgetId]
 
       if (!widgetUpdates.has(state)) widgetUpdates.set(state, new Map())
@@ -640,6 +655,8 @@ export const actions = {
       }
 
       batch = {
+        widgetId,
+        optimistic,
         values: { ...values },
         originalValues: { ...originalValues },
         valueUpdate: new WidgetValueUpdate(
@@ -724,6 +741,7 @@ export const actions = {
       }, 1000)
       updates.set(widgetId, batch)
       batch.run()
+      if (!optimistic) batch.run.flush()
     })
   },
   async handleWidgetUpdated(context, widget) {
@@ -1161,13 +1179,16 @@ export const actions = {
           if (!isDataSourceDispatchCurrent(state, request)) {
             return undefined
           }
-          const context = DataProviderType.getAllDataSourceDispatchContext(
-            $registry.getAll('dashboardDataProvider'),
-            {
-              dashboard: { id: state.dashboardId },
-              widgetValues: state.widgetValues,
-            }
-          )
+          const context = {
+            ...DataProviderType.getAllDataSourceDispatchContext(
+              $registry.getAll('dashboardDataProvider'),
+              {
+                dashboard: { id: state.dashboardId },
+                widgetValues: state.widgetValues,
+              }
+            ),
+            timezone: getBrowserTimezone(),
+          }
           if (state.publicSlug !== null) {
             return PublicDashboardService($client).dispatch(
               state.publicSlug,
