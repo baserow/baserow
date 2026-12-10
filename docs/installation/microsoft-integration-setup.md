@@ -72,7 +72,6 @@ The instance's tenant and national-cloud settings apply to custom applications t
 
 ### Instance application
 
-
 Set these environment variables on the backend and restart it:
 
 ```bash
@@ -84,6 +83,42 @@ BASEROW_INTEGRATIONS_MICROSOFT_TENANT=<tenant id>
 
 See [Configuration](./configuration.md) for the full list, including the hosts used by
 national clouds.
+
+## Troubleshooting
+
+### AADSTS50194: Application is not configured as a multi-tenant application
+
+The Entra application is single-tenant, but Baserow is using the `/common` endpoint,
+the default value of `BASEROW_INTEGRATIONS_MICROSOFT_TENANT`.
+
+Choose one of these configurations:
+
+- Keep the application single-tenant. In its **Overview** page, copy the
+  **Directory (tenant) ID**, set `BASEROW_INTEGRATIONS_MICROSOFT_TENANT` to that value,
+  and restart the backend and Celery workers.
+- Make the application multi-tenant. In **Authentication > Supported account types**,
+  select **Accounts in any organizational directory**, save, and keep the tenant
+  setting at `common`.
+
+The tenant setting applies to the whole Baserow instance, including integrations
+using custom application credentials. Start a new sign-in from Baserow after
+changing either configuration.
+
+### AADSTS500113: No reply address is registered for the application
+
+The Entra application has no registered redirect URI. In **App registrations**, open
+the application whose **Application (client) ID** matches the credentials used by
+Baserow, then go to **Authentication > Add a platform > Web**. Add:
+
+```text
+<PUBLIC_WEB_FRONTEND_URL>/integrations/microsoft/oauth-callback
+```
+
+Use the actual public frontend URL, including its scheme and port. For example,
+if Baserow runs at `https://baserow.example.com`, register
+`https://baserow.example.com/integrations/microsoft/oauth-callback`.
+
+Save the configuration, then start a new sign-in from Baserow.
 
 ## What builders should know
 
