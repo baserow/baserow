@@ -47,18 +47,26 @@
       >
         {{ formatBadge }}
       </button>
-      <ButtonIcon
+      <slot
         v-if="allowRawValues && !readOnly"
-        class="formula-input-field__mode-toggle"
-        :class="{
-          'formula-input-field__mode-toggle--active': !isRawMode,
-        }"
-        icon="iconoir-sigma-function"
-        type="secondary"
+        name="mode-toggle"
+        :mode="activeMode"
         :disabled="disabled"
         :title="rawModeToggleTitle"
-        @click="toggleRawMode"
-      />
+        :toggle="toggleRawMode"
+      >
+        <ButtonIcon
+          class="formula-input-field__mode-toggle"
+          :class="{
+            'formula-input-field__mode-toggle--active': !isRawMode,
+          }"
+          icon="iconoir-sigma-function"
+          type="secondary"
+          :disabled="disabled"
+          :title="rawModeToggleTitle"
+          @click="toggleRawMode"
+        />
+      </slot>
     </div>
 
     <FormulaInputErrorContext

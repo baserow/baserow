@@ -1,8 +1,6 @@
 import axios from 'axios'
 import { reactive } from 'vue'
 
-import { toFormulaStringLiteral } from '@baserow/modules/core/formula'
-
 export const DESTINATION_TYPE = { CHANNEL: 'channel', CHAT: 'chat' }
 
 // The ids each destination type sends to.
@@ -14,14 +12,13 @@ export const DESTINATION_ID_FIELDS = {
 const STRING_LITERAL = /^\s*'((?:[^'\\]|\\.)*)'\s*$/
 
 /**
- * The id a formula holds, when it's only a string literal, like the ones the
- * pickers write.
+ * Read a raw ID or a legacy picker value stored as a simple string literal.
  *
  * @param {Object} formula A formula object.
- * @returns {string|null} The id, or null when the formula is empty or more
- *   than a literal.
+ * @returns {string|null} The ID, or null for a formula expression.
  */
 export function literalFromFormula(formula) {
+  if (formula?.mode === 'raw') return formula.formula || ''
   if (formula?.mode && formula.mode !== 'simple') {
     return null
   }
@@ -31,10 +28,10 @@ export function literalFromFormula(formula) {
 
 /**
  * @param {string} id The picked id.
- * @returns {Object} The formula object of it as a string literal.
+ * @returns {Object} The formula object holding the unquoted ID in raw mode.
  */
-export function formulaForLiteral(id) {
-  return { formula: id ? toFormulaStringLiteral(id) : '', mode: 'simple' }
+export function formulaForId(id) {
+  return { formula: id || '', mode: 'raw' }
 }
 
 /**
