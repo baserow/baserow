@@ -1,5 +1,6 @@
 import { StoreItemLookupError } from '@baserow/modules/core/errors'
 import { ulid } from 'ulid'
+import { getFirstCompatibleFilterType } from '@baserow/modules/database/utils/field'
 import {
   createFiltersTree,
   maxPossibleOrderValue,
@@ -776,10 +777,9 @@ export const actions = {
     // If the type is not provided we are going to choose the first available type.
     if (!Object.prototype.hasOwnProperty.call(values, 'type')) {
       const viewFilterTypes = $registry.getAll('viewFilter')
-      const compatibleType = Object.values(viewFilterTypes).find(
-        (viewFilterType) => {
-          return viewFilterType.fieldIsCompatible(field)
-        }
+      const compatibleType = getFirstCompatibleFilterType(
+        field,
+        viewFilterTypes
       )
       if (compatibleType === undefined) {
         throw new Error(

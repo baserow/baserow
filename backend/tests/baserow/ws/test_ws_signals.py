@@ -203,17 +203,22 @@ def test_user_permanently_deleted(
 
 
 @pytest.mark.django_db(transaction=True)
-@patch("baserow.ws.signals.broadcast_to_group")
+@patch("baserow.ws.signals.broadcast_to_users")
 @pytest.mark.websockets
-def test_workspace_created(mock_broadcast_to_workspace, data_fixture):
+def test_workspace_created(mock_broadcast_to_users, data_fixture):
     user = data_fixture.create_user()
     workspace_user = CoreHandler().create_workspace(user=user, name="Test")
 
-    mock_broadcast_to_workspace.delay.assert_called_once()
-    args = mock_broadcast_to_workspace.delay.call_args
-    assert args[0][0] == workspace_user.workspace_id
+    mock_broadcast_to_users.delay.assert_called_once()
+    args = mock_broadcast_to_users.delay.call_args
+    assert args[0][0] == [user.id]
     assert args[0][1]["type"] == "group_created"
-    assert args[0][1]["workspace"]["id"] == workspace_user.workspace_id
+    workspace = args[0][1]["workspace"]
+    assert workspace["id"] == workspace_user.workspace_id
+    # The creator's other tabs need the same data as the create response, so that
+    # later workspace user events can update its users.
+    assert workspace["permissions"] == WORKSPACE_USER_PERMISSION_ADMIN
+    assert [u["user_id"] for u in workspace["users"]] == [user.id]
 
 
 @pytest.mark.django_db(transaction=True)

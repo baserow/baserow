@@ -1,7 +1,7 @@
 <template>
   <div class="public-dashboard-auth">
     <div class="public-dashboard-auth__icon">
-      <i class="iconoir-key-alt"></i>
+      <i class="iconoir-key"></i>
     </div>
     <h1 class="public-dashboard-auth__title">
       {{ $t('publicDashboardAuth.title') }}

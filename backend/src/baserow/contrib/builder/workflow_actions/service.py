@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING, Any, List
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, AnonymousUser
 
 from baserow.contrib.builder.data_sources.builder_dispatch_context import (
     BuilderDispatchContext,
@@ -50,6 +50,7 @@ from baserow.core.exceptions import PermissionDenied, PermissionException
 from baserow.core.handler import CoreHandler
 from baserow.core.services.types import DispatchResult
 from baserow.core.trash.handler import TrashHandler
+from baserow.core.user.identity import is_human
 
 if TYPE_CHECKING:
     from baserow.contrib.builder.models import Builder
@@ -348,6 +349,8 @@ class BuilderWorkflowActionService:
             provided that does not implement `BuilderWorkflowServiceAction`.
         """
 
+        user = self._get_dispatch_actor(user, workflow_action.page.builder)
+
         CoreHandler().check_permissions(
             user,
             DispatchBuilderWorkflowActionOperationType.type,
@@ -416,6 +419,28 @@ class BuilderWorkflowActionService:
             data=data,
             status=result.status,
         )
+
+    def _get_dispatch_actor(self, user, builder: "Builder"):
+        """
+        Returns the actor whose permissions apply to a dispatch on `builder`.
+
+        A published builder has no workspace, so no Baserow account has a role
+        on it: its editors dispatch on the draft builder instead. Such an account
+        is therefore seen as an anonymous visitor, which also applies the page and
+        element visibility of a logged-out visitor. A published builder doesn't
+        authenticate its own users next to a Baserow account, so there is no
+        user of the application to use instead. Non-human accounts are left as
+        they are, as the published builder doesn't allow them anything.
+
+        :param user: The actor of the request.
+        :param builder: The builder the dispatched workflow action belongs to.
+        :return: The actor to check the dispatch permissions for.
+        """
+
+        if builder.workspace_id is None and isinstance(user, User) and is_human(user):
+            return AnonymousUser()
+
+        return user
 
     def _can_update_sample_data(
         self,

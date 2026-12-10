@@ -15,6 +15,68 @@ D_H_M_S_NO_COLONS = "d h mm ss"  # 1d2h3m4s, 1h 2m
 
 MOST_ACCURATE_DURATION_FORMAT = H_M_S_SSS
 
+
+def rround(value: float, ndigits: int = 0) -> int:
+    """
+    Rounds a float to the specified number of decimal places. Python round will round
+    0.5 to 0, but we want it to round to 1. See
+    https://docs.python.org/3/library/functions.html#round for more info.
+
+    :param value: the value to round
+    :param ndigits: the number of digits to round to
+    """
+
+    digit_value = 10**ndigits
+    # note: for values below 0 we need to round down
+    return int(value * digit_value + (0.5 if value >= 0 else -0.5)) / digit_value
+
+
+# The formats of a duration, with their name and the function that rounds a number
+# of seconds to their precision. The database duration field adds its SQL helpers to
+# these in `baserow.contrib.database.fields.utils.duration.DURATION_FORMATS`.
+DURATION_FORMATS = {
+    H_M: {
+        "name": "hours:minutes",
+        "round_func": lambda value: rround(value / 60) * 60,
+    },
+    H_M_S: {
+        "name": "hours:minutes:seconds",
+        "round_func": lambda value: rround(value, 0),
+    },
+    H_M_S_S: {
+        "name": "hours:minutes:seconds:deciseconds",
+        "round_func": lambda value: rround(value, 1),
+    },
+    H_M_S_SS: {
+        "name": "hours:minutes:seconds:centiseconds",
+        "round_func": lambda value: rround(value, 2),
+    },
+    H_M_S_SSS: {
+        "name": "hours:minutes:seconds:milliseconds",
+        "round_func": lambda value: rround(value, 3),
+    },
+    D_H: {
+        "name": "days:hours",
+        "round_func": lambda value: rround(value / 3600) * 3600,
+    },
+    D_H_M: {
+        "name": "days:hours:minutes",
+        "round_func": lambda value: rround(value / 60) * 60,
+    },
+    D_H_M_S: {
+        "name": "days:hours:minutes:seconds",
+        "round_func": lambda value: rround(value, 0),
+    },
+    D_H_M_NO_COLONS: {
+        "name": "days:hours:minutes:with_spaces",
+        "round_func": lambda value: rround(value / 60) * 60,
+    },
+    D_H_M_S_NO_COLONS: {
+        "name": "days:hours:minutes:seconds:with_spaces",
+        "round_func": lambda value: rround(value, 0),
+    },
+}
+
 # Keep in sync with duration.js::tokenizeDurationFormat
 DURATION_FORMAT_TOKENS = [
     ("hh", "hours"),
@@ -220,7 +282,7 @@ def format_value_with_duration_format(
     # rounded-up value carries across fields: 59.9996 at precision 3 -> 60.000
     # rolls seconds into minutes, and 59.6 at precision 0 -> 60 rolls into a
     # minute. We round half away from zero on the absolute value (matching the
-    # database field's `rround` and JS `Math.round` on positives, keeping the
+    # duration formats' `rround` and JS `Math.round` on positives, keeping the
     # backend and frontend formatters byte-identical). Keep in sync with duration.js.
     factor = 10**precision
     total = int(abs_duration.total_seconds() * factor + 0.5) / factor
@@ -527,6 +589,54 @@ def parse_duration_value(formatted_value: str, format: str) -> float:
         return total_seconds
 
     raise ValueError(f"{formatted_value} is not a valid duration string.")
+
+
+def duration_value_to_timedelta(
+    value: Union[int, float, timedelta, str, None], format: str
+) -> Optional[timedelta]:
+    """
+    Converts a raw value for a duration field to a timedelta object. It treats
+    the value as a number of seconds if it is an integer or float. If it is a
+    string it will parse it using the provided format. Even if the format doesn't
+    match exactly, it will still try to parse it as best as possible.
+
+    :param value: The raw value to convert.
+    :param format: The format to use when parsing the value if it is a string
+        and to round the value to.
+    :return: The timedelta object.
+    :raises ValueError: If the value has an invalid type.
+    :raise OverflowError: If the value is too big to be converted to a timedelta.
+    """
+
+    if format not in DURATION_FORMATS:
+        raise ValueError(f"{format} is not a valid duration format.")
+
+    if value is None:
+        return None
+    elif isinstance(value, timedelta):
+        return value
+
+    # Since our view_filters are storing the number of seconds as string, let's try
+    # to convert it to a number first. Please note that this is different in the
+    # frontend where the input value is parsed accordingly to the field format.
+    try:
+        value = float(value)
+    except ValueError:
+        pass
+
+    # any value is valid if this is a number
+    if isinstance(value, (int, float)):
+        total_seconds = value
+    elif isinstance(value, str):
+        total_seconds = parse_duration_value(value, format)
+    else:
+        raise ValueError(
+            "The provided value should be a valid integer or string according to the "
+            f"{format} format.",
+        )
+
+    round_func = DURATION_FORMATS[format]["round_func"]
+    return timedelta(seconds=round_func(total_seconds))
 
 
 def parse_duration_string(value: str) -> Optional[timedelta]:

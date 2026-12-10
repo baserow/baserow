@@ -7,6 +7,7 @@
     :format="localFormat"
     :loading="dataExplorerLoading"
     :nodes-hierarchy="nodesHierarchy"
+    :get-missing-node-name="getMissingNodeName"
     :context-position="isInSidePanel ? 'left' : 'bottom'"
     :validation-context="{
       dataProviderRegistry: dataProviders,
@@ -131,6 +132,17 @@ const nodesHierarchy = computed(() => {
 
   return hierarchy
 })
+
+/**
+ * Names a part of a data path that the data explorer doesn't offer, like a
+ * deleted form element, by asking the data provider the path belongs to.
+ * @param {Array<String>} pathParts The path up to the part to name.
+ * @returns {String|undefined} The name, if the data provider is allowed here.
+ */
+const getMissingNodeName = (pathParts) =>
+  dataProviders.value
+    .find((dataProvider) => dataProvider.type === pathParts[0])
+    ?.getPathTitle(applicationContext.value, pathParts)
 
 /**
  * Extract the expression string from the value object, the FormulaInputField

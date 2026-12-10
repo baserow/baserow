@@ -276,10 +276,12 @@ def create_form_elements(
 ) -> dict[str, Any]:
     """
     Create form elements on a page: form_container, input_text, choice, checkbox,
-    datetime_picker and record_selector. Inputs go inside a form_container with
-    parent_element. ref_to_id_map gives the ID of each ref. A ref works as
-    parent_element inside the call that creates it; afterwards use the element's ID.
-    A form_container needs a submit action to do anything.
+    datetime_picker, duration_input and record_selector. Inputs go inside a
+    form_container with parent_element. ref_to_id_map gives the ID of each ref. A ref
+    works as parent_element inside the call that creates it; afterwards use the
+    element's ID. A form_container needs a submit action to do anything.
+    A duration_input takes duration_format (h:mm when omitted); its value is a number
+    of seconds, and a fixed default_value is written as it would be typed, like 1:30.
 
     Give a dynamic default_value as a formula in Baserow formula syntax, like
     get('page_parameter.id'). Descriptions are not turned into formulas: a value

@@ -445,36 +445,43 @@ msgstr ""
 msgid "Data sync table \"%(table_name)s\" (%(table_id)s) updated"
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:106
+#: baserow_enterprise/data_sync/notification_types.py:108
 #, python-format
 msgid "%(name)s periodic data sync has been deactivated."
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:115
+#: baserow_enterprise/data_sync/notification_types.py:117
 msgid ""
 "The periodic data sync has been disabled because the workspace no longer has "
 "a valid license for data sync features. Please update your license to "
 "restore automatic syncing."
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:121
+#: baserow_enterprise/data_sync/notification_types.py:123
 #, python-format
 msgid ""
 "The periodic data sync failed more than %(max_failures)s consecutive times "
 "and was therefore deactivated."
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:150
+#: baserow_enterprise/data_sync/notification_types.py:152
 #, python-format
 msgid "%(table_name)s two-way sync update failed."
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:180
+#: baserow_enterprise/data_sync/notification_types.py:185
 #, python-format
 msgid "%(table_name)s two-way sync deactivated."
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:187
+#: baserow_enterprise/data_sync/notification_types.py:194
+msgid ""
+"The two-way sync was turned off because the workspace's license no longer "
+"includes it. Rows still sync one way. Turn two-way sync back on after "
+"renewing the license."
+msgstr ""
+
+#: baserow_enterprise/data_sync/notification_types.py:199
 msgid ""
 "The two-way sync was deactivated because an update failed too many times "
 "consecutively. Please manually sync, and reactivate when the problem is "

@@ -291,7 +291,9 @@ export const TreeGroupNode = class {
 
       if (this.filterType === 'AND' && !matches) {
         return false
-      } else if (this.filterType === 'OR' && matches) {
+      } else if (this.filterType === 'OR' && matches && child.hasValidFilter) {
+        // A group without a filter that can be checked here doesn't decide an
+        // OR, like an empty group on the backend.
         return true
       }
     }
@@ -300,6 +302,11 @@ export const TreeGroupNode = class {
     for (const filter of this.filters) {
       const filterValue = String(filter.value ?? '')
       const field = fields.find((f) => f.id === filter.field)
+      if (field === undefined) {
+        // Skip filters on a field this client doesn't know, like a deleted one.
+        // They can't be checked here.
+        continue
+      }
       const fieldType = $registry.get('field', field.type)
       const viewFilterType = $registry.get('viewFilter', filter.type)
       const rowValue = rowValues[`field_${field.id}`]

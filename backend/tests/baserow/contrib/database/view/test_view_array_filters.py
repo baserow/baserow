@@ -3597,6 +3597,25 @@ def test_date_array_filter_types(
         apply_filters_and_assert(expected_results_for_has_not)
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("offset,matching_row", [("-09:45", "+1d"), ("-09:30", "now")])
+def test_date_lookup_filter_respects_fixed_offset(
+    data_fixture, table_view_fields_rows, offset, matching_row
+):
+    table, view, _, lookup_datetime, rows = table_view_fields_rows
+    data_fixture.create_view_filter(
+        view=view,
+        field=lookup_datetime,
+        type="has_date_equal",
+        value=f"{offset}?2024-05-24?exact_date",
+    )
+    queryset = ViewHandler().apply_filters(view, table.get_model().objects.all())
+    # The source dates are at 09:30 UTC, exactly midnight in -09:30.
+    assert list(queryset.values_list("id", flat=True)) == [
+        rows[MNEMONIC_VALUES[matching_row]].id
+    ]
+
+
 SELECT_OPTION_ARRAY_FILTER_TYPES = [
     "has_value_equal",
     "has_not_value_equal",

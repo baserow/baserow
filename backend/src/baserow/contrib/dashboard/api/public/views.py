@@ -39,7 +39,7 @@ from baserow.contrib.dashboard.exceptions import (
     NoAuthorizationToPublicDashboard,
 )
 from baserow.contrib.dashboard.handler import DashboardHandler
-from baserow.contrib.dashboard.widgets.exceptions import InvalidNumberFilterValue
+from baserow.contrib.dashboard.widgets.exceptions import InvalidDashboardFilterValue
 from baserow.contrib.dashboard.widgets.handler import WidgetHandler
 from baserow.core.services.exceptions import (
     DoesNotExist,
@@ -241,7 +241,7 @@ class PublicDashboardDataSourceDispatchView(APIView):
             DashboardDataSourceDoesNotExist: ERROR_DASHBOARD_DATA_SOURCE_DOES_NOT_EXIST,
             DashboardDataSourceImproperlyConfigured: ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
             ServiceImproperlyConfiguredDispatchException: ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
-            InvalidNumberFilterValue: ERROR_INVALID_DASHBOARD_FILTER_VALUE,
+            InvalidDashboardFilterValue: ERROR_INVALID_DASHBOARD_FILTER_VALUE,
             DoesNotExist: ERROR_DASHBOARD_DATA_DOES_NOT_EXIST,
         }
     )

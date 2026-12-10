@@ -10,7 +10,7 @@
     @keydown.esc.stop="$event.currentTarget.tooltipClose()"
     @mousedown.stop
   >
-    <i class="iconoir-info-empty" aria-hidden="true" />
+    <i class="iconoir-info-circle" aria-hidden="true" />
   </button>
 </template>
 

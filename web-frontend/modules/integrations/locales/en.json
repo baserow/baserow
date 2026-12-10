@@ -7,7 +7,8 @@
     "localBaserow": "Local Baserow",
     "smtp": "SMTP Email",
     "slackBot": "Slack",
-    "ai": "AI"
+    "ai": "AI",
+    "httpAuth": "HTTP"
   },
   "localBaserowIntegrationType": {
     "localBaserowNoUser": "Not configured",
@@ -102,6 +103,7 @@
     "misconfigured": "Misconfigured",
     "trashedField": "Trashed field",
     "errorUrlMissing": "Missing Url property",
+    "warningAuthorizationHeader": "This request has an Authorization header: anyone who can edit this application can read it.",
     "errorHTTPDataSourceNotTested": "Test the request to see its fields",
     "errorNoTableSelected": "No table selected",
     "errorMisconfiguredIntegration": "The integration is missing or has been trashed",
@@ -258,6 +260,7 @@
   },
   "coreHTTPRequestServiceForm": {
     "httpMethod": "HTTP method",
+    "method": "Method",
     "url": "Endpoint URL",
     "queryParams": "Query parameters",
     "name": "Name",
@@ -277,7 +280,21 @@
     "nameFieldRequired": "The name property is required.",
     "seconds": "seconds",
     "nameFieldInvalid": "The name must contain only alphanumeric characters, dashes, or underscores, and must not start with a dash or an underscore.",
-    "timeout": "Timeout"
+    "timeout": "Timeout",
+    "authentication": "Authentication",
+    "noAuthentication": "No authentication",
+    "urlPathPlaceholder": "/users",
+    "urlBaseHelper": "The base URL comes from {name}. Enter a path, or a full URL that starts with the base URL. Leave it empty to call the base URL."
+  },
+  "httpKeyValueList": {
+    "lockedRowTooltip": "Added by the HTTP authentication when the request is sent. The key is never shown."
+  },
+  "httpAuthorizationHeaderWarning": {
+    "title": "Anyone who can edit this application can read this header",
+    "description": "Keep the key in an HTTP authentication instead: it's sent with the request, but never shown again.",
+    "descriptionWithIntegration": "This request already uses an HTTP authentication: keep the key there and remove this header.",
+    "useHTTPAuthentication": "Use HTTP authentication",
+    "keepAsHeader": "Keep as header"
   },
   "coreHTTPDataSourceServiceForm": {
     "test": "Test",
@@ -395,6 +412,55 @@
     "passwordPlaceholder": "your-password",
     "passwordConfigured": "A password is saved. Leave blank to keep it.",
     "passwordKeepPlaceholder": "Leave blank to keep the saved password"
+  },
+  "httpAuthIntegrationType": {
+    "errorNoBaseUrl": "No base URL has been set.",
+    "errorNoKey": "No key has been saved. Enter it again in the integration."
+  },
+  "httpAuthForm": {
+    "baseUrl": "Base URL",
+    "baseUrlPlaceholder": "https://api.example.com/v1",
+    "baseUrlHelper": "The key is only ever sent to this address, or below it.",
+    "baseUrlInvalid": "Enter a URL starting with http:// or https://, without a query string.",
+    "authType": "Authentication type",
+    "authTypeBearer": "Authorization header",
+    "authTypeBearerDescription": "Authorization: Bearer … or Token …",
+    "authTypeHeader": "Custom header",
+    "authTypeHeaderDescription": "A header you name, like X-API-Key",
+    "authTypeQuery": "Query parameter",
+    "authTypeQueryDescription": "A URL parameter, like ?api_key=",
+    "authTypeBasic": "Basic auth",
+    "authTypeBasicDescription": "A username and password",
+    "scheme": "Scheme",
+    "schemeBearerDescription": "OAuth and most APIs",
+    "schemeTokenDescription": "Baserow, Django REST",
+    "schemeNone": "None",
+    "schemeNoneDescription": "The key alone",
+    "schemeOther": "Other…",
+    "schemeOtherDescription": "Type your own, like SSWS",
+    "customScheme": "Custom scheme",
+    "customSchemePlaceholder": "SSWS",
+    "schemeInvalid": "The scheme can only be one word, like Bearer or Token.",
+    "headerName": "Header name",
+    "headerNamePlaceholder": "X-API-Key",
+    "headerNameInvalid": "The header name can only contain letters, numbers and - _ . characters.",
+    "queryParamName": "Query parameter name",
+    "queryParamNamePlaceholder": "api_key",
+    "username": "Username",
+    "password": "Password",
+    "keyIs": "The key is the",
+    "basicPasswordPlaceholder": "Often empty, or X",
+    "keyColonInvalid": "A key sent as the username can't contain a colon.",
+    "keyLabel": "Key",
+    "basicCredentialsLabel": "Credentials",
+    "keyPlaceholder": "Paste the key",
+    "keyHelper": "Once saved, the key is never shown again, to anyone.",
+    "keySaved": "Saved",
+    "keySavedHint": "can't be read",
+    "sends": "Sends",
+    "replaceKey": "Replace",
+    "keepSavedKey": "Keep the saved key",
+    "keyRequiredAgain": "Where the key is sent changed, so enter it again."
   },
   "smtpEmailForm": {
     "smtpConfigurationMode": "SMTP configuration",
@@ -538,5 +604,9 @@
     "serviceTypeNotAllowed": "The account can't be connected for this action.",
     "failed": "The {provider} sign-in didn't complete. Try again.",
     "popupBlocked": "Your browser blocked the {provider} sign-in window. Allow pop-ups for Baserow, then try again."
+  },
+  "microsoftIntegrationForm": {
+    "workAccount": "Work or school account",
+    "personalAccount": "Personal account"
   }
 }

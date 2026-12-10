@@ -30,7 +30,7 @@
         >
           {{ person.name }}
           <ButtonIcon
-            icon="iconoir-cancel"
+            icon="iconoir-xmark"
             type="secondary"
             size="small"
             :aria-label="$t('agent.removeApprover', { name: person.name })"

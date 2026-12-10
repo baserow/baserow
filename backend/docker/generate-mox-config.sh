@@ -124,6 +124,11 @@ DataDir: ../data
 LogLevel: info
 User: $MOX_USER
 Hostname: $SMTP_HOSTNAME
+# The receiver is inbound only. Without these, mox delivers DMARC aggregate
+# reports (and TLS reports, when DKIM is configured) to the domains that
+# sent it mail, which is its only reason to open outbound SMTP connections.
+NoOutgoingDMARCReports: true
+NoOutgoingTLSReports: true
 Listeners:
 	inbound:
 		IPs:

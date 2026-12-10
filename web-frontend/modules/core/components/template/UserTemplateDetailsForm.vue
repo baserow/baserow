@@ -16,7 +16,7 @@
           :disabled="disabled"
           @click="iconContext.toggle(iconButton, 'bottom', 'left', 4)"
         >
-          <i :class="modelValue.icon"></i>
+          <i :class="iconClass"></i>
           <i
             class="user-template-form__icon-button-arrow iconoir-nav-arrow-down"
           ></i>
@@ -33,7 +33,7 @@
       </div>
       <TemplateIconSelectContext
         ref="iconContext"
-        :active="modelValue.icon"
+        :active="iconClass"
         @selected="update({ icon: $event })"
       />
     </FormGroup>
@@ -86,6 +86,7 @@ import {
   getCategoryName,
   sortCategories,
 } from '@baserow/modules/core/utils/templateCategory'
+import { getTemplateIconClass } from '@baserow/modules/core/utils/templateIcons'
 import TemplateIconSelectContext from '@baserow/modules/core/components/template/TemplateIconSelectContext'
 
 // Mirrors the limits of the job request.
@@ -124,6 +125,7 @@ const { $i18n } = useNuxtApp()
 
 const iconButton = ref(null)
 const iconContext = ref(null)
+const iconClass = computed(() => getTemplateIconClass(props.modelValue.icon))
 
 const selectableCategories = computed(() =>
   sortCategories(

@@ -1324,34 +1324,53 @@ describe('Dashboard application store public mode', () => {
     )
   })
 
-  test('dispatchDataSource uses the public endpoint of the slug', async () => {
-    const dashboardState = createState()
-    const commit = openPublicDashboard(dashboardState, {
-      dataSources: [{ id: 7 }],
-    })
-    const publicDispatch = vi.fn().mockResolvedValue({ data: { result: '60' } })
-    PublicDashboardService.mockReturnValue({ dispatch: publicDispatch })
-    const privateDispatch = vi.fn()
-    DataSourceService.mockReturnValue({ dispatch: privateDispatch })
+  test.each([
+    ['America/New_York', 'America/New_York'],
+    ['Etc/Unknown', 'UTC'],
+  ])(
+    'dispatches public data with browser timezone %s',
+    async (reported, expected) => {
+      const dashboardState = createState()
+      const commit = openPublicDashboard(dashboardState, {
+        dataSources: [{ id: 7 }],
+      })
+      const publicDispatch = vi
+        .fn()
+        .mockResolvedValue({ data: { result: '60' } })
+      PublicDashboardService.mockReturnValue({ dispatch: publicDispatch })
+      const privateDispatch = vi.fn()
+      DataSourceService.mockReturnValue({ dispatch: privateDispatch })
 
-    await actions.dispatchDataSource.call(
-      {
-        $client: {},
-        $registry: providerRegistry,
-      },
-      { state: dashboardState, commit },
-      { dataSourceId: 7 }
-    )
+      await vi
+        .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+        .withImplementation(
+          () => ({ timeZone: reported }),
+          async () =>
+            actions.dispatchDataSource.call(
+              {
+                $client: {},
+                $registry: providerRegistry,
+              },
+              { state: dashboardState, commit },
+              { dataSourceId: 7 }
+            )
+        )
 
-    expect(publicDispatch).toHaveBeenCalledWith(
-      'public-slug',
-      7,
-      'public-token',
-      { widget_data: {} }
-    )
-    expect(privateDispatch).not.toHaveBeenCalled()
-    expect(dashboardState.data).toEqual({ 7: { result: '60', _loaded: true } })
-  })
+      expect(publicDispatch).toHaveBeenCalledWith(
+        'public-slug',
+        7,
+        'public-token',
+        {
+          widget_data: {},
+          timezone: expected,
+        }
+      )
+      expect(privateDispatch).not.toHaveBeenCalled()
+      expect(dashboardState.data).toEqual({
+        7: { result: '60', _loaded: true },
+      })
+    }
+  )
 
   test('fetchInitial leaves the public mode', async () => {
     const dashboardState = createState()

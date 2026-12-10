@@ -1,0 +1,9 @@
+{
+    "type": "breaking_change",
+    "message": "Baserow now uses Iconoir 7.12.2. If you load a custom frontend plugin through `ADDITIONAL_MODULES`, update any renamed or removed Iconoir 6 CSS classes so their icons remain visible. For example, replace `iconoir-db` with `iconoir-database` and `iconoir-cancel` with `iconoir-xmark`. [Iconoir 7 migration notes](https://github.com/iconoir-icons/iconoir/releases/tag/v7.0.0)",
+    "issue_origin": "github",
+    "issue_number": 6868,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-04"
+}

@@ -120,7 +120,7 @@ describe('FieldPermissionSubjectsSelector', () => {
     expect(options[0].find('.avatar-stub').text()).toBe('AT')
     expect(options[1].find('.baserow-icon-team').exists()).toBe(true)
 
-    expect(wrapper.find('.remove-subject .iconoir-cancel').exists()).toBe(true)
+    expect(wrapper.find('.remove-subject .iconoir-xmark').exists()).toBe(true)
     expect(wrapper.find('.remove-subject .iconoir-bin').exists()).toBe(false)
     await wrapper.find('.remove-subject').trigger('click')
     expect(wrapper.text()).not.toContain('Ada Lovelace')

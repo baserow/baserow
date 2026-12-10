@@ -1,3 +1,4 @@
+import ipaddress
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Callable, List
@@ -5,37 +6,104 @@ from typing import Callable, List
 from django.conf import settings
 
 import requests
+from requests.adapters import HTTPAdapter
 
 import advocate
+from advocate.adapters import ValidatingHTTPAdapter
 from baserow.contrib.database.fields.models import Field, SelectOption
+from baserow.core.utils import is_server_local_address
 
-# User facing error when advocate blocks a request. Advocate rejects private
-# addresses and only allows ports 80, 443, 8000, 8080 and 8443.
 DATA_SYNC_BLOCKED_URL_ERROR = (
     "The provided URL is not allowed because it resolves to a private network "
     "address, or uses a port other than 80, 443, 8000, 8080 or 8443."
 )
 
+DATA_SYNC_SERVER_URL_ERROR = (
+    "The provided URL is not allowed because it points to the Baserow server itself."
+)
+
 DATA_SYNC_NOT_CONNECTED_ERROR = "Fill in the connection settings to sync this table."
+
+
+def get_data_sync_blocked_url_error(
+    private_address_error: str = DATA_SYNC_BLOCKED_URL_ERROR,
+) -> str:
+    if settings.BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS is True:
+        return DATA_SYNC_SERVER_URL_ERROR
+    return private_address_error
 
 
 def is_synced_field_read_only(unique_primary: bool, two_way_sync: bool) -> bool:
     return unique_primary or not two_way_sync
 
 
+class ServerLocalAddressValidator(advocate.AddrValidator):
+    """
+    Refuses only the addresses that reach the Baserow server itself or its host
+    (loopback, link-local including cloud metadata, the server's own interface
+    addresses, ...), on any port. Private network addresses are allowed.
+    """
+
+    def __init__(self):
+        super().__init__(autodetect_local_addresses=False)
+        self.port_whitelist = set()
+
+    def is_ip_allowed(self, addr_ip, _local_addresses=None):
+        return not is_server_local_address(ipaddress.ip_address(addr_ip))
+
+
+class DataSyncHTTPAdapter(ValidatingHTTPAdapter):
+    """
+    Checks the address of every connection it opens, including each redirect. A
+    request that goes through an outbound proxy (`HTTP(S)_PROXY`, honouring
+    `NO_PROXY`) can't be checked: when the `BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS`
+    setting is `True` (the default) it is sent through the proxy unchecked,
+    otherwise it is refused with a `ProxyError`.
+    """
+
+    def __init__(self, allow_private: bool):
+        self._allow_private = allow_private
+        super().__init__(
+            validator=ServerLocalAddressValidator() if allow_private else None
+        )
+
+    def proxy_manager_for(self, proxy, **proxy_kwargs):
+        if self._allow_private:
+            return HTTPAdapter.proxy_manager_for(self, proxy, **proxy_kwargs)
+        raise requests.exceptions.ProxyError(
+            "Data sync requests can't go through a proxy."
+        )
+
+
+class DataSyncSession(requests.Session):
+    """
+    When the `BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS` setting is `True` (the
+    default, for backwards compatibility), private network addresses on any port
+    are allowed, but never the server's own addresses. Otherwise advocate's default
+    validator also refuses private addresses and ports other than 80, 443, 8000,
+    8080 and 8443.
+    """
+
+    def __init__(self):
+        super().__init__()
+        allow_private = settings.BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS is True
+        self.mount("http://", DataSyncHTTPAdapter(allow_private))
+        self.mount("https://", DataSyncHTTPAdapter(allow_private))
+
+
 def get_data_sync_request_function() -> Callable:
     """
     Returns the request function that must be used for outgoing data sync HTTP
-    requests. When the `BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS` Django setting is
-    `False`, the advocate library is used so that user configured URLs (e.g. a
-    self-hosted GitLab instance) can't be used to reach Baserow's internal network
-    (SSRF protection). The setting defaults to `True` for backwards compatibility.
+    requests. It validates every address it connects to, including each redirect,
+    so that user configured URLs (e.g. a self-hosted GitLab instance) can't be used
+    to reach Baserow's internal network (SSRF protection).
     """
 
-    if settings.BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS is True:
-        return requests.request
-    else:
-        return advocate.request
+    def request(method, url, **kwargs):
+        with get_data_sync_session() as session:
+            return session.request(method=method, url=url, **kwargs)
+
+    return request
 
 
 def get_data_sync_session() -> requests.Session:
@@ -45,10 +113,7 @@ def get_data_sync_session() -> requests.Session:
     Works like `get_data_sync_request_function`, but for session based clients.
     """
 
-    if settings.BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS is True:
-        return requests.Session()
-    else:
-        return advocate.Session()
+    return DataSyncSession()
 
 
 def normalize_datetime(d):

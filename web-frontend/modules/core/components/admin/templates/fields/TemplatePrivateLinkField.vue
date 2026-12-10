@@ -7,7 +7,7 @@
     :class="
       row.private_link
         ? 'iconoir-check templates-admin-private-link--on'
-        : 'iconoir-cancel templates-admin-private-link--off'
+        : 'iconoir-xmark templates-admin-private-link--off'
     "
   ></i>
 </template>

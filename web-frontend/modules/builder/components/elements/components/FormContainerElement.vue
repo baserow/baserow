@@ -165,22 +165,29 @@ export default {
               element: descendant,
               applicationContext: this.applicationContext,
             })
+            // Each field is reset with its own context, as the field resolves
+            // its formulas: it reads the form elements placed before it,
+            // including the earlier fields of this form, which are reset first.
+            const descendantContext = {
+              ...this.applicationContext,
+              element: descendant,
+              dataScope: DATA_SCOPES.PRECEDING_FORM_DATA,
+            }
             const initialValue = descendantType.getInitialFormDataValue(
               descendant,
-              this.applicationContext
+              descendantContext
             )
             const payload = {
               touched: false,
+              // The field follows its default value again.
+              edited: false,
               value: initialValue,
               elementId: this.element.id,
-              type: descendantType.formDataType(
-                descendant,
-                this.applicationContext
-              ),
+              type: descendantType.formDataType(descendant, descendantContext),
               isValid: descendantType.isValid(
                 descendant,
                 initialValue,
-                this.applicationContext
+                descendantContext
               ),
             }
             this.$store.dispatch('formData/setFormData', {

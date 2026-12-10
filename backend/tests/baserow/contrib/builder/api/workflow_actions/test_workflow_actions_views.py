@@ -2573,6 +2573,57 @@ def test_public_dispatch_authentication(api_client, data_fixture, actor, endpoin
             200,
         ),
         ("anonymous", "all", {"visibility": "logged-in"}, EventTypes.AFTER_LOGIN, 401),
+        # A Baserow account has no role on a published builder, whether it edits
+        # the builder it was published from or not, so it gets what a logged-out
+        # visitor gets.
+        ("baserow_user", "all", {"visibility": "all"}, EventTypes.CLICK, 200),
+        ("baserow_user", "all", {"visibility": "not-logged"}, EventTypes.CLICK, 200),
+        ("baserow_user", "all", None, EventTypes.CLICK, 200),
+        ("baserow_user", "all", {"visibility": "logged-in"}, EventTypes.CLICK, 401),
+        ("baserow_user", "logged-in", {"visibility": "all"}, EventTypes.CLICK, 401),
+        ("baserow_user", "logged-in", None, EventTypes.CLICK, 401),
+        (
+            "baserow_user",
+            "all",
+            {
+                "visibility": "logged-in",
+                "role_type": "disallow_all_except",
+                "roles": ["admin"],
+            },
+            EventTypes.CLICK,
+            401,
+        ),
+        (
+            "baserow_user",
+            "all",
+            {"visibility": "logged-in"},
+            EventTypes.AFTER_LOGIN,
+            401,
+        ),
+        ("editor", "all", {"visibility": "all"}, EventTypes.CLICK, 200),
+        ("editor", "all", {"visibility": "logged-in"}, EventTypes.CLICK, 401),
+        ("editor", "logged-in", None, EventTypes.CLICK, 401),
+        # A published builder doesn't authenticate its own users next to a
+        # Baserow account, so an app user sent on the secondary header doesn't
+        # make the Baserow account more than a logged-out visitor.
+        (
+            "baserow_user_and_user_source",
+            "all",
+            {"visibility": "logged-in"},
+            EventTypes.CLICK,
+            401,
+        ),
+        ("baserow_user_and_user_source", "logged-in", None, EventTypes.CLICK, 401),
+        # A user of another builder sent on the secondary header doesn't make a
+        # visitor logged in.
+        (
+            "other_builder_user_source",
+            "all",
+            {"visibility": "logged-in"},
+            EventTypes.CLICK,
+            401,
+        ),
+        ("other_builder_user_source", "logged-in", None, EventTypes.CLICK, 401),
     ],
 )
 def test_public_dispatch_respects_element_and_page_visibility(
@@ -2589,9 +2640,11 @@ def test_public_dispatch_respects_element_and_page_visibility(
     its page for an action bound to the page itself (`element_kwargs` None). An
     after-login action is also dispatchable when a logged-out visitor can see
     its element, because that visitor is the one who submitted the login form.
+    A Baserow account is seen as a logged-out visitor on a published builder,
+    whichever app user it sends on the secondary header.
     """
 
-    user = data_fixture.create_user()
+    user, user_token = data_fixture.create_user_and_token()
     draft = data_fixture.create_builder_application(user=user)
     builder = data_fixture.create_builder_application(workspace=None)
     data_fixture.create_builder_custom_domain(builder=draft, published_to=builder)
@@ -2634,6 +2687,40 @@ def test_public_dispatch_respects_element_and_page_visibility(
         headers["HTTP_AUTHORIZATION"] = (
             f"JWT {external_user.get_refresh_token().access_token}"
         )
+    elif actor == "baserow_user":
+        _, token = data_fixture.create_user_and_token()
+        headers["HTTP_AUTHORIZATION"] = f"JWT {token}"
+    elif actor == "editor":
+        headers["HTTP_AUTHORIZATION"] = f"JWT {user_token}"
+    elif actor == "baserow_user_and_user_source":
+        _, token = data_fixture.create_user_and_token()
+        external_user = data_fixture.create_user_source_user(
+            user_source=user_source, user_id=user_row.id
+        )
+        headers["HTTP_AUTHORIZATION"] = f"JWT {token}"
+        headers["HTTP_USERSOURCEAUTHORIZATION"] = (
+            f"JWT {external_user.get_refresh_token().access_token}"
+        )
+    elif actor == "other_builder_user_source":
+        other = data_fixture.create_builder_application(workspace=None)
+        data_fixture.create_builder_custom_domain(
+            builder=data_fixture.create_builder_application(user=user),
+            published_to=other,
+        )
+        other_source = data_fixture.create_local_baserow_table_user_source(
+            application=other,
+            integration=data_fixture.create_local_baserow_integration(
+                application=other, user=user
+            ),
+            user=user,
+        )
+        external_user = data_fixture.create_user_source_user(
+            user_source=other_source,
+            user_id=other_source.table.get_model().objects.first().id,
+        )
+        headers["HTTP_USERSOURCEAUTHORIZATION"] = (
+            f"JWT {external_user.get_refresh_token().access_token}"
+        )
 
     body = {}
     if element is not None:
@@ -2647,6 +2734,112 @@ def test_public_dispatch_respects_element_and_page_visibility(
     if expected_status == 401:
         assert response.json()["error"] == "PERMISSION_DENIED"
     assert table.get_model().objects.count() == (1 if expected_status == 200 else 0)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page_visibility", ["all", "logged-in"])
+def test_editor_dispatch_on_draft_builder_ignores_element_and_page_visibility(
+    api_client, data_fixture, page_visibility
+):
+    """
+    The editor previews every element of the draft builder, so it can dispatch the
+    action of an element or a page that is hidden from logged-out visitors.
+    """
+
+    user, token = data_fixture.create_user_and_token()
+    builder = data_fixture.create_builder_application(user=user)
+    integration = data_fixture.create_local_baserow_integration(
+        application=builder, user=user
+    )
+    page = data_fixture.create_builder_page(
+        builder=builder, visibility=Page.VISIBILITY_TYPES(page_visibility)
+    )
+    element = data_fixture.create_builder_button_element(
+        page=page, visibility="logged-in"
+    )
+    table, fields, _ = data_fixture.build_table(
+        database=data_fixture.create_database_application(workspace=builder.workspace),
+        user=user,
+        columns=[("Name", "text")],
+        rows=[],
+    )
+    service = data_fixture.create_local_baserow_upsert_row_service(
+        integration=integration, table=table
+    )
+    service.field_mappings.create(field=fields[0], value="'Editor row'")
+    workflow_action = data_fixture.create_local_baserow_create_row_workflow_action(
+        page=page, element=element, event=EventTypes.CLICK, service=service
+    )
+
+    url = reverse("api:builder:workflow_action:dispatch", args=[workflow_action.id])
+    response = api_client.post(
+        url,
+        {"metadata": {"data_source": {"element": element.id}}},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == 200, response.json()
+    assert table.get_model().objects.count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("actor", ["anonymous", "baserow_user", "app_user"])
+def test_dispatch_on_draft_builder_refuses_everyone_but_its_editors(
+    api_client, data_fixture, actor
+):
+    """
+    Only the editors of a draft builder can dispatch its actions, even one of an
+    element visible to everyone: a visitor uses the published builder.
+    """
+
+    user = data_fixture.create_user()
+    builder = data_fixture.create_builder_application(user=user)
+    integration = data_fixture.create_local_baserow_integration(
+        application=builder, user=user
+    )
+    page = data_fixture.create_builder_page(builder=builder)
+    element = data_fixture.create_builder_button_element(page=page)
+    table, fields, _ = data_fixture.build_table(
+        database=data_fixture.create_database_application(workspace=builder.workspace),
+        user=user,
+        columns=[("Name", "text")],
+        rows=[],
+    )
+    service = data_fixture.create_local_baserow_upsert_row_service(
+        integration=integration, table=table
+    )
+    service.field_mappings.create(field=fields[0], value="'Visitor row'")
+    workflow_action = data_fixture.create_local_baserow_create_row_workflow_action(
+        page=page, element=element, event=EventTypes.CLICK, service=service
+    )
+
+    headers = {}
+    if actor == "baserow_user":
+        _, token = data_fixture.create_user_and_token()
+        headers["HTTP_AUTHORIZATION"] = f"JWT {token}"
+    elif actor == "app_user":
+        user_source = data_fixture.create_local_baserow_table_user_source(
+            application=builder, integration=integration, user=user
+        )
+        app_user = data_fixture.create_user_source_user(
+            user_source=user_source,
+            user_id=user_source.table.get_model().objects.first().id,
+        )
+        headers["HTTP_AUTHORIZATION"] = (
+            f"JWT {app_user.get_refresh_token().access_token}"
+        )
+
+    url = reverse("api:builder:workflow_action:dispatch", args=[workflow_action.id])
+    response = api_client.post(
+        url,
+        {"metadata": {"data_source": {"element": element.id}}},
+        format="json",
+        **headers,
+    )
+
+    assert response.status_code == 401, response.json()
+    assert table.get_model().objects.count() == 0
 
 
 @pytest.mark.django_db

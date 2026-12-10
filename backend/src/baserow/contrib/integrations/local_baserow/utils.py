@@ -109,6 +109,7 @@ def guess_cast_function_from_response_serializer_field(
     """
 
     from baserow.contrib.database.api.fields.serializers import (
+        DurationFieldSerializer,
         FileFieldRequestSerializer,
     )
 
@@ -117,6 +118,11 @@ def guess_cast_function_from_response_serializer_field(
         # match expected value. We have to upload the files first before we can
         # includes them in the row.
         return lambda value: prepare_files_for_db(value, actor)
+
+    if isinstance(serializer_field, DurationFieldSerializer):
+        # Special case for the duration field serializer, an empty string is not a
+        # valid duration, so an empty value has to stay empty to clear the field.
+        return lambda value: ensure_string(value) or None
 
     json_type = guess_json_type_from_response_serializer_field(serializer_field)
 

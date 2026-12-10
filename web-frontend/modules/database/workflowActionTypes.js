@@ -547,7 +547,7 @@ export class LocalBaserowCreateRowWorkflowActionType extends DatabaseWorkflowAct
 
   /** The design draws this one circled (Figma 5206:9610). */
   get icon() {
-    return 'iconoir-add-circle'
+    return 'iconoir-plus-circle'
   }
 
   get mapsFields() {
@@ -658,6 +658,37 @@ export class CoreHTTPRequestWorkflowActionType extends DatabaseExternalWorkflowA
 
   get capturesSampleData() {
     return true
+  }
+
+  /** Offers an optional HTTP authentication, from the database or workspace. */
+  get needsIntegration() {
+    return true
+  }
+
+  getErrorMessage(workflowAction, applicationContext) {
+    const inherited = super.getErrorMessage(workflowAction, applicationContext)
+    if (inherited) {
+      return inherited
+    }
+    const found = usableIntegration(
+      this.app,
+      applicationContext,
+      workflowAction.service?.integration_id
+    )
+    // Quiet when it is not found, like the Slack action.
+    if (!found) {
+      return null
+    }
+    // The key is write-only, and left out of exports: the list only says
+    // whether one is saved.
+    if (!found.integration.has_key) {
+      return this.app.$i18n.t(
+        found.fromWorkspace
+          ? 'databaseWorkflowActionType.httpAuthWorkspaceKeyMissing'
+          : 'databaseWorkflowActionType.httpAuthKeyMissing'
+      )
+    }
+    return null
   }
 
   /**

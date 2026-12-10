@@ -70,7 +70,7 @@
           </div>
           <ButtonIcon
             size="small"
-            icon="iconoir-cancel"
+            icon="iconoir-xmark"
             :disabled="disabled || selectedSubjects.length <= minimumSelection"
             :aria-label="
               $t('fieldPermissionSubjectsSelector.remove', {

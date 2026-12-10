@@ -64,12 +64,12 @@ def lazy_get_instance_public_serializer_class():
 class BuilderApplicationType(ApplicationType):
     type = "builder"
     model_class = Builder
-    supports_actions = False
     supports_integrations = True
     supports_user_sources = True
     allowed_fields = [
         "untrusted_content",
         "favicon_file",
+        "favicon_file_id",
         "login_page_id",
         "breakpoints",
     ]
@@ -180,6 +180,10 @@ class BuilderApplicationType(ApplicationType):
                 detail=f"The login page with id {login_page_id} doesn't exist.",
                 code="invalid_login_page_id",
             )
+        if "favicon_file" in values:
+            # Store the validated file by ID so update actions can replay it.
+            favicon = values.pop("favicon_file")
+            values["favicon_file_id"] = favicon.id if favicon is not None else None
         return values
 
     def get_api_urls(self):

@@ -65,13 +65,12 @@ class PostgreSQLDataSyncType(BaserowPostgreSQLDataSyncType):
         return returning
 
     def _filter_rows_without_unique_primary(self, serialized_rows, unique_primaries):
-        # Filters out the rows that have an empty unique primary value. If the value is
-        # empty, then the update can't be done reliably. A row could and up in that
-        # state if the creation has gone wrong.
+        # A row added in Baserow has no source key yet: empty, or false when boolean.
         return [
             row
             for row in serialized_rows
-            if all(bool(row.get(p.field.db_column)) for p in unique_primaries)
+            if all(row.get(p.field.db_column) is not None for p in unique_primaries)
+            and not all(row.get(p.field.db_column) is False for p in unique_primaries)
         ]
 
     def create_rows(self, serialized_rows, data_sync: "DataSync") -> List[dict]:

@@ -29,6 +29,7 @@ from baserow.contrib.database.formula.migrations.migrations import (
     FormulaMigration,
     FormulaMigrations,
     SelectedOncePerRun,
+    formula_ids_casting_files_to_text,
     formula_ids_with_stale_field_references,
 )
 from baserow.contrib.database.rows.handler import RowHandler
@@ -1546,3 +1547,90 @@ def test_migration_skips_when_only_trashed_formulas_are_out_of_date(data_fixture
         FormulaMigrationHandler.migrate_formulas(FORMULA_MIGRATIONS)
 
     migrate_batch.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_v8_recalculates_the_formulas_casting_files_to_text(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    file_field = data_fixture.create_file_field(table=table, name="file")
+    user_file = data_fixture.create_user_file()
+    RowHandler().create_rows(
+        user,
+        table,
+        [{file_field.db_column: [{"name": user_file.name, "visible_name": "a.txt"}]}, {}],
+    )
+    handler = FieldHandler()
+    file_list = handler.create_field(
+        user, table, "formula", name="list", formula="concat(field('file'), '!')"
+    )
+    single_file = handler.create_field(
+        user, table, "formula", name="single", formula="concat('x', index(field('file'), 0))"
+    )
+    joined = handler.create_field(
+        user, table, "formula", name="joined", formula="join(field('file'), ',')"
+    )
+    unchanged = handler.create_field(
+        user,
+        table,
+        "formula",
+        name="unchanged",
+        formula="concat('x', get_file_visible_name(index(field('file'), 0)))",
+    )
+    # Put back the internal formulas and cell values that version 7 produced.
+    column = file_field.db_column
+    legacy = {
+        file_list: (f"error_to_null(concat(totext(field('{column}')),'!'))", "[]!"),
+        single_file: (
+            "error_to_null(concat('x',when_empty(get_single_select_value("
+            f"index(field('{column}'),0,'single_file')),'')))",
+            "x",
+        ),
+        joined: (f"error_to_null(array_join_values(field('{column}'),','))", ""),
+    }
+    for field, (internal_formula, value) in legacy.items():
+        FormulaField.objects.filter(id=field.id).update(
+            internal_formula=internal_formula
+        )
+        table.get_model().objects.update(**{field.db_column: value})
+    FormulaField.objects.update(version=7)
+
+    assert formula_ids_casting_files_to_text() == {
+        file_list.id,
+        single_file.id,
+        joined.id,
+    }
+
+    FormulaMigrationHandler.migrate_formulas_to_latest_version()
+
+    rows = data_fixture.get_rows(fields=[file_list, single_file, joined, unchanged])
+    assert rows == [
+        ["a.txt!", "xa.txt", "a.txt", "xa.txt"],
+        ["!", "x", "", "x"],
+    ]
+
+
+@pytest.mark.django_db
+def test_v8_selector_queries_do_not_grow_with_the_number_of_formulas(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    file_field = data_fixture.create_file_field(table=table, name="file")
+    # The cast version 7 stored, which version 8 recalculates.
+    legacy = f"error_to_null(totext(field('{file_field.db_column}')))"
+
+    def count_selector_queries(formula_count):
+        for _ in range(formula_count):
+            FieldHandler().create_field(
+                user,
+                table,
+                "formula",
+                name=f"f{FormulaField.objects.count()}",
+                formula="totext(field('file'))",
+            )
+        FormulaField.objects.update(internal_formula=legacy)
+        with CaptureQueriesContext(connection) as queries:
+            selected = formula_ids_casting_files_to_text()
+        assert len(selected) == FormulaField.objects.count()
+        return len(queries)
+
+    assert count_selector_queries(1) == count_selector_queries(4)

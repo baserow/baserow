@@ -191,7 +191,12 @@ class VerifyTOTPAuthView(APIView):
                     "ERROR_REQUEST_BODY_VALIDATION",
                 ]
             ),
-            401: get_error_schema(["ERROR_TWO_FACTOR_AUTH_VERIFICATION_FAILED"]),
+            401: get_error_schema(
+                [
+                    "ERROR_TWO_FACTOR_AUTH_VERIFICATION_FAILED",
+                    "ERROR_TWO_FACTOR_AUTH_INVALID_TOKEN",
+                ]
+            ),
             404: get_error_schema(["ERROR_TWO_FACTOR_AUTH_TYPE_DOES_NOT_EXIST"]),
             429: get_error_schema(["ERROR_RATE_LIMIT_EXCEEDED"]),
         },

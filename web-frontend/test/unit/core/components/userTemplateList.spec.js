@@ -90,7 +90,9 @@ describe('UserTemplateList', () => {
   test('lists the templates with their state and description', async () => {
     mockPages(
       page([
-        userTemplate(1, 'Sprint Tracker', 'public'),
+        userTemplate(1, 'Sprint Tracker', 'public', {
+          icon: 'iconoir-bookmark-empty',
+        }),
         userTemplate(2, 'Content Calendar', 'rejected', {
           reason: 'Contains personal data.',
           description: '',
@@ -113,6 +115,9 @@ describe('UserTemplateList', () => {
       'Growth Playbook',
       'Launch Plan',
     ])
+    expect(wrapper.get('.user-template-list__icon i').classes()).toContain(
+      'iconoir-bookmark'
+    )
     expect(
       wrapper.findAll('.user-template-list__description').map((el) => el.text())
     ).toStrictEqual([
@@ -742,7 +747,7 @@ describe('UserTemplateList', () => {
       'userTemplateList.statePrivate',
     ])
     expect(wrapper.find('.user-template-list__state-icon').classes()).toContain(
-      'iconoir-eye-empty'
+      'baserow-icon-eye'
     )
   })
 

@@ -14,8 +14,9 @@ Use this skill when a Builder formula or data provider sees too much data, too l
 - `EXCLUDE_TARGET_SUBTREE`: exclude the target and its descendants. Use for visibility conditions, which must not depend on data inside the element they decide to show. Ancestor data remains available.
 - `INCLUDE_TARGET_DATA_SOURCE`: include the target when finding a collection data source, but do not follow the target's `schema_property`. Use while choosing that property in a collection form.
 - `INCLUDE_TARGET_ELEMENT`: include the target, its descendants, and its schema property. Use for formulas that need the current row, such as table fields and record-selector option suffixes. Form submission also needs access to inputs inside the form.
+- `PRECEDING_FORM_DATA`: read only the form elements placed before the target in page order, never the target or a later one. Use for a form element's own formulas, such as its label and default value, so that two defaults can never read each other.
 
-These scopes set independent flags: target element, target descendants, and target schema properties. Do not assume one flag implies another. Page-level contexts currently start with `EXCLUDE_TARGET_SUBTREE`; callers that need target data opt in explicitly.
+These scopes set independent flags: target element, target descendants, target schema properties, and only preceding form data. Do not assume one flag implies another. Page-level contexts currently start with `EXCLUDE_TARGET_SUBTREE`; callers that need target data opt in explicitly.
 
 Examples:
 

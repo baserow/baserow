@@ -10,7 +10,7 @@
       <div class="calendar-month-day-expanded__title">
         {{ label }}
         <div class="calendar-month-day-expanded__close" @click="hide">
-          <i class="iconoir-cancel"></i>
+          <i class="iconoir-xmark"></i>
         </div>
       </div>
       <InfiniteScroll

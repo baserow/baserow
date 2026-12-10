@@ -77,7 +77,7 @@
           ref="authCodeInput"
           class="mb-32"
           :full-width="true"
-          @all-filled="verify"
+          @all-filled="verify()"
         />
         <div class="mb-32">
           <Button
@@ -86,7 +86,7 @@
             full-width
             size="large"
             :loading="loadingVerifyCode"
-            @click="verify"
+            @click="verify()"
             >{{ $t('totpLogin.verify') }}</Button
           >
         </div>
@@ -114,6 +114,7 @@ import form from '@baserow/modules/core/mixins/form'
 import { useVuelidate } from '@vuelidate/core'
 import { reactive, computed } from 'vue'
 import { required } from '@vuelidate/validators'
+import { ResponseErrorMessage } from '@baserow/modules/core/plugins/clientHandler'
 
 export default {
   name: 'TOTPLogin',
@@ -164,7 +165,7 @@ export default {
     },
   },
   methods: {
-    async verify(code) {
+    async verify() {
       this.errorTitle = null
       this.errorDescription = null
       this.loadingVerifyCode = true
@@ -173,13 +174,15 @@ export default {
           'totp',
           this.email,
           this.token,
-          { code }
+          { code: this.$refs.authCodeInput.code }
         )
         this.$store.dispatch('auth/loginWithData', { data })
         this.$emit('success')
       } catch (error) {
         this.loadingVerifyCode = false
-        this.$refs.authCodeInput.reset()
+        if (!this.enterBackupCode) {
+          this.$refs.authCodeInput.reset()
+        }
         this.handleError(error)
       }
     },
@@ -202,29 +205,38 @@ export default {
       }
     },
     handleError(error) {
-      const data = error.response.data
-      if (error.response.status === 429) {
+      if (!error.handler) {
+        throw error
+      }
+      const response = error.handler.response
+      if (response?.status === 429) {
         const title = this.$t('totpLogin.rateLimit')
         this.$store.dispatch('toast/error', { title })
         return
       }
-      if (error.response.status !== 401) {
+      const verificationFailed = new ResponseErrorMessage(
+        this.$t('totpLogin.verificationFailed'),
+        this.$t('totpLogin.verificationFailedDescription')
+      )
+      if (response?.status !== 401) {
+        const message = error.handler.getMessage('login', {
+          ERROR_REQUEST_BODY_VALIDATION: verificationFailed,
+        })
+        this.errorTitle = message.title
+        this.errorDescription = message.message
         return
       }
-      if (
-        data.detail &&
-        data.detail === 'Authentication credentials were not provided.'
-      ) {
-        const title = this.$t('totpLogin.loginExpired')
-        const description = this.$t('totpLogin.loginExpiredDescription')
-        this.errorTitle = title
-        this.errorDescription = description
-        this.$emit('expired')
+      if (response.data?.error === 'ERROR_TWO_FACTOR_AUTH_INVALID_TOKEN') {
+        this.$emit(
+          'expired',
+          new ResponseErrorMessage(
+            this.$t('totpLogin.loginExpired'),
+            this.$t('totpLogin.loginExpiredDescription')
+          )
+        )
       } else {
-        const title = this.$t('totpLogin.verificationFailed')
-        const description = this.$t('totpLogin.verificationFailedDescription')
-        this.errorTitle = title
-        this.errorDescription = description
+        this.errorTitle = verificationFailed.title
+        this.errorDescription = verificationFailed.message
       }
     },
   },

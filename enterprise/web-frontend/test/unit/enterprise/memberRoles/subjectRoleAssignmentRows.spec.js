@@ -86,7 +86,7 @@ async function mountRows(
             ({
               'application:database': {
                 getName: () => 'Database',
-                iconClass: 'iconoir-db',
+                iconClass: 'iconoir-database',
               },
               'view:kanban': { iconClass: 'baserow-icon-kanban' },
             })[`${namespace}:${type}`],

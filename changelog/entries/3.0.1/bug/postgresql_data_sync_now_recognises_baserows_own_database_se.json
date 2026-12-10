@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "PostgreSQL data sync now recognises Baserow's own database server under any address, including read replicas.",
+    "issue_origin": "github",
+    "issue_number": 7037,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-03"
+}

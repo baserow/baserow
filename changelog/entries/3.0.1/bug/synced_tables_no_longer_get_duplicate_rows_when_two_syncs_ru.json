@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Synced rows whose source key is 0, empty or false now keep their id and what you added to them instead of being deleted and re-added on every sync, and synced tables no longer get duplicate rows when syncs overlap. Existing duplicates are moved to the trash on the next sync, also with row deletion turned off, and can be restored from there",
+    "issue_origin": "github",
+    "issue_number": 7061,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-03"
+}

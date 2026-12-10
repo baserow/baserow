@@ -10,11 +10,38 @@ from baserow.contrib.database.rows.actions import CreateRowsActionType
 from baserow.core.action.handler import ActionHandler
 from baserow.core.action.models import Action
 from baserow.core.action.signals import ActionCommandType
-from baserow.core.actions import CreateWorkspaceActionType
+from baserow.core.actions import (
+    CreateApplicationActionType,
+    CreateWorkspaceActionType,
+    UpdateApplicationActionType,
+)
 from baserow.core.subjects import UserSubjectType
 from baserow_enterprise.api.audit_log.serializers import AuditLogSerializer
 from baserow_enterprise.audit_log.handler import AuditLogHandler
 from baserow_enterprise.audit_log.models import AuditLogEntry
+
+
+@pytest.mark.django_db
+def test_builder_creation_and_updates_are_recorded_in_audit_log(
+    enterprise_data_fixture, enable_enterprise
+):
+    user = enterprise_data_fixture.create_user()
+    workspace = enterprise_data_fixture.create_workspace(user=user)
+    builder = CreateApplicationActionType.do(user, workspace, "builder", name="Site")
+    UpdateApplicationActionType.do(user, builder, name="Portal")
+
+    entries = AuditLogEntry.objects.filter(
+        workspace_id=workspace.id,
+        actor_id=user.id,
+        action_params__application_id=builder.id,
+        action_params__application_type="builder",
+    ).order_by("id")
+    assert list(
+        entries.values_list("action_type", "action_params__application_name")
+    ) == [
+        ("create_application", "Site"),
+        ("update_application", "Portal"),
+    ]
 
 
 @pytest.mark.django_db

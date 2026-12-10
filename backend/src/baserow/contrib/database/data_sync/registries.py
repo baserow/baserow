@@ -130,18 +130,35 @@ class DataSyncType(
     integrations.
     """
 
+    extending_sync_requires_secrets: bool = False
+    """
+    If True, an update that turns on a property that wasn't synced before,
+    `auto_add_new_properties` or two-way sync must re-supply every secret in
+    `secret_field_dependencies` in the same request.
+    """
+
     sensitive_fields: List[str] = []
     """
     Fields that contain secrets (passwords, tokens, API keys) and must be excluded
     from workspace exports.
     """
 
-    def prepare_values(self, user: AbstractUser, values: Dict) -> Dict:
+    def prepare_values(
+        self,
+        user: AbstractUser,
+        values: Dict,
+        instance: Optional["DataSync"] = None,
+        extends_sync: bool = False,
+    ) -> Dict:
         """
         A hook that can validate or changes the provided values.
 
         :param user: The user on whose behalf the data sync is created or updated.
         :param values: The values that were provided.
+        :param instance: The data sync as it is before the update, or `None` when
+            it's created.
+        :param extends_sync: Whether the update turns on a property that wasn't
+            synced before, `auto_add_new_properties` or two-way sync.
         :return: The values that were validated and updates by the data sync type.
         """
 
@@ -160,6 +177,23 @@ class DataSyncType(
 
         :param user: The user on whose behalf the table is synced.
         :param instance: The related data sync instance.
+        """
+
+    def before_rows_written(
+        self,
+        user: AbstractUser,
+        instance: "DataSync",
+        properties: List[DataSyncProperty],
+        rows: List[Dict],
+    ):
+        """
+        A hook that's called after the rows are fetched and before they're written
+        to the table. It can for example adjust the synced fields to the values.
+
+        :param user: The user on whose behalf the table is synced.
+        :param instance: The related data sync instance.
+        :param properties: The properties the fetched rows carry.
+        :param rows: The rows returned by `get_all_rows`.
         """
 
     @abstractmethod
@@ -427,6 +461,19 @@ class TwoWaySyncStrategy(Instance, ABC):
         Hook that is called before a two-way sync is created or updated, and the two-way
         sync is enabled.
         """
+
+    def deactivate_two_way_sync(self, data_sync: DataSync, deactivation_reason: str):
+        """
+        Turns off the two-way sync of the data sync and makes its synced fields
+        read-only.
+
+        :param data_sync: The data sync to turn the two-way sync off for.
+        :param deactivation_reason: Why the two-way sync was turned off.
+        """
+
+        raise NotImplementedError(
+            "Two-way sync strategy must implement the `deactivate_two_way_sync` method."
+        )
 
     def rows_created(
         self, task_context: Context, serialized_rows: List[dict], data_sync: DataSync

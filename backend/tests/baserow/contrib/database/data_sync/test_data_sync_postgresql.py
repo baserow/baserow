@@ -1,9 +1,10 @@
+from contextlib import ExitStack
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from unittest.mock import patch
 
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import connection, connections, transaction
 from django.test.utils import override_settings
 from django.urls import reverse
 
@@ -21,6 +22,9 @@ from baserow.contrib.database.data_sync.models import (
     SyncDataSyncTableJob,
 )
 from baserow.contrib.database.data_sync.postgresql_data_sync_type import (
+    SERVER_ID_QUERY,
+    DateTimePostgreSQLSyncProperty,
+    NumberPostgreSQLSyncProperty,
     PostgreSQLDataSyncType,
     TextPostgreSQLSyncProperty,
 )
@@ -155,15 +159,17 @@ def test_sync_postgresql_data_sync(data_fixture, create_postgresql_test_table):
     )
     assert getattr(filled_row, f"field_{char_field.id}") == "Short char"
     assert getattr(filled_row, f"field_{int_field.id}") == 10
-    # Decimal places are not set if no scale is provided in the column type.
-    assert getattr(filled_row, f"field_{float_field.id}") == Decimal("10")
+    assert getattr(filled_row, f"field_{float_field.id}") == Decimal("10.1")
     assert getattr(filled_row, f"field_{numeric_field.id}") == 100
     # Decimal places should be set because it's defined in column type.
     assert getattr(filled_row, f"field_{numeric2_field.id}") == Decimal("10.4444")
     assert getattr(filled_row, f"field_{smallint_field.id}") == 200
     assert getattr(filled_row, f"field_{bigint_field.id}") == 99999999
-    # Decimal places are not set if no scale is provided in the column type.
-    assert getattr(filled_row, f"field_{decimal_field.id}") == Decimal("99999999")
+    assert getattr(filled_row, f"field_{decimal_field.id}") == Decimal("99999999.22")
+    assert [
+        (field.name, field.number_decimal_places)
+        for field in (int_field, float_field, numeric2_field, decimal_field)
+    ] == [("int_col", 0), ("float_col", 1), ("numeric2_col", 4), ("decimal_col", 2)]
     assert getattr(filled_row, f"field_{date_field.id}") == date(2023, 1, 17)
     assert getattr(filled_row, f"field_{datetime_field.id}") == datetime(
         2022, 2, 28, 12, 0, tzinfo=timezone.utc
@@ -189,6 +195,17 @@ def test_sync_postgresql_data_sync(data_fixture, create_postgresql_test_table):
 def test_sync_postgresql_data_sync_nothing_changed(
     data_fixture, create_postgresql_test_table
 ):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"ALTER TABLE {create_postgresql_test_table} "
+            "ALTER float_col TYPE double precision"
+        )
+        cursor.execute(
+            f"UPDATE {create_postgresql_test_table} SET numeric_col = CASE id "
+            "WHEN 1 THEN 0.12345678901 ELSE 12345678901234567890.5 END, "
+            "numeric2_col = CASE id WHEN 1 THEN 10.45 END, "
+            "float_col = 0.1::float8 + 0.2::float8"
+        )
     default_database = settings.DATABASES["default"]
     user = data_fixture.create_user()
     database = data_fixture.create_database_application(user=user)
@@ -226,6 +243,19 @@ def test_sync_postgresql_data_sync_nothing_changed(
     with transaction.atomic():
         handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
+    assert {
+        key: data_sync.synced_properties.get(
+            key=key
+        ).field.specific.number_decimal_places
+        for key in ("numeric_col", "float_col")
+    } == {"numeric_col": 10, "float_col": 1}
+    user_set_places = {"numeric2_col": 1, "float_col": 3}
+    for key, places in user_set_places.items():
+        field = data_sync.synced_properties.get(key=key).field.specific
+        FieldHandler().update_field(
+            user=user, field=field, number_decimal_places=places
+        )
+
     model = data_sync.table.get_model()
     rows = list(model.objects.all())
     row_1 = rows[0]
@@ -246,6 +276,12 @@ def test_sync_postgresql_data_sync_nothing_changed(
     # working as expected.
     assert row_1.updated_on == row_1_last_modified
     assert row_2.updated_on == row_2_last_modified
+    assert {
+        key: data_sync.synced_properties.get(
+            key=key
+        ).field.specific.number_decimal_places
+        for key in user_set_places
+    } == user_set_places
 
 
 @pytest.mark.django_db(transaction=True)
@@ -440,7 +476,8 @@ def test_postgresql_data_sync_get_properties_unsupported_column_types(
     with patch(
         "baserow.contrib.database.data_sync.postgresql_data_sync_type.column_type_to_baserow_field_type",
         new={
-            "char": TextPostgreSQLSyncProperty,
+            "integer": NumberPostgreSQLSyncProperty,
+            "character": TextPostgreSQLSyncProperty,
         },
     ):
         url = reverse(
@@ -468,12 +505,26 @@ def test_postgresql_data_sync_get_properties_unsupported_column_types(
     assert response.status_code == HTTP_200_OK
     assert response.json() == [
         {
+            "unique_primary": True,
+            "key": "id",
+            "name": "id",
+            "field_type": "number",
+            "initially_selected": True,
+        },
+        {
             "unique_primary": False,
             "key": "char_col",
             "name": "char_col",
             "field_type": "text",
             "initially_selected": True,
-        }
+        },
+        {
+            "unique_primary": False,
+            "key": "int_col",
+            "name": "int_col",
+            "field_type": "number",
+            "initially_selected": True,
+        },
     ]
 
 
@@ -546,37 +597,121 @@ def test_postgresql_data_sync_sync_private_host_rejected(
     assert data_sync.last_error == "It's not allowed to connect to this hostname."
 
 
-@pytest.mark.django_db(transaction=True)
-def test_postgresql_data_sync_table_connect_to_same_database(data_fixture):
+def _own_server_kwargs(**overrides):
     default_database = settings.DATABASES["default"]
+    return {
+        "postgresql_host": default_database["HOST"],
+        "postgresql_username": default_database["USER"],
+        "postgresql_password": default_database["PASSWORD"],
+        "postgresql_port": default_database["PORT"],
+        "postgresql_database": default_database["NAME"],
+        "postgresql_table": "test_table",
+        "postgresql_sslmode": default_database["OPTIONS"].get("sslmode", "prefer"),
+        **overrides,
+    }
+
+
+def _own_server_configured_under(host=None):
+    return override_settings(
+        BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=True,
+        DATABASES={
+            alias: {**database, "HOST": host or database["HOST"]}
+            for alias, database in settings.DATABASES.items()
+        },
+    )
+
+
+@pytest.mark.django_db(transaction=True, databases=["default", "default-copy"])
+@pytest.mark.parametrize(
+    "configured_host,source_overrides",
+    [
+        (None, {}),
+        ("own-db.invalid", {}),
+        ("own-db.invalid", {"postgresql_database": "postgres"}),
+    ],
+)
+def test_postgresql_data_sync_table_connect_to_same_database(
+    data_fixture, create_postgresql_test_table, configured_host, source_overrides
+):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    source = _own_server_kwargs(**source_overrides)
+
+    with _own_server_configured_under(configured_host), pytest.raises(SyncError) as e:
+        DataSyncHandler().create_data_sync_table(
+            user=user,
+            database=database,
+            table_name="Test",
+            type_name="postgresql",
+            synced_properties=["id"],
+            **source,
+        )
+
+    assert str(e.value) == "It's not allowed to connect to this hostname."
+
+
+OVERRIDABLE_SERVER_ID_QUERY = (
+    "SELECT coalesce(current_setting('test.own_server_id', true), "
+    "system_identifier::text)::bigint FROM pg_catalog.pg_control_system()"
+)
+
+
+@pytest.mark.django_db(transaction=True, databases=["default", "default-copy"])
+@pytest.mark.parametrize(
+    "server_id_query,own_server_ids,expected_error",
+    [
+        (SERVER_ID_QUERY, {}, "It's not allowed to connect to this hostname."),
+        ("SELECT system_identifier FROM pg_catalog.no_such_function()", {}, None),
+        (
+            OVERRIDABLE_SERVER_ID_QUERY,
+            {"default": "unreadable", "default-copy": "unreadable"},
+            None,
+        ),
+        (
+            OVERRIDABLE_SERVER_ID_QUERY,
+            {"default": "1"},
+            "It's not allowed to connect to this hostname.",
+        ),
+    ],
+    ids=["refused", "source-without-id", "own-server-without-id", "replica-id"],
+)
+def test_postgresql_data_sync_existing_table_on_own_server_next_sync(
+    data_fixture,
+    create_postgresql_test_table,
+    server_id_query,
+    own_server_ids,
+    expected_error,
+):
     user = data_fixture.create_user()
     database = data_fixture.create_database_application(user=user)
     handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        synced_properties=["id"],
+        **_own_server_kwargs(),
+    )
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
-    with pytest.raises(SyncError) as e:
-        with override_settings(
-            BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=True
-        ):
-            data_sync = handler.create_data_sync_table(
-                user=user,
-                database=database,
-                table_name="Test",
-                type_name="postgresql",
-                synced_properties=["id"],
-                postgresql_host=default_database["HOST"],
-                postgresql_username=default_database["USER"],
-                postgresql_password=default_database["PASSWORD"],
-                postgresql_port=default_database["PORT"],
-                postgresql_database=default_database["NAME"],
-                postgresql_table="test_table",
-                postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+    with ExitStack() as stack:
+        stack.enter_context(_own_server_configured_under("own-db.invalid"))
+        stack.enter_context(
+            patch(
+                "baserow.contrib.database.data_sync.postgresql_data_sync_type.SERVER_ID_QUERY",
+                server_id_query,
             )
-            handler.sync_data_sync_table(user=user, data_sync=data_sync)
+        )
+        for alias, server_id in own_server_ids.items():
+            stack.enter_context(transaction.atomic(using=alias))
+            with connections[alias].cursor() as cursor:
+                cursor.execute(f"SET LOCAL test.own_server_id = '{server_id}'")
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
-    # This is expected to fail because `postgresql_host` is equal to the
-    # default_database["HOST"] and that's not allowed if
-    # BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=True.
-    assert str(e.value) == "It's not allowed to connect to this hostname."
+    data_sync.refresh_from_db()
+    assert data_sync.last_error == expected_error
+    assert data_sync.table.get_model().objects.count() == 2
 
 
 @pytest.mark.django_db(transaction=True)
@@ -883,6 +1018,7 @@ def test_update_data_sync_table_changing_table_with_different_primary_key(
             data_sync=data_sync,
             synced_properties=["car_id"],
             postgresql_table=f"{create_postgresql_test_table}_2",
+            postgresql_password=default_database["PASSWORD"],
         )
         handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
@@ -1142,8 +1278,20 @@ def test_create_data_sync_with_negative_int_and_positive_baserow_number_field(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_postgresql_update_rejects_host_change_without_password(
-    data_fixture, create_postgresql_test_table
+@pytest.mark.parametrize(
+    "target_field,new_value",
+    [
+        ("postgresql_host", "attacker.com"),
+        ("postgresql_port", 9999),
+        ("postgresql_username", "other_user"),
+        ("postgresql_database", "other_database"),
+        ("postgresql_schema", "other_schema"),
+        ("postgresql_table", "other_table"),
+        ("postgresql_sslmode", "require"),
+    ],
+)
+def test_postgresql_update_rejects_target_change_without_password(
+    data_fixture, create_postgresql_test_table, target_field, new_value
 ):
     default_database = settings.DATABASES["default"]
     user = data_fixture.create_user()
@@ -1164,18 +1312,23 @@ def test_postgresql_update_rejects_host_change_without_password(
         postgresql_table=create_postgresql_test_table,
         postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
     )
+    data_sync.refresh_from_db()
+    original_value = getattr(data_sync, target_field)
 
     with pytest.raises(DataSyncCredentialRequired):
         handler.update_data_sync_table(
             user=user,
             data_sync=data_sync,
             synced_properties=["id"],
-            postgresql_host="attacker.com",
+            **{target_field: new_value},
         )
+
+    data_sync.refresh_from_db()
+    assert getattr(data_sync, target_field) == original_value
 
 
 @pytest.mark.django_db(transaction=True)
-def test_postgresql_update_rejects_port_change_without_password(
+def test_postgresql_update_turning_on_columns_needs_password(
     data_fixture, create_postgresql_test_table
 ):
     default_database = settings.DATABASES["default"]
@@ -1188,7 +1341,7 @@ def test_postgresql_update_rejects_port_change_without_password(
         database=database,
         table_name="Test",
         type_name="postgresql",
-        synced_properties=["id"],
+        synced_properties=["id", "text_col"],
         postgresql_host=default_database["HOST"],
         postgresql_username=default_database["USER"],
         postgresql_password=default_database["PASSWORD"],
@@ -1202,9 +1355,37 @@ def test_postgresql_update_rejects_port_change_without_password(
         handler.update_data_sync_table(
             user=user,
             data_sync=data_sync,
-            synced_properties=["id"],
-            postgresql_port=9999,
+            synced_properties=["id", "text_col", "int_col"],
         )
+    with pytest.raises(DataSyncCredentialRequired):
+        handler.update_data_sync_table(
+            user=user,
+            data_sync=data_sync,
+            synced_properties=["id", "text_col"],
+            auto_add_new_properties=True,
+        )
+
+    def synced_keys():
+        return set(data_sync.synced_properties.values_list("key", flat=True))
+
+    data_sync.refresh_from_db()
+    assert synced_keys() == {"id", "text_col"}
+    assert data_sync.auto_add_new_properties is False
+
+    with transaction.atomic():
+        data_sync = handler.update_data_sync_table(
+            user=user, data_sync=data_sync, synced_properties=["id"]
+        )
+    assert synced_keys() == {"id"}
+
+    with transaction.atomic():
+        data_sync = handler.update_data_sync_table(
+            user=user,
+            data_sync=data_sync,
+            synced_properties=["id", "int_col"],
+            postgresql_password=default_database["PASSWORD"],
+        )
+    assert synced_keys() == {"id", "int_col"}
 
 
 @pytest.mark.django_db(transaction=True)
@@ -1293,6 +1474,15 @@ def test_check_host_not_blocked_ipv4_mapped_bypass():
             )
 
 
+def test_check_host_not_blocked_read_replica():
+    with override_settings(
+        BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE=True,
+        DATABASES={"default": {"HOST": "10.9.9.8"}, "read_1": {"HOST": "10.9.9.9"}},
+    ):
+        with pytest.raises(SyncError):
+            PostgreSQLDataSyncType._check_host_not_blocked("10.9.9.9", ["10.9.9.9"])
+
+
 def test_check_host_not_blocked_ipv4_mapped_blacklist():
     """IPv4-mapped addresses are also caught by the blacklist."""
 
@@ -1310,3 +1500,129 @@ def test_normalize_ip():
     assert PostgreSQLDataSyncType._normalize_ip("::ffff:10.0.0.1") == "10.0.0.1"
     assert PostgreSQLDataSyncType._normalize_ip("10.0.0.1") == "10.0.0.1"
     assert PostgreSQLDataSyncType._normalize_ip("2001:db8::1") == "2001:db8::1"
+
+
+@pytest.fixture
+def postgresql_types_table():
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            CREATE TABLE types_table (
+                k uuid, at timestamp, c "char", n numeric, span interval, spot point,
+                ids int4range, days daterange, tm time, j json, arr int[],
+                PRIMARY KEY (k, at)
+            );
+            INSERT INTO types_table (k, at, n, span, spot, ids, days) VALUES (
+                '00000000-0000-0000-0000-000000000001', '2020-01-01 10:00', 'NaN',
+                '1 day', '(1,2)', '[1,5)', '[2026-01-01,2026-02-01)'
+            );
+            """
+        )
+    yield "types_table"
+    with connection.cursor() as cursor:
+        cursor.execute("DROP TABLE types_table")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_postgresql_data_sync_takes_only_column_types_and_keys_it_can_hold(
+    data_fixture, postgresql_types_table
+):
+    offered = {
+        **dict.fromkeys(["k", "c"], TextPostgreSQLSyncProperty),
+        "at": DateTimePostgreSQLSyncProperty,
+        "n": NumberPostgreSQLSyncProperty,
+    }
+    default_database = settings.DATABASES["default"]
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        synced_properties=list(offered),
+        postgresql_host=default_database["HOST"],
+        postgresql_username=default_database["USER"],
+        postgresql_password=default_database["PASSWORD"],
+        postgresql_port=default_database["PORT"],
+        postgresql_database=default_database["NAME"],
+        postgresql_table=postgresql_types_table,
+        postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+    )
+    properties = PostgreSQLDataSyncType().get_properties(data_sync)
+    assert {p.key: type(p) for p in properties} == offered
+
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    model = data_sync.table.get_model()
+    n_field = f"field_{data_sync.synced_properties.get(key='n').field_id}"
+    rows = list(model.objects.values_list("id", n_field))
+    with connection.cursor() as cursor:
+        cursor.execute(f"UPDATE {model._meta.db_table} SET {n_field} = 'NaN'")
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    data_sync.refresh_from_db()
+    assert data_sync.last_error is None
+    assert len(rows) == 1 and rows[0][1] is None
+    assert list(model.objects.values_list("id", n_field)) == rows
+
+    for primary_key, refused_column in [("k, span", "span"), ("n", "n")]:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"ALTER TABLE {postgresql_types_table} DROP CONSTRAINT "
+                f"{postgresql_types_table}_pkey, ADD PRIMARY KEY ({primary_key})"
+            )
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
+        data_sync.refresh_from_db()
+        assert f'"{refused_column}"' in data_sync.last_error
+        assert list(model.objects.values_list("id", n_field)) == rows
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("delete_unmatched_rows", [True, False])
+def test_sync_postgresql_data_sync_keeps_one_row_per_key_also_zero_empty_or_false(
+    data_fixture, delete_unmatched_rows
+):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "CREATE TABLE falsy_key (num integer, code text, flag boolean, name text, "
+            "PRIMARY KEY (num, code, flag));"
+            "INSERT INTO falsy_key VALUES (0, '', false, 'zero'), (1, 'a', true, 'one')"
+        )
+    try:
+        default_database = settings.DATABASES["default"]
+        user = data_fixture.create_user()
+        database = data_fixture.create_database_application(user=user)
+        handler = DataSyncHandler()
+        data_sync = handler.create_data_sync_table(
+            user=user,
+            database=database,
+            table_name="Test",
+            type_name="postgresql",
+            synced_properties=["num", "code", "flag", "name"],
+            delete_unmatched_rows=delete_unmatched_rows,
+            postgresql_host=default_database["HOST"],
+            postgresql_username=default_database["USER"],
+            postgresql_password=default_database["PASSWORD"],
+            postgresql_port=default_database["PORT"],
+            postgresql_database=default_database["NAME"],
+            postgresql_table="falsy_key",
+            postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+        )
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
+        model = data_sync.table.get_model()
+        first_ids = list(model.objects.order_by("id").values_list("id", flat=True))
+        copy = model.objects.get(id=first_ids[0])
+        copy.id = None
+        copy.save()
+
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+        assert list(model.objects.order_by("id").values_list("id", flat=True)) == (
+            first_ids
+        )
+        assert model.objects_and_trash.get(id=copy.id).trashed
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("DROP TABLE IF EXISTS falsy_key")
