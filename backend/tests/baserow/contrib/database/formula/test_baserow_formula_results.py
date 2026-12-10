@@ -419,6 +419,8 @@ VALID_FORMULA_TESTS = [
     ("split_part('John, Jane, Matthew', ', ', 4.5)", ""),
     ("split_part('John, Jane, Matthew', ', ', 9999)", ""),
     ("split_part('John, Jane, Matthew', ', ', 1/0)", ""),
+    ("split_part('John, Jane, Matthew', ', ', 0.5)", ""),
+    ("split_part('John, Jane, Matthew', ', ', 3000000000)", ""),
     ("tourl('baserow.io')", "baserow.io"),
     ("tourl('baserow.io/subpage')", "baserow.io/subpage"),
     ("tourl('baserow.io/subpage/?query=true')", "baserow.io/subpage/?query=true"),
