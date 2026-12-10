@@ -2,7 +2,7 @@
     "type": "bug",
     "message": "Updating menu items with sub-links through the API without giving their uid no longer fails with a server error.",
     "issue_origin": "github",
-    "issue_number": null,
+    "issue_number": 7024,
     "domain": "builder",
     "bullet_points": [],
     "created_at": "2026-12-03"
