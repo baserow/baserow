@@ -1745,3 +1745,24 @@ def test_policy_cache_reuses_relation_loading(
             assert IdentityUsagePermissions.objects.get_for(identity) == (
                 subjects or None
             )
+
+
+@pytest.mark.django_db
+def test_policy_writes_update_the_loaded_relation(
+    data_fixture, django_assert_num_queries
+):
+    """Writes replace an already loaded relation without requiring a refresh."""
+    from baserow.core.cache import local_cache
+    from baserow.core.identities.models import IdentityUsagePermissions
+
+    identity = data_fixture.create_identity()
+    manager = IdentityUsagePermissions.objects
+    first = [{"subject_type": "auth.User", "subject_id": 1}]
+    second = [{"subject_type": "auth.User", "subject_id": 2}]
+    with local_cache.context():
+        assert manager.get_for(identity, with_cache=True) is None
+        for subjects in [first, second, None, first]:
+            manager.set_for(identity, subjects)
+            with django_assert_num_queries(0):
+                assert manager.get_for(identity) == subjects
+                assert manager.get_for(identity, with_cache=True) == subjects
