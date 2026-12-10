@@ -41,6 +41,13 @@
             })
           }}
         </p>
+        <p class="margin-top-0 margin-bottom-1">
+          {{
+            $t('coreWaitServiceForm.untilFailureHint', {
+              duration: maxDuration,
+            })
+          }}
+        </p>
         <InjectedFormulaInput
           v-model="values.until"
           :placeholder="$t('coreWaitServiceForm.untilPlaceholder')"

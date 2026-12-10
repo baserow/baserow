@@ -135,6 +135,18 @@ describe('CoreWaitServiceForm', () => {
     )
   })
 
+  test('warns that a row the until mode cannot wait for fails the run', async () => {
+    const wrapper = await mountForm({
+      defaultValues: { mode: 'until', until: {}, timezone: 'UTC' },
+      maxSeconds: 1209600,
+    })
+    await flushPromises()
+
+    expect(wrapper.findAll('p').map((p) => p.text())).toContain(
+      'coreWaitServiceForm.untilFailureHint:{"duration":"coreWaitServiceForm.maxDays:{\\"count\\":14}"}'
+    )
+  })
+
   test('seeds the seconds formula from the saved service', async () => {
     const seconds = { formula: '60', mode: 'simple' }
     const wrapper = await mountForm({
