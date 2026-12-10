@@ -1766,3 +1766,24 @@ def test_policy_writes_update_the_loaded_relation(
             with django_assert_num_queries(0):
                 assert manager.get_for(identity) == subjects
                 assert manager.get_for(identity, with_cache=True) == subjects
+
+
+@pytest.mark.django_db
+def test_subject_batch_callback_preserves_partial_cache(
+    data_fixture, django_assert_num_queries
+):
+    """One missing subject triggers one batch while existing cached objects survive."""
+    from baserow.core.cache import local_cache
+    from baserow.core.handler import CoreHandler
+
+    users = [data_fixture.create_user() for _ in range(20)]
+    references = [("auth.User", user.id) for user in users]
+    with local_cache.context():
+        with django_assert_num_queries(1):
+            cached = CoreHandler().get_subjects(references[:1])
+        with django_assert_num_queries(1):
+            subjects = CoreHandler().get_subjects(references)
+        assert subjects[references[0]] is cached[references[0]]
+        assert subjects == dict(zip(references, users))
+        with django_assert_num_queries(0):
+            assert CoreHandler().get_subjects(references) == subjects
