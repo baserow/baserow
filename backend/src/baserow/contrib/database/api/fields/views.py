@@ -274,7 +274,16 @@ class FieldsView(RealtimeRecoveryPrimaryReadMixin, APIView):
         )
 
         fields = list(fields)
-        context = {"formula_select_options": get_formula_select_options(fields)}
+        nested_fields = [
+            nested_field
+            for field in fields
+            for nested_field in field_type_registry.get_by_model(
+                field
+            ).get_nested_serialized_fields(field)
+        ]
+        context = {
+            "formula_select_options": get_formula_select_options(fields + nested_fields)
+        }
         data = [
             field_type_registry.get_serializer(field, FieldSerializer, context).data
             for field in fields
