@@ -1,4 +1,3 @@
-from contextlib import nullcontext
 from unittest.mock import patch
 
 from django.shortcuts import reverse
@@ -9,8 +8,6 @@ import pytest
 
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.views.models import GridViewFieldOptions, View
-from baserow.core.exceptions import PermissionException
-from baserow.core.generative_ai.exceptions import GenerativeAIPromptError
 from baserow.core.jobs.handler import JobHandler
 from baserow.core.jobs.models import Job
 from baserow.core.jobs.tasks import run_async_job
@@ -19,12 +16,20 @@ from baserow_enterprise.field_permissions.handler import FieldPermissionsHandler
 from baserow_enterprise.role.handler import RoleAssignmentHandler
 from baserow_enterprise.role.models import Role
 from baserow_enterprise.view_ownership_types import RestrictedViewOwnershipType
-from baserow_premium.fields.exceptions import AIFieldReadOnlyError
 from baserow_premium.fields.models import AIField, AIFieldScheduledUpdate
 from baserow_premium.fields.tasks import generate_scheduled_ai_field_generation
 
 REFUSALS = ["VIEWER", "COMMENTER", "FIELD_PERMISSION", "READ_ONLY"]
 REQUESTS = ["generate", "jobs_rows", "jobs_table", "jobs_view"]
+PERMISSION_DENIED = (
+    "PermissionException",
+    "You don't have the required permission to execute this operation.",
+)
+READ_ONLY = (
+    "AIFieldReadOnlyError",
+    "The AI field is read only and can't generate values.",
+)
+VIEW_GONE = ("ViewDoesNotExist", "The requested view does not exist.")
 
 
 @pytest.fixture
@@ -82,6 +87,11 @@ def _post(api_client, s, request):
 def _cell(s):
     row = s["table"].get_model().objects.get(id=s["row"].id)
     return getattr(row, s["ai"].db_column)
+
+
+def _job_error(job):
+    job.refresh_from_db()
+    return job.error_code, job.human_readable_error
 
 
 @pytest.fixture
@@ -143,10 +153,12 @@ def test_job_start_refused_when_rights_lost_after_request(
         job_id = _post(api_client, scene, "generate").json()["id"]
     _refuse(scene, refusal)
 
-    with pytest.raises((PermissionException, AIFieldReadOnlyError)):
-        run_async_job(job_id)
+    run_async_job(job_id)
 
-    assert Job.objects.get(id=job_id).failed
+    job = Job.objects.get(id=job_id)
+    assert job.failed
+    expected = READ_ONLY if refusal == "READ_ONLY" else PERMISSION_DENIED
+    assert _job_error(job) == expected
     assert prompt_calls.call_count == 0
     assert _cell(scene) is None
 
@@ -194,6 +206,53 @@ def test_auto_update_turned_off_when_rights_lost(scene, prompt_calls, refusal):
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(DEBUG=True)
+@pytest.mark.parametrize("re_enabled_meanwhile", [False, True])
+def test_auto_update_turned_off_when_rights_lost_during_generation(
+    scene, re_enabled_meanwhile
+):
+    ai = scene["ai"]
+    AIField.objects.filter(id=ai.id).update(
+        ai_auto_update=True, ai_auto_update_user=scene["member"]
+    )
+    AIFieldScheduledUpdate.objects.create(
+        field_id=ai.id, row_id=scene["row"].id, updated_on=timezone.now()
+    )
+
+    def refuse_then_answer(*args, **kwargs):
+        _refuse(scene, "FIELD_PERMISSION")
+        if re_enabled_meanwhile:
+            AIField.objects.filter(id=ai.id).update(ai_auto_update_user=scene["admin"])
+        return "generated"
+
+    with (
+        patch.object(
+            TestGenerativeAIModelType,
+            "prompt",
+            autospec=True,
+            side_effect=refuse_then_answer,
+        ),
+        patch("baserow.ws.registries.broadcast_to_channel_group") as broadcast,
+    ):
+        generate_scheduled_ai_field_generation.apply(args=[ai.id])
+
+    assert _job_error(Job.objects.get()) == PERMISSION_DENIED
+    assert _cell(scene) is None
+    ai.refresh_from_db()
+    if re_enabled_meanwhile:
+        assert (ai.ai_auto_update, ai.ai_auto_update_user) == (True, scene["admin"])
+    else:
+        assert (ai.ai_auto_update, ai.ai_auto_update_user) == (False, None)
+    payloads = [call.args[1] for call in broadcast.delay.call_args_list]
+    sent_auto_update = {
+        p["field"]["ai_auto_update"]
+        for p in payloads
+        if p["type"] == "field_updated" and p["field"]["id"] == ai.id
+    }
+    assert sent_auto_update == (set() if re_enabled_meanwhile else {False})
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(DEBUG=True)
 def test_view_generate_request_refused_when_field_hidden_in_view(
     api_client, scene, prompt_calls
 ):
@@ -223,13 +282,19 @@ def test_view_editor_generate_request_writes_values(api_client, scene, prompt_ca
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(DEBUG=True)
-@pytest.mark.parametrize("change", ["READ_ONLY", "VIEW_FILTERS_ON"])
+@pytest.mark.parametrize(
+    "change,job_error",
+    [
+        ("READ_ONLY", READ_ONLY),
+        ("VIEW_FILTERS_ON", PERMISSION_DENIED),
+        ("VIEW_TRASHED", VIEW_GONE),
+    ],
+)
 def test_job_stops_writing_when_rights_change_during_generation(
-    api_client, scene, enterprise_data_fixture, change
+    api_client, scene, enterprise_data_fixture, change, job_error
 ):
     view = scene["view"]
     request_kind = "jobs_rows"
-    refused_write = nullcontext()
     if change == "VIEW_FILTERS_ON":
         _set_role(scene, "VIEWER")
         _set_role(scene, "EDITOR", view.view_ptr)
@@ -239,13 +304,16 @@ def test_job_stops_writing_when_rights_change_during_generation(
         )
         View.objects.filter(id=view.id).update(filters_disabled=True)
         request_kind = "jobs_view"
-        refused_write = pytest.raises(GenerativeAIPromptError)
+    if change == "VIEW_TRASHED":
+        request_kind = "jobs_view"
 
     def change_then_answer(*args, **kwargs):
         if change == "READ_ONLY":
             AIField.objects.filter(id=scene["ai"].id).update(read_only=True)
-        else:
+        elif change == "VIEW_FILTERS_ON":
             View.objects.filter(id=view.id).update(filters_disabled=False)
+        else:
+            View.objects.filter(id=view.id).update(trashed=True)
         return "generated"
 
     with patch.object(run_async_job, "delay"):
@@ -256,7 +324,7 @@ def test_job_stops_writing_when_rights_change_during_generation(
         autospec=True,
         side_effect=change_then_answer,
     ):
-        with refused_write:
-            run_async_job(job_id)
+        run_async_job(job_id)
 
     assert _cell(scene) is None
+    assert _job_error(Job.objects.get(id=job_id)) == job_error

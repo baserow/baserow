@@ -15,6 +15,7 @@ from baserow.contrib.database.rows.runtime_formula_contexts import (
     HumanReadableRowContext,
 )
 from baserow.contrib.database.table.models import Table
+from baserow.contrib.database.views.handler import ViewHandler
 from baserow.core.ai_provider.constants import AI_PROVIDER_FEATURE_AI_FIELDS
 from baserow.core.ai_provider.resolution import ScopedAIProviderState
 from baserow.core.db import specific_iterator
@@ -57,8 +58,7 @@ class AIFieldHandler:
 
         The row read also retrieves the setting, avoiding a separate field query
         for every result. A missing setting means the field was trashed, converted,
-        changed output type or became read only, so the prepared result must not be
-        written.
+        or changed output type, so the prepared result must not be written.
 
         :param user: The user on whose behalf the value is saved.
         :param ai_field: The field configuration used to generate the value.
@@ -68,19 +68,25 @@ class AIFieldHandler:
         :param view: The view the job generates values for, if any.
         :return: Whether the field still accepts this generation's output.
         :raises RowDoesNotExist: If the row was trashed during generation.
+        :raises AIFieldReadOnlyError: If the field became read only.
         """
 
         # Import here because field types also use this handler.
         from .models import AIField
 
-        current_setting = AIField.objects.filter(
-            pk=ai_field.pk, ai_output_type=ai_field.ai_output_type, read_only=False
-        ).values("long_text_enable_rich_text")[:1]
+        stored_field = AIField.objects.filter(
+            pk=ai_field.pk, ai_output_type=ai_field.ai_output_type
+        )
         queryset = model.objects.annotate(
-            _ai_generation_rich_text=Subquery(current_setting)
+            _ai_generation_rich_text=Subquery(
+                stored_field.values("long_text_enable_rich_text")[:1]
+            ),
+            _ai_generation_read_only=Subquery(stored_field.values("read_only")[:1]),
         ).enhance_by_fields()
         if view is not None:
-            view.refresh_from_db()
+            view = ViewHandler().get_view_as_user(
+                user, view.id, table_id=ai_field.table_id
+            )
         row_handler = RowHandler()
         with transaction.atomic():
             row = row_handler.get_row_for_update(
@@ -92,6 +98,8 @@ class AIFieldHandler:
             )
             if row._ai_generation_rich_text is None:
                 return False
+            if row._ai_generation_read_only:
+                raise AIFieldReadOnlyError()
 
             # A converted choice column can hold text instead of option IDs.
             # Resolve relations only after checking that its output type matches,

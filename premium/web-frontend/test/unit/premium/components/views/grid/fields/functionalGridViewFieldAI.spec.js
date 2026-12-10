@@ -32,7 +32,7 @@ describe('FunctionalGridViewFieldAI component', () => {
     error: null,
   }
 
-  const mountComponent = (field) =>
+  const mountComponent = (field, mocks = {}) =>
     testApp.mount(FunctionalGridViewFieldAI, {
       props: {
         field,
@@ -43,7 +43,19 @@ describe('FunctionalGridViewFieldAI component', () => {
         storePrefix: '',
         workspaceId: workspace.id,
       },
+      global: { mocks },
     })
+
+  test.each([
+    ['without row edit rights', {}, { $hasPermission: () => false }],
+    ['on a read-only field', { read_only: true }, {}],
+  ])('Generate button is hidden %s', async (_, fieldChanges, mocks) => {
+    await testApp.getStore().dispatch('workspace/forceCreate', workspace)
+
+    const wrapper = await mountComponent({ ...aiField, ...fieldChanges }, mocks)
+
+    expect(wrapper.find('.grid-field-button').exists()).toBe(false)
+  })
 
   test('Generate button is disabled when the prompt is broken', async () => {
     await testApp.getStore().dispatch('workspace/forceCreate', workspace)

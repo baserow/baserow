@@ -28,11 +28,12 @@ def _get_singleton_autoreschedule_flag(field_id: int) -> SingletonAutoReschedule
 
 
 def _turn_auto_update_off(field: AIField):
-    field.ai_auto_update = False
-    field.ai_auto_update_user = None
-    field.save(update_fields=["ai_auto_update", "ai_auto_update_user"])
-    field.refresh_from_db()
-    field_updated.send(None, field=field, related_fields=[], user=None)
+    turned_off = AIField.objects.filter(
+        id=field.id, ai_auto_update_user_id=field.ai_auto_update_user_id
+    ).update(ai_auto_update=False, ai_auto_update_user=None)
+    if turned_off:
+        field.refresh_from_db()
+        field_updated.send(None, field=field, related_fields=[], user=None)
 
 
 def _schedule_generate_ai_value_generation(field_id: int):
@@ -62,18 +63,11 @@ def _schedule_generate_ai_value_generation(field_id: int):
 )
 def generate_scheduled_ai_field_generation(field_id: int):
     """
-    Generates AI field values for rows that have been scheduled for update from AI
-    field auto-update feature.
+    Generates the AI field values of the rows scheduled by auto-update, in a
+    cancellable job, one run per field at a time.
 
-    This is essentially a wrapper around calling `generate_ai_values` with proper
-    parameters. This task is a per-field singleton, but also a job, so it can be
-    cancelled.
-
-    The job is executed with `is_auto_update` flag, meaning that when the job runs, it
-    will only process rows that were scheduled for update.
-
-    If the job fails without processing all rows, the remaining scheduled rows will be
-    still present in the scheduling table, and processed by another task run.
+    Rows of a failed job stay scheduled for the next run, except when the job is
+    refused for rights or a read-only field: then auto-update is turned off.
 
     :param field_id: AI field id.
     """
@@ -115,6 +109,13 @@ def generate_scheduled_ai_field_generation(field_id: int):
         # are kept so they can be processed once the prompt is fixed.
         return
     except (PermissionException, AIFieldReadOnlyError):
+        _turn_auto_update_off(field)
+        return
+
+    if job.failed and job.error_code in (
+        PermissionException.__name__,
+        AIFieldReadOnlyError.__name__,
+    ):
         _turn_auto_update_off(field)
         return
 

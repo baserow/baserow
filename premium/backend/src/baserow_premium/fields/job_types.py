@@ -12,7 +12,11 @@ from django.db.models import Exists, OuterRef, QuerySet
 from loguru import logger
 from rest_framework import serializers
 
-from baserow.api.errors import ERROR_GROUP_DOES_NOT_EXIST, ERROR_USER_NOT_IN_GROUP
+from baserow.api.errors import (
+    ERROR_GROUP_DOES_NOT_EXIST,
+    ERROR_PERMISSION_DENIED,
+    ERROR_USER_NOT_IN_GROUP,
+)
 from baserow.api.generative_ai.errors import ERROR_MODEL_DOES_NOT_BELONG_TO_TYPE
 from baserow.config.db_routers import set_db_alias
 from baserow.contrib.database.api.fields.errors import ERROR_FIELD_DOES_NOT_EXIST
@@ -30,7 +34,11 @@ from baserow.core.ai_provider.resolution import (
     clear_ai_provider_state_cache,
     get_ai_provider_state,
 )
-from baserow.core.exceptions import UserNotInWorkspace, WorkspaceDoesNotExist
+from baserow.core.exceptions import (
+    PermissionException,
+    UserNotInWorkspace,
+    WorkspaceDoesNotExist,
+)
 from baserow.core.generative_ai.exceptions import (
     GenerativeAIPromptError,
     ModelDoesNotBelongToType,
@@ -102,6 +110,9 @@ class GenerateAIValuesJobType(JobType):
         AIUsageLimitExceeded: "{e}",
         # The rows that failed were already reported to the user with this error.
         AIFieldProviderError: "{e}",
+        PermissionException: ERROR_PERMISSION_DENIED[2],
+        AIFieldReadOnlyError: ERROR_AI_FIELD_READ_ONLY[2],
+        ViewDoesNotExist: ERROR_VIEW_DOES_NOT_EXIST[2],
     }
     request_serializer_field_names = [
         "field_id",
@@ -545,12 +556,17 @@ class AIValueGenerator:
     def raise_if_error(self):
         """
         Checks if there was any error during the processing of rows with the AI model,
-        and raises GenerativeAIPromptError exception, or the AIUsageLimitExceeded,
-        which is one too, when a row was refused.
+        and raises GenerativeAIPromptError exception, or the first refusal: the
+        AIUsageLimitExceeded of a row, or the PermissionException,
+        AIFieldReadOnlyError or ViewDoesNotExist that stopped writing a row's value.
 
         This should be called at the end of processing, to inform the caller that
         there was an error.
 
+        :raises AIUsageLimitExceeded: When a row was refused by a plugin.
+        :raises PermissionException: When the user may no longer write the values.
+        :raises AIFieldReadOnlyError: When the field became read only.
+        :raises ViewDoesNotExist: When the view was trashed or became inaccessible.
         :raises AIFieldProviderError: When the provider was at fault for every error.
         :raises GenerativeAIPromptError: When any other error occurred.
         """
@@ -657,6 +673,14 @@ class AIValueGenerator:
         if self.on_progress:
             try:
                 self.on_progress(result)
+            except (
+                PermissionException,
+                AIFieldReadOnlyError,
+                ViewDoesNotExist,
+            ) as exc:
+                if self.refusal is None:
+                    self.refusal = exc
+                self.handle_error(str(exc))
             except Exception as exc:
                 self.handle_error(str(exc))
 

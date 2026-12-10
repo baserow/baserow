@@ -1,7 +1,7 @@
 <template>
   <div>
     <div
-      v-if="(!value || generating) && !readOnly"
+      v-if="(!value || generating) && !readOnly && canGenerate"
       ref="cell"
       class="grid-view__cell active"
     >
@@ -35,7 +35,7 @@
       @select-below="(...args) => $emit('selectBelow', ...args)"
       @add-row-after="(...args) => $emit('add-row-after', ...args)"
     >
-      <template v-if="!readOnly" #default="{ slotProps }">
+      <template v-if="!readOnly && canGenerate" #default="{ slotProps }">
         <div
           v-if="slotProps.editing"
           v-tooltip="fieldError"
@@ -122,7 +122,7 @@ export default {
         if (event.key === 'Enter') {
           // When the field is selected but doesn't have any generated value yet,
           // we want to trigger AI generation
-          if (!this.value && !this.readOnly) {
+          if (!this.value && !this.readOnly && this.canGenerate) {
             this.generate()
           }
         }
