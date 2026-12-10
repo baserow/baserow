@@ -2,7 +2,6 @@ import {
   ServiceType,
   WorkflowActionServiceTypeMixin,
 } from '@baserow/modules/core/serviceTypes'
-import slackImage from '@baserow/modules/integrations/slack/assets/images/slack.svg?url'
 import SlackWriteMessageServiceForm from '@baserow/modules/integrations/slack/components/services/SlackWriteMessageServiceForm'
 import { SlackBotIntegrationType } from '@baserow/modules/integrations/slack/integrationTypes'
 
@@ -19,10 +18,6 @@ export class SlackWriteMessageServiceType extends WorkflowActionServiceTypeMixin
 
   get icon() {
     return 'iconoir-message-text'
-  }
-
-  get image() {
-    return slackImage
   }
 
   get integrationType() {
