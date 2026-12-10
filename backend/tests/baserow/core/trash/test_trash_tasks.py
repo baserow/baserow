@@ -26,7 +26,9 @@ def test_trash_purge_does_not_start_while_another_purge_is_running(data_fixture)
     running_purge = SingletonAutoRescheduleFlag(PURGE_RUN_LOCK_KEY, timeout=60)
     running_purge.acquire("running-purge")
     try:
-        permanently_delete_marked_trash.delay()
+        with patch("baserow.core.trash.tasks.logger") as logger:
+            permanently_delete_marked_trash.delay()
+        logger.info.assert_called_once()
         assert TrashEntry.objects.count() == 1
         assert Database.objects_and_trash.filter(id=database.id).exists()
     finally:

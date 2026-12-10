@@ -3,6 +3,8 @@ from uuid import uuid4
 
 from django.conf import settings
 
+from loguru import logger
+
 from baserow.celery_singleton_backend import SingletonAutoRescheduleFlag
 from baserow.config.celery import app
 
@@ -30,6 +32,10 @@ def permanently_delete_marked_trash(self):
         PURGE_RUN_LOCK_KEY, timeout=settings.CELERY_TASK_TIME_LIMIT + 60
     )
     if not run_lock.acquire(token):
+        logger.info(
+            "permanently_delete_marked_trash skipped: the previous run is still "
+            "running, the next scheduled run will purge what is left."
+        )
         return
 
     try:
