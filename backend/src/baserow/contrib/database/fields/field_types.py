@@ -3564,14 +3564,7 @@ class LinkRowFieldType(
     def enhance_field_queryset_for_serialization(
         self, queryset: QuerySet[Field], field: Field
     ) -> QuerySet[Field]:
-        # The linked table's primary field is serialized too, so it needs its own
-        # type's relations. Not in `enhance_field_queryset`, because those depend
-        # on other tables and would end up in the cached table model.
         def enhance_primary_field_queryset(primary_field_model, primary_queryset):
-            # A link row primary field would nest this prefetch again, forever
-            # when two tables' primary fields link to each other.
-            if issubclass(primary_field_model, LinkRowField):
-                return primary_queryset
             return field_type_registry.get_by_model(
                 primary_field_model
             ).enhance_field_queryset_for_serialization(
@@ -3579,6 +3572,10 @@ class LinkRowFieldType(
             )
 
         return self._prefetch_primary_fields(queryset, enhance_primary_field_queryset)
+
+    def get_nested_serialized_fields(self, field: LinkRowField) -> List[Field]:
+        primary_field = field.link_row_table_primary_field
+        return [] if primary_field is None else [primary_field.specific]
 
     def enhance_field_queryset_for_dependencies(
         self, queryset: QuerySet[Field], field_model: Type[Field]
