@@ -21,13 +21,16 @@ class UsagePermissionsPolicyManager(models.Manager):
 
     def get_for(self, owner: "Model", *, with_cache: bool = False) -> UsagePolicy:
         """Read the owner's policy, including prefetched or absent configurations."""
-        if with_cache:
-            return local_cache.get(
-                self.cache_key(owner.pk),
-                lambda: self.get_for(owner),
+
+        def load_policy() -> UsagePolicy:
+            policy = getattr(
+                owner, self.owner_field.remote_field.get_accessor_name(), None
             )
-        policy = getattr(owner, self.owner_field.remote_field.get_accessor_name(), None)
-        return (policy.subjects or None) if policy is not None else None
+            return (policy.subjects or None) if policy is not None else None
+
+        if with_cache:
+            return local_cache.get(self.cache_key(owner.pk), load_policy)
+        return load_policy()
 
     def set_for(self, owner: "Model", subjects: UsagePolicy) -> None:
         """Store explicit delegates or restore Everyone, invalidating cached reads.
