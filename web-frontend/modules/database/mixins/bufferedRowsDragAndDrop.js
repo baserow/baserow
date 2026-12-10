@@ -70,7 +70,8 @@ export default {
       event.preventDefault()
 
       // A touch browser or the macOS context menu can swallow the release of an
-      // earlier press, so its window listeners would otherwise stay behind.
+      // earlier press, so its drag and window listeners would otherwise stay behind.
+      this.cancelDraggingRow()
       this.rowCancel()
       this.dragAndDropDownRow = row
 
@@ -96,16 +97,7 @@ export default {
 
         this.keydownEvent = (event) => {
           if (event.key === 'Escape') {
-            if (this.dragAndDropDraggingRow !== null) {
-              this.$store.dispatch(
-                `${this.getDragAndDropStoreName(this)}/cancelRowDrag`,
-                {
-                  view: this.view,
-                  fields: this.fields,
-                  row: this.dragAndDropDraggingRow,
-                }
-              )
-            }
+            this.cancelDraggingRow()
             this.rowCancel(event)
           }
         }
@@ -177,6 +169,21 @@ export default {
         // opening a row edit modal.
         this.rowClick(this.dragAndDropDownRow)
         this.rowCancel()
+      }
+    },
+    /**
+     * Moves the dragged row back to where it was before the drag started.
+     */
+    cancelDraggingRow() {
+      if (this.dragAndDropDraggingRow !== null) {
+        this.$store.dispatch(
+          `${this.getDragAndDropStoreName(this)}/cancelRowDrag`,
+          {
+            view: this.view,
+            fields: this.fields,
+            row: this.dragAndDropDraggingRow,
+          }
+        )
       }
     },
     rowCancel() {

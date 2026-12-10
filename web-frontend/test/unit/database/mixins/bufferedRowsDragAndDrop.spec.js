@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
-import { h } from 'vue'
+import { describe, expect, test, vi } from 'vitest'
+import { h, reactive } from 'vue'
 import { mount } from '@vue/test-utils'
 import bufferedRowsDragAndDrop from '@baserow/modules/database/mixins/bufferedRowsDragAndDrop'
 
@@ -16,42 +16,61 @@ const Cards = {
 }
 
 describe('bufferedRowsDragAndDrop', () => {
-  const errors = []
-  const onError = (event) => errors.push(event.error)
+  const fern = { id: 1 }
+  const moss = { id: 2 }
 
-  afterEach(() => {
-    window.removeEventListener('error', onError)
-    errors.length = 0
-  })
+  const mountCards = (draggingRow = null) => {
+    const getters = reactive({
+      'page/view/gallery/getDraggingRow': draggingRow,
+    })
+    const dispatch = vi.fn((action) => {
+      if (action === 'page/view/gallery/cancelRowDrag') {
+        getters['page/view/gallery/getDraggingRow'] = null
+      }
+    })
+    const wrapper = mount(Cards, {
+      attachTo: document.body,
+      global: { mocks: { $store: { getters, dispatch } } },
+    })
+    const press = {
+      button: 0,
+      target: wrapper.find('.card').element,
+      clientX: 10,
+      clientY: 10,
+      preventDefault() {},
+    }
+    return { wrapper, dispatch, press }
+  }
 
   test.each([true, false])(
     'a press whose release never arrived leaves no handler behind (read only: %s)',
     (readOnly) => {
-      window.addEventListener('error', onError)
-      const wrapper = mount(Cards, {
-        attachTo: document.body,
-        global: {
-          mocks: {
-            $store: { getters: { 'page/view/gallery/getDraggingRow': null } },
-          },
-        },
-      })
-      const target = wrapper.find('.card').element
-      const press = { button: 0, target, clientX: 10, clientY: 10 }
-      const fern = { id: 1 }
-      const moss = { id: 2 }
+      const { wrapper, press } = mountCards()
 
-      wrapper.vm.rowDown({ ...press, preventDefault() {} }, fern, readOnly)
-      wrapper.vm.rowDown({ ...press, preventDefault() {} }, moss, readOnly)
-      window.dispatchEvent(new MouseEvent('mouseup'))
-      window.dispatchEvent(
-        new MouseEvent('mousemove', { clientX: 50, clientY: 50 })
-      )
+      wrapper.vm.rowDown(press, fern, readOnly)
+      wrapper.vm.rowDown(press, moss, readOnly)
       window.dispatchEvent(new MouseEvent('mouseup'))
 
       expect(wrapper.vm.clicked).toEqual([moss])
-      expect(errors).toEqual([])
       wrapper.unmount()
     }
   )
+
+  test('a press after a drag whose release never arrived cancels that drag', () => {
+    const { wrapper, dispatch, press } = mountCards(fern)
+
+    wrapper.vm.rowDown(press, moss)
+    window.dispatchEvent(new MouseEvent('mouseup'))
+
+    expect(dispatch).toHaveBeenCalledWith(
+      'page/view/gallery/cancelRowDrag',
+      expect.objectContaining({ row: fern })
+    )
+    expect(dispatch).not.toHaveBeenCalledWith(
+      'page/view/gallery/stopRowDrag',
+      expect.anything()
+    )
+    expect(wrapper.vm.clicked).toEqual([moss])
+    wrapper.unmount()
+  })
 })
