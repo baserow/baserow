@@ -98,6 +98,7 @@ class UsagePermissions:
     @classmethod
     def prepare_subject_names(cls, policies: list[UsagePolicy]) -> None:
         """Load unique delegate references for the policies in one response."""
+        # This development switch only skips optional cache warm-up.
         if not settings.BASEROW_USE_LOCAL_CACHE:
             return
         cls.subjects(
