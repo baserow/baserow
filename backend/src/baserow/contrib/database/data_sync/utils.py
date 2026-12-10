@@ -11,6 +11,8 @@ from requests.adapters import HTTPAdapter
 import advocate
 from advocate.adapters import ValidatingHTTPAdapter
 from baserow.contrib.database.fields.models import Field, SelectOption
+from baserow.contrib.database.fields.registries import field_type_registry
+from baserow.contrib.database.fields.select_options import delete_select_options
 from baserow.core.utils import is_server_local_address
 
 DATA_SYNC_BLOCKED_URL_ERROR = (
@@ -221,6 +223,9 @@ def update_baserow_field_select_options(
             select_options_mapping[str(existing_option_id)] = updated_option.id
 
     if to_delete_ids:
-        SelectOption.objects.filter(id__in=to_delete_ids).delete()
+        field_type_registry.get_by_model(baserow_field).before_field_options_update(
+            baserow_field, to_delete=list(to_delete_ids)
+        )
+        delete_select_options(id__in=to_delete_ids)
 
     return select_options_mapping

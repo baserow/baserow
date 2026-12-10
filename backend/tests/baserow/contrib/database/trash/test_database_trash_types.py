@@ -1191,6 +1191,36 @@ def test_perm_delete_table_and_related_link_row_field(data_fixture):
 
 
 @pytest.mark.django_db
+def test_perm_delete_select_fields_and_tables_after_their_rows_were_deleted(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    products = data_fixture.create_database_table(database=database)
+    orders = data_fixture.create_database_table(database=database)
+    category = data_fixture.create_single_select_field(table=products)
+    status = data_fixture.create_single_select_field(table=orders)
+    for field in (category, status):
+        option = data_fixture.create_select_option(field=field)
+        form = data_fixture.create_form_view(table=field.table)
+        form_field = data_fixture.create_form_view_field_option(form, field)
+        form_field.allowed_select_options.set([option])
+    data_fixture.create_link_row_field(table=orders, link_row_table=products)
+    order = RowHandler().create_row(user, orders)
+    RowHandler().delete_row_by_id(user, orders, order.id)
+
+    TrashHandler.trash(user, database.workspace, database, category)
+    TrashHandler.trash(user, database.workspace, database, orders)
+    TrashEntry.objects.update(should_be_permanently_deleted=True)
+    TrashHandler.permanently_delete_marked_trash()
+
+    assert TrashEntry.objects.count() == 0
+    assert not Field.objects_and_trash.filter(id=category.id).exists()
+    assert not Table.objects_and_trash.filter(id=orders.id).exists()
+    assert f"database_table_{orders.id}" not in connection.introspection.table_names()
+
+
+@pytest.mark.django_db
 def test_can_delete_applications_and_rows_in_the_same_perm_delete_batch(
     data_fixture, django_assert_num_queries
 ):

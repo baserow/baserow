@@ -64,7 +64,8 @@ def build_field_kwargs_for_options(model, options, enforce_required=False):
             o["required"] = True
             o["default"] = empty
             validators.append(no_empty_form_values_when_required_validator)
-        if not option.include_all_select_options:
+        field_type = model._field_objects[option.field_id]["type"]
+        if not option.include_all_select_options and field_type.can_have_select_options:
             validators.append(
                 allow_only_specific_select_options_factory(
                     [

@@ -19,12 +19,21 @@ from baserow.contrib.database.fields.exceptions import (
     ImmutableFieldType,
 )
 from baserow.contrib.database.fields.handler import FieldHandler
-from baserow.contrib.database.fields.models import Field, SpecificFieldForUpdate
+from baserow.contrib.database.fields.models import (
+    Field,
+    SelectOption,
+    SpecificFieldForUpdate,
+)
 from baserow.contrib.database.fields.registries import field_type_registry
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.views.handler import ViewHandler
-from baserow.contrib.database.views.models import View, ViewDefaultValue
+from baserow.contrib.database.views.models import (
+    FormViewFieldOptions,
+    FormViewFieldOptionsAllowedSelectOptions,
+    View,
+    ViewDefaultValue,
+)
 from baserow.core.action.models import Action
 from baserow.core.action.registries import (
     ActionScopeStr,
@@ -73,6 +82,9 @@ class UpdateFieldActionType(UndoableActionCustomCleanupMixin, UndoableActionType
         backup_uid: Optional[str] = None
         # The view default values that the update deleted, so undo can restore them.
         deleted_view_default_values: Optional[List[Dict[str, Any]]] = None
+        # The options that forms allowed and the update deleted, so undo can allow
+        # them again.
+        deleted_form_allowed_select_options: Optional[List[Tuple[int, int]]] = None
 
     @classmethod
     def _get_view_default_values(
@@ -132,6 +144,53 @@ class UpdateFieldActionType(UndoableActionCustomCleanupMixin, UndoableActionType
         ViewHandler().send_default_values_changed(view_ids)
 
     @classmethod
+    def _get_form_allowed_select_options(
+        cls, field: SpecificFieldForUpdate
+    ) -> Set[Tuple[int, int]]:
+        return set(
+            FormViewFieldOptionsAllowedSelectOptions.objects.filter(
+                select_option__field_id=field.id
+            ).values_list("form_view_field_options_id", "select_option_id")
+        )
+
+    @classmethod
+    def _restore_form_allowed_select_options(
+        cls,
+        field: SpecificFieldForUpdate,
+        allowed_select_options: List[Tuple[int, int]],
+    ):
+        """
+        Allows again the select options that the action being reverted deleted, in
+        the forms that still exist, for the options that exist again.
+
+        :param field: The field that was updated back.
+        :param allowed_select_options: The (form field options id, select option
+            id) pairs to restore.
+        """
+
+        existing = cls._get_form_allowed_select_options(field)
+        option_ids = set(
+            SelectOption.objects.filter(field_id=field.id).values_list("id", flat=True)
+        )
+        form_field_options_ids = set(
+            FormViewFieldOptions.objects.filter(
+                id__in=[options_id for options_id, _ in allowed_select_options]
+            ).values_list("id", flat=True)
+        )
+        FormViewFieldOptionsAllowedSelectOptions.objects.bulk_create(
+            [
+                FormViewFieldOptionsAllowedSelectOptions(
+                    form_view_field_options_id=options_id,
+                    select_option_id=option_id,
+                )
+                for options_id, option_id in allowed_select_options
+                if option_id in option_ids
+                and options_id in form_field_options_ids
+                and (options_id, option_id) not in existing
+            ]
+        )
+
+    @classmethod
     def do(
         cls,
         user: AbstractUser,
@@ -186,6 +245,7 @@ class UpdateFieldActionType(UndoableActionCustomCleanupMixin, UndoableActionType
         )
 
         view_default_values = cls._get_view_default_values(field)
+        form_allowed_select_options = cls._get_form_allowed_select_options(field)
 
         field, updated_fields = FieldHandler().update_field(
             user, field, new_type_name, return_updated_fields=True, **kwargs
@@ -207,6 +267,10 @@ class UpdateFieldActionType(UndoableActionCustomCleanupMixin, UndoableActionType
             backup_uid=backup_uuid,
             deleted_view_default_values=cls._get_deleted_view_default_values(
                 field, view_default_values
+            ),
+            deleted_form_allowed_select_options=sorted(
+                form_allowed_select_options
+                - cls._get_form_allowed_select_options(field)
             ),
         )
         workspace = table.database.workspace
@@ -404,6 +468,7 @@ class UpdateFieldActionType(UndoableActionCustomCleanupMixin, UndoableActionType
         # a new free field name starting by adding the following postfix on and use
         # that instead.
         view_default_values = cls._get_view_default_values(field)
+        form_allowed_select_options = cls._get_form_allowed_select_options(field)
 
         collision_postfix = "(From undo)" if for_undo else "(From redo)"
         handler.update_field(
@@ -422,6 +487,15 @@ class UpdateFieldActionType(UndoableActionCustomCleanupMixin, UndoableActionType
         if params.deleted_view_default_values:
             cls._restore_view_default_values(field, params.deleted_view_default_values)
         params.deleted_view_default_values = deleted_view_default_values
+
+        deleted_form_allowed_select_options = sorted(
+            form_allowed_select_options - cls._get_form_allowed_select_options(field)
+        )
+        if params.deleted_form_allowed_select_options:
+            cls._restore_form_allowed_select_options(
+                field, params.deleted_form_allowed_select_options
+            )
+        params.deleted_form_allowed_select_options = deleted_form_allowed_select_options
 
         params.backup_data = optional_backup_data
         params.original_field_type = from_field_type_name
