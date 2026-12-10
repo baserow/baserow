@@ -50,6 +50,10 @@ Use `rg -n "<pattern>" <paths>` as a faster equivalent when `rg` is available.
 
 ## Permission Model
 
+Workspace administrators always retain access within their workspace, including
+identities and integrations. If a request would restrict them, explain the impact
+and confirm that exception unless already explicit in the conversation.
+
 Permission checks are an ordered chain. Each backend permission manager can:
 
 - return `True` to allow

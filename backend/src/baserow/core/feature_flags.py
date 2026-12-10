@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 FF_ENABLE_ALL = "*"
 FF_GOOGLE_INTEGRATION = "google-integration"
 FF_MICROSOFT_INTEGRATION = "microsoft-integration"
+FF_USAGE_PERMISSIONS = "usage_permissions"
 
 
 def get_user_feature_flags(user: "AbstractUser | AnonymousUser | None") -> set[str]:

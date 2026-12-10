@@ -52,7 +52,8 @@ from .ai_provider.models import (
     AIProviderModel,
 )
 from .chat_runs.models import ChatRun
-from .integrations.models import Integration
+from .identities.models import IdentityUsagePermissions
+from .integrations.models import Integration, IntegrationUsagePermissions
 from .last_viewed.models import UserLastViewedItem
 from .managers import NoTrashManager
 from .mixins import (
@@ -87,6 +88,8 @@ __all__ = [
     "DuplicateApplicationJob",
     "InstallTemplateJob",
     "Integration",
+    "IdentityUsagePermissions",
+    "IntegrationUsagePermissions",
     "Service",
     "Notification",
     "BlacklistedToken",
