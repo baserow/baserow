@@ -107,6 +107,12 @@ import {
 } from '@baserow/modules/builder/themeConfigBlockTypes'
 import {
   GoogleGmailSendEmailWorkflowActionType,
+  GoogleCalendarCreateEventWorkflowActionType,
+  GoogleCalendarGetEventWorkflowActionType,
+  GoogleCalendarUpdateEventWorkflowActionType,
+  GoogleCalendarDeleteEventWorkflowActionType,
+  GoogleCalendarListEventsWorkflowActionType,
+  GoogleCalendarListCalendarsWorkflowActionType,
   CreateRowWorkflowActionType,
   NotificationWorkflowActionType,
   OpenPageWorkflowActionType,
@@ -396,6 +402,30 @@ export default defineNuxtPlugin({
     $registry.register(
       'workflowAction',
       new SlackWriteMessageWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleCalendarCreateEventWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleCalendarGetEventWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleCalendarUpdateEventWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleCalendarDeleteEventWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleCalendarListEventsWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleCalendarListCalendarsWorkflowActionType(context)
     )
     $registry.register(
       'workflowAction',

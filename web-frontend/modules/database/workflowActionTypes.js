@@ -1,3 +1,11 @@
+import {
+  GoogleCalendarCreateEventServiceType,
+  GoogleCalendarGetEventServiceType,
+  GoogleCalendarUpdateEventServiceType,
+  GoogleCalendarDeleteEventServiceType,
+  GoogleCalendarListEventsServiceType,
+  GoogleCalendarListCalendarsServiceType,
+} from '@baserow/modules/integrations/google/calendarServiceTypes'
 import { WorkflowActionType } from '@baserow/modules/core/workflowActionTypes'
 import DatabaseWorkflowActionWithService from '@baserow/modules/database/components/field/DatabaseWorkflowActionWithService'
 import OpenUrlWorkflowActionForm from '@baserow/modules/database/components/field/OpenUrlWorkflowActionForm'
@@ -1039,5 +1047,173 @@ export class GoogleGmailSendEmailWorkflowActionType extends DatabaseExternalWork
         },
       },
     }
+  }
+}
+
+class GoogleCalendarWorkflowActionType extends DatabaseExternalWorkflowActionType {
+  get serviceFormProps() {
+    return { allowIntegrationEditing: true }
+  }
+}
+
+export class GoogleCalendarCreateEventWorkflowActionType extends GoogleCalendarWorkflowActionType {
+  static getType() {
+    return 'google_calendar_create_event'
+  }
+  getOrder() {
+    return 65
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.create_event')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarCreateEventServiceType.getType()
+    )
+  }
+  get needsIntegration() {
+    return true
+  }
+  get baselineDataSchema() {
+    return this.serviceType.getDataSchema({})
+  }
+}
+
+export class GoogleCalendarGetEventWorkflowActionType extends GoogleCalendarWorkflowActionType {
+  static getType() {
+    return 'google_calendar_get_event'
+  }
+  getOrder() {
+    return 65
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.get_event')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarGetEventServiceType.getType()
+    )
+  }
+  get needsIntegration() {
+    return true
+  }
+  get baselineDataSchema() {
+    return this.serviceType.getDataSchema({})
+  }
+}
+
+export class GoogleCalendarUpdateEventWorkflowActionType extends GoogleCalendarWorkflowActionType {
+  static getType() {
+    return 'google_calendar_update_event'
+  }
+  getOrder() {
+    return 65
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.update_event')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarUpdateEventServiceType.getType()
+    )
+  }
+  get needsIntegration() {
+    return true
+  }
+  get baselineDataSchema() {
+    return this.serviceType.getDataSchema({})
+  }
+}
+
+export class GoogleCalendarDeleteEventWorkflowActionType extends GoogleCalendarWorkflowActionType {
+  static getType() {
+    return 'google_calendar_delete_event'
+  }
+  getOrder() {
+    return 65
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.delete_event')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarDeleteEventServiceType.getType()
+    )
+  }
+  get needsIntegration() {
+    return true
+  }
+  get baselineDataSchema() {
+    return this.serviceType.getDataSchema({})
+  }
+}
+
+export class GoogleCalendarListEventsWorkflowActionType extends GoogleCalendarWorkflowActionType {
+  static getType() {
+    return 'google_calendar_list_events'
+  }
+  getOrder() {
+    return 65
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.list_events')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarListEventsServiceType.getType()
+    )
+  }
+  get needsIntegration() {
+    return true
+  }
+  get baselineDataSchema() {
+    return this.serviceType.getDataSchema({})
+  }
+}
+
+export class GoogleCalendarListCalendarsWorkflowActionType extends GoogleCalendarWorkflowActionType {
+  static getType() {
+    return 'google_calendar_list_calendars'
+  }
+  getOrder() {
+    return 65
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.list_calendars')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarListCalendarsServiceType.getType()
+    )
+  }
+  get needsIntegration() {
+    return true
+  }
+  get baselineDataSchema() {
+    return this.serviceType.getDataSchema({})
   }
 }

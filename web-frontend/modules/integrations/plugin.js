@@ -1,3 +1,11 @@
+import {
+  GoogleCalendarCreateEventServiceType,
+  GoogleCalendarGetEventServiceType,
+  GoogleCalendarUpdateEventServiceType,
+  GoogleCalendarDeleteEventServiceType,
+  GoogleCalendarListEventsServiceType,
+  GoogleCalendarListCalendarsServiceType,
+} from '@baserow/modules/integrations/google/calendarServiceTypes'
 import { GoogleIntegrationType } from '@baserow/modules/integrations/google/integrationTypes'
 import { GoogleGmailSendEmailServiceType } from '@baserow/modules/integrations/google/serviceTypes'
 import { defineNuxtPlugin } from '#app'
@@ -56,6 +64,31 @@ export default defineNuxtPlugin({
     $registry.register('integration', new HTTPAuthIntegrationType(context))
     $registry.register('integration', new GoogleIntegrationType(context))
     $registry.register('service', new GoogleGmailSendEmailServiceType(context))
+    $registry.register(
+      'service',
+      new GoogleCalendarCreateEventServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleCalendarGetEventServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleCalendarUpdateEventServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleCalendarDeleteEventServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleCalendarListEventsServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleCalendarListCalendarsServiceType(context)
+    )
+
     $registry.register('integration', new AIIntegrationType(context))
     $registry.register('integration', new SlackBotIntegrationType(context))
     $registry.register('integration', new MicrosoftIntegrationType(context))

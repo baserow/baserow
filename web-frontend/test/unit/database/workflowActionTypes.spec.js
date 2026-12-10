@@ -31,6 +31,12 @@ describe('databaseWorkflowActionType registry', () => {
   test('every type is registered', () => {
     const types = testApp._app.$registry.getAll('databaseWorkflowActionType')
     expect(Object.keys(types).sort()).toEqual([
+      'google_calendar_create_event',
+      'google_calendar_delete_event',
+      'google_calendar_get_event',
+      'google_calendar_list_calendars',
+      'google_calendar_list_events',
+      'google_calendar_update_event',
       'google_gmail_send_email',
       'http_request',
       'local_baserow_create_row',
@@ -55,6 +61,12 @@ describe('databaseWorkflowActionType registry', () => {
       'local_baserow_update_row',
       'local_baserow_delete_row',
       'slack_write_message',
+      'google_calendar_create_event',
+      'google_calendar_get_event',
+      'google_calendar_update_event',
+      'google_calendar_delete_event',
+      'google_calendar_list_events',
+      'google_calendar_list_calendars',
       'google_gmail_send_email',
       'start_workflow',
     ])
