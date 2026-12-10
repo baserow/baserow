@@ -367,9 +367,18 @@ class SearchDataUpdaterType(Instance):
         return transaction.atomic() if self.atomic_batches else nullcontext()
 
     def _delete_pending_updates(self, q: Q):
-        self.queue_model.objects.filter(q)._raw_delete(
-            using=router.db_for_write(self.queue_model)
+        # One statement that locks in the order of `queue_pending_updates`, or
+        # re-queuing deadlocks.
+        locked_updates = (
+            self.queue_model.objects.filter(q)
+            .order_by("field_id", "row_id")
+            .select_for_update()
+            .values("id")
         )
+        with transaction.atomic(savepoint=False):
+            self.queue_model.objects.filter(id__in=locked_updates)._raw_delete(
+                using=router.db_for_write(self.queue_model)
+            )
 
     def get_table_ids_with_pending_updates(self) -> list[int]:
         """

@@ -1,6 +1,8 @@
+import time
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
-from django.db import OperationalError
+from django.db import OperationalError, connection, transaction
 
 import pytest
 from celery.exceptions import Retry
@@ -218,3 +220,65 @@ def test_changes_while_the_update_task_runs_make_it_run_again(data_fixture):
         update_search_data.unlock(lock)
 
     assert updater_type._get_reschedule_flag(table.id).is_set()
+
+
+def _in_thread(func):
+    try:
+        func()
+    finally:
+        connection.close()
+
+
+def _wait_for_lock_waiters(count):
+    with connection.cursor() as cursor:
+        for _ in range(1500):
+            cursor.execute("SELECT pg_stat_clear_snapshot()")
+            cursor.execute(
+                "SELECT count(*) FROM pg_stat_activity "
+                "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+            )
+            if cursor.fetchone()[0] >= count:
+                return
+            time.sleep(0.01)
+    raise TimeoutError
+
+
+@pytest.mark.django_db(transaction=True)
+def test_update_task_finishes_while_the_same_cells_are_queued_again(
+    data_fixture, settings
+):
+    settings.PG_FULLTEXT_SEARCH_ENABLED = True
+    field = data_fixture.create_text_field(primary=True)
+    table = field.table
+    model = table.get_model()
+    rows = [model.objects.create(**{field.db_column: v}) for v in ("a", "b", "tango")]
+    update_search_data(table.id)
+    updater_type = search_data_updater_registry.get(FullTextSearchDataUpdaterType.type)
+    for row in (rows[1], rows[2], rows[0]):
+        updater_type.queue(table, [field.id], [row.id])
+
+    def queue_rows_1_and_2_again():
+        for row, value in zip(rows, ("golf", "hotel")):
+            model.objects.filter(id=row.id).update(**{field.db_column: value})
+        updater_type.queue(table, [field.id], [rows[0].id, rows[1].id])
+
+    with ThreadPoolExecutor(max_workers=2) as pool, transaction.atomic():
+        PendingSearchValueUpdate.objects.select_for_update().get(row_id=rows[2].id)
+        task = pool.submit(_in_thread, lambda: update_search_data(table.id))
+        _wait_for_lock_waiters(1)
+        queuing = pool.submit(_in_thread, queue_rows_1_and_2_again)
+        _wait_for_lock_waiters(2)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT pg_sleep(setting::int / 1000.0 + 0.5) FROM pg_settings "
+                "WHERE name = 'deadlock_timeout'"
+            )
+    task.result()
+    queuing.result()
+    update_search_data(table.id)
+
+    assert [
+        list(model.objects.all().pg_search(value).values_list("id", flat=True))
+        for value in ("golf", "hotel", "tango")
+    ] == [[row.id] for row in rows]
+    assert not PendingSearchValueUpdate.objects.exists()
