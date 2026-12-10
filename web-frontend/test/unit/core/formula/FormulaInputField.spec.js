@@ -378,6 +378,25 @@ describe('FormulaInputField mode changes', () => {
     }
   )
 
+  it('lets a custom toggle use the shared raw-to-formula conversion', async () => {
+    const wrapper = await mountField(
+      { value: "19:it's@thread.v2", mode: 'raw' },
+      {
+        'mode-toggle': `<template #mode-toggle="{ mode, disabled, toggle }">
+          <button class="custom-mode-toggle" :disabled="disabled" @click="toggle">{{ mode }}</button>
+        </template>`,
+      }
+    )
+
+    expect(wrapper.find('.formula-input-field__mode-toggle').exists()).toBe(
+      false
+    )
+    expect(wrapper.find('.custom-mode-toggle').text()).toBe('raw')
+    await wrapper.find('.custom-mode-toggle').trigger('click')
+    expect(wrapper.emitted('update:mode').at(-1)).toEqual(['simple'])
+    expect(wrapper.emitted('input').at(-1)).toEqual(["'19:it\\'s@thread.v2'"])
+  })
+
   it('renders a default form input in raw mode', async () => {
     const wrapper = await mountField({
       value: '#acc8f8',

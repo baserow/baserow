@@ -1,7 +1,7 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { MicrosoftTeamsWriteMessageServiceType } from '@baserow_enterprise/integrations/microsoftTeams/serviceTypes'
 import {
-  formulaForLiteral,
+  formulaForId,
   literalFromFormula,
 } from '@baserow_enterprise/integrations/microsoftTeams/utils'
 
@@ -129,9 +129,11 @@ describe('Microsoft Teams types', () => {
     ).toBe('nodeType.microsoftTeamsWriteMessageName')
   })
 
-  test('picked ids are string literals', () => {
+  test('picked ids use raw mode and legacy string literals remain readable', () => {
     const id = "19:it's@thread.v2"
-    expect(literalFromFormula(formulaForLiteral(id))).toBe(id)
+    expect(formulaForId(id)).toEqual({ formula: id, mode: 'raw' })
+    expect(literalFromFormula(formulaForId(id))).toBe(id)
+    expect(literalFromFormula(formula("'legacy-id'"))).toBe('legacy-id')
     expect(literalFromFormula(formula("concat('a', 'b')"))).toBeNull()
     expect(literalFromFormula(formula(''))).toBeNull()
     expect(literalFromFormula({ formula: "'a'", mode: 'advanced' })).toBeNull()

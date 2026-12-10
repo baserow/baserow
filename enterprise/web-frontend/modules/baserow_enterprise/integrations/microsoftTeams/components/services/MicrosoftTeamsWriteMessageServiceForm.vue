@@ -87,36 +87,56 @@
         :error-message="teams.error"
       >
         <InjectedFormulaInput
-          v-if="!pickable('team_id')"
-          v-model="values.team_id"
+          :model-value="values.team_id"
+          allow-raw-values
           :placeholder="$t('microsoftTeamsForm.teamIdPlaceholder')"
-        />
-        <Dropdown
-          v-else
-          :value="literalFromFormula(values.team_id)"
-          :loading="teams.loading"
-          :placeholder="$t('microsoftTeamsForm.teamPlaceholder')"
-          show-search
-          @input="pickTeam"
+          @update:model-value="updateDestination('team_id', $event)"
         >
-          <DropdownItem
-            v-for="team in teamItems"
-            :key="team.id"
-            :name="team.name"
-            :value="team.id"
-          />
-        </Dropdown>
-        <!-- Always passed: FormGroup only checks its slots when mounted. -->
-        <template #after-label>
-          <ButtonText
+          <template #raw-input="{ value, input, disabled, readOnly }">
+            <Dropdown
+              v-if="canPick('team_id')"
+              :value="value"
+              :disabled="disabled || readOnly"
+              :loading="teams.loading"
+              :placeholder="$t('microsoftTeamsForm.teamPlaceholder')"
+              show-search
+              @input="pickTeam($event, input)"
+            >
+              <DropdownItem
+                v-for="item in teamItems"
+                :key="item.id"
+                :name="item.name || $t('microsoftTeamsForm.unknownItem')"
+                :value="item.id"
+              />
+            </Dropdown>
+            <FormInput
+              v-else
+              :model-value="value"
+              :disabled="disabled || readOnly"
+              :placeholder="$t('microsoftTeamsForm.teamIdPlaceholder')"
+              @update:model-value="input"
+            />
+          </template>
+          <template
             v-if="pickersAvailable"
-            size="small"
-            button-type="button"
-            @click="toggleFormula('team_id')"
+            #mode-toggle="{ mode, toggle, disabled }"
           >
-            {{ switchLabel('team_id') }}
-          </ButtonText>
-        </template>
+            <ButtonText
+              size="small"
+              button-type="button"
+              :disabled="disabled"
+              @click="toggle"
+            >
+              {{
+                mode === 'raw'
+                  ? $t('microsoftTeamsForm.useFormula')
+                  : canPick('team_id')
+                    ? $t('microsoftTeamsForm.pickFromList')
+                    : $t('microsoftTeamsForm.useId')
+              }}
+            </ButtonText>
+          </template>
+        </InjectedFormulaInput>
       </FormGroup>
 
       <FormGroup
@@ -127,35 +147,56 @@
         :error-message="channels.error"
       >
         <InjectedFormulaInput
-          v-if="!pickable('channel_id') || !pickedTeamId"
-          v-model="values.channel_id"
+          :model-value="values.channel_id"
+          allow-raw-values
           :placeholder="$t('microsoftTeamsForm.channelIdPlaceholder')"
-        />
-        <Dropdown
-          v-else
-          :value="literalFromFormula(values.channel_id)"
-          :loading="channels.loading"
-          :placeholder="$t('microsoftTeamsForm.channelPlaceholder')"
-          show-search
-          @input="pickChannel"
+          @update:model-value="updateDestination('channel_id', $event)"
         >
-          <DropdownItem
-            v-for="channel in channelItems"
-            :key="channel.id"
-            :name="channel.name"
-            :value="channel.id"
-          />
-        </Dropdown>
-        <template #after-label>
-          <ButtonText
-            v-if="pickersAvailable && pickedTeamId"
-            size="small"
-            button-type="button"
-            @click="toggleFormula('channel_id')"
+          <template #raw-input="{ value, input, disabled, readOnly }">
+            <Dropdown
+              v-if="canPick('channel_id')"
+              :value="value"
+              :disabled="disabled || readOnly"
+              :loading="channels.loading"
+              :placeholder="$t('microsoftTeamsForm.channelPlaceholder')"
+              show-search
+              @input="pickChannel($event, input)"
+            >
+              <DropdownItem
+                v-for="item in channelItems"
+                :key="item.id"
+                :name="item.name || $t('microsoftTeamsForm.unknownItem')"
+                :value="item.id"
+              />
+            </Dropdown>
+            <FormInput
+              v-else
+              :model-value="value"
+              :disabled="disabled || readOnly"
+              :placeholder="$t('microsoftTeamsForm.channelIdPlaceholder')"
+              @update:model-value="input"
+            />
+          </template>
+          <template
+            v-if="pickersAvailable"
+            #mode-toggle="{ mode, toggle, disabled }"
           >
-            {{ switchLabel('channel_id') }}
-          </ButtonText>
-        </template>
+            <ButtonText
+              size="small"
+              button-type="button"
+              :disabled="disabled"
+              @click="toggle"
+            >
+              {{
+                mode === 'raw'
+                  ? $t('microsoftTeamsForm.useFormula')
+                  : canPick('channel_id')
+                    ? $t('microsoftTeamsForm.pickFromList')
+                    : $t('microsoftTeamsForm.useId')
+              }}
+            </ButtonText>
+          </template>
+        </InjectedFormulaInput>
       </FormGroup>
     </template>
 
@@ -168,35 +209,56 @@
       :error-message="chats.error"
     >
       <InjectedFormulaInput
-        v-if="!pickable('chat_id')"
-        v-model="values.chat_id"
+        :model-value="values.chat_id"
+        allow-raw-values
         :placeholder="$t('microsoftTeamsForm.chatIdPlaceholder')"
-      />
-      <Dropdown
-        v-else
-        :value="literalFromFormula(values.chat_id)"
-        :loading="chats.loading"
-        :placeholder="$t('microsoftTeamsForm.chatPlaceholder')"
-        show-search
-        @input="pickChat"
+        @update:model-value="updateDestination('chat_id', $event)"
       >
-        <DropdownItem
-          v-for="chat in chatItems"
-          :key="chat.id"
-          :name="chat.name || $t('microsoftTeamsForm.unnamedChat')"
-          :value="chat.id"
-        />
-      </Dropdown>
-      <template #after-label>
-        <ButtonText
+        <template #raw-input="{ value, input, disabled, readOnly }">
+          <Dropdown
+            v-if="canPick('chat_id')"
+            :value="value"
+            :disabled="disabled || readOnly"
+            :loading="chats.loading"
+            :placeholder="$t('microsoftTeamsForm.chatPlaceholder')"
+            show-search
+            @input="pickChat($event, input)"
+          >
+            <DropdownItem
+              v-for="item in chatItems"
+              :key="item.id"
+              :name="item.name || $t('microsoftTeamsForm.unnamedChat')"
+              :value="item.id"
+            />
+          </Dropdown>
+          <FormInput
+            v-else
+            :model-value="value"
+            :disabled="disabled || readOnly"
+            :placeholder="$t('microsoftTeamsForm.chatIdPlaceholder')"
+            @update:model-value="input"
+          />
+        </template>
+        <template
           v-if="pickersAvailable"
-          size="small"
-          button-type="button"
-          @click="toggleFormula('chat_id')"
+          #mode-toggle="{ mode, toggle, disabled }"
         >
-          {{ switchLabel('chat_id') }}
-        </ButtonText>
-      </template>
+          <ButtonText
+            size="small"
+            button-type="button"
+            :disabled="disabled"
+            @click="toggle"
+          >
+            {{
+              mode === 'raw'
+                ? $t('microsoftTeamsForm.useFormula')
+                : canPick('chat_id')
+                  ? $t('microsoftTeamsForm.pickFromList')
+                  : $t('microsoftTeamsForm.useId')
+            }}
+          </ButtonText>
+        </template>
+      </InjectedFormulaInput>
     </FormGroup>
 
     <FormGroup
@@ -229,7 +291,7 @@ import { oauthErrorMessage } from '@baserow/modules/integrations/oauthAccount/ut
 import MicrosoftTeamsService from '@baserow_enterprise/integrations/microsoftTeams/services/microsoftTeams'
 import {
   DESTINATION_TYPE,
-  formulaForLiteral,
+  formulaForId,
   isFormulaEmpty,
   literalFromFormula,
   watchRemoteList,
@@ -268,15 +330,12 @@ export default {
       values: {
         integration_id: null,
         destination_type: DESTINATION_TYPE.CHANNEL,
-        team_id: { formula: '', mode: 'simple' },
-        channel_id: { formula: '', mode: 'simple' },
-        chat_id: { formula: '', mode: 'simple' },
+        team_id: formulaForId(''),
+        channel_id: formulaForId(''),
+        chat_id: formulaForId(''),
         destination_label: '',
         message: { formula: '', mode: 'simple' },
       },
-      // How the person switched an id field: true for an id or a formula,
-      // false for the list. Fields not switched follow their value.
-      formulaToggles: {},
       // The lists to pick from, see `created`.
       teams: null,
       channels: null,
@@ -360,6 +419,19 @@ export default {
     },
   },
   created() {
+    // Older pickers stored IDs as simple string literals. Preserve their value
+    // while showing them in the shared raw input. Subsequent mode changes are
+    // stored on the formula itself, including an empty formula-mode field.
+    for (const field of ['team_id', 'channel_id', 'chat_id']) {
+      const value = this.values[field]
+      const id = literalFromFormula(value)
+      if (
+        value?.mode !== 'advanced' &&
+        (isFormulaEmpty(value) || id !== null)
+      ) {
+        this.values[field] = { ...value, ...formulaForId(id) }
+      }
+    }
     // Each list loads for what it needs, and again when that changes: an
     // account, a team, or a field switched back from a formula to its list.
     const service = MicrosoftTeamsService(this.$client)
@@ -400,38 +472,22 @@ export default {
   },
   methods: {
     literalFromFormula,
-    /**
-     * Whether an id field shows as an id or formula input: always when its
-     * value is more than a picked id, else as switched. Derived from the
-     * value first, so a formula restored by undo, changed by someone else, or
-     * typed before the lists were available is never hidden behind a list.
-     */
+    /** Whether the field is using the formula editor rather than a raw ID. */
     isFormula(field) {
-      const formula = this.values[field]
-      if (!isFormulaEmpty(formula) && literalFromFormula(formula) === null) {
-        return true
-      }
-      return this.formulaToggles[field] === true
+      return this.values[field]?.mode !== 'raw'
+    },
+    canPick(field) {
+      return (
+        this.pickersAvailable &&
+        (field !== 'channel_id' || Boolean(this.pickedTeamId))
+      )
     },
     pickable(field) {
-      return this.pickersAvailable && !this.isFormula(field)
+      return this.canPick(field) && !this.isFormula(field)
     },
-    switchLabel(field) {
-      return this.isFormula(field)
-        ? this.$t('microsoftTeamsForm.pickFromList')
-        : this.$t('microsoftTeamsForm.useFormula')
-    },
-    toggleFormula(field) {
-      const formula = !this.isFormula(field)
-      this.formulaToggles = { ...this.formulaToggles, [field]: formula }
-      // A label only names a picked destination.
+    updateDestination(field, value) {
+      this.values[field] = value
       this.values.destination_label = ''
-      if (!formula) {
-        // Back to the list: an id typed meanwhile may not be in it.
-        if (literalFromFormula(this.values[field]) === null) {
-          this.values[field] = formulaForLiteral('')
-        }
-      }
     },
     /**
      * The loaded items, plus the picked one when it isn't among them, e.g.
@@ -462,7 +518,7 @@ export default {
       }
       for (const field of ['team_id', 'channel_id', 'chat_id']) {
         if (!this.isFormula(field)) {
-          this.values[field] = formulaForLiteral('')
+          this.values[field] = formulaForId('')
         }
       }
       this.values.destination_label = ''
@@ -474,24 +530,24 @@ export default {
         this.values.destination_label = ''
       }
     },
-    pickTeam(teamId) {
+    pickTeam(teamId, input) {
       if (teamId === literalFromFormula(this.values.team_id)) return
-      this.values.team_id = formulaForLiteral(teamId)
+      input(teamId)
       // The channel belongs to the team.
-      this.values.channel_id = formulaForLiteral('')
+      this.values.channel_id = formulaForId('')
       this.values.destination_label = ''
     },
-    pickChannel(channelId) {
+    pickChannel(channelId, input) {
       const channel = this.channels.items.find(({ id }) => id === channelId)
       const team = this.teams.items.find(({ id }) => id === this.pickedTeamId)
-      this.values.channel_id = formulaForLiteral(channelId)
+      input(channelId)
       this.values.destination_label = [channel?.name, team?.name]
         .filter(Boolean)
         .join(' · ')
     },
-    pickChat(chatId) {
+    pickChat(chatId, input) {
       const chat = this.chats.items.find(({ id }) => id === chatId)
-      this.values.chat_id = formulaForLiteral(chatId)
+      input(chatId)
       this.values.destination_label = chat?.name || ''
     },
     async grantAccess() {
