@@ -43,6 +43,14 @@ from baserow.contrib.integrations.core.service_types import (
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
 )
+from baserow.contrib.integrations.google.calendar_service_types import (
+    GoogleCalendarCreateEventServiceType,
+    GoogleCalendarDeleteEventServiceType,
+    GoogleCalendarGetEventServiceType,
+    GoogleCalendarListCalendarsServiceType,
+    GoogleCalendarListEventsServiceType,
+    GoogleCalendarUpdateEventServiceType,
+)
 from baserow.contrib.integrations.google.service_types import (
     GoogleGmailSendEmailServiceType,
 )
@@ -76,7 +84,15 @@ from baserow.core.services.registries import service_type_registry
 from baserow.core.services.types import DispatchResult
 from baserow.core.workflow_actions.models import WorkflowAction
 
-from .models import GoogleGmailSendEmailWorkflowAction
+from .models import (
+    GoogleCalendarCreateEventWorkflowAction,
+    GoogleCalendarDeleteEventWorkflowAction,
+    GoogleCalendarGetEventWorkflowAction,
+    GoogleCalendarListCalendarsWorkflowAction,
+    GoogleCalendarListEventsWorkflowAction,
+    GoogleCalendarUpdateEventWorkflowAction,
+    GoogleGmailSendEmailWorkflowAction,
+)
 
 
 class ActiveDataSourceIdField(serializers.IntegerField):
@@ -648,5 +664,83 @@ class GoogleGmailSendEmailWorkflowActionType(BuilderWorkflowServiceActionType):
         return {
             "service": pytest_data_fixture.create_service(
                 GoogleGmailSendEmailServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarCreateEventWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_calendar_create_event"
+    model_class = GoogleCalendarCreateEventWorkflowAction
+    service_type = GoogleCalendarCreateEventServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarCreateEventServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarGetEventWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_calendar_get_event"
+    model_class = GoogleCalendarGetEventWorkflowAction
+    service_type = GoogleCalendarGetEventServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarGetEventServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarUpdateEventWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_calendar_update_event"
+    model_class = GoogleCalendarUpdateEventWorkflowAction
+    service_type = GoogleCalendarUpdateEventServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarUpdateEventServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarDeleteEventWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_calendar_delete_event"
+    model_class = GoogleCalendarDeleteEventWorkflowAction
+    service_type = GoogleCalendarDeleteEventServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarDeleteEventServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarListEventsWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_calendar_list_events"
+    model_class = GoogleCalendarListEventsWorkflowAction
+    service_type = GoogleCalendarListEventsServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarListEventsServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarListCalendarsWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_calendar_list_calendars"
+    model_class = GoogleCalendarListCalendarsWorkflowAction
+    service_type = GoogleCalendarListCalendarsServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarListCalendarsServiceType.model_class, integration=None
             )
         }

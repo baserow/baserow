@@ -153,6 +153,12 @@ describe('Automation node types', () => {
       'goto',
       'wait',
       'slack_write_message',
+      'google_calendar_create_event',
+      'google_calendar_get_event',
+      'google_calendar_update_event',
+      'google_calendar_delete_event',
+      'google_calendar_list_events',
+      'google_calendar_list_calendars',
       'google_gmail_send_email',
     ])
   })

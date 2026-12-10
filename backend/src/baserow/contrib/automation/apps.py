@@ -32,6 +32,12 @@ class AutomationConfig(AppConfig):
             CoreSMTPEmailActionNodeType,
             CoreStartWorkflowActionNodeType,
             CoreWaitActionNodeType,
+            GoogleCalendarCreateEventActionNodeType,
+            GoogleCalendarDeleteEventActionNodeType,
+            GoogleCalendarGetEventActionNodeType,
+            GoogleCalendarListCalendarsActionNodeType,
+            GoogleCalendarListEventsActionNodeType,
+            GoogleCalendarUpdateEventActionNodeType,
             GoogleGmailSendEmailActionNodeType,
             LocalBaserowAggregateRowsActionNodeType,
             LocalBaserowCreateRowActionNodeType,
@@ -251,6 +257,20 @@ class AutomationConfig(AppConfig):
         automation_node_type_registry.register(CoreManualTriggerNodeType())
         automation_node_type_registry.register(AIAgentActionNodeType())
         automation_node_type_registry.register(SlackWriteMessageActionNodeType())
+        automation_node_type_registry.register(
+            GoogleCalendarCreateEventActionNodeType()
+        )
+        automation_node_type_registry.register(GoogleCalendarGetEventActionNodeType())
+        automation_node_type_registry.register(
+            GoogleCalendarUpdateEventActionNodeType()
+        )
+        automation_node_type_registry.register(
+            GoogleCalendarDeleteEventActionNodeType()
+        )
+        automation_node_type_registry.register(GoogleCalendarListEventsActionNodeType())
+        automation_node_type_registry.register(
+            GoogleCalendarListCalendarsActionNodeType()
+        )
         automation_node_type_registry.register(GoogleGmailSendEmailActionNodeType())
 
         from baserow.core.trash.registries import trash_operation_type_registry

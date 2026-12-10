@@ -16,6 +16,9 @@ from baserow.contrib.integrations.oauth_account.providers import (
 from baserow.contrib.integrations.utils import send_http_request
 from baserow.core.fields import is_unreadable_secret
 
+CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
+CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+
 GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 
 

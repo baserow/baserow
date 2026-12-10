@@ -12,6 +12,12 @@ import automationWorkflowNodeStore from '@baserow/modules/automation/store/autom
 import automationHistoryStore from '@baserow/modules/automation/store/automationHistory'
 import {
   GoogleGmailSendEmailActionNodeType,
+  GoogleCalendarCreateEventActionNodeType,
+  GoogleCalendarGetEventActionNodeType,
+  GoogleCalendarUpdateEventActionNodeType,
+  GoogleCalendarDeleteEventActionNodeType,
+  GoogleCalendarListEventsActionNodeType,
+  GoogleCalendarListCalendarsActionNodeType,
   LocalBaserowCreateRowActionNodeType,
   LocalBaserowCreateRowsActionNodeType,
   LocalBaserowUpdateRowActionNodeType,
@@ -149,6 +155,30 @@ export default defineNuxtPlugin({
     $registry.register('node', new CoreCSVFileReaderActionNodeType(context))
     $registry.register('node', new CoreStartWorkflowActionNodeType(context))
     $registry.register('node', new SlackWriteMessageActionNodeType(context))
+    $registry.register(
+      'node',
+      new GoogleCalendarCreateEventActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleCalendarGetEventActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleCalendarUpdateEventActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleCalendarDeleteEventActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleCalendarListEventsActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleCalendarListCalendarsActionNodeType(context)
+    )
     $registry.register('node', new GoogleGmailSendEmailActionNodeType(context))
     $registry.register('node', new LocalBaserowDeleteRowActionNodeType(context))
     $registry.register('node', new LocalBaserowGetRowActionNodeType(context))
