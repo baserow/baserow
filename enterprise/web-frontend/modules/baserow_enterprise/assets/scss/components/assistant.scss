@@ -298,6 +298,27 @@
   gap: 5px;
 }
 
+.assistant__web-tools {
+  position: absolute;
+  bottom: 16px;
+  right: 52px;
+
+  &.active {
+    background: $palette-blue-50;
+    border-color: $palette-blue-500;
+    color: $palette-blue-700;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+    outline-offset: 2px;
+  }
+}
+
+.assistant__input-wrapper:has(.assistant__web-tools) .assistant__input-textarea {
+  padding-right: 84px;
+}
+
 .assistant__context-text {
   @extend %ellipsis;
 

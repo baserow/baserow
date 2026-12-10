@@ -450,7 +450,10 @@ export const actions = {
    *   accepts or refuses the message, not when its run ends.
    * @throws Anything but a failed request, such as a run type's bug.
    */
-  async startRun({ state, commit, dispatch, getters }, { message, workspace }) {
+  async startRun(
+    { state, commit, dispatch, getters },
+    { message, workspace, webTools }
+  ) {
     const chatId = getters.currentChat?.id ?? (await dispatch('createChat'))
     const chat = state.chats.find((chat) => chat.id === chatId)
     const draftId = uuidv4()
@@ -545,7 +548,7 @@ export const actions = {
             )
           }
         },
-        { tabId: getTabId(), signal: controller.signal }
+        { tabId: getTabId(), signal: controller.signal, webTools }
       )
       .then(() => {
         if (!runId) throw new Error('The response carried no run.')
@@ -664,11 +667,8 @@ export const actions = {
     return { outcome: SEND_OUTCOME.FAILED, runId: null }
   },
 
-  async sendMessage({ dispatch }, { message, workspace }) {
-    const { outcome, runId } = await dispatch('startRun', {
-      message,
-      workspace,
-    })
+  async sendMessage({ dispatch }, request) {
+    const { outcome, runId } = await dispatch('startRun', request)
     if (outcome === SEND_OUTCOME.ACCEPTED && runId) {
       await dispatch('chatRuns/waitUntilFinished', runId, { root: true })
     }

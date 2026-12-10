@@ -83,6 +83,16 @@ BASEROW_ENTERPRISE_ASSISTANT_LLM_TEMPERATURE=0.3
 - Higher values (depending on the model) = more creative/varied responses.
 - Lower values (e.g., 0-0.1) = more analytical responses. Note that even with temperature of 0.0, the results will not be fully deterministic.
 
+### Web access in Kuma chat
+
+Web access starts off. Hover over or focus the globe beside **Send** to see what
+the selected workspace model can do. Turn it on to let Kuma open public web
+pages by URL. If the provider supports web search alongside Kuma's workspace
+tools, the same toggle also lets Kuma search for pages. Turn it off before
+sending a message to keep web tools out of that reply.
+
+![Kuma's active globe button with the tooltip for web search and page fetching](../assets/kuma-web-access.png)
+
 ## 3) Legacy fallback provider presets
 
 These presets retain compatibility for existing environment-based setups. Their

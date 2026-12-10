@@ -30,6 +30,7 @@ export default (client) => {
         {
           content: message,
           ui_context: uiContext,
+          ...(options.webTools?.length ? { web_tools: options.webTools } : {}),
           ...(options.tabId ? { tab_id: options.tabId } : {}),
         },
         {

@@ -54,6 +54,7 @@
     <div class="assistant__footer">
       <AssistantInputMessage
         ref="message"
+        :web-tools="workspace.ai_features?.kuma?.web_tools"
         :ui-context="uiContext"
         :is-running="isAssistantRunning"
         :is-cancelling="isAssistantCancelling"
@@ -267,18 +268,22 @@ export default {
       await this.sendOrReturnText(prompt, workspace)
     },
 
-    async handleSendMessage(text) {
+    async handleSendMessage(text, webTools) {
       if (!text) return
 
-      await this.sendOrReturnText(text, this.workspace)
+      await this.sendOrReturnText(text, this.workspace, webTools)
     },
 
     /**
      * Sends the text, and puts it back into the input when Kuma can't take it
      * yet, so the user doesn't have to type it again.
      */
-    async sendOrReturnText(text, workspace) {
-      const outcome = await this.sendMessage({ message: text, workspace })
+    async sendOrReturnText(text, workspace, webTools = []) {
+      const outcome = await this.sendMessage({
+        message: text,
+        workspace,
+        webTools,
+      })
       if ([SEND_OUTCOME.BUSY, SEND_OUTCOME.LIMIT_REACHED].includes(outcome)) {
         this.$refs.message?.setCurrentMessage(text)
       }

@@ -11,11 +11,12 @@ from loguru import logger
 from pydantic_ai import RunContext, Tool
 from pydantic_ai.common_tools.web_fetch import _convert_html
 from pydantic_ai.exceptions import ModelRetry
-from pydantic_ai.messages import ModelResponse, ToolCallPart
+from pydantic_ai.messages import ToolCallPart
 from requests import exceptions as request_exceptions
 
 from advocate.connection import UnacceptableAddressException
 from baserow.contrib.integrations.utils import send_http_request
+from baserow.core.generative_ai.web_tools import reply_responses
 from baserow.core.services.exceptions import (
     RedirectNotAllowedDispatchException,
     ResponseTooLargeDispatchException,
@@ -106,8 +107,7 @@ def _fetch_index(ctx: RunContext[None]) -> int:
             for part in message.parts
             if isinstance(part, ToolCallPart) and part.tool_name == WEB_FETCH_TOOL_NAME
         ]
-        for message in ctx.messages
-        if isinstance(message, ModelResponse)
+        for message in reply_responses(ctx.messages)
     ]
     if not responses:
         return 0

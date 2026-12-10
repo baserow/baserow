@@ -457,7 +457,11 @@ def test_unusable_kuma_selection_falls_back_to_environment_unless_excluded(
     )
     AIProviderModel.objects.filter(provider_config=provider).update(is_enabled=False)
 
-    assert _kuma_availability(workspace) == {"is_enabled": True, "state": "legacy"}
+    assert _kuma_availability(workspace) == {
+        "is_enabled": True,
+        "state": "legacy",
+        "web_tools": ["web_fetch"],
+    }
     assert resolve_assistant_model(workspace=workspace).source == "legacy"
 
 
@@ -509,7 +513,11 @@ def test_workspace_kuma_selection_takes_precedence_over_excluded_instance_select
         is_enabled=False
     )
     clear_ai_provider_state_cache()
-    assert _kuma_availability(workspace) == {"is_enabled": True, "state": "legacy"}
+    assert _kuma_availability(workspace) == {
+        "is_enabled": True,
+        "state": "legacy",
+        "web_tools": ["web_fetch"],
+    }
     assert resolve_assistant_model(workspace=workspace).source == "legacy"
 
 
