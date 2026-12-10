@@ -433,6 +433,7 @@ def test_usage_policies_batch_team_data(
 ):
     """Repeated and distinct team policies use one team and one membership query."""
     from baserow.api.usage_permissions.serializers import UsagePermissionsField
+    from baserow.core.registries import subject_type_registry
     from baserow.core.usage_permissions.handler import UsagePermissions
 
     admin = enterprise_data_fixture.create_user()
@@ -455,8 +456,11 @@ def test_usage_policies_batch_team_data(
     ]
     field = UsagePermissionsField(read_only=True)
     with local_cache.context(), django_assert_num_queries(3):
-        UsagePermissions.prepare_subject_names(policies)
-        UsagePermissions.prepare_usage_permissions(policies)
+        UsagePermissions.subjects(
+            [entry for policy in policies for entry in policy], with_cache=True
+        )
+        teams_type = subject_type_registry.get("baserow_enterprise.Team")
+        teams_type.get_user_ids_included_in_subjects(teams)
         assert all(
             UsagePermissionsPermissionManagerType._allows_policy(
                 policy, member, workspace, with_cache=True
@@ -476,7 +480,6 @@ def test_usage_team_data_refreshes_after_mutations(
 ):
     """Request-local inputs follow membership writes, team trash and workspace moves."""
     from baserow.api.usage_permissions.serializers import UsagePermissionsField
-    from baserow.core.usage_permissions.handler import UsagePermissions
 
     settings.BASEROW_USE_LOCAL_CACHE = cache_enabled
     admin = enterprise_data_fixture.create_user()
@@ -489,7 +492,6 @@ def test_usage_team_data_refreshes_after_mutations(
     enterprise_data_fixture.create_subject(team=team, subject=identity)
     policy = [{"subject_type": "baserow_enterprise.Team", "subject_id": team.id}]
     with local_cache.context():
-        UsagePermissions.prepare_usage_permissions([policy])
         assert UsagePermissionsPermissionManagerType._allows_policy(
             policy, member, workspace, with_cache=True
         )
