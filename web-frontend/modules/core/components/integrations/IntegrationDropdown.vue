@@ -85,10 +85,23 @@
         "
         :value="integrationItem.id"
         :image="integrationType?.image"
-        :disabled="!integrationItem.can_associate && integrationItem.id !== currentValue"
-        :description="integrationItem.can_associate === false ? null : integrationType?.getWorkspaceHint(integrationItem)"
+        :disabled="
+          !integrationItem.can_associate && integrationItem.id !== currentValue
+        "
+        :description="
+          integrationItem.can_associate === false
+            ? null
+            : integrationType?.getWorkspaceHint(integrationItem)
+        "
       >
-        <template v-if="allowEditing && canOpenWorkspaceSettings && integrationItem.can_associate" #options>
+        <template
+          v-if="
+            allowEditing &&
+            canOpenWorkspaceSettings &&
+            integrationItem.can_associate
+          "
+          #options
+        >
           <button
             v-tooltip="$t('integrationDropdown.editInWorkspaceSettings')"
             type="button"
