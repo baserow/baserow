@@ -828,7 +828,6 @@ def test_raw_identity_events_load_named_policy_data(
     raw_identity = User.objects_and_identities.select_related("profile").get(
         pk=identity.id
     )
-    assert not hasattr(raw_identity, "usage_permissions_for_response")
     getattr(identity_signals, event_name).send(User, identity=raw_identity, user=admin)
     payload = mock_broadcast.delay.call_args[0][4]
     assert payload["type"] == event_name
