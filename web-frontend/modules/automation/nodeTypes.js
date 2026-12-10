@@ -1626,9 +1626,14 @@ export class SlackWriteMessageActionNodeType extends ActionNodeTypeMixin(
     return 90
   }
 
-  // Show the Slack logo (the service's image) instead of an icon.
+  // Show the Slack logo instead of an icon. It comes from the integration, not
+  // the service, so the builder's Slack action keeps its icon.
   get iconClass() {
     return null
+  }
+
+  get image() {
+    return this.serviceType.integrationType.image
   }
 
   get name() {
