@@ -83,8 +83,12 @@ class IdentityHandler:
         """
         identities = list(base_queryset)
         prefetch_related_objects(identities, "identity_usage_permissions")
-        IdentityUsagePermissionsHandler.prepare_subject_names(
-            [IdentityUsagePermissionsHandler.get(identity) for identity in identities]
+        policies = [
+            IdentityUsagePermissionsHandler.get(identity) for identity in identities
+        ]
+        IdentityUsagePermissionsHandler.subjects(
+            [entry for policy in policies if policy for entry in policy],
+            with_cache=True,
         )
         return identities
 

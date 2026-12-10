@@ -35,7 +35,6 @@ class IdentityUsagePermissionsHandler(UsagePermissions):
         memberships = defaultdict(list)
         for membership in cls._get_memberships(identity_ids):
             memberships[membership.user_id].append(membership)
-        policies = []
         for identity_id in identity_ids:
             if len(memberships[identity_id]) != 1:
                 raise IdentityDoesNotExist()
@@ -45,6 +44,4 @@ class IdentityUsagePermissionsHandler(UsagePermissions):
             )
             manager = cls.policy_model.objects
             policy = manager.get_for(membership.user)
-            policies.append(policy)
             local_cache.get(manager.cache_key(identity_id), policy)
-        cls.prepare_usage_permissions(policies)

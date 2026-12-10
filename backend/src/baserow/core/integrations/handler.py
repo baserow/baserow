@@ -472,8 +472,10 @@ class IntegrationHandler:
                 [subject for subject in subjects.values() if subject is not None]
             )
         policies = [integration.usage_permissions for integration in integrations]
-        UsagePermissions.prepare_subject_names(policies)
-        UsagePermissions.prepare_usage_permissions(policies)
+        UsagePermissions.subjects(
+            [entry for policy in policies if policy for entry in policy],
+            with_cache=True,
+        )
 
     def get_workspace_integration_types(self, application: Application) -> List[str]:
         """

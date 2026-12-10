@@ -69,8 +69,6 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
             return False
         if role_uid == "ADMIN":
             return True
-        if with_cache and team_subjects is None:
-            UsagePermissions.prepare_usage_permissions([policy])
         for entry in policy:
             if entry["subject_type"] == "auth.User":
                 if entry["subject_id"] == user.id:
@@ -94,13 +92,13 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
                     )
                     if team is None:
                         continue
-                    user_ids = local_cache.get_if_cached(
-                        f"usage_members_{entry['subject_type']}_{entry['subject_id']}"
-                    )
-                    if user_ids is not None:
-                        if team.workspace_id == workspace.id and user.id in user_ids:
-                            return True
-                        continue
+                    user_ids = subject_type.get_user_ids_included_in_subjects([team])
+                    if (
+                        team.workspace_id == workspace.id
+                        and user.id in user_ids[team.id]
+                    ):
+                        return True
+                    continue
                 team = (
                     subject_type.get_queryset().filter(pk=entry["subject_id"]).first()
                 )
@@ -234,13 +232,11 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
             ).values()
         }
         team_type = subject_type_registry.registry.get("baserow_enterprise.Team")
-        UsagePermissions.prepare_usage_permissions(policies)
-        team_memberships = {
-            subject_id: local_cache.get_if_cached(
-                f"usage_members_{team_type.type}_{subject_id}", set()
-            )
-            for subject_id in team_subjects
-        }
+        team_memberships = (
+            team_type.get_user_ids_included_in_subjects(list(team_subjects.values()))
+            if team_subjects
+            else {}
+        )
         policy_data = dict(
             role_uids=role_uids,
             team_subjects=team_subjects,
