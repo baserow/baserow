@@ -62,7 +62,8 @@ def test_named_approvers_keep_access_and_only_author_can_share_or_delete(
 ):
     owner = data_fixture.create_user()
     alice, bob, other = [
-        data_fixture.create_user(first_name=name) for name in ["Alice", "Bob", "Other"]
+        data_fixture.create_user(first_name=name, email=f"{name.lower()}@example.com")
+        for name in ["Alice", "Bob", "Other"]
     ]
     agent = configured_agent(user=owner)
     for member in (alice, bob, other):
