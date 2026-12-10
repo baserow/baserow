@@ -1,70 +1,116 @@
 <template>
-  <div>
+  <div class="google-form">
     <FormGroup
       v-if="context.configured || values.client_mode === 'default'"
-      :label="$t('googleIntegration.clientMode')"
+      :label="$t('googleIntegration.signInThrough')"
+      small-label
+      required
       class="margin-bottom-2"
     >
-      <Dropdown v-model="values.client_mode">
-        <DropdownItem
-          :disabled="!context.configured"
+      <div class="google-form__apps">
+        <RadioCard
           value="default"
-          :name="$t('googleIntegration.defaultClient')"
-        />
-        <DropdownItem
+          :model-value="values.client_mode"
+          :label="$t('googleIntegration.defaultClient')"
+          @update:model-value="selectClientMode"
+        >
+          {{ $t('googleIntegration.defaultClientDescription') }}
+        </RadioCard>
+        <RadioCard
           value="custom"
-          :name="$t('googleIntegration.customClient')"
-        />
-      </Dropdown>
+          :model-value="values.client_mode"
+          :label="$t('googleIntegration.customClient')"
+          @update:model-value="selectClientMode"
+        >
+          {{ $t('googleIntegration.customClientDescription') }}
+        </RadioCard>
+      </div>
     </FormGroup>
     <template v-if="values.client_mode === 'custom'">
+      <div class="google-form__client-fields margin-bottom-2">
+        <FormGroup
+          :label="$t('googleIntegration.clientId')"
+          small-label
+          required
+        >
+          <FormInput
+            v-model="values.client_id"
+            :placeholder="$t('googleIntegration.clientIdPlaceholder')"
+          />
+        </FormGroup>
+        <FormGroup
+          :label="
+            savedIntegration?.has_client_secret
+              ? $t('googleIntegration.clientSecretKeep')
+              : $t('googleIntegration.clientSecret')
+          "
+          small-label
+          required
+        >
+          <FormInput
+            v-model="values.client_secret"
+            type="password"
+            :placeholder="
+              savedIntegration?.has_client_secret
+                ? '••••••••'
+                : $t('googleIntegration.clientSecretPlaceholder')
+            "
+            autocomplete="new-password"
+          />
+        </FormGroup>
+      </div>
       <FormGroup
-        :label="$t('googleIntegration.clientId')"
+        :label="$t('googleIntegration.redirectUri')"
+        small-label
+        required
+        :helper-text="$t('googleIntegration.redirectUriHelp')"
         class="margin-bottom-2"
-        ><FormInput v-model="values.client_id"
-      /></FormGroup>
-      <FormGroup
-        :label="
-          savedIntegration?.has_client_secret
-            ? $t('googleIntegration.clientSecretKeep')
-            : $t('googleIntegration.clientSecret')
-        "
-        class="margin-bottom-2"
-        ><FormInput
-          v-model="values.client_secret"
-          type="password"
-          :placeholder="savedIntegration?.has_client_secret ? '••••••••' : ''"
-          autocomplete="new-password"
-      /></FormGroup>
+      >
+        <div class="google-form__redirect">
+          <code class="google-form__redirect-uri">{{
+            context.redirect_uri
+          }}</code>
+          <button
+            type="button"
+            class="google-form__redirect-copy"
+            :title="$t('googleIntegration.copyRedirectUri')"
+            :aria-label="$t('googleIntegration.copyRedirectUri')"
+            @click="copyRedirectUri"
+          >
+            <i class="iconoir-copy"></i>
+          </button>
+        </div>
+      </FormGroup>
     </template>
-    <FormGroup
-      :label="$t('googleIntegration.redirectUri')"
-      class="margin-bottom-2"
-      ><code>{{ context.redirect_uri }}</code></FormGroup
-    >
-    <OAuthAccountForm
-      v-if="savedIntegration && !clientChanged"
-      :default-values="savedIntegration"
-      :integration-type="integrationType"
-      :application="application"
-    />
-    <OAuthAccountForm
-      v-else-if="!savedIntegration && values.client_mode === 'default'"
-      :default-values="{ client_mode: 'default' }"
-      :integration-type="integrationType"
-      :integration-name="integrationName"
-      :service-types="serviceTypes"
-      :application="application"
-      @created="emit('created', $event)"
-    />
-    <p v-else-if="!savedIntegration">
-      {{ $t('googleIntegration.saveFirst') }}
-    </p>
-    <p v-else>{{ $t('googleIntegration.saveChanges') }}</p>
+    <FormGroup :label="$t('googleIntegration.account')" small-label required>
+      <OAuthAccountForm
+        v-if="savedIntegration && !clientChanged"
+        :default-values="savedIntegration"
+        :integration-type="integrationType"
+        :application="application"
+      />
+      <OAuthAccountForm
+        v-else-if="!savedIntegration && values.client_mode === 'default'"
+        :default-values="{ client_mode: 'default' }"
+        :integration-type="integrationType"
+        :integration-name="integrationName"
+        :service-types="serviceTypes"
+        :application="application"
+        @created="emit('created', $event)"
+      />
+      <p v-else-if="!savedIntegration" class="google-form__hint">
+        {{ $t('googleIntegration.saveFirst') }}
+      </p>
+      <p v-else class="google-form__hint">
+        {{ $t('googleIntegration.saveChanges') }}
+      </p>
+    </FormGroup>
   </div>
 </template>
 <script setup>
 import { computed, onMounted, reactive, ref, toRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { copyToClipboard } from '@baserow/modules/core/utils/clipboard'
 import { useForm } from '@baserow/modules/core/composables/useForm'
 import OAuthAccountForm from '@baserow/modules/integrations/oauthAccount/components/OAuthAccountForm'
 import OAuthAccountService from '@baserow/modules/integrations/oauthAccount/services/oauthAccount'
@@ -123,6 +169,23 @@ const integrationType = computed(
   () => props.integrationType ?? $registry.get('integration', 'google')
 )
 const context = computed(() => config.value)
+const { t } = useI18n()
+
+/**
+ * Once the installation's client is removed, a saved integration still using it
+ * can only move to a custom client.
+ */
+const selectClientMode = (mode) => {
+  if (mode === 'default' && !context.value.configured) return
+  values.client_mode = mode
+}
+
+const copyRedirectUri = () => {
+  copyToClipboard(context.value.redirect_uri)
+  $store.dispatch('toast/info', {
+    title: t('googleIntegration.redirectUriCopied'),
+  })
+}
 onMounted(async () => {
   try {
     const { data } = await OAuthAccountService($client, 'google').getConfig()

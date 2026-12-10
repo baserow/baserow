@@ -127,6 +127,11 @@
   &:has(img) {
     padding: 8px;
   }
+
+  img {
+    width: 28px;
+    height: 28px;
+  }
 }
 
 .workflow-node-content__title {

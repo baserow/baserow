@@ -39,8 +39,8 @@ describe('Google integration and Gmail forms', () => {
     })
     expect(
       wrapper.find('input[type="password"]').attributes('placeholder')
-    ).toBe('')
-    expect(wrapper.text()).not.toContain('googleIntegration.clientMode')
+    ).toBe('googleIntegration.clientSecretPlaceholder')
+    expect(wrapper.text()).not.toContain('googleIntegration.signInThrough')
     expect(wrapper.text()).toContain('googleIntegration.clientId')
     expect(wrapper.text()).toContain('googleIntegration.saveFirst')
     expect(wrapper.text()).not.toContain('googleIntegration.saveChanges')
@@ -150,9 +150,9 @@ describe('Google integration and Gmail forms', () => {
           },
         },
       })
-      expect(wrapper.text().includes('googleGmail.consentRequired')).toBe(
-        consent
-      )
+      // A connected account that lacks the permission is asked for it in
+      // the account card.
+      expect(wrapper.text().includes('googleGmail.allowAccess')).toBe(consent)
       expect(wrapper.vm.getFormValues().integration_id).toBe(9)
     }
   )
@@ -178,30 +178,21 @@ describe('Google integration and Gmail forms', () => {
       props: { application, defaultValues: integration },
     })
     await flushPromises()
-    expect(wrapper.find('.dropdown__selected-text').text()).toBe(
-      'googleIntegration.defaultClient'
-    )
-    expect(wrapper.find('.select__item.disabled').text()).toContain(
-      'googleIntegration.defaultClient'
-    )
+    const [baserowApp, ownApp] = wrapper.findAll('.radio-card')
+    expect(baserowApp.classes()).toContain('radio-card--selected')
     expect(wrapper.find('input[type="password"]').exists()).toBe(false)
     expect(wrapper.html()).toMatchSnapshot()
 
-    await wrapper.find('.dropdown__selected').trigger('click')
-    const customOption = wrapper
-      .findAll('.select__item-link')
-      .find((option) =>
-        option.text().includes('googleIntegration.customClient')
-      )
-    await customOption.trigger('click')
+    await ownApp.trigger('click')
+    expect(wrapper.vm.getFormValues().client_mode).toBe('custom')
 
     expect(wrapper.text()).toContain('googleIntegration.clientId')
     expect(wrapper.find('input[type="password"]').exists()).toBe(true)
-    expect(wrapper.text()).not.toContain('googleIntegration.clientMode')
+    expect(wrapper.text()).not.toContain('googleIntegration.signInThrough')
     expect(wrapper.text()).toContain('googleIntegration.saveChanges')
   })
 
-  test('saved integration displays the callback URI and default OAuth client option', async () => {
+  test('the installation client needs no client settings', async () => {
     const integration = {
       id: 9,
       name: 'Google',
@@ -219,11 +210,17 @@ describe('Google integration and Gmail forms', () => {
       props: { application, defaultValues: integration },
     })
     await flushPromises()
-    expect(wrapper.text()).toContain(
+    expect(wrapper.text()).toContain('googleIntegration.signInThrough')
+    expect(wrapper.text()).toContain('googleIntegration.account')
+    // The redirect URI only matters for a custom client.
+    expect(wrapper.find('.google-form__redirect').exists()).toBe(false)
+    expect(wrapper.find('input[type="password"]').exists()).toBe(false)
+
+    await wrapper.findAll('.radio-card')[1].trigger('click')
+    expect(wrapper.find('.google-form__redirect-uri').text()).toBe(
       'https://example.com/integrations/google/oauth-callback'
     )
-    expect(wrapper.text()).toContain('googleIntegration.clientMode')
-    expect(wrapper.text()).toContain('googleIntegration.defaultClient')
+    expect(wrapper.text()).toContain('googleIntegration.saveChanges')
     expect(wrapper.vm.getFormValues()).not.toHaveProperty('client_secret')
   })
 })
