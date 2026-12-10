@@ -362,6 +362,10 @@ export default {
         this.values.integration_id,
         this.values.destination_type,
         this.pickedTeamId,
+        // A field switched back from a formula to its list loads the list.
+        ...['team_id', 'channel_id', 'chat_id'].map((field) =>
+          this.pickable(field)
+        ),
       ].join('|')
     },
   },

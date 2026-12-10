@@ -188,6 +188,62 @@ describe('Microsoft Teams write message service form', () => {
     expect(testApp.mock.history.get).toHaveLength(0)
   })
 
+  test('a chat switched back from a formula to the list loads the chats', async () => {
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/chats/')
+      .reply(200, [{ id: 'chat1', name: 'Bob', chat_type: 'oneOnOne' }])
+    const wrapper = await mountForm({
+      destination_type: 'chat',
+      chat_id: { formula: "get('data_source.Chats.0.id')", mode: 'simple' },
+    })
+    expect(testApp.mock.history.get).toHaveLength(0)
+
+    wrapper.vm.toggleFormula('chat_id')
+    await flushPromises()
+
+    expect(testApp.mock.history.get).toHaveLength(1)
+    expect(wrapper.vm.chats.map(({ id }) => id)).toEqual(['chat1'])
+  })
+
+  test('a team switched back from a formula to the list loads the teams', async () => {
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/')
+      .reply(200, [{ id: 't1', name: 'A' }])
+    const wrapper = await mountForm({
+      team_id: { formula: "get('previous_node.1.team')", mode: 'simple' },
+    })
+    expect(testApp.mock.history.get).toHaveLength(0)
+
+    wrapper.vm.toggleFormula('team_id')
+    await flushPromises()
+
+    expect(testApp.mock.history.get.map(({ url }) => url)).toEqual([
+      '/integrations/microsoft-teams/7/teams/',
+    ])
+    expect(wrapper.vm.teams.map(({ id }) => id)).toEqual(['t1'])
+  })
+
+  test('a channel switched back from a formula to the list loads the channels', async () => {
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/')
+      .reply(200, [{ id: 't1', name: 'A' }])
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/t1/channels/')
+      .reply(200, [{ id: 'c1', name: 'General', membership_type: '' }])
+    const wrapper = await mountForm({
+      team_id: literal('t1'),
+      channel_id: { formula: "get('previous_node.1.channel')", mode: 'simple' },
+    })
+    expect(testApp.mock.history.get.map(({ url }) => url)).not.toContain(
+      '/integrations/microsoft-teams/7/teams/t1/channels/'
+    )
+
+    wrapper.vm.toggleFormula('channel_id')
+    await flushPromises()
+
+    expect(wrapper.vm.channels.map(({ id }) => id)).toEqual(['c1'])
+  })
+
   test('a slower answer for an earlier team does not replace the list', async () => {
     const later = (ms, data) => () =>
       new Promise((resolve) => setTimeout(() => resolve([200, data]), ms))
