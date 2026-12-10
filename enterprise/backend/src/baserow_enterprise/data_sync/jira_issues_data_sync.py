@@ -183,7 +183,12 @@ class JiraIssuesDataSyncType(DataSyncType):
         "jira_username",
     ]
     secret_field_dependencies = {
-        "jira_api_token": ["jira_url"],
+        "jira_api_token": [
+            "jira_url",
+            "jira_project_key",
+            "jira_username",
+            "jira_authentication",
+        ],
     }
 
     def prepare_sync_job_values(self, instance):

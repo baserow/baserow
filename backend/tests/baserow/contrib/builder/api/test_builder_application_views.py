@@ -3,11 +3,90 @@ from django.shortcuts import reverse
 from django.test.utils import CaptureQueriesContext
 
 import pytest
-from rest_framework.status import HTTP_200_OK
+from rest_framework.status import HTTP_200_OK, HTTP_404_NOT_FOUND
 
+from baserow.api.actions.serializers import UndoRedoResultCodeField
 from baserow.api.user_files.serializers import UserFileSerializer
 from baserow.contrib.builder.pages.models import Page
 from baserow.test_utils.helpers import without_shared_applications
+
+
+@pytest.mark.django_db
+@pytest.mark.undo_redo
+def test_undo_redo_create_builder_with_starter_pages(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    api_client.credentials(
+        HTTP_AUTHORIZATION=f"JWT {token}", HTTP_CLIENTSESSIONID="test"
+    )
+    scopes = {"scopes": {"workspace": workspace.id}}
+
+    created = api_client.post(
+        reverse("api:applications:list", kwargs={"workspace_id": workspace.id}),
+        {"type": "builder", "name": "Site", "init_with_data": True},
+        format="json",
+    )
+    assert created.status_code == HTTP_200_OK
+    builder = created.json()
+    assert any(not page["shared"] for page in builder["pages"])
+    url = reverse("api:applications:item", kwargs={"application_id": builder["id"]})
+
+    undone = api_client.patch(reverse("api:user:undo"), scopes, format="json")
+    assert undone.status_code == HTTP_200_OK
+    assert undone.json()["result_code"] == UndoRedoResultCodeField.SUCCESS
+    assert api_client.get(url).status_code == HTTP_404_NOT_FOUND
+
+    redone = api_client.patch(reverse("api:user:redo"), scopes, format="json")
+    assert redone.status_code == HTTP_200_OK
+    assert redone.json()["result_code"] == UndoRedoResultCodeField.SUCCESS
+    restored = api_client.get(url)
+    assert restored.status_code == HTTP_200_OK
+    assert restored.json()["pages"] == builder["pages"]
+
+
+@pytest.mark.django_db
+@pytest.mark.undo_redo
+def test_undo_redo_builder_favicon_update(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    original = data_fixture.create_user_file(is_image=True)
+    replacement = data_fixture.create_user_file(is_image=True)
+    builder = data_fixture.create_builder_application(
+        workspace=workspace, favicon_file=original
+    )
+    api_client.credentials(HTTP_AUTHORIZATION=f"JWT {token}")
+    url = reverse("api:applications:item", kwargs={"application_id": builder.id})
+    scopes = {"scopes": {"workspace": workspace.id}}
+
+    updated = api_client.patch(
+        url,
+        {"favicon_file": {"name": replacement.name}},
+        format="json",
+        HTTP_CLIENTSESSIONID="test",
+    )
+    assert updated.status_code == HTTP_200_OK
+    assert updated.json()["favicon_file"]["name"] == replacement.name
+
+    renamed = api_client.patch(
+        url,
+        {"name": "Renamed in another session"},
+        format="json",
+        HTTP_CLIENTSESSIONID="other",
+    )
+    assert renamed.status_code == HTTP_200_OK
+
+    for command, expected in [("undo", original), ("redo", replacement)]:
+        response = api_client.patch(
+            reverse(f"api:user:{command}"),
+            scopes,
+            format="json",
+            HTTP_CLIENTSESSIONID="test",
+        )
+        assert response.status_code == HTTP_200_OK
+        assert response.json()["result_code"] == UndoRedoResultCodeField.SUCCESS
+        builder.refresh_from_db()
+        assert builder.favicon_file_id == expected.id
+        assert builder.name == "Renamed in another session"
 
 
 @pytest.mark.django_db

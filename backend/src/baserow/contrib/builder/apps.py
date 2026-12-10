@@ -201,6 +201,7 @@ class BuilderConfig(AppConfig):
             ChoiceElementType,
             ColumnElementType,
             DateTimePickerElementType,
+            DurationInputElementType,
             FooterElementType,
             FormContainerElementType,
             HeaderElementType,
@@ -237,6 +238,7 @@ class BuilderConfig(AppConfig):
         element_type_registry.register(CheckboxElementType())
         element_type_registry.register(IFrameElementType())
         element_type_registry.register(DateTimePickerElementType())
+        element_type_registry.register(DurationInputElementType())
         element_type_registry.register(HeaderElementType())
         element_type_registry.register(FooterElementType())
         element_type_registry.register(MenuElementType())

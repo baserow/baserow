@@ -333,7 +333,7 @@ describe('TextFilterWidget input', () => {
       props: { widget: config },
     })
     const input = wrapper.get('input')
-    const field = wrapper.get('.dashboard-text-filter-widget__input')
+    const field = wrapper.get('.form-input')
     const errorHint =
       '.control__label .dashboard-text-filter-widget__input-error'
     expect(input.element.value).toBe('0')

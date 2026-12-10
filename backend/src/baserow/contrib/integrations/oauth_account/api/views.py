@@ -114,7 +114,7 @@ class OAuthAccountConfigView(APIView):
     @map_exceptions(EXCEPTIONS)
     def get(self, request, integration_type: str):
         handler = OAuthAccountHandler(
-            get_oauth_account_integration_type(integration_type)
+            get_oauth_account_integration_type(integration_type, request.user)
         )
         provider = handler.provider
         return Response(
@@ -166,7 +166,7 @@ class OAuthAccountStartView(APIView):
     @validate_body(OAuthAccountStartSerializer, return_validated=True)
     def post(self, request, data: dict, integration_type: str):
         service = OAuthAccountService(
-            get_oauth_account_integration_type(integration_type)
+            get_oauth_account_integration_type(integration_type, request.user)
         )
         url = service.start_sign_in(
             request.user,
@@ -221,7 +221,7 @@ class OAuthAccountCompleteView(APIView):
     def post(self, request, data: dict, integration_type: str):
         completed = ConnectOAuthAccountActionType.do(
             request.user,
-            get_oauth_account_integration_type(integration_type),
+            get_oauth_account_integration_type(integration_type, request.user),
             data["state"],
             data["code"],
             data["error"],
@@ -260,7 +260,7 @@ class OAuthAccountDisconnectView(APIView):
     def post(self, request, integration_type: str, integration_id: int):
         integration = DisconnectOAuthAccountActionType.do(
             request.user,
-            get_oauth_account_integration_type(integration_type),
+            get_oauth_account_integration_type(integration_type, request.user),
             integration_id,
         )
         return Response(_serialize(integration))

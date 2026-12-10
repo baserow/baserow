@@ -12,6 +12,8 @@ Add/remove features flags to the list below:
   frontend), not individual users. It is disabled by default. When disabled, stored
   policies remain intact but do not restrict associations; new nonempty policy
   writes are rejected, and explicit clearing remains available.
+- `microsoft-integration` — the Microsoft integration: connecting a Microsoft account
+  and acting as it.
 
 ## Enabling feature flags
 

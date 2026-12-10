@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  DateFilterWidgetType,
   TextFilterWidgetType,
   SummaryWidgetType,
 } from '@baserow/modules/dashboard/widgetTypes'
@@ -94,4 +95,18 @@ test('choice selector creates a dropdown filter with raw field selection', () =>
     multiple: false,
     options: { mode: 'raw', formula: '' },
   })
+})
+
+test('a linked widget shows both range endpoints in the configured format', () => {
+  const type = new DateFilterWidgetType({ app })
+  expect(
+    type.getDisplayValue(
+      { mode: 'range', date_format: 'EU' },
+      {
+        start: '2026-11-29',
+        end: '2026-12-01',
+      }
+    )
+  ).toBe('29/11/2026 – 01/12/2026')
+  expect(type.getDisplayValue({ mode: 'range' }, '')).toBe('')
 })

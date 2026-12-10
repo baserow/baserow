@@ -7,25 +7,11 @@
       :error="v$.values.date_format.$error"
       class="margin-bottom-2"
     >
-      <Dropdown
+      <DateFormatDropdown
         v-model="v$.values.date_format.$model"
         :error="v$.values.date_format.$error"
-        :fixed-items="true"
         @hide="v$.values.date_format.$touch"
-      >
-        <DropdownItem
-          :name="$t('fieldDateSubForm.dateFormatEuropean') + ' (20/02/2020)'"
-          value="EU"
-        ></DropdownItem>
-        <DropdownItem
-          :name="$t('fieldDateSubForm.dateFormatUS') + ' (02/20/2020)'"
-          value="US"
-        ></DropdownItem>
-        <DropdownItem
-          :name="$t('fieldDateSubForm.dateFormatISO') + ' (2020-02-20)'"
-          value="ISO"
-        ></DropdownItem>
-      </Dropdown>
+      />
     </FormGroup>
 
     <Checkbox v-model="values.date_include_time">{{
@@ -113,9 +99,15 @@ import { useVuelidate } from '@vuelidate/core'
 import form from '@baserow/modules/core/mixins/form'
 import fieldSubForm from '@baserow/modules/database/mixins/fieldSubForm'
 import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdown'
+import DateFormatDropdown from '@baserow/modules/database/components/field/DateFormatDropdown'
+import {
+  getSupportedDateFormat,
+  getSupportedTimeFormat,
+} from '@baserow/modules/database/utils/date'
 export default {
   name: 'FieldDateSubForm',
   components: {
+    DateFormatDropdown,
     PaginatedDropdown,
   },
   mixins: [form, fieldSubForm],
@@ -163,13 +155,6 @@ export default {
     },
   },
   watch: {
-    'values.date_time_format'(newValue, oldValue) {
-      // For formula fields date_time_format is nullable, ensure it is set to the
-      // default otherwise we will be sending nulls to the server.
-      if (newValue == null) {
-        this.values.date_time_format = '24'
-      }
-    },
     'values.date_include_time'(newValue, oldValue) {
       // For formula fields date_include_time is nullable, ensure it is set to the
       // default otherwise we will be sending nulls to the server.
@@ -186,6 +171,18 @@ export default {
     },
   },
   methods: {
+    getDefaultValues() {
+      const values = form.methods.getDefaultValues.call(this)
+      if ('date_format' in values) {
+        values.date_format = getSupportedDateFormat(values.date_format)
+      }
+      if ('date_time_format' in values) {
+        values.date_time_format = getSupportedTimeFormat(
+          values.date_time_format
+        )
+      }
+      return values
+    },
     fetchTimezonePage(page, search) {
       const pageSize = this.pageSize
       const start = (page - 1) * pageSize

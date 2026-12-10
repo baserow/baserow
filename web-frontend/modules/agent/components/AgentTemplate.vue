@@ -84,7 +84,7 @@
         <div class="agent-chat__footer">
           <div class="agent-chat__shared">
             <i
-              class="agent-chat__shared-icon iconoir-info-empty"
+              class="agent-chat__shared-icon iconoir-info-circle"
               aria-hidden="true"
             ></i>
             <span class="agent-chat__shared-text">{{

@@ -122,6 +122,10 @@ class DispatchContext(RuntimeFormulaContext, ABC):
         self.resolved_values = resolved_values
         super().__init__()
 
+    # Contexts with a viewer timezone can interpret a plain ISO date in a
+    # service filter as a calendar day in the target field's local time.
+    runtime_filter_timezone: str | None = None
+
     def get_runtime_filters(self, service: Service) -> list[dict]:
         """Return additional groups applied with AND after the stored service filters."""
         return []

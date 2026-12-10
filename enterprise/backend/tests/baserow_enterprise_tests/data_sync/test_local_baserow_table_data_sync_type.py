@@ -1545,6 +1545,121 @@ def test_change_source_table_with_changing_synced_fields(
 @pytest.mark.django_db
 @pytest.mark.data_sync
 @override_settings(DEBUG=True)
+@pytest.mark.parametrize(
+    "changes,expected_status,synced_as_editor",
+    [
+        (
+            lambda s: {
+                "source_table_id": s["private"].id,
+                "source_table_view_id": None,
+            },
+            HTTP_400_BAD_REQUEST,
+            None,
+        ),
+        (lambda s: {"source_table_view_id": None}, HTTP_400_BAD_REQUEST, None),
+        (
+            lambda s: {"source_table_view_id": s["everything"].id},
+            HTTP_400_BAD_REQUEST,
+            None,
+        ),
+        (
+            lambda s: {"synced_properties": [*s["keys"], f"field_{s['team'].id}"]},
+            HTTP_400_BAD_REQUEST,
+            None,
+        ),
+        (lambda s: {"auto_add_new_properties": True}, HTTP_400_BAD_REQUEST, None),
+        (
+            lambda s: {
+                "source_table_id": s["salaries"].id,
+                "source_table_view_id": s["names_only"].id,
+                "delete_unmatched_rows": False,
+            },
+            HTTP_200_OK,
+            False,
+        ),
+        (lambda s: {"synced_properties": ["id"]}, HTTP_200_OK, False),
+        (
+            lambda s: {
+                "source_table_id": s["tasks"].id,
+                "source_table_view_id": None,
+                "synced_properties": ["id", f"field_{s['tasks_name'].id}"],
+            },
+            HTTP_200_OK,
+            True,
+        ),
+    ],
+)
+def test_update_data_sync_source_is_read_as_the_editor(
+    enterprise_data_fixture, api_client, changes, expected_status, synced_as_editor
+):
+    enterprise_data_fixture.enable_enterprise()
+    alice = enterprise_data_fixture.create_user()
+    bob, token = enterprise_data_fixture.create_user_and_token()
+    workspace = enterprise_data_fixture.create_workspace(user=alice)
+    enterprise_data_fixture.create_user_workspace(user=bob, workspace=workspace)
+    ops = enterprise_data_fixture.create_database_application(workspace=workspace)
+    tasks = enterprise_data_fixture.create_database_table(database=ops)
+    tasks_name = enterprise_data_fixture.create_text_field(table=tasks, primary=True)
+
+    hr = enterprise_data_fixture.create_database_application(user=alice)
+    salaries = enterprise_data_fixture.create_database_table(database=hr)
+    name = enterprise_data_fixture.create_text_field(table=salaries, primary=True)
+    salary = enterprise_data_fixture.create_number_field(table=salaries)
+    team = enterprise_data_fixture.create_text_field(table=salaries)
+    names_only = enterprise_data_fixture.create_grid_view(table=salaries)
+    enterprise_data_fixture.create_grid_view_field_option(
+        names_only, salary, hidden=True
+    )
+    everything = enterprise_data_fixture.create_grid_view(table=salaries)
+    private = enterprise_data_fixture.create_database_table(database=hr)
+
+    keys = ["id", f"field_{name.id}"]
+    data_sync = DataSyncHandler().create_data_sync_table(
+        user=alice,
+        database=ops,
+        table_name="Mirror",
+        type_name="local_baserow_table",
+        synced_properties=keys,
+        source_table_id=salaries.id,
+        source_table_view_id=names_only.id,
+    )
+    scene = {
+        "private": private,
+        "everything": everything,
+        "keys": keys,
+        "team": team,
+        "salaries": salaries,
+        "names_only": names_only,
+        "tasks": tasks,
+        "tasks_name": tasks_name,
+    }
+
+    response = api_client.patch(
+        reverse("api:database:data_sync:item", kwargs={"data_sync_id": data_sync.id}),
+        changes(scene),
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == expected_status, response.json()
+    data_sync.refresh_from_db()
+    if expected_status == HTTP_400_BAD_REQUEST:
+        assert response.json() == {
+            "error": "ERROR_SYNC_ERROR",
+            "detail": "The authorized user doesn't have access to the table.",
+        }
+        assert data_sync.source_table_id == salaries.id
+        assert data_sync.source_table_view_id == names_only.id
+        assert data_sync.auto_add_new_properties is False
+        assert sorted(
+            data_sync.synced_properties.values_list("key", flat=True)
+        ) == sorted(keys)
+    assert data_sync.authorized_user == (bob if synced_as_editor else alice)
+
+
+@pytest.mark.django_db
+@pytest.mark.data_sync
+@override_settings(DEBUG=True)
 def test_create_data_sync_view_does_not_exist(enterprise_data_fixture):
     enterprise_data_fixture.enable_enterprise()
 

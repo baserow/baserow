@@ -47,6 +47,15 @@ export class ServiceType extends Registerable {
   }
 
   /**
+   * Whether the service works without an integration of `integrationType`,
+   * which then only adds to what it does, like the key of an API. A host form
+   * then neither requires one nor preselects one.
+   */
+  get integrationIsOptional() {
+    return false
+  }
+
+  /**
    * Extra terms a search for this service matches, besides its name and
    * description, e.g. "loop" for the iterator.
    * @returns {string[]}
@@ -146,6 +155,27 @@ export class ServiceType extends Registerable {
    */
   isInError(params) {
     return Boolean(this.getErrorMessage(params))
+  }
+
+  /**
+   * Something about a valid service its editors should know, like a key they
+   * can all read. Unlike an error, it doesn't stop the service from working.
+   * @param {object} params The service and its context, as `getErrorMessage`.
+   * @returns {string|null} The warning message, or null when there is none.
+   */
+  getWarningMessage({ service, workspace = null, application = null }) {
+    return null
+  }
+
+  /**
+   * Whether the service has a warning.
+   * Override `getWarningMessage` instead of this method so a service in warning
+   * also provides a user-facing explanation.
+   * @param {object} params The service and its context, as `getErrorMessage`.
+   * @returns {boolean} Whether the service is in warning.
+   */
+  isInWarning(params) {
+    return Boolean(this.getWarningMessage(params))
   }
 
   /**

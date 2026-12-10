@@ -7,6 +7,8 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import Token
 
+from baserow.api.two_factor_auth.errors import ERROR_TWO_FACTOR_AUTH_INVALID_TOKEN
+
 User = get_user_model()
 
 
@@ -34,7 +36,11 @@ class TwoFactorTokenAuthentication(BaseAuthentication):
         try:
             token = TwoFactorAccessToken(token_string)
         except (InvalidToken, TokenError):
-            raise exceptions.AuthenticationFailed("Invalid 2FA token.")
+            error_code, _, error_message = ERROR_TWO_FACTOR_AUTH_INVALID_TOKEN
+            raise exceptions.AuthenticationFailed(
+                detail={"detail": error_message, "error": error_code},
+                code=error_code,
+            )
 
         try:
             user_id = token.payload[jwt_settings.USER_ID_CLAIM]

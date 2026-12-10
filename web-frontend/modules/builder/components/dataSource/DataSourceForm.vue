@@ -29,9 +29,13 @@
         </FormGroup>
         <FormGroup
           v-if="!serviceType || serviceType.integrationType"
-          :label="$t('dataSourceForm.integrationLabel')"
+          :label="
+            integrationIsOptional
+              ? $t('dataSourceForm.authenticationLabel')
+              : $t('dataSourceForm.integrationLabel')
+          "
           small-label
-          required
+          :required="!integrationIsOptional"
           :error-message="getFirstErrorMessage('integration_id')"
         >
           <IntegrationDropdown
@@ -41,7 +45,16 @@
             :integrations="availableIntegrations"
             :disabled="!v$.values.type.$model"
             :integration-type="serviceType?.integrationType"
-            :placeholder="$t('dataSourceForm.integrationPlaceholder')"
+            :none-label="
+              integrationIsOptional
+                ? $t('dataSourceForm.noAuthentication')
+                : null
+            "
+            :placeholder="
+              integrationIsOptional
+                ? $t('dataSourceForm.noAuthentication')
+                : $t('dataSourceForm.integrationPlaceholder')
+            "
           />
         </FormGroup>
         <FormGroup
@@ -112,6 +125,14 @@ export default {
         kind: 'builder_data_source',
         id: this.dataSource?.id,
       })),
+      // The integration chosen in the header, which the service form can
+      // read before it's saved, and choose, e.g. one it just created.
+      dataSourceIntegrationId: computed({
+        get: () => this.values.integration_id,
+        set: (integrationId) => {
+          this.v$.values.integration_id.$model = integrationId
+        },
+      }),
     }
   },
   props: {
@@ -182,6 +203,10 @@ export default {
       )
     },
     preselectedIntegration() {
+      // An optional integration, like the key of an API, is only ever chosen.
+      if (this.integrationIsOptional) {
+        return null
+      }
       return getDefaultIntegration(this.availableIntegrations, this.builder)
     },
     integration() {
@@ -208,7 +233,18 @@ export default {
      * HTTP request, in which case there's no integration to choose.
      */
     hasNoIntegration() {
-      return Boolean(this.serviceType && !this.serviceType.integrationType)
+      return Boolean(
+        this.serviceType &&
+        (!this.serviceType.integrationType ||
+          this.serviceType.integrationIsOptional)
+      )
+    },
+    /**
+     * Whether the selected service type works with or without an integration,
+     * like an HTTP request that can carry the key of an API.
+     */
+    integrationIsOptional() {
+      return Boolean(this.serviceType?.integrationIsOptional)
     },
     existingNames() {
       return this.$store.getters['dataSource/getPageDataSources'](this.page)
@@ -245,18 +281,24 @@ export default {
         .map((integrationType) => [
           integrationType,
           this.dataSourceServiceTypes.filter(
-            (serviceType) => serviceType.integrationType === integrationType
+            (serviceType) =>
+              serviceType.integrationType === integrationType &&
+              !serviceType.integrationIsOptional
           ),
         ])
     },
     /**
-     * The service types without an integration, grouped by their own group
-     * (e.g. HTTP), in the order the groups first appear.
+     * The service types without an integration, or whose integration is
+     * optional, grouped by their own group (e.g. HTTP), in the order the groups
+     * first appear.
      */
     serviceTypesPerGroup() {
       const groups = new Map()
       this.dataSourceServiceTypes
-        .filter((serviceType) => !serviceType.integrationType)
+        .filter(
+          (serviceType) =>
+            !serviceType.integrationType || serviceType.integrationIsOptional
+        )
         .forEach((serviceType) => {
           const group = serviceType.group
           if (!groups.has(group.id)) {
@@ -298,7 +340,11 @@ export default {
     availableIntegrations(integrations) {
       // The integration request can finish after the user chooses a service.
       // Only fill a new source's empty choice; leave existing sources untouched.
-      if (this.create && this.values.integration_id === null) {
+      if (
+        this.create &&
+        this.values.integration_id === null &&
+        !this.integrationIsOptional
+      ) {
         this.v$.values.integration_id.$model =
           getDefaultIntegration(integrations, this.builder)?.id ?? null
       }

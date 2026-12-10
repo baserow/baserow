@@ -1458,6 +1458,27 @@ class LocalBaserowTableRowsListServiceTypeMixin(ListServiceTypeMixin):
 
         return [row, imported_field_dbname, *rest]
 
+    def import_context_path(
+        self, path: List[str], id_mapping: Dict[int, int], **kwargs
+    ):
+        """
+        Updates the field ids in the path.
+
+        The builder's data source context reads the table structure, so its paths
+        start with the field, e.g. `["field_1", "select_options"]`. The automation
+        previous node and current node providers read the dispatched rows, so their
+        paths start with a row index or `*`, e.g. `["*", "field_1"]`.
+        """
+
+        if len(path) >= 2 and not self._is_field_path_part(path[0]):
+            return self.import_path(path, id_mapping)
+
+        return super().import_context_path(path, id_mapping, **kwargs)
+
+    @staticmethod
+    def _is_field_path_part(part: Any) -> bool:
+        return part == "id" or str(part).startswith("field_")
+
     def get_record_names(
         self,
         service: LocalBaserowListRows,

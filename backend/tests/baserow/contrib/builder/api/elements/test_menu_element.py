@@ -176,3 +176,38 @@ def test_can_update_menu_element_items(api_client, menu_element_fixture):
             "children": [],
         },
     ]
+
+
+@pytest.mark.django_db
+def test_update_menu_element_items_without_uids(api_client, menu_element_fixture):
+    menu_element = menu_element_fixture["menu_element"]
+    token = menu_element_fixture["token"]
+
+    def menu_item(name, type, children=None):
+        item = {"name": name, "type": type, "navigation_type": "page"}
+        if children is not None:
+            item["children"] = children
+        return item
+
+    url = reverse("api:builder:element:item", kwargs={"element_id": menu_element.id})
+    response = api_client.patch(
+        url,
+        {
+            "menu_items": [
+                menu_item("Home", "link"),
+                menu_item("More", "button", children=[menu_item("Sub", "link")]),
+            ]
+        },
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    [home, more] = response.json()["menu_items"]
+    assert home["name"] == "Home"
+    assert home["children"] == []
+    assert more["name"] == "More"
+    [sub] = more["children"]
+    assert sub["name"] == "Sub"
+    assert sub["parent_menu_item"] == more["id"]
+    assert len({home["uid"], more["uid"], sub["uid"]}) == 3

@@ -1195,12 +1195,8 @@ class BaserowFormulaSingleFileType(
         to_text_func_call: "BaserowFunctionCall[UnTyped]",
         arg: "BaserowExpression[BaserowFormulaValidType]",
     ) -> "BaserowExpression[BaserowFormulaType]":
-        single_select_value = formula_function_registry.get("get_single_select_value")(
-            arg
-        )
-        return formula_function_registry.get("when_empty")(
-            single_select_value, literal("")
-        )
+        visible_name = formula_function_registry.get("get_file_visible_name")(arg)
+        return formula_function_registry.get("when_empty")(visible_name, literal(""))
 
     def get_search_expression(self, field, queryset):
         return Cast(
@@ -1257,6 +1253,42 @@ class BaserowFormulaArrayType(
             formula_field
         )
         return self.__class__(new_sub_type)
+
+    def is_blank(
+        self,
+        func_call: "BaserowFunctionCall[UnTyped]",
+        arg: "BaserowExpression[BaserowFormulaValidType]",
+    ) -> "BaserowExpression[BaserowFormulaBooleanType]":
+        # An array is stored as jsonb, so the default text comparison against ''
+        # is invalid SQL. An array is blank when it has no items.
+        equal_expr = formula_function_registry.get("equal")
+        when_empty = formula_function_registry.get("when_empty")
+        array_length = formula_function_registry.get("array_length")
+        return equal_expr(when_empty(array_length(arg), literal(0)), literal(0))
+
+    def cast_to_text(
+        self,
+        to_text_func_call: "BaserowFunctionCall[UnTyped]",
+        arg: "BaserowExpression[BaserowFormulaValidType]",
+    ) -> "BaserowExpression[BaserowFormulaType]":
+        if self.holds_files:
+            # Match how a file cell reads as text: its visible names.
+            return formula_function_registry.get("array_join_file_visible_names")(
+                arg, literal(", ")
+            )
+        return super().cast_to_text(to_text_func_call, arg)
+
+    @property
+    def holds_files(self) -> bool:
+        """
+        Whether this is a list of files, or a list of file lists as `array_agg`
+        of a file lookup gives.
+        """
+
+        sub_type = self.sub_type
+        if isinstance(sub_type, BaserowFormulaArrayType):
+            sub_type = sub_type.sub_type
+        return isinstance(sub_type, BaserowFormulaSingleFileType)
 
     def collapse_many(self, expr: "BaserowExpression[BaserowFormulaType]"):
         return expr.expression_type.sub_type.collapse_array_of_many(expr)

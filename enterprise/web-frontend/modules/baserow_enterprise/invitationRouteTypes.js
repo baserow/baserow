@@ -15,7 +15,7 @@ export class MemberInvitationRouteType extends InvitationRouteType {
   }
 
   getIconClass() {
-    return 'iconoir-add-user'
+    return 'iconoir-user-plus'
   }
 
   getName() {

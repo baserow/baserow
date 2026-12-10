@@ -7,7 +7,10 @@ from requests.exceptions import HTTPError, RequestException
 
 from advocate.exceptions import UnacceptableAddressException
 from baserow.contrib.database.data_sync.exceptions import SyncError
-from baserow.contrib.database.data_sync.utils import get_data_sync_session
+from baserow.contrib.database.data_sync.utils import (
+    get_data_sync_blocked_url_error,
+    get_data_sync_session,
+)
 from baserow.core.utils import ChildProgressBuilder
 
 from .models import (
@@ -37,7 +40,11 @@ def _first_error_message(http_error: HTTPError) -> str:
                 return messages[0]
         except Exception:
             pass
-    return str(http_error)
+        return (
+            "Could not fetch Jira issues: Jira answered with status "
+            f"{response.status_code}."
+        )
+    return "Could not fetch Jira issues from the provided URL."
 
 
 def _is_cloud_from_server_info(info: Optional[dict[str, Any]]) -> bool:
@@ -193,13 +200,15 @@ def fetch_issues(
         raise
     except UnacceptableAddressException:
         raise SyncError(
-            "The provided Jira URL is not allowed because it points to a private "
-            "address or non-standard port."
+            get_data_sync_blocked_url_error(
+                "The provided Jira URL is not allowed because it points to a private "
+                "address or non-standard port."
+            )
         )
     except HTTPError as e:
         raise SyncError(_first_error_message(e))
-    except RequestException as e:
-        raise SyncError(f"Error connecting to Jira: {str(e)}")
+    except RequestException:
+        raise SyncError("Could not fetch Jira issues from the provided URL.")
     finally:
         if progress is None:
             ChildProgressBuilder.build(progress_builder, child_total=1)

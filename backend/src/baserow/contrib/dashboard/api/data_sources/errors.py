@@ -1,7 +1,5 @@
 from rest_framework.status import HTTP_400_BAD_REQUEST, HTTP_404_NOT_FOUND
 
-from baserow.contrib.dashboard.widgets.exceptions import InvalidNumberFilterValue
-
 ERROR_DASHBOARD_DATA_SOURCE_DOES_NOT_EXIST = (
     "ERROR_DASHBOARD_DATA_SOURCE_DOES_NOT_EXIST",
     HTTP_404_NOT_FOUND,
@@ -17,7 +15,7 @@ ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED = (
 ERROR_INVALID_DASHBOARD_FILTER_VALUE = (
     "ERROR_INVALID_DASHBOARD_FILTER_VALUE",
     HTTP_400_BAD_REQUEST,
-    InvalidNumberFilterValue.default_detail,
+    "{e.message}",
 )
 
 ERROR_DASHBOARD_DATA_DOES_NOT_EXIST = (

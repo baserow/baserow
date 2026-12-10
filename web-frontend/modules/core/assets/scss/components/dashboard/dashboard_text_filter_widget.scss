@@ -1,4 +1,4 @@
-.dashboard-text-filter-widget {
+.dashboard-filter-widget {
   min-width: 0;
 
   // As tall as the "Not applied" badge, so filters with and without it line
@@ -21,16 +21,17 @@
   .form-input__wrapper {
     min-width: 0;
   }
+}
 
-  .form-input__suffix {
-    flex-shrink: 0;
-    padding: 0 16px 0 4px;
-    border-left: 0;
-    background: transparent;
+.dashboard-filter-widget .form-input__suffix,
+.dashboard-date-range__fields .form-input__suffix {
+  flex-shrink: 0;
+  padding: 0 16px 0 4px;
+  border-left: 0;
+  background: transparent;
 
-    &:empty {
-      display: none;
-    }
+  &:empty {
+    display: none;
   }
 }
 
@@ -44,11 +45,11 @@
   cursor: help;
 }
 
-.dashboard-text-filter-widget__not-applied {
+.dashboard-filter-widget__not-applied {
   margin-left: auto;
 }
 
-.dashboard-text-filter-widget__input--active .form-input__icon-left {
+.dashboard-filter-widget__input--active .form-input__icon-left {
   color: $palette-blue-500;
 }
 
@@ -94,14 +95,13 @@
   padding: 8px 4px 12px;
 }
 
-.dashboard-widget--layout-editable
-  .dashboard-text-filter-widget
-  > .control__label {
+.dashboard-widget--layout-editable .dashboard-filter-widget > .control__label {
   cursor: move;
 }
 
 .dashboard-widget--selected
-  .dashboard-text-filter-widget__input:not(.form-input--error),
+  .dashboard-filter-widget
+  .form-input:not(.form-input--error),
 .dashboard-widget--selected
   .dashboard-text-filter-widget__dropdown
   .dropdown__selected {
@@ -116,7 +116,7 @@
   padding-right: 52px;
 }
 
-.dashboard-widget .dashboard-text-filter-widget .widget__header-context-menu {
+.dashboard-widget .dashboard-filter-widget .widget__header-context-menu {
   position: static;
   width: auto;
   margin-left: 0;
@@ -129,4 +129,37 @@
     box-shadow: none;
     color: $palette-neutral-700;
   }
+}
+
+.dashboard-date-range__trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: $palette-neutral-1200;
+  font: inherit;
+  cursor: pointer;
+
+  span {
+    @extend %ellipsis;
+  }
+
+  i {
+    flex-shrink: 0;
+    color: $palette-neutral-700;
+  }
+}
+
+.dashboard-date-range__context {
+  width: min(280px, calc(100vw - 24px));
+  padding: 16px;
+}
+
+.dashboard-date-range__fields {
+  display: grid;
+  gap: 12px;
 }

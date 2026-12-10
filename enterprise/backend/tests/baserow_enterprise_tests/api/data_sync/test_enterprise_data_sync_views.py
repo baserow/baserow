@@ -8,6 +8,7 @@ import pytest
 from rest_framework.status import (
     HTTP_200_OK,
     HTTP_204_NO_CONTENT,
+    HTTP_400_BAD_REQUEST,
     HTTP_402_PAYMENT_REQUIRED,
 )
 
@@ -277,6 +278,18 @@ def test_update_data_sync_enable_two_way_sync_supported_type(
         url,
         {
             "two_way_sync": True,
+        },
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_DATA_SYNC_CREDENTIAL_REQUIRED"
+
+    response = api_client.patch(
+        url,
+        {
+            "two_way_sync": True,
+            "postgresql_password": default_database["PASSWORD"],
         },
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",

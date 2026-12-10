@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 11:53+0000\n"
+"POT-Creation-Date: 2026-12-09 12:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -53,13 +53,13 @@ msgstr ""
 msgid "Last name"
 msgstr ""
 
-#: src/baserow/contrib/builder/data_providers/data_provider_types.py:789
+#: src/baserow/contrib/builder/data_providers/data_provider_types.py:940
 #, python-format
 msgid "%(user_source_name)s member"
 msgstr ""
 
 #: src/baserow/contrib/builder/data_sources/actions.py:29
-#: src/baserow/contrib/builder/workflow_actions/actions.py:36
+#: src/baserow/contrib/builder/workflow_actions/actions.py:37
 #, python-format
 msgid "of page (%(page_id)s) in builder \"%(builder_name)s\" (%(builder_id)s)."
 msgstr ""
@@ -82,165 +82,169 @@ msgstr ""
 msgid "Data source (%(data_source_id)s) updated"
 msgstr ""
 
-#: src/baserow/contrib/builder/data_sources/actions.py:206
+#: src/baserow/contrib/builder/data_sources/actions.py:228
 msgid "Delete data source"
 msgstr ""
 
-#: src/baserow/contrib/builder/data_sources/actions.py:207
+#: src/baserow/contrib/builder/data_sources/actions.py:229
 #, python-format
 msgid "Data source (%(data_source_id)s) deleted"
 msgstr ""
 
-#: src/baserow/contrib/builder/data_sources/actions.py:262
+#: src/baserow/contrib/builder/data_sources/actions.py:284
 msgid "Move data source"
 msgstr ""
 
-#: src/baserow/contrib/builder/data_sources/actions.py:263
+#: src/baserow/contrib/builder/data_sources/actions.py:285
 #, python-format
 msgid "Data source (%(data_source_id)s) moved"
 msgstr ""
 
-#: src/baserow/contrib/builder/data_sources/service.py:173
+#: src/baserow/contrib/builder/data_sources/service.py:174
 msgid "Data source"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/actions.py:48
+#: src/baserow/contrib/builder/elements/actions.py:52
 msgid "Create element"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/actions.py:49
+#: src/baserow/contrib/builder/elements/actions.py:53
 #, python-format
 msgid "Element (%(element_id)s) created"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/actions.py:107
+#: src/baserow/contrib/builder/elements/actions.py:111
 msgid "Update element"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/actions.py:108
+#: src/baserow/contrib/builder/elements/actions.py:112
 #, python-format
 msgid "Element (%(element_id)s) updated"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/actions.py:161
+#: src/baserow/contrib/builder/elements/actions.py:205
 msgid "Delete element"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/actions.py:162
+#: src/baserow/contrib/builder/elements/actions.py:206
 #, python-format
 msgid "Element (%(element_id)s) deleted"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/actions.py:217
+#: src/baserow/contrib/builder/elements/actions.py:261
 msgid "Duplicate element"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/actions.py:218
+#: src/baserow/contrib/builder/elements/actions.py:262
 #, python-format
 msgid "Element (%(element_id)s) duplicated"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/actions.py:278
+#: src/baserow/contrib/builder/elements/actions.py:322
 msgid "Move element"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/actions.py:279
+#: src/baserow/contrib/builder/elements/actions.py:323
 #, python-format
 msgid "Element (%(element_id)s) moved"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:144
+#: src/baserow/contrib/builder/elements/element_types.py:151
 msgid "Column"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:353
+#: src/baserow/contrib/builder/elements/element_types.py:363
 msgid "Form"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:428
+#: src/baserow/contrib/builder/elements/element_types.py:438
 msgid "Container"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:440
+#: src/baserow/contrib/builder/elements/element_types.py:453
 msgid "Table"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:505
+#: src/baserow/contrib/builder/elements/element_types.py:518
 msgid "Repeat"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:573
+#: src/baserow/contrib/builder/elements/element_types.py:586
 msgid "Record selector"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:834
+#: src/baserow/contrib/builder/elements/element_types.py:850
 msgid "Heading"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:901
+#: src/baserow/contrib/builder/elements/element_types.py:920
 msgid "Text"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:1123
+#: src/baserow/contrib/builder/elements/element_types.py:1148
 msgid "Link"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:1261
+#: src/baserow/contrib/builder/elements/element_types.py:1286
 msgid "Image"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:1431
+#: src/baserow/contrib/builder/elements/element_types.py:1459
 msgid "Rating"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:1478
+#: src/baserow/contrib/builder/elements/element_types.py:1506
 msgid "Rating input"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:1568
+#: src/baserow/contrib/builder/elements/element_types.py:1599
 msgid "Input text"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:1716
+#: src/baserow/contrib/builder/elements/element_types.py:1747
 msgid "Button"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:1764
+#: src/baserow/contrib/builder/elements/element_types.py:1795
 msgid "Checkbox"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:1842
+#: src/baserow/contrib/builder/elements/element_types.py:1876
 msgid "Choice"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:2187
+#: src/baserow/contrib/builder/elements/element_types.py:2242
 msgid "Iframe"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:2259
+#: src/baserow/contrib/builder/elements/element_types.py:2314
 msgid "Date time picker"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:2407
+#: src/baserow/contrib/builder/elements/element_types.py:2445
+msgid "Duration input"
+msgstr ""
+
+#: src/baserow/contrib/builder/elements/element_types.py:2600
 msgid "Shared header"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:2417
+#: src/baserow/contrib/builder/elements/element_types.py:2610
 msgid "Shared footer"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/element_types.py:2427
+#: src/baserow/contrib/builder/elements/element_types.py:2625
 msgid "Menu"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/mixins.py:748
-#: src/baserow/contrib/builder/elements/mixins.py:753
-#: src/baserow/contrib/builder/elements/mixins.py:758
+#: src/baserow/contrib/builder/elements/mixins.py:870
+#: src/baserow/contrib/builder/elements/mixins.py:875
+#: src/baserow/contrib/builder/elements/mixins.py:880
 #, python-format
 msgid "Column %(count)s"
 msgstr ""
 
-#: src/baserow/contrib/builder/elements/registries.py:68
+#: src/baserow/contrib/builder/elements/registries.py:71
 msgid "Unnamed element"
 msgstr ""
 
@@ -295,37 +299,122 @@ msgstr ""
 msgid "Pages ordered"
 msgstr ""
 
-#: src/baserow/contrib/builder/workflow_actions/actions.py:57
-msgid "Create workflow action"
+#: src/baserow/contrib/builder/tools/actions.py:50
+#, python-format
+msgid "Listing actions on %(name)s..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/actions.py:76
+#, python-format
+msgid "Creating %(type)s action..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/actions.py:193
+#, python-format
+msgid "Adding field mapping to action %(id)d..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/actions.py:222
+#, python-format
+msgid "Updating action %(id)d..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/applications.py:65
+#, python-format
+msgid "Creating application %(name)s..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/data_sources.py:48
+#, python-format
+msgid "Listing data sources on %(name)s..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/data_sources.py:77
+#, python-format
+msgid "Creating data source '%(name)s'..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/data_sources.py:184
+#, python-format
+msgid "Updating data source %(id)d..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/elements.py:64
+#, python-format
+msgid "Listing elements on %(name)s..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/elements.py:103
+#, python-format
+msgid "Creating %(count)d elements on %(name)s..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/elements.py:366
+#, python-format
+msgid "Updating element %(id)d..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/elements.py:492
+#, python-format
+msgid "Styling element %(id)d..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/elements.py:528
+#, python-format
+msgid "Moving element %(id)d..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/pages.py:58
+#, python-format
+msgid "Listing pages in %(app_name)s..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/pages.py:106
+#, python-format
+msgid "Creating page %(name)s..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/pages.py:161
+#, python-format
+msgid "Updating page %(id)d..."
+msgstr ""
+
+#: src/baserow/contrib/builder/tools/themes.py:159
+#, python-format
+msgid "Applying %(theme)s theme to %(app)s..."
 msgstr ""
 
 #: src/baserow/contrib/builder/workflow_actions/actions.py:58
+msgid "Create workflow action"
+msgstr ""
+
+#: src/baserow/contrib/builder/workflow_actions/actions.py:59
 #, python-format
 msgid "Workflow action (%(workflow_action_id)s) created"
 msgstr ""
 
-#: src/baserow/contrib/builder/workflow_actions/actions.py:120
+#: src/baserow/contrib/builder/workflow_actions/actions.py:121
 msgid "Update workflow action"
 msgstr ""
 
-#: src/baserow/contrib/builder/workflow_actions/actions.py:121
+#: src/baserow/contrib/builder/workflow_actions/actions.py:122
 #, python-format
 msgid "Workflow action (%(workflow_action_id)s) updated"
 msgstr ""
 
-#: src/baserow/contrib/builder/workflow_actions/actions.py:188
+#: src/baserow/contrib/builder/workflow_actions/actions.py:194
 msgid "Delete workflow action"
 msgstr ""
 
-#: src/baserow/contrib/builder/workflow_actions/actions.py:189
+#: src/baserow/contrib/builder/workflow_actions/actions.py:195
 #, python-format
 msgid "Workflow action (%(workflow_action_id)s) deleted"
 msgstr ""
 
-#: src/baserow/contrib/builder/workflow_actions/actions.py:244
+#: src/baserow/contrib/builder/workflow_actions/actions.py:250
 msgid "Order workflow actions"
 msgstr ""
 
-#: src/baserow/contrib/builder/workflow_actions/actions.py:245
+#: src/baserow/contrib/builder/workflow_actions/actions.py:251
 msgid "Workflow actions ordered"
 msgstr ""

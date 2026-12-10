@@ -119,7 +119,7 @@ describe('CalendarView component', () => {
         _: {
           type: {
             type: 'database',
-            iconClass: 'iconoir-db',
+            iconClass: 'iconoir-database',
             name: 'Database',
             hasSidebarComponent: true,
           },
@@ -204,7 +204,7 @@ describe('CalendarView component', () => {
         _: {
           type: {
             type: 'database',
-            iconClass: 'iconoir-db',
+            iconClass: 'iconoir-database',
             name: 'Database',
             hasSidebarComponent: true,
           },

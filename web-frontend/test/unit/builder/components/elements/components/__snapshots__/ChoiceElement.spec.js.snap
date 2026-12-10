@@ -24,10 +24,14 @@ exports[`ChoiceElement > as default 1`] = `
           
           <div
             class="ab-dropdown choice-element"
-            tabindex="0"
           >
             <a
+              aria-controls="ab-dropdown-listbox-v-0-0-1"
+              aria-expanded="false"
+              aria-label="elementType.choice"
               class="ab-dropdown__selected"
+              role="combobox"
+              tabindex="0"
             >
               
               <span
@@ -45,7 +49,10 @@ exports[`ChoiceElement > as default 1`] = `
             >
               <!--v-if-->
               <ul
+                aria-label="elementType.choice"
                 class="select__items"
+                id="ab-dropdown-listbox-v-0-0-1"
+                role="listbox"
                 style="display: none;"
                 tabindex="-1"
               >
@@ -54,6 +61,7 @@ exports[`ChoiceElement > as default 1`] = `
               </ul>
               <div
                 class="select__items--empty"
+                role="status"
               >
                 
                 dropdown.empty
@@ -184,10 +192,14 @@ exports[`ChoiceElement > as manual dropdown 1`] = `
           
           <div
             class="ab-dropdown choice-element"
-            tabindex="0"
           >
             <a
+              aria-controls="ab-dropdown-listbox-v-0-0-1"
+              aria-expanded="false"
+              aria-label="elementType.choice"
               class="ab-dropdown__selected"
+              role="combobox"
+              tabindex="0"
             >
               
               <span
@@ -205,15 +217,21 @@ exports[`ChoiceElement > as manual dropdown 1`] = `
             >
               <!--v-if-->
               <ul
+                aria-label="elementType.choice"
                 class="select__items prevent-scroll"
+                id="ab-dropdown-listbox-v-0-0-1"
+                role="listbox"
                 tabindex="-1"
               >
                 
                 
                 <li
+                  aria-selected="false"
                   class="ab-dropdownitem__item ab-dropdownitem__item--no-options ab-dropdownitem__item--single"
+                  id="ab-dropdown-option-v-0-0-2"
+                  role="option"
                 >
-                  <a
+                  <div
                     class="ab-dropdownitem__item-link"
                   >
                     <div
@@ -232,15 +250,18 @@ exports[`ChoiceElement > as manual dropdown 1`] = `
                       
                     </div>
                     <!--v-if-->
-                  </a>
+                  </div>
                   <i
                     class="ab-dropdownitem__item-active-icon iconoir-check"
                   />
                 </li>
                 <li
+                  aria-selected="false"
                   class="ab-dropdownitem__item ab-dropdownitem__item--no-options ab-dropdownitem__item--single"
+                  id="ab-dropdown-option-v-0-0-3"
+                  role="option"
                 >
-                  <a
+                  <div
                     class="ab-dropdownitem__item-link"
                   >
                     <div
@@ -259,7 +280,7 @@ exports[`ChoiceElement > as manual dropdown 1`] = `
                       
                     </div>
                     <!--v-if-->
-                  </a>
+                  </div>
                   <i
                     class="ab-dropdownitem__item-active-icon iconoir-check"
                   />

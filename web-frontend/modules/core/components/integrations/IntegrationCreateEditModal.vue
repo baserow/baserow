@@ -92,6 +92,15 @@ export default {
       required: false,
       default: () => [],
     },
+    /**
+     * Values a new integration starts with instead of the defaults of its
+     * type, like ones taken from where it's going to be used.
+     */
+    prefillValues: {
+      type: Object,
+      required: false,
+      default: null,
+    },
   },
   emits: ['created'],
   data() {
@@ -130,7 +139,11 @@ export default {
         this.integrations.map(({ name }) => name)
       )
 
-      return { name, ...this.actualIntegrationType.getDefaultValues() }
+      return {
+        name,
+        ...this.actualIntegrationType.getDefaultValues(),
+        ...this.prefillValues,
+      }
     },
     /**
      * The integration's own form created it, e.g. after a sign-in, and stored

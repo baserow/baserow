@@ -10,7 +10,12 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 from baserow.api.sessions import get_untrusted_client_session_id
 from baserow.contrib.builder.action_scopes import PageActionScopeType
 from baserow.contrib.builder.elements.exceptions import ElementDoesNotExist
-from baserow.contrib.builder.elements.models import Element, LinkElement, TableElement
+from baserow.contrib.builder.elements.models import (
+    DurationInputElement,
+    Element,
+    LinkElement,
+    TableElement,
+)
 from baserow.contrib.builder.pages.exceptions import PageDoesNotExist
 from baserow.contrib.builder.tools import (
     elements,
@@ -1109,6 +1114,81 @@ def test_record_selector_and_datetime_picker_store_their_default_value(
     assert [(e["element_id"], e["field"]) for e in result["formula_errors"]] == [
         (ids["described"], "default_value")
     ]
+
+
+@pytest.mark.django_db
+def test_a_duration_input_is_created_with_its_format(builder_ctx):
+    result = elements.create_form_elements(
+        builder_ctx["ctx"],
+        builder_ctx["page"].id,
+        [
+            FormElementCreate(ref="form", type="form_container"),
+            FormElementCreate(
+                ref="spent",
+                type="duration_input",
+                parent_element="form",
+                label="Time spent",
+                placeholder="e.g. 1:30",
+                default_value="1:30",
+                required=True,
+                duration_format="h:mm:ss",
+            ),
+            FormElementCreate(
+                ref="plain", type="duration_input", parent_element="form"
+            ),
+        ],
+    )
+
+    ids = result["ref_to_id_map"]
+    assert not result.get("errors")
+    spent = saved(ids["spent"])
+    assert isinstance(spent, DurationInputElement)
+    assert spent.duration_format == "h:mm:ss"
+    assert spent.required is True
+    assert spent.label["formula"] == "'Time spent'"
+    assert spent.placeholder["formula"] == "'e.g. 1:30'"
+    assert spent.default_value["formula"] == "'1:30'"
+    assert saved(ids["plain"]).duration_format == "h:mm"
+
+
+@pytest.mark.django_db
+def test_update_a_duration_input_changes_its_format(builder_ctx):
+    ctx = builder_ctx["ctx"]
+    result = elements.create_form_elements(
+        ctx,
+        builder_ctx["page"].id,
+        [
+            FormElementCreate(ref="form", type="form_container"),
+            FormElementCreate(
+                ref="spent",
+                type="duration_input",
+                parent_element="form",
+                required=True,
+                duration_format="h:mm:ss",
+            ),
+        ],
+    )
+    element_id = result["ref_to_id_map"]["spent"]
+
+    elements.update_element(
+        ctx, element_id, ElementEdits(duration_format="d h", required=False)
+    )
+
+    element = saved(element_id)
+    assert element.duration_format == "d h"
+    assert element.required is False
+
+
+@pytest.mark.django_db
+def test_duration_format_is_refused_for_another_element(data_fixture, builder_ctx):
+    heading = data_fixture.create_builder_heading_element(
+        page=builder_ctx["page"], value="'Old'"
+    )
+
+    with pytest.raises(ToolInputError, match="Unsupported properties"):
+        elements.update_element(
+            builder_ctx["ctx"], heading.id, ElementEdits(duration_format="d h")
+        )
 
 
 @pytest.mark.django_db
@@ -2714,3 +2794,34 @@ def test_generated_table_formulas_leave_the_prefetched_columns_alone(data_fixtur
     )
 
     assert table.fields.get().config["value"]["formula"] == "''"
+
+
+@pytest.mark.django_db
+def test_a_default_value_reads_only_the_form_inputs_placed_before_it(builder_ctx):
+    ctx = builder_ctx["ctx"]
+    result = elements.create_form_elements(
+        ctx,
+        builder_ctx["page"].id,
+        [
+            FormElementCreate(ref="first", type="input_text", label="First"),
+            FormElementCreate(ref="second", type="input_text", label="Second"),
+        ],
+    )
+    first, second = result["ref_to_id_map"]["first"], result["ref_to_id_map"]["second"]
+    reads_first = f"get('form_data.{first}')"
+
+    stored = elements.update_element(
+        ctx, second, ElementEdits(default_value=reads_first)
+    )
+    previous = saved(first).default_value["formula"]
+    refused = elements.update_element(
+        ctx, first, ElementEdits(default_value=f"get('form_data.{second}')")
+    )
+
+    assert "formula_errors" not in stored
+    assert saved(second).default_value["formula"] == reads_first
+    assert [(e["element_id"], e["field"]) for e in refused["formula_errors"]] == [
+        (first, "default_value")
+    ]
+    assert "placed before it" in refused["formula_errors"][0]["error"]
+    assert saved(first).default_value["formula"] == previous

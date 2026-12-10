@@ -54,7 +54,7 @@ from baserow.contrib.builder.workflow_actions.handler import (
     BuilderWorkflowActionHandler,
 )
 from baserow.core.cache import global_cache
-from baserow.core.exceptions import IdDoesNotExist
+from baserow.core.exceptions import IdDoesNotExist, PermissionException
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.psycopg import is_unique_violation_error
 from baserow.core.registries import ImportExportConfig
@@ -88,6 +88,29 @@ class PageHandler:
             return base_queryset.select_related("builder__workspace").get(id=page_id)
         except Page.DoesNotExist:
             raise PageDoesNotExist()
+
+    def get_editor_page(
+        self, page_id: int, base_queryset: Optional[QuerySet] = None
+    ) -> Page:
+        """
+        Gets a page for a builder editor endpoint, refusing a page that belongs
+        to a published application. The editor page endpoints answer for draft
+        pages only; a published copy must be read through the public endpoints,
+        which return the stripped public serializers. This mirrors the check the
+        editor dispatch views already apply.
+
+        :param page_id: The ID of the page.
+        :param base_queryset: Can be provided to filter or tune the queryset.
+        :raises PageDoesNotExist: If the page doesn't exist.
+        :raises PermissionException: If the page belongs to a published
+            application.
+        :return: The model instance of the Page.
+        """
+
+        page = self.get_page(page_id, base_queryset=base_queryset)
+        if page.builder.is_published:
+            raise PermissionException()
+        return page
 
     def get_shared_page(self, builder: Builder) -> Page:
         """

@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Decode UTF-16 CSV files with a byte order mark and warn when a CSV file contains NUL characters",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-08"
+}

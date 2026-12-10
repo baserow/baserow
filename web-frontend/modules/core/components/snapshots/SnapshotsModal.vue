@@ -279,7 +279,7 @@
       </section>
 
       <footer v-if="usage" class="snapshots-modal__footer">
-        <i class="iconoir-info-empty"></i>
+        <i class="iconoir-info-circle"></i>
         {{ $t('snapshotsModal.expiry', { days: usage.expiration_days }) }}
       </footer>
     </div>

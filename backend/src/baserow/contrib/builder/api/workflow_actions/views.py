@@ -15,7 +15,7 @@ from baserow.api.decorators import (
     validate_body,
     validate_body_custom_fields,
 )
-from baserow.api.errors import ERROR_DATABASE_DEADLOCK
+from baserow.api.errors import ERROR_DATABASE_DEADLOCK, ERROR_PERMISSION_DENIED
 from baserow.api.schemas import CLIENT_SESSION_ID_SCHEMA_PARAMETER, get_error_schema
 from baserow.api.services.errors import (
     ERROR_SERVICE_IMPROPERLY_CONFIGURED,
@@ -86,7 +86,7 @@ from baserow.contrib.builder.workflow_actions.service import (
     BuilderWorkflowActionService,
 )
 from baserow.core.db import atomic_with_retry_on_deadlock
-from baserow.core.exceptions import DeadlockException
+from baserow.core.exceptions import DeadlockException, PermissionException
 from baserow.core.services.exceptions import (
     DoesNotExist,
     InvalidContextContentDispatchException,
@@ -199,10 +199,11 @@ class BuilderWorkflowActionsView(APIView):
     @map_exceptions(
         {
             PageDoesNotExist: ERROR_PAGE_DOES_NOT_EXIST,
+            PermissionException: ERROR_PERMISSION_DENIED,
         }
     )
     def get(self, request, page_id: int):
-        page = PageHandler().get_page(page_id)
+        page = PageHandler().get_editor_page(page_id)
 
         workflow_actions = BuilderWorkflowActionService().get_workflow_actions(
             request.user, page

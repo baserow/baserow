@@ -29,7 +29,7 @@
             class="invite-input__chip-remove"
             @click.stop="remove(item)"
           >
-            <i class="iconoir-cancel"></i>
+            <i class="iconoir-xmark"></i>
           </a>
         </span>
         <input
@@ -51,7 +51,7 @@
           @mousedown.prevent
           @click.stop="clearQuery"
         >
-          <i class="iconoir-cancel"></i>
+          <i class="iconoir-xmark"></i>
         </a>
       </div>
       <WorkspaceRoleSelector
@@ -107,7 +107,7 @@
           class="invite-input__close"
           @click="close"
         >
-          <i class="iconoir-cancel"></i>
+          <i class="iconoir-xmark"></i>
         </a>
       </div>
       <ul class="invite-input__list">

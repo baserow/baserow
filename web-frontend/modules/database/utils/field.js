@@ -9,19 +9,15 @@ export function getPrimaryOrFirstField(fields) {
   return primaryField || fields[0]
 }
 
-/**
- * Checks if a given field has at least one compatible filterType
- * @param field
- * @param filterTypes
- * @returns {boolean}
- */
+/** The registry order determines the default operator for a new condition. */
+export function getFirstCompatibleFilterType(field, filterTypes) {
+  return Object.values(filterTypes).find((type) =>
+    type.fieldIsCompatible(field)
+  )
+}
+
 export function hasCompatibleFilterTypes(field, filterTypes) {
-  for (const type in filterTypes) {
-    if (filterTypes[type].fieldIsCompatible(field)) {
-      return true
-    }
-  }
-  return false
+  return getFirstCompatibleFilterType(field, filterTypes) !== undefined
 }
 
 /**

@@ -919,7 +919,8 @@
     "title": "{name} two-way sync update failed: {error}"
   },
   "twoWaySyncDeactivated": {
-    "title": "{name} two-way sync deactivated because an update failed too many times consecutively. Please manually sync, and reactivate when the problem is resolved."
+    "title": "{name} two-way sync deactivated because an update failed too many times consecutively. Please manually sync, and reactivate when the problem is resolved.",
+    "licenseUnavailable": "{name} two-way sync was turned off because the workspace's license no longer includes it. Rows still sync one way. Turn two-way sync back on after renewing the license."
   },
   "webhook": {
     "rowsEnterVieweventType": "Rows enter view"

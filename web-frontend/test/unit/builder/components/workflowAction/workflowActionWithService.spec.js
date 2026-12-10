@@ -223,8 +223,9 @@ describe('WorkflowActionWithService', () => {
 
     const wrapper = await mountAction('http_request')
 
-    expect(
-      wrapper.findComponent({ name: 'IntegrationDropdown' }).exists()
-    ).toBe(false)
+    // The only one is the request form's optional HTTP authentication.
+    const dropdowns = wrapper.findAllComponents({ name: 'IntegrationDropdown' })
+    expect(dropdowns).toHaveLength(1)
+    expect(dropdowns[0].props('noneLabel')).toBeTruthy()
   })
 })

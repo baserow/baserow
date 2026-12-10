@@ -72,6 +72,7 @@
           :fields="fields"
           :dashboard="dashboard"
           :owner="widget"
+          when-empty
           @update="$emit('update', { ...link, alternative_group: $event })"
         />
       </section>

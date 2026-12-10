@@ -8,7 +8,7 @@
           </div>
           <Button
             type="primary"
-            icon="iconoir-no-lock"
+            icon="iconoir-lock-slash"
             @click="$refs.paidFeaturesModal.show()"
           >
             {{ $t('formViewModePreviewSurvey.more') }}

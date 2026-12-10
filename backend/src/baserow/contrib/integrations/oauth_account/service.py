@@ -38,10 +38,14 @@ class CompletedSignIn:
     created: bool
 
 
-def get_oauth_account_integration_type(name: str) -> OAuthAccountIntegrationTypeMixin:
+def get_oauth_account_integration_type(
+    name: str, user: AbstractUser | None = None
+) -> OAuthAccountIntegrationTypeMixin:
     """
     :param name: An integration type name, from the URL.
-    :raises OAuthAccountTypeDoesNotExist: When it isn't an OAuth account type.
+    :param user: Who asks, for a type only some people have.
+    :raises OAuthAccountTypeDoesNotExist: When it isn't an OAuth account type,
+        or it's disabled for the user.
     :return: The integration type.
     """
 
@@ -49,7 +53,9 @@ def get_oauth_account_integration_type(name: str) -> OAuthAccountIntegrationType
         integration_type = integration_type_registry.get(name)
     except integration_type_registry.does_not_exist_exception_class as exc:
         raise OAuthAccountTypeDoesNotExist() from exc
-    if not isinstance(integration_type, OAuthAccountIntegrationTypeMixin):
+    if not isinstance(
+        integration_type, OAuthAccountIntegrationTypeMixin
+    ) or not integration_type.is_enabled(user):
         raise OAuthAccountTypeDoesNotExist()
     return integration_type
 

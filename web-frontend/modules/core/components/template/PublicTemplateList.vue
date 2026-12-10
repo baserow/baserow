@@ -95,7 +95,7 @@
             >
               <div class="template-list__card-title">
                 <div class="template-list__card-icon">
-                  <i :class="template.icon || 'iconoir-view-grid'"></i>
+                  <i :class="getTemplateIconClass(template.icon)"></i>
                 </div>
                 <div class="template-list__card-name">{{ template.name }}</div>
               </div>
@@ -151,6 +151,7 @@ import { getHumanAgoLabel } from '@baserow/modules/core/utils/date'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { isOwnTemplate } from '@baserow/modules/core/utils/userTemplate'
 import { createTemplateSearchTracker } from '@baserow/modules/core/utils/templateAnalytics'
+import { getTemplateIconClass } from '@baserow/modules/core/utils/templateIcons'
 import {
   getCategoryName,
   sortCategories,

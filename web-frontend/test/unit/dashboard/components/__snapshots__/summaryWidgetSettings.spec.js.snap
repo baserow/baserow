@@ -74,7 +74,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                               <!--v-if-->Rows
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                       </div>
                     </ul>
                     <!--v-if-->
@@ -111,7 +113,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if-->aggregateRowsDataSourceForm.notSelected
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                   </ul>
                   <!--v-if-->
                   <!--v-if-->
@@ -143,14 +147,18 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="Name">Name</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible active" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if--><i class="select__item-icon baserow-icon-hashtag"></i>
                           <!--v-if--><span class="select__item-name-text" title="Amount">Amount</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                   </ul>
                   <!--v-if-->
                   <!--v-if-->
@@ -184,7 +192,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.min">viewAggregationType.min</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -192,7 +202,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.max">viewAggregationType.max</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible active" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -200,7 +212,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.sum">viewAggregationType.sum</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -208,7 +222,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.average">viewAggregationType.average</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -216,7 +232,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.median">viewAggregationType.median</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -224,7 +242,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.stdDev">viewAggregationType.stdDev</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -232,7 +252,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.variance">viewAggregationType.variance</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -240,7 +262,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.count">viewAggregationType.count</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -248,7 +272,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.emptyCount">viewAggregationType.emptyCount</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -256,7 +282,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.notEmptyCount">viewAggregationType.notEmptyCount</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -264,7 +292,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.emptyPercentage">viewAggregationType.emptyPercentage</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -272,7 +302,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.notEmptyPercentage">viewAggregationType.notEmptyPercentage</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -280,7 +312,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.uniqueCount">viewAggregationType.uniqueCount</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                     <li class="select__item select__item--no-options visible disabled" role="listitem"><a class="select__item-link">
                         <div class="select__item-name">
                           <!--v-if-->
@@ -288,7 +322,9 @@ exports[`summary sources expose the shared filter control and save permanent con
                           <!--v-if--><span class="select__item-name-text" title="viewAggregationType.distribution">viewAggregationType.distribution</span>
                         </div>
                         <!--v-if-->
-                      </a><i class="select__item-active-icon iconoir-check"></i></li>
+                      </a><i class="select__item-active-icon iconoir-check"></i>
+                      <!--v-if-->
+                    </li>
                   </ul>
                   <!--v-if-->
                   <!--v-if-->

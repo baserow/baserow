@@ -101,7 +101,7 @@
                 :class="
                   invitationLink.has_password
                     ? 'iconoir-lock'
-                    : 'iconoir-no-lock'
+                    : 'iconoir-lock-slash'
                 "
               ></i>
             </a>

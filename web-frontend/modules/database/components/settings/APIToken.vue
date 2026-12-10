@@ -43,7 +43,7 @@
               >
                 <i
                   :class="
-                    tokenVisible ? 'iconoir-eye-off' : 'iconoir-eye-empty'
+                    tokenVisible ? 'baserow-icon-eye-off' : 'baserow-icon-eye'
                   "
                 ></i>
               </a>
