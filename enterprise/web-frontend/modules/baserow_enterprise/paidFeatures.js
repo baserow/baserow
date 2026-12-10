@@ -448,7 +448,7 @@ export class BuilderHTMLElementPaidFeature extends PaidFeature {
   }
 
   getPlan() {
-    return 'Enterprise'
+    return 'Advanced'
   }
 
   getIconClass() {

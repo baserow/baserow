@@ -55,6 +55,7 @@ COMMON_ADVANCED_FEATURES = [
     XLS_FILE_READER,
     BUILDER_GROUPED_AGGREGATE_ROWS,
     BUILDER_GRAPH_ELEMENT,
+    BUILDER_HTML_ELEMENT,
     # only self-hosted
     SSO,
 ]
@@ -107,7 +108,6 @@ class EnterpriseWithoutSupportLicenseType(AdvancedLicenseType):
     order = 100
     features = [
         *COMMON_ADVANCED_FEATURES,
-        BUILDER_HTML_ELEMENT,
         ENTERPRISE_SETTINGS,
         SECURE_FILE_SERVE,
         DATA_SCANNER,

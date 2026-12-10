@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Make the application builder HTML element available on the Advanced plan, not only on Enterprise",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-10"
+}

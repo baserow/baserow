@@ -24,6 +24,7 @@ const commonAdvancedFeatures = [
   EnterpriseFeaturesObject.XLS_FILE_READER,
   EnterpriseFeaturesObject.BUILDER_GROUPED_AGGREGATE_ROWS,
   EnterpriseFeaturesObject.BUILDER_GRAPH_ELEMENT,
+  EnterpriseFeaturesObject.BUILDER_HTML_ELEMENT,
   // Only self-hosted
   EnterpriseFeaturesObject.SSO,
 ]
@@ -116,7 +117,6 @@ export class EnterpriseWithoutSupportLicenseType extends AdvancedLicenseType {
   getFeatures() {
     return [
       ...commonAdvancedFeatures,
-      EnterpriseFeaturesObject.BUILDER_HTML_ELEMENT,
       EnterpriseFeaturesObject.ENTERPRISE_SETTINGS,
       EnterpriseFeaturesObject.DATA_SCANNER,
     ]
