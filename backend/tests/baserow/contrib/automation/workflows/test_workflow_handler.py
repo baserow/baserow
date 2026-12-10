@@ -2192,7 +2192,6 @@ def test_mark_failure_for_timed_out_history_counts_from_end_of_last_wait(
             started_on=history.started_on,
             status=HistoryStatusChoices.SUCCESS,
             resume_at=timezone.now() + datetime.timedelta(hours=3),
-            resume_state={"state": {"seconds": 10800}, "current_iterations": None},
         )
 
     with freeze_time("2026-04-16 15:00:00"):
