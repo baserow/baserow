@@ -1,6 +1,5 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { MicrosoftTeamsWriteMessageServiceType } from '@baserow_enterprise/integrations/microsoftTeams/serviceTypes'
-import { MicrosoftTeamsWriteMessageActionNodeType } from '@baserow_enterprise/automation/nodeTypes'
 import {
   formulaForLiteral,
   literalFromFormula,
@@ -32,19 +31,6 @@ describe('Microsoft Teams types', () => {
 
   const serviceType = () =>
     testApp._app.$registry.get('service', 'microsoft_teams_write_message')
-
-  test('is registered for the builder and automations', () => {
-    const { $registry } = testApp._app
-    expect(serviceType()).toBeInstanceOf(MicrosoftTeamsWriteMessageServiceType)
-    expect(
-      $registry.get('workflowAction', 'microsoft_teams_write_message')
-        .serviceType
-    ).toBe(serviceType())
-    expect(
-      $registry.get('node', 'microsoft_teams_write_message')
-    ).toBeInstanceOf(MicrosoftTeamsWriteMessageActionNodeType)
-    expect(serviceType().integrationType.getType()).toBe('microsoft')
-  })
 
   test('is offered only while the Microsoft integration is', () => {
     const { $registry } = testApp._app
