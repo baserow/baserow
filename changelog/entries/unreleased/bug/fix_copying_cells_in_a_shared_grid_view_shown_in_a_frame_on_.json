@@ -2,7 +2,7 @@
     "type": "bug",
     "message": "Fix copying cells in a shared grid view shown in a frame on another website",
     "issue_origin": "github",
-    "issue_number": null,
+    "issue_number": 7123,
     "domain": "database",
     "bullet_points": [],
     "created_at": "2026-12-10"
