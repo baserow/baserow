@@ -88,12 +88,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "destination_label",
-                    models.CharField(
+                    models.TextField(
                         blank=True,
                         db_default="",
                         default="",
                         help_text="The name of the picked channel or chat, to show without asking Microsoft.",
-                        max_length=255,
                     ),
                 ),
                 (
