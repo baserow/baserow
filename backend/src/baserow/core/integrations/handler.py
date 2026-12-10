@@ -4,7 +4,6 @@ from inspect import signature
 from typing import Any, Callable, Dict, Iterable, List, Optional, Union, cast
 from zipfile import ZipFile
 
-from django.conf import settings
 from django.core.files.storage import Storage
 from django.db import transaction
 from django.db.models import Q, QuerySet
@@ -466,7 +465,7 @@ class IntegrationHandler:
                 )
                 if type_name and subject_id is not None:
                     references.add((type_name, subject_id))
-        if references and settings.BASEROW_USE_LOCAL_CACHE:
+        if references:
             subjects = CoreHandler().get_subjects(references, include_trash=True)
             CoreHandler().get_subjects(references)
             IdentityUsagePermissionsHandler.prepare_subjects(
