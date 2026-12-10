@@ -463,10 +463,7 @@ def test_usage_policies_batch_team_data(
             )
             for policy in policies
         )
-        payloads = [
-            field.to_representation(UsagePermissions.get_named_policy(policy))
-            for policy in policies
-        ]
+        payloads = [field.to_representation(policy) for policy in policies]
     assert [payload[0]["subject_name"] for payload in payloads] == [
         teams[i % len(teams)].name for i in range(count)
     ]
@@ -515,9 +512,9 @@ def test_usage_team_data_refreshes_after_mutations(
         team.name = "Updated team"
         team.save()
         assert (
-            UsagePermissionsField(read_only=True).to_representation(
-                UsagePermissions.get_named_policy(policy)
-            )[0]["subject_name"]
+            UsagePermissionsField(read_only=True).to_representation(policy)[0][
+                "subject_name"
+            ]
             == "Updated team"
         )
         team.workspace = other_workspace
