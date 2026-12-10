@@ -1014,11 +1014,15 @@ class BaserowSplitPart(ThreeArgumentBaserowFunction):
     def to_django_expression(
         self, arg1: Expression, arg2: Expression, arg3: Expression
     ) -> Expression:
+        # Positions that truncate to 0 or don't fit in an integer fail the whole
+        # query. Postgres sorts NaN above every number, so the upper bound
+        # catches it too.
         return Case(
             When(
                 condition=(
-                    LessThanEqualOrExpr(
-                        arg3, Value(0), output_field=fields.BooleanField()
+                    LessThanExpr(arg3, Value(1), output_field=fields.BooleanField())
+                    | GreaterThanExpr(
+                        arg3, Value(2147483647), output_field=fields.BooleanField()
                     )
                 ),
                 then=Value(""),
