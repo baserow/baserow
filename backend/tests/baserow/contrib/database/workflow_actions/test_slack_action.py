@@ -858,10 +858,14 @@ def test_saving_an_action_reads_the_bot_once(data_fixture):
             None,
         )
 
+    # Association checks separately reload authoritative policy data. This guards
+    # against resolving the credential again when handing it to the service type.
     read_the_bot = [
         q
         for q in queries.captured_queries
-        if '"core_integration"' in q["sql"] and q["sql"].lstrip().startswith("SELECT")
+        if '"core_integration"' in q["sql"]
+        and '"core_integrationusagepermissions"' not in q["sql"]
+        and q["sql"].lstrip().startswith("SELECT")
     ]
     assert len(read_the_bot) == 1, (
         f"the bot was read {len(read_the_bot)} times for one save: "
