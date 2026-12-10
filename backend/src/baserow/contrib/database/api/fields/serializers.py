@@ -748,8 +748,10 @@ class LinkRowFieldSerializerMixin(serializers.ModelSerializer):
         related_field = instance.link_row_table_primary_field
         if related_field is None:
             return None
+        # The context can hold values computed for many fields at once, such as
+        # `formula_select_options`.
         return field_type_registry.get_serializer(
-            related_field.specific, FieldSerializer
+            related_field.specific, FieldSerializer, self.context
         ).data
 
 

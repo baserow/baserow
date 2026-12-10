@@ -108,7 +108,7 @@ from baserow.contrib.database.fields.exceptions import (
 )
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.job_types import DuplicateFieldJobType
-from baserow.contrib.database.fields.models import PasswordField
+from baserow.contrib.database.fields.models import LinkRowField, PasswordField
 from baserow.contrib.database.fields.operations import (
     CreateFieldOperationType,
     ListFieldsOperationType,
@@ -274,7 +274,17 @@ class FieldsView(RealtimeRecoveryPrimaryReadMixin, APIView):
         )
 
         fields = list(fields)
-        context = {"formula_select_options": get_formula_select_options(fields)}
+        # Link row fields also serialize the primary field of the linked table.
+        linked_primary_fields = [
+            field.link_row_table_primary_field
+            for field in fields
+            if isinstance(field, LinkRowField)
+        ]
+        context = {
+            "formula_select_options": get_formula_select_options(
+                fields + [field for field in linked_primary_fields if field]
+            )
+        }
         data = [
             field_type_registry.get_serializer(field, FieldSerializer, context).data
             for field in fields

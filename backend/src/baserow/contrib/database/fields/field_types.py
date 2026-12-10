@@ -3543,17 +3543,42 @@ class LinkRowFieldType(
             models.Prefetch(name, queryset=related_queryset)
         )
 
-    def enhance_field_queryset(
-        self, queryset: QuerySet[Field], field: Field
-    ) -> QuerySet[Field]:
+    def _prefetch_primary_fields(self, queryset, per_content_type_queryset_hook=None):
         base_field_queryset = FieldHandler().get_base_fields_queryset()
         return queryset.prefetch_related(
             models.Prefetch(
                 "link_row_table__field_set",
-                queryset=specific_queryset(base_field_queryset.filter(primary=True)),
+                queryset=specific_queryset(
+                    base_field_queryset.filter(primary=True),
+                    per_content_type_queryset_hook=per_content_type_queryset_hook,
+                ),
                 to_attr=LinkRowField.RELATED_PPRIMARY_FIELD_ATTR,
             )
         )
+
+    def enhance_field_queryset(
+        self, queryset: QuerySet[Field], field: Field
+    ) -> QuerySet[Field]:
+        return self._prefetch_primary_fields(queryset)
+
+    def enhance_field_queryset_for_serialization(
+        self, queryset: QuerySet[Field], field: Field
+    ) -> QuerySet[Field]:
+        # The linked table's primary field is serialized too, so it needs its own
+        # type's relations. Not in `enhance_field_queryset`, because those depend
+        # on other tables and would end up in the cached table model.
+        def enhance_primary_field_queryset(primary_field_model, primary_queryset):
+            # A link row primary field would nest this prefetch again, forever
+            # when two tables' primary fields link to each other.
+            if issubclass(primary_field_model, LinkRowField):
+                return primary_queryset
+            return field_type_registry.get_by_model(
+                primary_field_model
+            ).enhance_field_queryset_for_serialization(
+                primary_queryset, primary_field_model
+            )
+
+        return self._prefetch_primary_fields(queryset, enhance_primary_field_queryset)
 
     def enhance_field_queryset_for_dependencies(
         self, queryset: QuerySet[Field], field_model: Type[Field]
