@@ -41,7 +41,12 @@ export default defineNuxtPlugin({
       'token' in route.query ||
       'user_session' in route.query
 
-    const { default: posthog } = await import('posthog-js')
+    const posthog = await import('posthog-js')
+      .then((module) => module.default)
+      .catch(() => null)
+    if (!posthog) {
+      return
+    }
 
     // A page that isn't tracked is never recorded either, because a recording
     // holds its URL.
