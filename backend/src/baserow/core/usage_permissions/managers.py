@@ -24,12 +24,7 @@ class UsagePermissionsPolicyManager(models.Manager):
         if with_cache:
             return local_cache.get(
                 self.cache_key(owner.pk),
-                lambda: (
-                    self.filter(**{self.owner_field.attname: owner.pk})
-                    .values_list("subjects", flat=True)
-                    .first()
-                    or None
-                ),
+                lambda: self.get_for(owner),
             )
         policy = getattr(owner, self.owner_field.remote_field.get_accessor_name(), None)
         return (policy.subjects or None) if policy is not None else None
