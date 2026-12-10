@@ -126,6 +126,15 @@ describe('CoreWaitServiceForm', () => {
     }
   )
 
+  test('states a maximum that is not a whole number of minutes once', async () => {
+    const wrapper = await mountForm({ maxSeconds: 90 })
+    await flushPromises()
+
+    expect(wrapper.find('p').text()).toBe(
+      'coreWaitServiceForm.secondsDescriptionInSeconds:{"duration":"coreWaitServiceForm.maxSeconds:{\\"count\\":90}"}'
+    )
+  })
+
   test('seeds the seconds formula from the saved service', async () => {
     const seconds = { formula: '60', mode: 'simple' }
     const wrapper = await mountForm({

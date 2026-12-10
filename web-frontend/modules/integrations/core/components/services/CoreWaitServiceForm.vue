@@ -20,12 +20,7 @@
       required
     >
       <p class="margin-top-0 margin-bottom-1">
-        {{
-          $t('coreWaitServiceForm.secondsDescription', {
-            max: maxSeconds,
-            duration: maxDuration,
-          })
-        }}
+        {{ secondsDescription }}
       </p>
       <InjectedFormulaInput
         v-model="values.seconds"
@@ -117,13 +112,36 @@ export default {
      */
     maxDuration() {
       const seconds = Number(this.maxSeconds)
-      const unit = DURATION_UNITS.find(
-        (unit) => seconds >= unit.seconds && seconds % unit.seconds === 0
-      )
+      const unit = this.maxDurationUnit
       if (unit) {
         return this.$t(unit.key, { count: seconds / unit.seconds })
       }
       return this.$t('coreWaitServiceForm.maxSeconds', { count: seconds })
+    },
+    /**
+     * The unit `maxDuration` is stated in, or undefined when the maximum is not
+     * a whole number of minutes and is stated in seconds.
+     */
+    maxDurationUnit() {
+      const seconds = Number(this.maxSeconds)
+      return DURATION_UNITS.find(
+        (unit) => seconds >= unit.seconds && seconds % unit.seconds === 0
+      )
+    },
+    /**
+     * The maximum is given in seconds, as the input is, and in a larger unit
+     * next to it. Without a larger unit it is stated once.
+     */
+    secondsDescription() {
+      if (!this.maxDurationUnit) {
+        return this.$t('coreWaitServiceForm.secondsDescriptionInSeconds', {
+          duration: this.maxDuration,
+        })
+      }
+      return this.$t('coreWaitServiceForm.secondsDescription', {
+        max: this.maxSeconds,
+        duration: this.maxDuration,
+      })
     },
   },
   methods: {

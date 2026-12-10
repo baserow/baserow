@@ -358,6 +358,7 @@
   "coreWaitServiceForm": {
     "secondsLabel": "Seconds",
     "secondsDescription": "The workflow pauses for this many whole seconds before the next node runs. Maximum {max} seconds ({duration}).",
+    "secondsDescriptionInSeconds": "The workflow pauses for this many whole seconds before the next node runs. Maximum {duration}.",
     "secondsPlaceholder": "Number of seconds, e.g. 60",
     "modeLabel": "Wait",
     "modeDuration": "For a duration",
