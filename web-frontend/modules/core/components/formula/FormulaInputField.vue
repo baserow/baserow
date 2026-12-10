@@ -14,7 +14,7 @@
           role="textbox"
           :class="classes"
           :editor="editor"
-          :style="{ '--formula-placeholder': `'${placeholder}'` }"
+          :style="{ '--formula-placeholder': `'${placeholder ?? ''}'` }"
         />
       </div>
       <div v-else class="formula-input-field__raw-input">
