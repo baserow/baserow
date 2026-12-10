@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix error pages being reported as errors when the browser blocks the analytics script",
+    "issue_origin": "github",
+    "issue_number": 7127,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-10"
+}
