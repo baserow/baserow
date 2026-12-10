@@ -1506,7 +1506,13 @@ def test_filter_queryset(data_fixture, enterprise_data_fixture):
 
 @pytest.mark.django_db
 def test_all_operations_are_in_at_least_one_default_role(data_fixture):
+    from baserow.core.identities.operations import AssociateIdentityOperationType
+    from baserow.core.integrations.operations import AssociateIntegrationOperationType
+
     exceptions = [
+        # Delegation eligibility is checked separately from resource access roles.
+        AssociateIdentityOperationType.type,
+        AssociateIntegrationOperationType.type,
         CreateWorkspaceOperationType.type,
         ListWorkspacesOperationType.type,
         UpdateSettingsOperationType.type,
