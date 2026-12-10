@@ -1,3 +1,4 @@
+from collections import defaultdict
 from typing import Iterable
 
 from rest_framework import serializers
@@ -42,14 +43,20 @@ def get_formula_select_options(fields: Iterable[Field]) -> dict[int, list]:
         and field_type_registry.get_by_model(field).can_represent_select_options(field)
     ]
     deps_by_field_id = get_all_field_dependencies_for_fields(fields)
+    field_ids_by_dep_id = defaultdict(list)
+    for field_id, deps in deps_by_field_id.items():
+        for dep_id in deps:
+            field_ids_by_dep_id[dep_id].append(field_id)
+
     select_options = SelectOption.objects.filter(
-        field_id__in=set().union(*deps_by_field_id.values()),
+        field_id__in=list(field_ids_by_dep_id),
         field__trashed=False,
     )
-    return {
-        field_id: [option for option in select_options if option.field_id in deps]
-        for field_id, deps in deps_by_field_id.items()
-    }
+    options_by_field_id = {field_id: [] for field_id in deps_by_field_id}
+    for option in select_options:
+        for field_id in field_ids_by_dep_id[option.field_id]:
+            options_by_field_id[field_id].append(option)
+    return options_by_field_id
 
 
 class BaserowFormulaSelectOptionsSerializer(serializers.ListField):
