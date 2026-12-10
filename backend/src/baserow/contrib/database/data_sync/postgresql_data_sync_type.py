@@ -1,5 +1,8 @@
 import contextlib
 import ipaddress
+import os
+import socket
+import threading
 import uuid
 from datetime import datetime, timezone
 from decimal import MAX_PREC, ROUND_HALF_UP, Context, Decimal, localcontext
@@ -31,6 +34,74 @@ from .exceptions import SyncError
 from .models import DataSyncSyncedProperty, PostgreSQLDataSync
 from .registries import DataSyncProperty, DataSyncType
 from .utils import compare_date
+
+SOURCE_SILENT_ERROR = "The PostgreSQL server did not answer in time."
+COLUMN_READ_SECONDS = 15
+SYNC_READ_MARGIN_SECONDS = 10
+
+
+class _CursorWithDeadline:
+    """
+    A cursor on the source whose queries and commit give up when the server doesn't
+    answer in time. A server that stops answering ignores its own `statement_timeout`,
+    so the client ends the wait by shutting down the connection's socket.
+    """
+
+    def __init__(self, connection, seconds_per_query=None, seconds_in_total=None):
+        self._cursor = connection.cursor()
+        self._socket = socket.socket(fileno=os.dup(connection.fileno()))
+        self._lock = threading.Lock()
+        self._timer = None
+        self._went_silent = False
+        self._seconds_per_query = seconds_per_query
+        if seconds_in_total:
+            self._start_timer(seconds_in_total)
+
+    def execute(self, *args, **kwargs):
+        return self._before_deadline(self._cursor.execute, *args, **kwargs)
+
+    def commit(self):
+        return self._before_deadline(self._cursor.connection.commit)
+
+    def _before_deadline(self, call, *args, **kwargs):
+        if self._seconds_per_query:
+            self._start_timer(self._seconds_per_query)
+        try:
+            return call(*args, **kwargs)
+        except psycopg.Error:
+            if self._went_silent:
+                logger.warning("PostgreSQL data sync source did not answer in time")
+                raise SyncError(SOURCE_SILENT_ERROR)
+            raise
+        finally:
+            if self._seconds_per_query:
+                with self._lock:
+                    self._timer.cancel()
+                    self._timer = None
+
+    def close(self):
+        with self._lock:
+            if self._timer:
+                self._timer.cancel()
+            self._socket.close()
+        self._cursor.close()
+
+    def __getattr__(self, name):
+        return getattr(self._cursor, name)
+
+    def _start_timer(self, seconds):
+        self._timer = threading.Timer(seconds, self._end_connection)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _end_connection(self):
+        with self._lock:
+            ended_call = threading.current_thread() is not self._timer
+            if ended_call or self._socket.fileno() == -1:
+                return
+            self._went_silent = True
+            with contextlib.suppress(OSError):
+                self._socket.shutdown(socket.SHUT_RDWR)
 
 
 class BasePostgreSQLSyncProperty(DataSyncProperty):
@@ -307,7 +378,7 @@ class PostgreSQLDataSyncType(DataSyncType):
             raise SyncError("It's not allowed to connect to this hostname.")
 
     @contextlib.contextmanager
-    def _connection(self, instance):
+    def _connection(self, instance, seconds_in_total=None):
         cursor = None
         connection = None
         validated_ips = []
@@ -349,13 +420,16 @@ class PostgreSQLDataSyncType(DataSyncType):
 
             connection = psycopg.connect(**connect_kwargs)
 
-            cursor = connection.cursor()
-            statement_timeout_ms = (
-                settings.BASEROW_POSTGRESQL_DATA_SYNC_STATEMENT_TIMEOUT * 1000
+            statement_timeout = settings.BASEROW_POSTGRESQL_DATA_SYNC_STATEMENT_TIMEOUT
+            seconds_per_query = None
+            if statement_timeout and not seconds_in_total:
+                seconds_per_query = statement_timeout + SYNC_READ_MARGIN_SECONDS
+            cursor = _CursorWithDeadline(
+                connection, seconds_per_query, seconds_in_total
             )
             cursor.execute(
                 "SELECT set_config('statement_timeout', %s, true)",
-                [str(statement_timeout_ms)],
+                [str(statement_timeout * 1000)],
             )
             self._check_not_own_server(cursor)
             yield cursor
@@ -424,7 +498,7 @@ class PostgreSQLDataSyncType(DataSyncType):
         return []
 
     def _get_table_columns(self, instance):
-        with self._connection(instance) as cursor:
+        with self._connection(instance, COLUMN_READ_SECONDS) as cursor:
             exists_query = """
                 SELECT EXISTS (
                    SELECT FROM information_schema.tables
@@ -539,8 +613,9 @@ class PostgreSQLDataSyncType(DataSyncType):
             count = cursor.fetchone()[0]
 
             limit = settings.INITIAL_TABLE_DATA_LIMIT
-            if limit and count > settings.INITIAL_TABLE_DATA_LIMIT:
-                raise SyncError(f"The table can't contain more than {limit} records.")
+            too_many_rows = f"The table can't contain more than {limit} records."
+            if limit and count > limit:
+                raise SyncError(too_many_rows)
 
             select_query = sql.SQL("SELECT {} FROM {}.{} ORDER BY {}").format(
                 sql.SQL(", ").join(map(sql.Identifier, column_names)),
@@ -548,9 +623,13 @@ class PostgreSQLDataSyncType(DataSyncType):
                 sql.Identifier(table_name),
                 sql.SQL(", ").join(map(sql.Identifier, order_names)),
             )
+            if limit:
+                select_query += sql.SQL(" LIMIT {}").format(sql.Literal(limit + 1))
 
             cursor.execute(select_query)
             records = cursor.fetchall()
+            if limit and len(records) > limit:
+                raise SyncError(too_many_rows)
 
         return [
             {

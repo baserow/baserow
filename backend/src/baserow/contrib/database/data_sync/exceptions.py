@@ -22,6 +22,13 @@ class SyncError(Exception):
     """
 
 
+class UnconfirmedWriteError(SyncError):
+    """
+    Raised when a write was sent to the data sync source, but the source never
+    confirmed it, so it may or may not have been applied.
+    """
+
+
 class DataSyncDoesNotExist(Exception):
     """
     Raised when the data sync does not exist.

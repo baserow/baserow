@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Limit how long a PostgreSQL data sync waits for its source and how many rows it writes from it",
+    "issue_origin": "github",
+    "issue_number": 7103,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-05"
+}
