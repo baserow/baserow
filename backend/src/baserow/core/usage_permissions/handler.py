@@ -1,6 +1,5 @@
 """Shared storage access, validation and evaluation of delegation policies."""
 
-from django.conf import settings
 from django.db.models import Model, QuerySet
 
 from rest_framework import serializers
@@ -98,9 +97,6 @@ class UsagePermissions:
     @classmethod
     def prepare_subject_names(cls, policies: list[UsagePolicy]) -> None:
         """Load unique delegate references for the policies in one response."""
-        # Skip optional warm-up when debugging with request-local caching disabled.
-        if not settings.BASEROW_USE_LOCAL_CACHE:
-            return
         cls.subjects(
             [entry for policy in policies if policy for entry in policy],
             with_cache=True,
@@ -109,10 +105,7 @@ class UsagePermissions:
     @classmethod
     def prepare_usage_permissions(cls, policies: list[UsagePolicy]) -> None:
         """Preload raw team membership data shared by response policy checks."""
-        if (
-            not feature_flag_is_enabled(FF_USAGE_PERMISSIONS)
-            or not settings.BASEROW_USE_LOCAL_CACHE
-        ):
+        if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
             return
         team_entries = [
             entry
