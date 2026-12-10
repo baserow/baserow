@@ -24,6 +24,7 @@ import { ensureString } from '@baserow/modules/core/utils/validator'
 import { pathParametersInError } from '@baserow/modules/builder/utils/params'
 import { handleDispatchError } from '@baserow/modules/builder/utils/error'
 import { SlackWriteMessageServiceType } from '@baserow/modules/integrations/slack/serviceTypes'
+import { GoogleGmailSendEmailServiceType } from '@baserow/modules/integrations/google/serviceTypes'
 
 export class NotificationWorkflowActionType extends WorkflowActionType {
   static getType() {
@@ -608,6 +609,27 @@ export class SlackWriteMessageWorkflowActionType extends WorkflowActionServiceTy
     return this.app.$registry.get(
       'service',
       SlackWriteMessageServiceType.getType()
+    )
+  }
+}
+
+export class GoogleGmailSendEmailWorkflowActionType extends WorkflowActionServiceType {
+  static getType() {
+    return 'google_gmail_send_email'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-mail'
+  }
+  get name() {
+    return this.app.$i18n.t('googleGmail.name')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleGmailSendEmailServiceType.getType()
     )
   }
 }
