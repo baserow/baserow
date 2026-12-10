@@ -1,5 +1,5 @@
 <template>
-  <form class="microsoft-teams-form" @submit.prevent>
+  <form @submit.prevent>
     <Alert v-if="!values.integration_id" type="info-neutral">
       <p>{{ $t('microsoftTeamsForm.alertMessage') }}</p>
     </Alert>
@@ -108,13 +108,14 @@
         </Dropdown>
         <!-- Always passed: FormGroup only checks its slots when mounted. -->
         <template #after-label>
-          <a
+          <ButtonText
             v-if="pickersAvailable"
-            class="microsoft-teams-form__switch"
-            @click.prevent="toggleFormula('team_id')"
+            size="small"
+            button-type="button"
+            @click="toggleFormula('team_id')"
           >
             {{ switchLabel('team_id') }}
-          </a>
+          </ButtonText>
         </template>
       </FormGroup>
 
@@ -146,13 +147,14 @@
           />
         </Dropdown>
         <template #after-label>
-          <a
+          <ButtonText
             v-if="pickersAvailable && pickedTeamId"
-            class="microsoft-teams-form__switch"
-            @click.prevent="toggleFormula('channel_id')"
+            size="small"
+            button-type="button"
+            @click="toggleFormula('channel_id')"
           >
             {{ switchLabel('channel_id') }}
-          </a>
+          </ButtonText>
         </template>
       </FormGroup>
     </template>
@@ -186,13 +188,14 @@
         />
       </Dropdown>
       <template #after-label>
-        <a
+        <ButtonText
           v-if="pickersAvailable"
-          class="microsoft-teams-form__switch"
-          @click.prevent="toggleFormula('chat_id')"
+          size="small"
+          button-type="button"
+          @click="toggleFormula('chat_id')"
         >
           {{ switchLabel('chat_id') }}
-        </a>
+        </ButtonText>
       </template>
     </FormGroup>
 

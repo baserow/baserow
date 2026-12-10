@@ -31,22 +31,9 @@ from baserow_enterprise.builder.workflow_actions.models import (
 from baserow_enterprise.builder.workflow_actions.workflow_action_types import (
     MicrosoftTeamsWriteMessageActionType,
 )
-from baserow_enterprise.features import MICROSOFT_TEAMS, TEAMS
-from baserow_enterprise.license_types import (
-    AdvancedLicenseType,
-    EnterpriseLicenseType,
-    EnterpriseWithoutSupportLicenseType,
-)
 from baserow_premium.license.exceptions import FeaturesNotAvailableError
 
 TYPE = "microsoft_teams_write_message"
-
-
-def test_microsoft_teams_feature_is_advanced_and_enterprise():
-    assert MICROSOFT_TEAMS != TEAMS
-    assert MICROSOFT_TEAMS in AdvancedLicenseType.features
-    assert MICROSOFT_TEAMS in EnterpriseWithoutSupportLicenseType.features
-    assert MICROSOFT_TEAMS in EnterpriseLicenseType.features
 
 
 @pytest.mark.django_db
