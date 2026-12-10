@@ -9,6 +9,20 @@ from baserow.contrib.builder.pages.handler import PageHandler
 from baserow.core.formula.types import BaserowFormulaObject
 from baserow.core.registries import ImportExportConfig, application_type_registry
 from baserow_enterprise.builder.elements.element_types import HTMLElementType
+from baserow_enterprise.features import BUILDER_HTML_ELEMENT
+from baserow_enterprise.license_types import (
+    AdvancedLicenseType,
+    EnterpriseLicenseType,
+    EnterpriseWithoutSupportLicenseType,
+)
+from baserow_premium.license.license_types import PremiumLicenseType
+
+
+def test_html_element_feature_is_available_in_advanced_and_enterprise():
+    assert BUILDER_HTML_ELEMENT not in PremiumLicenseType.features
+    assert BUILDER_HTML_ELEMENT in AdvancedLicenseType.features
+    assert BUILDER_HTML_ELEMENT in EnterpriseWithoutSupportLicenseType.features
+    assert BUILDER_HTML_ELEMENT in EnterpriseLicenseType.features
 
 
 @pytest.mark.django_db
