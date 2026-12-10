@@ -1,5 +1,5 @@
 <template>
-  <li v-if="isAIField" class="context__menu-item">
+  <li v-if="isAIField && canGenerate" class="context__menu-item">
     <a
       v-tooltip="fieldError"
       class="context__menu-item-link"
@@ -34,6 +34,7 @@ import PremiumFeatures from '@baserow_premium/features'
 import GenerateAIValuesModal from '@baserow_premium/components/field/GenerateAIValuesModal'
 import PaidFeaturesModal from '@baserow_premium/components/PaidFeaturesModal'
 import { AIPaidFeature } from '@baserow_premium/paidFeatures'
+import { canGenerateAIFieldValues } from '@baserow_premium/utils/aiField'
 import { getEnabledModelsForAIProviderFeature } from '@baserow/modules/core/aiProviderModelFeatureTypes'
 
 export default {
@@ -68,6 +69,14 @@ export default {
     },
     isAIField() {
       return this.field.type === 'ai'
+    },
+    canGenerate() {
+      return canGenerateAIFieldValues(
+        this,
+        this.field,
+        this.table,
+        this.database.workspace.id
+      )
     },
     workspace() {
       return this.$store.getters['workspace/get'](this.database.workspace.id)

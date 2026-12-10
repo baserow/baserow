@@ -15,6 +15,7 @@ from baserow.contrib.database.rows.runtime_formula_contexts import (
     HumanReadableRowContext,
 )
 from baserow.contrib.database.table.models import Table
+from baserow.contrib.database.views.handler import ViewHandler
 from baserow.core.ai_provider.constants import AI_PROVIDER_FEATURE_AI_FIELDS
 from baserow.core.ai_provider.resolution import ScopedAIProviderState
 from baserow.core.db import specific_iterator
@@ -30,12 +31,13 @@ from baserow_premium.prompts import get_generate_formula_prompt
 
 from .ai_file import AIFile
 from .constants import AI_FIELD_USAGE_FEATURE, AI_FORMULA_USAGE_FEATURE
-from .exceptions import AIFieldEmptyPromptError
+from .exceptions import AIFieldEmptyPromptError, AIFieldReadOnlyError
 from .pydantic_models import BaserowFormulaModel
 from .registries import ai_field_output_registry
 
 if TYPE_CHECKING:
     from baserow.contrib.database.table.models import GeneratedTableModel
+    from baserow.contrib.database.views.models import View
     from baserow.core.generative_ai.registries import GenerativeAIModelType
     from baserow_premium.fields.models import AIField
 
@@ -49,6 +51,7 @@ class AIFieldHandler:
         row_id: int,
         value: Any,
         model: type[GeneratedTableModel],
+        view: View | None = None,
     ) -> bool:
         """
         Save a generated value using the field's current rich text setting.
@@ -62,19 +65,28 @@ class AIFieldHandler:
         :param row_id: The row receiving the value.
         :param value: The prepared AI output.
         :param model: The generated table model used by the job.
+        :param view: The view the job generates values for, if any.
         :return: Whether the field still accepts this generation's output.
         :raises RowDoesNotExist: If the row was trashed during generation.
+        :raises AIFieldReadOnlyError: If the field became read only.
         """
 
         # Import here because field types also use this handler.
         from .models import AIField
 
-        current_setting = AIField.objects.filter(
+        stored_field = AIField.objects.filter(
             pk=ai_field.pk, ai_output_type=ai_field.ai_output_type
-        ).values("long_text_enable_rich_text")[:1]
+        )
         queryset = model.objects.annotate(
-            _ai_generation_rich_text=Subquery(current_setting)
+            _ai_generation_rich_text=Subquery(
+                stored_field.values("long_text_enable_rich_text")[:1]
+            ),
+            _ai_generation_read_only=Subquery(stored_field.values("read_only")[:1]),
         ).enhance_by_fields()
+        if view is not None:
+            view = ViewHandler().get_view_as_user(
+                user, view.id, table_id=ai_field.table_id
+            )
         row_handler = RowHandler()
         with transaction.atomic():
             row = row_handler.get_row_for_update(
@@ -86,6 +98,8 @@ class AIFieldHandler:
             )
             if row._ai_generation_rich_text is None:
                 return False
+            if row._ai_generation_read_only:
+                raise AIFieldReadOnlyError()
 
             # A converted choice column can hold text instead of option IDs.
             # Resolve relations only after checking that its output type matches,
@@ -104,9 +118,36 @@ class AIFieldHandler:
                 row,
                 {ai_field.db_column: value},
                 model=model,
+                view=view,
                 values_already_prepared=True,
             )
         return True
+
+    @classmethod
+    def check_can_generate_values(
+        cls,
+        user: AbstractUser,
+        ai_field: AIField,
+        model: type[GeneratedTableModel] | None = None,
+        view: View | None = None,
+    ):
+        """
+        Checks that the user may write generated values in the AI field, like when
+        editing its cells by hand.
+
+        :param user: The user on whose behalf the values are generated.
+        :param ai_field: The AI field to generate values for.
+        :param model: The table model, if it has already been generated.
+        :param view: The view the values are generated for, if any.
+        :raises PermissionDenied: If the user may not edit the field's cells.
+        :raises AIFieldReadOnlyError: If the field is read only.
+        """
+
+        RowHandler().check_can_update_row_values(
+            user, ai_field.table, [{ai_field.db_column: None}], model=model, view=view
+        )
+        if ai_field.read_only:
+            raise AIFieldReadOnlyError()
 
     @classmethod
     def get_valid_model_type_or_raise(

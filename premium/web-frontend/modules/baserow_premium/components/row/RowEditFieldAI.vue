@@ -8,7 +8,7 @@
       @update="(...args) => $emit('update', ...args)"
       @touched="$emit('touched')"
     ></component>
-    <div v-if="!readOnly" class="margin-top-2">
+    <div v-if="!readOnly && canGenerate" class="margin-top-2">
       <Button
         v-if="isDeactivated && rowIsCreated"
         type="secondary"

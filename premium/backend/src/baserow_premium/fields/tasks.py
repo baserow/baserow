@@ -7,8 +7,13 @@ from celery_singleton import DuplicateTaskError, Singleton
 
 from baserow.celery_singleton_backend import SingletonAutoRescheduleFlag
 from baserow.config.celery import app
+from baserow.contrib.database.fields.signals import field_updated
+from baserow.core.exceptions import PermissionException
 from baserow.core.jobs.handler import JobHandler
-from baserow_premium.fields.exceptions import AIFieldPromptInvalidError
+from baserow_premium.fields.exceptions import (
+    AIFieldPromptInvalidError,
+    AIFieldReadOnlyError,
+)
 from baserow_premium.fields.job_types import GenerateAIValuesJobType
 from baserow_premium.fields.models import AIField, AIFieldScheduledUpdate
 from baserow_premium.license.features import PREMIUM
@@ -20,6 +25,15 @@ PERIODIC_CHECK_TIME_LIMIT = 60 * PERIODIC_CHECK_MINUTES
 
 def _get_singleton_autoreschedule_flag(field_id: int) -> SingletonAutoRescheduleFlag:
     return SingletonAutoRescheduleFlag(f"ai_field_generation_lock_{field_id}")
+
+
+def _turn_auto_update_off(field: AIField):
+    turned_off = AIField.objects.filter(
+        id=field.id, ai_auto_update_user_id=field.ai_auto_update_user_id
+    ).update(ai_auto_update=False, ai_auto_update_user=None)
+    if turned_off:
+        field.refresh_from_db()
+        field_updated.send(None, field=field, related_fields=[], user=None)
 
 
 def _schedule_generate_ai_value_generation(field_id: int):
@@ -49,18 +63,11 @@ def _schedule_generate_ai_value_generation(field_id: int):
 )
 def generate_scheduled_ai_field_generation(field_id: int):
     """
-    Generates AI field values for rows that have been scheduled for update from AI
-    field auto-update feature.
+    Generates the AI field values of the rows scheduled by auto-update, in a
+    cancellable job, one run per field at a time.
 
-    This is essentially a wrapper around calling `generate_ai_values` with proper
-    parameters. This task is a per-field singleton, but also a job, so it can be
-    cancelled.
-
-    The job is executed with `is_auto_update` flag, meaning that when the job runs, it
-    will only process rows that were scheduled for update.
-
-    If the job fails without processing all rows, the remaining scheduled rows will be
-    still present in the scheduling table, and processed by another task run.
+    Rows of a failed job stay scheduled for the next run, except when the job is
+    refused for rights or a read-only field: then auto-update is turned off.
 
     :param field_id: AI field id.
     """
@@ -81,9 +88,7 @@ def generate_scheduled_ai_field_generation(field_id: int):
     if not user or not LicenseHandler.user_has_feature(
         PREMIUM, user, field.table.database.workspace
     ):
-        field.ai_auto_update = False
-        field.ai_auto_update_user = None
-        field.save()
+        _turn_auto_update_off(field)
         return
 
     flag = _get_singleton_autoreschedule_flag(field_id)
@@ -102,6 +107,16 @@ def generate_scheduled_ai_field_generation(field_id: int):
     except AIFieldPromptInvalidError:
         # The prompt is broken, so there's nothing to generate. The scheduled rows
         # are kept so they can be processed once the prompt is fixed.
+        return
+    except (PermissionException, AIFieldReadOnlyError):
+        _turn_auto_update_off(field)
+        return
+
+    if job.failed and job.error_code in (
+        PermissionException.__name__,
+        AIFieldReadOnlyError.__name__,
+    ):
+        _turn_auto_update_off(field)
         return
 
     if job.failed:

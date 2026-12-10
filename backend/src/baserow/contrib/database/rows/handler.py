@@ -1031,6 +1031,45 @@ class RowHandler:
                 check_linked_tables=check_linked_tables,
             )
 
+    def check_can_update_row_values(
+        self,
+        user: AbstractUser,
+        table: Table,
+        rows_values: List[Dict[str, Any]],
+        model: Optional[Type[GeneratedTableModel]] = None,
+        view: Optional["View"] = None,
+        row_ids: Optional[List[int]] = None,
+    ) -> Type[GeneratedTableModel]:
+        """
+        Checks that the user may write the given values in the table's rows, like
+        when updating a row by hand.
+
+        :param user: The user on whose behalf the values are written.
+        :param table: The table of the rows.
+        :param rows_values: The values to write, keyed by field.
+        :param model: The table model, if it has already been generated.
+        :param view: The view the rows are updated through, if any.
+        :param row_ids: The ids of the updated rows, if known.
+        :raises PermissionDenied: If the user may not write the values.
+        :return: The table model.
+        """
+
+        self._check_permissions_with_view_fallback(
+            UpdateDatabaseRowOperationType.type,
+            UpdateViewRowOperationType.type,
+            user,
+            table,
+            view,
+            row_ids,
+        )
+
+        if model is None:
+            model = table.get_model()
+
+        self._raise_if_values_contain_hidden_fields(user, view, rows_values)
+        self._check_write_fields_values_permissions(user, model, rows_values)
+        return model
+
     def update_row(
         self,
         user: AbstractUser,
@@ -1064,20 +1103,9 @@ class RowHandler:
         :return: The updated row instance.
         """
 
-        self._check_permissions_with_view_fallback(
-            UpdateDatabaseRowOperationType.type,
-            UpdateViewRowOperationType.type,
-            user,
-            table,
-            view,
-            [row.id],
+        model = self.check_can_update_row_values(
+            user, table, [values], model=model, view=view, row_ids=[row.id]
         )
-
-        if model is None:
-            model = table.get_model()
-
-        self._raise_if_values_contain_hidden_fields(user, view, [values])
-        self._check_write_fields_values_permissions(user, model, [values])
         if check_linked_tables:
             self.check_can_read_linked_tables(user, model, [values], view=view)
 

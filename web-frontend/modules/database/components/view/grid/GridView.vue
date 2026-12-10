@@ -196,6 +196,7 @@
           :field="getSelectedField()"
           :get-rows="getSelectedRowsFunction"
           :store-prefix="storePrefix"
+          :table="table"
           :database="database"
           @click=";[$refs.rowContext.hide()]"
         ></component>
