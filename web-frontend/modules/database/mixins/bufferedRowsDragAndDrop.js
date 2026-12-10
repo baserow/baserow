@@ -69,6 +69,9 @@ export default {
 
       event.preventDefault()
 
+      // A touch browser or the macOS context menu can swallow the release of an
+      // earlier press, so its window listeners would otherwise stay behind.
+      this.rowCancel()
       this.dragAndDropDownRow = row
 
       this.mouseUpEvent = (event) => this.rowUp(event)
