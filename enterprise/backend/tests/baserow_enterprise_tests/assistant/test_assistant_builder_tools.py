@@ -2700,6 +2700,23 @@ def test_update_datetime_picker_formula_detected():
     assert "default_value" in formulas
 
 
+def test_update_duration_input_formula_detected():
+    """duration_input with $formula: default_value should trigger formula generation."""
+
+    el_update = ElementUpdate(
+        element_id=1, default_value="$formula: get('current_record.field_1439')"
+    )
+
+    # to_update_kwargs should set a placeholder for duration_input
+    kwargs = el_update.to_update_kwargs("duration_input")
+    assert "default_value" in kwargs
+    assert kwargs["default_value"]["formula"] == "''"
+
+    # get_formulas_to_update should detect the formula for duration_input
+    formulas = el_update.get_formulas_to_update(None, None, "duration_input")
+    assert "default_value" in formulas
+
+
 # ===========================================================================
 # Page update tests
 # ===========================================================================

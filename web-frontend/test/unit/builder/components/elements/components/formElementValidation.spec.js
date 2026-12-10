@@ -161,6 +161,23 @@ describe('form element validation', () => {
     expect(wrapper.find(errorSelector).exists()).toBe(true)
   })
 
+  test('duration input validates after blur', async () => {
+    const { wrapper } = await mountElement({
+      type: 'duration_input',
+      duration_format: 'h:mm',
+      required: false,
+    })
+    expect(wrapper.find(errorSelector).exists()).toBe(false)
+    await wrapper.get('input').setValue('abc')
+    expect(wrapper.find(errorSelector).exists()).toBe(false)
+    await wrapper.get('input').trigger('blur')
+    expect(wrapper.get(errorSelector).text()).toContain(
+      'durationInputElementForm.invalidDurationError'
+    )
+    await wrapper.get('input').setValue('1:30')
+    expect(wrapper.find(errorSelector).exists()).toBe(false)
+  })
+
   test('checkbox in a form waits for form validation', async () => {
     const { wrapper, page } = await mountElement(
       { type: 'checkbox' },
