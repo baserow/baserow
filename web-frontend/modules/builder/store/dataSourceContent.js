@@ -152,6 +152,10 @@ const actions = {
    * Holds the debounced content fetch of the given page. The data source modal
    * holds it while it's open so that a test doesn't dispatch the page's data
    * sources again. The last fetch asked for meanwhile runs on release.
+   *
+   * The hold is a plain flag per page, not a counter: the first release lifts
+   * it whatever the number of holds. That's enough because only one data source
+   * modal is open at a time.
    */
   holdPageDataSourceContentFetch(context, { page }) {
     if (!heldFetchPerPage.has(page.id)) {
