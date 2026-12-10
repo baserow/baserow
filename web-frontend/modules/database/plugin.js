@@ -389,6 +389,12 @@ import {
 import { searchTypeRegistry } from '@baserow/modules/core/search/types/registry'
 import {
   GoogleGmailSendEmailWorkflowActionType,
+  GoogleCalendarCreateEventWorkflowActionType,
+  GoogleCalendarGetEventWorkflowActionType,
+  GoogleCalendarUpdateEventWorkflowActionType,
+  GoogleCalendarDeleteEventWorkflowActionType,
+  GoogleCalendarListEventsWorkflowActionType,
+  GoogleCalendarListCalendarsWorkflowActionType,
   OpenUrlWorkflowActionType,
   LocalBaserowCreateRowWorkflowActionType,
   LocalBaserowUpdateRowWorkflowActionType,
@@ -1186,6 +1192,30 @@ export default defineNuxtPlugin({
     $registry.register(
       'databaseWorkflowActionType',
       new SlackWriteMessageWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleCalendarCreateEventWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleCalendarGetEventWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleCalendarUpdateEventWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleCalendarDeleteEventWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleCalendarListEventsWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleCalendarListCalendarsWorkflowActionType(context)
     )
     $registry.register(
       'databaseWorkflowActionType',
