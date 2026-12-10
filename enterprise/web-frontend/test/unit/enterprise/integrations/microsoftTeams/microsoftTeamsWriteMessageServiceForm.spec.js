@@ -54,12 +54,16 @@ describe('Microsoft Teams write message service form', () => {
     await testApp.afterEach()
   })
 
-  async function mountForm(defaultValues = {}, integrationValues = {}) {
+  async function mountForm(
+    defaultValues = {},
+    integrationValues = {},
+    otherIntegrations = []
+  ) {
     // Reactive, like the store's applications.
     const application = reactive({
       id: 3,
       workspace: { id: 1 },
-      integrations: [integration(integrationValues)],
+      integrations: [integration(integrationValues), ...otherIntegrations],
     })
     const wrapper = await testApp.mount(MicrosoftTeamsWriteMessageServiceForm, {
       props: {
@@ -103,7 +107,7 @@ describe('Microsoft Teams write message service form', () => {
       ])
     const wrapper = await mountForm()
 
-    expect(wrapper.vm.teams.map(({ name }) => name)).toEqual([
+    expect(wrapper.vm.teams.items.map(({ name }) => name)).toEqual([
       'Marketing',
       'Sales',
     ])
@@ -202,7 +206,7 @@ describe('Microsoft Teams write message service form', () => {
     await flushPromises()
 
     expect(testApp.mock.history.get).toHaveLength(1)
-    expect(wrapper.vm.chats.map(({ id }) => id)).toEqual(['chat1'])
+    expect(wrapper.vm.chats.items.map(({ id }) => id)).toEqual(['chat1'])
   })
 
   test('a team switched back from a formula to the list loads the teams', async () => {
@@ -220,7 +224,7 @@ describe('Microsoft Teams write message service form', () => {
     expect(testApp.mock.history.get.map(({ url }) => url)).toEqual([
       '/integrations/microsoft-teams/7/teams/',
     ])
-    expect(wrapper.vm.teams.map(({ id }) => id)).toEqual(['t1'])
+    expect(wrapper.vm.teams.items.map(({ id }) => id)).toEqual(['t1'])
   })
 
   test('a channel switched back from a formula to the list loads the channels', async () => {
@@ -241,7 +245,7 @@ describe('Microsoft Teams write message service form', () => {
     wrapper.vm.toggleFormula('channel_id')
     await flushPromises()
 
-    expect(wrapper.vm.channels.map(({ id }) => id)).toEqual(['c1'])
+    expect(wrapper.vm.channels.items.map(({ id }) => id)).toEqual(['c1'])
   })
 
   test('a slower answer for an earlier team does not replace the list', async () => {
@@ -269,8 +273,64 @@ describe('Microsoft Teams write message service form', () => {
     await new Promise((resolve) => setTimeout(resolve, 150))
     await flushPromises()
 
-    expect(wrapper.vm.channels.map(({ id }) => id)).toEqual(['cB'])
-    expect(wrapper.vm.loading.channels).toBe(false)
+    expect(wrapper.vm.channels.items.map(({ id }) => id)).toEqual(['cB'])
+    expect(wrapper.vm.channels.loading).toBe(false)
+  })
+
+  test('switching account while a list loads shows the new account lists', async () => {
+    let answerOldTeams = null
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/')
+      .reply(
+        () =>
+          new Promise(
+            (resolve) =>
+              (answerOldTeams = () =>
+                resolve([200, [{ id: 'team-of-7', name: 'Old' }]]))
+          )
+      )
+    testApp.mock.onGet('/integrations/microsoft-teams/8/teams/').reply(200, [])
+    testApp.mock
+      .onGet(/microsoft-teams\/7\/teams\/t1\/channels\/$/)
+      .reply(200, [{ id: 'channel-of-7', name: 'Old', membership_type: '' }])
+    testApp.mock
+      .onGet(/microsoft-teams\/8\/teams\/t1\/channels\/$/)
+      .reply(200, [{ id: 'channel-of-8', name: 'New', membership_type: '' }])
+    const wrapper = await mountForm({ team_id: literal('t1') }, {}, [
+      integration({ id: 8, account_email: 'bob@contoso.com' }),
+    ])
+    expect(wrapper.vm.teams.loading).toBe(true)
+
+    wrapper
+      .findComponent(IntegrationDropdownStub)
+      .vm.$emit('update:modelValue', 8)
+    await flushPromises()
+    // The old account's teams answer only now.
+    answerOldTeams()
+    await flushPromises()
+
+    expect(wrapper.vm.channels.items.map(({ id }) => id)).toEqual([
+      'channel-of-8',
+    ])
+    expect(wrapper.vm.teams.items).toEqual([])
+    expect(wrapper.vm.channels.loading).toBe(false)
+    expect(wrapper.vm.teams.loading).toBe(false)
+  })
+
+  test('picking a team loads its channels without listing the teams again', async () => {
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/')
+      .reply(200, [{ id: 't1', name: 'A' }])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const wrapper = await mountForm()
+
+    wrapper.vm.pickTeam('t1')
+    await flushPromises()
+
+    expect(testApp.mock.history.get.map(({ url }) => url)).toEqual([
+      '/integrations/microsoft-teams/7/teams/',
+      '/integrations/microsoft-teams/7/teams/t1/channels/',
+    ])
   })
 
   test('a formula restored by undo is shown as a formula', async () => {
@@ -369,7 +429,7 @@ describe('Microsoft Teams write message service form', () => {
     })
     const wrapper = await mountForm()
 
-    expect(wrapper.vm.pickerErrors.teams).toBe(
+    expect(wrapper.vm.teams.error).toBe(
       'The connected Microsoft account must be connected again.'
     )
   })

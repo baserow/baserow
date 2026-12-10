@@ -83,7 +83,7 @@
         small-label
         required
         class="margin-bottom-2"
-        :error-message="pickerErrors.teams"
+        :error-message="teams.error"
       >
         <InjectedFormulaInput
           v-if="!pickable('team_id')"
@@ -93,7 +93,7 @@
         <Dropdown
           v-else
           :value="literalFromFormula(values.team_id)"
-          :loading="loading.teams"
+          :loading="teams.loading"
           :placeholder="$t('microsoftTeamsForm.teamPlaceholder')"
           show-search
           @input="pickTeam"
@@ -122,7 +122,7 @@
         small-label
         required
         class="margin-bottom-2"
-        :error-message="pickerErrors.channels"
+        :error-message="channels.error"
       >
         <InjectedFormulaInput
           v-if="!pickable('channel_id') || !pickedTeamId"
@@ -132,7 +132,7 @@
         <Dropdown
           v-else
           :value="literalFromFormula(values.channel_id)"
-          :loading="loading.channels"
+          :loading="channels.loading"
           :placeholder="$t('microsoftTeamsForm.channelPlaceholder')"
           show-search
           @input="pickChannel"
@@ -162,7 +162,7 @@
       small-label
       required
       class="margin-bottom-2"
-      :error-message="pickerErrors.chats"
+      :error-message="chats.error"
     >
       <InjectedFormulaInput
         v-if="!pickable('chat_id')"
@@ -172,7 +172,7 @@
       <Dropdown
         v-else
         :value="literalFromFormula(values.chat_id)"
-        :loading="loading.chats"
+        :loading="chats.loading"
         :placeholder="$t('microsoftTeamsForm.chatPlaceholder')"
         show-search
         @input="pickChat"
@@ -228,6 +228,7 @@ import {
   formulaForLiteral,
   isFormulaEmpty,
   literalFromFormula,
+  watchRemoteList,
 } from '@baserow_enterprise/integrations/microsoftTeams/utils'
 
 /**
@@ -272,15 +273,10 @@ export default {
       // How the person switched an id field: true for an id or a formula,
       // false for the list. Fields not switched follow their value.
       formulaToggles: {},
-      // The latest request of each list, so a slower, older answer can't
-      // replace it.
-      requestCount: 0,
-      latestRequests: {},
-      teams: [],
-      channels: [],
-      chats: [],
-      loading: { teams: false, channels: false, chats: false },
-      pickerErrors: { teams: '', channels: '', chats: '' },
+      // The lists to pick from, see `created`.
+      teams: null,
+      channels: null,
+      chats: null,
       signingIn: false,
       signInError: '',
     }
@@ -347,46 +343,63 @@ export default {
         : null
     },
     teamItems() {
-      return this.withCurrent(this.teams, 'team_id')
+      return this.withCurrent(this.teams.items, 'team_id')
     },
     channelItems() {
-      return this.withCurrent(this.channels, 'channel_id')
+      return this.withCurrent(this.channels.items, 'channel_id')
     },
     chatItems() {
-      return this.withCurrent(this.chats, 'chat_id')
+      return this.withCurrent(this.chats.items, 'chat_id')
     },
-    /** What to load for the destination shown, given what's picked. */
-    pickerKey() {
-      if (!this.pickersAvailable) return null
-      return [
-        this.values.integration_id,
-        this.values.destination_type,
-        this.pickedTeamId,
-        // A field switched back from a formula to its list loads the list.
-        ...['team_id', 'channel_id', 'chat_id'].map((field) =>
-          this.pickable(field)
-        ),
-      ].join('|')
+    isChannel() {
+      return this.values.destination_type === DESTINATION_TYPE.CHANNEL
     },
   },
   watch: {
-    pickerKey: {
-      handler(key, oldKey) {
-        if (key && key !== oldKey) {
-          this.loadPickers()
-        }
-      },
-      immediate: true,
-    },
     'values.integration_id'(id, oldId) {
       if (oldId !== undefined && id !== oldId) {
-        this.teams = []
-        this.channels = []
-        this.chats = []
-        this.loading = { teams: false, channels: false, chats: false }
         this.signInError = ''
       }
     },
+  },
+  created() {
+    // Each list loads for what it needs, and again when that changes: an
+    // account, a team, or a field switched back from a formula to its list.
+    const service = MicrosoftTeamsService(this.$client)
+    const loadFailed = () => this.$t('microsoftTeamsForm.loadFailed')
+    this.teams = watchRemoteList(
+      this,
+      () =>
+        this.isChannel && this.pickable('team_id')
+          ? { integrationId: this.values.integration_id }
+          : null,
+      ({ integrationId }, signal) =>
+        service.listTeams(integrationId, { signal }),
+      loadFailed
+    )
+    this.channels = watchRemoteList(
+      this,
+      () =>
+        this.isChannel && this.pickedTeamId && this.pickable('channel_id')
+          ? {
+              integrationId: this.values.integration_id,
+              teamId: this.pickedTeamId,
+            }
+          : null,
+      ({ integrationId, teamId }, signal) =>
+        service.listChannels(integrationId, teamId, { signal }),
+      loadFailed
+    )
+    this.chats = watchRemoteList(
+      this,
+      () =>
+        !this.isChannel && this.pickable('chat_id')
+          ? { integrationId: this.values.integration_id }
+          : null,
+      ({ integrationId }, signal) =>
+        service.listChats(integrationId, { signal }),
+      loadFailed
+    )
   },
   methods: {
     literalFromFormula,
@@ -450,71 +463,19 @@ export default {
       // The channel belongs to the team.
       this.values.channel_id = formulaForLiteral('')
       this.values.destination_label = ''
-      this.channels = []
-      // Another team's channels, should they still arrive, aren't this one's.
-      this.latestRequests = { ...this.latestRequests, channels: null }
     },
     pickChannel(channelId) {
-      const channel = this.channels.find(({ id }) => id === channelId)
-      const team = this.teams.find(({ id }) => id === this.pickedTeamId)
+      const channel = this.channels.items.find(({ id }) => id === channelId)
+      const team = this.teams.items.find(({ id }) => id === this.pickedTeamId)
       this.values.channel_id = formulaForLiteral(channelId)
       this.values.destination_label = [channel?.name, team?.name]
         .filter(Boolean)
         .join(' · ')
     },
     pickChat(chatId) {
-      const chat = this.chats.find(({ id }) => id === chatId)
+      const chat = this.chats.items.find(({ id }) => id === chatId)
       this.values.chat_id = formulaForLiteral(chatId)
       this.values.destination_label = chat?.name || ''
-    },
-    async loadPickers() {
-      const integrationId = this.values.integration_id
-      const service = MicrosoftTeamsService(this.$client)
-      if (this.values.destination_type === DESTINATION_TYPE.CHAT) {
-        if (this.pickable('chat_id')) {
-          await this.load('chats', () => service.listChats(integrationId))
-        }
-        return
-      }
-      if (this.pickable('team_id')) {
-        await this.load('teams', () => service.listTeams(integrationId))
-      }
-      const teamId = this.pickedTeamId
-      if (teamId && this.pickable('channel_id')) {
-        await this.load('channels', () =>
-          service.listChannels(integrationId, teamId)
-        )
-      }
-    },
-    async load(name, request) {
-      this.requestCount += 1
-      const requestId = this.requestCount
-      const integrationId = this.values.integration_id
-      this.latestRequests = { ...this.latestRequests, [name]: requestId }
-      // Another account's list, or one asked for before, isn't this one.
-      const isLatest = () =>
-        this.latestRequests[name] === requestId &&
-        this.values.integration_id === integrationId
-      this.loading[name] = true
-      this.pickerErrors[name] = ''
-      try {
-        const { data } = await request()
-        if (isLatest()) {
-          this[name] = data
-        }
-      } catch (error) {
-        if (!error.handler) throw error
-        error.handler.handled()
-        if (isLatest()) {
-          this[name] = []
-          this.pickerErrors[name] =
-            error.handler.detail || this.$t('microsoftTeamsForm.loadFailed')
-        }
-      } finally {
-        if (isLatest()) {
-          this.loading[name] = false
-        }
-      }
     },
     async grantAccess() {
       // Opened straight from the click, before any request, or it's blocked.
