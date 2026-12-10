@@ -32,7 +32,7 @@
           :application="application"
           :integrations="integrations"
           :integration-type="integrationType"
-          :allow-editing="editableFromHere"
+          :allow-editing="allowIntegrationEditing"
           :none-label="$t('coreHTTPRequestServiceForm.noAuthentication')"
           :placeholder="$t('coreHTTPRequestServiceForm.noAuthentication')"
           @update:model-value="values.integration_id = $event"
@@ -211,11 +211,11 @@ export default {
       required: false,
       default: null,
     },
-    // Hosts without an integrations page can offer editing in the dropdown.
+    // Off where the form is only looked at, not changed.
     allowIntegrationEditing: {
       type: Boolean,
       required: false,
-      default: false,
+      default: true,
     },
   },
   setup() {
@@ -275,15 +275,6 @@ export default {
         return null
       }
       return this.values.headers.find(isAuthorizationHeader) || null
-    },
-    /**
-     * A database has no integration settings page, so its integrations are
-     * edited from here.
-     */
-    editableFromHere() {
-      return (
-        this.allowIntegrationEditing || this.application?.type === 'database'
-      )
     },
     methods() {
       return [

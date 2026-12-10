@@ -92,7 +92,9 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                         <!--v-if--><span class="select__item-name-text" title="gridViewRowHeight.small">gridViewRowHeight.small</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -100,7 +102,9 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                         <!--v-if--><span class="select__item-name-text" title="gridViewRowHeight.medium">gridViewRowHeight.medium</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -108,7 +112,9 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                         <!--v-if--><span class="select__item-name-text" title="gridViewRowHeight.large">gridViewRowHeight.large</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                 </ul>
                 <!--v-if-->
                 <!--v-if-->
@@ -438,7 +444,9 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                         <!--v-if--><span class="select__item-name-text" title="gridViewRowHeight.small">gridViewRowHeight.small</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -446,7 +454,9 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                         <!--v-if--><span class="select__item-name-text" title="gridViewRowHeight.medium">gridViewRowHeight.medium</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -454,7 +464,9 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                         <!--v-if--><span class="select__item-name-text" title="gridViewRowHeight.large">gridViewRowHeight.large</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                 </ul>
                 <!--v-if-->
                 <!--v-if-->

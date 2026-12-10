@@ -1,5 +1,6 @@
 <template>
   <Dropdown
+    ref="dropdown"
     :value="currentValue"
     fixed-items
     class="integration-dropdown"
@@ -10,92 +11,149 @@
         ? $t('integrationDropdown.selectTypeFirst')
         : placeholder || $t('integrationDropdown.integrationPlaceholder')
     "
-    show-footer
+    :show-footer="!workspaceIntegrations.length"
     @input="select($event)"
   >
     <DropdownItem v-if="noneLabel" :name="noneLabel" :value="null" />
-    <template v-if="workspaceIntegrations.length">
-      <DropdownSection
-        v-if="applicationIntegrations.length"
-        :title="$t('integrationDropdown.applicationIntegrations')"
-      >
-        <DropdownItem
-          v-for="integrationItem in applicationIntegrations"
-          :key="integrationItem.id"
-          :name="integrationItem.name"
-          :value="integrationItem.id"
-          :image="integrationType?.image"
-        />
-      </DropdownSection>
-      <DropdownSection :title="$t('integrationDropdown.workspaceIntegrations')">
-        <DropdownItem
-          v-for="integrationItem in workspaceIntegrations"
-          :key="integrationItem.id"
-          :name="integrationItem.name"
-          :value="integrationItem.id"
-          :image="integrationType?.image"
-          :description="integrationType?.getWorkspaceHint(integrationItem)"
-        />
-      </DropdownSection>
-    </template>
-    <template v-else>
+    <!--
+      Named after the application, as the dropdown is used in every kind of
+      application and they're called differently. Without workspace
+      integrations there's nothing to tell apart, so it has no title.
+    -->
+    <DropdownSection
+      :title="workspaceIntegrations.length ? application.name : null"
+    >
       <DropdownItem
-        v-for="integrationItem in integrations"
+        v-for="integrationItem in applicationIntegrations"
         :key="integrationItem.id"
         :name="integrationItem.name"
         :value="integrationItem.id"
         :image="integrationType?.image"
-      />
-    </template>
-    <template v-if="!noneLabel" #emptyState>
-      {{ $t('integrationDropdown.noIntegrations') }}
-    </template>
-    <template #footer>
-      <button
-        v-if="editableIntegration"
-        type="button"
-        class="select__footer-button"
-        @click="$refs.IntegrationEditModal.show()"
       >
-        <i class="iconoir-edit-pencil"></i>
-        {{ $t('integrationDropdown.editIntegration') }}
-      </button>
+        <template v-if="allowEditing" #options>
+          <button
+            v-tooltip="$t('integrationDropdown.editIntegration')"
+            type="button"
+            class="select__item-options integration-dropdown__action"
+            :aria-label="$t('integrationDropdown.editIntegration')"
+            @click="edit(integrationItem)"
+          >
+            <i class="iconoir-edit-pencil" aria-hidden="true"></i>
+          </button>
+        </template>
+      </DropdownItem>
+      <!--
+        Adding belongs to this application's own integrations: the workspace
+        ones are added from the workspace settings. It isn't an item, so a
+        search doesn't filter it out, and the empty state offers it when
+        nothing matches. Without workspace integrations the footer adds.
+      -->
+      <li
+        v-if="workspaceIntegrations.length"
+        class="select__item select__item--no-options visible"
+      >
+        <button
+          type="button"
+          class="select__item-link integration-dropdown__add"
+          @click="add"
+        >
+          <span class="select__item-name">
+            <i class="select__item-icon iconoir-plus" aria-hidden="true"></i>
+            {{ $t('integrationDropdown.addIntegration') }}
+          </span>
+        </button>
+      </li>
+    </DropdownSection>
+    <DropdownSection
+      v-if="workspaceIntegrations.length"
+      :title="$t('integrationDropdown.workspaceIntegrations')"
+    >
+      <DropdownItem
+        v-for="integrationItem in workspaceIntegrations"
+        :key="integrationItem.id"
+        :name="integrationItem.name"
+        :value="integrationItem.id"
+        :image="integrationType?.image"
+        :description="integrationType?.getWorkspaceHint(integrationItem)"
+      >
+        <template v-if="allowEditing && canOpenWorkspaceSettings" #options>
+          <button
+            v-tooltip="$t('integrationDropdown.editInWorkspaceSettings')"
+            type="button"
+            class="select__item-options integration-dropdown__action"
+            :aria-label="$t('integrationDropdown.editInWorkspaceSettings')"
+            @click="openWorkspaceSettings"
+          >
+            <i class="iconoir-arrow-up-right" aria-hidden="true"></i>
+          </button>
+        </template>
+      </DropdownItem>
+    </DropdownSection>
+    <IntegrationCreateEditModal
+      v-if="integrationType"
+      ref="IntegrationCreateEditModal"
+      :application="application"
+      :integration-type="integrationType"
+      :service-types="serviceTypes"
+      create
+      @created="select($event.id)"
+    />
+    <IntegrationCreateEditModal
+      v-if="editedIntegration"
+      ref="IntegrationEditModal"
+      :application="application"
+      :integration="editedIntegration"
+      :service-types="serviceTypes"
+    />
+    <WorkspaceSettingsModal
+      v-if="allowEditing && canOpenWorkspaceSettings"
+      ref="workspaceSettings"
+      :workspace="workspace"
+    />
+    <template #emptyState>
+      <!-- "No authentication" isn't an integration, so it isn't named here. -->
+      {{
+        noneLabel
+          ? $t('dropdown.empty')
+          : $t('integrationDropdown.noIntegrations')
+      }}
+      <!--
+        Only a search empties the list once there are sections, and there's no
+        footer then: adding stays at hand whatever the message.
+      -->
       <button
+        v-if="workspaceIntegrations.length"
         type="button"
-        class="select__footer-button"
-        @click="$refs.IntegrationCreateEditModal.show()"
+        class="select__footer-button integration-dropdown__empty-add"
+        @click="add"
       >
         <i class="iconoir-plus"></i>
         {{ $t('integrationDropdown.addIntegration') }}
       </button>
-      <IntegrationCreateEditModal
-        v-if="integrationType"
-        ref="IntegrationCreateEditModal"
-        :application="application"
-        :integration-type="integrationType"
-        :service-types="serviceTypes"
-        create
-        @created="select($event.id)"
-      />
-      <IntegrationCreateEditModal
-        v-if="editableIntegration"
-        ref="IntegrationEditModal"
-        :application="application"
-        :integration="editableIntegration"
-        :service-types="serviceTypes"
-      />
+    </template>
+    <template #footer>
+      <button type="button" class="select__footer-button" @click="add">
+        <i class="iconoir-plus"></i>
+        {{ $t('integrationDropdown.addIntegration') }}
+      </button>
     </template>
   </Dropdown>
 </template>
 
 <script>
 import { getDefaultIntegration } from '@baserow/modules/core/utils/integration'
+import { trapFocus } from '@baserow/modules/core/utils/dom'
 import IntegrationCreateEditModal from '@baserow/modules/core/components/integrations/IntegrationCreateEditModal'
 import DropdownSection from '@baserow/modules/core/components/DropdownSection'
+import WorkspaceSettingsModal from '@baserow/modules/core/components/workspace/WorkspaceSettingsModal'
 
 export default {
   name: 'IntegrationDropdown',
-  components: { IntegrationCreateEditModal, DropdownSection },
+  components: {
+    IntegrationCreateEditModal,
+    DropdownSection,
+    WorkspaceSettingsModal,
+  },
   props: {
     value: {
       type: Number,
@@ -146,15 +204,14 @@ export default {
       default: null,
     },
     /**
-     * Whether the selected integration can be edited from here. An imported
-     * integration arrives named but unusable, and a database has no
-     * integration settings page to repair it from. Everything else does, so
-     * they keep the one route.
+     * Whether the integrations can be edited from here: the application's own
+     * open their edit modal, the workspace ones link to the workspace
+     * settings. A host that is only being looked at turns it off.
      */
     allowEditing: {
       type: Boolean,
       required: false,
-      default: false,
+      default: true,
     },
     /**
      * Select an unambiguous default, preferring the application's own
@@ -185,6 +242,11 @@ export default {
     },
   },
   emits: ['input', 'update:modelValue'],
+  data() {
+    return {
+      editedIntegrationId: null,
+    }
+  },
   computed: {
     /**
      * What the parent has selected, whichever way it bound it: `v-model`
@@ -210,18 +272,34 @@ export default {
       )
     },
     /**
-     * The selected integration, when it can be edited from here. A workspace
-     * integration can't: it's changed for every application from the
-     * Integrations page of the workspace settings.
+     * The integration whose edit modal is open, looked up again so the modal
+     * shows its latest values.
      */
-    editableIntegration() {
-      if (!this.allowEditing) {
-        return null
-      }
+    editedIntegration() {
       return (
         this.applicationIntegrations.find(
-          ({ id }) => id === this.currentValue
+          ({ id }) => id === this.editedIntegrationId
         ) || null
+      )
+    },
+    workspace() {
+      const workspaceId = this.application.workspace?.id
+      return workspaceId
+        ? this.$store.getters['workspace/get'](workspaceId)
+        : null
+    },
+    /**
+     * A workspace integration is changed for every application at once, from
+     * the Integrations page of the workspace settings.
+     */
+    canOpenWorkspaceSettings() {
+      return (
+        !!this.workspace &&
+        this.$hasPermission(
+          'workspace.list_integrations',
+          this.workspace,
+          this.workspace.id
+        )
       )
     },
   },
@@ -255,6 +333,39 @@ export default {
     select(integrationId) {
       this.$emit('input', integrationId)
       this.$emit('update:modelValue', integrationId)
+    },
+    /**
+     * Opens one of the modals from a button of the dropdown, which closes. The
+     * focus was on that button: it moves into the modal and stays there, so
+     * what's typed never reaches the form behind it.
+     *
+     * @param {Object} modal The modal component to open.
+     * @param {...any} args What the modal's `show` takes.
+     */
+    async openModal(modal, ...args) {
+      this.$refs.dropdown.hide()
+      modal.show(...args)
+      await this.$nextTick()
+      const element = modal.getTeleportedElement()
+      if (element) {
+        trapFocus(element)
+      }
+    },
+    add() {
+      this.openModal(this.$refs.IntegrationCreateEditModal)
+    },
+    /**
+     * Opens the edit modal of an integration without choosing it.
+     *
+     * @param {Object} integration The application integration to edit.
+     */
+    async edit(integration) {
+      this.editedIntegrationId = integration.id
+      await this.$nextTick()
+      this.openModal(this.$refs.IntegrationEditModal)
+    },
+    openWorkspaceSettings() {
+      this.openModal(this.$refs.workspaceSettings, 'integrations')
     },
   },
 }
