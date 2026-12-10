@@ -1,6 +1,5 @@
 from collections import defaultdict
 
-from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 
 from baserow.core.cache import local_cache
@@ -89,7 +88,7 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
                     ):
                         return True
                     continue
-                if with_cache and settings.BASEROW_USE_LOCAL_CACHE:
+                if with_cache:
                     team = UsagePermissions.subjects([entry], with_cache=True).get(
                         (entry["subject_type"], entry["subject_id"])
                     )
@@ -235,22 +234,13 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
             ).values()
         }
         team_type = subject_type_registry.registry.get("baserow_enterprise.Team")
-        if settings.BASEROW_USE_LOCAL_CACHE:
-            UsagePermissions.prepare_usage_permissions(policies)
-            team_memberships = {
-                subject_id: local_cache.get_if_cached(
-                    f"usage_members_{team_type.type}_{subject_id}", set()
-                )
-                for subject_id in team_subjects
-            }
-        else:
-            team_memberships = (
-                team_type.get_user_ids_included_in_subjects(
-                    list(team_subjects.values())
-                )
-                if team_subjects
-                else {}
+        UsagePermissions.prepare_usage_permissions(policies)
+        team_memberships = {
+            subject_id: local_cache.get_if_cached(
+                f"usage_members_{team_type.type}_{subject_id}", set()
             )
+            for subject_id in team_subjects
+        }
         policy_data = dict(
             role_uids=role_uids,
             team_subjects=team_subjects,
