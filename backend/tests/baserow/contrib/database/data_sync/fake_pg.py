@@ -6,7 +6,9 @@ on a free local port.
 modes:
   hang_query   logs in, then never answers a query
   hang_select  answers the schema queries, never answers the select of the rows
-  hang_commit  answers every query, never answers a commit
+  hang_insert, hang_commit  answers every other query, never answers that one
+  drop_insert, drop_commit  answers every other query, closes the connection on that one
+  reject_commit  answers a commit with a serialization failure
   lie_count    count(*) answers `count`, the select of the rows sends up to `rows` rows
 """
 
@@ -54,6 +56,11 @@ def result(columns, rows, status):
         + message(b"C", text(f"SELECT {len(rows)}"))
         + message(b"Z", status)
     )
+
+
+def serialization_failure():
+    fields = b"SERROR\0C40001\0Mcould not serialize access\0\0"
+    return message(b"E", fields) + message(b"Z", b"I")
 
 
 def receive(connection, size):
@@ -164,7 +171,8 @@ class FakePostgreSQLServer:
             query = body.rstrip(b"\0").decode().strip().lower()
             reply = None if self.mode == "hang_query" else self._answer(query, status)
             if reply is None:
-                self.stopped.wait(HANG_SECONDS)
+                if not self.mode.startswith("drop_"):
+                    self.stopped.wait(HANG_SECONDS)
                 return
             status = reply[-1:]
             connection.sendall(reply)
@@ -172,10 +180,13 @@ class FakePostgreSQLServer:
     def _answer(self, query, status):
         if query.startswith("begin"):
             return message(b"C", text("BEGIN")) + message(b"Z", b"T")
-        if self.mode == "hang_commit" and query.startswith("commit"):
-            return None
+        action, _, statement = self.mode.partition("_")
+        if statement in ("insert", "commit") and query.startswith(statement):
+            return serialization_failure() if action == "reject" else None
         if query.startswith(("rollback", "commit")):
             return message(b"C", text(query.split()[0].upper())) + message(b"Z", b"I")
+        if query.startswith("insert"):
+            return result([("id", 23)], [[101]], status)
         if "set_config" in query:
             return result([("set_config", 25)], [["0"]], status)
         if "information_schema.tables" in query:

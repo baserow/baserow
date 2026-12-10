@@ -6,7 +6,10 @@ from loguru import logger
 from baserow.contrib.database.data_sync.data_sync_types import (
     PostgreSQLDataSyncType as BaserowPostgreSQLDataSyncType,
 )
-from baserow.contrib.database.data_sync.exceptions import SyncError
+from baserow.contrib.database.data_sync.exceptions import (
+    SyncError,
+    UnconfirmedWriteError,
+)
 from baserow.contrib.database.data_sync.models import DataSync
 from baserow.core.psycopg import psycopg, sql
 
@@ -44,14 +47,21 @@ class PostgreSQLDataSyncType(BaserowPostgreSQLDataSyncType):
         returning = None
 
         with self._connection(data_sync) as cursor:
+            commit_sent = False
             try:
                 cursor.execute(query, params)
                 if fetch_all:
                     returning = cursor.fetchall()
+                commit_sent = True
                 cursor.commit()
-            except psycopg.OperationalError:
+            except SyncError as error:
+                if commit_sent:
+                    raise UnconfirmedWriteError(str(error)) from error
+                raise
+            except psycopg.OperationalError as error:
                 logger.warning("PostgreSQL data sync connection error", exc_info=True)
-                raise SyncError(
+                unconfirmed = commit_sent and error.diag.sqlstate is None
+                raise (UnconfirmedWriteError if unconfirmed else SyncError)(
                     "Could not connect to the PostgreSQL database. Please "
                     "verify the hostname, port, credentials, and SSL mode."
                 )

@@ -1,7 +1,10 @@
 from django.conf import settings
 from django.db import transaction
 
-from baserow.contrib.database.data_sync.exceptions import SyncError
+from baserow.contrib.database.data_sync.exceptions import (
+    SyncError,
+    UnconfirmedWriteError,
+)
 from baserow.contrib.database.data_sync.models import DataSync
 from baserow.contrib.database.data_sync.registries import (
     TwoWaySyncStrategy,
@@ -96,24 +99,27 @@ class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
 
     def retry_of_fail_with_notification(self, sync_error, task_context, data_sync):
         if task_context.request.retries >= settings.BASEROW_TWO_WAY_SYNC_MAX_RETRIES:
-            data_sync.two_way_sync_consecutive_failures += 1
-            data_sync.save(update_fields=["two_way_sync_consecutive_failures"])
-
-            TwoWaySyncUpdateFailedNotificationType.notify_admins_in_workspace(
-                data_sync, str(sync_error)
-            )
-
-            # If the update failed 8 consecutive times, excluding the retries,
-            # then there is a problem with the two-way data sync, and we want to
-            # disable it.
-            if (
-                data_sync.two_way_sync_consecutive_failures
-                >= settings.BASEROW_TWO_WAY_SYNC_MAX_CONSECUTIVE_FAILURES
-            ):
-                self.deactivate_two_way_sync(data_sync, DEACTIVATION_REASON_FAILURE)
+            self.fail_with_notification(sync_error, data_sync)
         else:
             # Retries the task with an exponential backoff.
             task_context.retry(countdown=2**task_context.request.retries)
+
+    def fail_with_notification(self, sync_error, data_sync):
+        data_sync.two_way_sync_consecutive_failures += 1
+        data_sync.save(update_fields=["two_way_sync_consecutive_failures"])
+
+        TwoWaySyncUpdateFailedNotificationType.notify_admins_in_workspace(
+            data_sync, str(sync_error)
+        )
+
+        # If the update failed 8 consecutive times, excluding the retries,
+        # then there is a problem with the two-way data sync, and we want to
+        # disable it.
+        if (
+            data_sync.two_way_sync_consecutive_failures
+            >= settings.BASEROW_TWO_WAY_SYNC_MAX_CONSECUTIVE_FAILURES
+        ):
+            self.deactivate_two_way_sync(data_sync, DEACTIVATION_REASON_FAILURE)
 
     def reset_failures_if_needed(self, data_sync):
         if data_sync.two_way_sync_consecutive_failures > 0:
@@ -132,6 +138,10 @@ class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
             # that must be applied in the Baserow table. This can be the case when the
             # unique ID is managed by the data source.
             rows_to_update = data_sync_type.create_rows(serialized_rows, data_sync)
+        except UnconfirmedWriteError as sync_error:
+            # The source may have added the rows already, so a retry could add them
+            # twice.
+            return self.fail_with_notification(sync_error, data_sync)
         except SyncError as sync_error:
             return self.retry_of_fail_with_notification(
                 sync_error, task_context, data_sync
