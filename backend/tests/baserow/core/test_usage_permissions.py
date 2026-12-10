@@ -1087,7 +1087,9 @@ def test_delegate_names_are_loaded_once_for_distinct_response_policies(
     field = UsagePermissionsField(read_only=True)
     with local_cache.context():
         with django_assert_num_queries(1):
-            UsagePermissions.prepare_subject_names(policies)
+            UsagePermissions.subjects(
+                [entry for policy in policies for entry in policy], with_cache=True
+            )
         with django_assert_num_queries(0):
             payloads = [field.to_representation(policy) for policy in policies]
     for delegate, payload in zip(delegates, payloads):
@@ -1416,7 +1418,7 @@ def test_delegate_validation_ignores_primed_subject_cache(data_fixture, change):
     user = data_fixture.create_user(workspace=workspace)
     policy = [person(user)]
     with local_cache.context():
-        UsagePermissions.prepare_subject_names([policy])
+        UsagePermissions.subjects(policy, with_cache=True)
         UsagePermissions.validate(policy, workspace)
         if change == "workspace":
             membership = WorkspaceUser.objects.get(user=user, workspace=workspace)
