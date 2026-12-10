@@ -323,6 +323,10 @@ msgstr ""
 msgid "Row comment is posted"
 msgstr ""
 
+#: baserow_enterprise/automation/nodes/node_types.py:158
+msgid "Send Teams message"
+msgstr ""
+
 #: baserow_enterprise/builder/elements/element_types.py:46
 msgid "HTML"
 msgstr ""
@@ -497,6 +501,34 @@ msgstr ""
 msgid ""
 "Field \"%(field_name)s\" (%(field_id)s): permissions updated to role "
 "\"%(role)s\" and \"allow in forms\" set to \"%(allow_in_forms)s\""
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:310
+msgid "Message ID"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:314
+msgid "Created at"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:316
+msgid "Message link"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:317
+msgid "Destination type"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:318
+msgid "Team ID"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:319
+msgid "Channel ID"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:320
+msgid "Chat ID"
 msgstr ""
 
 #: baserow_enterprise/role/actions.py:35
