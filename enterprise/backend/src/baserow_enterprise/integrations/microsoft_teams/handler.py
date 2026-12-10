@@ -4,15 +4,22 @@ Graph live, as the integration's account, so they aren't part of the
 integration's context data, which every editor load reads.
 """
 
+import time
 from typing import Any
+from urllib.parse import urlparse
 
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.cache import cache
 
 from baserow.contrib.integrations.microsoft.models import MicrosoftIntegration
-from baserow.contrib.integrations.microsoft.service_types import graph_url
+from baserow.contrib.integrations.microsoft.service_types import (
+    GRAPH_API_VERSION,
+    graph_url,
+)
 from baserow.contrib.integrations.oauth_account.exceptions import ProviderAPIError
 from baserow.contrib.integrations.oauth_account.service_types import (
+    API_OPERATION_TIMEOUT_SECONDS,
     BUSY_STATUS_CODES,
 )
 from baserow.core.handler import CoreHandler
@@ -34,6 +41,11 @@ from baserow_enterprise.integrations.microsoft_teams.service_types import (
 PICKER_CACHE_SECONDS = 60
 # The most recent chats, the most Graph lists in one page.
 CHATS_LIMIT = 50
+# Graph can split a long list, e.g. a team's channels, in pages. More than
+# this means something is wrong: the pages read so far are shown.
+PICKER_MAX_PAGES = 10
+# For reading a whole list, all its pages included.
+PICKER_DEADLINE_SECONDS = API_OPERATION_TIMEOUT_SECONDS * 3
 
 
 class MicrosoftTeamsHandler:
@@ -74,8 +86,8 @@ class MicrosoftTeamsHandler:
         :return: The teams the account is a member of, by name.
         """
 
-        # `joinedTeams` takes no query parameters, and lists them all at once.
-        answer = self._get(integration, "me", "joinedTeams")
+        # `joinedTeams` takes no query parameters.
+        answer = self._get(integration, "me", "joinedTeams", all_pages=True)
         teams = [
             {"id": team["id"], "name": team.get("displayName") or ""}
             for team in self._values(answer)
@@ -96,6 +108,7 @@ class MicrosoftTeamsHandler:
             team_id,
             "channels",
             params={"$select": "id,displayName,membershipType"},
+            all_pages=True,
         )
         channels = [
             {
@@ -156,12 +169,18 @@ class MicrosoftTeamsHandler:
         ]
 
     def _get(
-        self, integration: MicrosoftIntegration, *segments: str, params=None
+        self,
+        integration: MicrosoftIntegration,
+        *segments: str,
+        params=None,
+        all_pages: bool = False,
     ) -> Any:
         """
         A cached Graph read as the integration's account. The cache key holds
         the integration's generation, so signing in again or out starts afresh.
 
+        :param all_pages: Whether to read the next pages of a list too, see
+            `_with_next_pages`. The whole list is cached.
         :raises MicrosoftTeamsPickerError: With a message safe to show.
         """
 
@@ -188,10 +207,13 @@ class MicrosoftTeamsHandler:
         # Never saved: it only says which account to act as, so the picker
         # gets the token refresh and the safe messages of the action itself.
         service = service_type.model_class(integration=integration)
+        deadline = time.monotonic() + PICKER_DEADLINE_SECONDS
         try:
             answer = service_type.graph_request(
-                service, "GET", *segments, params=params
+                service, "GET", *segments, params=params, deadline=deadline
             )
+            if all_pages:
+                answer = self._with_next_pages(service, answer, deadline)
         except DispatchException as exc:
             if isinstance(exc.__cause__, ProviderAPIError):
                 message = self._api_error_message(exc.__cause__)
@@ -200,6 +222,60 @@ class MicrosoftTeamsHandler:
             raise MicrosoftTeamsPickerError(message) from exc
         cache.set(key, answer, PICKER_CACHE_SECONDS)
         return answer
+
+    def _with_next_pages(self, service, answer: Any, deadline: float) -> dict:
+        """
+        Follows the `@odata.nextLink` of a Graph list, up to `PICKER_MAX_PAGES`
+        pages in all, and only to the Graph address configured, so the token
+        never goes anywhere else.
+
+        :param service: The unsaved service that says which account to act as.
+        :param answer: The first page.
+        :param deadline: The `time.monotonic()` all the pages must be read by.
+        :raises DispatchException: When a page can't be read.
+        :return: The list, its `value` holding the values of all its pages.
+        """
+
+        service_type = self.get_service_type()
+        values = []
+        for page in range(1, PICKER_MAX_PAGES + 1):
+            page_values = answer.get("value") if isinstance(answer, dict) else None
+            if isinstance(page_values, list):
+                values.extend(page_values)
+            next_link = (
+                answer.get("@odata.nextLink") if isinstance(answer, dict) else None
+            )
+            if page == PICKER_MAX_PAGES or not self._is_graph_link(next_link):
+                break
+            response = service_type.request_as_account(
+                service, "GET", next_link, deadline=deadline
+            )
+            try:
+                answer = response.json() if response.content else None
+            except ValueError:
+                answer = None
+        return {"value": values}
+
+    @staticmethod
+    def _is_graph_link(link: Any) -> bool:
+        """
+        :param link: A link Graph answered with.
+        :return: Whether it's on the Graph address configured, under the API
+            version used.
+        """
+
+        if not isinstance(link, str):
+            return False
+        base = urlparse(
+            f"{settings.INTEGRATIONS_MICROSOFT_GRAPH_URL}/{GRAPH_API_VERSION}/"
+        )
+        parsed = urlparse(link)
+        return (
+            parsed.scheme == base.scheme
+            and parsed.netloc == base.netloc
+            and parsed.path.startswith(base.path)
+            and ".." not in parsed.path.split("/")
+        )
 
     @staticmethod
     def _api_error_message(exc: ProviderAPIError) -> str:

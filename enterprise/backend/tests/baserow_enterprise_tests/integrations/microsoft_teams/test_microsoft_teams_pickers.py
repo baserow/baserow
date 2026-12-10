@@ -10,6 +10,10 @@ from rest_framework.status import (
     HTTP_404_NOT_FOUND,
 )
 
+from baserow_enterprise.integrations.microsoft_teams.handler import (
+    PICKER_MAX_PAGES,
+)
+
 from .utils import (
     GRAPH_REQUEST,
     MICROSOFT_SETTINGS,
@@ -112,6 +116,86 @@ def test_list_channels_quotes_the_team_id(api_client, enterprise_data_fixture, m
     assert request.call_args.kwargs["params"] == {
         "$select": "id,displayName,membershipType"
     }
+
+
+def channel_page(*names, next_link=None):
+    answer = {
+        "value": [
+            {"id": f"19:{name}@thread.tacv2", "displayName": name} for name in names
+        ]
+    }
+    if next_link:
+        answer["@odata.nextLink"] = next_link
+    return FakeResponse(200, answer)
+
+
+def test_list_channels_reads_every_page(api_client, enterprise_data_fixture, mocker):
+    token, integration = setup(enterprise_data_fixture)
+    next_link = f"{GRAPH}/teams/t1/channels?$skiptoken=page-2"
+    request = mocker.patch(
+        GRAPH_REQUEST,
+        side_effect=[
+            channel_page("Sales", next_link=next_link),
+            channel_page("Marketing"),
+        ],
+    )
+
+    response = get(api_client, token, url("channels", integration, team_id="t1"))
+    # The whole list is cached.
+    get(api_client, token, url("channels", integration, team_id="t1"))
+
+    assert response.status_code == HTTP_200_OK, response.json()
+    assert [channel["name"] for channel in response.json()] == [
+        "Marketing",
+        "Sales",
+    ]
+    assert request.call_count == 2
+    assert request.call_args_list[1].kwargs["url"] == next_link
+
+
+@pytest.mark.parametrize(
+    "next_link",
+    [
+        "https://graph.microsoft.com.evil.example/v1.0/teams/t1/channels",
+        "http://graph.microsoft.com/v1.0/teams/t1/channels",
+        "https://graph.microsoft.com/beta/teams/t1/channels",
+        "https://graph.microsoft.com/v1.0/../beta/teams/t1/channels",
+    ],
+)
+def test_a_next_link_elsewhere_is_not_followed(
+    api_client, enterprise_data_fixture, mocker, next_link
+):
+    token, integration = setup(enterprise_data_fixture)
+    request = mocker.patch(
+        GRAPH_REQUEST, return_value=channel_page("General", next_link=next_link)
+    )
+
+    response = get(api_client, token, url("channels", integration, team_id="t1"))
+
+    assert response.status_code == HTTP_200_OK, response.json()
+    assert [channel["name"] for channel in response.json()] == ["General"]
+    # The token is never sent to it.
+    assert request.call_count == 1
+
+
+def test_pages_are_read_up_to_a_limit(api_client, enterprise_data_fixture, mocker):
+    token, integration = setup(enterprise_data_fixture)
+    request = mocker.patch(
+        GRAPH_REQUEST,
+        side_effect=[
+            channel_page(
+                f"Channel {page:02d}",
+                next_link=f"{GRAPH}/teams/t1/channels?$skiptoken={page}",
+            )
+            for page in range(1, 20)
+        ],
+    )
+
+    response = get(api_client, token, url("channels", integration, team_id="t1"))
+
+    assert response.status_code == HTTP_200_OK, response.json()
+    assert len(response.json()) == PICKER_MAX_PAGES
+    assert request.call_count == PICKER_MAX_PAGES
 
 
 def test_a_dot_team_id_is_refused(api_client, enterprise_data_fixture, mocker):
