@@ -134,7 +134,7 @@ from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.operations import ListViewFieldsOperationType
 from baserow.contrib.database.views.registries import view_ownership_type_registry
 from baserow.core.action.registries import action_type_registry
-from baserow.core.db import atomic_with_retry_on_deadlock, specific_iterator
+from baserow.core.db import atomic_with_retry_on_deadlock
 from baserow.core.exceptions import (
     PermissionException,
     UserNotInWorkspace,
@@ -264,26 +264,10 @@ class FieldsView(RealtimeRecoveryPrimaryReadMixin, APIView):
                 request.user, view, base_field_queryset
             )
 
-        fields = specific_iterator(
-            base_field_queryset.filter(table=table),
-            per_content_type_queryset_hook=(
-                lambda field, queryset: field_type_registry.get_by_model(
-                    field
-                ).enhance_field_queryset_for_serialization(queryset, field)
-            ),
+        fields = FieldHandler().get_specific_fields_for_serialization(
+            base_field_queryset.filter(table=table)
         )
-
-        fields = list(fields)
-        nested_fields = [
-            nested_field
-            for field in fields
-            for nested_field in field_type_registry.get_by_model(
-                field
-            ).get_nested_serialized_fields(field)
-        ]
-        context = {
-            "formula_select_options": get_formula_select_options(fields + nested_fields)
-        }
+        context = {"formula_select_options": get_formula_select_options(fields)}
         data = [
             field_type_registry.get_serializer(field, FieldSerializer, context).data
             for field in fields

@@ -3369,8 +3369,12 @@ def test_get_public_grid_view(api_client, data_fixture):
         table=table, user=user, public=True, create_options=False
     )
 
-    data_fixture.create_grid_view_field_option(grid_view, public_field, hidden=False)
-    data_fixture.create_grid_view_field_option(grid_view, hidden_field, hidden=True)
+    data_fixture.create_grid_view_field_option(
+        grid_view, public_field, hidden=False, order=1
+    )
+    data_fixture.create_grid_view_field_option(
+        grid_view, hidden_field, hidden=True, order=0
+    )
 
     hidden_sort = data_fixture.create_view_sort(
         view=grid_view, field=hidden_field, order="ASC"
@@ -3404,9 +3408,9 @@ def test_get_public_grid_view(api_client, data_fixture):
     assert response_json == {
         "fields": [
             {
-                "id": public_field.id,
+                "id": hidden_field.id,
                 "table_id": PUBLIC_PLACEHOLDER_ENTITY_ID,
-                "name": "public",
+                "name": "hidden",
                 "order": 0,
                 "primary": False,
                 "text_default": "",
@@ -3421,9 +3425,9 @@ def test_get_public_grid_view(api_client, data_fixture):
                 "field_constraints": [],
             },
             {
-                "id": hidden_field.id,
+                "id": public_field.id,
                 "table_id": PUBLIC_PLACEHOLDER_ENTITY_ID,
-                "name": "hidden",
+                "name": "public",
                 "order": 0,
                 "primary": False,
                 "text_default": "",

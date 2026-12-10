@@ -67,9 +67,6 @@ from baserow.contrib.database.fields.exceptions import (
 )
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import Field, LinkRowField
-from baserow.contrib.database.fields.registries import (
-    exclude_field_options_not_allowed_in_public_views,
-)
 from baserow.contrib.database.rows.exceptions import RowDoesNotExist
 from baserow.contrib.database.table.exceptions import TableDoesNotExist
 from baserow.contrib.database.table.handler import TableHandler
@@ -149,7 +146,6 @@ from baserow.contrib.database.views.registries import (
     view_type_registry,
 )
 from baserow.core.action.registries import action_type_registry
-from baserow.core.db import specific_iterator
 from baserow.core.exceptions import UserNotInWorkspace
 from baserow.core.handler import CoreHandler
 
@@ -209,7 +205,7 @@ from .serializers import (
     ViewSerializer,
     ViewSortSerializer,
 )
-from .utils import get_public_view_authorization_token
+from .utils import get_public_view_authorization_token, serialize_public_view_info
 
 view_field_options_mapping_serializer = MappingSerializer(
     "ViewFieldOptions",
@@ -2318,24 +2314,7 @@ class PublicViewInfoView(APIView):
         if not view_type.has_public_info:
             raise ViewDoesNotExist()
 
-        field_options = exclude_field_options_not_allowed_in_public_views(
-            view_type.get_visible_field_options_in_order(view_specific)
-        )
-        ordered_field_ids = list(field_options.values_list("field_id", flat=True))
-        fields = specific_iterator(
-            Field.objects.filter(id__in=ordered_field_ids)
-            .select_related("content_type")
-            .prefetch_related("select_options")
-        )
-        field_id_order = {fid: idx for idx, fid in enumerate(ordered_field_ids)}
-        fields = sorted(fields, key=lambda f: field_id_order.get(f.id, 0))
-
-        return Response(
-            PublicViewInfoSerializer(
-                view=view,
-                fields=fields,
-            ).data
-        )
+        return Response(serialize_public_view_info(view))
 
 
 class PrioritizeViewGroupBysView(APIView):

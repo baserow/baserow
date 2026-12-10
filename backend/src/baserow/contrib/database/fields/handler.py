@@ -232,6 +232,28 @@ class FieldHandler:
         )
         return field_extension_registry.enhance_fields_queryset(queryset)
 
+    def get_specific_fields_for_serialization(
+        self, queryset: QuerySet[Field]
+    ) -> list[Field]:
+        """
+        Returns the specific fields of the queryset, each field type's queryset
+        extended by its `enhance_field_queryset_for_serialization` hook.
+
+        :param queryset: The fields to fetch.
+        :return: The specific field instances.
+        """
+
+        return list(
+            specific_iterator(
+                queryset,
+                per_content_type_queryset_hook=(
+                    lambda field, queryset: field_type_registry.get_by_model(
+                        field
+                    ).enhance_field_queryset_for_serialization(queryset, field)
+                ),
+            )
+        )
+
     def get_fields(
         self,
         table: Table,
