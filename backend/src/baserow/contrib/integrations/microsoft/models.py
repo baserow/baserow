@@ -12,10 +12,27 @@ PERSONAL_ACCOUNT_TENANT_ID = "9188040d-6c67-4c5b-b112-36a304b66dad"
 
 class MicrosoftIntegration(OAuthAccountIntegrationMixin, Integration):
     """
-    One Microsoft account, signed in through the instance's Entra app. Services
+    One Microsoft account, signed in through an instance or custom Entra app. Services
     act as that account with a delegated token, asked for with the permissions
     they need when they need them.
     """
+
+    client_mode = models.CharField(
+        max_length=16,
+        choices=[("default", "Instance"), ("custom", "Custom")],
+        default="default",
+        db_default="default",
+    )
+    client_id = models.CharField(max_length=2000, blank=True, default="", db_default="")
+    client_secret = EncryptedTextField(
+        context="integrations.microsoftintegration.client_secret",
+        blank=True,
+        default="",
+        db_default="",
+    )
+    connected_client = models.CharField(
+        max_length=64, blank=True, default="", db_default=""
+    )
 
     tenant_id = models.CharField(
         max_length=64,
@@ -37,7 +54,24 @@ class MicrosoftIntegration(OAuthAccountIntegrationMixin, Integration):
         db_default="",
     )
 
-    extra_connection_fields = ("tenant_id",)
+    extra_connection_fields = ("tenant_id", "connected_client")
+
+    @property
+    def connected(self) -> bool:
+        """Keep tokens bound to their client; retain legacy instance connections."""
+
+        from .provider import MicrosoftProvider
+
+        if self.client_mode == "default" and not self.connected_client:
+            return super().connected
+        client = MicrosoftProvider().get_client(self)
+        return bool(
+            super().connected and client and self.connected_client == client.fingerprint
+        )
+
+    @classmethod
+    def get_cleared_token_values(cls) -> dict:
+        return {**super().get_cleared_token_values(), "connected_client": ""}
 
     @property
     def is_personal_account(self) -> bool:
