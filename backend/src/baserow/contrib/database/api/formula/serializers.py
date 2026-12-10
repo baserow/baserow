@@ -29,13 +29,22 @@ class TypeFormulaResultSerializer(serializers.ModelSerializer):
 def get_formula_select_options(fields: Iterable[Field]) -> dict[int, list]:
     """
     Returns the select options of the formula fields that can represent them, by
-    field id, using one dependency query and one select option query for all fields.
-    Select options are needed for view filters in the frontend, but the query is
-    potentially slow, so fields that can't represent them are skipped.
+    field id, using one dependency query and one select option query for all fields,
+    the fields serialized inside them included. Select options are needed for view
+    filters in the frontend, but the query is potentially slow, so fields that can't
+    represent them are skipped.
     """
 
     from baserow.contrib.database.fields.models import SelectOption
 
+    fields = list(fields)
+    fields += [
+        nested_field
+        for field in fields
+        for nested_field in field_type_registry.get_by_model(
+            field
+        ).get_nested_serialized_fields(field)
+    ]
     fields = [
         field
         for field in fields

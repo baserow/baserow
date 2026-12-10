@@ -148,7 +148,7 @@ from baserow.contrib.database.formula.types.formula_types import (
     BaserowFormulaSingleFileType,
     BaserowFormulaURLType,
 )
-from baserow.contrib.database.models import Table
+from baserow.contrib.database.models import Database, Table
 from baserow.contrib.database.table.cache import prefetch_model_caches
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.contrib.database.types import SerializedRowHistoryFieldMetadata
@@ -307,6 +307,7 @@ from .registries import (
     ManyToManyGroupByMixin,
     ReadOnlyFieldType,
     StartingRowType,
+    field_extension_registry,
     field_type_registry,
 )
 from .rich_text_utils import (
@@ -3543,23 +3544,36 @@ class LinkRowFieldType(
             models.Prefetch(name, queryset=related_queryset)
         )
 
-    def _prefetch_primary_fields(self, queryset, per_content_type_queryset_hook=None):
-        base_field_queryset = FieldHandler().get_base_fields_queryset()
+    def _prefetch_primary_fields(self, queryset, per_content_type_queryset_hook):
+        primary_fields = field_extension_registry.enhance_fields_queryset(
+            Field.objects.filter(primary=True)
+            .select_related("content_type")
+            .prefetch_related("select_options", "field_constraints")
+        )
         return queryset.prefetch_related(
+            models.Prefetch(
+                "link_row_table__database",
+                queryset=Database.objects.select_related("workspace"),
+            ),
             models.Prefetch(
                 "link_row_table__field_set",
                 queryset=specific_queryset(
-                    base_field_queryset.filter(primary=True),
+                    primary_fields,
                     per_content_type_queryset_hook=per_content_type_queryset_hook,
                 ),
                 to_attr=LinkRowField.RELATED_PPRIMARY_FIELD_ATTR,
-            )
+            ),
         )
 
     def enhance_field_queryset(
         self, queryset: QuerySet[Field], field: Field
     ) -> QuerySet[Field]:
-        return self._prefetch_primary_fields(queryset)
+        def enhance_primary_field_queryset(primary_field_model, primary_queryset):
+            return field_type_registry.get_by_model(
+                primary_field_model
+            ).enhance_field_queryset(primary_queryset, primary_field_model)
+
+        return self._prefetch_primary_fields(queryset, enhance_primary_field_queryset)
 
     def enhance_field_queryset_for_serialization(
         self, queryset: QuerySet[Field], field: Field

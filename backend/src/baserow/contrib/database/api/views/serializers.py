@@ -810,8 +810,11 @@ class PublicViewInfoSerializer(serializers.Serializer):
     # @TODO show correct API docs discriminated by field type.
     @extend_schema_field(PublicFieldSerializer(many=True))
     def get_public_fields(self, instance):
+        context = {"formula_select_options": self.context.get("formula_select_options")}
         return [
-            field_type_registry.get_serializer(field, PublicFieldSerializer).data
+            field_type_registry.get_serializer(
+                field, PublicFieldSerializer, context
+            ).data
             for field in self.context["fields"]
         ]
 
