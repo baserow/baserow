@@ -14,6 +14,7 @@ import pytest
 from freezegun import freeze_time
 
 from baserow.contrib.integrations.core.models import CoreWaitService
+from baserow.contrib.integrations.core.service_types import format_max_wait
 from baserow.core.services.exceptions import (
     InvalidContextContentDispatchException,
     ServiceImproperlyConfiguredDispatchException,
@@ -182,6 +183,38 @@ def test_core_wait_service_dispatch_refuses_a_wait_over_the_maximum(data_fixture
     assert (
         str(exc_info.value)
         == "The wait of 11 seconds exceeds the maximum of 10 seconds."
+    )
+
+
+@pytest.mark.parametrize(
+    "seconds,expected",
+    [
+        (1, "1 second"),
+        (90, "90 seconds"),
+        (60, "1 minute"),
+        (90 * 60, "90 minutes"),
+        (60 * 60, "1 hour"),
+        (36 * 60 * 60, "36 hours"),
+        (24 * 60 * 60, "1 day"),
+        (14 * 24 * 60 * 60, "14 days"),
+    ],
+)
+def test_format_max_wait(seconds, expected):
+    """The maximum is stated as the form states it: in its largest whole unit."""
+
+    assert format_max_wait(seconds) == expected
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_MAX_SECONDS=14 * 24 * 60 * 60)
+def test_core_wait_service_dispatch_states_the_maximum_also_in_days(data_fixture):
+    service = data_fixture.create_core_wait_service(seconds="1209601")
+
+    with pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc_info:
+        dispatch(service)
+
+    assert str(exc_info.value) == (
+        "The wait of 1209601 seconds exceeds the maximum of 1209600 seconds (14 days)."
     )
 
 
@@ -642,6 +675,24 @@ def test_core_wait_service_dispatch_until_accepts_one_item_of_a_list(data_fixtur
     assert result.pending == PendingDispatch(
         resume_at=datetime(2026, 10, 31, 9, 0, tzinfo=UTC),
         state={"wait_until": "2026-10-31T09:00:00+00:00"},
+    )
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_MAX_SECONDS=14 * 24 * 60 * 60)
+def test_core_wait_service_dispatch_until_states_the_maximum_in_days(data_fixture):
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="'2026-11-13T12:00:01Z'"
+    )
+
+    with (
+        freeze_time(NOW),
+        pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc_info,
+    ):
+        dispatch(service)
+
+    assert str(exc_info.value) == (
+        "The wait until 2026-11-13T12:00:01+00:00 exceeds the maximum of 14 days."
     )
 
 

@@ -2547,6 +2547,24 @@ class CoreGotoServiceType(CoreServiceType):
         )
 
 
+def format_max_wait(seconds: int) -> str:
+    """
+    States the Wait node's maximum as its form does: in the largest unit that
+    holds it a whole number of times, among days, hours and minutes, and in
+    seconds when it is not a whole number of minutes.
+    """
+
+    for unit_seconds, unit in (
+        (24 * 60 * 60, "day"),
+        (60 * 60, "hour"),
+        (60, "minute"),
+    ):
+        if seconds >= unit_seconds and seconds % unit_seconds == 0:
+            count = seconds // unit_seconds
+            return f"{count} {unit}" if count == 1 else f"{count} {unit}s"
+    return "1 second" if seconds == 1 else f"{seconds} seconds"
+
+
 class CoreWaitServiceType(CoreServiceType):
     """
     Pauses for a number of seconds (`duration` mode) or until a date and time
@@ -2753,7 +2771,7 @@ class CoreWaitServiceType(CoreServiceType):
         if remaining > max_seconds:
             raise ServiceImproperlyConfiguredDispatchException(
                 f"The wait until {target.isoformat()} exceeds the maximum of "
-                f"{max_seconds} seconds."
+                f"{format_max_wait(max_seconds)}."
             )
 
         # A simulation never waits, and a target that is now or past has
@@ -2787,9 +2805,13 @@ class CoreWaitServiceType(CoreServiceType):
         seconds = resolved_values["seconds"]
         max_seconds = settings.AUTOMATION_WAIT_MAX_SECONDS
         if seconds > max_seconds:
+            # The input is in seconds, so the maximum is too, with a larger unit
+            # next to it when there is one, as the form states it.
+            maximum = format_max_wait(max_seconds)
+            if max_seconds >= 60 and max_seconds % 60 == 0:
+                maximum = f"{max_seconds} seconds ({maximum})"
             raise ServiceImproperlyConfiguredDispatchException(
-                f"The wait of {seconds} seconds exceeds the maximum of "
-                f"{max_seconds} seconds."
+                f"The wait of {seconds} seconds exceeds the maximum of {maximum}."
             )
 
         # A simulation never waits, and a wait of zero seconds has nothing to
