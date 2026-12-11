@@ -153,7 +153,10 @@ def test_the_account_is_read_from_the_id_token():
     assert identity.account_id == ACCOUNT_ID
     assert identity.email == "alice@contoso.com"
     assert identity.name == "Alice"
-    assert identity.extra == {"tenant_id": TENANT_ID}
+    assert identity.extra == {
+        "tenant_id": TENANT_ID,
+        "connected_client": CLIENT.fingerprint,
+    }
 
     with pytest.raises(OAuthFailed):
         MicrosoftProvider().identify(CLIENT, token_set(tid=TENANT_ID), deadline=0)

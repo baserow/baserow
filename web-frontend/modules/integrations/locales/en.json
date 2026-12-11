@@ -607,6 +607,15 @@
   },
   "microsoftIntegrationForm": {
     "workAccount": "Work or school account",
-    "personalAccount": "Personal account"
+    "personalAccount": "Personal account",
+    "clientMode": "Microsoft application",
+    "defaultClient": "Use the instance application",
+    "customClient": "Use a custom application",
+    "clientId": "Application (client) ID",
+    "clientSecret": "Client secret",
+    "clientSecretKeep": "Client secret (leave blank to keep the current secret)",
+    "redirectUri": "Register this redirect URI in your Microsoft Entra application",
+    "saveFirst": "Create this integration with your application credentials, then open it to sign in with Microsoft.",
+    "saveChanges": "Save your application changes before signing in again."
   }
 }

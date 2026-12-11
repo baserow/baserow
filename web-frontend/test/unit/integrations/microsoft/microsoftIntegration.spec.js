@@ -1,5 +1,6 @@
 import flushPromises from 'flush-promises'
 
+import IntegrationCreateEditModal from '@baserow/modules/core/components/integrations/IntegrationCreateEditModal'
 import MicrosoftIntegrationForm from '@baserow/modules/integrations/microsoft/components/MicrosoftIntegrationForm'
 import WorkspaceIntegrationCreateContext from '@baserow/modules/core/components/settings/integrations/WorkspaceIntegrationCreateContext'
 import { TestApp } from '@baserow/test/helpers/testApp'
@@ -44,8 +45,13 @@ describe('Microsoft integration', () => {
     const type = integrationType()
 
     expect(type.providerName).toBe('Microsoft')
-    expect(type.createsItself).toBe(true)
-    expect(type.getDefaultValues()).toEqual({ name: '' })
+    expect(type.createsItselfWith({ client_mode: 'default' })).toBe(true)
+    expect(type.createsItselfWith({ client_mode: 'custom' })).toBe(false)
+    expect(type.getDefaultValues()).toEqual({
+      name: '',
+      client_mode: 'custom',
+      client_id: '',
+    })
     expect(type.getErrorMessage({ connected: false })).toBe(
       'oauthAccountIntegrationType.errorNotConnected'
     )
@@ -144,5 +150,116 @@ describe('Microsoft integration', () => {
         .findAll('button')
         .some((b) => b.text().includes('oauthAccountForm.signIn'))
     ).toBe(false)
+  })
+  test('only shows custom credentials when no instance app is configured', async () => {
+    testApp.mock.onGet('/integrations/oauth/microsoft/config/').reply(200, {
+      configured: false,
+      redirect_uri: 'https://b.io/integrations/microsoft/oauth-callback',
+    })
+    const wrapper = await mountForm({})
+    expect(wrapper.findComponent({ name: 'Dropdown' }).exists()).toBe(false)
+    expect(wrapper.find('input[type="password"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('microsoftIntegrationForm.saveFirst')
+    expect(wrapper.text()).toContain(
+      'https://b.io/integrations/microsoft/oauth-callback'
+    )
+    expect(wrapper.html()).toMatchSnapshot()
+  })
+
+  test('offers custom credentials alongside a configured instance app', async () => {
+    const wrapper = await mountForm({})
+    expect(wrapper.find('input[type="password"]').exists()).toBe(false)
+    const dropdown = wrapper.findComponent({ name: 'Dropdown' })
+    expect(dropdown.exists()).toBe(true)
+    dropdown.vm.$emit('update:modelValue', 'custom')
+    await flushPromises()
+    expect(wrapper.find('input[type="password"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('microsoftIntegrationForm.saveFirst')
+    expect(wrapper.text()).not.toContain('oauthAccountForm.signIn')
+  })
+
+  test('saved custom credentials can sign in without an instance app', async () => {
+    testApp.mock.onGet('/integrations/oauth/microsoft/config/').reply(200, {
+      configured: false,
+      redirect_uri: 'https://b.io/integrations/microsoft/oauth-callback',
+    })
+    const wrapper = await mountForm(
+      connected({
+        client_mode: 'custom',
+        client_id: 'custom-id',
+        has_client_secret: true,
+      })
+    )
+    expect(wrapper.text()).toContain('oauthAccountForm.reconnect')
+    expect(
+      wrapper.find('input[type="password"]').attributes('placeholder')
+    ).toBe('••••••••')
+    await wrapper.find('input[type="password"]').setValue('new-secret')
+    await flushPromises()
+    expect(wrapper.text()).toContain('microsoftIntegrationForm.saveChanges')
+    expect(wrapper.text()).not.toContain('oauthAccountForm.reconnectNote')
+  })
+
+  test('the create modal switches from OAuth to saving custom credentials', async () => {
+    testApp.store.state.auth.user = { id: 1 }
+    const application = { id: 3, workspace: { id: 1 }, integrations: [] }
+    testApp.mock.onPost('application/3/integrations/').reply((config) => {
+      const payload = JSON.parse(config.data)
+      expect(payload).toMatchObject({
+        type: 'microsoft',
+        name: 'Custom Microsoft',
+        client_mode: 'custom',
+        client_id: 'custom-id',
+        client_secret: 'custom-secret',
+      })
+      return [
+        200,
+        {
+          id: 9,
+          ...payload,
+          client_secret: undefined,
+          has_client_secret: true,
+          connected: false,
+        },
+      ]
+    })
+    const wrapper = await testApp.mount(IntegrationCreateEditModal, {
+      props: {
+        application,
+        create: true,
+        integrationType: integrationType(),
+        serviceTypes: ['microsoft_teams_write_message'],
+      },
+      // The Teleport stub recreates its slot children on parent updates.
+      // Use the real teleport so changing mode preserves the form instance.
+      global: { stubs: { Teleport: false } },
+    })
+    wrapper.vm.show()
+    await flushPromises()
+    expect(document.body.querySelector('.actions--right button')).toBeNull()
+    const clientMode = wrapper
+      .findAllComponents({ name: 'FormGroup' })
+      .find(
+        (group) =>
+          group.props('label') === 'microsoftIntegrationForm.clientMode'
+      )
+      .findComponent({ name: 'Dropdown' })
+    clientMode.vm.$emit('update:modelValue', 'custom')
+    await flushPromises()
+    const inputFor = (label) =>
+      wrapper
+        .findAllComponents({ name: 'FormGroup' })
+        .find((group) => group.props('label') === label)
+        .find('input')
+    await inputFor('integrationEditForm.name').setValue('Custom Microsoft')
+    await inputFor('microsoftIntegrationForm.clientId').setValue('custom-id')
+    await inputFor('microsoftIntegrationForm.clientSecret').setValue(
+      'custom-secret'
+    )
+    const createButton = document.body.querySelector('.actions--right button')
+    expect(createButton.textContent.trim()).toBe('action.create')
+    createButton.click()
+    await flushPromises()
+    expect(wrapper.emitted('created')?.[0]?.[0]?.id).toBe(9)
   })
 })

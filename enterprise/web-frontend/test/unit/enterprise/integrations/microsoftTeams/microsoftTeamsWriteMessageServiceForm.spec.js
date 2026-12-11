@@ -1,0 +1,576 @@
+import { defineComponent, reactive } from 'vue'
+import { vi } from 'vitest'
+import flushPromises from 'flush-promises'
+
+import { TestApp } from '@baserow/test/helpers/testApp'
+import AutomationBuilderFormulaInput from '@baserow/modules/automation/components/AutomationBuilderFormulaInput'
+import InjectedFormulaInput from '@baserow/modules/core/components/formula/InjectedFormulaInput'
+import FormulaInputField from '@baserow/modules/core/components/formula/FormulaInputField'
+import MicrosoftTeamsWriteMessageServiceForm from '@baserow_enterprise/integrations/microsoftTeams/components/services/MicrosoftTeamsWriteMessageServiceForm'
+
+const TEAMS_SCOPES = [
+  'User.Read',
+  'ChannelMessage.Send',
+  'ChatMessage.Send',
+  'Team.ReadBasic.All',
+  'Channel.ReadBasic.All',
+  'Chat.ReadBasic',
+]
+
+const IntegrationDropdownStub = defineComponent({
+  name: 'IntegrationDropdown',
+  props: {
+    modelValue: { type: Number, default: null },
+    serviceTypes: { type: Array, default: () => [] },
+  },
+  template: '<div class="integration-dropdown-stub" />',
+})
+
+const integration = (extra = {}) => ({
+  id: 7,
+  type: 'microsoft',
+  name: 'Microsoft',
+  connected: true,
+  account_email: 'alice@contoso.com',
+  account_name: 'Alice',
+  account_type: 'work_or_school',
+  scopes: TEAMS_SCOPES,
+  ...extra,
+})
+
+const rawId = (id) => ({ formula: id, mode: 'raw' })
+
+describe('Microsoft Teams write message service form', () => {
+  let testApp = null
+
+  beforeEach(() => {
+    testApp = new TestApp()
+  })
+
+  afterEach(async () => {
+    await testApp.afterEach()
+  })
+
+  async function mountForm(
+    defaultValues = {},
+    integrationValues = {},
+    otherIntegrations = []
+  ) {
+    // Reactive, like the store's applications.
+    const application = reactive({
+      id: 3,
+      workspace: { id: 1 },
+      integrations: [integration(integrationValues), ...otherIntegrations],
+    })
+    const wrapper = await testApp.mount(MicrosoftTeamsWriteMessageServiceForm, {
+      props: {
+        application,
+        defaultValues: {
+          integration_id: 7,
+          required_scopes: TEAMS_SCOPES,
+          ...defaultValues,
+        },
+      },
+      global: {
+        provide: {
+          formulaComponent: AutomationBuilderFormulaInput,
+          dataProvidersAllowed: [],
+          applicationContext: {},
+        },
+        stubs: {
+          Teleport: false,
+          IntegrationDropdown: IntegrationDropdownStub,
+        },
+      },
+    })
+    await flushPromises()
+    return wrapper
+  }
+
+  function destination(wrapper, field) {
+    return wrapper.findAllComponents(InjectedFormulaInput)[
+      field === 'channel_id' ? 1 : 0
+    ]
+  }
+
+  function pick(wrapper, field, id) {
+    destination(wrapper, field)
+      .findComponent({ name: 'Dropdown' })
+      .vm.$emit('input', id)
+  }
+
+  async function toggle(wrapper, field) {
+    const input = destination(wrapper, field)
+    const formula = input.findComponent(FormulaInputField)
+    const needsConfirmation =
+      formula.props('mode') !== 'raw' && formula.props('value')
+    await input.findComponent({ name: 'ButtonText' }).trigger('click')
+    if (needsConfirmation) {
+      await formula
+        .findComponent({ name: 'FormulaInputModeChangeModal' })
+        .findAllComponents({ name: 'Button' })[1]
+        .trigger('click')
+    }
+    await flushPromises()
+  }
+
+  test('asks for the Teams permissions when the integration is created', async () => {
+    testApp.mock.onGet(/microsoft-teams\/7\/teams\//).reply(200, [])
+    const wrapper = await mountForm()
+
+    expect(
+      wrapper.findComponent(IntegrationDropdownStub).props('serviceTypes')
+    ).toEqual(['microsoft_teams_write_message'])
+    expect(wrapper.text()).toContain('microsoftTeamsForm.sentAs')
+  })
+
+  test('picks a team, then one of its channels', async () => {
+    testApp.mock.onGet('/integrations/microsoft-teams/7/teams/').reply(200, [
+      { id: 't1', name: 'Marketing' },
+      { id: 't2', name: 'Sales' },
+    ])
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/t1/channels/')
+      .reply(200, [
+        { id: '19:general@thread.tacv2', name: 'General', membership_type: '' },
+      ])
+    const wrapper = await mountForm()
+
+    expect(wrapper.vm.teams.items.map(({ name }) => name)).toEqual([
+      'Marketing',
+      'Sales',
+    ])
+    expect(wrapper.findAll('.formula-input-field__editor')).toHaveLength(1)
+
+    pick(wrapper, 'team_id', 't1')
+    await flushPromises()
+    pick(wrapper, 'channel_id', '19:general@thread.tacv2')
+
+    expect(wrapper.vm.values.team_id).toEqual(rawId('t1'))
+    expect(wrapper.vm.values.channel_id).toEqual(
+      rawId('19:general@thread.tacv2')
+    )
+    expect(wrapper.vm.values.destination_label).toBe('General · Marketing')
+    // Only the message is a formula input: the team and channel are lists.
+    expect(wrapper.findAll('.formula-input-field__editor')).toHaveLength(1)
+  })
+
+  test('picking another team clears the channel', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [{ id: 't1', name: 'A' }])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const wrapper = await mountForm({
+      team_id: rawId('t1'),
+      channel_id: rawId('c1'),
+      destination_label: 'General · A',
+    })
+
+    pick(wrapper, 'team_id', 't2')
+
+    expect(wrapper.vm.values.channel_id.formula).toBe('')
+    expect(wrapper.vm.values.destination_label).toBe('')
+  })
+
+  test('switches to a chat and picks one', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [])
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/chats/')
+      .reply(200, [{ id: 'c1', name: 'Bob', chat_type: 'oneOnOne' }])
+    const wrapper = await mountForm()
+
+    wrapper.vm.selectDestinationType(1)
+    await flushPromises()
+    pick(wrapper, 'chat_id', 'c1')
+
+    expect(wrapper.vm.values.destination_type).toBe('chat')
+    expect(wrapper.vm.values.chat_id).toEqual(rawId('c1'))
+    expect(wrapper.vm.values.destination_label).toBe('Bob')
+  })
+
+  test('opens legacy picked IDs in raw mode and converts them through the shared toggle', async () => {
+    testApp.mock.onGet(/chats\/$/).reply(200, [])
+    const wrapper = await mountForm({
+      destination_type: 'chat',
+      chat_id: { formula: "'chat-1'", mode: 'simple' },
+    })
+
+    expect(wrapper.vm.values.chat_id).toEqual(rawId('chat-1'))
+    await toggle(wrapper, 'chat_id')
+    expect(wrapper.vm.values.chat_id).toEqual({
+      formula: "'chat-1'",
+      mode: 'simple',
+    })
+    expect(wrapper.text()).toContain('microsoftTeamsForm.pickFromList')
+  })
+
+  test('keeps a formula until switching back to the picker is confirmed', async () => {
+    testApp.mock.onGet(/chats\/$/).reply(200, [])
+    const value = { formula: "get('previous_node.1.chat')", mode: 'simple' }
+    const wrapper = await mountForm({
+      destination_type: 'chat',
+      chat_id: value,
+    })
+    const input = destination(wrapper, 'chat_id')
+
+    await input.findComponent({ name: 'ButtonText' }).trigger('click')
+    expect(wrapper.vm.values.chat_id).toEqual(value)
+    expect(testApp.mock.history.get).toHaveLength(0)
+
+    await input
+      .findComponent({ name: 'FormulaInputModeChangeModal' })
+      .findAllComponents({ name: 'Button' })[1]
+      .trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.values.chat_id).toEqual(rawId(''))
+    expect(testApp.mock.history.get).toHaveLength(1)
+  })
+
+  test('a destination can be an id or a formula', async () => {
+    testApp.mock.onGet(/chats\/$/).reply(200, [])
+    const wrapper = await mountForm({ destination_type: 'chat' })
+    expect(wrapper.findAll('.formula-input-field__editor')).toHaveLength(1)
+
+    await toggle(wrapper, 'chat_id')
+    await flushPromises()
+
+    expect(wrapper.findAll('.formula-input-field__editor')).toHaveLength(2)
+    expect(wrapper.text()).toContain('microsoftTeamsForm.pickFromList')
+  })
+
+  test('offers the formula switch once an account is chosen', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [])
+    const wrapper = await mountForm({ integration_id: null })
+    expect(wrapper.text()).not.toContain('microsoftTeamsForm.useFormula')
+
+    wrapper
+      .findComponent(IntegrationDropdownStub)
+      .vm.$emit('update:modelValue', 7)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('microsoftTeamsForm.useFormula')
+  })
+
+  test('a destination from data stays a formula', async () => {
+    const wrapper = await mountForm({
+      destination_type: 'chat',
+      chat_id: { formula: "get('data_source.Chats.0.id')", mode: 'simple' },
+    })
+
+    expect(wrapper.findAll('.formula-input-field__editor')).toHaveLength(2)
+    expect(testApp.mock.history.get).toHaveLength(0)
+  })
+
+  test('a chat switched back from a formula to the list loads the chats', async () => {
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/chats/')
+      .reply(200, [{ id: 'chat1', name: 'Bob', chat_type: 'oneOnOne' }])
+    const wrapper = await mountForm({
+      destination_type: 'chat',
+      chat_id: { formula: "get('data_source.Chats.0.id')", mode: 'simple' },
+    })
+    expect(testApp.mock.history.get).toHaveLength(0)
+
+    await toggle(wrapper, 'chat_id')
+    await flushPromises()
+
+    expect(testApp.mock.history.get).toHaveLength(1)
+    expect(wrapper.vm.chats.items.map(({ id }) => id)).toEqual(['chat1'])
+  })
+
+  test('a team switched back from a formula to the list loads the teams', async () => {
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/')
+      .reply(200, [{ id: 't1', name: 'A' }])
+    const wrapper = await mountForm({
+      team_id: { formula: "get('previous_node.1.team')", mode: 'simple' },
+    })
+    expect(testApp.mock.history.get).toHaveLength(0)
+
+    await toggle(wrapper, 'team_id')
+    await flushPromises()
+
+    expect(testApp.mock.history.get.map(({ url }) => url)).toEqual([
+      '/integrations/microsoft-teams/7/teams/',
+    ])
+    expect(wrapper.vm.teams.items.map(({ id }) => id)).toEqual(['t1'])
+  })
+
+  test('a channel switched back from a formula to the list loads the channels', async () => {
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/')
+      .reply(200, [{ id: 't1', name: 'A' }])
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/t1/channels/')
+      .reply(200, [{ id: 'c1', name: 'General', membership_type: '' }])
+    const wrapper = await mountForm({
+      team_id: rawId('t1'),
+      channel_id: { formula: "get('previous_node.1.channel')", mode: 'simple' },
+    })
+    expect(testApp.mock.history.get.map(({ url }) => url)).not.toContain(
+      '/integrations/microsoft-teams/7/teams/t1/channels/'
+    )
+
+    await toggle(wrapper, 'channel_id')
+    await flushPromises()
+
+    expect(wrapper.vm.channels.items.map(({ id }) => id)).toEqual(['c1'])
+  })
+
+  test('a slower answer for an earlier team does not replace the list', async () => {
+    const later = (ms, data) => () =>
+      new Promise((resolve) => setTimeout(() => resolve([200, data]), ms))
+    testApp.mock.onGet('/integrations/microsoft-teams/7/teams/').reply(200, [
+      { id: 'tA', name: 'A' },
+      { id: 'tB', name: 'B' },
+    ])
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/tA/channels/')
+      .reply(later(80, [{ id: 'cA', name: 'Channel of A' }]))
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/tB/channels/')
+      .reply(later(10, [{ id: 'cB', name: 'Channel of B' }]))
+    const wrapper = await mountForm()
+
+    pick(wrapper, 'team_id', 'tA')
+    // Team A's channels are asked for, and answer last.
+    await flushPromises()
+    expect(testApp.mock.history.get.map(({ url }) => url)).toContain(
+      '/integrations/microsoft-teams/7/teams/tA/channels/'
+    )
+    pick(wrapper, 'team_id', 'tB')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    await flushPromises()
+
+    expect(wrapper.vm.channels.items.map(({ id }) => id)).toEqual(['cB'])
+    expect(wrapper.vm.channels.loading).toBe(false)
+  })
+
+  test('switching account while a list loads shows the new account lists', async () => {
+    let answerOldTeams = null
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/')
+      .reply(
+        () =>
+          new Promise(
+            (resolve) =>
+              (answerOldTeams = () =>
+                resolve([200, [{ id: 'team-of-7', name: 'Old' }]]))
+          )
+      )
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/8/teams/')
+      .reply(200, [{ id: 'team-of-8', name: 'New' }])
+    const wrapper = await mountForm({}, {}, [
+      integration({ id: 8, account_email: 'bob@contoso.com' }),
+    ])
+    expect(wrapper.vm.teams.loading).toBe(true)
+
+    wrapper
+      .findComponent(IntegrationDropdownStub)
+      .vm.$emit('update:modelValue', 8)
+    await flushPromises()
+    // The old account's teams answer only now.
+    answerOldTeams()
+    await flushPromises()
+
+    expect(wrapper.vm.teams.items.map(({ id }) => id)).toEqual(['team-of-8'])
+    expect(wrapper.vm.teams.loading).toBe(false)
+  })
+
+  test('picking a team loads its channels without listing the teams again', async () => {
+    testApp.mock
+      .onGet('/integrations/microsoft-teams/7/teams/')
+      .reply(200, [{ id: 't1', name: 'A' }])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const wrapper = await mountForm()
+
+    pick(wrapper, 'team_id', 't1')
+    await flushPromises()
+
+    expect(testApp.mock.history.get.map(({ url }) => url)).toEqual([
+      '/integrations/microsoft-teams/7/teams/',
+      '/integrations/microsoft-teams/7/teams/t1/channels/',
+    ])
+  })
+
+  test('switching account clears what was picked from the other account', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const wrapper = await mountForm(
+      {
+        team_id: rawId('t1'),
+        channel_id: rawId('c1'),
+        destination_label: 'General · A',
+      },
+      {},
+      [integration({ id: 8 })]
+    )
+
+    wrapper
+      .findComponent(IntegrationDropdownStub)
+      .vm.$emit('update:modelValue', 8)
+    await flushPromises()
+
+    expect(wrapper.vm.values.integration_id).toBe(8)
+    expect(wrapper.vm.values.team_id.formula).toBe('')
+    expect(wrapper.vm.values.channel_id.formula).toBe('')
+    expect(wrapper.vm.values.destination_label).toBe('')
+  })
+
+  test('switching account keeps a destination from data', async () => {
+    testApp.mock.onGet(/chats\/$/).reply(200, [])
+    const formula = { formula: "get('data_source.Chats.0.id')", mode: 'simple' }
+    const wrapper = await mountForm(
+      { destination_type: 'chat', chat_id: formula },
+      {},
+      [integration({ id: 8 })]
+    )
+
+    wrapper
+      .findComponent(IntegrationDropdownStub)
+      .vm.$emit('update:modelValue', 8)
+    await flushPromises()
+
+    expect(wrapper.vm.values.chat_id).toEqual(formula)
+  })
+
+  test('choosing a first account keeps the ids entered before', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const wrapper = await mountForm({
+      integration_id: null,
+      team_id: rawId('t1'),
+      channel_id: rawId('c1'),
+    })
+
+    wrapper
+      .findComponent(IntegrationDropdownStub)
+      .vm.$emit('update:modelValue', 7)
+    await flushPromises()
+
+    expect(wrapper.vm.values.team_id).toEqual(rawId('t1'))
+    expect(wrapper.vm.values.channel_id).toEqual(rawId('c1'))
+  })
+
+  test('an undo restoring another account keeps its destination', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const wrapper = await mountForm({ team_id: rawId('t1') }, {}, [
+      integration({ id: 8 }),
+    ])
+
+    await wrapper.setProps({
+      defaultValues: {
+        integration_id: 8,
+        team_id: rawId('t2'),
+        channel_id: rawId('c2'),
+      },
+    })
+    await wrapper.vm.reset(true)
+    await flushPromises()
+
+    expect(wrapper.vm.values.integration_id).toBe(8)
+    expect(wrapper.vm.values.team_id).toEqual(rawId('t2'))
+    expect(wrapper.vm.values.channel_id).toEqual(rawId('c2'))
+  })
+
+  test('a formula restored by undo is shown as a formula', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [{ id: 't1', name: 'A' }])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const wrapper = await mountForm({ team_id: rawId('t1') })
+    expect(wrapper.findAll('.formula-input-field__editor')).toHaveLength(1)
+
+    await wrapper.setProps({
+      defaultValues: {
+        integration_id: 7,
+        team_id: { formula: "get('previous_node.1.team')", mode: 'simple' },
+      },
+    })
+    await wrapper.vm.reset(true)
+    await flushPromises()
+
+    // The restored team and the message use the formula editor.
+    expect(wrapper.findAll('.formula-input-field__editor')).toHaveLength(2)
+  })
+
+  test('a formula restored after picking from the list is shown as a formula', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [{ id: 't1', name: 'A' }])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const formula = { formula: "get('previous_node.1.team')", mode: 'simple' }
+    const wrapper = await mountForm({ team_id: formula })
+    expect(wrapper.findAll('.formula-input-field__editor')).toHaveLength(2)
+
+    // Back to the list, which clears the team.
+    await toggle(wrapper, 'team_id')
+    await flushPromises()
+    expect(wrapper.vm.isFormula('team_id')).toBe(false)
+
+    // Then an undo, or someone else's change, brings the formula back.
+    await wrapper.setProps({
+      defaultValues: { integration_id: 7, team_id: formula },
+    })
+    await wrapper.vm.reset(true)
+    await flushPromises()
+
+    expect(wrapper.vm.isFormula('team_id')).toBe(true)
+    expect(wrapper.findAll('.formula-input-field__editor')).toHaveLength(2)
+  })
+
+  test('asks to grant access when the Teams permissions are missing', async () => {
+    const wrapper = await mountForm({}, { scopes: ['User.Read'] })
+
+    expect(wrapper.text()).toContain('microsoftTeamsForm.grantAccess')
+    // Without the permissions there's nothing to list.
+    expect(testApp.mock.history.get).toHaveLength(0)
+    expect(wrapper.findAll('.formula-input-field__editor')).toHaveLength(1)
+  })
+
+  test('lists again once access is granted', async () => {
+    testApp.mock.onGet('/integrations/microsoft-teams/7/teams/').reply(200, [])
+    const wrapper = await mountForm({}, { scopes: ['User.Read'] })
+    const popup = { close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(popup)
+    // Like the real sign-in, it stores the integration with what was granted.
+    const signIn = vi.fn().mockImplementation(async ({ application }) => {
+      await testApp.store.dispatch('integration/forceUpdate', {
+        application,
+        integration: application.integrations[0],
+        values: { scopes: TEAMS_SCOPES },
+      })
+      return { created: false }
+    })
+    wrapper.vm.oauth.signIn = signIn
+
+    await wrapper.vm.grantAccess()
+    await flushPromises()
+    open.mockRestore()
+
+    expect(signIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        popup,
+        serviceTypes: ['microsoft_teams_write_message'],
+      })
+    )
+    expect(wrapper.text()).not.toContain('microsoftTeamsForm.grantAccess')
+    expect(testApp.mock.history.get).toHaveLength(1)
+  })
+
+  test('refuses a personal account', async () => {
+    const wrapper = await mountForm({}, { account_type: 'personal' })
+
+    expect(wrapper.text()).toContain('microsoftTeamsForm.personalAccount')
+    expect(testApp.mock.history.get).toHaveLength(0)
+  })
+
+  test('shows why a list could not be loaded', async () => {
+    testApp.dontFailOnErrorResponses()
+    testApp.mock.onGet(/teams\/$/).reply(400, {
+      error: 'ERROR_MICROSOFT_TEAMS_PICKER',
+      detail: 'The connected Microsoft account must be connected again.',
+    })
+    const wrapper = await mountForm()
+
+    expect(wrapper.vm.teams.error).toBe(
+      'The connected Microsoft account must be connected again.'
+    )
+  })
+})
