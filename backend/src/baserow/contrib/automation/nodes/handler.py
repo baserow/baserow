@@ -1062,6 +1062,23 @@ class AutomationNodeHandler:
             # worker freed. Like a deferred node, a pending one gets its data
             # later, through complete_pending_node(), where the retry condition
             # does not apply.
+            if self._has_too_many_waiting_runs(workflow_history):
+                # The run fails, but the workflow is not at fault: the run does
+                # not count towards disabling it. The failure handler saves the
+                # history it is given, through the node history.
+                node_history.workflow_history.excluded_from_error_limits = True
+                max_runs = settings.AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW
+                return self._handle_dispatch_failure(
+                    node,
+                    node_history,
+                    workflow_history,
+                    simulate_until_node,
+                    iteration_path,
+                    attempt,
+                    f"The workflow already has {max_runs} runs waiting, the most "
+                    "it can have at once.",
+                    retryable=False,
+                )
             return self._suspend_node(
                 node,
                 node_history,
@@ -1159,6 +1176,30 @@ class AutomationNodeHandler:
             dispatch_result,
             current_iterations,
         )
+
+    def _has_too_many_waiting_runs(
+        self, workflow_history: AutomationWorkflowHistory
+    ) -> bool:
+        """
+        Whether the workflow already has as many runs parked by a Wait node as
+        `AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW` allows, counted across all
+        its published versions. The count stops at the bound, so it costs no
+        more however many runs wait. Runs parking at the same moment can all
+        pass, so the bound can be exceeded by at most one run per worker.
+        """
+
+        max_runs = settings.AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW
+        if not max_runs:
+            return False
+
+        waiting = AutomationNodeHistory.objects.filter(
+            status=HistoryStatusChoices.WAITING,
+            workflow_history__original_workflow_id=(
+                workflow_history.original_workflow_id
+            ),
+            workflow_history__status=HistoryStatusChoices.STARTED,
+        )
+        return waiting.values("id")[:max_runs].count() >= max_runs
 
     def _pending_node_countdown(self, resume_at: datetime, now: datetime) -> int:
         """

@@ -45,6 +45,12 @@ class AutomationWorkflowHistory(AutomationHistory):
         db_default=False,
         help_text="True when the workflow is being simulated.",
     )
+    excluded_from_error_limits = models.BooleanField(
+        db_default=False,
+        help_text="True when the run failed for a reason that says nothing "
+        "about the workflow itself, such as too many of its runs waiting at "
+        "once, so it does not count towards disabling the workflow.",
+    )
 
     event_payload = models.JSONField(
         db_default=None,

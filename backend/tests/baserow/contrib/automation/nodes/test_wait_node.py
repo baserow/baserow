@@ -248,10 +248,83 @@ def test_wait_node_fails_when_the_wait_exceeds_the_maximum(data_fixture):
     workflow_history.refresh_from_db()
     assert workflow_history.status == HistoryStatusChoices.ERROR
     assert workflow_history.message == error
+    assert workflow_history.excluded_from_error_limits is False
 
     node_history = get_wait_node_history(data)
     assert node_history.status == HistoryStatusChoices.ERROR
     assert node_history.message == error
+
+
+def park_run(data_fixture, workflow, node, node_status=HistoryStatusChoices.WAITING):
+    """Another run of `workflow`, still started, whose `node` has `node_status`."""
+
+    workflow_history = data_fixture.create_automation_workflow_history(
+        workflow=workflow, status=HistoryStatusChoices.STARTED
+    )
+    data_fixture.create_automation_node_history(
+        workflow_history=workflow_history, node=node, status=node_status
+    )
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW=2)
+def test_wait_node_fails_when_the_workflow_has_too_many_runs_waiting(data_fixture):
+    data = create_wait_workflow(data_fixture, seconds="5")
+    workflow_history = data["workflow_history"]
+    for _ in range(2):
+        park_run(data_fixture, data["workflow"], data["wait_node"])
+
+    result = dispatch_wait_node(data)
+
+    assert result is None
+    error = "The workflow already has 2 runs waiting, the most it can have at once."
+    workflow_history.refresh_from_db()
+    assert workflow_history.status == HistoryStatusChoices.ERROR
+    assert workflow_history.message == error
+    # The workflow is not at fault, so the run does not count towards
+    # disabling it.
+    assert workflow_history.excluded_from_error_limits is True
+
+    node_history = get_wait_node_history(data)
+    assert node_history.status == HistoryStatusChoices.ERROR
+    assert node_history.message == error
+    assert node_history.resume_at is None
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW=2)
+def test_wait_node_counts_only_the_runs_of_its_workflow_that_are_waiting(
+    data_fixture,
+):
+    data = create_wait_workflow(data_fixture, seconds="5")
+    park_run(data_fixture, data["workflow"], data["wait_node"])
+    # A run of the workflow whose node is working, and a run waiting in another
+    # workflow, do not count.
+    park_run(
+        data_fixture,
+        data["workflow"],
+        data["wait_node"],
+        node_status=HistoryStatusChoices.STARTED,
+    )
+    other = create_wait_workflow(data_fixture, seconds="5")
+    park_run(data_fixture, other["workflow"], other["wait_node"])
+
+    result = dispatch_wait_node(data)
+
+    assert result.task == RESUME_TASK
+    assert get_wait_node_history(data).status == HistoryStatusChoices.WAITING
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW=0)
+def test_wait_node_has_no_bound_on_waiting_runs_when_disabled(data_fixture):
+    data = create_wait_workflow(data_fixture, seconds="5")
+    park_run(data_fixture, data["workflow"], data["wait_node"])
+
+    result = dispatch_wait_node(data)
+
+    assert result.task == RESUME_TASK
+    assert get_wait_node_history(data).status == HistoryStatusChoices.WAITING
 
 
 @pytest.mark.django_db

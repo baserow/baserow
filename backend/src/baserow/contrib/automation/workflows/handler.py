@@ -1627,9 +1627,13 @@ class AutomationWorkflowHandler:
 
         now = timezone.now()
 
-        # Single query for all checks
-        qs = self._get_histories_for_current_workflow_version(workflow).exclude(
-            status=HistoryStatusChoices.STARTED
+        # Single query for all checks. A run that failed without the workflow
+        # being at fault, such as one refused because too many runs were
+        # waiting, neither counts as an error nor breaks a series of them.
+        qs = (
+            self._get_histories_for_current_workflow_version(workflow)
+            .exclude(status=HistoryStatusChoices.STARTED)
+            .exclude(excluded_from_error_limits=True)
         )
 
         if error_limits:

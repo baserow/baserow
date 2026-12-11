@@ -1341,6 +1341,24 @@ AUTOMATION_WAIT_MAX_SECONDS = int(
 AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS = int(
     os.getenv("BASEROW_AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS", 60)
 )
+# The most runs of one workflow that a Wait node may park at once. A run that
+# would park one more fails its Wait node instead, without counting towards
+# disabling the workflow. 0 disables the bound.
+#
+# What a parked run costs until it is due: its resume task is held in a Celery
+# worker's memory, at least 6 KB for a run outside an Iterator (more inside one,
+# as the task carries the rest of the run), plus about 1 KB in Redis, and the
+# task wakes up every 10 minutes to check whether the run is due.
+#
+# Worst case, with all 2000 runs of a workflow parked: about 12 MB of worker
+# memory and 3 wake-ups a second for that one workflow, and as much again for
+# every other workflow at the bound, as nothing yet bounds the runs parked per
+# workspace. A typical workflow parks far fewer runs and costs a fraction of
+# this. With 14-day waits, the default lets a workflow park about 140 new runs a
+# day.
+AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW = int(
+    os.getenv("BASEROW_AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW") or 2000
+)
 # The largest request body the HTTP trigger accepts. Every accepted body is kept
 # in the workflow's history and sample data, so larger ones are refused.
 AUTOMATION_HTTP_TRIGGER_MAX_BODY_SIZE_BYTES = int(

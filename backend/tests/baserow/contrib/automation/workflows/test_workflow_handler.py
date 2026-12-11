@@ -1459,6 +1459,49 @@ def test_check_too_many_errors_raises_if_above_limit(data_fixture):
     )
 
 
+@override_settings(
+    AUTOMATION_WORKFLOW_MAX_CONSECUTIVE_ERRORS=5,
+    AUTOMATION_WORKFLOW_ERROR_LIMITS=((5, 30),),
+)
+@pytest.mark.django_db
+def test_check_too_many_errors_skips_runs_excluded_from_error_limits(data_fixture):
+    """
+    A run excluded from the error limits, such as one refused because too many
+    runs were waiting, neither counts as an error nor breaks a series of them.
+    """
+
+    original_workflow = data_fixture.create_automation_workflow()
+    published_workflow = data_fixture.create_automation_workflow(
+        state=WorkflowState.LIVE
+    )
+    published_workflow.automation.published_from = original_workflow
+    published_workflow.automation.save()
+
+    def create_error(excluded=False):
+        data_fixture.create_automation_workflow_history(
+            workflow=original_workflow,
+            status=HistoryStatusChoices.ERROR,
+            excluded_from_error_limits=excluded,
+        )
+
+    for excluded in [False, True, False, True, False, True, False, False]:
+        create_error(excluded)
+
+    assert (
+        AutomationWorkflowHandler()._check_too_many_errors(published_workflow) is False
+    )
+
+    create_error()
+
+    with pytest.raises(AutomationWorkflowTooManyErrors) as exc:
+        AutomationWorkflowHandler()._check_too_many_errors(published_workflow)
+
+    assert str(exc.value) == (
+        "The workflow was disabled due to too many consecutive errors. "
+        "Limit exceeded: 5 consecutive errors."
+    )
+
+
 @override_settings(AUTOMATION_WORKFLOW_MAX_CONSECUTIVE_ERRORS=5)
 @pytest.mark.django_db
 def test_check_too_many_errors_does_not_trigger_for_unpublished_workflow(data_fixture):
