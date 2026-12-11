@@ -1103,6 +1103,41 @@ def test_check_is_rate_limited_ignores_unfinished_runs_that_are_waiting(data_fix
         )
 
 
+@pytest.mark.django_db
+def test_get_rate_limit_histories_leaves_out_runs_waiting_since_before_the_window(
+    data_fixture,
+):
+    """
+    A waiting run only counts by its start time, so one parked before the
+    largest window is not loaded at all: a workflow can hold many of them.
+    """
+
+    original_workflow = data_fixture.create_automation_workflow()
+
+    with freeze_time("2025-08-01 14:00:00"):
+        _create_unfinished_run(
+            data_fixture, original_workflow, HistoryStatusChoices.WAITING
+        )
+        old_working = _create_unfinished_run(
+            data_fixture, original_workflow, HistoryStatusChoices.STARTED
+        )
+    with freeze_time("2025-08-03 14:00:00"):
+        recent_waiting = _create_unfinished_run(
+            data_fixture, original_workflow, HistoryStatusChoices.WAITING
+        )
+
+    histories = AutomationWorkflowHandler()._get_rate_limit_histories(
+        original_workflow, datetime.datetime(2025, 8, 3, 13, 0, tzinfo=datetime.UTC)
+    )
+
+    assert sorted(histories) == sorted(
+        [
+            (old_working.started_on, HistoryStatusChoices.STARTED, False),
+            (recent_waiting.started_on, HistoryStatusChoices.STARTED, True),
+        ]
+    )
+
+
 @override_settings(
     AUTOMATION_WORKFLOW_RATE_LIMITS=((10, 5), (30, 300), (100, 3600)),
 )
