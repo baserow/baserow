@@ -1,6 +1,7 @@
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 import GridView from '@baserow/modules/database/components/view/grid/GridView'
+import GridViewFieldDragging from '@baserow/modules/database/components/view/grid/GridViewFieldDragging'
 import GridViewFreezeHandle from '@baserow/modules/database/components/view/grid/GridViewFreezeHandle'
 import GridViewRowDragging from '@baserow/modules/database/components/view/grid/GridViewRowDragging'
 import GridViewSection from '@baserow/modules/database/components/view/grid/GridViewSection'
@@ -222,6 +223,146 @@ describe('GridView component', () => {
     } finally {
       await testApp.afterEach()
     }
+  })
+
+  describe('drag listeners', () => {
+    const fields = [
+      { id: 1, name: 'A' },
+      { id: 2, name: 'B' },
+      { id: 3, name: 'C' },
+    ]
+    const rows = [{ id: 1 }, { id: 2 }, { id: 3 }]
+    const press = (y = 0) => ({
+      type: 'mousedown',
+      preventDefault() {},
+      clientX: 0,
+      clientY: y,
+    })
+    const move = (x, y, buttons = 1) =>
+      window.dispatchEvent(
+        new MouseEvent('mousemove', { clientX: x, clientY: y, buttons })
+      )
+    const release = () => window.dispatchEvent(new MouseEvent('mouseup'))
+
+    const mountDragging = (Component, props) => {
+      const dispatch = vi.fn().mockResolvedValue()
+      const getters = {
+        'view/grid/getAllFieldOptions': {},
+        'view/grid/getActiveGroupBys': [],
+        'view/grid/getRowHeight': 33,
+        'view/grid/getBufferStartIndex': 0,
+        'view/grid/getCount': rows.length,
+        'view/grid/getAllRows': rows,
+        'view/grid/getGroupByLayout': 'section',
+        'view/grid/getGroupBySectionRowsMap': {},
+      }
+      const wrapper = mount(Component, {
+        props: { view: { id: 1 }, readOnly: false, storePrefix: '', ...props },
+        global: { mocks: { $store: { dispatch, getters } } },
+      })
+      const calls = (action) =>
+        dispatch.mock.calls.filter(([type]) => type === `view/grid/${action}`)
+      return { wrapper, calls }
+    }
+
+    // 300px wide viewport over 600px of 200px wide columns.
+    const mountFieldDragging = () =>
+      mountDragging(GridViewFieldDragging, {
+        fields,
+        getScrollElement: () => ({
+          getBoundingClientRect: () => ({ left: 0 }),
+        }),
+        getScrollableElement: () => ({
+          scrollLeft: 0,
+          clientWidth: 300,
+          scrollWidth: 600,
+        }),
+      })
+
+    const mountRowDragging = () =>
+      mountDragging(GridViewRowDragging, {
+        table: { id: 1 },
+        allVisibleFields: fields,
+        allFieldsInTable: fields,
+        getScrollElement: () => ({
+          scrollTop: 0,
+          getBoundingClientRect: () => ({ top: 0, bottom: 330 }),
+        }),
+      })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    test('a column drag started twice moves once and ends on a lost release', async () => {
+      const { wrapper, calls } = mountFieldDragging()
+      const dragging = wrapper.vm
+
+      // Drop column A onto the right half of column B.
+      dragging.start(fields[0], press())
+      dragging.start(fields[0], press())
+      move(350, 0)
+      release()
+      await flushPromises()
+      expect(calls('updateSingleFieldOptionOrder')).toHaveLength(1)
+
+      dragging.start(fields[0], press())
+      move(350, 0)
+      move(350, 0, 0)
+      release()
+      await flushPromises()
+      expect(calls('updateSingleFieldOptionOrder')).toHaveLength(1)
+      wrapper.unmount()
+    })
+
+    test('a column deleted or hidden while it is dragged is not reordered', async () => {
+      const { wrapper, calls } = mountFieldDragging()
+
+      wrapper.vm.start(fields[0], press())
+      move(350, 0)
+      await wrapper.setProps({ fields: fields.slice(1) })
+      release()
+      await flushPromises()
+
+      expect(calls('updateSingleFieldOptionOrder')).toHaveLength(0)
+      wrapper.unmount()
+    })
+
+    test('a column drag auto-scrolls again after one ended while auto-scrolling', () => {
+      vi.useFakeTimers()
+      const { wrapper } = mountFieldDragging()
+
+      // Past the right edge of the viewport, so the grid auto-scrolls.
+      wrapper.vm.start(fields[0], press())
+      move(250, 0)
+      release()
+      wrapper.vm.start(fields[0], press())
+      move(250, 0)
+
+      expect(wrapper.emitted('scroll')).toHaveLength(2)
+      wrapper.unmount()
+    })
+
+    test('a row drag started twice moves once and ends on a lost release', async () => {
+      const { wrapper, calls } = mountRowDragging()
+      const dragging = wrapper.vm
+
+      // Drop row 1 below the last row, away from the auto-scroll edges.
+      dragging.start(rows[0], press())
+      dragging.start(rows[0], press())
+      move(0, 150)
+      release()
+      await flushPromises()
+      expect(calls('moveRow')).toHaveLength(1)
+
+      dragging.start(rows[0], press())
+      move(0, 150)
+      move(0, 150, 0)
+      release()
+      await flushPromises()
+      expect(calls('moveRow')).toHaveLength(1)
+      wrapper.unmount()
+    })
   })
 
   // The post-drag click of a multi-select lands on the rows container; that must not
