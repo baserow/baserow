@@ -6,11 +6,21 @@ import {
   realtimeMetadata,
 } from '@baserow/modules/core/utils/realtime'
 
-const updateContext = {
-  updateTimeout: null,
-  promiseResolve: null,
-  lastUpdatedValues: null,
-  valuesToUpdate: {},
+// The changes waiting to be sent by `updateDebounced`, one entry per workflow
+// action id, so the changes made to an action are only ever applied to and sent
+// for it.
+const updateContexts = {}
+
+const getUpdateContext = (workflowActionId) => {
+  if (!updateContexts[workflowActionId]) {
+    updateContexts[workflowActionId] = {
+      updateTimeout: null,
+      promiseResolve: null,
+      lastUpdatedValues: null,
+      valuesToUpdate: {},
+    }
+  }
+  return updateContexts[workflowActionId]
 }
 
 export function populateWorkflowAction(workflowAction) {
@@ -207,6 +217,7 @@ const actions = {
     const { $registry, $i18n, $client, $config } = this
     // These values should not be updated via a regular update request
     const excludeValues = ['order']
+    const updateContext = getUpdateContext(workflowAction.id)
 
     const oldValues = {}
     Object.keys(values).forEach((name) => {
