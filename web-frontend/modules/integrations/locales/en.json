@@ -368,7 +368,7 @@
     "untilFailureHint": "An empty date, or one more than {duration} ahead, fails the run, and too many consecutive failed runs disable the workflow. To skip runs whose date is empty or too far ahead, add a Router before this node.",
     "untilPlaceholder": "e.g. 2026-12-25 09:00",
     "timezoneLabel": "Timezone",
-    "timezoneHelper": "Used when the date and time has no time zone of its own. A date without a time means the start of that day.",
+    "timezoneHelper": "Only used for a date and time without a time zone of its own, such as one you type. A date field with a time already has one, so this setting doesn't change it. A date without a time means the start of that day in this time zone.",
     "maxDays": "1 day | {count} days",
     "maxHours": "1 hour | {count} hours",
     "maxMinutes": "1 minute | {count} minutes",
