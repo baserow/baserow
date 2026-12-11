@@ -58,6 +58,7 @@ from baserow.contrib.automation.nodes.tasks import (
     resume_deferred_node_celery_task,
     resume_pending_node_celery_task,
 )
+from baserow.contrib.automation.nodes.telemetry import record_node_dispatched
 from baserow.contrib.automation.nodes.types import (
     AutomationNodeDict,
     NodeDispatchRetry,
@@ -513,10 +514,24 @@ class AutomationNodeHandler:
         """
 
         now = timezone.now()
+        # The run's row decides whether this ended it: a sibling branch, like
+        # another iteration of a loop running at the same time, or a sweep may
+        # have ended it already, and counted it, after this one read it.
+        ended_the_run = (
+            AutomationWorkflowHistory.objects.filter(
+                id=node_history.workflow_history_id,
+                status=HistoryStatusChoices.STARTED,
+            ).update(status=HistoryStatusChoices.ERROR, message=error, completed_on=now)
+            == 1
+        )
         node_history.workflow_history.completed_on = now
         node_history.workflow_history.message = error
         node_history.workflow_history.status = HistoryStatusChoices.ERROR
         node_history.workflow_history.save()
+        if ended_the_run:
+            AutomationHistoryHandler().notify_run_finished(
+                node_history.workflow_history
+            )
         if node_history.workflow_history.simulate_until_node_id is None:
             AutomationHistoryHandler().ensure_default_response(
                 node_history.workflow_history
@@ -526,6 +541,7 @@ class AutomationNodeHandler:
         node_history.message = error
         node_history.status = HistoryStatusChoices.ERROR
         node_history.save()
+        record_node_dispatched(self, node_history.node, node_history)
 
         AutomationHistoryHandler().create_node_result(
             node_history=node_history,
@@ -585,6 +601,7 @@ class AutomationNodeHandler:
         node_history.message = message
         node_history.status = HistoryStatusChoices.RETRIED
         node_history.save()
+        record_node_dispatched(self, node_history.node, node_history)
         # Written even when empty: the history API derives the iteration path
         # from the result row. The next attempt writes its own row, and
         # get_node_result() picks the most recent one.
@@ -1477,13 +1494,19 @@ class AutomationNodeHandler:
             "inside a loop, whose remaining iterations cannot be recovered. The "
             "run is marked as failed."
         )
-        AutomationWorkflowHistory.objects.filter(
+        run_failed = AutomationWorkflowHistory.objects.filter(
             id=history_id, status=HistoryStatusChoices.STARTED
         ).update(
             status=HistoryStatusChoices.ERROR,
             message=message,
             completed_on=now,
         )
+        if run_failed:
+            AutomationHistoryHandler().notify_run_finished(
+                AutomationWorkflowHistory.objects.select_related(
+                    "workflow", "original_workflow__automation"
+                ).get(id=history_id)
+            )
 
     def _schedule_waiting_node_recovery(
         self,
@@ -1589,7 +1612,7 @@ class AutomationNodeHandler:
         message = "Workflow was deleted while waiting."
         now = timezone.now()
 
-        AutomationWorkflowHistory.objects.filter(
+        run_cancelled = AutomationWorkflowHistory.objects.filter(
             id=node_history.workflow_history_id,
             status=HistoryStatusChoices.STARTED,
         ).update(
@@ -1597,6 +1620,12 @@ class AutomationNodeHandler:
             message=message,
             completed_on=now,
         )
+        if run_cancelled:
+            workflow_history = node_history.workflow_history
+            workflow_history.status = HistoryStatusChoices.CANCELLED
+            workflow_history.message = message
+            workflow_history.completed_on = now
+            AutomationHistoryHandler().notify_run_finished(workflow_history)
 
         node_history.status = HistoryStatusChoices.CANCELLED
         node_history.message = message

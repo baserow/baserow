@@ -1,6 +1,10 @@
 from django.db.models.signals import post_delete
 
 from baserow.contrib.automation.nodes.models import AutomationNode
+from baserow.contrib.automation.nodes.signals import (
+    automation_node_dispatch_completed,
+)
+from baserow.contrib.automation.nodes.telemetry import record_node_dispatched
 from baserow.core.services.deferred_deletion import (
     defer_service_deletion,
     is_service_deletion_deferred,
@@ -32,3 +36,7 @@ def after_permanently_deleted(sender, instance, **kwargs):
 
 def connect_to_node_pre_delete_signal():
     post_delete.connect(after_permanently_deleted, AutomationNode)
+
+
+def connect_to_node_dispatch_signals():
+    automation_node_dispatch_completed.connect(record_node_dispatched)
