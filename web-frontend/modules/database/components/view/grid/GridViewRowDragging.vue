@@ -182,6 +182,8 @@ export default {
      * the correct position.
      */
     start(row, event) {
+      // A drag can start again before the mouseup, so drop the old listeners.
+      this.cancel()
       const element = this.getScrollElement()
 
       this.row = row

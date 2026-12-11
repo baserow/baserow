@@ -224,6 +224,76 @@ describe('GridView component', () => {
     }
   })
 
+  test('a field drag started twice moves once and stops when the grid closes', async () => {
+    const testApp = new TestApp()
+    try {
+      const mockServer = testApp.mockServer
+      const store = testApp.store
+      const table = mockServer.createTable()
+      const { application } = await mockServer.createAppAndWorkspace(table)
+      const view = mockServer.createGridView(application, table, {})
+      mockServer.createFields(application, table, [
+        { id: 3, name: 'Name', order: 0, type: 'text', primary: true },
+        { id: 1, name: 'A', order: 1, type: 'text', primary: false },
+        { id: 2, name: 'B', order: 2, type: 'text', primary: false },
+      ])
+      await store.dispatch('field/fetchAll', { table })
+      const mountedFields = store.getters['field/getAll']
+      mockServer.createGridRows(view, mountedFields, [])
+      await store.dispatch('page/view/grid/fetchInitial', {
+        gridId: view.id,
+        fields: mountedFields,
+        primary: store.getters['field/getPrimary'],
+      })
+      const wrapper = await testApp.mount(GridView, {
+        props: {
+          fields: mountedFields,
+          view,
+          table,
+          database: application,
+          readOnly: false,
+          storePrefix: 'page/',
+          row: null,
+        },
+      })
+
+      const reorders = []
+      const dispatch = store.dispatch
+      vi.spyOn(store, 'dispatch').mockImplementation((type, payload) => {
+        if (type.endsWith('updateSingleFieldOptionOrder')) {
+          reorders.push(payload.fieldToMove.id)
+          return Promise.resolve()
+        }
+        return dispatch.call(store, type, payload)
+      })
+
+      // Drop field 1 onto the right half of field 2.
+      const dragging = wrapper.vm.$refs.crossSectionFieldDragging
+      const field = mountedFields.find((f) => f.id === 1)
+      const target = mountedFields.find((f) => f.id === 2)
+      const dropX =
+        dragging.offset +
+        dragging.getFieldLeft(target.id) +
+        dragging.getFieldWidth(target) * 0.75
+      const mousedown = { preventDefault() {}, clientX: 0, clientY: 0 }
+      dragging.start(field, mousedown)
+      dragging.start(field, mousedown)
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: dropX }))
+      window.dispatchEvent(new MouseEvent('mouseup', { clientX: dropX }))
+      await flushPromises()
+      expect(reorders).toEqual([1])
+
+      wrapper.unmount()
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: dropX }))
+      window.dispatchEvent(new MouseEvent('mouseup', { clientX: dropX }))
+      await flushPromises()
+      expect(reorders).toEqual([1])
+    } finally {
+      vi.restoreAllMocks()
+      await testApp.afterEach()
+    }
+  })
+
   // The post-drag click of a multi-select lands on the rows container; that must not
   // cancel the selection. Regression for group-by, whose rows use their own containers.
   const runCancel = (targetClass) => {

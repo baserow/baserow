@@ -135,6 +135,8 @@ export default {
      */
     start(field, event) {
       event.preventDefault()
+      // A drag can start again before the mouseup, so drop the old listeners.
+      this.cancel()
       this.field = field
       this.targetFieldId = field.id
       this.dragging = true
