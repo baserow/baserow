@@ -9,12 +9,6 @@ const FETCH_ATTEMPTS = 3
 // the list it would overwrite.
 const state = () => ({ generation: {} })
 
-const updateContext = {
-  updateTimeout: null,
-  promiseResolve: null,
-  lastUpdatedValues: null,
-}
-
 const mutations = {
   BUMP_GENERATION(state, { application }) {
     state.generation = {
@@ -229,61 +223,6 @@ const actions = {
     }
   },
 
-  async debouncedUpdate(
-    { dispatch, getters },
-    { application, integrationId, values }
-  ) {
-    const { $registry, $i18n, $client, $config } = this
-    const integration = getters
-      .getIntegrations(application)
-      .find(({ id }) => id === integrationId)
-    const oldValues = {}
-    const newValues = {}
-    Object.keys(values).forEach((name) => {
-      if (Object.prototype.hasOwnProperty.call(integration, name)) {
-        oldValues[name] = integration[name]
-        newValues[name] = values[name]
-      }
-    })
-
-    await dispatch('forceUpdate', {
-      application,
-      integration,
-      values: newValues,
-    })
-
-    return new Promise((resolve, reject) => {
-      const fire = async () => {
-        try {
-          await IntegrationService($client).update(integration.id, values)
-          updateContext.lastUpdatedValues = values
-          resolve()
-        } catch (error) {
-          // Revert to old values on error
-          await dispatch('forceUpdate', {
-            application,
-            integration,
-            values: updateContext.lastUpdatedValues,
-          })
-          reject(error)
-        }
-      }
-
-      if (updateContext.promiseResolve) {
-        updateContext.promiseResolve()
-        updateContext.promiseResolve = null
-      }
-
-      clearTimeout(updateContext.updateTimeout)
-
-      if (!updateContext.lastUpdatedValues) {
-        updateContext.lastUpdatedValues = oldValues
-      }
-
-      updateContext.updateTimeout = setTimeout(fire, 500)
-      updateContext.promiseResolve = resolve
-    })
-  },
   async delete({ dispatch, getters }, { application, integrationId }) {
     const { $registry, $i18n, $client, $config } = this
     const integrationsOfApplication = getters.getIntegrations(application)
