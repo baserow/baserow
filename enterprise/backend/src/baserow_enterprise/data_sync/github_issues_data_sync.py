@@ -1,3 +1,4 @@
+import math
 from datetime import datetime
 from typing import Any, Dict, Iterator, List, Optional
 
@@ -215,7 +216,7 @@ class GitHubIssuesDataSyncType(DataSyncType):
         except ValueError:
             raise SyncError(f"The date {value} could not be parsed.")
 
-    def _get_total_pages(self, response):
+    def _get_total_pages(self, response, instance, headers, per_page):
         if "Link" not in response.headers:
             return 1
         else:
@@ -228,7 +229,30 @@ class GitHubIssuesDataSyncType(DataSyncType):
                 last_page_number = int(last_page_url.split("page=")[1].split("&")[0])
                 return last_page_number
             else:
-                return 1
+                return self._get_total_pages_from_search(instance, headers, per_page)
+
+    def _get_total_pages_from_search(self, instance, headers, per_page):
+        """
+        GitHub leaves the last page out of the `Link` header for larger
+        repositories. The number of issues is then asked from the search API, so
+        that the progress can still be reported. It's only used for the progress,
+        so one page is assumed if it can't be found out.
+        """
+
+        try:
+            response = requests.get(
+                "https://api.github.com/search/issues",
+                headers=headers,
+                params={
+                    "q": f"repo:{instance.github_issues_owner}/"
+                    f"{instance.github_issues_repo}",
+                    "per_page": 1,
+                },
+                timeout=20,
+            )
+            return max(math.ceil(response.json()["total_count"] / per_page), 1)
+        except (RequestException, ValueError, KeyError, TypeError):
+            return 1
 
     def _fetch_issues(
         self,
@@ -268,7 +292,9 @@ class GitHubIssuesDataSyncType(DataSyncType):
                 if progress is None:
                     progress = ChildProgressBuilder.build(
                         progress_builder,
-                        child_total=self._get_total_pages(response),
+                        child_total=self._get_total_pages(
+                            response, instance, headers, per_page
+                        ),
                     )
                 if progress:
                     progress.increment(by=1)

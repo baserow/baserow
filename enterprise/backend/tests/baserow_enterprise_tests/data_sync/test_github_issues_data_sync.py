@@ -11,8 +11,10 @@ import responses
 from rest_framework.status import HTTP_200_OK, HTTP_402_PAYMENT_REQUIRED
 
 from baserow.contrib.database.data_sync.handler import DataSyncHandler
+from baserow.contrib.database.data_sync.registries import data_sync_type_registry
 from baserow.contrib.database.fields.models import NumberField
 from baserow.core.db import specific_iterator
+from baserow.core.utils import Progress
 from baserow_enterprise.data_sync.models import GitHubIssuesDataSync
 from baserow_premium.license.exceptions import FeaturesNotAvailableError
 from baserow_premium.license.models import License
@@ -478,6 +480,63 @@ def test_create_data_sync_table_pagination(enterprise_data_fixture):
 
     model = data_sync.table.get_model()
     assert model.objects.all().count() == 2
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@responses.activate
+def test_progress_when_github_does_not_return_the_last_page(enterprise_data_fixture):
+    issues_url = "https://api.github.com/repos/baserow_owner/baserow_repo/issues"
+    # Larger repositories only get a link to the next page.
+    next_link = {"Link": f'<{issues_url}?per_page=50&page=2&after=abc>; rel="next"'}
+    responses.add(
+        responses.GET,
+        f"{issues_url}?page=1&per_page=50&state=all",
+        status=200,
+        json=SINGLE_ISSUE_RESPONSE,
+        headers=next_link,
+    )
+    responses.add(
+        responses.GET,
+        f"{issues_url}?page=2&per_page=50&state=all",
+        status=200,
+        json=[SECOND_ISSUE],
+    )
+    responses.add(
+        responses.GET,
+        f"{issues_url}?page=3&per_page=50&state=all",
+        status=200,
+        json=NO_ISSUES_RESPONSE,
+    )
+    responses.add(
+        responses.GET,
+        "https://api.github.com/search/issues?q=repo:baserow_owner/baserow_repo&per_page=1",
+        status=200,
+        json={"total_count": 200, "incomplete_results": False, "items": []},
+    )
+
+    enterprise_data_fixture.enable_enterprise()
+    user = enterprise_data_fixture.create_user()
+    database = enterprise_data_fixture.create_database_application(user=user)
+    data_sync = DataSyncHandler().create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="github_issues",
+        synced_properties=["id", "title"],
+        github_issues_owner="baserow_owner",
+        github_issues_repo="baserow_repo",
+        github_issues_api_token="test",
+    )
+
+    progress = Progress(100)
+    rows = data_sync_type_registry.get_by_model(data_sync).get_all_rows(
+        data_sync, progress.create_child_builder(represents_progress=100)
+    )
+    next(rows)
+    # 200 issues are four pages, of which the first one is fetched.
+    assert progress.progress == 25
+    assert len(list(rows)) == 1
 
 
 @pytest.mark.django_db
