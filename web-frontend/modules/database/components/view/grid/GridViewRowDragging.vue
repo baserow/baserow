@@ -314,7 +314,6 @@ export default {
       window.removeEventListener('mouseup', this.upEvent)
       document.body.removeEventListener('keydown', this.keydownEvent)
       clearTimeout(this.scrollTimeout)
-      this.autoScrolling = false
     },
     isGroupedTargetNoop(target) {
       const location = this.sourceRowLocation
