@@ -4,13 +4,6 @@ import { ELEMENT_EVENTS } from '@baserow/modules/builder/enums'
 
 const state = () => ({})
 
-const updateContext = {
-  updateTimeout: null,
-  promiseResolve: null,
-  lastUpdatedValues: null,
-  valuesToUpdate: {},
-}
-
 const mutations = {
   ADD_ITEM(state, { page, dataSource, beforeId = null }) {
     if (beforeId === null) {
@@ -181,84 +174,6 @@ const actions = {
     )
     commit('FULL_UPDATE_ITEM', { page, dataSource, values: data })
     return data
-  },
-  async debouncedUpdate(
-    { dispatch, getters, commit },
-    { page, dataSourceId, values }
-  ) {
-    const { $registry, $i18n, $client, $config } = this
-    const dataSourcesOfPage = getters.getPageDataSources(page)
-    const dataSource = dataSourcesOfPage.find(
-      (dataSource) => dataSource.id === dataSourceId
-    )
-    const oldValues = {}
-
-    Object.keys(values).forEach((name) => {
-      if (Object.prototype.hasOwnProperty.call(dataSource, name)) {
-        oldValues[name] = dataSource[name]
-        // Accumulate the changed values to send all the ongoing changes with the
-        // final request
-        updateContext.valuesToUpdate[name] = values[name]
-      }
-    })
-
-    // If we have a dataSource type, fetch it from the service type registry
-    // then call the registry's `beforeUpdate` hook to optionally manipulate
-    // the values prior to performing an update.
-    if (dataSource.type !== null) {
-      const dataSourceType = $registry.get('service', dataSource.type)
-      updateContext.valuesToUpdate = dataSourceType.beforeUpdate(
-        updateContext.valuesToUpdate,
-        oldValues
-      )
-    }
-
-    await dispatch('forceUpdate', {
-      page,
-      dataSource,
-      values: updateContext.valuesToUpdate,
-    })
-
-    return new Promise((resolve, reject) => {
-      const fire = async () => {
-        const toUpdate = updateContext.valuesToUpdate
-        updateContext.valuesToUpdate = {}
-        commit('SET_LOADING', { page, value: true })
-        try {
-          const { data } = await DataSourceService($client).update(
-            dataSource.id,
-            toUpdate
-          )
-          await commit('FULL_UPDATE_ITEM', { page, dataSource, values: data })
-          updateContext.lastUpdatedValues = null
-          resolve()
-        } catch (error) {
-          // Revert to old values on error
-          await dispatch('forceUpdate', {
-            page,
-            dataSource,
-            values: updateContext.lastUpdatedValues,
-          })
-          updateContext.lastUpdatedValues = null
-          reject(error)
-        }
-        commit('SET_LOADING', { page, value: false })
-      }
-
-      if (updateContext.promiseResolve) {
-        updateContext.promiseResolve()
-        updateContext.promiseResolve = null
-      }
-
-      clearTimeout(updateContext.updateTimeout)
-
-      if (!updateContext.lastUpdatedValues) {
-        updateContext.lastUpdatedValues = oldValues
-      }
-
-      updateContext.updateTimeout = setTimeout(fire, 500)
-      updateContext.promiseResolve = resolve
-    })
   },
   /**
    * Re-dispatches every data source bound to the given integration so that the
