@@ -464,11 +464,15 @@ class DispatchBuilderWorkflowActionView(APIView):
             service = workflow_action.service.specific
             requires_autocommit = service.get_type().requires_autocommit(service)
 
-        if requires_autocommit:
-            # Waiting dispatches must commit their history before starting Celery.
-            # An outer transaction would hide it from the worker until we time out.
-            response = dispatch_action()
-        else:
-            response = atomic_with_retry_on_deadlock()(dispatch_action)()
+        with BuilderWorkflowActionService().observe_dispatch(
+            request.user, workflow_action
+        ):
+            if requires_autocommit:
+                # Waiting dispatches must commit their history before starting
+                # Celery. An outer transaction would hide it from the worker until
+                # we time out.
+                response = dispatch_action()
+            else:
+                response = atomic_with_retry_on_deadlock()(dispatch_action)()
 
         return Response(response.data, status=response.status)

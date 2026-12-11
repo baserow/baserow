@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+from time import perf_counter
 from typing import TYPE_CHECKING, Any, List
 
 from django.contrib.auth import get_user_model
@@ -36,11 +38,14 @@ from baserow.contrib.builder.workflow_actions.registries import (
     builder_workflow_action_type_registry,
 )
 from baserow.contrib.builder.workflow_actions.signals import (
+    builder_workflow_action_dispatched,
     workflow_action_created,
     workflow_action_updated,
     workflow_actions_reordered,
 )
+from baserow.contrib.builder.workflow_actions.telemetry import outcome_for
 from baserow.contrib.builder.workflow_actions.types import (
+    BuilderDispatchOutcome,
     UpdatedBuilderWorkflowAction,
 )
 from baserow.contrib.builder.workflow_actions.workflow_action_types import (
@@ -419,6 +424,38 @@ class BuilderWorkflowActionService:
             data=data,
             status=result.status,
         )
+
+    @contextmanager
+    def observe_dispatch(self, user, workflow_action: BuilderWorkflowAction):
+        """
+        Sends `builder_workflow_action_dispatched` once the block, which
+        dispatches the action, is done, with what became of it. Wrap the whole
+        request, retries included, so that a dispatch retried after a deadlock is
+        still counted once.
+
+        :param user: The actor of the request.
+        :param workflow_action: The workflow action being dispatched.
+        """
+
+        started = perf_counter()
+        actor = self._get_dispatch_actor(user, workflow_action.page.builder)
+
+        def send_dispatched(outcome: BuilderDispatchOutcome):
+            builder_workflow_action_dispatched.send_robust(
+                self,
+                user=actor,
+                workflow_action=workflow_action,
+                outcome=outcome,
+                duration_ms=(perf_counter() - started) * 1000,
+            )
+
+        try:
+            yield
+        except Exception as exc:
+            send_dispatched(outcome_for(exc))
+            raise
+
+        send_dispatched(BuilderDispatchOutcome.COMPLETED)
 
     def _get_dispatch_actor(self, user, builder: "Builder"):
         """
