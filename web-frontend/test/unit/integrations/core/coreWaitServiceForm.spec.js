@@ -311,6 +311,47 @@ describe('CoreWaitServiceForm', () => {
     expect(guess).toHaveBeenCalledTimes(1)
   })
 
+  test('switching to until uses the browser zone again after the form is reset', async () => {
+    const guess = vi.spyOn(moment.tz, 'guess').mockReturnValue('Asia/Tokyo')
+    const seconds = { formula: '60', mode: 'simple' }
+    const until = { formula: '', mode: 'simple' }
+    const defaultValues = {
+      id: 1,
+      seconds,
+      mode: 'duration',
+      until,
+      timezone: 'UTC',
+      schema: {},
+    }
+    const wrapper = await mountForm({ defaultValues })
+    await flushPromises()
+
+    await chooseMode(wrapper, 'until')
+    expect(lastValuesChanged(wrapper).timezone).toBe('Asia/Tokyo')
+
+    // What the node side panel does after an undo or another user's change:
+    // the form is reset to the node as it is saved.
+    await wrapper.setProps({ defaultValues: { ...defaultValues } })
+    await wrapper.vm.reset(true)
+    await flushPromises()
+    expect(lastValuesChanged(wrapper)).toEqual({
+      seconds,
+      mode: 'duration',
+      until,
+      timezone: 'UTC',
+    })
+
+    await chooseMode(wrapper, 'until')
+
+    expect(lastValuesChanged(wrapper)).toEqual({
+      seconds,
+      mode: 'until',
+      until,
+      timezone: 'Asia/Tokyo',
+    })
+    expect(guess).toHaveBeenCalledTimes(2)
+  })
+
   test('switching to until keeps a saved zone other than UTC without a date formula', async () => {
     const guess = vi.spyOn(moment.tz, 'guess').mockReturnValue('Asia/Tokyo')
     const wrapper = await mountForm({

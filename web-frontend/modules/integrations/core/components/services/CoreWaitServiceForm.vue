@@ -151,9 +151,10 @@ export default {
     /**
      * Switches the mode. The first time a node is switched to "until", while it
      * has no date formula yet and its zone is still the default UTC, its zone
-     * becomes the browser's, as for a new periodic trigger. The zone is never
-     * guessed again, so switching back and forth keeps a zone the designer
-     * chose, UTC included. A node with a date formula keeps its saved zone.
+     * becomes the browser's, as for a new periodic trigger. The zone is not
+     * guessed again until the form is reset, so switching back and forth keeps
+     * a zone the designer chose, UTC included. A node with a date formula keeps
+     * its saved zone.
      */
     chooseMode(mode) {
       if (
@@ -166,6 +167,15 @@ export default {
         this.zoneGuessed = true
       }
       this.values.mode = mode
+    },
+    /**
+     * Resetting the form brings back the node as it is saved, after an undo or
+     * another user's change. A guess made before that is gone with the values
+     * it was made for, so the zone may be guessed again for that node.
+     */
+    async reset(deep = false) {
+      this.zoneGuessed = false
+      await form.methods.reset.call(this, deep)
     },
   },
 }
