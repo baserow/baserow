@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix changes to one automation node being applied to another node edited right after it, which could crash the workflow editor.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "automation",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}
