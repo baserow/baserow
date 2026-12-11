@@ -1,0 +1,14 @@
+// Adding a data source, in the section of this page's data sources.
+button.data-source-dropdown__add {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: $palette-neutral-900;
+
+  &:hover {
+    color: $palette-neutral-1300;
+  }
+}

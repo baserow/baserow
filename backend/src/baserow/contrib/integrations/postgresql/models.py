@@ -2,8 +2,10 @@ from django.conf import settings
 from django.db import models
 
 from baserow.core.fields import EncryptedTextField
+from baserow.core.formula.field import FormulaField
 from baserow.core.integrations.models import Integration
 from baserow.core.postgresql import connection as postgresql_connection
+from baserow.core.services.models import Service
 
 
 class PostgreSQLIntegration(Integration):
@@ -55,3 +57,49 @@ class PostgreSQLIntegration(Integration):
             sslmode=self.sslmode,
             allow_private_address=settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS,
         )
+
+
+class PostgreSQLQueryService(Service):
+    """
+    A read-only SQL query run against the database of a PostgreSQL integration.
+    It returns one row, or a page of its rows.
+    """
+
+    query = models.TextField(
+        blank=True,
+        default="",
+        help_text="The SELECT query to run. Parameters are written as `:name`.",
+    )
+    returns_list = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Whether the query returns a list of rows instead of one row.",
+    )
+    columns = models.JSONField(
+        null=True,
+        default=None,
+        help_text="The name and type OID of each column the query returns, as "
+        "found when it was last saved. Null when they couldn't be found.",
+    )
+    columns_error = models.TextField(
+        blank=True,
+        default="",
+        db_default="",
+        help_text="Why the columns couldn't be found when the query was saved.",
+    )
+
+
+class PostgreSQLQueryParameter(models.Model):
+    """
+    A value of a PostgreSQL query, bound to the query as `:key` and never written
+    into its SQL.
+    """
+
+    service = models.ForeignKey(
+        PostgreSQLQueryService, on_delete=models.CASCADE, related_name="parameters"
+    )
+    key = models.CharField(max_length=63, help_text="The name of the parameter.")
+    value = FormulaField(blank=True, help_text="The value of the parameter.")
+
+    class Meta:
+        ordering = ("id",)

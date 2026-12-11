@@ -37,6 +37,7 @@ import {
   CoreManualTriggerServiceType,
   CoreResponseServiceType,
 } from '@baserow/modules/integrations/core/serviceTypes'
+import { PostgreSQLQueryServiceType } from '@baserow/modules/integrations/postgresql/serviceTypes'
 import { AIAgentServiceType } from '@baserow/modules/integrations/ai/serviceTypes'
 import { SlackWriteMessageServiceType } from '@baserow/modules/integrations/slack/serviceTypes'
 import { SlackBotIntegrationType } from '@baserow/modules/integrations/slack/integrationTypes'
@@ -94,6 +95,7 @@ export default defineNuxtPlugin({
     $registry.register('service', new CoreIteratorServiceType(context))
     $registry.register('service', new CoreCSVFileReaderServiceType(context))
     $registry.register('service', new CoreHTTPDataSourceServiceType(context))
+    $registry.register('service', new PostgreSQLQueryServiceType(context))
     $registry.register('service', new CoreStartWorkflowServiceType(context))
     $registry.register('service', new CoreResponseServiceType(context))
     $registry.register('service', new AIAgentServiceType(context))

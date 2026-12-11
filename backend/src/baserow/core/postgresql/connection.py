@@ -69,6 +69,12 @@ class PostgreSQLStatementTimeout(PostgreSQLConnectionError):
 class PostgreSQLQueryError(PostgreSQLConnectionError):
     default_message = "A database error occurred while running the query."
 
+    def __init__(self, message: str | None = None, detail: str = ""):
+        super().__init__(message)
+        # What PostgreSQL said was wrong with the query, such as a missing
+        # table. Only for whoever wrote the query, as it can name its tables.
+        self.detail = detail
+
 
 class PostgreSQLServerSilent(PostgreSQLConnectionError):
     default_message = "The PostgreSQL server did not answer in time."
@@ -352,9 +358,10 @@ def postgresql_cursor(
     except psycopg.OperationalError:
         logger.warning("PostgreSQL connection error", exc_info=True)
         raise PostgreSQLConnectionFailed()
-    except psycopg.Error:
+    except psycopg.Error as e:
         logger.warning("PostgreSQL query error", exc_info=True)
-        raise PostgreSQLQueryError()
+        diag = getattr(e, "diag", None)
+        raise PostgreSQLQueryError(detail=getattr(diag, "message_primary", None) or "")
     finally:
         if cursor:
             cursor.close()

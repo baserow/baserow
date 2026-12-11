@@ -296,6 +296,29 @@ export class ErrorHandler {
   }
 
   /**
+   * The message of the first invalid value of a request body validation error,
+   * like "Only SELECT queries are allowed." for
+   * `{"query": [{"detail": "Only SELECT queries are allowed.", ...}]}`.
+   *
+   * @return {string|null} The message, or null if there is none.
+   */
+  getRequestBodyErrorDetail() {
+    const detail = this.hasRequestBodyValidationError()
+      ? this.response.data.detail
+      : null
+    if (!detail || typeof detail !== 'object') {
+      return null
+    }
+    for (const errors of Object.values(detail)) {
+      const message = Array.isArray(errors) ? errors[0]?.detail : null
+      if (typeof message === 'string' && message) {
+        return message
+      }
+    }
+    return null
+  }
+
+  /**
    * Returns true is the response status code is equal to not found (404).
    * @return {boolean}
    */

@@ -1,5 +1,6 @@
 import { IntegrationType } from '@baserow/modules/core/integrationTypes'
 import PostgreSQLForm from '@baserow/modules/integrations/postgresql/components/integrations/PostgreSQLForm'
+import postgresqlImage from '@baserow/modules/integrations/postgresql/assets/images/postgresql.svg?url'
 
 export class PostgreSQLIntegrationType extends IntegrationType {
   static getType() {
@@ -8,6 +9,10 @@ export class PostgreSQLIntegrationType extends IntegrationType {
 
   get name() {
     return this.app.$i18n.t('integrationType.postgresql')
+  }
+
+  get image() {
+    return postgresqlImage
   }
 
   get iconClass() {

@@ -49,6 +49,7 @@ from baserow.contrib.builder.api.data_sources.serializers import (
     DispatchDataSourceRequestSerializer,
     GetRecordIdsSerializer,
     MoveDataSourceSerializer,
+    SimulateDispatchDataSourceRequestSerializer,
     UpdateDataSourceSerializer,
 )
 from baserow.contrib.builder.api.elements.errors import ERROR_ELEMENT_DOES_NOT_EXIST
@@ -213,6 +214,7 @@ class DataSourcesView(APIView):
         service_type_registry,
         base_serializer_class=CreateDataSourceSerializer,
         allow_empty_type=True,
+        serializer_class_context={"application_type": BuilderApplicationType},
     )
     def post(self, request, data: Dict, page_id: int):
         """Creates a new data_source."""
@@ -577,7 +579,7 @@ class SimulateDispatchDataSourceView(APIView):
             "Dispatches the service of the related data_source and stores the "
             "result as the service's sample data. Returns the updated data_source."
         ),
-        request=DispatchDataSourceRequestSerializer,
+        request=SimulateDispatchDataSourceRequestSerializer,
         responses={
             200: DiscriminatorCustomFieldsMappingSerializer(
                 service_type_registry, DataSourceSerializer
@@ -616,10 +618,18 @@ class SimulateDispatchDataSourceView(APIView):
 
         data_source = DataSourceHandler().get_data_source(data_source_id)
 
+        # Only the test values are read here: the dispatch context reads the
+        # metadata.
+        test_values = validate_data(
+            SimulateDispatchDataSourceRequestSerializer,
+            {"test_values": request.data.get("test_values") or {}},
+        )["test_values"]
+
         dispatch_context = BuilderDispatchContext(
             request,
             data_source.page,
             only_expose_public_allowed_properties=False,
+            test_values={data_source.service_id: test_values},
         )
 
         data_source = DataSourceService().simulate_dispatch_data_source(

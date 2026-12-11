@@ -517,6 +517,19 @@ class ServiceType(
                     return str(errors)
         return str(detail)
 
+    def get_test_value_keys(self, service: ServiceSubClass) -> Dict[str, str]:
+        """
+        The values a test of the service may be given in place of its formulas:
+        each key a test value is typed in for, mapped to the key of the formula
+        it stands in for. A test value goes through the same ensurer as the
+        formula's value would. None by default.
+
+        :param service: The service being tested.
+        :return: A mapping of test value keys to `formulas_to_resolve` keys.
+        """
+
+        return {}
+
     def resolve_service_formulas(
         self,
         service: ServiceSubClass,
@@ -532,6 +545,17 @@ class ServiceType(
         :return: Any
         """
 
+        test_values = (dispatch_context.test_values or {}).get(service.id) or {}
+        tested = (
+            {
+                formula_key: test_values[test_key]
+                for test_key, formula_key in self.get_test_value_keys(service).items()
+                if test_key in test_values
+            }
+            if test_values
+            else {}
+        )
+
         resolved_values = {}
         for formula in self.formulas_to_resolve(service):
             if not self.should_resolve_service_formula(
@@ -541,6 +565,9 @@ class ServiceType(
 
             key, formula_ctx, ensurer, label = formula
             try:
+                if key in tested:
+                    resolved_values[key] = ensurer(tested[key])
+                    continue
                 resolved_values[key] = ensurer(
                     resolve_formula(
                         formula_ctx,

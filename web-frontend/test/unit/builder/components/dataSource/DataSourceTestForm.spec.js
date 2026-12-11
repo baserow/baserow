@@ -89,6 +89,14 @@ describe('DataSourceTestForm', () => {
       dataSource: store.getters['dataSource/getPageDataSourceById'](page, 7),
     })
 
+    // One row shows as its fields and values first.
+    const fields = wrapper.find('.data-source-test-form__fields')
+    expect(fields.find('th').text()).toBe('name')
+    expect(fields.find('td').text()).toBe('Lamp')
+    expect(wrapper.find('.data-source-test-form__code').exists()).toBe(false)
+
+    // The JSON view shows the data as it is.
+    await wrapper.findAll('.segment-control__button')[1].trigger('click')
     const code = wrapper.find('.data-source-test-form__code')
     expect(JSON.parse(code.text())).toEqual({ name: 'Lamp' })
     expect(code.classes()).not.toContain('data-source-test-form__code--error')
@@ -183,6 +191,31 @@ describe('DataSourceTestForm', () => {
     )
   })
 
+  test('shows why the save before the test refused a value', async () => {
+    const page = createPage(null)
+    mock.onPatch('builder/data-source/7/').replyOnce(400, {
+      error: 'ERROR_REQUEST_BODY_VALIDATION',
+      detail: {
+        query: [
+          {
+            detail: 'Only SELECT queries are allowed.',
+            code: 'invalid_query',
+          },
+        ],
+      },
+    })
+    const wrapper = await mountComponent(page, {
+      beforeTest: () =>
+        useNuxtApp().$client.patch('builder/data-source/7/', {}),
+    })
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.data-source-test-form__code').text()).toBe(
+      'Only SELECT queries are allowed.'
+    )
+  })
+
   test('shows a shared test without a button of its own', async () => {
     const page = createPage(null)
     const dataSourceTest = reactive({
@@ -200,8 +233,105 @@ describe('DataSourceTestForm', () => {
     )
 
     expect(wrapper.text()).not.toContain('dataSourceTestForm.buttonLabel')
+    expect(wrapper.find('.data-source-test-form__table td').text()).toBe('1')
+  })
+
+  test('shows a list of rows as a table, with every column', async () => {
+    const page = createPage(null)
+    const dataSourceTest = reactive({
+      isLoading: false,
+      error: null,
+      hasSampleData: true,
+      sampleData: [
+        { id: 2, name: 'Desk', tags: ['oak'] },
+        { id: 1, name: null, price: 9.5 },
+      ],
+      test: vi.fn(),
+    })
+
+    const wrapper = await mountComponent(
+      page,
+      { showButton: false },
+      { dataSourceTest }
+    )
+
+    const table = wrapper.find('.data-source-test-form__table')
+    expect(table.findAll('thead th').map((th) => th.text())).toEqual([
+      'id',
+      'name',
+      'tags',
+      'price',
+    ])
+    const rows = table
+      .findAll('tbody tr')
+      .map((row) => row.findAll('td').map((td) => td.text()))
+    expect(rows).toEqual([
+      ['2', 'Desk', '["oak"]', 'null'],
+      ['1', 'null', 'null', '9.5'],
+    ])
+    expect(table.find('thead th').classes()).toContain(
+      'data-source-test-form__cell--number'
+    )
+    expect(table.findAll('tbody td')[5].classes()).toContain(
+      'data-source-test-form__cell--null'
+    )
     expect(
-      JSON.parse(wrapper.find('.data-source-test-form__code').text())
-    ).toEqual([{ id: 1 }])
+      wrapper.find('.data-source-test-form__table-footer').text()
+    ).toContain('dataSourceTestForm.rowCount')
+  })
+
+  test('keeps showing the last result while a test runs', async () => {
+    const page = createPage(null)
+    const dataSourceTest = reactive({
+      isLoading: false,
+      error: null,
+      hasSampleData: true,
+      sampleData: { id: 1 },
+      test: vi.fn(),
+    })
+    const wrapper = await mountComponent(
+      page,
+      { showButton: false },
+      { dataSourceTest }
+    )
+
+    // Saving the form switches the data source to a list before the test
+    // fills its sample data.
+    dataSourceTest.isLoading = true
+    dataSourceTest.sampleData = undefined
+    await flushPromises()
+
+    expect(wrapper.find('.data-source-test-form__fields').exists()).toBe(true)
+    expect(wrapper.find('.data-source-test-form__code').exists()).toBe(false)
+
+    dataSourceTest.sampleData = [{ id: 1 }, { id: 2 }]
+    dataSourceTest.isLoading = false
+    await flushPromises()
+
+    expect(
+      wrapper.findAll('.data-source-test-form__table tbody tr')
+    ).toHaveLength(2)
+  })
+
+  test('shows data that is not rows as JSON, without a toggle', async () => {
+    const page = createPage(null)
+    const dataSourceTest = reactive({
+      isLoading: false,
+      error: null,
+      hasSampleData: true,
+      sampleData: 'plain text',
+      test: vi.fn(),
+    })
+
+    const wrapper = await mountComponent(
+      page,
+      { showButton: false },
+      { dataSourceTest }
+    )
+
+    expect(wrapper.find('.segment-control').exists()).toBe(false)
+    expect(wrapper.find('.data-source-test-form__code').text()).toBe(
+      '"plain text"'
+    )
   })
 })
