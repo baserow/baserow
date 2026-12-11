@@ -113,6 +113,20 @@ class BuilderApplicationType(ApplicationType):
             published_from__builder__workspace_id=workspace.id
         )
 
+    def get_draft_application(self, application: Application) -> Application:
+        """Find the builder a published builder's domain belongs to."""
+
+        from baserow.contrib.builder.domains.models import Domain
+
+        if application.workspace_id is not None:
+            return application
+        domain = (
+            Domain.objects_and_trash.filter(published_to_id=application.id)
+            .select_related("builder")
+            .first()
+        )
+        return application if domain is None else domain.builder
+
     def get_formula_examples(self, user, target):
         """Build examples for a builder filter target without invoking a model."""
         from baserow.contrib.builder.tools.formulas import BuilderFormulaContext

@@ -1,11 +1,7 @@
 from typing import Optional, Tuple
 
-from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
-
 from opentelemetry import metrics
-from rest_framework.exceptions import APIException
 
-from baserow.api.exceptions import ThrottledAPIException
 from baserow.contrib.database.rows.exceptions import RowDoesNotExist
 from baserow.contrib.database.workflow_actions.exceptions import (
     WorkflowActionDispatchError,
@@ -13,31 +9,9 @@ from baserow.contrib.database.workflow_actions.exceptions import (
     WorkflowActionTypeDeactivated,
 )
 from baserow.contrib.database.workflow_actions.types import DispatchOutcome
-from baserow.core.exceptions import PermissionException
-from baserow.core.jobs.exceptions import MaxJobCountExceeded
+from baserow.core.telemetry.dispatch import DURATION_BUCKETS_MS, common_outcome_for
 
 meter = metrics.get_meter(__name__)
-
-# The SDK's default boundaries stop at 10s, while an HTTP action's timeout goes
-# up to 120s and its watchdog allows twice that, so every slow endpoint would
-# land in the same bucket as a timeout.
-DURATION_BUCKETS_MS = [
-    5,
-    10,
-    25,
-    50,
-    100,
-    250,
-    500,
-    1000,
-    2500,
-    5000,
-    10000,
-    30000,
-    60000,
-    120000,
-    240000,
-]
 
 # No ids in any attribute: a workspace or field id per series would give the
 # backend one series per button.
@@ -103,23 +77,13 @@ def outcome_for(exc: Exception) -> Tuple[DispatchOutcome, Optional[int]]:
 
     if isinstance(exc, WorkflowActionDispatchError):
         return DispatchOutcome.FAILED, exc.position
-    if isinstance(exc, (ThrottledAPIException, MaxJobCountExceeded)):
-        # The per-user job cap is a throttle too: both stop a click for
-        # carrying too much traffic, not for anything wrong with it.
-        return DispatchOutcome.THROTTLED, None
     if isinstance(exc, WorkflowActionDispatchInProgress):
         return DispatchOutcome.IN_PROGRESS, None
     if isinstance(exc, WorkflowActionTypeDeactivated):
         return DispatchOutcome.DEACTIVATED, None
     if isinstance(exc, RowDoesNotExist):
         return DispatchOutcome.ROW_NOT_FOUND, None
-    # A 403 from outside core is a plugin refusing the click, a SaaS quota for
-    # instance, which core has no error code for.
-    if isinstance(exc, (PermissionException, DjangoPermissionDenied)) or (
-        isinstance(exc, APIException) and exc.status_code == 403
-    ):
-        return DispatchOutcome.DENIED, None
-    return DispatchOutcome.ERROR, None
+    return DispatchOutcome(common_outcome_for(exc)), None
 
 
 def record_workflow_action_dispatched(

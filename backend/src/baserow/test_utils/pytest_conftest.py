@@ -156,6 +156,20 @@ def sentry_events(settings):
         yield events
 
 
+@pytest.fixture
+def posthog_events(settings):
+    """
+    Enables PostHog and collects the events it would send, see
+    `collect_posthog_events`.
+    """
+
+    from baserow.test_utils.posthog import collect_posthog_events
+
+    settings.POSTHOG_ENABLED = True
+    with collect_posthog_events() as events:
+        yield events
+
+
 @pytest.fixture()
 def api_client():
     return StreamingAPIClient()
