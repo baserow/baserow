@@ -295,6 +295,7 @@ export default {
       window.removeEventListener('mouseup', this.upEvent)
       document.body.removeEventListener('keydown', this.keydownEvent)
       clearTimeout(this.scrollTimeout)
+      this.autoScrolling = false
     },
     /**
      * Called when the user releases the mouse on a the desired position. It will
@@ -312,6 +313,11 @@ export default {
       // We don't need to do anything if the field needs to be placed after itself
       // because that wouldn't change the position.
       if (this.field.id === this.targetFieldId) {
+        return
+      }
+
+      // The field can be deleted or hidden while it's being dragged.
+      if (!this.fields.some((f) => f.id === this.field.id)) {
         return
       }
 
