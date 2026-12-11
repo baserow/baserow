@@ -8,6 +8,7 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.test import override_settings
 from django.utils import timezone
 
@@ -89,6 +90,12 @@ def dispatch_wait_node(data):
 def get_wait_node_history(data):
     return AutomationNodeHistory.objects.get(
         workflow_history=data["workflow_history"], node=data["wait_node"]
+    )
+
+
+def get_dispatch_count_cache_key(data):
+    return AutomationNodeHandler()._node_dispatch_count_cache_key(
+        data["workflow_history"].id
     )
 
 
@@ -245,6 +252,34 @@ def test_wait_node_fails_when_the_wait_exceeds_the_maximum(data_fixture):
     node_history = get_wait_node_history(data)
     assert node_history.status == HistoryStatusChoices.ERROR
     assert node_history.message == error
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WORKFLOW_TIMEOUT_HOURS=1)
+def test_wait_node_keeps_the_dispatch_count_until_the_run_can_time_out(data_fixture):
+    # The run timeout counts from the end of the wait, so the counter of a run
+    # parked for longer than the timeout lives for the wait plus the timeout.
+    data = create_wait_workflow(data_fixture, seconds="7200")
+    key = get_dispatch_count_cache_key(data)
+
+    dispatch_wait_node(data)
+
+    assert cache.get(key) == 1
+    assert 10800 - 60 < cache.ttl(key) <= 10800
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WORKFLOW_TIMEOUT_HOURS=1)
+def test_wait_node_never_shortens_the_dispatch_count_lifetime(data_fixture):
+    # Another node of the same run is already parked for much longer.
+    data = create_wait_workflow(data_fixture, seconds="5")
+    key = get_dispatch_count_cache_key(data)
+    cache.set(key, 3, 100000)
+
+    dispatch_wait_node(data)
+
+    assert cache.get(key) == 4
+    assert 100000 - 60 < cache.ttl(key) <= 100000
 
 
 @pytest.mark.django_db
