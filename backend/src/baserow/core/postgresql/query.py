@@ -237,31 +237,47 @@ def parameter_values(
     return {f"p_{name}": values[name] for name in validated.parameter_names}
 
 
-def wrap(validated: ValidatedQuery, where: str = "") -> str:
+# The column `wrap` adds with the place of each row among all the query's rows.
+POSITION_COLUMN = "__baserow_position"
+
+
+def wrap(validated: ValidatedQuery, where: str = "", order_by: str = "") -> str:
     """
     Returns SQL selecting a range of the query's rows, with the `limit` and
-    `offset` placeholders. `where` filters the rows first, written against the
-    alias `baserow_query`.
+    `offset` placeholders, and the place of each row among all of them, from 0,
+    in the `POSITION_COLUMN` column. `where` filters the rows and `order_by`
+    sorts them, both written against the alias `baserow_query`. The rows keep the
+    query's order otherwise.
+
+    Without `order_by` the rows aren't sorted again: the position is numbered in
+    the order the query returns its rows, and sorting by it would make PostgreSQL
+    read every row before returning the first ones.
     """
 
     # The query was parsed and written again by `validate_select`, so it's
-    # one read, and `where` is Baserow's own. Values are all bound.
+    # one read, and `where` and `order_by` are Baserow's own. Values are all
+    # bound.
     condition = f" WHERE {where}" if where else ""
+    ordering = f" ORDER BY {order_by}, {POSITION_COLUMN}" if order_by else ""
     return (
-        f"SELECT * FROM ({validated.sql}) AS baserow_query{condition} "  # noqa: S608
-        "LIMIT %(limit)s OFFSET %(offset)s"
+        f"SELECT * FROM (SELECT *, row_number() OVER () - 1 AS {POSITION_COLUMN} "  # noqa: S608
+        f"FROM ({validated.sql}) AS baserow_source) AS baserow_query{condition}"
+        f"{ordering} LIMIT %(limit)s OFFSET %(offset)s"
     )
 
 
 # The type of the JSON value each PostgreSQL type, by OID, becomes. A type that
 # isn't listed becomes its text.
-_INTEGER_OIDS = {20, 21, 23, 26}
-_NUMBER_OIDS = {700, 701}
-_BOOLEAN_OIDS = {16}
-_JSON_OIDS = {114, 3802}
-_DATE_OIDS = {1082}
-_DATETIME_OIDS = {1114, 1184}
-_ARRAY_ITEM_OIDS = {
+INTEGER_OIDS = {20, 21, 23, 26}
+NUMBER_OIDS = {700, 701}
+BOOLEAN_OIDS = {16}
+JSON_OIDS = {114, 3802}
+DATE_OIDS = {1082}
+DATETIME_OIDS = {1114, 1184}
+TIMESTAMPTZ_OIDS = {1184}
+# A numeric becomes its text, to keep its precision, yet is still a number.
+NUMERIC_OIDS = {1700}
+ARRAY_ITEM_OIDS = {
     1000: 16,
     1005: 21,
     1007: 23,
@@ -281,26 +297,30 @@ _ARRAY_ITEM_OIDS = {
 }
 
 
+def is_array_oid(oid: Optional[int]) -> bool:
+    return oid in ARRAY_ITEM_OIDS
+
+
 def json_schema_for_oid(oid: Optional[int]) -> Dict[str, Any]:
     """
     :param oid: The OID of a column's PostgreSQL type.
     :return: The JSON schema of the values of the column, after `to_json_value`.
     """
 
-    if oid in _INTEGER_OIDS:
+    if oid in INTEGER_OIDS:
         return {"type": "integer"}
-    if oid in _NUMBER_OIDS:
+    if oid in NUMBER_OIDS:
         return {"type": "number"}
-    if oid in _BOOLEAN_OIDS:
+    if oid in BOOLEAN_OIDS:
         return {"type": "boolean"}
-    if oid in _JSON_OIDS:
+    if oid in JSON_OIDS:
         return {}
-    if oid in _DATE_OIDS:
+    if oid in DATE_OIDS:
         return {"type": "string", "format": "date"}
-    if oid in _DATETIME_OIDS:
+    if oid in DATETIME_OIDS:
         return {"type": "string", "format": "date-time"}
-    if oid in _ARRAY_ITEM_OIDS:
-        return {"type": "array", "items": json_schema_for_oid(_ARRAY_ITEM_OIDS[oid])}
+    if oid in ARRAY_ITEM_OIDS:
+        return {"type": "array", "items": json_schema_for_oid(ARRAY_ITEM_OIDS[oid])}
     return {"type": "string"}
 
 
@@ -331,18 +351,28 @@ def describe(cursor, validated: ValidatedQuery) -> List[Dict[str, Any]]:
     parameter is null meanwhile.
 
     :raises InvalidQuery: When two columns have the same name, which can't both
-        be a property of a row.
+        be a property of a row, or a column has the name of the position `wrap`
+        adds.
     :return: The name and type OID of each column.
     """
 
     values = {f"p_{name}": None for name in validated.parameter_names}
-    cursor.execute(wrap(validated), {**values, "limit": 0, "offset": 0})
+    # The query alone, as the position `wrap` adds may clash with a column.
+    cursor.execute(
+        f"SELECT * FROM ({validated.sql}) AS baserow_query LIMIT 0",  # noqa: S608
+        values,
+    )
     columns = [
         {"name": column.name, "oid": column.type_code} for column in cursor.description
     ]
 
     seen = set()
     for column in columns:
+        if column["name"] == POSITION_COLUMN:
+            raise InvalidQuery(
+                f'The column name "{POSITION_COLUMN}" is reserved. Rename the '
+                "column, for example with AS."
+            )
         if column["name"] in seen:
             raise InvalidQuery(
                 f'The column "{column["name"]}" occurs more than once. Give each '
@@ -361,6 +391,7 @@ def fetch_rows(
     offset: int = 0,
     where: str = "",
     where_values: Optional[Dict[str, Any]] = None,
+    order_by: str = "",
 ) -> List[Dict[str, Any]]:
     """
     Runs the query and returns a range of its rows as JSON objects.
@@ -372,10 +403,13 @@ def fetch_rows(
     :param offset: How many rows to skip.
     :param where: A condition on the rows, see `wrap`.
     :param where_values: The values of the placeholders in `where`.
+    :param order_by: How to sort the rows, see `wrap`.
+    :return: The rows, each with its place among all the query's rows in the
+        `POSITION_COLUMN` key.
     """
 
     cursor.execute(
-        wrap(validated, where),
+        wrap(validated, where, order_by),
         {
             **parameter_values(validated, values),
             **(where_values or {}),
