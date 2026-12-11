@@ -4,7 +4,7 @@ import {
 } from '@baserow/modules/core/serviceTypes'
 import { PostgreSQLIntegrationType } from '@baserow/modules/integrations/postgresql/integrationTypes'
 import PostgreSQLQueryServiceForm from '@baserow/modules/integrations/postgresql/components/services/PostgreSQLQueryServiceForm'
-import LocalBaserowAdhocHeader from '@baserow/modules/integrations/localBaserow/components/integrations/LocalBaserowAdhocHeader'
+import ServiceAdhocHeader from '@baserow/modules/integrations/core/components/ServiceAdhocHeader'
 import postgresqlImage from '@baserow/modules/integrations/postgresql/assets/images/postgresql.svg?url'
 import {
   POSTGRESQL_QUERY_MAX_RESULT_LIMIT,
@@ -105,7 +105,7 @@ export class PostgreSQLQueryServiceType extends DataSourceServiceTypeMixin(
    * property's `metadata`, so the controls of a Baserow table are used.
    */
   get adhocHeaderComponent() {
-    return LocalBaserowAdhocHeader
+    return ServiceAdhocHeader
   }
 
   getDataSchema(service) {

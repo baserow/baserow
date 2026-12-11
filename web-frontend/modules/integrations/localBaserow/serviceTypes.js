@@ -10,7 +10,7 @@ import LocalBaserowUpsertRowServiceForm from '@baserow/modules/integrations/loca
 import LocalBaserowUpdateRowServiceForm from '@baserow/modules/integrations/localBaserow/components/services/LocalBaserowUpdateRowServiceForm'
 import LocalBaserowDeleteRowServiceForm from '@baserow/modules/integrations/localBaserow/components/services/LocalBaserowDeleteRowServiceForm'
 import { uuid } from '@baserow/modules/core/utils/string'
-import LocalBaserowAdhocHeader from '@baserow/modules/integrations/localBaserow/components/integrations/LocalBaserowAdhocHeader'
+import ServiceAdhocHeader from '@baserow/modules/integrations/core/components/ServiceAdhocHeader'
 import { DistributionViewAggregationType } from '@baserow/modules/database/viewAggregationTypes'
 import LocalBaserowSignalTriggerServiceForm from '@baserow/modules/integrations/localBaserow/components/services/LocalBaserowSignalTriggerServiceForm'
 import LocalBaserowFieldsUpdatedTriggerServiceForm from '@baserow/modules/integrations/localBaserow/components/services/LocalBaserowFieldsUpdatedTriggerServiceForm'
@@ -365,7 +365,7 @@ export class LocalBaserowListRowsServiceType extends DataSourceLocalBaserowTable
    * The Local Baserow adhoc filtering, sorting and searching component.
    */
   get adhocHeaderComponent() {
-    return LocalBaserowAdhocHeader
+    return ServiceAdhocHeader
   }
 
   returnsList(service) {
