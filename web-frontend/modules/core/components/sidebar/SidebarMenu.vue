@@ -70,6 +70,39 @@
       </li>
 
       <nuxt-link
+        v-slot="{ href, navigate, isExactActive }"
+        custom
+        :to="{
+          name: 'whats-new',
+          params: { workspaceId: selectedWorkspace.id },
+        }"
+      >
+        <li class="tree__item" :class="{ active: isExactActive }">
+          <div class="tree__action tree__action--has-counter">
+            <a
+              :href="href"
+              class="tree__link"
+              :aria-current="isExactActive ? 'page' : undefined"
+              @click="navigate"
+            >
+              <i
+                class="tree__icon iconoir-gift"
+                :class="{ 'sidebar__whats-new-icon--unseen': whatsNewCount }"
+                aria-hidden="true"
+              ></i>
+              <span class="tree__link-text">{{ $t('sidebar.whatsNew') }}</span>
+            </a>
+            <BadgeCounter
+              v-show="whatsNewCount"
+              class="tree__counter"
+              :count="whatsNewCount"
+              :limit="10"
+            />
+          </div>
+        </li>
+      </nuxt-link>
+
+      <nuxt-link
         v-if="
           $hasPermission(
             'workspace.list_workspace_users',
@@ -267,6 +300,7 @@ import SidebarSearch from '@baserow/modules/core/components/sidebar/SidebarSearc
 import SidebarWorkspaceSettingsItems from '@baserow/modules/core/components/sidebar/SidebarWorkspaceSettingsItems.vue'
 import WorkspaceContext from '@baserow/modules/core/components/workspace/WorkspaceContext'
 import whenMounted from '@baserow/modules/core/mixins/whenMounted'
+import { useWhatsNew } from '@baserow/modules/core/composables/useWhatsNew'
 
 export default {
   name: 'SidebarMenu',
@@ -291,6 +325,9 @@ export default {
     },
   },
   emits: ['open-workspace-search'],
+  setup() {
+    return { whatsNewCount: useWhatsNew().unseenCount }
+  },
   data() {
     return { openMenu: null, workspaceLearningResources }
   },
