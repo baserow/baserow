@@ -487,6 +487,31 @@ def test_core_wait_service_dispatch_until_asks_to_be_resumed_at_the_target(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula",
+    [
+        pytest.param("'2026-10-30 14:00 '", id="after"),
+        pytest.param("' 2026-10-30 14:00'", id="before"),
+        pytest.param("concat(get('date'), ' ')", id="typed after a field"),
+    ],
+)
+def test_core_wait_service_dispatch_until_ignores_surrounding_whitespace(
+    data_fixture, formula
+):
+    service = data_fixture.create_core_wait_service(
+        mode="until", until=formula, timezone="Europe/Amsterdam"
+    )
+
+    with freeze_time(NOW):
+        result = dispatch(service, context={"date": "2026-10-30 14:00"})
+
+    assert result.pending == PendingDispatch(
+        resume_at=datetime(2026, 10, 30, 13, 0, tzinfo=UTC),
+        state={"wait_until": "2026-10-30T13:00:00+00:00"},
+    )
+
+
+@pytest.mark.django_db
 @override_settings(AUTOMATION_WAIT_MAX_SECONDS=24 * 60 * 60)
 def test_core_wait_service_dispatch_until_a_date_waits_until_midnight(data_fixture):
     service = data_fixture.create_core_wait_service(
@@ -594,6 +619,7 @@ def test_core_wait_service_dispatch_until_after_the_last_date_is_over_the_maximu
     [
         pytest.param("", "The value is required", id="empty"),
         pytest.param("null()", "The value is required", id="null"),
+        pytest.param("' '", "The value is required", id="whitespace"),
         pytest.param(
             "'tomorrow'", "Value cannot be converted to a datetime.", id="text"
         ),

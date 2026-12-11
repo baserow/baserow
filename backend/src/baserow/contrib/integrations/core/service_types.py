@@ -2693,8 +2693,14 @@ class CoreWaitServiceType(CoreServiceType):
         never read as "now", and nothing else is parsed or guessed: a number is
         not a timestamp. A list, which a path through all the items of a list
         gives, even of one item, is not a single date and time either.
+
+        Whitespace around a text value is ignored, such as a space typed after a
+        field in the formula: it never changes which date is meant. A value of
+        only whitespace is empty.
         """
 
+        if isinstance(value, str):
+            value = value.strip()
         if value is None or value == "":
             raise ValidationError("The value is required")
         if isinstance(value, list):
