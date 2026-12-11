@@ -32,8 +32,8 @@
     "serviceMisconfiguredMessage": "Please check the configuration.",
     "errorWorkflowActionDispatch": "The \"{name}\" action failed: ",
     "errorDataSourceDispatch": "Failed to load \"{name}\" data: ",
-    "visibilityLoopTitle": "Conflicting visibility conditions",
-    "visibilityLoopMessage": "\"{name}\" kept showing and hiding, so the loop was stopped. Check its visibility condition and the form elements it reads."
+    "visibilityLoopTitle": "Circular visibility condition",
+    "visibilityLoopMessage": "The visibility of \"{name}\" depends on itself, through the form elements it reads. Check its visibility condition and those elements."
   },
   "dataProviderType": {
     "dataSource": "Data records",
