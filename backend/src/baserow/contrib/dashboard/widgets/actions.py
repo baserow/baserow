@@ -117,6 +117,9 @@ class CreateWidgetActionType(UndoableActionType):
 
 class UpdateWidgetActionType(UndoableActionType):
     type = "update_widget"
+    # Sent for every change saved in the widget's side panel, which would drown
+    # the other dashboard events, like `update_element` in the builder.
+    capture_analytics_event = False
     description = ActionTypeDescription(
         _("Update widget"),
         _('Widget "%(widget_title)s" (%(widget_id)s) updated'),
@@ -275,7 +278,7 @@ class DeleteWidgetActionType(UndoableActionType):
         _('Widget "%(widget_title)s" (%(widget_id)s) deleted'),
         DASHBOARD_ACTION_CONTEXT,
     )
-    analytics_params = ["dashboard_id", "widget_id"]
+    analytics_params = ["dashboard_id", "widget_id", "widget_type"]
 
     @dataclass
     class Params:
@@ -287,6 +290,8 @@ class DeleteWidgetActionType(UndoableActionType):
         # Empty lists are valid sides of a delta when a widget is created/deleted.
         original_layout: list[WidgetLayoutDict] | None = None
         new_layout: list[WidgetLayoutDict] | None = None
+        # None in actions stored before it was recorded for analytics.
+        widget_type: str | None = None
 
     @classmethod
     @transaction.atomic
@@ -305,6 +310,7 @@ class DeleteWidgetActionType(UndoableActionType):
                 deleted_widget.title,
                 updated_layout.layout_delta.original_layout,
                 updated_layout.layout_delta.new_layout,
+                deleted_widget.get_type().type,
             ),
             scope=cls.scope(updated_layout.dashboard.id),
             workspace=updated_layout.dashboard.workspace,

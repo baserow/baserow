@@ -20,7 +20,7 @@ class UpdateDashboardDataSourceActionType(UndoableActionType):
         _('Data source "%(data_source_name)s" (%(data_source_id)s) updated'),
         DASHBOARD_ACTION_CONTEXT,
     )
-    analytics_params = ["dashboard_id", "data_source_id"]
+    analytics_params = ["dashboard_id", "data_source_id", "service_type"]
 
     @dataclass
     class Params:
