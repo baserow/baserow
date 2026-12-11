@@ -19,11 +19,20 @@ const state = () => ({
   draggingNodeId: null,
 })
 
-const updateContext = {
-  updateTimeout: null,
-  promiseResolve: null,
-  lastUpdatedValues: null,
-  valuesToUpdate: {},
+// The changes waiting to be sent by `updateDebounced`, one entry per node id,
+// so the changes made to a node are only ever applied to and sent for it.
+const updateContexts = {}
+
+const getUpdateContext = (nodeId) => {
+  if (!updateContexts[nodeId]) {
+    updateContexts[nodeId] = {
+      updateTimeout: null,
+      promiseResolve: null,
+      lastUpdatedValues: null,
+      valuesToUpdate: {},
+    }
+  }
+  return updateContexts[nodeId]
 }
 
 const updateCachedValues = (workflow) => {
@@ -519,6 +528,7 @@ const actions = {
   ) {
     // These values should not be updated via a regular update request
     const excludeValues = ['id']
+    const updateContext = getUpdateContext(node.id)
 
     const oldValues = {}
     Object.keys(values).forEach((name) => {
