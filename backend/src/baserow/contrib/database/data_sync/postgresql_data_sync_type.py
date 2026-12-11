@@ -1,17 +1,10 @@
 import contextlib
-import ipaddress
-import os
-import socket
-import threading
 import uuid
 from datetime import datetime, timezone
 from decimal import MAX_PREC, ROUND_HALF_UP, Context, Decimal, localcontext
 from typing import Any, Dict, List, Optional
 
 from django.conf import settings
-from django.db import DatabaseError, connections, transaction
-
-from loguru import logger
 
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import (
@@ -22,13 +15,17 @@ from baserow.contrib.database.fields.models import (
     NumberField,
     TextField,
 )
-from baserow.core.psycopg import psycopg, sql
-from baserow.core.utils import (
-    ChildProgressBuilder,
-    are_hostnames_same,
-    get_all_ips,
-    resolve_and_validate_hostname,
+from baserow.core.postgresql.connection import (
+    PostgreSQLConnectionConfig,
+    PostgreSQLConnectionError,
+    PostgreSQLConnectionFailed,
+    PostgreSQLHostNotAllowed,
+    PostgreSQLServerSilent,
+    PostgreSQLStatementTimeout,
+    postgresql_cursor,
 )
+from baserow.core.psycopg import sql
+from baserow.core.utils import ChildProgressBuilder
 
 from .exceptions import SyncError
 from .models import DataSyncSyncedProperty, PostgreSQLDataSync
@@ -40,68 +37,29 @@ COLUMN_READ_SECONDS = 15
 SYNC_READ_MARGIN_SECONDS = 10
 
 
-class _CursorWithDeadline:
+class _SourceCursor:
     """
-    A cursor on the source whose queries and commit give up when the server doesn't
-    answer in time. A server that stops answering ignores its own `statement_timeout`,
-    so the client ends the wait by shutting down the connection's socket.
+    The cursor on the source, whose queries and commit raise a `SyncError` when the
+    server doesn't answer in time, also when the caller runs them.
     """
 
-    def __init__(self, connection, seconds_per_query=None, seconds_in_total=None):
-        self._cursor = connection.cursor()
-        self._socket = socket.socket(fileno=os.dup(connection.fileno()))
-        self._lock = threading.Lock()
-        self._timer = None
-        self._went_silent = False
-        self._seconds_per_query = seconds_per_query
-        if seconds_in_total:
-            self._start_timer(seconds_in_total)
+    def __init__(self, cursor):
+        self._cursor = cursor
 
     def execute(self, *args, **kwargs):
-        return self._before_deadline(self._cursor.execute, *args, **kwargs)
+        try:
+            return self._cursor.execute(*args, **kwargs)
+        except PostgreSQLServerSilent:
+            raise SyncError(SOURCE_SILENT_ERROR)
 
     def commit(self):
-        return self._before_deadline(self._cursor.connection.commit)
-
-    def _before_deadline(self, call, *args, **kwargs):
-        if self._seconds_per_query:
-            self._start_timer(self._seconds_per_query)
         try:
-            return call(*args, **kwargs)
-        except psycopg.Error:
-            if self._went_silent:
-                logger.warning("PostgreSQL data sync source did not answer in time")
-                raise SyncError(SOURCE_SILENT_ERROR)
-            raise
-        finally:
-            if self._seconds_per_query:
-                with self._lock:
-                    self._timer.cancel()
-                    self._timer = None
-
-    def close(self):
-        with self._lock:
-            if self._timer:
-                self._timer.cancel()
-            self._socket.close()
-        self._cursor.close()
+            return self._cursor.commit()
+        except PostgreSQLServerSilent:
+            raise SyncError(SOURCE_SILENT_ERROR)
 
     def __getattr__(self, name):
         return getattr(self._cursor, name)
-
-    def _start_timer(self, seconds):
-        self._timer = threading.Timer(seconds, self._end_connection)
-        self._timer.daemon = True
-        self._timer.start()
-
-    def _end_connection(self):
-        with self._lock:
-            ended_call = threading.current_thread() is not self._timer
-            if ended_call or self._socket.fileno() == -1:
-                return
-            self._went_silent = True
-            with contextlib.suppress(OSError):
-                self._socket.shutdown(socket.SHUT_RDWR)
 
 
 class BasePostgreSQLSyncProperty(DataSyncProperty):
@@ -222,36 +180,6 @@ class DateTimePostgreSQLSyncProperty(DatePostgreSQLSyncProperty):
     include_time = True
 
 
-SERVER_ID_QUERY = "SELECT system_identifier FROM pg_catalog.pg_control_system()"
-
-
-def _own_server_ids() -> set[int]:
-    server_ids = set()
-    for alias in connections:
-        try:
-            with (
-                transaction.atomic(using=alias),
-                connections[alias].cursor() as cursor,
-            ):
-                cursor.execute(SERVER_ID_QUERY)
-                server_ids.add(cursor.fetchone()[0])
-        except DatabaseError:
-            continue
-    return server_ids
-
-
-def _source_server_id(cursor) -> Optional[int]:
-    cursor.execute("SAVEPOINT source_server_id")
-    try:
-        cursor.execute(SERVER_ID_QUERY)
-    except psycopg.Error:
-        cursor.execute("ROLLBACK TO SAVEPOINT source_server_id")
-        return None
-    server_id = cursor.fetchone()[0]
-    cursor.execute("RELEASE SAVEPOINT source_server_id")
-    return server_id
-
-
 # Keyed by `information_schema.columns.data_type`. Columns of any other type
 # (interval, point, ranges, time, json, arrays, enums, ...) are not offered.
 column_type_to_baserow_field_type = {
@@ -321,141 +249,46 @@ class PostgreSQLDataSyncType(DataSyncType):
     }
     extending_sync_requires_secrets = True
 
-    @staticmethod
-    def _normalize_ip(ip_str):
-        """
-        Normalize an IP string so that IPv4-mapped IPv6 addresses
-        (e.g. ``::ffff:172.18.0.2``) are reduced to their IPv4 equivalent.
-        """
-
-        ip_obj = ipaddress.ip_address(ip_str)
-        if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
-            return str(ip_obj.ipv4_mapped)
-        return ip_str
-
-    @staticmethod
-    def _check_host_not_blocked(postgresql_host, validated_ips):
-        """
-        Checks whether the target host overlaps with the application database
-        or any blacklisted hostname. When *validated_ips* is available (non-test
-        mode), IP sets are compared directly to avoid a second DNS lookup of
-        the user-supplied hostname. In test mode, falls back to hostname-based
-        comparison.
-
-        IPv4-mapped IPv6 addresses are normalized before comparison so that
-        ``::ffff:<ip>`` cannot bypass the check.
-        """
-
-        normalize = PostgreSQLDataSyncType._normalize_ip
-        validated_set = (
-            set(normalize(ip) for ip in validated_ips) if validated_ips else None
-        )
-
-        def _overlaps(other_hostname):
-            if validated_set is not None:
-                return bool(
-                    validated_set
-                    & set(normalize(ip) for ip in get_all_ips(other_hostname))
-                )
-            return are_hostnames_same(postgresql_host, other_hostname)
-
-        if settings.BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE:
-            for database in settings.DATABASES.values():
-                if database.get("HOST") and _overlaps(database["HOST"]):
-                    raise SyncError("It's not allowed to connect to this hostname.")
-
-        for blacklisted in settings.BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST:
-            if _overlaps(blacklisted):
-                raise SyncError("It's not allowed to connect to this hostname.")
-
-    @staticmethod
-    def _check_not_own_server(cursor):
-        if not settings.BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE:
-            return
-
-        source_server_id = _source_server_id(cursor)
-        if source_server_id is not None and source_server_id in _own_server_ids():
-            raise SyncError("It's not allowed to connect to this hostname.")
-
     @contextlib.contextmanager
     def _connection(self, instance, seconds_in_total=None):
-        cursor = None
-        connection = None
-        validated_ips = []
-
         self.raise_if_not_connected(instance)
 
-        if not settings.TESTS:
-            try:
-                validated_ips = resolve_and_validate_hostname(
-                    instance.postgresql_host,
-                    allow_private=settings.BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS,
-                )
-            except ValueError:
-                raise SyncError("It's not allowed to connect to this hostname.")
+        config = PostgreSQLConnectionConfig(
+            host=instance.postgresql_host,
+            port=instance.postgresql_port,
+            database=instance.postgresql_database,
+            username=instance.postgresql_username,
+            password=instance.postgresql_password,
+            sslmode=instance.postgresql_sslmode,
+            allow_private_address=settings.BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS,
+        )
 
-        self._check_host_not_blocked(instance.postgresql_host, validated_ips)
+        statement_timeout = settings.BASEROW_POSTGRESQL_DATA_SYNC_STATEMENT_TIMEOUT
+        seconds_per_query = None
+        if statement_timeout and not seconds_in_total:
+            seconds_per_query = statement_timeout + SYNC_READ_MARGIN_SECONDS
 
         try:
-            connect_kwargs = dict(
-                dbname=instance.postgresql_database,
-                user=instance.postgresql_username,
-                password=instance.postgresql_password,
-                port=instance.postgresql_port,
-                sslmode=instance.postgresql_sslmode,
-                connect_timeout=10,
-            )
-
-            if validated_ips:
-                # Use libpq's ordered multi-address support: repeat the
-                # hostname for each IP so TLS SNI works, and pin the actual
-                # addresses via hostaddr. libpq tries them in order and stops
-                # on the first successful connection (or auth error).
-                connect_kwargs["host"] = ",".join(
-                    [instance.postgresql_host] * len(validated_ips)
-                )
-                connect_kwargs["hostaddr"] = ",".join(validated_ips)
-            else:
-                connect_kwargs["host"] = instance.postgresql_host
-
-            connection = psycopg.connect(**connect_kwargs)
-
-            statement_timeout = settings.BASEROW_POSTGRESQL_DATA_SYNC_STATEMENT_TIMEOUT
-            seconds_per_query = None
-            if statement_timeout and not seconds_in_total:
-                seconds_per_query = statement_timeout + SYNC_READ_MARGIN_SECONDS
-            cursor = _CursorWithDeadline(
-                connection, seconds_per_query, seconds_in_total
-            )
-            cursor.execute(
-                "SELECT set_config('statement_timeout', %s, true)",
-                [str(statement_timeout * 1000)],
-            )
-            self._check_not_own_server(cursor)
-            yield cursor
-        except psycopg.errors.QueryCanceled:
-            logger.warning("PostgreSQL data sync statement timeout", exc_info=True)
+            with postgresql_cursor(
+                config, statement_timeout, seconds_per_query, seconds_in_total
+            ) as cursor:
+                yield _SourceCursor(cursor)
+        except PostgreSQLHostNotAllowed as exc:
+            raise SyncError(str(exc))
+        except PostgreSQLStatementTimeout:
             raise SyncError(
                 "The query exceeded the statement timeout. The table may be "
                 "too large or the remote server too slow."
             )
-        except psycopg.OperationalError:
-            logger.warning("PostgreSQL data sync connection error", exc_info=True)
-            raise SyncError(
-                "Could not connect to the PostgreSQL database. Please verify "
-                "the hostname, port, credentials, and SSL mode."
-            )
-        except psycopg.Error:
-            logger.warning("PostgreSQL data sync query error", exc_info=True)
+        except PostgreSQLConnectionFailed as exc:
+            raise SyncError(str(exc))
+        except PostgreSQLServerSilent:
+            raise SyncError(SOURCE_SILENT_ERROR)
+        except PostgreSQLConnectionError:
             raise SyncError(
                 "A database error occurred while synchronizing. Please verify "
                 "the table name and column configuration."
             )
-        finally:
-            if cursor:
-                cursor.close()
-            if connection:
-                connection.close()
 
     def _get_primary_columns(self, cursor, instance: PostgreSQLDataSync) -> list[str]:
         """

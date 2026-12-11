@@ -23,6 +23,7 @@ from baserow.config.settings.utils import (
     Setting,
     crontab,
     get_crontab_from_env,
+    getenv_with_fallback,
     read_file,
     set_settings_from_env_if_present,
     str_to_bool,
@@ -2260,15 +2261,25 @@ BASEROW_TWO_WAY_SYNC_MAX_RETRIES = int(
     os.getenv("BASEROW_TWO_WAY_SYNC_MAX_RETRIES", "") or 3
 )
 
-BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE = str_to_bool(
-    os.getenv("BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE", "true")
+# Where connections to PostgreSQL databases can go: the PostgreSQL data sync, the
+# PostgreSQL integration and the services using it. The `..._DATA_SYNC_...` names
+# are deprecated: they are only read when the new ones aren't set, and a
+# warning is logged at startup when they are.
+BASEROW_POSTGRESQL_PREVENT_CONNECTION_TO_DATABASE = str_to_bool(
+    getenv_with_fallback(
+        "BASEROW_POSTGRESQL_PREVENT_CONNECTION_TO_DATABASE",
+        "BASEROW_PREVENT_POSTGRESQL_DATA_SYNC_CONNECTION_TO_DATABASE",
+        "true",
+    )
 )
-BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST = os.getenv(
-    "BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST", ""
+BASEROW_POSTGRESQL_HOST_BLACKLIST = getenv_with_fallback(
+    "BASEROW_POSTGRESQL_HOST_BLACKLIST",
+    "BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST",
+    "",
 )
-BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST = (
-    BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST.split(",")
-    if BASEROW_POSTGRESQL_DATA_SYNC_BLACKLIST
+BASEROW_POSTGRESQL_HOST_BLACKLIST = (
+    BASEROW_POSTGRESQL_HOST_BLACKLIST.split(",")
+    if BASEROW_POSTGRESQL_HOST_BLACKLIST
     else []
 )
 BASEROW_POSTGRESQL_DATA_SYNC_STATEMENT_TIMEOUT = int(
