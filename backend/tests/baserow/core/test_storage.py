@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage, InMemoryStorage
@@ -9,7 +10,10 @@ from storages.backends.azure_storage import AzureStorage
 from storages.backends.gcloud import GoogleCloudStorage
 from storages.backends.s3 import S3Storage
 
-from baserow.core.storage import iter_storage_names_with_prefixes
+from baserow.core.storage import (
+    _create_storage_dir_if_missing_and_open,
+    iter_storage_names_with_prefixes,
+)
 
 NAME_PREFIX = "tpl0000000012"
 PREFIX = f"user_files/{NAME_PREFIX}"
@@ -110,3 +114,30 @@ def test_iter_storage_names_with_prefixes(
         sorted(iter_storage_names_with_prefixes(storage, folder, name_prefixes))
         == expected
     )
+
+
+@patch("baserow.core.storage._buffers_written_files_in_memory", return_value=True)
+def test_file_of_in_memory_buffering_storage_is_uploaded_when_written(mock_buffers):
+    storage = InMemoryStorage()
+    storage.save("export/file.csv", ContentFile(b"old content"))
+
+    with _create_storage_dir_if_missing_and_open("export/file.csv", storage) as file:
+        file.write(b"new ")
+        file.write(b"content")
+        # Nothing is stored before the file is completely written.
+        assert storage.open("export/file.csv").read() == b"old content"
+
+    assert storage.open("export/file.csv").read() == b"new content"
+    assert storage.listdir("export")[1] == ["file.csv"]
+
+
+@patch("baserow.core.storage._buffers_written_files_in_memory", return_value=True)
+def test_file_of_in_memory_buffering_storage_is_not_uploaded_on_error(mock_buffers):
+    storage = InMemoryStorage()
+
+    with pytest.raises(ValueError):
+        with _create_storage_dir_if_missing_and_open("file.csv", storage) as file:
+            file.write(b"half a file")
+            raise ValueError("failed")
+
+    assert not storage.exists("file.csv")

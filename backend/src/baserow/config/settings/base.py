@@ -920,7 +920,8 @@ if AWS_STORAGE_ENABLED:
             ),
             Setting("AWS_DEFAULT_ACL", default="public-read"),
             Setting("AWS_QUERYSTRING_AUTH", parser=str_to_bool),
-            Setting("AWS_S3_MAX_MEMORY_SIZE", parser=int),
+            # A larger file is read into a temporary file instead of into memory.
+            Setting("AWS_S3_MAX_MEMORY_SIZE", parser=int, default=10 * 1024 * 1024),
             Setting("AWS_QUERYSTRING_EXPIRE", parser=int),
             "AWS_S3_URL_PROTOCOL",
             "AWS_S3_REGION_NAME",
@@ -962,7 +963,8 @@ if GOOGLE_STORAGE_ENABLED:
             "GZIP_CONTENT_TYPES",
             Setting("GS_DEFAULT_ACL", default="publicRead"),
             Setting("GS_QUERYSTRING_AUTH", parser=str_to_bool),
-            Setting("GS_MAX_MEMORY_SIZE", parser=int),
+            # A larger file is read into a temporary file instead of into memory.
+            Setting("GS_MAX_MEMORY_SIZE", parser=int, default=10 * 1024 * 1024),
             Setting("GS_BLOB_CHUNK_SIZE", parser=int),
             Setting("GS_OBJECT_PARAMETERS", parser=json.loads),
             "GS_CUSTOM_ENDPOINT",

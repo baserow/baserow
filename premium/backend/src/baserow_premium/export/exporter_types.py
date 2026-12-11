@@ -287,9 +287,10 @@ class FileQuerysetSerializer(QuerysetSerializer):
                 field_serializers.append(self._get_field_serializer(field_object))
 
         progress = 0
+        cache = {}
+        unique_files = {}
 
         def write_row(row, is_last):
-            file_data = {}
             row_folder = f"row_{row.id}/" if organize_files else ""
 
             for file_field_data in file_fields:
@@ -300,20 +301,16 @@ class FileQuerysetSerializer(QuerysetSerializer):
                 )
                 file_serialized_data = prepare_files_for_export(
                     records,
-                    {},
+                    cache,
                     zip_file,
                     storage,
                     row_folder,
                 )
                 for file in file_serialized_data:
-                    file_data[file["name"]] = file["size"]
-            return file_data
+                    unique_files[file["name"]] = file["size"]
 
         # processing rows is 15% of total progress
-        processed_files = file_writer.write_rows(
-            self.queryset, write_row, progress_weight=15
-        )
-        unique_files = {key: value for d in processed_files for key, value in d.items()}
+        file_writer.write_rows(self.queryset, write_row, progress_weight=15)
         total_size = sum(unique_files.values()) or 1
 
         # 85% for writing chunks

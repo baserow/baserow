@@ -293,9 +293,13 @@ class AnthropicFileHandler(FileHandler):
     # 5 MB per image, 32 MB per request, 600 images/request, 600 pages
     _MAX_EMBED_PAYLOAD_BYTES = 30 * 1024 * 1024  # 32 MB minus headroom
     _MAX_EMBEDS_PER_REQUEST = 600
+    _MAX_UPLOAD_BYTES = 500 * 1024 * 1024  # Files API limit per file
 
     def __init__(self, model_type: AnthropicGenerativeAIModelType):
         self._model_type = model_type
+
+    def _can_upload_file(self, ext: str, size: int) -> bool:
+        return ext in self._UPLOADABLE_EXTENSIONS and size <= self._MAX_UPLOAD_BYTES
 
     def _get_sync_client(
         self,
