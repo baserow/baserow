@@ -15,9 +15,9 @@
           >{{ $t('whatsNewDemo.templateBadge') }}</Badge
         >
       </div>
-      <div class="whats-new-demo__line" style="width: 90%"></div>
-      <div class="whats-new-demo__line" style="width: 70%"></div>
-      <div class="whats-new-demo__line" style="width: 80%"></div>
+      <div class="whats-new-demo__line"></div>
+      <div class="whats-new-demo__line"></div>
+      <div class="whats-new-demo__line"></div>
     </div>
     <Button
       class="whats-new-demo__save"

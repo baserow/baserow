@@ -37,6 +37,16 @@ class UserPreferenceType(Instance):
         except serializers.ValidationError:
             return self.default
 
+    def get_value_to_store(self, stored: dict[str, Any], value: Any) -> Any:
+        """
+        :param stored: The preferences as stored on the user's profile, read under
+            a row lock.
+        :param value: The validated value submitted for this preference.
+        :return: The value to store. Replaces the stored one by default.
+        """
+
+        return value
+
 
 class ChoiceUserPreferenceType(UserPreferenceType):
     """

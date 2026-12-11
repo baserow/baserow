@@ -29,9 +29,11 @@
       </div>
       <WhatsNewStoryPlayer
         v-if="view === 0"
+        :key="playlist.map((feature) => feature.id).join()"
         :features="playlist"
         :seen-ids="seenIds"
         @seen="markSeen([$event])"
+        @ended="playlist = pickPlaylist()"
       />
       <WhatsNewTimeline v-else />
     </div>
@@ -39,7 +41,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, shallowRef, watch } from 'vue'
 import { createError, useNuxtApp, useRoute } from '#app'
 import { useHead } from '#imports'
 
@@ -82,15 +84,20 @@ const { features, unseenFeatures, unseenCount, seenIds, markSeen } =
   useWhatsNew()
 
 // The story plays the 4 newest unseen features, or the latest release when
-// everything is seen. It is fixed when the page opens, so a feature stays in it
-// after it is marked as seen.
+// everything is seen. A feature stays in it after it is marked as seen, the
+// next unseen ones come in when the story ends or Latest is opened again.
 const PLAYLIST_SIZE = 4
-const playlist = (
-  unseenFeatures.value.length
+const pickPlaylist = () =>
+  (unseenFeatures.value.length
     ? unseenFeatures.value
     : features.filter((feature) => feature.release === features[0].release)
-).slice(0, PLAYLIST_SIZE)
+  ).slice(0, PLAYLIST_SIZE)
+// Shallow, so the demo components aren't made reactive.
+const playlist = shallowRef(pickPlaylist())
 const view = ref(0)
+watch(view, (value) => {
+  if (value === 0) playlist.value = pickPlaylist()
+})
 
 useHead(() => ({ title: $i18n.t('whatsNew.title') }))
 </script>

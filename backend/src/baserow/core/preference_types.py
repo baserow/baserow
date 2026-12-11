@@ -42,15 +42,20 @@ class WorkspaceRecentlyViewedViewModePreferenceType(ChoiceUserPreferenceType):
 
 class WhatsNewSeenPreferenceType(UserPreferenceType):
     """
-    The ids of the features on the What's new page the user has already seen. The
-    features themselves ship with the web-frontend, which only keeps the ids that
-    still exist, so the list stays small.
+    The ids of the features on the What's new page the user has already seen. A
+    submitted list is added to the stored one, so two tabs can't undo each
+    other's ids, and only the newest ids are kept.
     """
 
     type = "whats_new_seen"
     default = []
+    max_items = 200
 
     def get_serializer_field(self) -> serializers.Field:
         return serializers.ListField(
-            child=serializers.CharField(max_length=64), max_length=200
+            child=serializers.CharField(max_length=64), max_length=self.max_items
         )
+
+    def get_value_to_store(self, stored, value):
+        merged = list(dict.fromkeys([*self.get_value(stored), *value]))
+        return merged[-self.max_items :]

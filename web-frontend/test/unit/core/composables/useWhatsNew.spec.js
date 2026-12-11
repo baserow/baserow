@@ -40,7 +40,7 @@ describe('useWhatsNew', () => {
     await testApp.afterEach()
   })
 
-  test('counts unseen features and stores only shipped ids', async () => {
+  test('counts unseen features and sends only shipped ids', async () => {
     testApp.mock
       .onPatch('/user/preferences/')
       .reply((config) => [200, JSON.parse(config.data)])

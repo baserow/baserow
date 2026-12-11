@@ -120,6 +120,29 @@ def test_update_whats_new_seen_preference(api_client, data_fixture):
     assert response.status_code == HTTP_200_OK
     assert response.json()["whats_new_seen"] == ["agent-builder", "dashboard-filters"]
 
+    # Another tab that loaded before the first write adds to the list instead of
+    # replacing it.
+    response = api_client.patch(
+        url,
+        {"whats_new_seen": ["templates"]},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.json()["whats_new_seen"] == [
+        "agent-builder",
+        "dashboard-filters",
+        "templates",
+    ]
+
+    # Only the newest 200 ids are kept.
+    response = api_client.patch(
+        url,
+        {"whats_new_seen": [f"feature-{i}" for i in range(200)]},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.json()["whats_new_seen"] == [f"feature-{i}" for i in range(200)]
+
     for invalid in ["agent-builder", [{"id": 1}], ["x" * 65], ["x"] * 201]:
         response = api_client.patch(
             url,
@@ -131,5 +154,5 @@ def test_update_whats_new_seen_preference(api_client, data_fixture):
 
     user.profile.refresh_from_db()
     assert user.profile.preferences == {
-        "whats_new_seen": ["agent-builder", "dashboard-filters"]
+        "whats_new_seen": [f"feature-{i}" for i in range(200)]
     }

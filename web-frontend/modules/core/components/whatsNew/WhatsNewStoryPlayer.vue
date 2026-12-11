@@ -37,6 +37,7 @@
           type="button"
           class="whats-new-story__pause"
           :aria-label="paused ? $t('whatsNew.play') : $t('whatsNew.pause')"
+          @focusin.stop
           @click="paused = !paused"
         >
           <i :class="paused ? 'iconoir-play' : 'iconoir-pause'"></i>
@@ -124,7 +125,7 @@ const props = defineProps({
   /** The ids of the features the user has seen. */
   seenIds: { type: Set, required: true },
 })
-const emit = defineEmits(['seen'])
+const emit = defineEmits(['seen', 'ended'])
 
 const product = (feature) => WHATS_NEW_PRODUCTS[feature.product]
 
@@ -141,10 +142,15 @@ function show(index) {
   elapsed.value = 0
 }
 
-// Picking a feature is enough to count it as seen, also while paused.
+// Picking a feature is enough to count it as seen, also while paused. It is
+// reported again, so a click retries a save that failed.
 function select(index) {
   show(index)
-  markSeen(props.features[index])
+  const feature = props.features[index]
+  if (!props.seenIds.has(feature.id)) {
+    reported.add(feature.id)
+    emit('seen', feature.id)
+  }
 }
 
 function progress(index) {
@@ -163,7 +169,7 @@ function markSeen(feature) {
 }
 
 watch(
-  [current, time],
+  [current, elapsed],
   ([feature, now]) => {
     if (feature && now >= SEEN_AFTER) markSeen(feature)
   },
@@ -176,20 +182,34 @@ function tick(now) {
   // A background tab pauses the frames, so a long gap doesn't skip ahead.
   const delta = last === null ? 0 : Math.min(now - last, 100)
   last = now
-  if (!paused.value && !reducedMotion.value) {
+  // With reduced motion the clock still runs to count a feature as seen, but
+  // the story doesn't advance.
+  if (!paused.value) {
     elapsed.value += delta
-    if (elapsed.value >= DURATION) {
-      show((currentIndex.value + 1) % props.features.length)
+    if (!reducedMotion.value && elapsed.value >= DURATION) {
+      const next = (currentIndex.value + 1) % props.features.length
+      show(next)
+      if (next === 0) emit('ended')
     }
   }
   frame = requestAnimationFrame(tick)
 }
 
+let motionQuery = null
+function onMotionChange() {
+  reducedMotion.value = motionQuery.matches
+  cancelAnimationFrame(frame)
+  last = null
+  frame = requestAnimationFrame(tick)
+}
+
 onMounted(() => {
-  reducedMotion.value = window.matchMedia(
-    '(prefers-reduced-motion: reduce)'
-  ).matches
-  if (!reducedMotion.value) frame = requestAnimationFrame(tick)
+  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  motionQuery.addEventListener('change', onMotionChange)
+  onMotionChange()
 })
-onBeforeUnmount(() => cancelAnimationFrame(frame))
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  motionQuery.removeEventListener('change', onMotionChange)
+})
 </script>

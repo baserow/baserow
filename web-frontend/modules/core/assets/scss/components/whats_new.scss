@@ -1,7 +1,8 @@
 .whats-new {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 32px 40px 48px;
+  padding: 32px clamp(16px, 4vw, 40px) 48px;
+  container-type: inline-size;
 }
 
 .whats-new__head {
@@ -245,10 +246,19 @@
 }
 
 .whats-new-demo__line {
+  width: 90%;
   height: 7px;
   margin-top: 8px;
   border-radius: 4px;
   background-color: $palette-neutral-200;
+
+  & + & {
+    width: 70%;
+  }
+
+  & + & + & {
+    width: 80%;
+  }
 }
 
 .whats-new-demo__save {
@@ -347,9 +357,11 @@
   background-color: $palette-blue-800;
 }
 
+// Next to the calendar, so a narrow pane cuts off the chart instead of covering
+// the selected days.
 .whats-new-demo__chart {
   position: absolute;
-  right: 24px;
+  left: 228px;
   top: 80px;
   width: 210px;
   height: 220px;
@@ -567,6 +579,11 @@
   &:focus-visible,
   .whats-new-story--paused &,
   .whats-new-story__stage:hover & {
+    opacity: 1;
+  }
+
+  // Touch screens can't hover, so the only way to stop the story stays visible.
+  @media (hover: none) {
     opacity: 1;
   }
 }
@@ -823,6 +840,10 @@
   }
 }
 
+.whats-new-story--paused .whats-new-demo * {
+  animation-play-state: paused;
+}
+
 @keyframes whats-new-rise {
   from {
     opacity: 0;
@@ -900,6 +921,34 @@
 @keyframes whats-new-click {
   50% {
     transform: scale(0.85);
+  }
+}
+
+// The page is narrower than the story and timeline layouts, for example on a
+// phone or next to an expanded sidebar.
+@container (max-width: 760px) {
+  .whats-new__head {
+    flex-wrap: wrap;
+  }
+
+  .whats-new-story__stage {
+    grid-template-columns: 1fr;
+
+    // The text is positioned to cross-fade, so its row needs a height.
+    grid-template-rows: 260px 280px;
+    height: auto;
+  }
+
+  .whats-new-story__text {
+    padding: 0 20px;
+  }
+
+  .whats-new-story__playlist {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+
+  .whats-new-timeline__item {
+    grid-template-columns: 1fr;
   }
 }
 

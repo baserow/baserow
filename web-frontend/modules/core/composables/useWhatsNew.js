@@ -22,8 +22,8 @@ export function useWhatsNew() {
   })
 
   /**
-   * Adds the given feature ids to the seen ones. Ids of features that no longer
-   * ship are dropped, so the stored list can't grow forever.
+   * Adds the given feature ids to the seen ones. Only ids of features that ship
+   * are sent, the backend adds them to the stored ones.
    */
   function markSeen(ids) {
     const next = [...new Set([...seen.value, ...ids])].filter((id) =>

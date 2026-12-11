@@ -21,7 +21,7 @@ that has it and self-hosted users only see what they run:
 ## 1. Pick the features
 
 Read the release section in `changelog.md` (or `changelog/entries/` before a
-release). Show 2 to 4 features, never more than 6:
+release). Show 2 to 4 features; the story player shows at most 4:
 
 - Pick what a user can see and try. Skip fixes, refactors, env vars and API
   changes; they are counted in `fixes` and linked to the changelog.
@@ -90,7 +90,8 @@ range, a toggle that changes a preview, rows filling in one by one.
 ```
 
 Put it first in `WHATS_NEW_RELEASES`. Old releases can be removed after a few
-versions; their seen ids are dropped automatically.
+versions. Their seen ids stay stored until newer ones push them out of the
+200 the backend keeps, which is harmless.
 
 ## 5. Check it
 
