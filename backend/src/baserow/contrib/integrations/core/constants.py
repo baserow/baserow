@@ -88,6 +88,11 @@ class WAIT_MODE(models.TextChoices):
 # otherwise.
 WAIT_TIMEZONE_DEFAULT = "UTC"
 
+# The random delay added after the target of a Wait node in "until" mode is at
+# most this fraction of the wait, and at most
+# `AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS`.
+WAIT_UNTIL_JITTER_FRACTION = 0.1
+
 SMTP_EMAIL_TIMEOUT = 30
 
 # An HTTP data source is dispatched while a page loads, so it waits less than

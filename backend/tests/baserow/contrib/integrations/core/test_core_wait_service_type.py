@@ -922,13 +922,40 @@ def test_core_wait_service_dispatch_until_compares_the_maximum_before_the_delay(
         mode="until", until="'2026-10-30T12:00:10Z'"
     )
 
-    with freeze_time(NOW), patch(UNIFORM, return_value=12.5):
+    with freeze_time(NOW), patch(UNIFORM, return_value=0.5):
         result = dispatch(service)
 
     assert result.pending == PendingDispatch(
-        resume_at=datetime(2026, 10, 30, 12, 0, 22, 500000, tzinfo=UTC),
+        resume_at=datetime(2026, 10, 30, 12, 0, 10, 500000, tzinfo=UTC),
         state={"wait_until": "2026-10-30T12:00:10+00:00"},
     )
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS=60)
+@pytest.mark.parametrize(
+    "until,delay_max",
+    [
+        pytest.param("'2026-10-30T12:00:05Z'", 0.5, id="5 seconds"),
+        pytest.param("'2026-10-30T12:01:00Z'", 6, id="1 minute"),
+        pytest.param("'2026-10-30T12:10:00Z'", 60, id="10 minutes"),
+        pytest.param("'2026-10-31T09:00:00Z'", 60, id="next day"),
+    ],
+)
+def test_core_wait_service_dispatch_until_delays_at_most_a_tenth_of_the_wait(
+    data_fixture, until, delay_max
+):
+    """
+    A short wait stays close to its target: the delay is at most a tenth of
+    the wait, and at most the setting.
+    """
+
+    service = data_fixture.create_core_wait_service(mode="until", until=until)
+
+    with freeze_time(NOW), patch(UNIFORM, return_value=0) as uniform:
+        dispatch(service)
+
+    uniform.assert_called_once_with(0, pytest.approx(delay_max))
 
 
 @pytest.mark.django_db

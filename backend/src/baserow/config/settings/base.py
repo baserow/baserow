@@ -1336,7 +1336,8 @@ AUTOMATION_WAIT_MAX_SECONDS = int(
 # The largest random delay, in seconds, added to the resume of a Wait node in
 # "until" mode, so that runs waiting for the same moment (such as "09:00
 # tomorrow") do not all resume in the same second. The delay is only ever added
-# after the target, never before it. 0 disables it.
+# after the target, never before it, and is also at most a tenth of the wait, so
+# a short wait stays close to its target. 0 disables it.
 AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS = int(
     os.getenv("BASEROW_AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS", 60)
 )

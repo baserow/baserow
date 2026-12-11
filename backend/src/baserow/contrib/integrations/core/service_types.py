@@ -54,6 +54,7 @@ from baserow.contrib.integrations.core.constants import (
     SMTP_EMAIL_TIMEOUT,
     WAIT_MODE,
     WAIT_TIMEZONE_DEFAULT,
+    WAIT_UNTIL_JITTER_FRACTION,
 )
 from baserow.contrib.integrations.core.exceptions import (
     CoreHTTPTriggerServiceDoesNotExist,
@@ -2780,9 +2781,15 @@ class CoreWaitServiceType(CoreServiceType):
             return self._wait_until_result(target.isoformat())
 
         # Spread runs waiting for the same moment with a random delay, only
-        # ever after the target. The maximum check above and the `wait_until`
-        # in the state use the target before the delay.
-        jitter_max_seconds = settings.AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS
+        # ever after the target. The delay is at most a tenth of the wait, so
+        # a short wait such as `now() + 5 seconds` stays close to its target,
+        # and at most the setting, which a long wait reaches. The maximum check
+        # above and the `wait_until` in the state use the target before the
+        # delay.
+        jitter_max_seconds = min(
+            settings.AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS,
+            remaining * WAIT_UNTIL_JITTER_FRACTION,
+        )
         resume_at = target
         if jitter_max_seconds > 0:
             resume_at = target + timedelta(
