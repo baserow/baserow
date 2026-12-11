@@ -3546,6 +3546,14 @@ class LocalBaserowRowsSignalTriggerServiceType(
     def _process_event(self, *args, **kwargs):
         return self.on_event(*args, **kwargs)
 
+    def _signal_receiver(self, **kwargs):
+        # Without a trigger watching the table, the rows don't have to be kept
+        # until the commit. An operation writing many rows in batches would
+        # otherwise hold all of them in memory until then.
+        if not self._get_services_to_dispatch(**kwargs).exists():
+            return
+        super()._signal_receiver(**kwargs)
+
     def _handle_signal(
         self,
         sender,

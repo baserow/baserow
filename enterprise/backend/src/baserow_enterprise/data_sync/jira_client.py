@@ -167,13 +167,12 @@ def fetch_issues(
     jql: str,
     fields: List[str],
     progress_builder: Optional[ChildProgressBuilder] = None,
-) -> List[dict]:
+) -> Iterator[dict]:
     """
     Fetch all issues matching a JQL query from a Jira instance, requesting only
-    the given issue fields.
+    the given issue fields. They're yielded page by page.
     """
 
-    issues: List[dict] = []
     progress = None
 
     try:
@@ -194,8 +193,7 @@ def fetch_issues(
             page_issues = page.get("issues") or []
             if i == 0 and not page_issues:
                 raise SyncError(JIRA_NO_ISSUES_ERROR)
-            issues.extend(page_issues)
-        return issues
+            yield from page_issues
     except SyncError:
         raise
     except UnacceptableAddressException:

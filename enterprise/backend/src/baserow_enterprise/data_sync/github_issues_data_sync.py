@@ -1,5 +1,6 @@
+import math
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 import requests
 from requests.exceptions import JSONDecodeError, RequestException
@@ -215,7 +216,7 @@ class GitHubIssuesDataSyncType(DataSyncType):
         except ValueError:
             raise SyncError(f"The date {value} could not be parsed.")
 
-    def _get_total_pages(self, response):
+    def _get_total_pages(self, response, instance, headers, per_page):
         if "Link" not in response.headers:
             return 1
         else:
@@ -228,7 +229,30 @@ class GitHubIssuesDataSyncType(DataSyncType):
                 last_page_number = int(last_page_url.split("page=")[1].split("&")[0])
                 return last_page_number
             else:
-                return 1
+                return self._get_total_pages_from_search(instance, headers, per_page)
+
+    def _get_total_pages_from_search(self, instance, headers, per_page):
+        """
+        GitHub leaves the last page out of the `Link` header for larger
+        repositories. The number of issues is then asked from the search API, so
+        that the progress can still be reported. It's only used for the progress,
+        so one page is assumed if it can't be found out.
+        """
+
+        try:
+            response = requests.get(
+                "https://api.github.com/search/issues",
+                headers=headers,
+                params={
+                    "q": f"repo:{instance.github_issues_owner}/"
+                    f"{instance.github_issues_repo}",
+                    "per_page": 1,
+                },
+                timeout=20,
+            )
+            return max(math.ceil(response.json()["total_count"] / per_page), 1)
+        except (RequestException, ValueError, KeyError, TypeError):
+            return 1
 
     def _fetch_issues(
         self,
@@ -242,7 +266,6 @@ class GitHubIssuesDataSyncType(DataSyncType):
             "X-GitHub-Api-Version": "2022-11-28",
         }
         page, per_page = 1, 50
-        issues = []
         progress = None
         try:
             while True:
@@ -269,7 +292,9 @@ class GitHubIssuesDataSyncType(DataSyncType):
                 if progress is None:
                     progress = ChildProgressBuilder.build(
                         progress_builder,
-                        child_total=self._get_total_pages(response),
+                        child_total=self._get_total_pages(
+                            response, instance, headers, per_page
+                        ),
                     )
                 if progress:
                     progress.increment(by=1)
@@ -278,19 +303,16 @@ class GitHubIssuesDataSyncType(DataSyncType):
                 if not data:
                     break
 
-                issues.extend(data)
+                yield from data
                 page += 1
         except RequestException:
             raise SyncError("Could not fetch GitHub issues from the provided URL.")
-
-        return issues
 
     def get_all_rows(
         self,
         instance,
         progress_builder: Optional[ChildProgressBuilder] = None,
-    ) -> List[Dict]:
-        issues = []
+    ) -> Iterator[Dict]:
         for issue in self._fetch_issues(instance, progress_builder):
             issue_id = get_value_at_path(issue, "number")
             created_at = self._parse_datetime(get_value_at_path(issue, "created_at"))
@@ -308,25 +330,21 @@ class GitHubIssuesDataSyncType(DataSyncType):
                 f"{issue_id}"
             )
 
-            issues.append(
-                {
-                    "id": issue_id,
-                    "title": get_value_at_path(issue, "title", ""),
-                    "body": escape_user_file_references(
-                        get_value_at_path(issue, "body", "")
-                    ),
-                    "user": get_value_at_path(issue, "user.login", ""),
-                    "assignee": get_value_at_path(issue, "assignee.login", ""),
-                    "assignees": assignees,
-                    "labels": labels,
-                    "state": get_value_at_path(issue, "state", ""),
-                    "created_at": created_at,
-                    "updated_at": updated_at,
-                    "closed_at": closed_at,
-                    "closed_by": get_value_at_path(issue, "closed_by.login", ""),
-                    "milestone": get_value_at_path(issue, "milestone.title", ""),
-                    "url": url,
-                }
-            )
-
-        return issues
+            yield {
+                "id": issue_id,
+                "title": get_value_at_path(issue, "title", ""),
+                "body": escape_user_file_references(
+                    get_value_at_path(issue, "body", "")
+                ),
+                "user": get_value_at_path(issue, "user.login", ""),
+                "assignee": get_value_at_path(issue, "assignee.login", ""),
+                "assignees": assignees,
+                "labels": labels,
+                "state": get_value_at_path(issue, "state", ""),
+                "created_at": created_at,
+                "updated_at": updated_at,
+                "closed_at": closed_at,
+                "closed_by": get_value_at_path(issue, "closed_by.login", ""),
+                "milestone": get_value_at_path(issue, "milestone.title", ""),
+                "url": url,
+            }

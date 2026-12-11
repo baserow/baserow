@@ -84,7 +84,7 @@ def test_fetch_issues_detection_failure_falls_back_to_on_prem():
             "total": 1,
         },
     )
-    issues = fetch_issues(instance, "project=TEST", FIELDS)
+    issues = list(fetch_issues(instance, "project=TEST", FIELDS))
     assert len(issues) == 1
 
 
@@ -109,7 +109,7 @@ def test_fetch_issues_cloud_single_page():
         status=200,
         json={"issues": [{"id": "1", "key": "TEST-1", "fields": {}}]},
     )
-    issues = fetch_issues(instance, "project=TEST", FIELDS)
+    issues = list(fetch_issues(instance, "project=TEST", FIELDS))
     assert len(issues) == 1
     assert issues[0]["id"] == "1"
 
@@ -144,7 +144,7 @@ def test_fetch_issues_cloud_pagination():
         status=200,
         json={"issues": [{"id": "2", "key": "TEST-2", "fields": {}}]},
     )
-    issues = fetch_issues(instance, "project=TEST", FIELDS)
+    issues = list(fetch_issues(instance, "project=TEST", FIELDS))
     assert len(issues) == 2
     assert issues[1]["id"] == "2"
 
@@ -171,7 +171,7 @@ def test_fetch_issues_cloud_no_issues_error():
         json={"issues": []},
     )
     with pytest.raises(SyncError, match="No issues found"):
-        fetch_issues(instance, "project=TEST", FIELDS)
+        list(fetch_issues(instance, "project=TEST", FIELDS))
     assert len(responses.calls) == 3  # serverInfo + approximate-count + search/jql
 
 
@@ -197,7 +197,7 @@ def test_fetch_issues_cloud_error_response():
         json={"errorMessages": ["Unauthorized"]},
     )
     with pytest.raises(SyncError, match="Unauthorized"):
-        fetch_issues(instance, "project=TEST", FIELDS)
+        list(fetch_issues(instance, "project=TEST", FIELDS))
 
 
 @responses.activate
@@ -220,7 +220,7 @@ def test_fetch_issues_on_prem_single_page():
             "total": 1,
         },
     )
-    issues = fetch_issues(instance, "project=TEST", FIELDS)
+    issues = list(fetch_issues(instance, "project=TEST", FIELDS))
     assert len(issues) == 1
     assert issues[0]["id"] == "1"
 
@@ -260,7 +260,7 @@ def test_fetch_issues_on_prem_pagination():
             "total": 101,
         },
     )
-    issues = fetch_issues(instance, "project=TEST", FIELDS)
+    issues = list(fetch_issues(instance, "project=TEST", FIELDS))
     assert len(issues) == 101
     assert issues[0]["id"] == "1"
     assert issues[-1]["id"] == "101"
@@ -287,7 +287,7 @@ def test_fetch_issues_on_prem_no_issues_error():
         },
     )
     with pytest.raises(SyncError, match="No issues found"):
-        fetch_issues(instance, "project=TEST", FIELDS)
+        list(fetch_issues(instance, "project=TEST", FIELDS))
 
 
 @responses.activate
@@ -321,7 +321,7 @@ def test_fetch_issues_on_prem_error_response(status, body, error):
         **body,
     )
     with pytest.raises(SyncError) as exc_info:
-        fetch_issues(instance, "invalid jql", FIELDS)
+        list(fetch_issues(instance, "invalid jql", FIELDS))
     assert str(exc_info.value) == error
 
 
@@ -346,7 +346,7 @@ def test_fetch_issues_cloud_basic_auth():
         status=200,
         json={"issues": [{"id": "1", "key": "TEST-1", "fields": {}}]},
     )
-    fetch_issues(instance, "project=TEST", FIELDS)
+    list(fetch_issues(instance, "project=TEST", FIELDS))
     search_request = responses.calls[2].request
     assert search_request.headers["Authorization"].startswith("Basic ")
 
@@ -371,7 +371,7 @@ def test_fetch_issues_on_prem_bearer_auth():
             "total": 1,
         },
     )
-    fetch_issues(instance, "project=TEST", FIELDS)
+    list(fetch_issues(instance, "project=TEST", FIELDS))
     search_request = responses.calls[1].request
     assert search_request.headers["Authorization"] == "Bearer token123"
 
@@ -409,7 +409,7 @@ def test_fetch_issues_on_prem_short_page_is_not_the_last_page():
             },
         )
 
-    issues = fetch_issues(instance, "project=TEST", FIELDS)
+    issues = list(fetch_issues(instance, "project=TEST", FIELDS))
 
     assert len(issues) == 120, (
         f"the instance capped the page size below the requested one, so every page "
@@ -448,7 +448,7 @@ def test_fetch_issues_on_prem_stops_on_an_empty_page_when_total_is_wrong():
         json={"issues": [], "startAt": 1, "maxResults": 100, "total": 999},
     )
 
-    issues = fetch_issues(instance, "project=TEST", FIELDS)
+    issues = list(fetch_issues(instance, "project=TEST", FIELDS))
 
     assert len(issues) == 1
     # serverInfo + the two search pages, and no third request.
@@ -476,7 +476,7 @@ def test_fetch_issues_on_prem_requests_only_the_given_fields():
         },
     )
 
-    fetch_issues(instance, "project=TEST", ["summary", "duedate"])
+    list(fetch_issues(instance, "project=TEST", ["summary", "duedate"]))
 
     params = _search_query_params()
     assert params["maxResults"] == ["100"]
@@ -510,6 +510,10 @@ def test_fetch_issues_on_prem_progress_follows_the_capped_page_size():
         )
     progress = Progress(100)
 
-    fetch_issues(instance, "project=TEST", FIELDS, progress.create_child_builder(100))
+    list(
+        fetch_issues(
+            instance, "project=TEST", FIELDS, progress.create_child_builder(100)
+        )
+    )
 
     assert progress.progress == 100
