@@ -588,6 +588,64 @@ def test_core_wait_service_dispatch_until_rejects_an_invalid_date(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "rows",
+    [
+        pytest.param([{"date": "2026-10-31T09:00:00Z"}], id="one item"),
+        pytest.param(
+            [{"date": "2026-10-31T09:00:00Z"}, {"date": "2026-11-01T09:00:00Z"}],
+            id="two items",
+        ),
+    ],
+)
+def test_core_wait_service_dispatch_until_rejects_a_list(data_fixture, rows):
+    """
+    A path through all the items of a list gives a list, even of one item,
+    never a single date: the error says to select one item or iterate.
+    """
+
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="get('rows.*.date')"
+    )
+
+    with (
+        freeze_time(NOW),
+        pytest.raises(InvalidContextContentDispatchException) as exc_info,
+    ):
+        dispatch(service, context={"rows": rows})
+
+    assert str(exc_info.value) == (
+        'Value error for property "until": The value is a list, not a single '
+        "date. Select one item of the list instead of all of them, or place the "
+        "Wait node inside an Iterator to wait for each item."
+    )
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_MAX_SECONDS=24 * 60 * 60)
+def test_core_wait_service_dispatch_until_accepts_one_item_of_a_list(data_fixture):
+    service = data_fixture.create_core_wait_service(
+        mode="until", until="get('rows.0.date')"
+    )
+
+    with freeze_time(NOW):
+        result = dispatch(
+            service,
+            context={
+                "rows": [
+                    {"date": "2026-10-31T09:00:00Z"},
+                    {"date": "2026-11-01T09:00:00Z"},
+                ]
+            },
+        )
+
+    assert result.pending == PendingDispatch(
+        resume_at=datetime(2026, 10, 31, 9, 0, tzinfo=UTC),
+        state={"wait_until": "2026-10-31T09:00:00+00:00"},
+    )
+
+
+@pytest.mark.django_db
 def test_core_wait_service_dispatch_until_ignores_the_seconds_formula(data_fixture):
     service = data_fixture.create_core_wait_service(
         mode="until", until="'2026-10-30 13:00'", seconds="'abc'"

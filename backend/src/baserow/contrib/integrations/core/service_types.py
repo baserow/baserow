@@ -2672,11 +2672,18 @@ class CoreWaitServiceType(CoreServiceType):
         """
         Only a date and time, or a date, is a valid target. An empty value is
         never read as "now", and nothing else is parsed or guessed: a number is
-        not a timestamp.
+        not a timestamp. A list, which a path through all the items of a list
+        gives, even of one item, is not a single date and time either.
         """
 
         if value is None or value == "":
             raise ValidationError("The value is required")
+        if isinstance(value, list):
+            raise ValidationError(
+                "The value is a list, not a single date. Select one item of the "
+                "list instead of all of them, or place the Wait node inside an "
+                "Iterator to wait for each item."
+            )
         return ensure_datetime(value)
 
     def formulas_to_resolve(self, service: CoreWaitService) -> list[FormulaToResolve]:
