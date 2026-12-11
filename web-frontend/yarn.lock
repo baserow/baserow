@@ -3457,10 +3457,10 @@
   resolved "https://registry.yarnpkg.com/@tiptap/extension-horizontal-rule/-/extension-horizontal-rule-3.27.4.tgz#d125c9a9e1e01e7bcc48458e3be5481ce3927682"
   integrity sha512-2eQU/55nE5mhMJHALtLMuBL3dcVJUDVVT7n+uZYMaYE63BtCvC4VS08YLFSR7JZSVJIlgVAmdt5nAw0B+rEPNA==
 
-"@tiptap/extension-image@3.27.4":
-  version "3.27.4"
-  resolved "https://registry.yarnpkg.com/@tiptap/extension-image/-/extension-image-3.27.4.tgz#9e620cc80880f207b1dbf5e664adacb83ffe23c7"
-  integrity sha512-yQ8CazyOL4z1/NbV1NLGv6DvchVhOXHH3uQ7md5VX/IGZruFpnm8IpF9MDpdAUxUFmTsXJDYyO2lWGO1PYWG8A==
+"@tiptap/extension-image@3.35.1":
+  version "3.35.1"
+  resolved "https://registry.yarnpkg.com/@tiptap/extension-image/-/extension-image-3.35.1.tgz#fe508393aeb2b8ba9b63efdafb031861e8296607"
+  integrity sha512-0oz+NRunHhh5lDKLL9RKr1ZWTtYzIcyzka/YEFA57FREUVY5J09iyZ+X5Q9sjktek2HiRSapPIK73zS52GjD8Q==
 
 "@tiptap/extension-italic@3.27.4":
   version "3.27.4"
