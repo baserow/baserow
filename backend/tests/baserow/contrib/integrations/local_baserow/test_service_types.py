@@ -2189,7 +2189,7 @@ def test_local_baserow_rows_deleted_trigger_service_type_handler(data_fixture):
     model = table.get_model()
     row1 = model.objects.create()
     row2 = model.objects.create()
-    data_fixture.create_local_baserow_rows_updated_service(
+    data_fixture.create_local_baserow_rows_deleted_service(
         table=table,
     )
     RowHandler().delete_rows(

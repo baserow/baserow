@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 from uuid import UUID
 
 from django.db import transaction
@@ -7,6 +7,7 @@ from django.db.models import Prefetch
 
 from rest_framework import serializers
 
+from baserow.contrib.database.data_sync.constants import DATA_SYNC_ROWS_BATCH_SIZE
 from baserow.contrib.database.data_sync.exceptions import SyncError
 from baserow.contrib.database.data_sync.models import DataSyncSyncedProperty
 from baserow.contrib.database.data_sync.registries import DataSyncProperty, DataSyncType
@@ -341,7 +342,7 @@ class LocalBaserowTableDataSyncType(DataSyncType):
         self,
         instance,
         progress_builder: Optional[ChildProgressBuilder] = None,
-    ) -> List[Dict]:
+    ) -> Iterator[Dict]:
         # The progress bar is difficult to setup because there are only two steps
         # that must completed. We're therefore using working with a total of 10 where
         # most of it is related to fetching the row values.
@@ -364,10 +365,10 @@ class LocalBaserowTableDataSyncType(DataSyncType):
 
         progress.increment(by=1)  # makes the total `1`
         rows_queryset = queryset.values(*["id"] + enabled_property_field_ids)
-        progress.increment(by=7)  # makes the total `8`
 
-        # Loop over all properties and rows to prepare the value if needed .This is
-        # used to map the select options cell value, for example.
+        # Loop over all properties to find the ones whose value must be prepared.
+        # This is used to map the select options cell value, for example.
+        properties_to_prepare = []
         for enabled_property in enabled_properties:
             # No need to change the value for the ID because that field not
             # dynamically part of the source table schema.
@@ -382,15 +383,19 @@ class LocalBaserowTableDataSyncType(DataSyncType):
             )
             supported_field = supported_field_types[field_type.type]
             if "prepare_value" in supported_field:
-                for row in rows_queryset:
-                    row[enabled_property.key] = supported_field["prepare_value"](
-                        row[enabled_property.key],
-                        enabled_property.field,
-                        enabled_property.metadata,
-                    )
-        progress.increment(by=2)  # makes the total `10`
+                properties_to_prepare.append(
+                    (enabled_property, supported_field["prepare_value"])
+                )
 
-        return rows_queryset
+        for row in rows_queryset.iterator(chunk_size=DATA_SYNC_ROWS_BATCH_SIZE):
+            for enabled_property, prepare_value in properties_to_prepare:
+                row[enabled_property.key] = prepare_value(
+                    row[enabled_property.key],
+                    enabled_property.field,
+                    enabled_property.metadata,
+                )
+            yield row
+        progress.increment(by=9)  # makes the total `10`
 
     def import_serialized(
         self, table, serialized_values, id_mapping, import_export_config

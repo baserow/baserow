@@ -184,7 +184,7 @@ class DataSyncType(
         user: AbstractUser,
         instance: "DataSync",
         properties: List[DataSyncProperty],
-        rows: List[Dict],
+        rows: Iterable[Dict],
     ):
         """
         A hook that's called after the rows are fetched and before they're written
@@ -193,7 +193,8 @@ class DataSyncType(
         :param user: The user on whose behalf the table is synced.
         :param instance: The related data sync instance.
         :param properties: The properties the fetched rows carry.
-        :param rows: The rows returned by `get_all_rows`.
+        :param rows: The rows returned by `get_all_rows`. They can be iterated
+            over more than once.
         """
 
     @abstractmethod
@@ -218,10 +219,11 @@ class DataSyncType(
         progress_builder: Optional[ChildProgressBuilder] = None,
     ) -> Iterable[Dict]:
         """
-        Should return a list with dicts containing the raw row values. The values will
-        run through the `to_baserow_value` method of the related property to convert
-        them to the Baserow format. It must contain all the rows, even if there are
-        many. It will be used to figure out:
+        Should return an iterable of dicts containing the raw row values. The values
+        will run through the `to_baserow_value` method of the related property to
+        convert them to the Baserow format. It must contain all the rows, even if
+        there are many. Yield them while they're fetched instead of returning a
+        list, so that they're not all held in memory. It will be used to figure out:
 
         - Which rows don't exist, but in this list, and create those.
         - Which rows already exist, update those if changed.

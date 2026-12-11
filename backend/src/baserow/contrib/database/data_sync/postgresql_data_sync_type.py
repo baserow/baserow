@@ -6,9 +6,10 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from decimal import MAX_PREC, ROUND_HALF_UP, Context, Decimal, localcontext
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, Iterator, List, Optional
 
 from django.conf import settings
+from django.contrib.auth.models import AbstractUser
 from django.db import DatabaseError, connections, transaction
 
 from loguru import logger
@@ -18,10 +19,12 @@ from baserow.contrib.database.fields.models import (
     NUMBER_MAX_DECIMAL_PLACES,
     BooleanField,
     DateField,
+    Field,
     LongTextField,
     NumberField,
     TextField,
 )
+from baserow.core.db import specific_iterator
 from baserow.core.psycopg import psycopg, sql
 from baserow.core.utils import (
     ChildProgressBuilder,
@@ -30,6 +33,7 @@ from baserow.core.utils import (
     resolve_and_validate_hostname,
 )
 
+from .constants import DATA_SYNC_ROWS_BATCH_SIZE
 from .exceptions import SyncError
 from .models import DataSyncSyncedProperty, PostgreSQLDataSync
 from .registries import DataSyncProperty, DataSyncType
@@ -58,12 +62,12 @@ class _CursorWithDeadline:
             self._start_timer(seconds_in_total)
 
     def execute(self, *args, **kwargs):
-        return self._before_deadline(self._cursor.execute, *args, **kwargs)
+        return self.run_before_deadline(self._cursor.execute, *args, **kwargs)
 
     def commit(self):
-        return self._before_deadline(self._cursor.connection.commit)
+        return self.run_before_deadline(self._cursor.connection.commit)
 
-    def _before_deadline(self, call, *args, **kwargs):
+    def run_before_deadline(self, call, *args, **kwargs):
         if self._seconds_per_query:
             self._start_timer(self._seconds_per_query)
         try:
@@ -109,6 +113,16 @@ class BasePostgreSQLSyncProperty(DataSyncProperty):
 
     def prepare_value(self, value):
         return value
+
+    def before_rows_written(self, user: AbstractUser, field: Field, rows: Iterable):
+        """
+        A hook that's called after the rows are fetched and before they're written
+        to the table, so that the property can change its field based on them.
+
+        :param user: The user on whose behalf the table is synced.
+        :param field: The field the property is synced to, locked for update.
+        :param rows: The fetched rows. They can be iterated over more than once.
+        """
 
 
 class TextPostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
@@ -171,6 +185,33 @@ class NumberPostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
                 "be synced."
             )
         return None
+
+    def before_rows_written(self, user, field, rows):
+        """
+        Raises the decimal places of the field of a column without a scale to the
+        most decimals among the fetched values, so they're stored as the source has
+        them. They're never lowered, and the decimal places of the fields of the
+        other columns are left to the user.
+        """
+
+        if self.decimal_places is None:
+            needed_decimal_places = field.number_decimal_places
+            for row in rows:
+                if needed_decimal_places >= NUMBER_MAX_DECIMAL_PLACES:
+                    break
+                if row[self.key] is not None:
+                    needed_decimal_places = max(
+                        needed_decimal_places,
+                        count_decimal_places(row[self.key], self.significant_digits),
+                    )
+            needed_decimal_places = min(
+                needed_decimal_places, NUMBER_MAX_DECIMAL_PLACES
+            )
+            if needed_decimal_places > field.number_decimal_places:
+                field = FieldHandler().update_field(
+                    user, field, number_decimal_places=needed_decimal_places
+                )
+        self.field_decimal_places = field.number_decimal_places
 
     def is_equal(self, baserow_row_value: Any, data_sync_row_value: Any) -> bool:
         try:
@@ -553,52 +594,29 @@ class PostgreSQLDataSyncType(DataSyncType):
 
     def before_rows_written(self, user, instance, properties, rows):
         """
-        Raises the decimal places of the fields of columns without a scale to the
-        most decimals among the fetched values, so they're stored as the source has
-        them. They're never lowered, and the decimal places of the fields of the
-        other columns are left to the user.
+        Gives every property the chance to prepare its field for the fetched rows,
+        see `BasePostgreSQLSyncProperty.before_rows_written`.
         """
 
-        number_properties = {
-            p.key: p for p in properties if isinstance(p, NumberPostgreSQLSyncProperty)
-        }
+        properties_by_key = {p.key: p for p in properties}
         field_keys = dict(
             DataSyncSyncedProperty.objects.filter(
-                data_sync=instance, key__in=number_properties.keys()
+                data_sync=instance, key__in=properties_by_key.keys()
             ).values_list("field_id", "key")
         )
-        fields = NumberField.objects.filter(id__in=field_keys).select_for_update(
-            of=("field_ptr",)
+        fields = specific_iterator(
+            Field.objects.filter(id__in=field_keys).select_for_update(of=("self",))
         )
         for field in fields:
-            key = field_keys[field.id]
-            data_sync_property = number_properties[key]
-            if data_sync_property.decimal_places is None:
-                needed_decimal_places = field.number_decimal_places
-                for row in rows:
-                    if needed_decimal_places >= NUMBER_MAX_DECIMAL_PLACES:
-                        break
-                    if row[key] is not None:
-                        needed_decimal_places = max(
-                            needed_decimal_places,
-                            count_decimal_places(
-                                row[key], data_sync_property.significant_digits
-                            ),
-                        )
-                needed_decimal_places = min(
-                    needed_decimal_places, NUMBER_MAX_DECIMAL_PLACES
-                )
-                if needed_decimal_places > field.number_decimal_places:
-                    field = FieldHandler().update_field(
-                        user, field, number_decimal_places=needed_decimal_places
-                    )
-            data_sync_property.field_decimal_places = field.number_decimal_places
+            properties_by_key[field_keys[field.id]].before_rows_written(
+                user, field, rows
+            )
 
     def get_all_rows(
         self,
         instance,
         progress_builder: Optional[ChildProgressBuilder] = None,
-    ) -> List[Dict]:
+    ) -> Iterator[Dict]:
         schema_name = f"{instance.postgresql_schema}"
         table_name = f"{instance.postgresql_table}"
         properties = self.get_properties(instance)
@@ -611,6 +629,7 @@ class PostgreSQLDataSyncType(DataSyncType):
             )
             cursor.execute(count_query)
             count = cursor.fetchone()[0]
+            progress = ChildProgressBuilder.build(progress_builder, child_total=count)
 
             limit = settings.INITIAL_TABLE_DATA_LIMIT
             too_many_rows = f"The table can't contain more than {limit} records."
@@ -626,15 +645,27 @@ class PostgreSQLDataSyncType(DataSyncType):
             if limit:
                 select_query += sql.SQL(" LIMIT {}").format(sql.Literal(limit + 1))
 
-            cursor.execute(select_query)
-            records = cursor.fetchall()
-            if limit and len(records) > limit:
-                raise SyncError(too_many_rows)
-
-        return [
-            {
-                p.key: p.prepare_value(record[index])
-                for index, p in enumerate(properties)
-            }
-            for record in records
-        ]
+            # A server-side cursor, so that the rows are fetched in batches instead
+            # of all at once. The statement timeout then also applies to a batch
+            # instead of to the whole table.
+            rows_cursor = cursor.connection.cursor(name="baserow_data_sync_rows")
+            try:
+                cursor.run_before_deadline(rows_cursor.execute, select_query)
+                fetched_count = 0
+                while records := cursor.run_before_deadline(
+                    rows_cursor.fetchmany, DATA_SYNC_ROWS_BATCH_SIZE
+                ):
+                    fetched_count += len(records)
+                    if limit and fetched_count > limit:
+                        raise SyncError(too_many_rows)
+                    for record in records:
+                        yield {
+                            p.key: p.prepare_value(record[index])
+                            for index, p in enumerate(properties)
+                        }
+                    progress.increment(by=len(records))
+            finally:
+                # The connection can already be gone, and it's closed after this
+                # anyway.
+                with contextlib.suppress(psycopg.Error):
+                    rows_cursor.close()

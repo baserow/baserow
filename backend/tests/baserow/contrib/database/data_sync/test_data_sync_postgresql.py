@@ -11,6 +11,11 @@ from django.urls import reverse
 import pytest
 from rest_framework.status import HTTP_200_OK, HTTP_400_BAD_REQUEST
 
+from baserow.contrib.database.data_sync.constants import (
+    DATA_SYNC_JOB_STATE_DELETING_ROWS,
+    DATA_SYNC_JOB_STATE_FETCHING_ROWS,
+    DATA_SYNC_JOB_STATE_WRITING_ROWS,
+)
 from baserow.contrib.database.data_sync.exceptions import (
     DataSyncCredentialRequired,
     SyncError,
@@ -33,6 +38,7 @@ from baserow.contrib.database.fields.models import NumberField
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.core.db import specific_iterator
 from baserow.core.registries import ImportExportConfig, application_type_registry
+from baserow.core.utils import Progress
 from tests.baserow.contrib.database.data_sync.fake_pg import FakePostgreSQLServer
 
 
@@ -190,6 +196,103 @@ def test_sync_postgresql_data_sync(data_fixture, create_postgresql_test_table):
     assert getattr(empty_row, f"field_{date_field.id}") is None
     assert getattr(empty_row, f"field_{datetime_field.id}") is None
     assert getattr(empty_row, f"field_{boolean_field.id}") is False
+
+
+@pytest.mark.django_db(transaction=True)
+@patch("baserow.contrib.database.data_sync.handler.DATA_SYNC_ROWS_BATCH_SIZE", 2)
+@patch(
+    "baserow.contrib.database.data_sync.postgresql_data_sync_type"
+    ".DATA_SYNC_ROWS_BATCH_SIZE",
+    2,
+)
+def test_sync_postgresql_data_sync_with_more_rows_than_fit_in_a_batch(
+    data_fixture, create_postgresql_test_table
+):
+    default_database = settings.DATABASES["default"]
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+
+    def source(query):
+        with connection.cursor() as cursor:
+            cursor.execute(query)
+
+    source(
+        f"DELETE FROM {create_postgresql_test_table};"  # noqa: S608
+        f"INSERT INTO {create_postgresql_test_table} (id, text_col) "
+        f"SELECT number, 'row ' || number FROM generate_series(1, 7) number"
+    )
+
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        synced_properties=["id", "text_col"],
+        postgresql_host=default_database["HOST"],
+        postgresql_username=default_database["USER"],
+        postgresql_password=default_database["PASSWORD"],
+        postgresql_port=default_database["PORT"],
+        postgresql_database=default_database["NAME"],
+        postgresql_table=create_postgresql_test_table,
+        postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+    )
+    fields = {p.key: f"field_{p.field_id}" for p in data_sync.synced_properties.all()}
+
+    def synced_rows():
+        model = data_sync.table.get_model()
+        return {
+            int(getattr(row, fields["id"])): getattr(row, fields["text_col"])
+            for row in model.objects.all()
+        }
+
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    assert data_sync.last_error is None
+    assert synced_rows() == {number: f"row {number}" for number in range(1, 8)}
+    row_ids = set(data_sync.table.get_model().objects.values_list("id", flat=True))
+
+    source(
+        f"UPDATE {create_postgresql_test_table} SET text_col = 'changed' "  # noqa: S608
+        f"WHERE id IN (1, 6);"
+        f"DELETE FROM {create_postgresql_test_table} WHERE id IN (2, 7);"
+        f"INSERT INTO {create_postgresql_test_table} (id, text_col) "
+        f"VALUES (8, 'row 8'), (9, 'row 9'), (10, 'row 10')"
+    )
+
+    progress = Progress(100)
+    states = []
+    progress.register_updated_event(
+        lambda percentage, state: states.append((percentage, state))
+    )
+    handler.sync_data_sync_table(
+        user=user,
+        data_sync=data_sync,
+        progress_builder=progress.create_child_builder(represents_progress=100),
+    )
+
+    assert data_sync.last_error is None
+    assert synced_rows() == {
+        1: "changed",
+        3: "row 3",
+        4: "row 4",
+        5: "row 5",
+        6: "changed",
+        8: "row 8",
+        9: "row 9",
+        10: "row 10",
+    }
+    # The rows that stayed in the source are updated in place, not recreated.
+    new_row_ids = set(data_sync.table.get_model().objects.values_list("id", flat=True))
+    assert len(new_row_ids & row_ids) == 5
+
+    percentages = [percentage for percentage, state in states]
+    assert percentages == sorted(percentages)
+    assert percentages[-1] == 100
+    assert [state for percentage, state in states if state] == [
+        DATA_SYNC_JOB_STATE_FETCHING_ROWS,
+        DATA_SYNC_JOB_STATE_WRITING_ROWS,
+        DATA_SYNC_JOB_STATE_DELETING_ROWS,
+    ]
 
 
 @pytest.mark.django_db(transaction=True)

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 import requests
 from requests.exceptions import JSONDecodeError, RequestException
@@ -242,7 +242,6 @@ class GitHubIssuesDataSyncType(DataSyncType):
             "X-GitHub-Api-Version": "2022-11-28",
         }
         page, per_page = 1, 50
-        issues = []
         progress = None
         try:
             while True:
@@ -278,19 +277,16 @@ class GitHubIssuesDataSyncType(DataSyncType):
                 if not data:
                     break
 
-                issues.extend(data)
+                yield from data
                 page += 1
         except RequestException:
             raise SyncError("Could not fetch GitHub issues from the provided URL.")
-
-        return issues
 
     def get_all_rows(
         self,
         instance,
         progress_builder: Optional[ChildProgressBuilder] = None,
-    ) -> List[Dict]:
-        issues = []
+    ) -> Iterator[Dict]:
         for issue in self._fetch_issues(instance, progress_builder):
             issue_id = get_value_at_path(issue, "number")
             created_at = self._parse_datetime(get_value_at_path(issue, "created_at"))
@@ -308,25 +304,21 @@ class GitHubIssuesDataSyncType(DataSyncType):
                 f"{issue_id}"
             )
 
-            issues.append(
-                {
-                    "id": issue_id,
-                    "title": get_value_at_path(issue, "title", ""),
-                    "body": escape_user_file_references(
-                        get_value_at_path(issue, "body", "")
-                    ),
-                    "user": get_value_at_path(issue, "user.login", ""),
-                    "assignee": get_value_at_path(issue, "assignee.login", ""),
-                    "assignees": assignees,
-                    "labels": labels,
-                    "state": get_value_at_path(issue, "state", ""),
-                    "created_at": created_at,
-                    "updated_at": updated_at,
-                    "closed_at": closed_at,
-                    "closed_by": get_value_at_path(issue, "closed_by.login", ""),
-                    "milestone": get_value_at_path(issue, "milestone.title", ""),
-                    "url": url,
-                }
-            )
-
-        return issues
+            yield {
+                "id": issue_id,
+                "title": get_value_at_path(issue, "title", ""),
+                "body": escape_user_file_references(
+                    get_value_at_path(issue, "body", "")
+                ),
+                "user": get_value_at_path(issue, "user.login", ""),
+                "assignee": get_value_at_path(issue, "assignee.login", ""),
+                "assignees": assignees,
+                "labels": labels,
+                "state": get_value_at_path(issue, "state", ""),
+                "created_at": created_at,
+                "updated_at": updated_at,
+                "closed_at": closed_at,
+                "closed_by": get_value_at_path(issue, "closed_by.login", ""),
+                "milestone": get_value_at_path(issue, "milestone.title", ""),
+                "url": url,
+            }

@@ -265,7 +265,6 @@ class HubspotContactsDataSyncType(DataSyncType):
         )
         progress.increment(by=1)
 
-        all_contacts = []
         query_params = {
             "limit": page_limit,
             "archived": "false",
@@ -277,7 +276,26 @@ class HubspotContactsDataSyncType(DataSyncType):
                 "GET", "/crm/v3/objects/contacts", headers=headers, params=query_params
             )
             data = response.json()
-            all_contacts.extend(data.get("results", []))
+
+            for contact in data.get("results", []):
+                row = {"id": Decimal(contact["id"])}
+                for enabled_property in synced_properties:
+                    if enabled_property.key == "id":
+                        continue
+
+                    property_instance = next(
+                        p
+                        for p in properties
+                        if p.key != "id" and p.key == enabled_property.key
+                    )
+                    # The property type instance sometimes has to modify the value,
+                    # like with the `enumeration` type, it must be mapped to a select
+                    # option.
+                    row[enabled_property.key] = property_instance.prepare_value(
+                        contact["properties"][enabled_property.key],
+                        enabled_property.metadata,
+                    )
+                yield row
 
             progress.increment(by=1)
 
@@ -288,26 +306,3 @@ class HubspotContactsDataSyncType(DataSyncType):
                 query_params["after"] = after
             else:
                 break
-
-        rows = []
-        for contact in all_contacts:
-            row = {"id": Decimal(contact["id"])}
-            for enabled_property in synced_properties:
-                if enabled_property.key == "id":
-                    continue
-
-                property_instance = next(
-                    p
-                    for p in properties
-                    if p.key != "id" and p.key == enabled_property.key
-                )
-                # The property type instance sometimes has to modify the value,
-                # like with the `enumeration` type, it must be mapped to a select
-                # option.
-                row[enabled_property.key] = property_instance.prepare_value(
-                    contact["properties"][enabled_property.key],
-                    enabled_property.metadata,
-                )
-            rows.append(row)
-
-        return rows
