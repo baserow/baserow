@@ -14,6 +14,52 @@
   @include rounded($rounded-md);
 }
 
+// The editor folded to one line, e.g. while Kuma's card is open.
+.postgresql-query-form__folded {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid $palette-neutral-400;
+  background-color: $palette-neutral-25;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+
+  @include rounded($rounded-md);
+
+  &:hover {
+    background-color: $palette-neutral-50;
+  }
+}
+
+.postgresql-query-form__folded-query {
+  min-width: 0;
+  overflow: hidden;
+  font-family: monospace;
+  color: $palette-neutral-1200;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.postgresql-query-form__folded-count {
+  flex-shrink: 0;
+  color: $palette-neutral-900;
+}
+
+.postgresql-query-form__folded-hint {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: $palette-neutral-900;
+}
+
+.postgresql-query-form__folded-icon {
+  flex-shrink: 0;
+  color: $palette-neutral-900;
+}
+
 .postgresql-query-editor__code {
   padding: 6px;
   background-color: $white;
@@ -176,4 +222,45 @@
   border-color: $palette-red-200;
   background-color: $palette-red-50;
   color: $palette-red-900;
+}
+
+// A component beside the label, like Kuma's link, takes the whole row while
+// its card or its summary is shown. The label keeps the height of the link, so
+// it stays in place when the link gives way to the card.
+.postgresql-query-form__query .control__label {
+  position: relative;
+  flex-wrap: wrap;
+  row-gap: 0;
+
+  // Kuma's card starts where the editor does: 8px below the label.
+
+  .kuma-inline-prompt--open {
+    padding-top: 8px;
+  }
+
+  .postgresql-query-form__query-label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+  }
+
+  .control__after-label:has(
+    .kuma-inline-prompt--open,
+    .kuma-inline-prompt--done
+  ) {
+    flex-basis: 100%;
+    min-width: 0;
+    margin-left: 0;
+    font-weight: 400;
+    white-space: normal;
+  }
+
+  // Kuma's summary takes the row under the label, while its link stays where it
+  // was, beside the label.
+  .control__after-label:has(.kuma-inline-prompt--done)
+    .kuma-inline-prompt__link {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
 }

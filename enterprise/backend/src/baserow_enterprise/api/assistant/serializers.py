@@ -494,19 +494,66 @@ class ServiceFiltersRequestSerializer(serializers.Serializer):
         self.fields["kind"].choices = service_filter_target_type_registry.get_types()
 
 
+class PostgreSQLQueryRequestSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(
+        choices=[],
+        help_text="The type of the object whose PostgreSQL query is written, or "
+        "suggested, e.g. `builder_data_source` or `automation_node`.",
+    )
+    id = serializers.IntegerField(help_text="The id of the object.")
+    table = serializers.CharField(
+        max_length=255,
+        help_text="The table the query reads, `schema.table` or `table` when it's "
+        "in the public schema. Its columns, and those of the tables its foreign "
+        "keys point to, are shared with the model.",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The kinds are registered by the applications when they're ready.
+        self.fields["kind"].choices = service_filter_target_type_registry.get_types()
+
+
 class AssistantActionRequestSerializer(serializers.Serializer):
     """Validate the common envelope and the selected action's parameters."""
 
-    action = serializers.ChoiceField(choices=["update_service_filters"])
-    prompt = serializers.CharField(max_length=2000)
+    action = serializers.ChoiceField(
+        choices=[
+            "update_service_filters",
+            "generate_postgresql_query",
+            "suggest_postgresql_queries",
+        ]
+    )
+    prompt = serializers.CharField(
+        max_length=2000,
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text="The user's request. Every action needs one, except "
+        "`suggest_postgresql_queries`, whose ideas come before any request.",
+    )
     parameters = serializers.DictField()
 
     def validate(self, attrs):
+        if (
+            attrs["action"] != "suggest_postgresql_queries"
+            and not attrs["prompt"].strip()
+        ):
+            raise serializers.ValidationError(
+                {"prompt": ["This field may not be blank."]}, code="blank"
+            )
         # Explicit dispatch keeps this small without introducing another registry.
         if attrs["action"] == "update_service_filters":
             serializer = ServiceFiltersRequestSerializer(
                 data={**attrs["parameters"], "prompt": attrs["prompt"]}
             )
+            serializer.is_valid(raise_exception=True)
+            attrs["parameters"] = serializer.validated_data
+        elif attrs["action"] in (
+            "generate_postgresql_query",
+            "suggest_postgresql_queries",
+        ):
+            serializer = PostgreSQLQueryRequestSerializer(data=attrs["parameters"])
             serializer.is_valid(raise_exception=True)
             attrs["parameters"] = serializer.validated_data
         return attrs

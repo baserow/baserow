@@ -24,3 +24,11 @@ class AssistantChatMessagePredictionDoesNotExist(AssistantException):
 
 class ServiceFilterGenerationFailed(AssistantException):
     """Raised when the assistant could not produce valid filter changes."""
+
+
+class PostgreSQLQueryNotSupported(AssistantException):
+    """Raised when Kuma is asked to write SQL for a data source of another type."""
+
+
+class PostgreSQLQueryGenerationFailed(AssistantException):
+    """Raised when the assistant could not write a query that passes the checks."""

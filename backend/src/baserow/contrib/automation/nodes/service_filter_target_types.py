@@ -24,6 +24,7 @@ from baserow.contrib.integrations.local_baserow.service_filters.exceptions impor
 )
 from baserow.contrib.integrations.local_baserow.service_filters.registries import (
     ServiceFilterTargetType,
+    ServiceTargetContext,
 )
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Workspace
@@ -106,6 +107,29 @@ class AutomationNodeServiceFilterTargetType(ServiceFilterTargetType):
             return None
 
         return check
+
+    def get_context(
+        self, user: AbstractUser, owner: AutomationNode
+    ) -> ServiceTargetContext:
+        return ServiceTargetContext(
+            description=(
+                f"The node {self.get_name(owner)} of the workflow "
+                f"{owner.workflow.name}. Its rows are passed on to the nodes after "
+                "it."
+            ),
+            query_rules=[
+                "Add a LIMIT only when the request asks for a number of rows.",
+                "A list has an ORDER BY when the order matters to the request.",
+                "One row is e.g. the row whose id an earlier node gave.",
+            ],
+            ideas_rules=[
+                "Each is something a step of this workflow would really need, e.g. "
+                "the rows matching data an earlier node gave, or the latest rows.",
+                "Use the output of an earlier node when a field of it fits a column, "
+                "e.g. its `email` for a customer's email.",
+                'In a request, say "the <field> of the <node name> node".',
+            ],
+        )
 
     def describe_formula_values(self) -> str:
         return (

@@ -1,12 +1,43 @@
 <template>
   <form class="postgresql-query-form" @submit.prevent>
     <FormGroup
-      :label="$t('postgresqlQueryServiceForm.query')"
+      class="postgresql-query-form__query"
       :helper-text="$t('postgresqlQueryServiceForm.databaseUser')"
       small-label
       required
     >
+      <template #label>
+        <span class="postgresql-query-form__query-label">{{
+          $t('postgresqlQueryServiceForm.query')
+        }}</span>
+      </template>
+      <template v-if="labelComponents.length" #after-label>
+        <component
+          :is="component"
+          v-for="(component, index) in labelComponents"
+          :key="index"
+        />
+      </template>
+      <button
+        v-if="foldHint"
+        type="button"
+        class="postgresql-query-form__folded"
+        :aria-label="$t('postgresqlQueryServiceForm.showQuery')"
+        @click="foldHint = ''"
+      >
+        <span class="postgresql-query-form__folded-query">
+          {{ firstQueryLine || $t('postgresqlQueryServiceForm.noQuery') }}
+        </span>
+        <span v-if="queryLineCount" class="postgresql-query-form__folded-count">
+          {{ $t('postgresqlQueryServiceForm.lines', queryLineCount) }}
+        </span>
+        <span class="postgresql-query-form__folded-hint">{{ foldHint }}</span>
+        <i
+          class="iconoir-nav-arrow-down postgresql-query-form__folded-icon"
+        ></i>
+      </button>
       <PostgreSQLQueryEditor
+        v-show="!foldHint"
         ref="queryEditor"
         v-model:query="values.query"
         v-model:parameters="values.parameters"
@@ -106,6 +137,8 @@ import {
 } from '@baserow/modules/integrations/core/formulaText'
 import RuntimeFormulaContext from '@baserow/modules/core/runtimeFormulaContext'
 import { resolveFormula } from '@baserow/modules/core/formula'
+import { computed } from 'vue'
+import { uuid } from '@baserow/modules/core/utils/string'
 
 /**
  * @param {*} value A value of the query, as the editor resolves it.
@@ -150,6 +183,16 @@ const hasOrderBy = (query) =>
   /\border\s+by\b/i.test(query.replace(/'(?:[^']|'')*'/g, "''"))
 
 /**
+ * @param {string} formula A formula.
+ * @returns {Object} The formula as a value of the query: in simple mode when it
+ *   only reads one piece of data, like the editor's own values.
+ */
+const toFormulaValue = (formula) => ({
+  formula,
+  mode: /^get\('[^']*'\)$/.test(formula.trim()) ? 'simple' : 'advanced',
+})
+
+/**
  * Formats a query, with each clause on its own line and the keywords in upper
  * case. The formatter is only loaded when it's used.
  *
@@ -182,6 +225,20 @@ export default {
     // data source form of the builder.
     formulaData: { default: null },
   },
+  provide() {
+    return {
+      // Lets a component beside the label, like Kuma's, read the query and
+      // put a new one in its place.
+      postgresqlQueryForm: {
+        query: computed(() => this.values.query),
+        apply: (generated) => this.applyGenerated(generated),
+        undo: () => this.undoGenerated(),
+        // Folds the editor to one line, e.g. while Kuma's card is open, with
+        // the hint shown beside it. An empty hint unfolds it.
+        fold: (hint) => (this.foldHint = hint || ''),
+      },
+    }
+  },
   props: {
     service: {
       type: Object,
@@ -201,6 +258,8 @@ export default {
         parameters: [],
       },
       formatError: '',
+      // When set, the editor is folded to one line, with this hint.
+      foldHint: '',
       // The values typed in to test the query, by key, for as long as the form
       // is open. Only the ones that differ from the editor's are kept, a
       // cleared one included.
@@ -209,9 +268,27 @@ export default {
       testRows: [],
       // The help wraps, as a few lines.
       helpTooltipOptions: { contentClasses: ['tooltip__content--expandable'] },
+      // The query, values and shape before a generated query was applied.
+      beforeGenerated: null,
     }
   },
   computed: {
+    queryLines() {
+      return this.values.query.trim()
+        ? this.values.query.trim().split('\n')
+        : []
+    },
+    firstQueryLine() {
+      return this.queryLines[0] || ''
+    },
+    queryLineCount() {
+      return this.queryLines.length
+    },
+    labelComponents() {
+      return Object.values(this.$registry.getAll('plugin')).flatMap((plugin) =>
+        plugin.getPostgreSQLQueryFormComponents()
+      )
+    },
     shapes() {
       return [
         { label: this.$t('postgresqlQueryServiceForm.oneRow') },
@@ -371,6 +448,47 @@ export default {
     runWithEmptyValues() {
       this.$refs.testValues.hide()
       this.dataSourceTest.test()
+    },
+    /**
+     * Puts a generated query in place of the current one, with its values and
+     * shape. The form saves it like any other change, and `undoGenerated` puts
+     * the previous query back.
+     *
+     * @param {Object} generated The `query`, its `parameters` as
+     *   `{ name, formula }` and whether it `returns_list`.
+     */
+    applyGenerated({ query, parameters, returns_list: returnsList }) {
+      this.beforeGenerated = JSON.parse(
+        JSON.stringify({
+          query: this.values.query,
+          parameters: this.values.parameters,
+          returns_list: this.values.returns_list,
+        })
+      )
+      this.values.parameters = parameters.map(({ name, formula }) => ({
+        key: name,
+        value: toFormulaValue(formula),
+        id: uuid(),
+      }))
+      this.values.query = query
+      this.values.returns_list = returnsList
+    },
+    /**
+     * Puts back the query a generated one replaced, see `applyGenerated`.
+     */
+    undoGenerated() {
+      if (!this.beforeGenerated) {
+        return
+      }
+      const {
+        query,
+        parameters,
+        returns_list: returnsList,
+      } = this.beforeGenerated
+      this.beforeGenerated = null
+      this.values.parameters = parameters
+      this.values.query = query
+      this.values.returns_list = returnsList
     },
     async formatQuery() {
       try {

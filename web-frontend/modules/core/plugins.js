@@ -72,6 +72,18 @@ export class BaserowPlugin extends Registerable {
   }
 
   /**
+   * Every registered plugin can display components beside the "SQL query" label
+   * of a PostgreSQL query form, e.g. of a builder data source. The form holding
+   * it provides `serviceFilterTarget` (a computed `{ kind, id }`) identifying
+   * the object running the query. The query form provides
+   * `postgresqlQueryForm`, to read the
+   * query and to apply a new one, see `PostgreSQLQueryServiceForm`.
+   */
+  getPostgreSQLQueryFormComponents() {
+    return []
+  }
+
+  /**
    * Every registered plugin can display an additional item in the right sidebar within
    * the workspace context.
    */

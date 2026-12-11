@@ -7,6 +7,7 @@ import pytest
 from baserow.core.postgresql.query import (
     InvalidQuery,
     check_parameters_bound,
+    has_order_by,
     json_schema_for_oid,
     parameter_values,
     to_json_value,
@@ -207,3 +208,20 @@ def test_check_parameters_bound_accepts_values(query):
 def test_check_parameters_bound_refuses_values_that_are_text(query):
     with pytest.raises(InvalidQuery):
         check_parameters_bound(query, validate_select(query), ["value_1", "value_2"])
+
+
+@pytest.mark.parametrize(
+    "query,expected",
+    [
+        ("SELECT * FROM orders ORDER BY id", True),
+        ("WITH r AS (SELECT * FROM orders) SELECT * FROM r ORDER BY id DESC", True),
+        ("SELECT id FROM a UNION SELECT id FROM b ORDER BY id", True),
+        ("SELECT * FROM orders", False),
+        ("SELECT * FROM (SELECT * FROM orders ORDER BY id) AS o", False),
+        ("(SELECT * FROM orders ORDER BY id)", True),
+        ("((SELECT * FROM orders ORDER BY id))", True),
+        ("(SELECT * FROM orders)", False),
+    ],
+)
+def test_has_order_by(query, expected):
+    assert has_order_by(query) is expected
