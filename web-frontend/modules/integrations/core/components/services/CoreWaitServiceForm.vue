@@ -32,18 +32,14 @@
         class="margin-bottom-2"
         small-label
         :label="$t('coreWaitServiceForm.untilLabel')"
+        :helper-text="
+          $t('coreWaitServiceForm.untilFailureHint', { duration: maxDuration })
+        "
         required
       >
         <p class="margin-top-0 margin-bottom-1">
           {{
             $t('coreWaitServiceForm.untilDescription', {
-              duration: maxDuration,
-            })
-          }}
-        </p>
-        <p class="margin-top-0 margin-bottom-1">
-          {{
-            $t('coreWaitServiceForm.untilFailureHint', {
               duration: maxDuration,
             })
           }}

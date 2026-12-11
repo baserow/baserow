@@ -7,6 +7,10 @@ import CoreWaitServiceForm from '@baserow/modules/integrations/core/components/s
 
 const FormGroupStub = defineComponent({
   name: 'FormGroup',
+  props: {
+    label: { type: String, required: false, default: null },
+    helperText: { type: String, required: false, default: null },
+  },
   template: '<div><slot /></div>',
 })
 
@@ -135,14 +139,19 @@ describe('CoreWaitServiceForm', () => {
     )
   })
 
-  test('warns that a row the until mode cannot wait for fails the run', async () => {
+  test('warns below the until input that a row it cannot wait for fails the run', async () => {
     const wrapper = await mountForm({
       defaultValues: { mode: 'until', until: {}, timezone: 'UTC' },
       maxSeconds: 1209600,
     })
     await flushPromises()
 
-    expect(wrapper.findAll('p').map((p) => p.text())).toContain(
+    const untilGroup = wrapper
+      .findAllComponents(FormGroupStub)
+      .find(
+        (group) => group.props('label') === 'coreWaitServiceForm.untilLabel'
+      )
+    expect(untilGroup.props('helperText')).toBe(
       'coreWaitServiceForm.untilFailureHint:{"duration":"coreWaitServiceForm.maxDays:{\\"count\\":14}"}'
     )
   })
