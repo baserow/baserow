@@ -79,7 +79,10 @@ export BASEROW_CELERY_EXPORT_WORKER_STARTUP_COMMAND="${BASEROW_CELERY_EXPORT_WOR
 export BASEROW_CELERY_BEAT_STARTUP_COMMAND="${BASEROW_CELERY_BEAT_STARTUP_COMMAND:-$DEFAULT_CELERY_BEAT_STARTUP_COMMAND}"
 export BASEROW_EMAIL_RECEIVER_STARTUP_COMMAND="${BASEROW_EMAIL_RECEIVER_STARTUP_COMMAND:-email-receiver}"
 export XDG_CONFIG_HOME=/home/$DOCKER_USER/
-export HOME=/home/$DOCKER_USER/
+# Must be the home directory the Dockerfile creates for $DOCKER_USER, because
+# supervisor does not set HOME when switching user and tools like wasmtime (used by
+# the code runner) fail if they can't write their cache into it.
+export HOME=/baserow
 
 # By default we run all other sub-supervisor processes as a non root user. However for
 # now we want to default just Caddy to a root user so it can bind to the privileged
