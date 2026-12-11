@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix picking a date in an empty date and time cell filling in the wrong current time",
+    "issue_origin": "github",
+    "issue_number": 7145,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}
