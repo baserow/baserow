@@ -6,7 +6,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from decimal import MAX_PREC, ROUND_HALF_UP, Context, Decimal, localcontext
-from typing import Any, Dict, Iterable, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -114,14 +114,26 @@ class BasePostgreSQLSyncProperty(DataSyncProperty):
     def prepare_value(self, value):
         return value
 
-    def before_rows_written(self, user: AbstractUser, field: Field, rows: Iterable):
+    def observe_value(self, value: Any) -> bool:
         """
-        A hook that's called after the rows are fetched and before they're written
-        to the table, so that the property can change its field based on them.
+        A hook that's called with the value of every fetched row before
+        `before_rows_written`, so that the property can learn from the values
+        without reading the rows itself.
+
+        :param value: The value of this property in a fetched row.
+        :return: Whether the property wants to observe the values of the next rows.
+        """
+
+        return False
+
+    def before_rows_written(self, user: AbstractUser, field: Field):
+        """
+        A hook that's called after the rows are fetched and observed, and before
+        they're written to the table, so that the property can change its field
+        based on them.
 
         :param user: The user on whose behalf the table is synced.
         :param field: The field the property is synced to, locked for update.
-        :param rows: The fetched rows. They can be iterated over more than once.
         """
 
 
@@ -170,6 +182,9 @@ class NumberPostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
 
     significant_digits = MAX_PREC
 
+    most_decimal_places = 0
+    """The most decimals among the observed values of a column without a scale."""
+
     def __init__(self, key, name):
         super().__init__(key, name)
 
@@ -186,7 +201,18 @@ class NumberPostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
             )
         return None
 
-    def before_rows_written(self, user, field, rows):
+    def observe_value(self, value):
+        if self.decimal_places is not None:
+            return False
+        if value is not None:
+            self.most_decimal_places = max(
+                self.most_decimal_places,
+                count_decimal_places(value, self.significant_digits),
+            )
+        # More decimals than the maximum can't be stored anyway.
+        return self.most_decimal_places < NUMBER_MAX_DECIMAL_PLACES
+
+    def before_rows_written(self, user, field):
         """
         Raises the decimal places of the field of a column without a scale to the
         most decimals among the fetched values, so they're stored as the source has
@@ -195,17 +221,8 @@ class NumberPostgreSQLSyncProperty(BasePostgreSQLSyncProperty):
         """
 
         if self.decimal_places is None:
-            needed_decimal_places = field.number_decimal_places
-            for row in rows:
-                if needed_decimal_places >= NUMBER_MAX_DECIMAL_PLACES:
-                    break
-                if row[self.key] is not None:
-                    needed_decimal_places = max(
-                        needed_decimal_places,
-                        count_decimal_places(row[self.key], self.significant_digits),
-                    )
             needed_decimal_places = min(
-                needed_decimal_places, NUMBER_MAX_DECIMAL_PLACES
+                self.most_decimal_places, NUMBER_MAX_DECIMAL_PLACES
             )
             if needed_decimal_places > field.number_decimal_places:
                 field = FieldHandler().update_field(
@@ -604,13 +621,22 @@ class PostgreSQLDataSyncType(DataSyncType):
                 data_sync=instance, key__in=properties_by_key.keys()
             ).values_list("field_id", "key")
         )
+
+        # The rows are read once for all the synced properties together, because
+        # reading them takes long for a large table.
+        observing_properties = [properties_by_key[key] for key in field_keys.values()]
+        for row in rows:
+            observing_properties = [
+                p for p in observing_properties if p.observe_value(row[p.key])
+            ]
+            if not observing_properties:
+                break
+
         fields = specific_iterator(
             Field.objects.filter(id__in=field_keys).select_for_update(of=("self",))
         )
         for field in fields:
-            properties_by_key[field_keys[field.id]].before_rows_written(
-                user, field, rows
-            )
+            properties_by_key[field_keys[field.id]].before_rows_written(user, field)
 
     def get_all_rows(
         self,

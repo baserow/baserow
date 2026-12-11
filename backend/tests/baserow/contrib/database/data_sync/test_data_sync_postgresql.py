@@ -33,6 +33,7 @@ from baserow.contrib.database.data_sync.postgresql_data_sync_type import (
     PostgreSQLDataSyncType,
     TextPostgreSQLSyncProperty,
 )
+from baserow.contrib.database.data_sync.utils import SpooledRows
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import NumberField
 from baserow.contrib.database.table.handler import TableHandler
@@ -344,9 +345,18 @@ def test_sync_postgresql_data_sync_nothing_changed(
         postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
     )
 
-    with transaction.atomic():
+    reads = []
+    original_iter = SpooledRows.__iter__
+
+    def counting_iter(self):
+        reads.append(self)
+        return original_iter(self)
+
+    with patch.object(SpooledRows, "__iter__", counting_iter), transaction.atomic():
         handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
+    # The fetched rows are read once for all the columns without a scale together.
+    assert len(reads) == 1
     assert {
         key: data_sync.synced_properties.get(
             key=key
