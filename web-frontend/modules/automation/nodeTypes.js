@@ -42,6 +42,7 @@ import {
 import { uuid } from '@baserow/modules/core/utils/string'
 import { parseAliases } from '@baserow/modules/automation/utils/aliases'
 import { SlackWriteMessageServiceType } from '@baserow/modules/integrations/slack/serviceTypes'
+import { GoogleGmailSendEmailServiceType } from '@baserow/modules/integrations/google/serviceTypes'
 
 export class NodeType extends Registerable {
   /**
@@ -1625,6 +1626,16 @@ export class SlackWriteMessageActionNodeType extends ActionNodeTypeMixin(
     return 90
   }
 
+  // Show the Slack logo instead of an icon. It comes from the integration, not
+  // the service, so the builder's Slack action keeps its icon.
+  get iconClass() {
+    return null
+  }
+
+  get image() {
+    return this.serviceType.integrationType.image
+  }
+
   get name() {
     return this.app.$i18n.t('nodeType.slackWriteMessageName')
   }
@@ -1643,5 +1654,35 @@ export class SlackWriteMessageActionNodeType extends ActionNodeTypeMixin(
       'service',
       SlackWriteMessageServiceType.getType()
     )
+  }
+}
+
+export class GoogleGmailSendEmailActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_gmail_send_email'
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-mail'
+  }
+  // Show the Gmail logo (the service's image) instead of an icon.
+  get iconClass() {
+    return null
+  }
+  get name() {
+    return this.app.$i18n.t('googleGmail.name')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleGmailSendEmailServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
   }
 }

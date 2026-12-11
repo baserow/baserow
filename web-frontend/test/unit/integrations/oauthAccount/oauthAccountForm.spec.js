@@ -226,14 +226,28 @@ describe('OAuth account form', () => {
     const wrapper = await mountForm({ defaultValues: integration })
 
     expect(wrapper.text()).toContain('alice@example.com')
-    expect(wrapper.text()).toContain('oauthAccountForm.connected')
+    expect(wrapper.text()).not.toContain('oauthAccountForm.disconnected')
     expect(wrapper.text()).toContain('oauthAccountForm.publishedNote')
+    expect(button(wrapper, 'oauthAccountForm.reconnect')).toBeDefined()
     expect(wrapper.text()).toContain('oauthAccountForm.reconnectNote')
 
     await button(wrapper, 'oauthAccountForm.disconnect').trigger('click')
     await flushPromises()
 
     expect(application.integrations[0].connected).toBe(false)
+  })
+
+  test('a connected account without a name can still be managed', async () => {
+    const wrapper = await mountForm({
+      defaultValues: connectedIntegration({
+        account_email: '',
+        account_name: '',
+      }),
+    })
+
+    expect(wrapper.text()).toContain('oauthAccountForm.unnamedAccount')
+    expect(button(wrapper, 'oauthAccountForm.reconnect')).toBeDefined()
+    expect(button(wrapper, 'oauthAccountForm.disconnect')).toBeDefined()
   })
 
   test('the notes follow what the provider allows', async () => {
@@ -261,7 +275,7 @@ describe('OAuth account form', () => {
     const wrapper = await mountForm({ defaultValues: integration })
 
     expect(wrapper.text()).toContain('oauthAccountForm.reconnectNeeded')
-    await button(wrapper, 'oauthAccountForm.reconnect').trigger('click')
+    await button(wrapper, 'oauthAccountForm.reconnectAccount').trigger('click')
     await flushPromises()
 
     expect(JSON.parse(testApp.mock.history.post[0].data)).toMatchObject({
@@ -306,6 +320,25 @@ describe('OAuth account form', () => {
 
     expect(wrapper.text()).not.toContain('oauthAccountForm.notConfigured')
     expect(button(wrapper, 'oauthAccountForm.reconnect')).toBeDefined()
+  })
+
+  test('shows what the account must still allow only while connected', async () => {
+    const permission = '<p class="permission">Allow more</p>'
+    const connected = await mountForm(
+      { defaultValues: connectedIntegration() },
+      { permission }
+    )
+    expect(connected.find('.permission').exists()).toBe(true)
+
+    const disconnected = await mountForm(
+      { defaultValues: connectedIntegration({ connected: false }) },
+      { permission }
+    )
+    expect(disconnected.find('.permission').exists()).toBe(false)
+    expect(disconnected.text()).toContain('oauthAccountForm.disconnected')
+    expect(
+      button(disconnected, 'oauthAccountForm.reconnectAccount')
+    ).toBeDefined()
   })
 
   test('the service puts the type in the path as one segment', async () => {

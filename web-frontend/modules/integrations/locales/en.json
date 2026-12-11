@@ -580,7 +580,9 @@
     "reconnectNote": "Reconnecting with another account makes actions act as that account from now on.",
     "reconnectSameAccountNote": "Reconnect with the same account. To use another account, create another integration.",
     "publishedNote": "Published applications and workflows keep using this account until they're published again, even after you disconnect it.",
-    "reconnectNeeded": "{provider} no longer accepts this account's sign-in, or it was disconnected. Reconnect it to use it again.",
+    "reconnectNeeded": "{provider} stopped accepting this sign-in, or the account was disconnected. Actions using it won't run until you sign in again.",
+    "reconnectAccount": "Reconnect {provider} account",
+    "unnamedAccount": "{provider} account",
     "notConfiguredTitle": "{provider} isn't set up",
     "notConfigured": "An admin of this Baserow installation must register an app with {provider} before {provider} accounts can be connected.",
     "redirectUri": "Redirect URI to register:",
@@ -608,5 +610,35 @@
   "microsoftIntegrationForm": {
     "workAccount": "Work or school account",
     "personalAccount": "Personal account"
+  },
+  "googleIntegration": {
+    "name": "Google",
+    "account": "Google account",
+    "signInThrough": "Sign in through",
+    "defaultClient": "Baserow's Google app",
+    "defaultClientDescription": "Nothing to set up.",
+    "customClient": "Your own Google app",
+    "customClientDescription": "Your OAuth client and consent screen.",
+    "clientId": "Client ID",
+    "clientIdPlaceholder": "xxxx.apps.googleusercontent.com",
+    "clientSecret": "Client secret",
+    "clientSecretPlaceholder": "GOCSPX-...",
+    "clientSecretKeep": "Client secret (leave empty to keep)",
+    "redirectUri": "Authorized redirect URI",
+    "redirectUriHelp": "Add it to your app's OAuth client in Google Cloud Console.",
+    "copyRedirectUri": "Copy redirect URI",
+    "redirectUriCopied": "Redirect URI copied",
+    "saveFirst": "Save this integration, then edit it to connect your Google account.",
+    "saveChanges": "Save client changes before connecting. Changing the OAuth client requires reconnecting."
+  },
+  "googleGmail": {
+    "name": "Gmail send email",
+    "description": "Send an email from a connected Google account.",
+    "integrationRequired": "Select a Google integration.",
+    "recipientRequired": "Enter at least one recipient.",
+    "permissionName": "Send Gmail messages",
+    "permissionMissing": "Not allowed yet",
+    "permissionHelp": "Google asks you to allow this once. Baserow can then send email as this account.",
+    "allowAccess": "Allow Gmail access"
   }
 }

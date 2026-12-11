@@ -15,42 +15,101 @@
 
     <template v-else>
       <div v-if="hasAccount" class="oauth-account-form__account">
-        <img
-          v-if="logo"
-          class="oauth-account-form__account-logo"
-          :src="logo"
-          alt=""
-        />
-        <div class="oauth-account-form__account-body">
-          <div class="oauth-account-form__account-name">
-            {{ defaultValues.account_name || defaultValues.account_email }}
-            <Badge :color="connected ? 'green' : 'red'" rounded>
+        <div class="oauth-account-form__account-header">
+          <img
+            v-if="logo"
+            class="oauth-account-form__account-logo"
+            :class="{
+              'oauth-account-form__account-logo--disconnected': !connected,
+            }"
+            :src="logo"
+            alt=""
+          />
+          <div class="oauth-account-form__account-body">
+            <div class="oauth-account-form__account-name">
               {{
-                connected
-                  ? $t('oauthAccountForm.connected')
-                  : $t('oauthAccountForm.disconnected')
+                defaultValues.account_name ||
+                defaultValues.account_email ||
+                $t('oauthAccountForm.unnamedAccount', { provider })
               }}
-            </Badge>
+            </div>
+            <div
+              v-if="showAccountEmail || $slots['account-detail']"
+              class="oauth-account-form__account-detail"
+            >
+              <template v-if="showAccountEmail">{{
+                defaultValues.account_email
+              }}</template>
+              <slot
+                name="account-detail"
+                :default-values="defaultValues"
+                :shows-email="showAccountEmail"
+              ></slot>
+            </div>
+            <div
+              v-if="connectedByLabel"
+              class="oauth-account-form__account-detail"
+            >
+              {{ connectedByLabel }}
+            </div>
           </div>
-          <div class="oauth-account-form__account-detail">
-            {{ defaultValues.account_email }}
-            <slot name="account-detail" :default-values="defaultValues"></slot>
+        </div>
+        <div v-if="!connected" class="oauth-account-form__account-problem">
+          <div class="oauth-account-form__account-problem-title">
+            <i class="iconoir-warning-circle"></i>
+            {{ $t('oauthAccountForm.disconnected') }}
           </div>
-          <div
-            v-if="connectedByLabel"
-            class="oauth-account-form__account-detail"
+          <p class="oauth-account-form__account-problem-help">
+            {{ $t('oauthAccountForm.reconnectNeeded', { provider }) }}
+          </p>
+          <Button
+            full-width
+            :loading="signingIn"
+            :disabled="busy"
+            @click.prevent="signIn"
           >
-            {{ connectedByLabel }}
-          </div>
+            {{ $t('oauthAccountForm.reconnectAccount', { provider }) }}
+          </Button>
+          <ButtonText v-if="signingIn" @click.prevent="cancelSignIn">
+            {{ $t('action.cancel') }}
+          </ButtonText>
+        </div>
+        <!-- What the account still has to allow, e.g. a missing permission. -->
+        <div
+          v-if="connected && $slots.permission"
+          class="oauth-account-form__account-permission"
+        >
+          <slot
+            name="permission"
+            :sign-in="signIn"
+            :signing-in="signingIn"
+            :busy="busy"
+          ></slot>
+        </div>
+        <div v-if="connected" class="oauth-account-form__account-footer">
+          <ButtonText
+            :loading="signingIn && !$slots.permission"
+            :disabled="busy"
+            @click.prevent="signIn"
+          >
+            {{ $t('oauthAccountForm.reconnect') }}
+          </ButtonText>
+          <ButtonText v-if="signingIn" @click.prevent="cancelSignIn">
+            {{ $t('action.cancel') }}
+          </ButtonText>
+          <ButtonText
+            class="oauth-account-form__disconnect"
+            :loading="disconnecting"
+            :disabled="busy"
+            @click.prevent="disconnect"
+          >
+            {{ $t('oauthAccountForm.disconnect') }}
+          </ButtonText>
         </div>
       </div>
       <p v-else class="oauth-account-form__intro">
         {{ $t('oauthAccountForm.intro', { provider }) }}
       </p>
-
-      <Alert v-if="hasAccount && !connected" type="warning">
-        <p>{{ $t('oauthAccountForm.reconnectNeeded', { provider }) }}</p>
-      </Alert>
 
       <!-- Provider extras, e.g. the fields of an OAuth client of its own. -->
       <slot
@@ -60,7 +119,10 @@
         :busy="busy"
       ></slot>
 
-      <div class="oauth-account-form__actions">
+      <div
+        v-if="!hasAccount && (!isEdit || !connected)"
+        class="oauth-account-form__actions"
+      >
         <Button
           type="secondary"
           :loading="signingIn"
@@ -82,25 +144,17 @@
         <Button v-if="signingIn" type="secondary" @click.prevent="cancelSignIn">
           {{ $t('action.cancel') }}
         </Button>
-        <Button
-          v-else-if="isEdit && connected"
-          type="secondary"
-          :loading="disconnecting"
-          :disabled="busy"
-          @click.prevent="disconnect"
-        >
-          {{ $t('oauthAccountForm.disconnect') }}
-        </Button>
       </div>
 
-      <p class="oauth-account-form__note">
+      <p v-if="actsAsNote" class="oauth-account-form__note">
         <i class="iconoir-info-circle"></i>
         {{ actsAsNote }}
       </p>
       <p
         v-if="isEdit && connected && keepsConnectionInPublishedCopies"
-        class="oauth-account-form__note oauth-account-form__note--muted"
+        class="oauth-account-form__note"
       >
+        <i class="iconoir-info-circle"></i>
         {{ $t('oauthAccountForm.publishedNote') }}
       </p>
 
@@ -205,9 +259,12 @@ export default {
     hasAccount() {
       return (
         this.isEdit &&
-        Boolean(
-          this.defaultValues.account_email || this.defaultValues.account_name
-        )
+        // A connected account shows its card even without a name or email,
+        // so it can still be reconnected or disconnected.
+        (this.connected ||
+          Boolean(
+            this.defaultValues.account_email || this.defaultValues.account_name
+          ))
       )
     },
     canSignIn() {
@@ -226,6 +283,10 @@ export default {
       return this.allowAccountSwitch
         ? this.$t('oauthAccountForm.reconnectNote')
         : this.$t('oauthAccountForm.reconnectSameAccountNote')
+    },
+    showAccountEmail() {
+      const { account_name: name, account_email: email } = this.defaultValues
+      return Boolean(name && email && name !== email)
     },
     connectedByLabel() {
       if (!this.defaultValues.connected_by_name) return ''

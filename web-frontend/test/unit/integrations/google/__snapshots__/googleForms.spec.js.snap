@@ -1,0 +1,312 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Google integration and Gmail forms > Gmail composer follows SMTP labels, placeholders and field order 1`] = `
+"<form>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-0" class="control__label control__label--small"><span>smtpEmailForm.integrationDropdownLabel</span>
+      <!--v-if-->
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <div id="v-0-0-0" class="dropdown integration-dropdown" tabindex="0" role="list"><a class="dropdown__selected"><span class="dropdown__selected-placeholder">integrationDropdown.integrationPlaceholder</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i></a>
+            <div class="dropdown__items hidden dropdown__items--fixed">
+              <div class="select__search"><i class="select__search-icon iconoir-search"></i><input type="text" class="select__search-input" placeholder="action.search" tabindex="0"></div>
+              <ul class="select__items select__items--no-max-height" tabindex="-1" style="display: none;">
+                <!--v-if-->
+                <!--v-if-->
+                <teleport-stub to="body">
+                  <!--v-if-->
+                </teleport-stub>
+                <!--v-if-->
+                <!--v-if-->
+              </ul>
+              <div class="select__items--empty">integrationDropdown.noIntegrations
+                <!--v-if-->
+              </div>
+              <div class="select__footer"><button type="button" class="select__footer-button"><i class="iconoir-plus"></i> integrationDropdown.addIntegration</button></div>
+            </div>
+          </div>
+        </div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <!--v-if-->
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-1" class="control__label control__label--small"><span>smtpEmailForm.toEmails</span>
+      <!--v-if-->
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper"><input data-providers-allowed="" modelvalue="[object Object]" placeholder="smtpEmailForm.toEmailsPlaceholder"></div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-2" class="control__label control__label--small"><span>smtpEmailForm.ccEmails</span><span class="control__required">common.optional</span>
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper"><input data-providers-allowed="" modelvalue="[object Object]" placeholder="smtpEmailForm.ccEmailsPlaceholder"></div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-3" class="control__label control__label--small"><span>smtpEmailForm.bccEmails</span><span class="control__required">common.optional</span>
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper"><input data-providers-allowed="" modelvalue="[object Object]" placeholder="smtpEmailForm.bccEmailsPlaceholder"></div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-4" class="control__label control__label--small"><span>smtpEmailForm.subject</span><span class="control__required">common.optional</span>
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper"><input data-providers-allowed="" modelvalue="[object Object]" placeholder="smtpEmailForm.subjectPlaceholder"></div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-5" class="control__label control__label--small"><span>smtpEmailForm.bodyType</span><span class="control__required">common.optional</span>
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <div id="v-0-0-5" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
+              <!--v-if-->
+              <!--v-if--><span class="dropdown__selected-text" title="smtpEmailForm.bodyTypePlain">smtpEmailForm.bodyTypePlain</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
+            </a>
+            <div class="dropdown__items hidden">
+              <div class="select__search"><i class="select__search-icon iconoir-search"></i><input type="text" class="select__search-input" placeholder="action.search" tabindex="0"></div>
+              <ul class="select__items prevent-scroll" tabindex="-1">
+                <li class="select__item select__item--no-options visible active" role="listitem"><a class="select__item-link">
+                    <div class="select__item-name">
+                      <!--v-if-->
+                      <!--v-if-->
+                      <!--v-if--><span class="select__item-name-text" title="smtpEmailForm.bodyTypePlain">smtpEmailForm.bodyTypePlain</span>
+                    </div>
+                    <!--v-if-->
+                  </a><i class="select__item-active-icon iconoir-check"></i>
+                  <!--v-if-->
+                </li>
+                <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
+                    <div class="select__item-name">
+                      <!--v-if-->
+                      <!--v-if-->
+                      <!--v-if--><span class="select__item-name-text" title="smtpEmailForm.bodyTypeHtml">smtpEmailForm.bodyTypeHtml</span>
+                    </div>
+                    <!--v-if-->
+                  </a><i class="select__item-active-icon iconoir-check"></i>
+                  <!--v-if-->
+                </li>
+              </ul>
+              <!--v-if-->
+              <!--v-if-->
+            </div>
+          </div>
+        </div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-6" class="control__label control__label--small"><span>smtpEmailForm.body</span><span class="control__required">common.optional</span>
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper"><input data-providers-allowed="" modelvalue="[object Object]" placeholder="smtpEmailForm.bodyPlaceholder" textarea=""></div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+</form>"
+`;
+
+exports[`Google integration and Gmail forms > custom client is offered before saving without submitting an untouched secret 1`] = `
+"<div class="google-form">
+  <!--v-if-->
+  <div class="google-form__client-fields margin-bottom-2">
+    <div data-form-error="false" class="control"><label for="v-0-0-0" class="control__label control__label--small"><span>googleIntegration.clientId</span>
+        <!--v-if-->
+        <!--v-if-->
+        <!--v-if-->
+      </label>
+      <div class="control__wrapper">
+        <div class="control__elements">
+          <div class="control__elements-wrapper">
+            <div class="form-input">
+              <!--v-if-->
+              <div class="form-input__wrapper"><input id="v-0-0-0" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="googleIntegration.clientIdPlaceholder" autocomplete="" value="">
+                <!--v-if-->
+                <!--v-if-->
+              </div>
+              <!--v-if-->
+            </div>
+          </div>
+          <!--v-if-->
+        </div>
+        <!--v-if-->
+      </div>
+    </div>
+    <div data-form-error="false" class="control"><label for="v-0-0-1" class="control__label control__label--small"><span>googleIntegration.clientSecret</span>
+        <!--v-if-->
+        <!--v-if-->
+        <!--v-if-->
+      </label>
+      <div class="control__wrapper">
+        <div class="control__elements">
+          <div class="control__elements-wrapper">
+            <div class="form-input">
+              <!--v-if-->
+              <div class="form-input__wrapper"><input id="v-0-0-1" class="form-input__input" type="password" min="false" max="false" step="false" placeholder="googleIntegration.clientSecretPlaceholder" autocomplete="new-password">
+                <!--v-if-->
+                <!--v-if-->
+              </div>
+              <!--v-if-->
+            </div>
+          </div>
+          <!--v-if-->
+        </div>
+        <!--v-if-->
+      </div>
+    </div>
+  </div>
+  <div data-form-error="false" class="control control--messages margin-bottom-2"><label for="v-0-0-2" class="control__label control__label--small"><span>googleIntegration.redirectUri</span>
+      <!--v-if-->
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <div class="google-form__redirect"><code class="google-form__redirect-uri"></code><button type="button" class="google-form__redirect-copy" title="googleIntegration.copyRedirectUri" aria-label="googleIntegration.copyRedirectUri"><i class="iconoir-copy"></i></button></div>
+        </div>
+        <!--v-if-->
+      </div>
+      <div class="control__messages">
+        <p class="control__helper-text">googleIntegration.redirectUriHelp
+          <!--v-if-->
+        </p>
+        <!--v-if-->
+        <!--v-if-->
+      </div>
+    </div>
+  </div>
+  <div data-form-error="false" class="control"><label for="v-0-0-3" class="control__label control__label--small"><span>googleIntegration.account</span>
+      <!--v-if-->
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <p class="google-form__hint">googleIntegration.saveFirst</p>
+        </div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+</div>"
+`;
+
+exports[`Google integration and Gmail forms > saved installation client can switch to custom after global configuration is removed 1`] = `
+"<div class="google-form">
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-0" class="control__label control__label--small"><span>googleIntegration.signInThrough</span>
+      <!--v-if-->
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <div class="google-form__apps">
+            <div class="radio-card radio-card--selected">
+              <div class="radio-card__input">
+                <div class="radio radio--active selected">
+                  <div class="radio__input"><input type="radio" checked="" value="default"><label></label></div>
+                  <!--v-if-->
+                </div>
+              </div>
+              <div class="radio-card__content">
+                <div class="radio-card__labels"><label class="radio-card__label">googleIntegration.defaultClient</label>
+                  <!--v-if-->
+                </div>
+                <div class="radio-card__description">googleIntegration.defaultClientDescription</div>
+              </div>
+            </div>
+            <div class="radio-card">
+              <div class="radio-card__input">
+                <div class="radio">
+                  <div class="radio__input"><input type="radio" value="custom"><label></label></div>
+                  <!--v-if-->
+                </div>
+              </div>
+              <div class="radio-card__content">
+                <div class="radio-card__labels"><label class="radio-card__label">googleIntegration.customClient</label>
+                  <!--v-if-->
+                </div>
+                <div class="radio-card__description">googleIntegration.customClientDescription</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <!--v-if-->
+  <div data-form-error="false" class="control"><label for="v-0-0-3" class="control__label control__label--small"><span>googleIntegration.account</span>
+      <!--v-if-->
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <div class="oauth-account-form">
+            <div class="alert alert--info" style="">
+              <div class="alert__wrapper"><i class="alert__icon"></i>
+                <div class="alert__content">
+                  <div class="alert__title">oauthAccountForm.notConfiguredTitle</div>
+                  <div class="alert__message">
+                    <p>oauthAccountForm.notConfigured</p>
+                    <!--v-if-->
+                  </div>
+                  <!--v-if-->
+                </div>
+                <!--v-if-->
+              </div>
+            </div>
+          </div>
+        </div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+</div>"
+`;

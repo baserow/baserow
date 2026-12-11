@@ -11,6 +11,7 @@ import automationWorkflowStore from '@baserow/modules/automation/store/automatio
 import automationWorkflowNodeStore from '@baserow/modules/automation/store/automationWorkflowNode'
 import automationHistoryStore from '@baserow/modules/automation/store/automationHistory'
 import {
+  GoogleGmailSendEmailActionNodeType,
   LocalBaserowCreateRowActionNodeType,
   LocalBaserowCreateRowsActionNodeType,
   LocalBaserowUpdateRowActionNodeType,
@@ -148,6 +149,7 @@ export default defineNuxtPlugin({
     $registry.register('node', new CoreCSVFileReaderActionNodeType(context))
     $registry.register('node', new CoreStartWorkflowActionNodeType(context))
     $registry.register('node', new SlackWriteMessageActionNodeType(context))
+    $registry.register('node', new GoogleGmailSendEmailActionNodeType(context))
     $registry.register('node', new LocalBaserowDeleteRowActionNodeType(context))
     $registry.register('node', new LocalBaserowGetRowActionNodeType(context))
     $registry.register('node', new LocalBaserowListRowsActionNodeType(context))

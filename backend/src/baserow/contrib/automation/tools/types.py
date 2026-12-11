@@ -500,6 +500,7 @@ ActionNodeType = Literal[
     "router",
     "smtp_email",
     "slack_write_message",
+    "google_gmail_send_email",
     "create_row",
     "update_row",
     "delete_row",
@@ -574,6 +575,12 @@ class ActionNodeCreate(BaseModel):
     )
     body_type: Literal["plain", "html"] = "plain"
 
+    # -- google_gmail_send_email --
+    integration_id: int | None = Field(
+        default=None,
+        description="(google_gmail_send_email) Google integration belonging to this application.",
+    )
+
     # -- slack_write_message --
     channel: str | None = Field(default=None, max_length=80)
     text: str | None = Field(
@@ -608,6 +615,12 @@ class ActionNodeCreate(BaseModel):
     _REQUIRED_FIELDS: dict[str, list[tuple[str, str]]] = {
         "router": [("edges", "edges")],
         "smtp_email": [
+            ("to_emails", "to_emails"),
+            ("subject", "subject"),
+            ("body", "body"),
+        ],
+        "google_gmail_send_email": [
+            ("integration_id", "integration_id"),
             ("to_emails", "to_emails"),
             ("subject", "subject"),
             ("body", "body"),
@@ -722,6 +735,11 @@ def _email_to_orm(n: ActionNodeCreate, values: ServiceValues) -> dict[str, Any]:
     }
 
 
+def _gmail_to_orm(n: ActionNodeCreate, values: ServiceValues) -> dict[str, Any]:
+    """Email composer values plus the Google integration the node sends with."""
+    return {"integration_id": n.integration_id, **_email_to_orm(n, values)}
+
+
 def _slack_to_orm(n: ActionNodeCreate, values: ServiceValues) -> dict[str, Any]:
     return {
         "channel": (n.channel or "").lstrip("#"),
@@ -766,6 +784,7 @@ def _ai_agent_to_orm(n: ActionNodeCreate, values: ServiceValues) -> dict[str, An
 _TO_ORM_SERVICE: dict[str, Callable] = {
     "router": _router_to_orm,
     "smtp_email": _email_to_orm,
+    "google_gmail_send_email": _gmail_to_orm,
     "slack_write_message": _slack_to_orm,
     "create_row": _row_action_to_orm,
     "update_row": _row_action_to_orm,
@@ -809,6 +828,12 @@ class NodeUpdate(BaseModel):
         default=None, description=f"(smtp_email) Body.{SUPPORTS_FORMULA}"
     )
     body_type: Literal["plain", "html"] | None = None
+
+    # -- google_gmail_send_email --
+    integration_id: int | None = Field(
+        default=None,
+        description="(google_gmail_send_email) Google integration belonging to this application.",
+    )
 
     # -- slack_write_message --
     channel: str | None = Field(default=None, max_length=80)
@@ -864,6 +889,16 @@ def _email_update_service(
             d[name] = values.value(name, getattr(n, name))
     if n.body_type is not None:
         d["body_type"] = n.body_type
+    return d
+
+
+def _gmail_update_service(
+    n: NodeUpdate, node: AutomationNode, values: ServiceValues
+) -> dict[str, Any]:
+    """Update email content, and the Google integration only when given."""
+    d = _email_update_service(n, node, values)
+    if n.integration_id is not None:
+        d["integration_id"] = n.integration_id
     return d
 
 
@@ -988,6 +1023,15 @@ _NODE_FIELDS: dict[str, set[str]] = {
         "body",
         "body_type",
     },
+    "google_gmail_send_email": {
+        "integration_id",
+        "to_emails",
+        "cc_emails",
+        "bcc_emails",
+        "subject",
+        "body",
+        "body_type",
+    },
     "slack_write_message": {"channel", "text"},
     "create_row": {"table_id", "row_id", "values"},
     "update_row": {"table_id", "row_id", "values"},
@@ -1029,6 +1073,7 @@ def _report_unused(
 _TO_UPDATE_SERVICE: dict[str, Callable] = {
     "router": _router_update_service,
     "smtp_email": _email_update_service,
+    "google_gmail_send_email": _gmail_update_service,
     "slack_write_message": _slack_update_service,
     "update_row": _row_action_update_service,
     "delete_row": _row_action_update_service,

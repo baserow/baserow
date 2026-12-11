@@ -1,5 +1,6 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import IntegrationCreateEditModal from '@baserow/modules/core/components/integrations/IntegrationCreateEditModal'
+import { flushPromises } from '@vue/test-utils'
 import OAuthAccountForm from '@baserow/modules/integrations/oauthAccount/components/OAuthAccountForm'
 import {
   TEST_OAUTH_TYPE,
@@ -165,4 +166,42 @@ describe('IntegrationCreateEditModal', () => {
       registry.unregister('integration', 'test_oauth_save_first')
     }
   })
+
+  test.each([
+    { configured: true, createsItself: true },
+    { configured: false, createsItself: false },
+  ])(
+    'google creates itself from the sign-in only with the Baserow client: %j',
+    async ({ configured, createsItself }) => {
+      testApp.mock
+        .onGet('/integrations/oauth/google/config/')
+        .reply(200, { configured, redirect_uri: '' })
+      const application = { id: 1, workspace: { id: 1 }, integrations: [] }
+      const wrapper = await testApp.mount(IntegrationCreateEditModal, {
+        props: {
+          application,
+          create: true,
+          integrationType: testApp.getRegistry().get('integration', 'google'),
+          serviceTypes: ['google_gmail_send_email'],
+        },
+      })
+
+      wrapper.vm.show()
+      await flushPromises()
+
+      const buttons = document.body.querySelectorAll('.actions--right button')
+      expect(
+        [...buttons].map((b) => b.textContent.trim()).includes('action.create')
+      ).toBe(!createsItself)
+      const form = wrapper.findComponent(OAuthAccountForm)
+      // A custom client has to be saved before anyone signs in with it.
+      expect(form.exists()).toBe(createsItself)
+      if (createsItself) {
+        expect(form.props('serviceTypes')).toEqual(['google_gmail_send_email'])
+        const integration = { id: 9, type: 'google', name: 'Google' }
+        form.vm.$emit('created', integration)
+        expect(wrapper.emitted('created')).toEqual([[integration]])
+      }
+    }
+  )
 })

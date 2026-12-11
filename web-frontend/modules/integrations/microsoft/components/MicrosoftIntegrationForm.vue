@@ -1,8 +1,8 @@
 <template>
   <OAuthAccountForm v-bind="$attrs">
-    <template #account-detail="{ defaultValues }">
+    <template #account-detail="{ defaultValues, showsEmail }">
       <template v-if="defaultValues.account_type">
-        <template v-if="defaultValues.account_email">·</template>
+        <template v-if="showsEmail">·</template>
         {{ accountTypeLabel(defaultValues.account_type) }}
       </template>
     </template>

@@ -153,6 +153,7 @@ describe('Automation node types', () => {
       'goto',
       'wait',
       'slack_write_message',
+      'google_gmail_send_email',
     ])
   })
 
@@ -224,9 +225,9 @@ describe('Automation node types', () => {
     expect([createRow.image, updateRow.image]).toEqual([undefined, undefined])
     expect(aiAgent.iconColor).toBe('muted-blue')
     expect(smtp.iconColor).toBe('muted-red')
-    expect(slack.iconClass).toBe('iconoir-message-text')
+    expect(slack.iconClass).toBeNull()
     expect(slack.iconColor).toBe('darker-pink')
-    expect(slack.image).toBeUndefined()
+    expect(slack.image).toBe(registry.get('integration', 'slack_bot').image)
   })
 
   test('only action nodes that can benefit from a retry have an error policy', () => {
