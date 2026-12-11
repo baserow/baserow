@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from http import HTTPStatus
 from io import BytesIO, IOBase
+from tempfile import SpooledTemporaryFile
 from typing import Dict, List, Optional, Tuple, Union
 
 from django.conf import settings
@@ -120,6 +121,7 @@ def download_airtable_file(
                 download_file.url,
                 headers=headers,
                 timeout=AIRTABLE_REQUEST_TIMEOUT_SECONDS,
+                stream=True,
             )
         elif download_file.type == AIRTABLE_DOWNLOAD_FILE_TYPE_ATTACHMENT_ENDPOINT:
             response = AirtableHandler.fetch_attachment(
@@ -168,7 +170,10 @@ def download_airtable_file(
     # responses with Transfer-Encoding: chunked and Content-Encoding: gzip
     # where no Content-Length header is present.
     if file_size_bytes is None:
-        file_size_bytes = len(response.content)
+        try:
+            file_size_bytes = len(response.content)
+        except RequestException as e:
+            raise FileDownloadFailed(f"File {name} could not be downloaded: {e}")
 
     # Prevent upload to Baserow failures by excluding oversized files
     max_size_bytes = settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB
@@ -220,11 +225,17 @@ class AirtableFileImport:
         except FileDownloadFailed:
             raise KeyError(f"File '{name}' could not be downloaded")
 
-        stream = BytesIO(response.content)
-        try:
+        # Spooled to disk, so that a large file isn't held in memory.
+        with SpooledTemporaryFile(max_size=5 * 1024 * 1024) as stream:
+            try:
+                for chunk in response.iter_content(chunk_size=1024 * 1024):
+                    stream.write(chunk)
+            except RequestException:
+                raise KeyError(f"File '{name}' could not be downloaded")
+            finally:
+                response.close()
+            stream.seek(0)
             yield stream
-        finally:
-            stream.close()
 
     def close(self):
         pass
@@ -841,9 +852,10 @@ class AirtableHandler:
             headers["Range"] = "bytes=0-5"
 
             try:
+                # Closed, because the body of a streamed response is never read.
                 download_airtable_file(
                     file_name, download_file, init_data, request_id, cookies, headers
-                )
+                ).close()
             except FileDownloadFailed:
                 field_name = ""
                 table_name = ""
@@ -1486,6 +1498,9 @@ class AirtableHandler:
             progress.create_child_builder(represents_progress=300),
             download_files_buffer,
         )
+        # The raw Airtable data can be large, and only the converted copy is used
+        # from here on.
+        del schema, tables
 
         import_export_config = ImportExportConfig(
             # We are not yet downloading any role/permission data from airtable so

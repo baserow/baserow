@@ -1,5 +1,5 @@
 from datetime import datetime
-from itertools import groupby
+from itertools import batched, groupby
 from typing import Any, Optional
 
 from django.conf import settings
@@ -104,17 +104,21 @@ class SemanticSearchDataUpdaterType(SearchDataUpdaterType):
         }
         if row_ids is not None:
             # Ordered to avoid deadlocks when updating the same cells.
-            self.queue_model.objects_and_trash.bulk_create(
-                [
-                    self.queue_model(field_id=field_id, row_id=row_id, **marked)
-                    for field_id in sorted(set(field_ids))
-                    for row_id in sorted(set(row_ids))
-                ],
-                update_conflicts=True,
-                unique_fields=["field_id", "row_id"],
-                update_fields=list(marked),
-                batch_size=1000,
+            sorted_row_ids = sorted(set(row_ids))
+            pending_updates = (
+                self.queue_model(field_id=field_id, row_id=row_id, **marked)
+                for field_id in sorted(set(field_ids))
+                for row_id in sorted_row_ids
             )
+            # Created per batch, because `bulk_create` would otherwise hold an
+            # object for every cell in memory at once.
+            for batch in batched(pending_updates, 1000):
+                self.queue_model.objects_and_trash.bulk_create(
+                    batch,
+                    update_conflicts=True,
+                    unique_fields=["field_id", "row_id"],
+                    update_fields=list(marked),
+                )
             return
 
         # The rows are covered by the deletion of the whole field.

@@ -223,7 +223,7 @@ class DatabaseApplicationType(ApplicationType):
                     row_queryset = row_queryset.select_related("created_by")
                 if table.last_modified_by_column_added:
                     row_queryset = row_queryset.select_related("last_modified_by")
-                for row in row_queryset:
+                for row in row_queryset.iterator(chunk_size=2000):
                     serialized_row = DatabaseExportSerializedStructure.row(
                         id=row.id,
                         order=str(row.order),

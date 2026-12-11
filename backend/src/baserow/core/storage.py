@@ -1,8 +1,11 @@
 import os
 import posixpath
+import tempfile
+from contextlib import contextmanager
 from io import BytesIO
 from typing import BinaryIO, Collection, Iterator
 
+from django.conf import settings
 from django.core.files.storage import FileSystemStorage, Storage, default_storage
 
 from loguru import logger
@@ -65,28 +68,58 @@ class OverwritingStorageHandler:
         self.storage.save(name, content)
 
 
-def _create_storage_dir_if_missing_and_open(storage_location, storage=None) -> BinaryIO:
+def _buffers_written_files_in_memory(storage: Storage) -> bool:
+    """
+    :param storage: The storage a file is written to.
+    :return: Whether a file opened for writing is held in memory until it's closed.
+    """
+
+    from storages.backends.gcloud import GoogleCloudStorage
+    from storages.backends.s3 import S3Storage
+
+    return isinstance(storage, (S3Storage, GoogleCloudStorage))
+
+
+@contextmanager
+def _create_storage_dir_if_missing_and_open(
+    storage_location, storage=None
+) -> Iterator[BinaryIO]:
     """
     Attempts to open the provided storage location in binary overwriting write mode.
     If it encounters a FileNotFound error will attempt to create the folder structure
-    leading upto to the storage location and then open again.
+    leading upto to the storage location and then open again. For a storage that
+    buffers written files in memory, a local temporary file is yielded instead,
+    which is uploaded to the storage location when the block ends without an error.
 
     :param storage_location: The storage location to open and ensure folders for.
     :param storage: The storage to use, if None will use the default storage.
-    :return: The open file descriptor for the storage_location
+    :return: A context manager yielding the file to write to.
     """
 
     storage = storage or get_default_storage()
 
+    if _buffers_written_files_in_memory(storage):
+        # These storages keep a file opened for writing in memory until it's
+        # closed, so the memory would grow with the size of the file. A local
+        # temporary file is uploaded in parts instead.
+        with tempfile.TemporaryFile(dir=settings.FILE_UPLOAD_TEMP_DIR) as file:
+            yield file
+            file.seek(0)
+            OverwritingStorageHandler(storage).save(storage_location, file)
+        return
+
     try:
-        return storage.open(storage_location, "wb+")
+        file = storage.open(storage_location, "wb+")
     except FileNotFoundError:
         # django's file system storage will not attempt to creating a missing
         # EXPORT_FILES_DIRECTORY and instead will throw a FileNotFoundError.
         # So we first save an empty file which will create any missing directories
         # and then open again.
         storage.save(storage_location, BytesIO())
-        return storage.open(storage_location, "wb")
+        file = storage.open(storage_location, "wb")
+
+    with file:
+        yield file
 
 
 def storage_lists_by_prefix(storage: Storage) -> bool:

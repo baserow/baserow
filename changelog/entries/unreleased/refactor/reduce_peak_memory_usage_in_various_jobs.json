@@ -1,0 +1,9 @@
+{
+    "type": "refactor",
+    "message": "Reduce peak memory usage in various jobs",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}
