@@ -35,7 +35,8 @@
     "prosemirror-model": "1.25.11",
     "prosemirror-transform": "1.12.0",
     "prosemirror-view": "1.42.3",
-    "**/@mapbox/node-pre-gyp/tar": "^8.1.0"
+    "**/@mapbox/node-pre-gyp/tar": "^8.1.0",
+    "**/css-what": "^8.1.0"
   },
   "dependencies": {
     "@nuxtjs/i18n": "10.6.0",
