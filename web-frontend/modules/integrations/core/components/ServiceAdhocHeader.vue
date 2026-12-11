@@ -1,7 +1,7 @@
 <template>
-  <div class="local-baserow-adhoc-header__container">
-    <div class="local-baserow-adhoc-header">
-      <div class="local-baserow-adhoc-header__item">
+  <div class="service-adhoc-header__container">
+    <div class="service-adhoc-header">
+      <div class="service-adhoc-header__item">
         <ViewFilter
           v-if="filterableFields.length"
           read-only
@@ -12,7 +12,7 @@
           @changed="handleFiltersChange"
         ></ViewFilter>
       </div>
-      <div class="local-baserow-adhoc-header__item">
+      <div class="service-adhoc-header__item">
         <ViewSort
           v-if="sortableFields.length"
           read-only
@@ -23,7 +23,7 @@
         ></ViewSort>
       </div>
       <div class="flex-grow-1" />
-      <div class="local-baserow-adhoc-header__item">
+      <div class="service-adhoc-header__item">
         <ViewSearch
           v-if="searchableFields.length"
           read-only
