@@ -224,7 +224,7 @@ describe('GridView component', () => {
     }
   })
 
-  test('a field drag started twice moves once and stops when the grid closes', async () => {
+  test('a field drag moves once when started twice and ends on a lost mouseup', async () => {
     const testApp = new TestApp()
     try {
       const mockServer = testApp.mockServer
@@ -276,15 +276,28 @@ describe('GridView component', () => {
         dragging.getFieldLeft(target.id) +
         dragging.getFieldWidth(target) * 0.75
       const mousedown = { preventDefault() {}, clientX: 0, clientY: 0 }
+      const move = (buttons) =>
+        window.dispatchEvent(
+          new MouseEvent('mousemove', { clientX: dropX, buttons })
+        )
       dragging.start(field, mousedown)
       dragging.start(field, mousedown)
-      window.dispatchEvent(new MouseEvent('mousemove', { clientX: dropX }))
+      move(1)
+      window.dispatchEvent(new MouseEvent('mouseup', { clientX: dropX }))
+      await flushPromises()
+      expect(reorders).toEqual([1])
+
+      // A move without the button pressed means the mouseup was lost, so the
+      // next click must not save the drag.
+      dragging.start(field, mousedown)
+      move(1)
+      move(0)
       window.dispatchEvent(new MouseEvent('mouseup', { clientX: dropX }))
       await flushPromises()
       expect(reorders).toEqual([1])
 
       wrapper.unmount()
-      window.dispatchEvent(new MouseEvent('mousemove', { clientX: dropX }))
+      move(1)
       window.dispatchEvent(new MouseEvent('mouseup', { clientX: dropX }))
       await flushPromises()
       expect(reorders).toEqual([1])
