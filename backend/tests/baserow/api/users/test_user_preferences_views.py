@@ -26,6 +26,7 @@ def test_update_user_preferences(api_client, data_fixture):
         "all_workspaces_view_mode": "expanded",
         "recently_viewed_view_mode": "table",
         "workspace_recently_viewed_view_mode": "table",
+        "whats_new_seen": [],
     }
 
     response = api_client.patch(
@@ -40,6 +41,7 @@ def test_update_user_preferences(api_client, data_fixture):
         "all_workspaces_view_mode": "compact",
         "recently_viewed_view_mode": "table",
         "workspace_recently_viewed_view_mode": "table",
+        "whats_new_seen": [],
     }
     user.profile.refresh_from_db()
     assert user.profile.preferences == {
@@ -100,4 +102,34 @@ def test_token_auth_exposes_user_preferences(api_client, data_fixture):
         "all_workspaces_view_mode": "compact",
         "recently_viewed_view_mode": "table",
         "workspace_recently_viewed_view_mode": "table",
+        "whats_new_seen": [],
+    }
+
+
+@pytest.mark.django_db
+def test_update_whats_new_seen_preference(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    url = reverse("api:user:preferences")
+
+    response = api_client.patch(
+        url,
+        {"whats_new_seen": ["agent-builder", "dashboard-filters"]},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["whats_new_seen"] == ["agent-builder", "dashboard-filters"]
+
+    for invalid in ["agent-builder", [{"id": 1}], ["x" * 65], ["x"] * 201]:
+        response = api_client.patch(
+            url,
+            {"whats_new_seen": invalid},
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
+        assert response.status_code == HTTP_400_BAD_REQUEST, invalid
+
+    user.profile.refresh_from_db()
+    assert user.profile.preferences == {
+        "whats_new_seen": ["agent-builder", "dashboard-filters"]
     }

@@ -589,6 +589,7 @@ class CoreConfig(AppConfig):
             AllWorkspacesSortByPreferenceType,
             AllWorkspacesViewModePreferenceType,
             RecentlyViewedViewModePreferenceType,
+            WhatsNewSeenPreferenceType,
             WorkspaceRecentlyViewedViewModePreferenceType,
         )
         from baserow.core.user.registries import user_preference_type_registry
@@ -599,6 +600,7 @@ class CoreConfig(AppConfig):
         user_preference_type_registry.register(
             WorkspaceRecentlyViewedViewModePreferenceType()
         )
+        user_preference_type_registry.register(WhatsNewSeenPreferenceType())
 
         from baserow.core.auth_provider.auth_provider_types import (
             PasswordAuthProviderType,

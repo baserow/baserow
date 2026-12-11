@@ -1,4 +1,9 @@
-from baserow.core.user.registries import ChoiceUserPreferenceType
+from rest_framework import serializers
+
+from baserow.core.user.registries import (
+    ChoiceUserPreferenceType,
+    UserPreferenceType,
+)
 
 
 class AllWorkspacesSortByPreferenceType(ChoiceUserPreferenceType):
@@ -33,3 +38,19 @@ class WorkspaceRecentlyViewedViewModePreferenceType(ChoiceUserPreferenceType):
     type = "workspace_recently_viewed_view_mode"
     choices = ["table", "cards"]
     default = "table"
+
+
+class WhatsNewSeenPreferenceType(UserPreferenceType):
+    """
+    The ids of the features on the What's new page the user has already seen. The
+    features themselves ship with the web-frontend, which only keeps the ids that
+    still exist, so the list stays small.
+    """
+
+    type = "whats_new_seen"
+    default = []
+
+    def get_serializer_field(self) -> serializers.Field:
+        return serializers.ListField(
+            child=serializers.CharField(max_length=64), max_length=200
+        )

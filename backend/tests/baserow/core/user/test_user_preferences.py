@@ -96,4 +96,5 @@ def test_get_user_preferences_falls_back_to_the_default_for_invalid_values(
         "all_workspaces_view_mode": "compact",
         "recently_viewed_view_mode": "table",
         "workspace_recently_viewed_view_mode": "table",
+        "whats_new_seen": [],
     }
