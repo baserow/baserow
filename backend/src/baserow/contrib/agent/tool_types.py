@@ -5,6 +5,7 @@ from baserow.contrib.database.tools.views import get_view
 from baserow.contrib.database.views.exceptions import ViewDoesNotExist
 from baserow.core.tools import ToolContext
 
+from .constants import TOOL_MAX_RESULT_CHARACTERS
 from .database_previews import (
     database_name,
     database_reference,
@@ -228,6 +229,7 @@ class GetTableSchemaAgentToolType(DatabaseAgentToolType):
 class ListTableRowsAgentToolType(TableReadAgentToolType):
     type = "list_table_rows"
     function = rows.list_table_rows
+    max_result_characters = TOOL_MAX_RESULT_CHARACTERS
 
     def get_step_facts(
         self, ctx: ToolContext, arguments: dict[str, Any], result: Any

@@ -3,7 +3,7 @@ from typing import Any, TypedDict
 
 from pydantic_core import to_jsonable_python
 
-from baserow.contrib.agent.constants import ACTION_MAX_RESULT_CHARACTERS
+from baserow.contrib.agent.constants import TOOL_MAX_RESULT_CHARACTERS
 from baserow.contrib.agent.models import AgentAction
 from baserow.core.formula.types import BaserowFormulaObject
 from baserow.core.models import Workspace
@@ -234,11 +234,11 @@ class AgentActionType(Instance, ABC):
         :param action: The action called.
         :param result: What the service's dispatch returned.
         :return: What the model reads about the call, kept in the conversation:
-            the service's result, cut to ``ACTION_MAX_RESULT_CHARACTERS`` as it's
+            the service's result, cut to ``TOOL_MAX_RESULT_CHARACTERS`` as it's
             resent in every later turn.
         """
 
-        return fit_result(to_jsonable_python(result.data), ACTION_MAX_RESULT_CHARACTERS)
+        return fit_result(to_jsonable_python(result.data), TOOL_MAX_RESULT_CHARACTERS)
 
     def dispatch(
         self,

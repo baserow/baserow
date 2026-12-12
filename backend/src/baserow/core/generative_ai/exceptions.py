@@ -174,6 +174,41 @@ def is_out_of_credits(error: BaseException) -> bool:
     )
 
 
+# How providers word a request longer than the model's context, in a 400.
+CONTEXT_TOO_LARGE_ERROR_CODE = "context_length_exceeded"
+CONTEXT_TOO_LARGE_MESSAGES = (
+    "maximum context length",
+    "exceeds the context window",
+    "prompt is too long",
+    "exceeds the maximum number of tokens",
+)
+
+
+def is_context_too_large(error: BaseException) -> bool:
+    """
+    Providers answer a request longer than the model's context with a 413, or with
+    a 400 that says so: OpenAI and the compatible providers in its code or its
+    message, Anthropic and Google in its message.
+
+    :param error: A provider error, see `find_provider_error`.
+    :return: Whether the request was too long for the model.
+    """
+
+    status_code = get_provider_status_code(error)
+    if status_code == 413:
+        return True
+    if status_code != 400:
+        return False
+    body = _get_body(error)
+    # The OpenAI SDK keeps the `error` object itself as the body.
+    details = _get_error_object(error) or (body if isinstance(body, dict) else {})
+    message = details.get("message")
+    return details.get("code") == CONTEXT_TOO_LARGE_ERROR_CODE or (
+        isinstance(message, str)
+        and any(text in message for text in CONTEXT_TOO_LARGE_MESSAGES)
+    )
+
+
 def _is_fault_status(status_code: int) -> bool:
     return status_code in PROVIDER_FAULT_STATUS_CODES or status_code >= 500
 

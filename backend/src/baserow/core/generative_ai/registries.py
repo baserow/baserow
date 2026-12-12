@@ -31,6 +31,7 @@ from .exceptions import (
     find_provider_error,
     get_provider_status_code,
     get_user_friendly_error_message,
+    is_context_too_large,
     is_out_of_credits,
     is_transport_failure,
 )
@@ -1000,6 +1001,8 @@ class GenerativeAIModelType(Instance):
             return None
         if is_out_of_credits(provider_error):
             return ProviderFailure.OUT_OF_CREDITS
+        if is_context_too_large(provider_error):
+            return ProviderFailure.CONTEXT_TOO_LARGE
         status_code = get_provider_status_code(provider_error)
         if status_code is None:
             if is_transport_failure(provider_error):
@@ -1007,6 +1010,8 @@ class GenerativeAIModelType(Instance):
             return None
         if status_code == 401:
             return ProviderFailure.AUTH_FAILED
+        if status_code == 404:
+            return ProviderFailure.MODEL_NOT_FOUND
         if status_code == 429:
             return ProviderFailure.RATE_LIMITED
         if status_code in (408, 409) or status_code >= 500:
