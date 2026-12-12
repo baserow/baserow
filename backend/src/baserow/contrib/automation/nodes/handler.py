@@ -727,7 +727,9 @@ class AutomationNodeHandler:
     def _check_node_dispatch_limit(self, history_id: int) -> bool:
         """
         Increments and checks the per-run node dispatch counter. The counter
-        is keyed per workflow run and self-expires after the workflow timeout.
+        is keyed per workflow run and expires with the workflow timeout, unless
+        a node parks the run for longer: see
+        _keep_node_dispatch_count_while_waiting().
 
         This is a safety backstop against infinite loops, e.g. a misconfigured
         "Go to node".
@@ -737,6 +739,27 @@ class AutomationNodeHandler:
         cache.add(key, 0, settings.AUTOMATION_WORKFLOW_TIMEOUT_HOURS * 60 * 60)
         dispatch_count = cache.incr(key)
         return dispatch_count > settings.AUTOMATION_MAX_NODE_DISPATCHES_PER_RUN
+
+    def _keep_node_dispatch_count_while_waiting(
+        self, history_id: int, resume_at: datetime, now: datetime
+    ) -> None:
+        """
+        Makes the per-run node dispatch counter outlive a node parked until
+        `resume_at`: the workflow timeout counts from the end of the wait, so
+        the counter lives that long too and a long Wait node cannot let it
+        expire and reset the count while the run is still open. Only a parked
+        run pays for it, and the lifetime is never shortened, because another
+        node of the same run may be parked for longer.
+        """
+
+        key = self._node_dispatch_count_cache_key(history_id)
+        lifetime = (
+            math.ceil((resume_at - now).total_seconds())
+            + settings.AUTOMATION_WORKFLOW_TIMEOUT_HOURS * 60 * 60
+        )
+        remaining = cache.ttl(key)
+        if remaining is not None and remaining < lifetime:
+            cache.touch(key, lifetime)
 
     def _handle_simulation_notify(
         self, simulate_until_node: AutomationNode | None, node: AutomationNode
@@ -1039,6 +1062,23 @@ class AutomationNodeHandler:
             # worker freed. Like a deferred node, a pending one gets its data
             # later, through complete_pending_node(), where the retry condition
             # does not apply.
+            if self._has_too_many_waiting_runs(workflow_history):
+                # The run fails, but the workflow is not at fault: the run does
+                # not count towards disabling it. The failure handler saves the
+                # history it is given, through the node history.
+                node_history.workflow_history.excluded_from_error_limits = True
+                max_runs = settings.AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW
+                return self._handle_dispatch_failure(
+                    node,
+                    node_history,
+                    workflow_history,
+                    simulate_until_node,
+                    iteration_path,
+                    attempt,
+                    f"The workflow already has {max_runs} runs waiting, the most "
+                    "it can have at once.",
+                    retryable=False,
+                )
             return self._suspend_node(
                 node,
                 node_history,
@@ -1137,6 +1177,30 @@ class AutomationNodeHandler:
             current_iterations,
         )
 
+    def _has_too_many_waiting_runs(
+        self, workflow_history: AutomationWorkflowHistory
+    ) -> bool:
+        """
+        Whether the workflow already has as many runs parked by a Wait node as
+        `AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW` allows, counted across all
+        its published versions. The count stops at the bound, so it costs no
+        more however many runs wait. Runs parking at the same moment can all
+        pass, so the bound can be exceeded by at most one run per worker.
+        """
+
+        max_runs = settings.AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW
+        if not max_runs:
+            return False
+
+        waiting = AutomationNodeHistory.objects.filter(
+            status=HistoryStatusChoices.WAITING,
+            workflow_history__original_workflow_id=(
+                workflow_history.original_workflow_id
+            ),
+            workflow_history__status=HistoryStatusChoices.STARTED,
+        )
+        return waiting.values("id")[:max_runs].count() >= max_runs
+
     def _pending_node_countdown(self, resume_at: datetime, now: datetime) -> int:
         """
         Seconds before the resume task of a waiting node wakes up next: the
@@ -1186,6 +1250,10 @@ class AutomationNodeHandler:
             "current_iterations": current_iterations,
         }
         node_history.save()
+
+        self._keep_node_dispatch_count_while_waiting(
+            workflow_history.id, resume_at, now
+        )
 
         automation_node_dispatch_suspended.send(
             sender=self, node=node, node_history=node_history

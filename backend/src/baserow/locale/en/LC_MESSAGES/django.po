@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-09 10:46+0000\n"
+"POT-Creation-Date: 2026-12-10 09:16+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,11 +18,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/baserow/api/authentication.py:28
+#: src/baserow/api/authentication.py:32
 msgid "Token contained no recognizable user identification"
 msgstr ""
 
-#: src/baserow/api/authentication.py:43
+#: src/baserow/api/authentication.py:47
 msgid "User not found"
 msgstr ""
 
@@ -46,151 +46,155 @@ msgid ""
 "(%(automation_id)s)."
 msgstr ""
 
-#: src/baserow/contrib/automation/automation_init_application.py:29
+#: src/baserow/contrib/automation/automation_init_application.py:31
 msgid "Workflow"
 msgstr ""
 
-#: src/baserow/contrib/automation/automation_init_application.py:30
+#: src/baserow/contrib/automation/automation_init_application.py:32
 msgid "Local Baserow"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:26
+#: src/baserow/contrib/automation/nodes/actions.py:33
 msgid "Create automation node"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:27
+#: src/baserow/contrib/automation/nodes/actions.py:34
 #, python-format
 msgid "Node (%(node_id)s) created"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:91
+#: src/baserow/contrib/automation/nodes/actions.py:201
 msgid "Update automation node"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:92
+#: src/baserow/contrib/automation/nodes/actions.py:202
 #, python-format
 msgid "Node (%(node_id)s) updated"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:160
+#: src/baserow/contrib/automation/nodes/actions.py:270
 msgid "Delete automation node"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:161
+#: src/baserow/contrib/automation/nodes/actions.py:271
 #, python-format
 msgid "Node (%(node_id)s) deleted"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:218
+#: src/baserow/contrib/automation/nodes/actions.py:328
 msgid "Duplicate automation node"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:219
+#: src/baserow/contrib/automation/nodes/actions.py:329
 #, python-format
 msgid "Node (%(node_id)s) duplicated"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:290
+#: src/baserow/contrib/automation/nodes/actions.py:400
 msgid "Replace automation node"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:292
+#: src/baserow/contrib/automation/nodes/actions.py:402
 #, python-format
 msgid ""
 "Node (%(node_id)s) changed from a type of %(original_node_type)s to "
 "%(node_type)s"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:378
+#: src/baserow/contrib/automation/nodes/actions.py:488
 msgid "Moved automation node"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/actions.py:379
+#: src/baserow/contrib/automation/nodes/actions.py:489
 #, python-format
 msgid "Node (%(node_id)s) moved"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:182
+#: src/baserow/contrib/automation/nodes/node_types.py:212
 msgid "Local Baserow create row"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:201
+#: src/baserow/contrib/automation/nodes/node_types.py:233
 msgid "Local Baserow update row"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:218
+#: src/baserow/contrib/automation/nodes/node_types.py:261
 msgid "Local Baserow delete row"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:226
+#: src/baserow/contrib/automation/nodes/node_types.py:277
 msgid "Local Baserow get row"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:234
+#: src/baserow/contrib/automation/nodes/node_types.py:287
 msgid "Local Baserow list rows"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:242
+#: src/baserow/contrib/automation/nodes/node_types.py:297
 msgid "Local Baserow aggregate rows"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:250
+#: src/baserow/contrib/automation/nodes/node_types.py:305
 msgid "HTTP request"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:257
+#: src/baserow/contrib/automation/nodes/node_types.py:312
 msgid "Iterator"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:270
+#: src/baserow/contrib/automation/nodes/node_types.py:328
 msgid "Send email"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:301
+#: src/baserow/contrib/automation/nodes/node_types.py:359
 msgid "Response"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:329
+#: src/baserow/contrib/automation/nodes/node_types.py:390
 msgid "AI agent"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:336
+#: src/baserow/contrib/automation/nodes/node_types.py:397
 msgid "Router"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:402
+#: src/baserow/contrib/automation/nodes/node_types.py:466
 msgid "Branch"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:892
+#: src/baserow/contrib/automation/nodes/node_types.py:770
+msgid "Wait"
+msgstr ""
+
+#: src/baserow/contrib/automation/nodes/node_types.py:974
 msgid "Local Baserow rows created"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:900
+#: src/baserow/contrib/automation/nodes/node_types.py:984
 msgid "Local Baserow rows updated"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:908
+#: src/baserow/contrib/automation/nodes/node_types.py:994
 msgid "Local Baserow rows deleted"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:924
+#: src/baserow/contrib/automation/nodes/node_types.py:1012
 msgid "Periodic trigger"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:931
+#: src/baserow/contrib/automation/nodes/node_types.py:1019
 msgid "HTTP trigger"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:938
+#: src/baserow/contrib/automation/nodes/node_types.py:1026
 msgid "Email trigger"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/node_types.py:957
+#: src/baserow/contrib/automation/nodes/node_types.py:1045
 msgid "Slack write message"
 msgstr ""
 
-#: src/baserow/contrib/automation/nodes/registries.py:51
+#: src/baserow/contrib/automation/nodes/registries.py:52
 msgid "Unnamed node"
 msgstr ""
 
@@ -199,22 +203,27 @@ msgstr ""
 msgid "%(name)s workflow was disabled."
 msgstr ""
 
-#: src/baserow/contrib/automation/tools/nodes.py:374
+#: src/baserow/contrib/automation/tools/automations.py:37
+#, python-format
+msgid "Creating automation %(name)s..."
+msgstr ""
+
+#: src/baserow/contrib/automation/tools/nodes.py:433
 #, python-format
 msgid "Creating node %(label)s..."
 msgstr ""
 
-#: src/baserow/contrib/automation/tools/nodes.py:581
+#: src/baserow/contrib/automation/tools/nodes.py:701
 #, python-format
 msgid "Updating node %(node_id)s..."
 msgstr ""
 
-#: src/baserow/contrib/automation/tools/nodes.py:633
+#: src/baserow/contrib/automation/tools/nodes.py:754
 #, python-format
 msgid "Deleting node %(node_id)s..."
 msgstr ""
 
-#: src/baserow/contrib/automation/tools/workflows.py:287
+#: src/baserow/contrib/automation/tools/workflows.py:321
 #, python-format
 msgid "Creating workflow %(name)s..."
 msgstr ""
@@ -332,21 +341,21 @@ msgstr ""
 msgid "Data source \"%(data_source_name)s\" (%(data_source_id)s) updated"
 msgstr ""
 
-#: src/baserow/contrib/dashboard/data_sources/service.py:148
+#: src/baserow/contrib/dashboard/data_sources/service.py:150
 msgid "Data source"
 msgstr ""
 
-#: src/baserow/contrib/dashboard/tools/dashboards.py:104
+#: src/baserow/contrib/dashboard/tools/dashboards.py:77
 #, python-format
 msgid "Creating dashboard %(name)s..."
 msgstr ""
 
-#: src/baserow/contrib/dashboard/tools/widgets.py:468
+#: src/baserow/contrib/dashboard/tools/widgets.py:471
 #, python-format
 msgid "Creating widget %(title)s..."
 msgstr ""
 
-#: src/baserow/contrib/dashboard/tools/widgets.py:571
+#: src/baserow/contrib/dashboard/tools/widgets.py:575
 #, python-format
 msgid "Updating widget %(id)s..."
 msgstr ""
@@ -386,153 +395,236 @@ msgstr ""
 msgid "Widget \"%(widget_title)s\" (%(widget_id)s) deleted"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:1468
+#: src/baserow/contrib/integrations/core/service_types.py:2269
 msgid "Branch taken"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:1473
+#: src/baserow/contrib/integrations/core/service_types.py:2274
 msgid "Label"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:1475
+#: src/baserow/contrib/integrations/core/service_types.py:2276
 msgid "The label of the branch that matched the condition."
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:1668
+#: src/baserow/contrib/integrations/core/service_types.py:2469
 msgid "Condition"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:1670
+#: src/baserow/contrib/integrations/core/service_types.py:2471
 msgid "Whether the condition evaluated to true and the jump was followed."
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2120
+#: src/baserow/contrib/integrations/core/service_types.py:2647
+msgid "Wait until"
+msgstr ""
+
+#: src/baserow/contrib/integrations/core/service_types.py:2648
+msgid "The date and time the node waited until."
+msgstr ""
+
+#: src/baserow/contrib/integrations/core/service_types.py:2653
+msgid "Seconds"
+msgstr ""
+
+#: src/baserow/contrib/integrations/core/service_types.py:2654
+msgid "The number of seconds waited."
+msgstr ""
+
+#: src/baserow/contrib/integrations/core/service_types.py:2660
+msgid "Resumed at"
+msgstr ""
+
+#: src/baserow/contrib/integrations/core/service_types.py:2661
+msgid "When the wait ended."
+msgstr ""
+
+#: src/baserow/contrib/integrations/core/service_types.py:3202
 msgid "Previous scheduled run"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2124
+#: src/baserow/contrib/integrations/core/service_types.py:3206
 msgid "Next scheduled run"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2816
+#: src/baserow/contrib/integrations/core/service_types.py:3943
 msgid "Name"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2817
+#: src/baserow/contrib/integrations/core/service_types.py:3944
 msgid "Address"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2822
+#: src/baserow/contrib/integrations/core/service_types.py:3949
 msgid "From"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2825
+#: src/baserow/contrib/integrations/core/service_types.py:3952
 msgid "To"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2830
+#: src/baserow/contrib/integrations/core/service_types.py:3957
 msgid "Cc"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2835
+#: src/baserow/contrib/integrations/core/service_types.py:3962
 msgid "Reply to"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2838
+#: src/baserow/contrib/integrations/core/service_types.py:3965
 msgid "Recipient"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2839
+#: src/baserow/contrib/integrations/core/service_types.py:3966
 msgid "Recipient tag"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2840
+#: src/baserow/contrib/integrations/core/service_types.py:3967
 msgid "Subject"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2841
+#: src/baserow/contrib/integrations/core/service_types.py:3968
 msgid "Body (text)"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2842
+#: src/baserow/contrib/integrations/core/service_types.py:3969
 msgid "Body (HTML)"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2845
+#: src/baserow/contrib/integrations/core/service_types.py:3972
 msgid "Body (text) truncated"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2849
+#: src/baserow/contrib/integrations/core/service_types.py:3976
 msgid "Body (HTML) truncated"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2851
+#: src/baserow/contrib/integrations/core/service_types.py:3978
 msgid "Message ID"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2852
+#: src/baserow/contrib/integrations/core/service_types.py:3979
 msgid "In reply to"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2853
+#: src/baserow/contrib/integrations/core/service_types.py:3980
 msgid "Received at"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2856
+#: src/baserow/contrib/integrations/core/service_types.py:3983
 msgid "Attachments"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2860
+#: src/baserow/contrib/integrations/core/service_types.py:3987
 msgid "Filename"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2863
+#: src/baserow/contrib/integrations/core/service_types.py:3990
 msgid "Content type"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2865
+#: src/baserow/contrib/integrations/core/service_types.py:3992
 msgid "Size"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2871
+#: src/baserow/contrib/integrations/core/service_types.py:3998
 msgid "Sender validated"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2875
+#: src/baserow/contrib/integrations/core/service_types.py:4002
 msgid "DKIM verified domains"
 msgstr ""
 
-#: src/baserow/contrib/integrations/core/service_types.py:2878
+#: src/baserow/contrib/integrations/core/service_types.py:4005
 msgid "Remote IP"
 msgstr ""
 
-#: src/baserow/contrib/integrations/local_baserow/service_types.py:2021
+#: src/baserow/contrib/integrations/local_baserow/service_types.py:2310
 msgid "No rows found"
 msgstr ""
 
-#: src/baserow/contrib/integrations/local_baserow/service_types.py:2707
+#: src/baserow/contrib/integrations/local_baserow/service_types.py:3056
 #, python-format
 msgid "The %(operation)s action can process at most %(limit)s rows at once."
 msgstr ""
 
-#: src/baserow/contrib/integrations/local_baserow/service_types.py:3073
+#: src/baserow/contrib/integrations/local_baserow/service_types.py:3433
 #, python-format
 msgid ""
 "The batch delete rows action can process at most %(limit)s rows at once."
 msgstr ""
 
-#: src/baserow/contrib/integrations/slack/service_types.py:260
+#: src/baserow/contrib/integrations/mcp/actions.py:14
+#: src/baserow/contrib/integrations/oauth_account/actions.py:15
+#, python-format
+msgid "in application \"%(application_name)s\" (%(application_id)s)."
+msgstr ""
+
+#: src/baserow/contrib/integrations/mcp/actions.py:44
+msgid "Update MCP server tools"
+msgstr ""
+
+#: src/baserow/contrib/integrations/mcp/actions.py:45
+#, python-format
+msgid ""
+"Tools of MCP server \"%(integration_name)s\" (%(integration_id)s) updated"
+msgstr ""
+
+#: src/baserow/contrib/integrations/mcp/actions.py:96
+msgid "Connect MCP server account"
+msgstr ""
+
+#: src/baserow/contrib/integrations/mcp/actions.py:98
+#, python-format
+msgid ""
+"Account connected to MCP server \"%(integration_name)s\" (%(integration_id)s)"
+msgstr ""
+
+#: src/baserow/contrib/integrations/mcp/actions.py:138
+msgid "Disconnect MCP server account"
+msgstr ""
+
+#: src/baserow/contrib/integrations/mcp/actions.py:140
+#, python-format
+msgid ""
+"Account disconnected from MCP server \"%(integration_name)s\" "
+"(%(integration_id)s)"
+msgstr ""
+
+#: src/baserow/contrib/integrations/oauth_account/actions.py:49
+msgid "Connect account"
+msgstr ""
+
+#: src/baserow/contrib/integrations/oauth_account/actions.py:51
+#, python-format
+msgid ""
+"Account connected to integration \"%(integration_name)s\" "
+"(%(integration_id)s)"
+msgstr ""
+
+#: src/baserow/contrib/integrations/oauth_account/actions.py:105
+msgid "Disconnect account"
+msgstr ""
+
+#: src/baserow/contrib/integrations/oauth_account/actions.py:107
+#, python-format
+msgid ""
+"Account disconnected from integration \"%(integration_name)s\" "
+"(%(integration_id)s)"
+msgstr ""
+
+#: src/baserow/contrib/integrations/slack/service_types.py:269
 msgid "OK"
 msgstr ""
 
-#: src/baserow/contrib/integrations/slack/service_types.py:261
+#: src/baserow/contrib/integrations/slack/service_types.py:270
 msgid "Channel"
 msgstr ""
 
-#: src/baserow/contrib/integrations/slack/service_types.py:262
+#: src/baserow/contrib/integrations/slack/service_types.py:271
 msgid "Message timestamp"
 msgstr ""
 
-#: src/baserow/contrib/integrations/slack/service_types.py:272
+#: src/baserow/contrib/integrations/slack/service_types.py:281
 msgid "Data"
 msgstr ""

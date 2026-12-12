@@ -1525,6 +1525,80 @@ def test_update_periodic_trigger_with_unknown_timezone_is_a_misconfigured_servic
 
 
 @pytest.mark.django_db
+def test_update_wait_node_to_the_until_mode(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    workflow = data_fixture.create_automation_workflow(user)
+    node = data_fixture.create_core_wait_action_node(user=user, workflow=workflow)
+
+    payload = {
+        "service": {
+            "type": "wait",
+            "mode": "until",
+            "until": "'2026-12-25 09:00'",
+            "timezone": "Europe/Amsterdam",
+        }
+    }
+    response = api_client.patch(
+        reverse(API_URL_ITEM, kwargs={"node_id": node.id}),
+        payload,
+        **get_api_kwargs(token),
+    )
+
+    assert response.status_code == HTTP_200_OK
+    service = response.json()["service"]
+    assert service["mode"] == "until"
+    assert service["until"]["formula"] == "'2026-12-25 09:00'"
+    assert service["timezone"] == "Europe/Amsterdam"
+
+
+@pytest.mark.django_db
+def test_update_wait_node_with_unknown_timezone_is_a_misconfigured_service(
+    api_client, data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+    workflow = data_fixture.create_automation_workflow(user)
+    node = data_fixture.create_core_wait_action_node(user=user, workflow=workflow)
+
+    payload = {
+        "service": {
+            "type": "wait",
+            "mode": "until",
+            "timezone": "Middle/Earth",
+        }
+    }
+    response = api_client.patch(
+        reverse(API_URL_ITEM, kwargs={"node_id": node.id}),
+        payload,
+        **get_api_kwargs(token),
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json() == {
+        "error": "ERROR_AUTOMATION_NODE_MISCONFIGURED_SERVICE",
+        "detail": "The timezone `Middle/Earth` is not a valid timezone.",
+    }
+
+
+@pytest.mark.django_db
+def test_update_wait_node_with_unknown_mode(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    workflow = data_fixture.create_automation_workflow(user)
+    node = data_fixture.create_core_wait_action_node(user=user, workflow=workflow)
+
+    payload = {"service": {"type": "wait", "mode": "sometimes"}}
+    response = api_client.patch(
+        reverse(API_URL_ITEM, kwargs={"node_id": node.id}),
+        payload,
+        **get_api_kwargs(token),
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    service = node.service.specific
+    service.refresh_from_db()
+    assert service.mode == "duration"
+
+
+@pytest.mark.django_db
 def test_update_node_note_too_long(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     workflow = data_fixture.create_automation_workflow(user)

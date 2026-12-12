@@ -1,3 +1,4 @@
+import _ from 'lodash'
 import { Registerable } from '@baserow/modules/core/registry'
 import {
   ActionNodeTypeMixin,
@@ -33,6 +34,7 @@ import {
   CoreManualTriggerServiceType,
   CoreResponseServiceType,
   CoreStartWorkflowServiceType,
+  getFormulaText,
 } from '@baserow/modules/integrations/core/serviceTypes'
 import { AIAgentServiceType } from '@baserow/modules/integrations/ai/serviceTypes'
 import {
@@ -1567,8 +1569,15 @@ export class CoreGotoActionNodeType extends ActionNodeTypeMixin(
   }
 }
 
+// True while a wait node resolves the name of a data reference for its default
+// label. That name comes from the schema of the previous nodes, whose titles
+// are the labels of those nodes, so every unnamed wait node among them is asked
+// for its default label in turn.
+let resolvingWaitReferenceName = false
+
 export class CoreWaitActionNodeType extends ActionNodeTypeMixin(NodeType) {
-  // A wait only fails on its duration, which a retry evaluates the same way.
+  // A wait only fails on the duration or the date and time it is told to wait
+  // for, which a retry evaluates again from the same data.
   hasErrorPolicy = false
 
   static getType() {
@@ -1589,6 +1598,76 @@ export class CoreWaitActionNodeType extends ActionNodeTypeMixin(NodeType) {
 
   get serviceType() {
     return this.app.$registry.get('service', CoreWaitServiceType.getType())
+  }
+
+  /**
+   * Names an unnamed wait node after what it waits for: the number of seconds
+   * or the date and time, as its formula input shows them, with each data
+   * reference as the name of its data.
+   */
+  getDefaultLabel({ automation, node }) {
+    if (!node.service) {
+      return this.name
+    }
+    const untilMode = node.service.mode === 'until'
+    const formula = untilMode ? node.service.until : node.service.seconds
+    if (!formula?.formula) {
+      return this.name
+    }
+    if (formula.mode === 'advanced') {
+      return this.app.$i18n.t(
+        untilMode
+          ? 'nodeType.waitUntilGenericLabel'
+          : 'nodeType.waitDurationGenericLabel'
+      )
+    }
+
+    const referenceName = (path) => {
+      const parts = _.toPath(path)
+      // The wait nodes this lookup asks for their label don't look up their
+      // own references, otherwise the work would double with every unnamed
+      // wait node before this one.
+      if (resolvingWaitReferenceName) {
+        return parts.at(-1)
+      }
+      resolvingWaitReferenceName = true
+      try {
+        const workflow = this.app.$store.getters['automationWorkflow/getById'](
+          automation,
+          node.workflow
+        )
+        const dataProvider = this.app.$registry.get(
+          'automationDataProvider',
+          parts[0]
+        )
+        const title = dataProvider.getPathTitle(
+          { automation, workflow, node },
+          parts
+        )
+        if (title) {
+          return title
+        }
+      } catch {
+      } finally {
+        resolvingWaitReferenceName = false
+      }
+      return parts.at(-1)
+    }
+
+    const text = getFormulaText(this.app, formula, referenceName).trim()
+    if (!text) {
+      return this.name
+    }
+    if (untilMode) {
+      return this.app.$i18n.t('nodeType.waitUntilLabel', { target: text })
+    }
+    // The text is the formula as written, such as `60`, `2 * 30` or a field
+    // name, so only a literal `1` takes the singular.
+    return this.app.$i18n.t(
+      'nodeType.waitSecondsLabel',
+      { seconds: text },
+      text === '1' ? 1 : 2
+    )
   }
 }
 

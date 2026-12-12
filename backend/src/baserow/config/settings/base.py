@@ -1328,13 +1328,38 @@ AUTOMATION_HISTORY_PAGE_SIZE_LIMIT = int(
 AUTOMATION_WORKFLOW_RESPONSE_TIMEOUT_MAX_SECONDS = int(
     os.getenv("BASEROW_AUTOMATION_WORKFLOW_RESPONSE_TIMEOUT_MAX_SECONDS", 20)
 )
-# The longest a single Wait node may pause a run; a longer wait fails the node
-# rather than being shortened. This bounds one node, not the run: the waits of
-# a run (and the work between them) still count towards
-# AUTOMATION_WORKFLOW_TIMEOUT_HOURS, and the hourly sweep times out a run that
-# exceeds it. 6 hours leaves room for a few waits inside the default 24.
+# The longest a single Wait node may pause a run, in either mode; a longer wait
+# fails the node instead of being shortened. Time spent waiting does not count
+# towards AUTOMATION_WORKFLOW_TIMEOUT_HOURS, which counts from the end of the
+# last wait.
 AUTOMATION_WAIT_MAX_SECONDS = int(
-    os.getenv("BASEROW_AUTOMATION_WAIT_MAX_SECONDS", 6 * 60 * 60)
+    os.getenv("BASEROW_AUTOMATION_WAIT_MAX_SECONDS", 14 * 24 * 60 * 60)
+)
+# The largest random delay, in seconds, added to the resume of a Wait node in
+# "until" mode, so that runs waiting for the same moment (such as "09:00
+# tomorrow") do not all resume in the same second. The delay is only ever added
+# after the target, never before it, and is also at most a tenth of the wait, so
+# a short wait stays close to its target. 0 disables it.
+AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS = int(
+    os.getenv("BASEROW_AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS", 60)
+)
+# The most runs of one workflow that a Wait node may park at once. A run that
+# would park one more fails its Wait node instead, without counting towards
+# disabling the workflow. 0 disables the bound.
+#
+# What a parked run costs until it is due: its resume task is held in a Celery
+# worker's memory, at least 6 KB for a run outside an Iterator (more inside one,
+# as the task carries the rest of the run), plus about 1 KB in Redis, and the
+# task wakes up every 10 minutes to check whether the run is due.
+#
+# Worst case, with all 2000 runs of a workflow parked: about 12 MB of worker
+# memory and 3 wake-ups a second for that one workflow, and as much again for
+# every other workflow at the bound, as nothing yet bounds the runs parked per
+# workspace. A typical workflow parks far fewer runs and costs a fraction of
+# this. With 14-day waits, the default lets a workflow park about 140 new runs a
+# day.
+AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW = int(
+    os.getenv("BASEROW_AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW") or 2000
 )
 # The largest request body the HTTP trigger accepts. Every accepted body is kept
 # in the workflow's history and sample data, so larger ones are refused.

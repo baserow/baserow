@@ -5,9 +5,10 @@ covered on its own in `test_pending_node.py`.
 """
 
 from collections import defaultdict
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.test import override_settings
 from django.utils import timezone
 
@@ -35,8 +36,18 @@ NOW = "2026-10-30 12:00:00"
 NOW_ISO = "2026-10-30T12:00:00+00:00"
 
 
-def create_wait_workflow(data_fixture, seconds="5"):
-    """Trigger -> Wait(`seconds`) -> create row, with a started run."""
+@pytest.fixture(autouse=True)
+def no_wait_until_jitter(settings):
+    """Resume at the exact target, so the times below can be asserted."""
+
+    settings.AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS = 0
+
+
+def create_wait_workflow(data_fixture, seconds="5", **service_kwargs):
+    """
+    Trigger -> Wait(`seconds`) -> create row, with a started run. Any other
+    keyword argument is set on the Wait service.
+    """
 
     user = data_fixture.create_user()
     workflow = data_fixture.create_automation_workflow(
@@ -48,7 +59,7 @@ def create_wait_workflow(data_fixture, seconds="5"):
         reference_node=trigger_node,
         position="south",
         output="",
-        service_kwargs={"seconds": seconds},
+        service_kwargs={"seconds": seconds, **service_kwargs},
     )
     next_node = data_fixture.create_automation_node(
         type="create_row",
@@ -79,6 +90,12 @@ def dispatch_wait_node(data):
 def get_wait_node_history(data):
     return AutomationNodeHistory.objects.get(
         workflow_history=data["workflow_history"], node=data["wait_node"]
+    )
+
+
+def get_dispatch_count_cache_key(data):
+    return AutomationNodeHandler()._node_dispatch_count_cache_key(
+        data["workflow_history"].id
     )
 
 
@@ -231,10 +248,111 @@ def test_wait_node_fails_when_the_wait_exceeds_the_maximum(data_fixture):
     workflow_history.refresh_from_db()
     assert workflow_history.status == HistoryStatusChoices.ERROR
     assert workflow_history.message == error
+    assert workflow_history.excluded_from_error_limits is False
 
     node_history = get_wait_node_history(data)
     assert node_history.status == HistoryStatusChoices.ERROR
     assert node_history.message == error
+
+
+def park_run(data_fixture, workflow, node, node_status=HistoryStatusChoices.WAITING):
+    """Another run of `workflow`, still started, whose `node` has `node_status`."""
+
+    workflow_history = data_fixture.create_automation_workflow_history(
+        workflow=workflow, status=HistoryStatusChoices.STARTED
+    )
+    data_fixture.create_automation_node_history(
+        workflow_history=workflow_history, node=node, status=node_status
+    )
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW=2)
+def test_wait_node_fails_when_the_workflow_has_too_many_runs_waiting(data_fixture):
+    data = create_wait_workflow(data_fixture, seconds="5")
+    workflow_history = data["workflow_history"]
+    for _ in range(2):
+        park_run(data_fixture, data["workflow"], data["wait_node"])
+
+    result = dispatch_wait_node(data)
+
+    assert result is None
+    error = "The workflow already has 2 runs waiting, the most it can have at once."
+    workflow_history.refresh_from_db()
+    assert workflow_history.status == HistoryStatusChoices.ERROR
+    assert workflow_history.message == error
+    # The workflow is not at fault, so the run does not count towards
+    # disabling it.
+    assert workflow_history.excluded_from_error_limits is True
+
+    node_history = get_wait_node_history(data)
+    assert node_history.status == HistoryStatusChoices.ERROR
+    assert node_history.message == error
+    assert node_history.resume_at is None
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW=2)
+def test_wait_node_counts_only_the_runs_of_its_workflow_that_are_waiting(
+    data_fixture,
+):
+    data = create_wait_workflow(data_fixture, seconds="5")
+    park_run(data_fixture, data["workflow"], data["wait_node"])
+    # A run of the workflow whose node is working, and a run waiting in another
+    # workflow, do not count.
+    park_run(
+        data_fixture,
+        data["workflow"],
+        data["wait_node"],
+        node_status=HistoryStatusChoices.STARTED,
+    )
+    other = create_wait_workflow(data_fixture, seconds="5")
+    park_run(data_fixture, other["workflow"], other["wait_node"])
+
+    result = dispatch_wait_node(data)
+
+    assert result.task == RESUME_TASK
+    assert get_wait_node_history(data).status == HistoryStatusChoices.WAITING
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_MAX_WAITING_RUNS_PER_WORKFLOW=0)
+def test_wait_node_has_no_bound_on_waiting_runs_when_disabled(data_fixture):
+    data = create_wait_workflow(data_fixture, seconds="5")
+    park_run(data_fixture, data["workflow"], data["wait_node"])
+
+    result = dispatch_wait_node(data)
+
+    assert result.task == RESUME_TASK
+    assert get_wait_node_history(data).status == HistoryStatusChoices.WAITING
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WORKFLOW_TIMEOUT_HOURS=1)
+def test_wait_node_keeps_the_dispatch_count_until_the_run_can_time_out(data_fixture):
+    # The run timeout counts from the end of the wait, so the counter of a run
+    # parked for longer than the timeout lives for the wait plus the timeout.
+    data = create_wait_workflow(data_fixture, seconds="7200")
+    key = get_dispatch_count_cache_key(data)
+
+    dispatch_wait_node(data)
+
+    assert cache.get(key) == 1
+    assert 10800 - 60 < cache.ttl(key) <= 10800
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WORKFLOW_TIMEOUT_HOURS=1)
+def test_wait_node_never_shortens_the_dispatch_count_lifetime(data_fixture):
+    # Another node of the same run is already parked for much longer.
+    data = create_wait_workflow(data_fixture, seconds="5")
+    key = get_dispatch_count_cache_key(data)
+    cache.set(key, 3, 100000)
+
+    dispatch_wait_node(data)
+
+    assert cache.get(key) == 4
+    assert 100000 - 60 < cache.ttl(key) <= 100000
 
 
 @pytest.mark.django_db
@@ -355,3 +473,193 @@ def test_wait_node_export_import_keeps_the_seconds_formula(data_fixture):
 
     assert imported.get_type().type == "wait"
     assert imported.service.specific.seconds["formula"] == "5"
+
+
+# The wait until mode -------------------------------------------------------
+
+TARGET_ISO = "2026-10-30T13:00:00+00:00"
+
+
+@pytest.mark.django_db
+def test_wait_node_suspends_the_run_until_the_target(data_fixture):
+    data = create_wait_workflow(
+        data_fixture,
+        mode="until",
+        until="'2026-10-30 14:00'",
+        timezone="Europe/Amsterdam",
+    )
+    workflow_history = data["workflow_history"]
+
+    with freeze_time(NOW):
+        result = dispatch_wait_node(data)
+
+    node_history = get_wait_node_history(data)
+    assert isinstance(result, Signature)
+    assert result.task == RESUME_TASK
+    assert result.args == (node_history.id,)
+
+    assert node_history.status == HistoryStatusChoices.WAITING
+    assert node_history.resume_at == datetime(2026, 10, 30, 13, 0, tzinfo=UTC)
+    assert node_history.resume_state == {
+        "state": {"wait_until": TARGET_ISO},
+        "current_iterations": None,
+    }
+
+    assert not AutomationNodeHistory.objects.filter(node=data["next_node"]).exists()
+    workflow_history.refresh_from_db()
+    assert workflow_history.status == HistoryStatusChoices.STARTED
+
+
+@pytest.mark.django_db
+def test_wait_node_resumes_the_run_once_the_target_has_passed(data_fixture):
+    data = create_wait_workflow(
+        data_fixture, mode="until", until="'2026-10-30T13:00:00Z'"
+    )
+    workflow_history = data["workflow_history"]
+    with freeze_time(NOW):
+        dispatch_wait_node(data)
+    node_history = get_wait_node_history(data)
+
+    with (
+        freeze_time("2026-10-30 13:00:01"),
+        patch.object(
+            resume_pending_node_celery_task, "replace", side_effect=lambda sig: sig
+        ),
+    ):
+        result = resume_pending_node_celery_task.run(node_history.id)
+
+    assert_dispatches_next_node(result, data["next_node"], workflow_history)
+
+    node_history.refresh_from_db()
+    assert node_history.status == HistoryStatusChoices.SUCCESS
+    assert node_history.resume_state is None
+    assert AutomationNodeResult.objects.get(node_history=node_history).result == {
+        "wait_until": TARGET_ISO,
+        "resumed_at": "2026-10-30T13:00:01+00:00",
+    }
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_UNTIL_JITTER_MAX_SECONDS=30)
+def test_wait_node_until_resumes_after_a_random_delay(data_fixture):
+    """The delay moves the resume only: the result still has the target."""
+
+    data = create_wait_workflow(
+        data_fixture, mode="until", until="'2026-10-30T13:00:00Z'"
+    )
+    workflow_history = data["workflow_history"]
+    with (
+        freeze_time(NOW),
+        patch(
+            "baserow.contrib.integrations.core.service_types.random.uniform",
+            return_value=12.5,
+        ),
+    ):
+        dispatch_wait_node(data)
+
+    node_history = get_wait_node_history(data)
+    assert node_history.status == HistoryStatusChoices.WAITING
+    assert node_history.resume_at == datetime(
+        2026, 10, 30, 13, 0, 12, 500000, tzinfo=UTC
+    )
+
+    with (
+        freeze_time("2026-10-30 13:00:13"),
+        patch.object(
+            resume_pending_node_celery_task, "replace", side_effect=lambda sig: sig
+        ),
+    ):
+        result = resume_pending_node_celery_task.run(node_history.id)
+
+    assert_dispatches_next_node(result, data["next_node"], workflow_history)
+    assert AutomationNodeResult.objects.get(node_history=node_history).result == {
+        "wait_until": TARGET_ISO,
+        "resumed_at": "2026-10-30T13:00:13+00:00",
+    }
+
+
+@pytest.mark.django_db
+def test_wait_node_until_a_past_target_completes_at_once(data_fixture):
+    """A run that is late for its target goes ahead rather than failing."""
+
+    data = create_wait_workflow(
+        data_fixture, mode="until", until="'2026-10-30T08:00:00Z'"
+    )
+
+    with freeze_time(NOW):
+        result = dispatch_wait_node(data)
+
+    assert_dispatches_next_node(result, data["next_node"], data["workflow_history"])
+
+    node_history = get_wait_node_history(data)
+    assert node_history.status == HistoryStatusChoices.SUCCESS
+    assert node_history.resume_at is None
+    assert node_history.resume_state is None
+    assert AutomationNodeResult.objects.get(node_history=node_history).result == {
+        "wait_until": "2026-10-30T08:00:00+00:00",
+        "resumed_at": NOW_ISO,
+    }
+
+
+@pytest.mark.django_db
+def test_wait_node_fails_on_a_target_that_is_not_a_date(data_fixture):
+    data = create_wait_workflow(data_fixture, mode="until", until="'tomorrow'")
+    workflow_history = data["workflow_history"]
+
+    result = dispatch_wait_node(data)
+
+    assert result is None
+    workflow_history.refresh_from_db()
+    assert workflow_history.status == HistoryStatusChoices.ERROR
+
+    node_history = get_wait_node_history(data)
+    assert node_history.status == HistoryStatusChoices.ERROR
+    assert 'Value error for property "until"' in node_history.message
+    assert node_history.resume_at is None
+    assert node_history.resume_state is None
+
+
+def export_and_import_wait_node(data_fixture, data, remove_keys=()):
+    handler = AutomationNodeHandler()
+    serialized = handler.export_node(data["wait_node"])
+    for key in remove_keys:
+        del serialized["service"][key]
+
+    target_workflow = data_fixture.create_automation_workflow(user=data["user"])
+    id_mapping = defaultdict(MirrorDict)
+    id_mapping["services"] = {}
+    [imported] = handler.import_nodes(target_workflow, [serialized], id_mapping)
+    return imported.service.specific
+
+
+@pytest.mark.django_db
+def test_wait_node_export_import_keeps_the_until_mode(data_fixture):
+    data = create_wait_workflow(
+        data_fixture,
+        mode="until",
+        until="'2026-12-25 09:00'",
+        timezone="Europe/Amsterdam",
+    )
+
+    service = export_and_import_wait_node(data_fixture, data)
+
+    assert service.mode == "until"
+    assert service.until["formula"] == "'2026-12-25 09:00'"
+    assert service.timezone == "Europe/Amsterdam"
+    assert service.seconds["formula"] == "5"
+
+
+@pytest.mark.django_db
+def test_wait_node_import_of_an_older_export_is_a_duration_node(data_fixture):
+    """An export made before the until mode existed has none of its keys."""
+
+    data = create_wait_workflow(data_fixture, seconds="5")
+
+    service = export_and_import_wait_node(
+        data_fixture, data, remove_keys=["mode", "until", "timezone"]
+    )
+    service.refresh_from_db()
+
+    assert service.mode == "duration"
+    assert service.timezone == "UTC"
+    assert service.seconds["formula"] == "5"
