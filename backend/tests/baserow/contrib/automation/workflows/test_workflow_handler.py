@@ -2,7 +2,8 @@ import datetime
 import re
 from unittest.mock import MagicMock, patch
 
-from django.db import connection
+from django.core.cache import cache
+from django.db import connection, transaction
 from django.db.models import QuerySet
 from django.db.utils import IntegrityError
 from django.test import override_settings
@@ -44,6 +45,7 @@ from baserow.contrib.automation.workflows.exceptions import (
     AutomationWorkflowTooManyErrors,
 )
 from baserow.contrib.automation.workflows.handler import AutomationWorkflowHandler
+from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.integrations.core.constants import PERIODIC_INTERVAL_DAY
 from baserow.contrib.integrations.core.inbound_email import InboundEmail
 from baserow.contrib.integrations.core.models import (
@@ -1955,7 +1957,6 @@ def test_async_start_workflow_queues_celery_task_on_commit(
     # Ensure the workflow_id is the cloned workflow, not the draft
     assert history.workflow_id != workflow.id
 
-    mock_on_commit.assert_called_once()
     mock_start_workflow_celery_task.delay.assert_not_called()
 
     mock_on_commit.call_args.args[0]()
@@ -2333,10 +2334,15 @@ def test_async_start_workflow_unknown_exception(
 
 
 @pytest.mark.django_db
-def test_ensure_published_for_run_creates_new_clone(data_fixture):
+def test_ensure_published_for_run_creates_new_clone(
+    data_fixture, django_capture_on_commit_callbacks
+):
     workflow = data_fixture.create_automation_workflow()
 
-    cloned_workflow = AutomationWorkflowHandler()._ensure_published_for_run(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        cloned_workflow = AutomationWorkflowHandler()._ensure_published_for_run(
+            workflow
+        )
 
     # Ensure that the cloned workflow is a new workflow
     assert cloned_workflow.id != workflow.id
@@ -2345,25 +2351,31 @@ def test_ensure_published_for_run_creates_new_clone(data_fixture):
 
 
 @pytest.mark.django_db
-def test_ensure_published_for_run_creates_new_after_workflow_update(data_fixture):
+def test_ensure_published_for_run_creates_new_after_workflow_update(
+    data_fixture, django_capture_on_commit_callbacks
+):
     workflow = data_fixture.create_automation_workflow()
 
     handler = AutomationWorkflowHandler()
 
-    cloned_workflow_1 = handler._ensure_published_for_run(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        cloned_workflow_1 = handler._ensure_published_for_run(workflow)
 
     # Set the dirty flag to trigger a new clone
     cache_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
     global_cache.update(cache_key, lambda _: True)
 
-    cloned_workflow_2 = handler._ensure_published_for_run(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        cloned_workflow_2 = handler._ensure_published_for_run(workflow)
 
     # Because the workflow was updated, a new clone should be created
     assert cloned_workflow_1.id != cloned_workflow_2.id
 
 
 @pytest.mark.django_db
-def test_ensure_published_for_run_reuse_automation(data_fixture):
+def test_ensure_published_for_run_reuse_automation(
+    data_fixture, django_capture_on_commit_callbacks
+):
     """
     If a cloned automation exists and is still fresh (no edits to draft
     since publish), we should reuse it rather than creating a new clone.
@@ -2373,9 +2385,11 @@ def test_ensure_published_for_run_reuse_automation(data_fixture):
 
     handler = AutomationWorkflowHandler()
 
-    cloned_workflow = handler._ensure_published_for_run(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        cloned_workflow = handler._ensure_published_for_run(workflow)
 
-    second_cloned_workflow = handler._ensure_published_for_run(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        second_cloned_workflow = handler._ensure_published_for_run(workflow)
 
     assert cloned_workflow.automation_id == second_cloned_workflow.automation_id
 
@@ -2383,6 +2397,7 @@ def test_ensure_published_for_run_reuse_automation(data_fixture):
 @pytest.mark.django_db
 def test_ensure_published_for_run_makes_a_new_clone_when_the_flag_is_gone(
     data_fixture,
+    django_capture_on_commit_callbacks,
 ):
     """
     The flags expire. Without one, nothing tells whether the workflow changed since
@@ -2393,24 +2408,31 @@ def test_ensure_published_for_run_makes_a_new_clone_when_the_flag_is_gone(
     workflow = data_fixture.create_automation_workflow()
     handler = AutomationWorkflowHandler()
 
-    cloned_workflow_1 = handler._ensure_published_for_run(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        cloned_workflow_1 = handler._ensure_published_for_run(workflow)
 
     # What an expired flag leaves behind.
     global_cache.invalidate(WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id))
 
-    cloned_workflow_2 = handler._ensure_published_for_run(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        cloned_workflow_2 = handler._ensure_published_for_run(workflow)
 
     assert cloned_workflow_1.id != cloned_workflow_2.id
 
 
 @pytest.mark.django_db
-def test_ensure_published_for_run_ignores_published_workflow_states(data_fixture):
+def test_ensure_published_for_run_ignores_published_workflow_states(
+    data_fixture, django_capture_on_commit_callbacks
+):
     workflow = data_fixture.create_automation_workflow()
     handler = AutomationWorkflowHandler()
 
-    published_workflow = handler.publish(workflow)
-    clone = handler._ensure_published_for_run(workflow)
-    second_clone = handler._ensure_published_for_run(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        published_workflow = handler.publish(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        clone = handler._ensure_published_for_run(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        second_clone = handler._ensure_published_for_run(workflow)
 
     assert published_workflow.state == WorkflowState.LIVE
     assert clone.id != published_workflow.id
@@ -2421,8 +2443,10 @@ def test_ensure_published_for_run_ignores_published_workflow_states(data_fixture
     handler.update_workflow(workflow, state=WorkflowState.PAUSED)
     published_workflow.refresh_from_db()
 
-    clone_after = handler._ensure_published_for_run(workflow)
-    second_clone_after = handler._ensure_published_for_run(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        clone_after = handler._ensure_published_for_run(workflow)
+    with django_capture_on_commit_callbacks(execute=True):
+        second_clone_after = handler._ensure_published_for_run(workflow)
 
     assert published_workflow.state == WorkflowState.PAUSED
     assert clone_after.id == clone.id
@@ -3163,7 +3187,6 @@ def test_undoing_an_unrelated_update_keeps_the_test_run_starter(data_fixture):
 
 @pytest.mark.django_db(transaction=True)
 def test_publishing_leaves_the_draft_dirty_flag_alone(data_fixture):
-    from django.db import transaction
 
     workflow = data_fixture.create_automation_workflow()
     dirty_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
@@ -3187,11 +3210,11 @@ def test_publishing_leaves_the_draft_dirty_flag_alone(data_fixture):
 def test_a_draft_edit_during_a_publication_gives_the_next_test_run_a_new_clone(
     data_fixture,
 ):
-    from django.db import transaction
 
     workflow = data_fixture.create_automation_workflow()
     handler = AutomationWorkflowHandler()
-    old_clone = handler._ensure_published_for_run(workflow)
+    with transaction.atomic():
+        old_clone = handler._ensure_published_for_run(workflow)
 
     with transaction.atomic():
         handler.publish(workflow)
@@ -3201,7 +3224,8 @@ def test_a_draft_edit_during_a_publication_gives_the_next_test_run_a_new_clone(
             WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id), lambda _: True
         )
 
-    assert handler._ensure_published_for_run(workflow).id != old_clone.id
+    with transaction.atomic():
+        assert handler._ensure_published_for_run(workflow).id != old_clone.id
 
 
 @pytest.mark.django_db
@@ -3535,3 +3559,218 @@ def test_only_publication_activates_a_periodic_trigger(data_fixture):
 
     published = AutomationWorkflowHandler().publish(trigger.workflow)
     assert published.get_trigger().service.specific.next_run_at is not None
+
+
+@pytest.mark.django_db
+def test_ensure_published_for_run_refreshes_a_locally_cached_dirty_flag(
+    data_fixture, django_capture_on_commit_callbacks
+):
+    """An edit from another process must invalidate a locally cached clean flag."""
+
+    workflow = data_fixture.create_automation_workflow()
+    handler = AutomationWorkflowHandler()
+    with django_capture_on_commit_callbacks(execute=True):
+        first_clone = handler._ensure_published_for_run(workflow)
+    key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
+    assert global_cache.get(key) is False
+
+    # Another process marks the draft dirty without changing this local cache.
+    cache.set(global_cache._get_versioned_cache_key(key), True)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        second_clone = handler._ensure_published_for_run(workflow)
+    assert second_clone.id != first_clone.id
+
+
+@pytest.mark.django_db(transaction=True)
+def test_mark_workflow_changed_waits_for_commit(data_fixture):
+    """An uncommitted edit must not invalidate a reusable clone."""
+
+    workflow = data_fixture.create_automation_workflow()
+    handler = AutomationWorkflowHandler()
+    with transaction.atomic():
+        clone = handler._ensure_published_for_run(workflow)
+    key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
+
+    with transaction.atomic():
+        handler.mark_workflow_changed(workflow.id)
+        assert global_cache.get(key, default=True) is False
+
+    assert global_cache.get(key, default=True) is True
+    with transaction.atomic():
+        assert handler._ensure_published_for_run(workflow).id != clone.id
+
+
+@pytest.mark.django_db(transaction=True)
+def test_mark_workflow_changed_is_discarded_on_rollback(data_fixture):
+    """A rolled-back edit leaves the previous clone reusable."""
+
+    workflow = data_fixture.create_automation_workflow()
+    handler = AutomationWorkflowHandler()
+    with transaction.atomic():
+        clone = handler._ensure_published_for_run(workflow)
+
+    with pytest.raises(RuntimeError), transaction.atomic():
+        handler.mark_workflow_changed(workflow.id)
+        raise RuntimeError("rollback")
+
+    with transaction.atomic():
+        assert handler._ensure_published_for_run(workflow).id == clone.id
+
+
+@pytest.mark.django_db(transaction=True)
+def test_rolled_back_test_clone_does_not_mark_the_workflow_clean(data_fixture):
+    """A clone that never commits cannot make an earlier clone reusable."""
+
+    workflow = data_fixture.create_automation_workflow()
+    handler = AutomationWorkflowHandler()
+    with transaction.atomic():
+        old_clone = handler._ensure_published_for_run(workflow)
+    handler.mark_workflow_changed(workflow.id)
+    key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
+
+    with pytest.raises(RuntimeError), transaction.atomic():
+        discarded_clone = handler._ensure_published_for_run(workflow)
+        assert global_cache.get(key, default=True) is True
+        raise RuntimeError("rollback")
+
+    assert not AutomationWorkflow.objects.filter(id=discarded_clone.id).exists()
+    assert global_cache.get(key, default=True) is True
+    with transaction.atomic():
+        assert handler._ensure_published_for_run(workflow).id != old_clone.id
+
+
+@pytest.mark.django_db(transaction=True)
+def test_committing_test_clone_preserves_a_concurrent_invalidation(data_fixture):
+    """Cleaning a clone must not erase a newer invalidation token."""
+
+    workflow = data_fixture.create_automation_workflow()
+    handler = AutomationWorkflowHandler()
+    key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
+
+    with transaction.atomic():
+        clone = handler._ensure_published_for_run(workflow)
+        # Simulate another process committing an edit before this clone commits.
+        global_cache.invalidate(key)
+
+    assert global_cache.get(key, default=True) is True
+    with transaction.atomic():
+        assert handler._ensure_published_for_run(workflow).id != clone.id
+
+
+@pytest.mark.django_db(transaction=True)
+def test_edit_and_test_clone_in_one_transaction_stays_dirty(data_fixture):
+    """An edit's earlier commit callback wins over a later clone-clean callback."""
+
+    workflow = data_fixture.create_automation_workflow()
+    handler = AutomationWorkflowHandler()
+    key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
+
+    with transaction.atomic():
+        old_clone = handler._ensure_published_for_run(workflow)
+    with transaction.atomic():
+        handler.mark_workflow_changed(workflow.id)
+        new_clone = handler._ensure_published_for_run(workflow)
+        assert new_clone.id != old_clone.id
+
+    assert global_cache.get(key, default=True) is True
+
+
+@pytest.mark.django_db(transaction=True)
+def test_rolled_back_savepoint_does_not_make_the_test_clone_dirty(data_fixture):
+    """A discarded invalidation must not force a clone in the outer transaction."""
+
+    workflow = data_fixture.create_automation_workflow()
+    handler = AutomationWorkflowHandler()
+    with transaction.atomic():
+        clone = handler._ensure_published_for_run(workflow)
+
+    with transaction.atomic():
+        with pytest.raises(RuntimeError), transaction.atomic():
+            handler.mark_workflow_changed(workflow.id)
+            raise RuntimeError("rollback savepoint")
+        assert handler._ensure_published_for_run(workflow).id == clone.id
+
+
+@pytest.mark.django_db(transaction=True)
+def test_test_cloner_waits_for_the_source_transaction_to_finish(data_fixture):
+    """A competing cloner waits for SQL commit/rollback, beyond the method return."""
+
+    import threading
+
+    from django.db import close_old_connections
+
+    workflow = data_fixture.create_automation_workflow()
+    handler = AutomationWorkflowHandler()
+    ready = threading.Event()
+    finished = threading.Event()
+    results = []
+    errors = []
+
+    def clone_in_worker():
+        close_old_connections()
+        ready.set()
+        try:
+            with transaction.atomic():
+                results.append(handler._ensure_published_for_run(workflow).id)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            connection.close()
+            finished.set()
+
+    worker = threading.Thread(target=clone_in_worker, daemon=True)
+    try:
+        with transaction.atomic():
+            discarded_clone = handler._ensure_published_for_run(workflow)
+            worker.start()
+            assert ready.wait(timeout=5)
+            assert not finished.wait(timeout=0.2)
+            transaction.set_rollback(True)
+    finally:
+        if worker.ident is not None:
+            worker.join(timeout=5)
+
+    assert not worker.is_alive()
+    assert errors == []
+    assert len(results) == 1
+    assert results[0] != discarded_clone.id
+    assert not AutomationWorkflow.objects.filter(id=discarded_clone.id).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_row_event_starts_a_test_run_waiting_for_it(data_fixture):
+    """
+    The row triggers start the workflow from a commit hook, where no transaction
+    is open, and the copy made for the test run locks the workflow row.
+    """
+
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(user=user, workspace=workspace)
+    table = data_fixture.create_database_table(user=user, database=database)
+    automation = data_fixture.create_automation_application(
+        user=user, workspace=workspace
+    )
+    integration = data_fixture.create_local_baserow_integration(
+        user=user, application=automation
+    )
+    workflow = data_fixture.create_automation_workflow(
+        user=user,
+        automation=automation,
+        trigger_type="local_baserow_rows_created",
+        trigger_service_kwargs={"table": table, "integration": integration},
+    )
+    handler = AutomationWorkflowHandler()
+
+    with transaction.atomic():
+        handler.set_workflow_temporary_states(workflow, triggered_by=user)
+
+    with transaction.atomic():
+        RowHandler().create_rows(user, table, [{}])
+
+    history = AutomationWorkflowHistory.objects.get(original_workflow=workflow)
+    assert history.is_test_run is True
+    assert history.workflow.state == WorkflowState.TEST_CLONE
+    workflow.refresh_from_db()
+    assert workflow.allow_test_run_until is None

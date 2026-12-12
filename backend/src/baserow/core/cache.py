@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Callable, TypeVar
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.cache import cache
 
 from asgiref.local import Local
 from loguru import logger
-from redis.exceptions import LockNotOwnedError
+from redis.exceptions import LockError, LockNotOwnedError
 
 from baserow.version import VERSION as BASEROW_VERSION
 
@@ -202,6 +203,14 @@ class GlobalCache:
     Be careful to make sure all values used in the callback should be part of the key
     otherwise you may experience inconsistency.
 
+    Each value is also kept in `local_cache` after its first read, so later reads in
+    the same request or task skip the value's Redis read and the unpickling. The
+    returned values are shared within that scope and must be treated as read-only.
+    Within one scope, a timeout expiry or an `update` from another process is not
+    seen until the scope ends, while an `invalidate` from any process is seen on the
+    next read. The version is read from Redis on every call. Setting
+    `BASEROW_USE_LOCAL_CACHE=false` disables this layer.
+
     Example Usage:
 
         # Storing and retrieving a value
@@ -216,6 +225,60 @@ class GlobalCache:
     """
 
     VERSION_KEY_TTL = 60 * 60 * 24 * 10  # 10 days
+    LOCAL_VALUE_KEY_PREFIX = "global_cache_value_"
+
+    def __init__(self):
+        self._local = Local()
+
+    @contextmanager
+    def _lock(
+        self,
+        key: str,
+        invalidate_key: str | None = None,
+        lock_timeout: int = 10,
+        *,
+        tolerate_expiry: bool = False,
+    ):
+        """
+        Serialize read-modify-write operations using a version-independent lock.
+
+        Immediate and deferred updates, invalidations and cache misses share this
+        lock. Nested calls in the same execution context reuse it. Reads inside
+        the outer block start with a fresh local cache. Ordinary cache hits do not
+        acquire the lock.
+        Set lock_timeout above the longest expected block: mutual exclusion ends
+        when the Redis lease expires. Backends without locks cannot serialize calls.
+        An expired lease raises LockNotOwnedError on release, unless
+        tolerate_expiry is true, in which case it is only logged.
+        """
+
+        lock_key = f"{self._get_version_cache_key(key, invalidate_key)}__lock"
+        held = getattr(self._local, "locks", ())
+        if lock_key in held:
+            yield self
+            return
+
+        cache_lock = None
+        if hasattr(cache, "lock"):
+            cache_lock = cache.lock(lock_key, timeout=lock_timeout)
+            if not cache_lock.acquire():
+                raise LockError(f"Could not acquire global cache lock: {lock_key}")
+
+        self._local.locks = (*held, lock_key)
+        try:
+            with local_cache.isolated():
+                yield self
+        finally:
+            self._local.locks = held
+            if cache_lock is not None:
+                try:
+                    cache_lock.release()
+                except LockNotOwnedError:
+                    if not tolerate_expiry:
+                        raise
+                    logger.warning(
+                        f"Global cache lock expired before release: {lock_key}"
+                    )
 
     def _get_version_cache_key(
         self, key: str, invalidate_key: None | str = None
@@ -292,21 +355,40 @@ class GlobalCache:
         """
 
         cache_key_to_use = self._get_versioned_cache_key(key, invalidate_key)
+
+        return local_cache.get(
+            f"{self.LOCAL_VALUE_KEY_PREFIX}{cache_key_to_use}",
+            default=lambda: self._get_from_global_cache(
+                key, invalidate_key, cache_key_to_use, default, timeout, lock_timeout
+            ),
+        )
+
+    def _get_from_global_cache(
+        self,
+        key: str,
+        invalidate_key: str | None,
+        cache_key_to_use: str,
+        default: T | Callable[[], T] | None,
+        timeout: int | Callable[[T], int],
+        lock_timeout: int,
+    ) -> T:
+        """
+        Reads the value from the shared cache, computing and storing the default
+        under a lock when the value is missing.
+        """
+
         cached = cache.get(cache_key_to_use, SENTINEL)
 
         if cached is SENTINEL:
-            use_lock = hasattr(cache, "lock")
-            if use_lock:
-                cache_lock = cache.lock(
-                    f"{cache_key_to_use}__lock", timeout=lock_timeout
-                )
-                cache_lock.acquire()
-            try:
+            # The value is written under the version captured before the lock, so
+            # an expired lease cannot make it stale: a later invalidation moves
+            # readers to a new version. Return the value instead of raising.
+            with self._lock(key, invalidate_key, lock_timeout, tolerate_expiry=True):
                 cached = cache.get(cache_key_to_use, SENTINEL)
                 # We check again to make sure it hasn't been populated in the meantime
                 # while acquiring the lock
                 if cached is SENTINEL:
-                    logger.debug(f"Global cache miss for: {key}")
+                    logger.debug(f"Global cache miss for: {cache_key_to_use}")
                     if callable(default):
                         cached = default()
                     else:
@@ -319,17 +401,9 @@ class GlobalCache:
                         timeout=value_timeout,
                     )
                 else:
-                    logger.debug(f"Global cache hit for: {key}")
-            finally:
-                if use_lock:
-                    try:
-                        cache_lock.release()
-                    except LockNotOwnedError:
-                        # If the lock release fails, it might be because of the timeout
-                        # and it's been stolen so we don't really care
-                        pass
+                    logger.debug(f"Global cache hit for: {cache_key_to_use}")
         else:
-            logger.debug(f"Global cache hit for: {key}")
+            logger.debug(f"Global cache hit for: {cache_key_to_use}")
 
         return cached
 
@@ -341,33 +415,61 @@ class GlobalCache:
         invalidate_key: None | str = None,
         timeout: int = 60,
         lock_timeout: int = 10,
-    ) -> T:
-        cache_key_to_use = self._get_versioned_cache_key(key, invalidate_key)
+        *,
+        deferred: bool = False,
+        return_previous: bool = False,
+        condition: Callable[[T], bool] | None = None,
+    ) -> T | Callable[[], T | None]:
+        """
+        Read and update the shared value under the mutation lock.
 
-        use_lock = hasattr(cache, "lock")
-        if use_lock:
-            cache_lock = cache.lock(f"{cache_key_to_use}__lock", timeout=lock_timeout)
-            cache_lock.acquire()
+        Return the updated value, or the previous value if return_previous is true.
+        If condition rejects the current value, return it without evaluating the
+        callback or writing anything, preserving the existing expiry.
 
-        try:
+        With deferred=True, capture the version and return a callable suitable for
+        on_commit instead. It checks the version and runs the update under one
+        lock. An intervening invalidation makes it return None without evaluating
+        callback, default_value or condition. Other updates do not change versions.
+        """
+
+        if deferred:
+            with self._lock(key, invalidate_key, lock_timeout):
+                expected_cache_key = self._get_versioned_cache_key(key, invalidate_key)
+
+            def apply_update():
+                """Apply the deferred update unless its version was invalidated."""
+
+                with self._lock(key, invalidate_key, lock_timeout):
+                    if (
+                        self._get_versioned_cache_key(key, invalidate_key)
+                        == expected_cache_key
+                    ):
+                        return self.update(
+                            key,
+                            callback,
+                            default_value=default_value,
+                            invalidate_key=invalidate_key,
+                            timeout=timeout,
+                            lock_timeout=lock_timeout,
+                            return_previous=return_previous,
+                            condition=condition,
+                        )
+                return None
+
+            return apply_update
+
+        with self._lock(key, invalidate_key, lock_timeout):
+            cache_key_to_use = self._get_versioned_cache_key(key, invalidate_key)
             default = default_value() if callable(default_value) else default_value
             current_cached_value = cache.get(cache_key_to_use, default)
-            new_value = callback(current_cached_value)
-            cache.set(
-                cache_key_to_use,
-                new_value,
-                timeout=timeout,
-            )
-        finally:
-            if use_lock:
-                try:
-                    cache_lock.release()
-                except LockNotOwnedError:
-                    # If the lock release fails, it might be because of the timeout
-                    # and it's been stolen so we don't really care
-                    pass
+            if condition is not None and not condition(current_cached_value):
+                return current_cached_value
 
-        return new_value
+            new_value = callback(current_cached_value)
+            cache.set(cache_key_to_use, new_value, timeout=timeout)
+            local_cache.delete(f"{self.LOCAL_VALUE_KEY_PREFIX}{cache_key_to_use}")
+        return current_cached_value if return_previous else new_value
 
     def invalidate(self, key: None | str = None, invalidate_key: None | str = None):
         """
@@ -383,15 +485,10 @@ class GlobalCache:
 
         logger.debug(f"Global cache invalidation for: {key or invalidate_key}")
 
-        try:
-            cache.incr(version_key, 1)
-        except ValueError:
-            # If the cache key does not exist, initialize its versioning.
-            cache.set(
-                version_key,
-                1,
-                timeout=self.VERSION_KEY_TTL,
-            )
+        # A fresh token prevents concurrent invalidations from reusing a version.
+        # Changing the version also makes old local entries unreachable.
+        with self._lock(key, invalidate_key):
+            cache.set(version_key, uuid4().hex, timeout=self.VERSION_KEY_TTL)
 
 
 global_cache = GlobalCache()
