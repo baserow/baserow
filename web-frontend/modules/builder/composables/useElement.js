@@ -1,5 +1,4 @@
-// composables/useElementRuntime.js
-import { computed, inject, toRef, isRef, ref, unref } from 'vue'
+import { computed, inject, unref } from 'vue'
 import { useNuxtApp } from '#app'
 import { resolveColor } from '@baserow/modules/core/utils/colors'
 import { ThemeConfigBlockType } from '@baserow/modules/builder/themeConfigBlockTypes'
@@ -41,7 +40,7 @@ export function useElement(props) {
 
     const dispatchedById = elType.uniqueElementId({
       element: el,
-      applicationContext,
+      applicationContext: unref(applicationContext),
     })
 
     return workflowActions.some((workflowAction) =>
@@ -60,7 +59,7 @@ export function useElement(props) {
     if (!el || !elType) {
       return false
     }
-    return elType.isInError(el, applicationContext)
+    return elType.isInError(el, unref(applicationContext))
   })
 
   const themeConfigBlocks = computed(() =>
@@ -97,7 +96,7 @@ export function useElement(props) {
     await event.fire({
       workflowActions,
       resolveFormula,
-      applicationContext,
+      applicationContext: unref(applicationContext),
     })
   }
 
