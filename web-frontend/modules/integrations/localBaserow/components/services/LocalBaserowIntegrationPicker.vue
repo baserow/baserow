@@ -51,7 +51,9 @@ export default {
         this.application
       ).filter(
         (integration) =>
-          integration.type === LocalBaserowIntegrationType.getType()
+          integration.type === LocalBaserowIntegrationType.getType() ||
+          (integration.id === this.modelValue &&
+            integration.can_associate === false)
       )
     },
   },

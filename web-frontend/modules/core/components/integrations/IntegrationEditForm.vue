@@ -27,15 +27,23 @@
       "
       @created="$emit('created', $event)"
     />
+    <UsagePermissionsForm
+      v-if="canManageUsagePermissions"
+      v-model="values"
+      small-label
+      :workspace="application.workspace"
+    />
   </form>
 </template>
 
 <script>
+import UsagePermissionsForm from '@baserow/modules/core/components/settings/UsagePermissionsForm'
 import { useVuelidate } from '@vuelidate/core'
 import form from '@baserow/modules/core/mixins/form'
 import { required, maxLength, helpers } from '@vuelidate/validators'
 
 export default {
+  components: { UsagePermissionsForm },
   mixins: [form],
   props: {
     application: {
@@ -61,7 +69,29 @@ export default {
     return { v$: useVuelidate({ $lazy: true }) }
   },
   data() {
-    return { values: { name: '' }, allowedValues: ['name'] }
+    const isShared =
+      this.application.type === 'shared' &&
+      this.$featureFlagIsEnabled('usage_permissions', { instanceOnly: true })
+    return {
+      values: { name: '', ...(isShared ? { usage_permissions: null } : {}) },
+      allowedValues: isShared ? ['name', 'usage_permissions'] : ['name'],
+    }
+  },
+  computed: {
+    canManageUsagePermissions() {
+      return (
+        this.$featureFlagIsEnabled('usage_permissions', {
+          instanceOnly: true,
+        }) &&
+        this.application.type === 'shared' &&
+        !this.hiddenFormFields.includes('usage_permissions') &&
+        this.$hasPermission(
+          'workspace.create_integration',
+          this.application.workspace,
+          this.application.workspace.id
+        )
+      )
+    },
   },
   validations() {
     return {

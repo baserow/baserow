@@ -66,7 +66,13 @@
         :type-options="typeOptionsOf(trigger)"
         :types-version="typesVersion"
         :run-as-active="runAsActive"
-        :run-as-name="runAsActive ? configuration.run_as.name : ''"
+        :run-as-name="
+          runAsActive
+            ? configuration.run_as.can_associate === false
+              ? $t('integrationDropdown.restricted')
+              : configuration.run_as.name
+            : ''
+        "
         :available-types="availableTypes"
         :saving="savingIds.has(trigger.id)"
         :service-error="serviceErrors[trigger.id] || ''"

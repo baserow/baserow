@@ -1448,6 +1448,7 @@
     "namePlaceholder": "Enter integration name..."
   },
   "integrationDropdown": {
+    "restricted": "Restricted",
     "addIntegration": "Add new integration",
     "noIntegrations": "No integrations found.",
     "selectTypeFirst": "Choose the type first",
@@ -2232,5 +2233,15 @@
     "workspaceTarget": "Workspace",
     "emptyTitle": "No invitation links yet",
     "emptyDescription": "Invitation links you can manage show up here. Create a link to the workspace from the invite button on the Members page, to a builder, table or view from its share dialog, or to a team from its members."
+  },
+  "usagePermissions": {
+    "sectionTitle": "Usage permission",
+    "title": "Who can use it?",
+    "description": "Choose who can associate this identity or integration with an application or service. Existing associations and access to their data are unaffected. Workspace administrators always have access.",
+    "everyone": "Everyone in the workspace",
+    "everyoneDescription": "All current and future workspace members.",
+    "search": "Search people and teams",
+    "loadError": "Unable to load people and teams.",
+    "loadMore": "Load more"
   }
 }

@@ -643,11 +643,20 @@ def test_the_tab_that_started_the_sign_in_isnt_sent_the_real_time_update(
     state, _, _ = state_and_params(response)
     mocker.patch(PROVIDER_REQUEST, return_value=token_response())
     # The popup finishes the sign-in, without the opener's websocket id.
-    complete(api_client, token, state, code="code")
+    completed = complete(api_client, token, state, code="code")
+    assert completed.status_code == 200
+    integration = completed.json()["integration"]
+    assert integration["connected"] is True
 
     [call] = broadcast.call_args_list
-    assert call.args[4]["type"] == "integration_created"
-    assert call.args[4]["integration"]["connected"] is True
+    assert call.args[4] == {
+        "type": "integration_invalidated",
+        "change_type": "created",
+        "integration_id": integration["id"],
+        "application_id": application.id,
+        "workspace_id": application.workspace_id,
+    }
+    assert call.args[3] == integration["id"]
     assert call.args[5] == "opener-tab"
 
 

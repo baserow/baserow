@@ -21,7 +21,7 @@ def notify_identities_after_team_change(workspace, identity_ids):
 
     def notify():
         # Reloaded after commit so clients never get an intermediate team set.
-        identities = (
+        identities = IdentityHandler.get_identities(
             IdentityHandler().get_queryset(workspace).filter(id__in=identity_ids)
         )
         for identity in identities:

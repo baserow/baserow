@@ -24,7 +24,11 @@
           />
           <i v-else class="invite-input__chip-icon" :class="item.icon"></i>
           <span class="invite-input__chip-label">{{ item.name }}</span>
-          <a class="invite-input__chip-remove" @click.stop="remove(item)">
+          <a
+            v-if="!selectionOnly || item.key !== emptySelectionOption?.key"
+            class="invite-input__chip-remove"
+            @click.stop="remove(item)"
+          >
             <i class="iconoir-xmark"></i>
           </a>
         </span>
@@ -58,6 +62,7 @@
         :roles="roles"
       />
       <Button
+        v-if="!selectionOnly"
         type="primary"
         :disabled="
           submittable.length === 0 ||
@@ -135,7 +140,10 @@
           v-for="option in visibleOptions"
           :key="option.key"
           class="invite-input__item"
-          :class="{ 'invite-input__item--disabled': option.disabledReason }"
+          :class="{
+            'invite-input__item--disabled': option.disabledReason,
+            'invite-input__item--exclusive': selectionOnly && option.exclusive,
+          }"
           @click="toggle(option)"
         >
           <component
@@ -173,7 +181,8 @@
           ></Checkbox>
         </li>
       </ul>
-      <div v-if="nothingToShow" class="invite-input__empty">
+      <slot name="results-footer" />
+      <div v-if="nothingToShow && !loading" class="invite-input__empty">
         {{ noResultsTextOrDefault }}
       </div>
     </Context>
@@ -228,6 +237,11 @@ export function extractEmails(text) {
  * The parent decides what is disabled and
  * why, so the input needs to know nothing about members, identities or invitations.
  *
+ * With `selectionOnly`, `modelValue` controls the selected options and updates
+ * immediately, without a submit button or new email picks. Search changes are
+ * emitted for callers loading remote options. An `exclusive` option replaces
+ * other picks, and picking a normal option removes any exclusive one.
+ *
  * Without `roles` there is no role to choose, for picks that don't come with
  * one, like the members of a team, and `add` is emitted with a null role uid.
  *
@@ -250,6 +264,11 @@ export default {
   name: 'InviteInput',
   components: { WorkspaceRoleSelector },
   props: {
+    // Reuse the subject picker as a controlled selection without inviting anyone.
+    selectionOnly: { type: Boolean, default: false },
+    emptySelectionOption: { type: Object, default: null },
+    modelValue: { type: Array, default: undefined },
+    loading: { type: Boolean, default: false },
     workspace: {
       type: Object,
       required: true,
@@ -302,7 +321,7 @@ export default {
       default: false,
     },
   },
-  emits: ['add'],
+  emits: ['add', 'update:modelValue', 'search'],
   data() {
     return {
       chipTooltipOptions: CHIP_TOOLTIP_OPTIONS,
@@ -371,19 +390,22 @@ export default {
     visibleOptions() {
       return this.options.filter(
         (option) =>
-          (this.activeTab === TAB_ALL ||
+          (this.selectionOnly && option.exclusive) ||
+          ((option.exclusive ||
+            this.activeTab === TAB_ALL ||
             option.type === 'email' ||
             option.type === this.activeTab) &&
-          (option.type !== 'email' ||
-            !option.disabledReason ||
-            this.normalizedQuery !== '') &&
-          option.search.toLowerCase().includes(this.normalizedQuery)
+            (option.type !== 'email' ||
+              !option.disabledReason ||
+              this.normalizedQuery !== '') &&
+            option.search.toLowerCase().includes(this.normalizedQuery))
       )
     },
     /**
      * The distinct addresses in the field.
      */
     queryEmails() {
+      if (this.selectionOnly) return []
       return [
         ...new Set(
           extractEmails(this.query).map((email) => email.toLowerCase())
@@ -459,6 +481,33 @@ export default {
     },
   },
   watch: {
+    modelValue: {
+      immediate: true,
+      deep: true,
+      handler(value) {
+        if (value === undefined) return
+        if (
+          value.map(({ key }) => key).join() !==
+          this.selected.map(({ key }) => key).join()
+        ) {
+          this.selected = [...value]
+        }
+      },
+    },
+    selected: {
+      deep: true,
+      handler(value) {
+        if (!this.selectionOnly) return
+        if (!value.length && this.emptySelectionOption) {
+          this.selected = [this.emptySelectionOption]
+          return
+        }
+        this.$emit('update:modelValue', [...value])
+      },
+    },
+    query(value) {
+      if (this.selectionOnly) this.$emit('search', value)
+    },
     showResults(show) {
       if (show) {
         this.showResultsContext()
@@ -602,7 +651,11 @@ export default {
       if (this.isSelected(option)) {
         this.remove(option)
       } else {
-        this.selected.push(option)
+        if (option.exclusive) this.selected = [option]
+        else {
+          this.selected = this.selected.filter((item) => !item.exclusive)
+          this.selected.push(option)
+        }
         this.dropFromQuery(option.email)
       }
       this.focus()
@@ -637,6 +690,7 @@ export default {
       this.focus()
     },
     addEmailPicks(text) {
+      if (this.selectionOnly) return
       for (const token of extractEmails(text)) {
         const email = token.toLowerCase()
         const pick = this.optionWithEmail(email) || this.emailPick(email)
@@ -651,6 +705,7 @@ export default {
      * left to the browser to paste as usual.
      */
     paste(event) {
+      if (this.selectionOnly) return
       const text = event.clipboardData?.getData('text') ?? ''
       if (extractEmails(text).length === 0) {
         return
@@ -661,6 +716,7 @@ export default {
     },
     submit() {
       if (
+        this.selectionOnly ||
         this.submittable.length === 0 ||
         this.hasInvalidEmails ||
         this.batchLimitExceeded ||

@@ -75,6 +75,7 @@
     <template v-if="!create && (integration || hasNoIntegration)">
       <component
         :is="serviceType.formComponent"
+        v-if="canEditService"
         ref="subForm"
         :application="builder"
         :service="dataSource"
@@ -195,6 +196,12 @@ export default {
         }
       },
     },
+    canEditService() {
+      return (
+        this.hasNoIntegration ||
+        (this.integration?.can_associate !== false && !!this.integration?.type)
+      )
+    },
     preselectedIntegration() {
       // An optional integration, like the key of an API, is only ever chosen.
       if (this.integrationIsOptional) {
@@ -260,7 +267,11 @@ export default {
     availableIntegrations() {
       return this.serviceType?.integrationType
         ? this.integrations.filter(
-            ({ type }) => type === this.serviceType.integrationType.getType()
+            (integration) =>
+              integration.type === this.serviceType.integrationType.getType() ||
+              (integration.id === this.values.integration_id &&
+                integration.can_associate === false &&
+                this.values.type === this.dataSource.type)
           )
         : []
     },

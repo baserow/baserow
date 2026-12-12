@@ -472,9 +472,12 @@ describe('Agent connected apps', () => {
       registerEvent: (name, handler) => (handlers[name] = handler),
     })
 
-    handlers.integration_updated(
+    testApp.mock
+      .onGet(/application\/10\/integrations/)
+      .reply(200, [server({ name: 'Renamed', application_id: 10 })])
+    await handlers.integration_invalidated(
       { store: testApp.store },
-      { integration: server({ name: 'Renamed', application_id: 10 }) }
+      { integration_id: 5, application_id: 10 }
     )
     await flushPromises()
 
@@ -498,9 +501,12 @@ describe('Agent connected apps', () => {
     type(inputIn(card(wrapper), 'agent.connectedAppHeaderName'), 'X-Key')
     await flushPromises()
 
-    handlers.integration_updated(
+    testApp.mock
+      .onGet(/application\/10\/integrations/)
+      .reply(200, [server({ name: 'Renamed', application_id: 10 })])
+    await handlers.integration_invalidated(
       { store: testApp.store },
-      { integration: server({ name: 'Renamed', application_id: 10 }) }
+      { integration_id: 5, application_id: 10 }
     )
     await flushPromises()
 
@@ -554,19 +560,20 @@ describe('Agent connected apps', () => {
     inBody('.agent-mcp-tools__columns')[1].querySelector('.checkbox').click()
     await flushPromises()
 
-    handlers.integration_updated(
+    testApp.mock.onGet(/application\/10\/integrations/).reply(200, [
+      server({
+        application_id: 10,
+        tools: [
+          tool('search', {
+            definition_hash: 'search-hash-2',
+            changed_since_review: true,
+          }),
+        ],
+      }),
+    ])
+    await handlers.integration_invalidated(
       { store: testApp.store },
-      {
-        integration: server({
-          application_id: 10,
-          tools: [
-            tool('search', {
-              definition_hash: 'search-hash-2',
-              changed_since_review: true,
-            }),
-          ],
-        }),
-      }
+      { integration_id: 5, application_id: 10 }
     )
     await flushPromises()
     buttonInBody('action.save').click()

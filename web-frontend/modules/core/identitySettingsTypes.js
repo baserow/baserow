@@ -1,6 +1,7 @@
 import { markRaw } from 'vue'
 import { Registerable } from '@baserow/modules/core/registry'
 import IdentityGeneralSettingsFormComponent from '@baserow/modules/core/components/settings/identities/IdentityGeneralSettingsForm'
+import UsagePermissionsFormComponent from '@baserow/modules/core/components/settings/UsagePermissionsForm'
 import IdentityMcpServerSettingsComponent from '@baserow/modules/core/components/settings/identities/IdentityMcpServerSettings'
 
 const IdentityGeneralSettingsForm = markRaw(
@@ -98,5 +99,36 @@ export class McpServerIdentitySettingsType extends IdentitySettingsType {
 
   getOrder() {
     return 20
+  }
+}
+
+export class UsagePermissionsIdentitySettingsType extends IdentitySettingsType {
+  static getType() {
+    return 'usage_permissions'
+  }
+  get name() {
+    return this.app.$i18n.t('usagePermissions.sectionTitle')
+  }
+  get icon() {
+    return 'iconoir-lock'
+  }
+  get component() {
+    return markRaw(UsagePermissionsFormComponent)
+  }
+  getOrder() {
+    return 15
+  }
+  isActive() {
+    return this.app.$featureFlagIsEnabled('usage_permissions', {
+      instanceOnly: true,
+    })
+  }
+  getInitialValues(identity) {
+    return this.isActive()
+      ? { usage_permissions: identity?.usage_permissions ?? null }
+      : {}
+  }
+  getSubmitValues({ usage_permissions }) {
+    return this.isActive() ? { usage_permissions } : {}
   }
 }
