@@ -1040,7 +1040,7 @@
         "alreadyInvited": "Zaproszenie do {type} zostało już wysłane.\nZamiast wysłać ponowne zaproszenie, na liście poniżej możesz zmienić zakres roli.",
         "alreadyAssigned": "Już ma rolę w zakresie {type}.\nMożesz ją zmienić, korzystając z listy poniżej.",
         "alreadyAdmin": "Administrator na poziomie {level}: ma już pełen dostęp do {type}.\nAby je ograniczyć, najpierw zmień poziom {level} ich roli.",
-        "roleHere": "[role} tutaj",
+        "roleHere": "{role} tutaj",
         "adminHint": "Administrator",
         "noResults": "Żadne {subjects} nie zostały dopasowane. Wpisz pełen adres e-mail, aby zaprosić kogoś nowego.",
         "noSubjectResults": "Żadne {subjects} nie zostały dopasowane.",

@@ -160,7 +160,7 @@ just dc-deploy
 
 #### All-in-One Container
 
-The all-in-one image includes everything: backend, frontend, celery, PostgreSQL, and Redis.
+The all-in-one image builds the Nuxt client once and serves its static assets with Caddy. Django serves the application HTML. One threaded Celery worker consumes all queues and runs the scheduler. The full image also includes PostgreSQL and Redis.
 
 ```bash
 # Build the all-in-one image
@@ -191,6 +191,7 @@ just build all-in-one-lite
 
 # Run with external database
 docker run -d \
+  -v baserow_data:/baserow/data \
   -e DATABASE_URL=postgres://user:pass@host:5432/baserow \
   -e REDIS_URL=redis://host:6379 \
   -e BASEROW_PUBLIC_URL=https://baserow.example.com \

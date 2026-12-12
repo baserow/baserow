@@ -630,3 +630,41 @@ def test_builder_head_html_import_accepts_old_exports_and_preserves_duplicate(
     assert imported.custom_code.html == ""
     assert imported.custom_code.css == "old CSS"
     assert imported.import_report == [{"type": "custom_css"}]
+
+
+@pytest.mark.django_db
+def test_static_frontend_serves_published_head_and_entitled_instance_script(
+    enable_enterprise, data_fixture, rf, monkeypatch
+):
+    from baserow.config import static_frontend
+
+    builder = data_fixture.create_builder_application()
+    code = builder.custom_code
+    code.html = HEAD_HTML
+    code.save(update_fields=["html"])
+    domain = data_fixture.create_builder_custom_domain(builder=builder)
+    published = DomainHandler().publish(domain).published_to
+    code.html = "private draft"
+    code.save(update_fields=["html"])
+    monkeypatch.setattr(
+        static_frontend,
+        "frontend_shell",
+        lambda: (
+            "<html><head></head></html>",
+            {
+                "publicWebFrontendUrl": "https://workspace.example",
+                "extraPublicWebFrontendHostnames": [],
+                "builderDangerousRelaxPreviewSecurity": False,
+            },
+            '<script src="/operator.js"></script>',
+        ),
+    )
+    request = rf.get("/", HTTP_X_BASEROW_FRONTEND_HOST=domain.domain_name)
+    html = static_frontend.frontend(request, "").content.decode()
+    assert HEAD_HTML in html
+    assert "private draft" not in html
+    assert "/operator.js" in html
+
+    published.untrusted_content = True
+    published.save(update_fields=["untrusted_content"])
+    assert HEAD_HTML not in static_frontend.frontend(request, "").content.decode()

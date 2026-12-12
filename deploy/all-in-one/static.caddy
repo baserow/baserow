@@ -1,0 +1,12 @@
+@frontend_assets path /_nuxt/* /_i18n/* /fonts/* /img/* /favicon.ico /robots.txt /llms.txt
+file_server @frontend_assets {
+    root /baserow/frontend
+    precompressed br gzip
+}
+
+@frontend_page not path /_nuxt/* /_i18n/* /fonts/* /img/* /favicon.ico /robots.txt /llms.txt
+reverse_proxy @frontend_page {$PRIVATE_BACKEND_URL:localhost:8000} {
+    rewrite /_baserow_frontend{uri}
+    header_up Host localhost
+    header_up X-Baserow-Frontend-Host {http.request.hostport}
+}

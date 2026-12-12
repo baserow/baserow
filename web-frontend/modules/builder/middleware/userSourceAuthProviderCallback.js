@@ -150,6 +150,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   return nuxtApp.runWithContext(() =>
     navigateTo(getCleanCallbackLocation(callbackUrl, nuxtApp.$registry), {
       redirectCode: 303,
+      external: import.meta.client && !nuxtApp.payload.serverRendered,
     })
   )
 })
