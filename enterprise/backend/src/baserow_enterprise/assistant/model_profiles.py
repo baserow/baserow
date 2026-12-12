@@ -68,7 +68,10 @@ from baserow.core.generative_ai.model_profiles import (
 from baserow.core.generative_ai.model_profiles import (
     get_model_settings as get_shared_model_settings,
 )
-from baserow.core.generative_ai.registries import generative_ai_model_type_registry
+from baserow.core.generative_ai.registries import (
+    InstanceProviderSettings,
+    generative_ai_model_type_registry,
+)
 from baserow.core.models import Workspace
 from baserow_enterprise.assistant.exceptions import (
     AssistantConfiguredModelNotAvailableError,
@@ -218,6 +221,8 @@ class ResolvedAssistantModelProfile:
                 "models": [self.database_model.model_identifier],
             }
         )
+        if provider.workspace_id is None:
+            settings_override = InstanceProviderSettings(settings_override)
         resolved = model_type.get_ai_model(
             self.database_model.model_identifier,
             workspace=self.workspace,

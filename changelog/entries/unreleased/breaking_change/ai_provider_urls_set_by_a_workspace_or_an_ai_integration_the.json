@@ -1,0 +1,13 @@
+{
+    "type": "breaking_change",
+    "message": "AI provider URLs set by a workspace or an AI integration (the OpenAI base URL and the Ollama host) can only point to public addresses, unless `BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS` is `true`.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [
+        "Self-hosted: after upgrading, a workspace AI provider or an AI integration whose Ollama host or OpenAI compatible base URL points to a private or local address (e.g. `http://ollama:11434`) stops working. Add that server in Admin tools → AI providers instead, or set `BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS=true`, which also allows private addresses for HTTP requests and MCP servers.",
+        "Providers that an instance admin adds in Admin tools → AI providers, and the `BASEROW_OLLAMA_HOST` and `BASEROW_OPENAI_BASE_URL` environment variables, can point to any address.",
+        "Connections to an AI provider URL set by a workspace or an AI integration are made directly, not through `HTTP_PROXY`/`HTTPS_PROXY`. A provider that an instance admin adds, or `BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS=true`, keeps the proxy."
+    ],
+    "created_at": "2026-12-11"
+}

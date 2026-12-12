@@ -82,6 +82,26 @@ so Baserow lowers higher values to 1.
 Baserow sends requests to Z.ai's global endpoint, `https://api.z.ai`, where data is
 generally processed in Singapore. Z.ai does not offer an EU region.
 
+## Provider URLs and private addresses
+
+Two providers take a URL: the **Base URL** of OpenAI, for an OpenAI compatible API,
+and the **Host** of Ollama. Who sets the URL decides where it can point:
+
+- A URL set by an instance admin in **Admin tools → AI providers**, or with the
+  `BASEROW_OPENAI_BASE_URL` or `BASEROW_OLLAMA_HOST` environment variable, can point
+  to any address, including a private one such as `http://ollama:11434`.
+- A URL set by a workspace admin in **Settings → AI providers**, or in an AI
+  integration, can only point to a public address. Baserow refuses a URL that
+  resolves to a private, loopback, link-local or reserved address, both when it is
+  saved and every time it connects, and it does not follow redirects from such a URL.
+  These connections don't go through an outbound proxy (`HTTP_PROXY`/`HTTPS_PROXY`).
+
+Ollama usually runs on a private address. To let workspaces and AI integrations
+point to one, set `BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS=true`. This turns the
+address checks off for every workspace on the instance, and also for the HTTP
+request service and MCP servers, see [Configuration](./configuration.md). To offer a
+private Ollama server without that setting, add it as an instance provider instead.
+
 ## Upgrading to Baserow 2.4
 
 **From Baserow 2.4, the environment variables below are no longer read.** The upgrade

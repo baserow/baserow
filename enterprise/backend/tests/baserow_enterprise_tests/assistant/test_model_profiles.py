@@ -1,6 +1,7 @@
 import pytest
 from pydantic import BaseModel
 from pydantic_ai import NativeOutput
+from pydantic_ai.providers.ollama import OllamaProvider
 
 from baserow.core.ai_provider.constants import (
     AI_PROVIDER_FEATURE_AI_FIELDS,
@@ -15,6 +16,9 @@ from baserow.core.ai_provider.resolution import clear_ai_provider_state_cache
 from baserow.core.generative_ai.groq import GroqGPTOSSModel
 from baserow.core.generative_ai.model_profiles import (
     get_model_settings as get_shared_model_settings,
+)
+from baserow.core.generative_ai.openai_compatible import (
+    AddressValidatingOllamaProvider,
 )
 from baserow.core.models import Workspace
 from baserow_enterprise.assistant import model_profiles as model_profiles_module
@@ -523,3 +527,46 @@ def test_explicit_model_profile_does_not_load_persisted_provider_state(mocker):
     assert model_profile.model_string == "google:gemini-test"
     assert model_profile.source == "explicit"
     state_loader.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_kuma_checks_the_address_of_a_workspace_provider_url_only(data_fixture):
+    workspace = data_fixture.create_workspace()
+    models_data = [
+        {"model_identifier": "llama3", "feature_types": [AI_PROVIDER_FEATURE_KUMA]}
+    ]
+    instance_provider = AIProviderHandler.create_provider(
+        "ollama",
+        extra_settings={"host": "http://127.0.0.1:11434"},
+        models_data=models_data,
+    )
+    AIProviderHandler.update_feature_setting(
+        AI_PROVIDER_FEATURE_KUMA,
+        AI_PROVIDER_FEATURE_MODE_MODEL,
+        model=instance_provider.models.get(),
+    )
+
+    instance_model = resolve_assistant_model(workspace=workspace).create_model()
+
+    assert type(instance_model.wrapped._provider) is OllamaProvider
+    assert instance_model.wrapped._provider.base_url == "http://127.0.0.1:11434/v1/"
+
+    workspace_provider = AIProviderHandler.create_provider(
+        "ollama",
+        workspace=workspace,
+        extra_settings={"host": "http://93.184.216.34:11434"},
+        models_data=models_data,
+    )
+    AIProviderHandler.update_feature_setting(
+        AI_PROVIDER_FEATURE_KUMA,
+        AI_PROVIDER_FEATURE_MODE_MODEL,
+        workspace=workspace,
+        model=workspace_provider.models.get(),
+    )
+
+    workspace_model = resolve_assistant_model(workspace=workspace).create_model()
+
+    assert type(workspace_model.wrapped._provider) is AddressValidatingOllamaProvider
+    assert (
+        workspace_model.wrapped._provider.base_url == "http://93.184.216.34:11434/v1/"
+    )

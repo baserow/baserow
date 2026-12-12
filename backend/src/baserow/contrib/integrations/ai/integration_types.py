@@ -7,6 +7,7 @@ from rest_framework import serializers
 from baserow.api.utils import validate_data
 from baserow.api.workspaces.serializers import get_generative_ai_settings_serializer
 from baserow.contrib.integrations.ai.models import AIIntegration
+from baserow.core.generative_ai.http import VALIDATE_URL_ADDRESS_CONTEXT
 from baserow.core.generative_ai.registries import generative_ai_model_type_registry
 from baserow.core.integrations.registries import (
     IntegrationType,
@@ -114,6 +115,7 @@ class AIIntegrationType(IntegrationType):
                 get_generative_ai_settings_serializer(),
                 values["ai_settings"],
                 return_validated=True,
+                context={VALIDATE_URL_ADDRESS_CONTEXT: True},
             )
             values["ai_settings"] = validated_settings
 
