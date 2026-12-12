@@ -236,7 +236,9 @@ class PageService:
             user, DuplicatePageOperationType.type, page.builder.workspace, context=page
         )
 
-        page_clone = PageHandler().duplicate_page(page, progress_builder)
+        page_clone = PageHandler().duplicate_page(
+            page, progress_builder, copied_by=user
+        )
 
         page_created.send(self, page=page_clone, user=user)
 

@@ -406,7 +406,12 @@ class DatabaseWorkflowServiceActionType(
             integration_id = service.integration_id if instance else None
         if integration_id is not None:
             field = values.get("field") or (instance.field if instance else None)
-            integration = self._check_integration(integration_id, user, field)
+            integration = self._check_integration(
+                integration_id,
+                user,
+                field,
+                existing_integration_id=service.integration_id if instance else None,
+            )
             if "integration_id" in service_values:
                 # Handed over rather than left as an id: this resolved it
                 # already, and the service type would otherwise read the same
@@ -446,7 +451,12 @@ class DatabaseWorkflowServiceActionType(
         )
 
     def _check_integration(
-        self, integration_id: int, user: AbstractUser, field
+        self,
+        integration_id: int,
+        user: AbstractUser,
+        field,
+        *,
+        existing_integration_id: int | None = None,
     ) -> Integration:
         """
         Refuses an integration this type may not carry. `integration_id` is
@@ -455,6 +465,8 @@ class DatabaseWorkflowServiceActionType(
         see: the integration must be usable by this action, and by the user,
         see `IntegrationService.check_can_use_integration`.
 
+        :param existing_integration_id: The integration already stored on the
+            action. Retaining it does not require a new association grant.
         :param integration_id: The integration the caller wants to attach.
         :param user: The user configuring the action.
         :param field: The button field the action belongs to.
@@ -481,7 +493,10 @@ class DatabaseWorkflowServiceActionType(
 
         # Checked against the row already in hand.
         IntegrationService().check_can_use_integration(
-            user, integration, field.table.database
+            user,
+            integration,
+            field.table.database,
+            existing_integration_id=existing_integration_id,
         )
 
         return integration

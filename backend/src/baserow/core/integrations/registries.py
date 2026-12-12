@@ -58,6 +58,7 @@ class IntegrationType(
     SerializedDict: Type[IntegrationDictSubClass]
     parent_property_name = "application"
     id_mapping_name = "integrations"
+    usage_subject_fields: tuple[str, str] | None = None
 
     """
     An integration type define a specific integration with a given external service.

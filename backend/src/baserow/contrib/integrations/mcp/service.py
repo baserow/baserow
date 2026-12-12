@@ -29,7 +29,11 @@ class MCPServerService:
         :return: The server.
         """
 
-        integration = IntegrationHandler().get_integration(integration_id).specific
+        integration = (
+            IntegrationHandler()
+            .get_integration(integration_id, with_cache=True)
+            .specific
+        )
         if not isinstance(integration, MCPServerIntegration):
             raise IntegrationDoesNotExist()
         IntegrationService().check_integration_permission(
@@ -162,6 +166,10 @@ class MCPServerService:
         :return: The server.
         """
 
-        integration = IntegrationHandler().get_integration(integration_id).specific
+        integration = (
+            IntegrationHandler()
+            .get_integration(integration_id, with_cache=True)
+            .specific
+        )
         integration_updated.send(self, integration=integration, user=user)
         return integration

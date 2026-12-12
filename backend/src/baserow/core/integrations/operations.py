@@ -68,3 +68,9 @@ class UpdateWorkspaceIntegrationOperationType(IntegrationOperationType):
 
 class RestoreWorkspaceIntegrationOperationType(IntegrationOperationType):
     type = "workspace.integration.restore"
+
+
+class AssociateIntegrationOperationType(IntegrationOperationType):
+    """Delegation eligibility only; callers must separately check consumer/read access."""
+
+    type = "application.integration.associate"

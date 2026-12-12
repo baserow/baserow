@@ -13,6 +13,7 @@ from typing import (
 )
 from zipfile import ZipFile
 
+from django.contrib.auth.models import AbstractUser
 from django.core.files.storage import Storage
 from django.db.models import QuerySet
 
@@ -44,6 +45,7 @@ from baserow.core.cache import local_cache
 from baserow.core.db import specific_iterator
 from baserow.core.graph.handler import BaseGraphHandler
 from baserow.core.graph.types import GraphPointPosition, GraphPointPositionType
+from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.registries import ImportExportConfig
 from baserow.core.storage import ExportZipFile
 from baserow.core.telemetry.utils import baserow_trace_handler
@@ -565,13 +567,16 @@ class ElementHandler:
 
         return specific_iterator(element.builderworkflowaction_set.all())
 
-    def duplicate_element(self, element: Element) -> ElementsAndWorkflowActions:
+    def duplicate_element(
+        self, element: Element, *, copied_by: AbstractUser | None = None
+    ) -> ElementsAndWorkflowActions:
         """
         Duplicate an element in a recursive fashion. If the element has any children
         they will also be imported using the same method and so will their children
         and so on.
 
         :param element: The element that should be duplicated
+        :param copied_by: The actor requesting new integration associations.
         :return: All the elements that were created in the process
         """
 
@@ -579,8 +584,17 @@ class ElementHandler:
         id_mapping = defaultdict(lambda: MirrorDict())
         id_mapping["integrations"] = MirrorDict()
 
+        IntegrationHandler().prepare_integration_id_mapping(
+            id_mapping,
+            element.page.builder.workspace_id,
+            ImportExportConfig(
+                include_permission_data=True, is_duplicate=True, copied_by=copied_by
+            ),
+            application_id=element.page.builder_id,
+        )
+
         duplication = self._duplicate_element_recursive(
-            element, id_mapping, element, GraphPointPosition.SOUTH
+            element, id_mapping, element, GraphPointPosition.SOUTH, copied_by=copied_by
         )
         self.invalidate_element_cache(element.page)
 
@@ -592,6 +606,8 @@ class ElementHandler:
         id_mapping,
         reference_element: Element | None = None,
         position: GraphPointPosition = GraphPointPosition.SOUTH,
+        *,
+        copied_by: AbstractUser | None = None,
     ) -> ElementsAndWorkflowActions:
         """
         Duplicates an element and all of its children.
@@ -600,6 +616,7 @@ class ElementHandler:
         only required for the recursive calls.
 
         :param element: The element being duplicated
+        :param copied_by: The actor requesting new integration associations.
         :param id_mapping: The id_mapping dict used for export/import process
         :return: A list of duplicated elements
         """
@@ -622,7 +639,7 @@ class ElementHandler:
         )
 
         workflow_actions_duplicated = self._duplicate_workflow_actions_of_element(
-            element, id_mapping
+            element, id_mapping, copied_by=copied_by
         )
 
         elements_and_workflow_actions_duplicated = ElementsAndWorkflowActions(
@@ -646,7 +663,11 @@ class ElementHandler:
                 child_reference = element_duplicated
                 child_position = GraphPointPosition.CHILD
             children_duplicated = self._duplicate_element_recursive(
-                child.specific, id_mapping, child_reference, child_position
+                child.specific,
+                id_mapping,
+                child_reference,
+                child_position,
+                copied_by=copied_by,
             )
             last_duplicated_in_place[place] = children_duplicated["elements"][0]
             elements_and_workflow_actions_duplicated["elements"] += children_duplicated[
@@ -662,13 +683,16 @@ class ElementHandler:
         self,
         element: Element,
         id_mapping: Dict[str, Dict[int, int]],
+        *,
+        copied_by: AbstractUser | None = None,
     ) -> List[BuilderWorkflowAction]:
         """
         This helper function duplicates all the workflow actions associated with the
         element.
 
         :param element: The original element
-        :param element_duplicated: The duplicated reference of the original element
+        :param copied_by: The actor requesting new integration associations.
+        :param id_mapping: Maps original elements to their duplicated counterparts.
         """
 
         workflow_actions_duplicated = []
@@ -681,6 +705,7 @@ class ElementHandler:
             reduce_disk_space_usage=False,
             exclude_sensitive_data=False,
             is_duplicate=True,
+            copied_by=copied_by,
         )
 
         for workflow_action in self.get_element_workflow_actions(element):

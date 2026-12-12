@@ -144,12 +144,14 @@ class UpdateIdentityActionType(ActionType):
         role_uid: str
         original_identity_name: str
         original_role_uid: str
+        usage_permissions: list | None = None
+        original_usage_permissions: list | None = None
 
     @classmethod
     def do(cls, user: AbstractUser, identity: User, **values: Any) -> User:
         """
-        Updates an identity and, when its name or role changed, records them
-        before and after.
+        Updates an identity and records its name, role and usage access
+        before and after changes.
 
         :param user: The user updating the identity.
         :param identity: The identity to update.
@@ -170,6 +172,8 @@ class UpdateIdentityActionType(ActionType):
                     updated.new_values["role_uid"],
                     updated.original_values["name"],
                     updated.original_values["role_uid"],
+                    updated.new_values["usage_permissions"],
+                    updated.original_values["usage_permissions"],
                 ),
                 scope=cls.scope(workspace.id),
                 workspace=workspace,
