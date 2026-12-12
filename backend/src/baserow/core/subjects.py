@@ -91,6 +91,10 @@ class UserSubjectType(SubjectType):
     def get_specific_type(self, subject: AbstractUser) -> "UserSubjectType":
         return identity_subject_type if is_identity(subject) else human_subject_type
 
+    def get_human_subject_type(self) -> "HumanSubjectType":
+        """Select people rather than identity accounts for user options."""
+        return human_subject_type
+
     def _ask_specific_types(
         self,
         subjects: List[AbstractUser],
@@ -171,7 +175,9 @@ class UserSubjectType(SubjectType):
     ):
         """Return searchable user options, optionally scoped to a workspace."""
 
-        queryset = User.objects_and_identities.exclude(id__in=exclude_ids or [])
+        queryset = self.get_queryset(include_trash=True).exclude(
+            id__in=exclude_ids or []
+        )
         if not include_inactive_and_scheduled_for_deletion:
             queryset = queryset.filter(
                 is_active=True, profile__to_be_deleted=False, profile__trashed=False
@@ -294,6 +300,17 @@ class UserSubjectType(SubjectType):
             ),
         )
 
+    def are_valid_usage_delegates(
+        self, subjects: List[Subject], workspace: Workspace
+    ) -> List[bool]:
+        """Ask each user kind without fetching profiles once per subject."""
+        return self._ask_specific_types(
+            subjects,
+            lambda specific_type, type_subjects: (
+                specific_type.are_valid_usage_delegates(type_subjects, workspace)
+            ),
+        )
+
     def are_in_workspace(
         self,
         subjects: List[Subject],
@@ -322,6 +339,13 @@ class HumanSubjectType(UserSubjectType):
     """Holds what is specific to a person."""
 
     is_interactive_user = True
+
+    def get_queryset(self, include_trash: bool = False) -> QuerySet[User]:
+        """Return people through their canonical manager, excluding identities."""
+        users = User.objects.select_related("profile")
+        if not include_trash:
+            users = users.filter(profile__trashed=False)
+        return users
 
     def get_specific_type(self, subject: AbstractUser) -> "HumanSubjectType":
         return self
@@ -352,6 +376,12 @@ class HumanSubjectType(UserSubjectType):
         self, subjects: List[AbstractUser], workspace: Workspace
     ) -> List[bool]:
         return [True] * len(subjects)
+
+    def are_valid_usage_delegates(
+        self, subjects: List[Subject], workspace: Workspace
+    ) -> List[bool]:
+        """Only workspace members may be selected as human delegates."""
+        return self.are_in_workspace(subjects, workspace)
 
     def are_in_workspace(
         self,
@@ -440,6 +470,12 @@ class IdentitySubjectType(UserSubjectType):
             for uid in set(roles.values())
         }
         return [available.get(roles.get(subject.id), False) for subject in subjects]
+
+    def are_valid_usage_delegates(
+        self, subjects: List[Subject], workspace: Workspace
+    ) -> List[bool]:
+        """Identities execute services but cannot receive delegation grants."""
+        return [False] * len(subjects)
 
     def are_in_workspace(
         self,

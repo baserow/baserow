@@ -12,6 +12,7 @@ from baserow.core.subjects import (
     IdentitySubjectType,
     UserSubjectType,
 )
+from baserow.core.usage_permissions.handler import UsagePermissions
 
 
 @pytest.mark.django_db
@@ -244,3 +245,74 @@ def test_user_subject_type_get_workspace_role_uids_ignores_prefetch_with_trash(
         assert UserSubjectType().get_workspace_role_uids(
             [admin], workspace, include_trash=True
         ) == {admin.id: "ADMIN"}
+
+
+@pytest.mark.django_db
+def test_human_options_exclude_identities_without_changing_generic_options(
+    data_fixture,
+):
+    """Human selection stays narrow while generic and historical options retain identities."""
+    person = data_fixture.create_user(first_name="Reader")
+    workspace = data_fixture.create_workspace(user=person)
+    identity = data_fixture.create_identity(workspace=workspace, name="Reader identity")
+    inactive = data_fixture.create_user(workspace=workspace, is_active=False)
+    scheduled = data_fixture.create_user(workspace=workspace, to_be_deleted=True)
+    data_fixture.create_user()
+
+    generic = UserSubjectType()
+    humans = generic.get_human_subject_type()
+    assert set(
+        generic.get_options_queryset(workspace).values_list("subject_id", flat=True)
+    ) == {person.id, identity.id}
+    assert list(
+        humans.get_options_queryset(workspace).values_list("subject_id", flat=True)
+    ) == [person.id]
+    assert set(
+        humans.get_historical_options_queryset(workspace).values_list(
+            "subject_id", flat=True
+        )
+    ) == {person.id, inactive.id, scheduled.id}
+    assert identity.id in generic.get_historical_options_queryset(
+        workspace
+    ).values_list("subject_id", flat=True)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("search", ["Reader", "reader@example.com", "missing"])
+def test_usage_options_combine_humans_and_teams_lazily(
+    data_fixture, django_assert_num_queries, search
+):
+    """The subject types supply filtered options with shared search and ordering."""
+    team_type = subject_type_registry.registry.get("baserow_enterprise.Team")
+    if team_type is None:
+        pytest.skip("Teams are not installed.")
+    person = data_fixture.create_user(first_name="Reader", email="reader@example.com")
+    workspace = data_fixture.create_workspace(user=person)
+    data_fixture.create_identity(workspace=workspace, name="Reader")
+    team = team_type.model_class.objects.create(workspace=workspace, name="Reader")
+    team_type.model_class.objects.create(
+        workspace=data_fixture.create_workspace(), name="Reader"
+    )
+
+    with django_assert_num_queries(0):
+        options = UsagePermissions.list_subjects(workspace, search=search)
+    with django_assert_num_queries(1):
+        rows = list(options)
+    expected = []
+    if search != "missing":
+        expected.append(
+            {
+                "subject_type": "auth.User",
+                "subject_id": person.id,
+                "subject_name": "Reader",
+            }
+        )
+    if search == "Reader":
+        expected.append(
+            {
+                "subject_type": team_type.type,
+                "subject_id": team.id,
+                "subject_name": "Reader",
+            }
+        )
+    assert rows == expected

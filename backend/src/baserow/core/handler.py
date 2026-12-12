@@ -39,7 +39,7 @@ from loguru import logger
 from opentelemetry import trace
 from tqdm import tqdm
 
-from baserow.core.cache import get_cached_settings, set_cached_settings
+from baserow.core.cache import get_cached_settings, local_cache, set_cached_settings
 from baserow.core.db import specific_queryset
 from baserow.core.deferred_callbacks import deferred_callback_context
 from baserow.core.import_export.id_mapping import seed_id_mappings
@@ -128,6 +128,7 @@ from .registries import (
     object_scope_type_registry,
     operation_type_registry,
     permission_manager_type_registry,
+    subject_type_registry,
 )
 from .signals import (
     application_created,
@@ -164,6 +165,7 @@ from .types import (
     Email,
     PermissionCheck,
     PermissionObjectResult,
+    Subject,
     UserEmailMapping,
 )
 from .utils import (
@@ -193,6 +195,55 @@ class ApplicationUpdatedResult:
 
 @baserow_trace_handler
 class CoreHandler:
+    @staticmethod
+    def get_subjects(
+        references: Iterable[tuple[str, int]],
+        *,
+        include_trash: bool = False,
+        with_cache: bool = True,
+    ) -> dict[tuple[str, int], Subject | None]:
+        """Resolve typed subjects in bulk using request-local data when available.
+
+        Missing references are cached too. Active and display-only trashed reads
+        stay separate; unknown or non-persistent subject types resolve to None.
+        Uncached reads neither consume nor replace the request's data snapshot.
+        """
+        subjects = {}
+        ids_by_type = defaultdict(set)
+        for type_name, subject_id in references:
+            ids_by_type[type_name].add(subject_id)
+
+        for type_name, ids in ids_by_type.items():
+            loaded = None
+
+            def load_subject(subject_id: int) -> Subject | None:
+                """Load this type's batch once, on the first cache miss."""
+                nonlocal loaded
+                if loaded is None:
+                    subject_type = subject_type_registry.registry.get(type_name)
+                    queryset = (
+                        subject_type.get_queryset(include_trash=include_trash)
+                        if subject_type
+                        else None
+                    )
+                    loaded = (
+                        {subject.id: subject for subject in queryset.filter(id__in=ids)}
+                        if queryset is not None
+                        else {}
+                    )
+                return loaded.get(subject_id)
+
+            for subject_id in ids:
+                subjects[(type_name, subject_id)] = (
+                    local_cache.get(
+                        f"subject_{type_name}_{subject_id}_{include_trash}",
+                        lambda: load_subject(subject_id),
+                    )
+                    if with_cache
+                    else load_subject(subject_id)
+                )
+        return subjects
+
     default_create_allowed_fields = ["name", "init_with_data"]
     default_update_allowed_fields = ["name"]
 

@@ -31,6 +31,10 @@ class LocalCache:
     and is automatically cleaned up after each request cycle, preventing data leakage
     and maintaining proper cache lifecycle management.
 
+    BASEROW_USE_LOCAL_CACHE is a development/debugging switch. Disabling it also
+    prevents callers from sharing cached in-memory objects, which can affect
+    functionality. Keep it enabled in normal operation.
+
     Example Usage:
 
         # Storing and retrieving a value
