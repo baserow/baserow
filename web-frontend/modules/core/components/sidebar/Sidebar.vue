@@ -181,6 +181,7 @@ import SidebarFoot from '@baserow/modules/core/components/sidebar/SidebarFoot'
 import SidebarMenu from '@baserow/modules/core/components/sidebar/SidebarMenu'
 import SidebarAdminItem from './SidebarAdminItem.vue'
 import whenMounted from '@baserow/modules/core/mixins/whenMounted'
+import { isAdminRoute } from '@baserow/modules/core/adminTypes'
 
 export default {
   name: 'Sidebar',
@@ -252,13 +253,7 @@ export default {
   created() {
     // Checks whether the rendered page is an admin page. If so, switch the left sidebar
     // navigation to the admin.
-    this.showAdmin = Object.values(this.$registry.getAll('admin')).some(
-      (adminType) => {
-        return this.$route.matched.some(
-          ({ name }) => name === adminType.routeName
-        )
-      }
-    )
+    this.showAdmin = isAdminRoute(this.$registry, this.$route)
   },
   methods: {
     toggleWorkspaceContext(trigger) {

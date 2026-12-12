@@ -47,9 +47,30 @@ describe('posthog plugin', () => {
   })
 
   afterEach(() => {
+    const store = useNuxtApp().$store
+    store.commit('workspace/UNSELECT')
+    store.commit('workspace/SET_ITEMS', [])
     Object.assign(config, original)
     vi.restoreAllMocks()
   })
+
+  async function capturedPageView(path) {
+    Object.assign(config, {
+      posthogProjectApiKey: 'phc_test',
+      posthogHost: HOST,
+      publicWebFrontendUrl: window.location.origin,
+    })
+    await plugin.setup()
+    const [trackPageView] = routerAfterEach.mock.calls[0]
+
+    trackPageView(useRouter().resolve(path))
+    await nextTick()
+
+    const [event, properties] = posthog.capture.mock.calls.at(-1)
+    expect(event).toBe('$pageview')
+    expect(properties.$current_url).toBe(`${window.location.origin}${path}`)
+    return properties.workspace_id
+  }
 
   test('does nothing when PostHog is not configured', async () => {
     Object.assign(config, { posthogProjectApiKey: '', posthogHost: '' })
@@ -94,6 +115,31 @@ describe('posthog plugin', () => {
     )
     expect(provide.mock.calls).toStrictEqual([['posthog', posthog]])
     expect(routerAfterEach).toHaveBeenCalledOnce()
+  })
+
+  test.each([
+    ['the selected workspace on a table', '/database/1/table/2', 7],
+    // The overview selects its workspace after the navigation has finished.
+    ['the workspace of the route on an overview', '/workspace/9', 9],
+    ['no workspace for one the user does not have', '/workspace/8', null],
+    ['no workspace on the all workspaces page', '/all-workspaces', null],
+    ['no workspace on an admin page', '/admin/settings', null],
+    ['no workspace on the API docs', '/api-docs', null],
+    [
+      'no workspace on the API docs of a database',
+      '/api-docs/database/1',
+      null,
+    ],
+  ])('tags a page view with %s', async (_, path, workspaceId) => {
+    const store = useNuxtApp().$store
+    store.commit('workspace/SET_ITEMS', [{ id: 7 }, { id: 9 }])
+    store.commit('workspace/SET_SELECTED', store.getters['workspace/get'](7))
+
+    expect(await capturedPageView(path)).toBe(workspaceId)
+  })
+
+  test('tags a page view with no workspace when none is selected', async () => {
+    expect(await capturedPageView('/database/1/table/2')).toBe(null)
   })
 
   describe('with the session recording enabled', () => {
@@ -214,7 +260,13 @@ describe('posthog plugin', () => {
     afterEachHook(useRouter().resolve('/login'))
     await nextTick()
     expect(posthog.capture.mock.calls).toStrictEqual([
-      ['$pageview', { $current_url: `${window.location.origin}/login` }],
+      [
+        '$pageview',
+        {
+          $current_url: `${window.location.origin}/login`,
+          workspace_id: null,
+        },
+      ],
     ])
   })
 
