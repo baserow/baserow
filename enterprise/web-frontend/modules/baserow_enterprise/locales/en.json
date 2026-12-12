@@ -1235,8 +1235,14 @@
     "description": "{error} Open the builder's snapshots modal for details."
   },
   "kumaInlinePrompt": {
+    "createFilters": "Create filters",
+    "send": "Send",
+    "draftChanged": "The draft changed while Kuma was working. Send again to revise the latest version.",
+    "chatAboutThis": "Chat about this",
+    "filterContext": "Filters · {name}",
     "createWithKuma": "Create with Kuma AI",
     "working": "Working…",
+    "chatWorking": "Kuma is working…",
     "workingHint": "Usually takes a few seconds",
     "keyboardHint": "Enter to send · Shift + Enter for a new line",
     "tryAgain": "Try again",
@@ -1251,15 +1257,7 @@
     "submit": "Create filter",
     "working": "Reading the table and writing your filter…",
     "unsavedChanges": "Kuma works from the saved filters. Save your filter changes, or close this and undo them, before asking Kuma.",
-    "unsavedTable": "Kuma works from the saved table. Save the new table, or close this and pick the saved one again, before asking Kuma.",
-    "suggestion_pageParameter": "Use a page parameter",
-    "suggestion_pageParameter_prompt": "Only show rows where [field] equals the [name] page parameter",
-    "suggestion_user": "Only the logged-in user's rows",
-    "suggestion_user_prompt": "Only show the rows that belong to the logged-in user",
-    "suggestion_previousNode": "Use a previous step's value",
-    "suggestion_previousNode_prompt": "Only rows where [field] equals the [field] of the trigger",
-    "suggestion_change": "Change or remove a filter",
-    "suggestion_change_prompt": "Change the [field] filter to "
+    "unsavedTable": "Kuma works from the saved table. Save the new table, or close this and pick the saved one again, before asking Kuma."
   },
   "publicAgentChat": {
     "passwordTitle": "This chat is password protected",

@@ -1,4 +1,21 @@
 {
+  "fieldSuggestions": {
+    "isOption": "{field} is {value}",
+    "hasOption": "{field} includes {value}",
+    "thisWeek": "{field} is this week",
+    "thisMonth": "{field} is this month",
+    "today": "{field} is today",
+    "hasImage": "{field} includes an image",
+    "hasDocument": "{field} includes a document",
+    "checked": "{field} is checked",
+    "unchecked": "{field} is unchecked",
+    "atLeast": "{field} is {value} or more",
+    "over": "{field} is greater than {value}",
+    "myEmail": "{field} matches the logged-in user’s email",
+    "parameter": "{field} matches the {parameter} page parameter",
+    "notEmpty": "{field} has a value",
+    "empty": "{field} is empty"
+  },
   "databaseSnapshotPermissions": {
     "description": "Includes the permissions set on the database, its tables and its views."
   },

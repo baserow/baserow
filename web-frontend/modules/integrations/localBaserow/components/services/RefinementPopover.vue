@@ -21,6 +21,7 @@
     ref="context"
     class="service-form__context"
     :class="contextClass"
+    :horizontal-viewport-margin="8"
     overflow-scroll
     max-height-if-outside-viewport
     @shown="open = true"

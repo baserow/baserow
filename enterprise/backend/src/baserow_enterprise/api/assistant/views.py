@@ -54,6 +54,7 @@ from baserow_enterprise.assistant.exceptions import (
     AssistantConfiguredModelNotAvailableError,
     AssistantModelDisabledError,
     AssistantModelNotSupportedError,
+    EditorGenerationFailed,
     ServiceFilterGenerationFailed,
 )
 from baserow_enterprise.assistant.handler import AssistantHandler
@@ -73,6 +74,7 @@ from baserow_enterprise.assistant.types import UIContext
 from .errors import (
     ERROR_ASSISTANT_CHAT_DOES_NOT_EXIST,
     ERROR_ASSISTANT_CONFIGURED_MODEL_NOT_AVAILABLE,
+    ERROR_ASSISTANT_EDITOR_GENERATION_FAILED,
     ERROR_ASSISTANT_MODEL_DISABLED,
     ERROR_ASSISTANT_MODEL_NOT_SUPPORTED,
     ERROR_ASSISTANT_SERVICE_FILTER_GENERATION_FAILED,
@@ -482,10 +484,14 @@ class AssistantActionsView(APIView):
                     "ERROR_ASSISTANT_CONFIGURED_MODEL_NOT_AVAILABLE",
                     "ERROR_ASSISTANT_SERVICE_FILTER_TARGET_NOT_SUPPORTED",
                     "ERROR_ASSISTANT_SERVICE_FILTER_GENERATION_FAILED",
+                    "ERROR_ASSISTANT_EDITOR_GENERATION_FAILED",
                 ]
             ),
             404: get_error_schema(
-                ["ERROR_ASSISTANT_SERVICE_FILTER_TARGET_DOES_NOT_EXIST"]
+                [
+                    "ERROR_ASSISTANT_SERVICE_FILTER_TARGET_DOES_NOT_EXIST",
+                    "ERROR_GROUP_DOES_NOT_EXIST",
+                ]
             ),
         },
     )
@@ -504,6 +510,8 @@ class AssistantActionsView(APIView):
             ServiceFilterTargetNotSupported: (
                 ERROR_ASSISTANT_SERVICE_FILTER_TARGET_NOT_SUPPORTED
             ),
+            WorkspaceDoesNotExist: ERROR_GROUP_DOES_NOT_EXIST,
+            EditorGenerationFailed: ERROR_ASSISTANT_EDITOR_GENERATION_FAILED,
             ServiceFilterGenerationFailed: (
                 ERROR_ASSISTANT_SERVICE_FILTER_GENERATION_FAILED
             ),

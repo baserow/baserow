@@ -28,7 +28,8 @@ TARGET_KIND_DESCRIPTION = (
     "What owns the filters: 'builder_data_source' for an application page data "
     "source, 'dashboard_data_source' for a dashboard chart's data source, "
     "'automation_node' for an automation node. list_filterable_data_sources gives "
-    "the kind and id of each."
+    "the kind and id of each. The open filter editor supplies both in "
+    "`service_filter` in <ui_context>."
 )
 
 _TARGET_NOT_FOUND = (
@@ -104,7 +105,7 @@ def update_service_filters(
         int,
         Field(
             description=(
-                "The id of the data source or node. The one the user names, else "
+                "The id of the named target, the open filter editor (service_filter.id), or "
                 "`element.data_source_id` from `<ui_context>`. If neither identifies "
                 "it and the page has more than one data source, don't call this "
                 "tool: call ask_user naming the data sources."
@@ -134,16 +135,23 @@ def update_service_filters(
     RETURNS: Whether the filters changed, a summary to relay to the user, and the resulting filters.
     DO NOT USE when: The user wants to filter a database view — use create_view_filters. Don't create a database view to filter a data source either.
     HOW: Find the data source or node id first, then pass the user's request verbatim in `instructions`. One call handles the whole request.
-    WHICH DATA SOURCE: Use the one the user names. When they don't name one, or say "this table" / "the selected element", use the data source of the selected element (`element.data_source_id` in `<ui_context>`, kind 'builder_data_source'). When no element with a data source is selected and several data sources could fit, call ask_user naming them instead of guessing.
+    WHICH DATA SOURCE: Use the one the user names. For a request about the open filter editor, use service_filter.kind and service_filter.id from <ui_context>. Without a filter editor, when they don't name one or say "this table" / "the selected element", use the data source of the selected element (`element.data_source_id` in `<ui_context>`, kind 'builder_data_source'). When no element with a data source is selected and several data sources could fit, call ask_user naming them instead of guessing.
     """
 
     try:
+        editor = ctx.deps.tool_helpers.request_context.get("service_filter")
+        table_id = (
+            editor.table_id
+            if editor and (editor.kind, editor.id) == (kind, id)
+            else None
+        )
         result = run_service_filter_request(
             ctx.deps.tool_context(),
             kind,
             id,
             instructions,
             model_profile=ctx.deps.tool_helpers.model_profile,
+            table_id=table_id,
         )
     except ServiceFilterTargetDoesNotExist:
         raise ModelRetry(_TARGET_NOT_FOUND.format(kind=kind, id=id))

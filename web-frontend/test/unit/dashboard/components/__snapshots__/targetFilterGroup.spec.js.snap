@@ -157,7 +157,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                   </div>
                 </div>
                 <div class="filters__value filters__value--with-input-field">
-                  <div class="filters__value--formula-input" required="">
+                  <div data-editor-prompt-host="" class="filters__value--formula-input" required="">
                     <div class="formula-input-field__container">
                       <div class="formula-input-field__raw-input">
                         <div class="form-input">
@@ -170,6 +170,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                         </div>
                       </div>
                       <!--v-if--><button class="button-icon button-icon--secondary formula-input-field__mode-toggle formula-input-field__mode-toggle" title="formulaInputField.useFormulaMode"><i class="button-icon__icon iconoir-sigma-function"></i></button>
+                      <!--v-if-->
                     </div>
                     <!--v-if-->
                     <!--v-if-->
@@ -366,7 +367,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                   </div>
                 </div>
                 <div class="filters__value filters__value--with-input-field">
-                  <div class="filters__value--formula-input" required="">
+                  <div data-editor-prompt-host="" class="filters__value--formula-input" required="">
                     <div class="formula-input-field__container">
                       <div class="formula-input-field__raw-input">
                         <div class="form-input">
@@ -379,6 +380,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                         </div>
                       </div>
                       <!--v-if--><button class="button-icon button-icon--secondary formula-input-field__mode-toggle formula-input-field__mode-toggle" title="formulaInputField.useFormulaMode"><i class="button-icon__icon iconoir-sigma-function"></i></button>
+                      <!--v-if-->
                     </div>
                     <!--v-if-->
                     <!--v-if-->
@@ -406,12 +408,15 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
       </div>
     </div>
   </div>
-  <div class="filters_footer"><button class="button-text button-text--small button-text--secondary filters__add"><i class="button-text__icon iconoir-plus"></i>
-      <!--v-if--><span class="button-text__label">localBaserowTableServiceConditionalForm.addFilter</span>
-    </button><button class="button-text button-text--small button-text--secondary filters__add"><i class="button-text__icon iconoir-plus"></i>
-      <!--v-if--><span class="button-text__label">localBaserowTableServiceConditionalForm.addFilterGroup</span>
-    </button>
-    <!--v-if-->
+  <div class="filters__footer">
+    <div class="filters__footer-actions"><button class="button-text button-text--small button-text--secondary filters__add"><i class="button-text__icon iconoir-plus"></i>
+        <!--v-if--><span class="button-text__label">localBaserowTableServiceConditionalForm.addFilter</span>
+      </button><button class="button-text button-text--small button-text--secondary filters__add"><i class="button-text__icon iconoir-plus"></i>
+        <!--v-if--><span class="button-text__label">localBaserowTableServiceConditionalForm.addFilterGroup</span>
+      </button></div>
+    <div class="filters__footer-end">
+      <!--v-if-->
+    </div>
   </div>
 </div>"
 `;
@@ -566,7 +571,7 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
             </div>
           </div>
           <div class="filters__value filters__value--with-input-field">
-            <div class="filters__value--formula-input" required="">
+            <div data-editor-prompt-host="" class="filters__value--formula-input" required="">
               <div class="formula-input-field__container">
                 <div class="formula-input-field__raw-input">
                   <div class="form-input form-input--disabled">
@@ -578,6 +583,7 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                     <!--v-if-->
                   </div>
                 </div>
+                <!--v-if-->
                 <!--v-if-->
                 <!--v-if-->
               </div>
@@ -748,7 +754,7 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                   </div>
                 </div>
                 <div class="filters__value filters__value--with-input-field">
-                  <div class="filters__value--formula-input" required="">
+                  <div data-editor-prompt-host="" class="filters__value--formula-input" required="">
                     <div class="formula-input-field__container">
                       <div class="formula-input-field__editor">
                         <div class="form-input formula-input-field form-input--disabled formula-input-field--disabled formula-input-field--read-only" role="textbox" style="--formula-placeholder: 'localBaserowTableServiceConditionalForm.expressionFilterInputPlaceholder';">
@@ -757,6 +763,7 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                           </div>
                         </div>
                       </div>
+                      <!--v-if-->
                       <!--v-if-->
                       <!--v-if-->
                     </div>

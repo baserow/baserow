@@ -147,6 +147,8 @@
 
 .assistant__suggestion {
   display: flex;
+  align-items: center;
+  background: $palette-neutral-0;
   gap: 18px;
   border: solid 1px $palette-neutral-200;
   padding: 14px 18px;
@@ -189,6 +191,12 @@
   line-height: 20px;
   margin-bottom: 4px;
   color: $palette-neutral-1200;
+}
+
+.assistant__suggestion-title:only-child {
+  margin-bottom: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .assistant__suggestion-description {

@@ -16,6 +16,7 @@ from baserow_enterprise.assistant.tools.services.tools import (
     list_filterable_data_sources,
     update_service_filters,
 )
+from baserow_enterprise.assistant.types import ServiceFilterUIContext
 
 from .utils import make_test_ctx
 
@@ -25,10 +26,16 @@ RUN_REQUEST = (
 
 
 @pytest.mark.django_db
-def test_update_service_filters_passes_the_request_through(data_fixture):
+@pytest.mark.parametrize("editor_id, expected_table", [(1, 42), (2, None)])
+def test_update_service_filters_passes_the_request_through(
+    data_fixture, editor_id, expected_table
+):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
     ctx = make_test_ctx(user, workspace)
+    ctx.deps.tool_helpers.request_context["service_filter"] = ServiceFilterUIContext(
+        kind="builder_data_source", id=editor_id, name="Tasks", table_id=42
+    )
     state = FilterState(
         "AND",
         (
@@ -64,6 +71,7 @@ def test_update_service_filters_passes_the_request_through(data_fixture):
     tool_context, *request = args
     assert (tool_context.user, tool_context.workspace) == (user, workspace)
     assert request == ["builder_data_source", 1, "Name is the ID page parameter"]
+    assert kwargs["table_id"] == expected_table
     assert kwargs["model_profile"] is ctx.deps.tool_helpers.model_profile
     assert result == {
         "changed": True,

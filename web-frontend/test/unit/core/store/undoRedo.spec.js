@@ -18,6 +18,18 @@ describe('undoRedo scopes', () => {
     testApp.afterEach()
   })
 
+  test('undo from a reply sends its group and the current scopes', async () => {
+    const group = 'e8266c4a-9c2b-4881-a6ee-a725007df31d'
+    await store.dispatch('undoRedo/updateCurrentScopeSet', { application: 9 })
+    testApp.mock
+      .onPatch('/user/undo/')
+      .reply(200, { result_code: 'NOTHING_TO_DO' })
+    await store.dispatch('undoRedo/undo', { expectedActionGroupId: group })
+    const [request] = testApp.mock.history.patch
+    expect(request.params).toEqual({ expected_group_id: group })
+    expect(JSON.parse(request.data)).toEqual({ scopes: { application: 9 } })
+  })
+
   test('the all workspaces sidebar selects no workspace or application', () => {
     expect(
       getSidebarActionScopes({

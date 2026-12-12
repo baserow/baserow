@@ -377,8 +377,23 @@ def test_message_posts_are_served_by_the_async_stream_router():
             "workflow": {"id": "wf-456", "name": "Send Email Workflow"},
         },
         {"dashboard": {"id": "dash-789", "name": "Sales Dashboard"}},
+        {
+            "service_filter": {
+                "kind": "automation_node",
+                "id": 12,
+                "name": "List orders",
+                "table_id": 45,
+            }
+        },
     ],
-    ids=["workspace-only", "database", "application", "automation", "dashboard"],
+    ids=[
+        "workspace-only",
+        "database",
+        "application",
+        "automation",
+        "dashboard",
+        "service-filter",
+    ],
 )
 def test_sending_preserves_ui_context_for_the_worker(api_client, member, context):
     _, token, workspace = member
