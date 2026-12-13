@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import codecs
 import csv
 import hashlib
 import inspect
@@ -23,6 +24,7 @@ from typing import (
     Any,
     Dict,
     Iterable,
+    Iterator,
     List,
     Optional,
     Sequence,
@@ -648,7 +650,12 @@ def remove_invalid_surrogate_characters(
     if encoding is None:
         encoding = guess_json_utf(content)
 
-    decoded_content = content.decode(encoding, "ignore")
+    return _remove_invalid_surrogate_characters_from_text(
+        content.decode(encoding, "ignore")
+    )
+
+
+def _remove_invalid_surrogate_characters_from_text(decoded_content: str) -> str:
     decoded_content = decoded_content.replace("\x00", "")
 
     # Matching is comparatively expensive, and the escape sequences are rare, so
@@ -668,6 +675,49 @@ def remove_invalid_surrogate_characters(
         r"\1",
         decoded_content,
     )
+
+
+def remove_invalid_surrogate_characters_in_chunks(
+    chunks: Iterable[bytes], encoding: Optional[str] = None
+) -> Iterator[str]:
+    """
+    Does the same as `remove_invalid_surrogate_characters` for content that is
+    provided in chunks, so that it doesn't have to be in memory as a whole.
+
+    :param chunks: The chunks of the content where the illegal unicode characters
+        must be removed from.
+    :param encoding: The coding of the provided content. Will be guessed if nothing
+        is provided.
+    :return: The decoded chunks where the unicode illegal unicode characters are
+        removed from. They're not split at the same places as the provided chunks.
+    """
+
+    # The longest sequence that must be seen as a whole is a surrogate pair.
+    longest_sequence = len("\\ud83d\\ude00")
+    decoder = None
+    pending = ""
+    for chunk in chunks:
+        if decoder is None:
+            decoder = codecs.getincrementaldecoder(
+                encoding or guess_json_utf(chunk) or "utf-8"
+            )("ignore")
+        # Removed here already, because they would otherwise count for the
+        # length of an escape sequence below.
+        pending += decoder.decode(chunk).replace("\x00", "")
+        # An escape sequence can be divided over two chunks, and whether a
+        # backslash starts one depends on the backslashes before it. The text is
+        # therefore only cleaned up to a point that's not preceded by a backslash
+        # nearby, and the rest is kept for the next chunk.
+        end = len(pending)
+        while (backslash := pending.rfind("\\", 0, end)) != -1:
+            if end - backslash > longest_sequence:
+                break
+            end = backslash
+        yield _remove_invalid_surrogate_characters_from_text(pending[:end])
+        pending = pending[end:]
+    if decoder is not None:
+        pending += decoder.decode(b"", final=True)
+    yield _remove_invalid_surrogate_characters_from_text(pending)
 
 
 def remove_null_characters(value: Any) -> Any:

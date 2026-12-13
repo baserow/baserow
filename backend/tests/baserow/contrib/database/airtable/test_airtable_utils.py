@@ -1,4 +1,9 @@
+from unittest.mock import patch
+
 import pytest
+import requests
+import responses
+from requests.exceptions import RequestException
 from requests.models import Response
 
 from baserow.contrib.database.airtable.utils import (
@@ -7,6 +12,7 @@ from baserow.contrib.database.airtable.utils import (
     get_airtable_column_name,
     get_airtable_row_primary_value,
     parse_json_and_remove_invalid_surrogate_characters,
+    parse_large_json_and_remove_invalid_surrogate_characters,
     quill_to_markdown,
     unknown_value_to_human_readable,
 )
@@ -327,3 +333,81 @@ def test_unknown_value_to_human_readable():
     assert unknown_value_to_human_readable(["1"]) == "1 item"
     assert unknown_value_to_human_readable("usrGUN1234") == "1 item"
     assert unknown_value_to_human_readable("random") == "random"
+
+
+@responses.activate
+def test_parse_large_json_and_remove_invalid_surrogate_characters():
+    responses.add(
+        responses.GET,
+        "https://airtable.com/data",
+        body=(
+            rb'{"data": {"name": "Na\ud83dme\u0000", "tables": [{"rows": '
+            rb'[{"id": "rec1", "value": "\ud83d\ude00"}, {"id": "rec2"}]}], '
+            rb'"other": [1, 2.5]}}'
+        ),
+    )
+    response = requests.get("https://airtable.com/data", stream=True, timeout=10)
+    received = []
+
+    def keep_ids(rows):
+        received.extend(rows)
+        return [row["id"] for row in received]
+
+    with patch(
+        "baserow.contrib.database.airtable.utils.AIRTABLE_DOWNLOAD_CHUNK_SIZE", 7
+    ):
+        data = parse_large_json_and_remove_invalid_surrogate_characters(
+            response, {"data.tables.item.rows": keep_ids}
+        )
+
+    assert received == [{"id": "rec1", "value": "\U0001f600"}, {"id": "rec2"}]
+    assert data == {
+        "data": {
+            "name": "Name",
+            "tables": [{"rows": ["rec1", "rec2"]}],
+            "other": [1, 2.5],
+        }
+    }
+
+
+@responses.activate
+def test_parse_large_json_and_remove_invalid_surrogate_characters_fallback():
+    # A number that can't be parsed in chunks, but could be parsed before.
+    responses.add(
+        responses.GET,
+        "https://airtable.com/data",
+        body=(
+            rb'{"data": {"rows": [{"id": "rec1", "value": '
+            rb'123456789012345678901234567890}], "name": "Na\u0000me"}}'
+        ),
+    )
+    response = requests.get("https://airtable.com/data", stream=True, timeout=10)
+
+    with patch(
+        "baserow.contrib.database.airtable.utils.AIRTABLE_DOWNLOAD_CHUNK_SIZE", 7
+    ):
+        data = parse_large_json_and_remove_invalid_surrogate_characters(
+            response, {"data.rows": lambda rows: tuple(rows)}
+        )
+
+    assert data == {
+        "data": {
+            "rows": ({"id": "rec1", "value": 123456789012345678901234567890},),
+            "name": "Name",
+        }
+    }
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    "body", [b"<html>Service unavailable</html>", b'{"data": {"rows": [{"id"', b""]
+)
+def test_parse_large_json_and_remove_invalid_surrogate_characters_invalid(body):
+    responses.add(responses.GET, "https://airtable.com/data", body=body)
+    response = requests.get("https://airtable.com/data", stream=True, timeout=10)
+
+    # Reported to the user as Airtable not being reachable.
+    with pytest.raises(RequestException):
+        parse_large_json_and_remove_invalid_surrogate_characters(
+            response, {"data.rows": list}
+        )
