@@ -1,6 +1,6 @@
 import re
 import string
-from io import BytesIO
+from io import BufferedReader, BytesIO
 from unittest.mock import MagicMock, patch
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -367,6 +367,53 @@ def test_upload_user_file_active_content_block_policy_uses_mime_type(
 
 
 @pytest.mark.django_db
+@override_settings(USER_THUMBNAILS={"tiny": [None, 21], "card_cover": [300, 160]})
+@pytest.mark.parametrize(
+    "orientation,expected_size,expected_tiny_size",
+    [
+        (None, (2400, 1200), (42, 21)),
+        # Rotated on its side by the camera.
+        (6, (1200, 2400), (10, 21)),
+    ],
+)
+def test_upload_large_jpeg_keeps_full_size_and_loads_it_smaller(
+    data_fixture, tmpdir, orientation, expected_size, expected_tiny_size
+):
+    user = data_fixture.create_user()
+    storage = FileSystemStorage(location=str(tmpdir), base_url="http://localhost")
+    handler = UserFileHandler()
+
+    image = Image.new("RGB", (2400, 1200), color="red")
+    exif = Image.Exif()
+    if orientation is not None:
+        exif[0x0112] = orientation
+    image_bytes = BytesIO()
+    image.save(image_bytes, format="JPEG", exif=exif)
+
+    loaded_sizes = []
+    original_fit = __import__("PIL.ImageOps", fromlist=["fit"]).fit
+
+    def fit(image, *args, **kwargs):
+        loaded_sizes.append(image.size)
+        return original_fit(image, *args, **kwargs)
+
+    with patch("PIL.ImageOps.fit", side_effect=fit):
+        user_file = handler.upload_user_file(
+            user, "photo.jpg", image_bytes, storage=storage
+        )
+
+    assert user_file.is_image is True
+    assert (user_file.image_width, user_file.image_height) == expected_size
+    # The image is decoded at a quarter of its size, which is still at least as
+    # large as the largest thumbnail.
+    assert len(loaded_sizes) == len(settings.USER_THUMBNAILS)
+    assert set(loaded_sizes) == {(expected_size[0] // 4, expected_size[1] // 4)}
+
+    thumbnail = Image.open(tmpdir.join("thumbnails", "tiny", user_file.name).open("rb"))
+    assert thumbnail.size == expected_tiny_size
+
+
+@pytest.mark.django_db
 @responses.activate
 def test_upload_user_file_by_url(data_fixture, tmpdir):
     user = data_fixture.create_user()
@@ -423,6 +470,46 @@ def test_upload_user_file_by_url(data_fixture, tmpdir):
     file_path = tmpdir.join("user_files", user_file.name)
     assert file_path.isfile()
     assert file_path.open().read() == "Hello World"
+
+
+@pytest.mark.django_db
+@responses.activate
+@override_settings(BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB=6)
+def test_upload_user_file_by_url_stops_too_large_download_without_content_length(
+    data_fixture, tmpdir
+):
+    user = data_fixture.create_user()
+    storage = FileSystemStorage(location=str(tmpdir), base_url="http://localhost")
+
+    class Body(BufferedReader):
+        downloaded = None
+
+        def close(self):
+            if not self.closed:
+                self.downloaded = self.tell()
+            super().close()
+
+    body = Body(BytesIO(b"a" * 100))
+    responses.add(
+        responses.GET,
+        "https://baserow.io/test.txt",
+        body=body,
+        status=200,
+        content_type="text/plain",
+    )
+
+    with (
+        patch("baserow.core.user_files.handler.URL_DOWNLOAD_CHUNK_SIZE", 4),
+        pytest.raises(FileSizeTooLargeError),
+    ):
+        UserFileHandler().upload_user_file_by_url(
+            user, "https://baserow.io/test.txt", storage=storage
+        )
+
+    # Two chunks are enough to exceed the limit, the rest is never downloaded.
+    assert body.downloaded == 8
+    assert UserFile.objects.count() == 0
+    assert not tmpdir.join("user_files").exists()
 
 
 @pytest.mark.django_db

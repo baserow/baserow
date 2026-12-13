@@ -4,6 +4,7 @@ import os
 import pathlib
 import re
 import secrets
+import tempfile
 from contextlib import contextmanager
 from contextvars import ContextVar
 from io import BytesIO
@@ -14,7 +15,7 @@ from zipfile import ZipFile
 
 from django.conf import settings
 from django.core.files.storage import Storage
-from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.files.uploadedfile import UploadedFile
 from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.http import parse_header_parameters
@@ -57,6 +58,7 @@ _new_stored_files: ContextVar[Optional[List[Tuple[str, Storage]]]] = ContextVar(
 )
 
 TEMPLATE_FILE_DELETION_BATCH_SIZE = 100
+URL_DOWNLOAD_CHUNK_SIZE = 1024 * 1024
 MIME_TYPE_UNKNOWN = "application/octet-stream"
 ACTIVE_CONTENT_EXTENSIONS = {"html", "htm", "xhtml", "xml", "svg", "svgz"}
 ACTIVE_CONTENT_MIME_TYPES = {
@@ -265,11 +267,31 @@ class UserFileHandler:
         :param only_with_name: If provided, then only thumbnail types with that name
             will be regenerated.
         :raises ValueError: If the provided user file is not a valid image.
+        :return: The width and height of the image in its displayed orientation.
+            The size of the provided image can't be used for that afterwards,
+            because it can be loaded smaller than it is.
         """
 
         from PIL import Image, ImageOps
 
         storage = storage or get_default_storage()
+
+        # A JPEG can be decoded at a fraction of its size, which avoids having the
+        # full bitmap of a large photo in memory. It still has to be at least as
+        # large as the largest thumbnail.
+        full_size = image.size
+        largest_thumbnail_side = max(
+            (
+                side
+                for size in settings.USER_THUMBNAILS.values()
+                for side in size
+                if side is not None
+            ),
+            default=None,
+        )
+        if largest_thumbnail_side:
+            image.draft(None, (largest_thumbnail_side, largest_thumbnail_side))
+        loaded_size = image.size
 
         # adjust image orientation, if exif data differs from the image data
         try:
@@ -280,6 +302,9 @@ class UserFileHandler:
 
         image_width = image.width
         image_height = image.height
+        if image.size != loaded_size:
+            # The orientation turned the image on its side.
+            full_size = full_size[::-1]
 
         for name, size in settings.USER_THUMBNAILS.items():
             if only_with_name and only_with_name != name:
@@ -294,7 +319,7 @@ class UserFileHandler:
                 size_copy[1] = round(image_height / image_width * size_copy[0])
 
             try:
-                thumbnail = ImageOps.fit(image.copy(), size_copy, Image.LANCZOS)
+                thumbnail = ImageOps.fit(image, size_copy, Image.LANCZOS)
             except OSError:
                 pass
             else:
@@ -308,6 +333,8 @@ class UserFileHandler:
 
                 del thumbnail
                 del thumbnail_stream
+
+        return full_size
 
     def upload_user_file(self, user, file_name, stream, storage=None):
         """
@@ -405,13 +432,13 @@ class UserFileHandler:
             try:
                 image = Image.open(stream)
                 user_file.mime_type = f"image/{image.format}".lower()
-                self.generate_and_save_image_thumbnails(
+                image_width, image_height = self.generate_and_save_image_thumbnails(
                     image, user_file.name, storage=storage
                 )
                 # Skip marking as images if thumbnails cannot be generated (i.e. PSD files).
                 user_file.is_image = True
-                user_file.image_width = image.width
-                user_file.image_height = image.height
+                user_file.image_width = image_width
+                user_file.image_height = image_height
             except IOError:
                 pass  # Not an image
             except SoftTimeLimitExceeded:
@@ -467,37 +494,48 @@ class UserFileHandler:
             else file_name
         )
 
+        file = None
         try:
-            response = advocate.get(url, stream=True, timeout=10)
-
-            if not response.ok:
-                raise FileURLCouldNotBeReached(
-                    "The response did not respond with an OK status code."
-                )
-
             try:
-                content_length = int(response.headers.get("Content-Length", ""))
-                if content_length > settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB:
-                    raise FileSizeTooLargeError(
-                        settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB,
-                        "The provided file is too large.",
-                    )
-            except ValueError:
-                pass
+                response = advocate.get(url, stream=True, timeout=10)
 
-            content = b""
-            for chunk in response.iter_content(chunk_size=None):
-                content += chunk
-                if len(content) > settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB:
-                    response.close()
-                    raise FileSizeTooLargeError(
-                        settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB,
-                        "The provided file is too large.",
+                if not response.ok:
+                    raise FileURLCouldNotBeReached(
+                        "The response did not respond with an OK status code."
                     )
-            content_type = response.headers.get("Content-Type", "")
 
-        except (RequestException, UnacceptableAddressException, ConnectionError):
-            raise FileURLCouldNotBeReached("The provided URL could not be reached.")
+                try:
+                    content_length = int(response.headers.get("Content-Length", ""))
+                    if content_length > settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB:
+                        raise FileSizeTooLargeError(
+                            settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB,
+                            "The provided file is too large.",
+                        )
+                except ValueError:
+                    pass
+
+                # The download is written to a temporary file, so that it's never
+                # in memory as a whole. Without a chunk size, a response is read in
+                # one piece.
+                file = tempfile.TemporaryFile(dir=settings.FILE_UPLOAD_TEMP_DIR)
+                size = 0
+                for chunk in response.iter_content(chunk_size=URL_DOWNLOAD_CHUNK_SIZE):
+                    file.write(chunk)
+                    size += len(chunk)
+                    if size > settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB:
+                        response.close()
+                        raise FileSizeTooLargeError(
+                            settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB,
+                            "The provided file is too large.",
+                        )
+                content_type = response.headers.get("Content-Type", "")
+
+            except (RequestException, UnacceptableAddressException, ConnectionError):
+                raise FileURLCouldNotBeReached("The provided URL could not be reached.")
+        except BaseException:
+            if file is not None:
+                file.close()
+            raise
 
         # content-type may contain extra params, like charset: text/plain; charset=utf-8
         if content_type:
@@ -521,8 +559,11 @@ class UserFileHandler:
             # hexdigest value
             file_name = f"{file_name_generator.hexdigest()[:12]}{ext}"
 
-        file = SimpleUploadedFile(file_name, content, content_type=content_type)
-        return self.upload_user_file(user, file_name, file, storage)
+        try:
+            file = UploadedFile(file, file_name, content_type, size)
+            return self.upload_user_file(user, file_name, file, storage)
+        finally:
+            file.close()
 
     def add_user_file_to_export(
         self,

@@ -21,6 +21,8 @@ ICAL_PROD_ID = "Baserow / baserow.io"
 # required by https://icalendar.org/iCalendar-RFC-5545/3-7-4-version.html
 ICAL_VERSION = "2.0"
 
+ICAL_ROWS_CHUNK_SIZE = 2000
+
 
 def row_url_maker(view: CalendarView) -> typing.Callable[[str], str]:
     """
@@ -116,14 +118,16 @@ def make_field_renderer(
     return _call
 
 
-def build_calendar(
+def _prepare_calendar(
     qs: QuerySet,
     view: CalendarView,
     user_timezone: str = "UTC",
     limit: int | None = None,
-) -> Calendar:
+) -> tuple[Calendar, typing.Iterator[Event]]:
     """
-    Build Calendar object from a CalendarView-related QuerySet.
+    Prepares a Calendar object without events and the events to add to it, from a
+    CalendarView-related QuerySet. The events are made one at a time while they're
+    read.
 
     :param qs: QuerySet's model must match view's model. QuerySet should not have any
     sorting/limiting applied, because it will be processed in this function. Events will
@@ -221,25 +225,70 @@ def build_calendar(
     ical.add("x-wr-timezone", target_timezone_info)
     url_maker = row_url_maker(view)
 
-    for row in qs:
-        dstart = dget(row)
-        description = make_description(row)
-        evt = Event()
-        row_url = url_maker(row.id)
-        modified_at = make_dtstamp(row.updated_on, target_timezone_info)
-        # uid required to identify the event.
-        # Some calendar apps, like Google Calendar require uid to be not a simple value.
-        # uid 1 won't work, but row url will.
-        evt.add("uid", row_url)
+    def events() -> typing.Iterator[Event]:
+        for row in qs.iterator(chunk_size=ICAL_ROWS_CHUNK_SIZE):
+            dstart = dget(row)
+            description = make_description(row)
+            evt = Event()
+            row_url = url_maker(row.id)
+            modified_at = make_dtstamp(row.updated_on, target_timezone_info)
+            # uid required to identify the event.
+            # Some calendar apps, like Google Calendar require uid to be not a simple value.
+            # uid 1 won't work, but row url will.
+            evt.add("uid", row_url)
 
-        # row modification will tell if the event was modified since last read
-        evt.add("dtstamp", modified_at)
-        evt.add("last-modified", modified_at)
-        # event start
-        evt.add("dtstart", make_dtstamp(dstart, target_timezone_info))
-        # event summary and description
-        evt.add("summary", description)
-        evt.add("description", description)
-        evt.add("location", row_url)
-        ical.add_component(evt)
+            # row modification will tell if the event was modified since last read
+            evt.add("dtstamp", modified_at)
+            evt.add("last-modified", modified_at)
+            # event start
+            evt.add("dtstart", make_dtstamp(dstart, target_timezone_info))
+            # event summary and description
+            evt.add("summary", description)
+            evt.add("description", description)
+            evt.add("location", row_url)
+            yield evt
+
+    return ical, events()
+
+
+def build_calendar(
+    qs: QuerySet,
+    view: CalendarView,
+    user_timezone: str = "UTC",
+    limit: int | None = None,
+) -> Calendar:
+    """
+    Build Calendar object from a CalendarView-related QuerySet. See
+    `_prepare_calendar` for the parameters.
+    """
+
+    ical, events = _prepare_calendar(qs, view, user_timezone, limit)
+    for event in events:
+        ical.add_component(event)
     return ical
+
+
+def generate_calendar(
+    qs: QuerySet,
+    view: CalendarView,
+    user_timezone: str = "UTC",
+    limit: int | None = None,
+) -> typing.Iterator[bytes]:
+    """
+    Generates the same content as `build_calendar(...).to_ical()` one event at a
+    time, so that the rows and the events of a large view aren't all in memory at
+    the same time. See `_prepare_calendar` for the parameters.
+
+    :raises CalendarViewHasNoDateField: Directly, and not while generating.
+    """
+
+    ical, events = _prepare_calendar(qs, view, user_timezone, limit)
+
+    def generate() -> typing.Iterator[bytes]:
+        calendar_end = b"END:VCALENDAR\r\n"
+        yield ical.to_ical().removesuffix(calendar_end)
+        for event in events:
+            yield event.to_ical()
+        yield calendar_end
+
+    return generate()

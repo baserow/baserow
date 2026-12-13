@@ -10,6 +10,7 @@ from baserow.contrib.database.views.handler import ViewHandler
 from baserow_premium.ical_utils import (
     build_calendar,
     description_maker,
+    generate_calendar,
     make_dtstamp,
     make_field_renderer,
 )
@@ -76,6 +77,11 @@ def test_ical_generation_with_datetime(
     cal = build_calendar(tmodel.objects.all(), calendar_view)
     events = cal.walk("VEVENT")
     assert len(events)
+    # The feed is generated one event at a time, with the same content.
+    assert (
+        b"".join(generate_calendar(tmodel.objects.all(), calendar_view))
+        == cal.to_ical()
+    )
     for idx, evt in enumerate(events):
         elm = evt.get("DTSTART")
         # elm.dt is a date
