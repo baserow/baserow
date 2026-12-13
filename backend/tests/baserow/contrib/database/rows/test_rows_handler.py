@@ -18,12 +18,17 @@ from baserow.contrib.database.api.utils import (
 )
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import SelectOption
+from baserow.contrib.database.rows.constants import (
+    ROW_IMPORT_CREATION,
+    ROW_IMPORT_VALIDATION,
+)
 from baserow.contrib.database.rows.exceptions import RowDoesNotExist
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.rows.operations import UpdateDatabaseRowOperationType
 from baserow.contrib.database.views.handler import ViewHandler
 from baserow.core.exceptions import PermissionDenied, UserNotInWorkspace
 from baserow.core.trash.handler import TrashHandler
+from baserow.core.utils import Progress
 
 
 def test_get_field_ids_from_dict():
@@ -1426,6 +1431,76 @@ def test_import_rows_upsert_allowed_with_update_permission(data_fixture):
 
 
 @pytest.mark.django_db
+@patch("baserow.contrib.database.rows.handler.BATCH_SIZE", 2)
+def test_import_rows_in_multiple_batches_with_upsert_and_errors(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    name_field = data_fixture.create_text_field(table=table, name="Name", order=1)
+    age_field = data_fixture.create_number_field(table=table, name="Age", order=2)
+    model = table.get_model()
+    handler = RowHandler()
+    alice, bob = handler.create_rows(
+        user=user,
+        table=table,
+        rows_values=[
+            {name_field.db_column: "Alice", age_field.db_column: 1},
+            {name_field.db_column: "Bob", age_field.db_column: 2},
+        ],
+    ).created_rows
+
+    progress = Progress(100)
+    states = []
+    progress.register_updated_event(
+        lambda percentage, state: states.append((percentage, state))
+    )
+
+    data = [
+        ["Carol", 30],
+        ["Bob", 20],
+        ["Dave", "not a number"],
+        ["Erin", 50, "one value too many"],
+        ["Alice", 10],
+        ["Frank"],
+        ["Bob", "also not a number"],
+    ]
+    row_ids, report = handler.import_rows(
+        user=user,
+        table=table,
+        data=data,
+        configuration={
+            "upsert_fields": [name_field.id],
+            "upsert_values": [[row[0]] for row in data],
+        },
+        progress=progress,
+        send_realtime_update=False,
+    )
+
+    assert sorted(report.keys()) == [2, 3, 6]
+    assert report[3] == {"non_field_errors": ["Too many values in this line."]}
+
+    created_rows = list(model.objects.filter(id__in=row_ids).order_by("id"))
+    assert [row.id for row in created_rows] == row_ids
+    assert [
+        (getattr(row, name_field.db_column), getattr(row, age_field.db_column))
+        for row in created_rows
+    ] == [("Carol", 30), ("Frank", None)]
+
+    assert model.objects.count() == 4
+    alice.refresh_from_db()
+    bob.refresh_from_db()
+    assert getattr(alice, age_field.db_column) == 10
+    assert getattr(bob, age_field.db_column) == 20
+
+    assert progress.progress == 100
+    assert [state for _, state in states if state] == [
+        ROW_IMPORT_VALIDATION,
+        ROW_IMPORT_CREATION,
+    ]
+    percentages = [percentage for percentage, _ in states]
+    assert percentages == sorted(percentages)
+
+
+@pytest.mark.django_db
 def test_import_rows_create_still_works_when_update_denied(data_fixture):
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(user=user)
@@ -1550,7 +1625,7 @@ def test_import_rows_small_change_keeps_row_specific_search_update(
     args, kwargs = mock_schedule_update_search_data.call_args
     assert args == (table,)
     assert "fields" in kwargs
-    assert kwargs["row_ids"] == [rows[0].id]
+    assert kwargs["row_ids"] == rows
 
 
 @pytest.mark.django_db

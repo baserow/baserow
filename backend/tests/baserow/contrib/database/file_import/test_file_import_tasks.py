@@ -2,6 +2,7 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import NamedTuple
+from unittest.mock import patch
 
 from django.conf import settings
 from django.test.utils import override_settings
@@ -18,6 +19,8 @@ from baserow.contrib.database.fields.field_constraints import (
 )
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import SelectOption, TextField
+from baserow.contrib.database.file_import.job_types import FileImportJobType
+from baserow.contrib.database.file_import.models import FileImportJob
 from baserow.contrib.database.rows.exceptions import InvalidRowLength
 from baserow.contrib.database.table.models import GeneratedTableModel
 from baserow.core.exceptions import UserNotInWorkspace
@@ -527,6 +530,55 @@ def test_run_file_import_test_chunk(data_fixture, patch_filefield_storage):
 
     assert job.state == JOB_FINISHED
     assert job.progress_percentage == 100
+
+
+@pytest.mark.django_db(transaction=True)
+@patch("baserow.contrib.database.rows.handler.BATCH_SIZE", 2)
+def test_run_file_import_of_new_table_in_multiple_batches(
+    data_fixture, patch_filefield_storage
+):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+
+    with patch_filefield_storage():
+        job = FileImportJob.objects.create(
+            user=user, database=database, name="Imported", first_row_header=True
+        )
+        FileImportJobType().after_job_creation(
+            job,
+            {
+                "data": [
+                    ["Name", "Notes"],
+                    ["Alice", "Line\nbreak"],
+                    ["Bob", "Separator\u2028inside", "Extra column"],
+                    ["Carol"],
+                    ["Dave", "x" * 20000],
+                    ["Erin", "Last"],
+                ]
+            },
+        )
+        run_async_job(job.id)
+
+    job.refresh_from_db()
+    assert job.state == JOB_FINISHED
+    assert job.progress_percentage == 100
+    assert job.report == {"failing_rows": {}}
+    with pytest.raises(ValueError):
+        job.data_file.path
+
+    fields = list(job.table.field_set.order_by("order", "id"))
+    assert [field.name for field in fields] == ["Name", "Notes", "Field 3"]
+    model = job.table.get_model()
+    assert [
+        [getattr(row, field.db_column) for field in fields]
+        for row in model.objects.order_by("id")
+    ] == [
+        ["Alice", "Line\nbreak", None],
+        ["Bob", "Separator\u2028inside", "Extra column"],
+        ["Carol", None, None],
+        ["Dave", "x" * 20000, None],
+        ["Erin", "Last", None],
+    ]
 
 
 @pytest.mark.django_db()
