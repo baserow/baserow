@@ -1,3 +1,5 @@
+import io
+import json
 import os
 from datetime import datetime, timezone
 from unittest.mock import patch
@@ -143,6 +145,111 @@ def test_import_export_database(data_fixture):
     # It must still be possible to create a new row in the imported table
     row_3 = imported_model.objects.create()
     assert row_3.id == 3
+
+
+@pytest.mark.django_db
+def test_import_export_database_with_rows_in_temporary_file(data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=database)
+    text_field = data_fixture.create_text_field(table=table, name="text")
+    link_field = data_fixture.create_link_row_field(table=table, link_row_table=table)
+    rows = (
+        RowHandler()
+        .force_create_rows(
+            user, table, [{f"field_{text_field.id}": f"Row {i}"} for i in range(5)]
+        )
+        .created_rows
+    )
+    # The first row links to the last one, which is imported in a later batch.
+    RowHandler().force_update_rows(
+        user,
+        table,
+        [
+            {"id": rows[0].id, f"field_{link_field.id}": [rows[4].id]},
+            {"id": rows[3].id, f"field_{link_field.id}": [rows[1].id, rows[2].id]},
+        ],
+    )
+
+    database_type = application_type_registry.get("database")
+    serialized = database_type.export_serialized(
+        database, ImportExportConfig(include_permission_data=True)
+    )
+    config = ImportExportConfig(
+        include_permission_data=True, rows_in_temporary_file=True
+    )
+    with patch(
+        "baserow.contrib.database.application_types.EXPORT_SERIALIZED_ROWS_BATCH_SIZE",
+        2,
+    ):
+        spooled = database_type.export_serialized(database, config)
+
+    spooled_rows = spooled["tables"][0]["rows"]
+    assert not isinstance(spooled_rows, list)
+    assert len(spooled_rows) == 5
+    assert list(spooled_rows) == serialized["tables"][0]["rows"]
+    # The rows can be read again.
+    assert list(spooled_rows) == serialized["tables"][0]["rows"]
+
+    imported_workspace = data_fixture.create_workspace()
+    id_mapping = {}
+    with patch(
+        "baserow.contrib.database.application_types.IMPORT_SERIALIZED_ROWS_BATCH_SIZE",
+        2,
+    ):
+        imported_database = database_type.import_serialized(
+            imported_workspace, spooled, config, id_mapping, None, None
+        )
+
+    imported_table = imported_database.table_set.get()
+    imported_text_field = imported_table.field_set.get(name="text").specific
+    imported_link_field = imported_table.field_set.get(name=link_field.name).specific
+    imported_model = imported_table.get_model()
+    imported_rows = list(imported_model.objects.all().order_by("id"))
+    assert [
+        getattr(row, f"field_{imported_text_field.id}") for row in imported_rows
+    ] == [f"Row {i}" for i in range(5)]
+    assert [
+        sorted(
+            getattr(row, f"field_{imported_link_field.id}").values_list("id", flat=True)
+        )
+        for row in imported_rows
+    ] == [[rows[4].id], [], [], [rows[1].id, rows[2].id], []]
+
+    # The id sequence continues after the imported rows.
+    new_row = RowHandler().force_create_row(user=user, table=imported_table)
+    assert new_row.id == rows[4].id + 1
+
+
+def test_load_serialized_database_keeps_rows_in_temporary_file():
+    serialized = {
+        "id": 1,
+        "name": "Database",
+        "tables": [
+            {"id": 1, "fields": [{"id": 1}], "rows": [{"id": 1}, {"id": 2}, {"id": 3}]},
+            {"id": 2, "fields": [], "rows": []},
+        ],
+    }
+
+    with patch(
+        "baserow.contrib.database.application_types.EXPORT_SERIALIZED_ROWS_BATCH_SIZE",
+        2,
+    ):
+        loaded = application_type_registry.get("database").load_serialized(
+            io.BytesIO(json.dumps(serialized).encode())
+        )
+
+    rows = [table.pop("rows") for table in loaded["tables"]]
+    assert not isinstance(rows[0], list)
+    assert [len(table_rows) for table_rows in rows] == [3, 0]
+    assert [list(table_rows) for table_rows in rows] == [
+        [{"id": 1}, {"id": 2}, {"id": 3}],
+        [],
+    ]
+    for table in serialized["tables"]:
+        del table["rows"]
+    assert loaded == serialized
 
 
 @pytest.mark.django_db

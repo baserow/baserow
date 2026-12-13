@@ -2,7 +2,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import partial
-from typing import Any, Dict, List, Optional, Set, Tuple
+from itertools import batched
+from typing import IO, Any, Dict, Iterator, List, Optional, Set, Tuple
 from zipfile import ZipFile
 
 from django.conf import settings
@@ -33,6 +34,10 @@ from baserow.contrib.database.views.registries import view_type_registry
 from baserow.core.db import specific_queryset
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.import_export import imported_identity_emails
+from baserow.core.import_export.utils import (
+    RowsTemporaryFile,
+    load_json_with_large_lists,
+)
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.models import Integration
 from baserow.core.integrations.operations import ReadIntegrationOperationType
@@ -46,7 +51,7 @@ from baserow.core.storage import ExportZipFile
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.types import PermissionCheck
 from baserow.core.user_templates.exceptions import TemplateUniqueValuesCollide
-from baserow.core.utils import ChildProgressBuilder, Progress, grouper
+from baserow.core.utils import ChildProgressBuilder, Progress
 
 from .constants import (
     EXPORT_SERIALIZED_EXPORTING_TABLE,
@@ -83,6 +88,10 @@ def _add_unique_value(
     if text in seen:
         raise TemplateUniqueValuesCollide(field.name)
     seen.add(text)
+
+
+EXPORT_SERIALIZED_ROWS_BATCH_SIZE = 2000
+IMPORT_SERIALIZED_ROWS_BATCH_SIZE = 512
 
 
 @dataclass
@@ -175,6 +184,9 @@ class DatabaseApplicationType(ApplicationType):
         progress = ChildProgressBuilder.build(progress_builder, child_total=len(tables))
 
         serialized_tables: List[Dict[str, Any]] = []
+        rows_file = None
+        if import_export_config.rows_in_temporary_file:
+            rows_file = RowsTemporaryFile(EXPORT_SERIALIZED_ROWS_BATCH_SIZE)
 
         for table in tables:
             fields = table.field_set.all()
@@ -207,58 +219,21 @@ class DatabaseApplicationType(ApplicationType):
                 )
 
             serialized_rows = []
-            row_count_limit = settings.BASEROW_IMPORT_EXPORT_TABLE_ROWS_COUNT_LIMIT
-            export_all_table_rows = not import_export_config.only_structure
-            if export_all_table_rows:
-                model = table.get_model(fields=fields, add_dependencies=False)
-                row_queryset = model.objects.all()[: row_count_limit or None]
-                unique_values = {
-                    serialized_field["id"]: set()
-                    for serialized_field in serialized_fields
-                    if serialized_field.get("field_constraints")
-                }
-
-                row_progress = progress.create_child(1, row_queryset.count())
-                if table.created_by_column_added:
-                    row_queryset = row_queryset.select_related("created_by")
-                if table.last_modified_by_column_added:
-                    row_queryset = row_queryset.select_related("last_modified_by")
-                for row in row_queryset.iterator(chunk_size=2000):
-                    serialized_row = DatabaseExportSerializedStructure.row(
-                        id=row.id,
-                        order=str(row.order),
-                        created_on=row.created_on.isoformat(),
-                        updated_on=row.updated_on.isoformat(),
-                        created_by=getattr(row, "created_by", None),
-                        last_modified_by=getattr(row, "last_modified_by", None),
-                    )
-                    for field_object in model._field_objects.values():
-                        field_name = field_object["name"]
-                        field_type = field_object["type"]
-                        # A user template never carries the values of write-only
-                        # fields, like password hashes, so they are exported empty.
-                        if (
-                            import_export_config.is_user_template
-                            and field_type.write_only
-                        ):
-                            serialized_row[field_name] = None
-                            continue
-                        value = field_type.get_export_serialized_value(
-                            row, field_name, table_cache, files_zip, storage
-                        )
-                        if import_export_config.is_user_template:
-                            value = field_type.get_user_template_export_value(
-                                field_object["field"], value
-                            )
-                            if field_object["field"].id in unique_values:
-                                _add_unique_value(
-                                    unique_values, field_object["field"], value
-                                )
-                        serialized_row[field_name] = value
-                    serialized_rows.append(serialized_row)
-                    row_progress.increment(
-                        state=EXPORT_SERIALIZED_EXPORTING_TABLE + str(table.name)
-                    )
+            if not import_export_config.only_structure:
+                serialized_rows = self._export_table_rows_serialized(
+                    table,
+                    fields,
+                    serialized_fields,
+                    table_cache,
+                    import_export_config,
+                    files_zip,
+                    storage,
+                    progress,
+                )
+                if rows_file is not None:
+                    serialized_rows = rows_file.add(serialized_rows)
+                else:
+                    serialized_rows = list(serialized_rows)
             else:
                 progress.increment()
 
@@ -306,6 +281,68 @@ class DatabaseApplicationType(ApplicationType):
             serialized_tables.append(structure)
 
         return serialized_tables
+
+    def _export_table_rows_serialized(
+        self,
+        table: Table,
+        fields: QuerySet,
+        serialized_fields: List[Dict[str, Any]],
+        table_cache: Dict[str, Any],
+        import_export_config: ImportExportConfig,
+        files_zip: Optional[ExportZipFile],
+        storage: Optional[Storage],
+        progress: Progress,
+    ) -> Iterator[Dict[str, Any]]:
+        """
+        Yields the serialized rows of the table one by one, so the caller decides
+        how many of them are in memory at the same time.
+        """
+
+        row_count_limit = settings.BASEROW_IMPORT_EXPORT_TABLE_ROWS_COUNT_LIMIT
+        model = table.get_model(fields=fields, add_dependencies=False)
+        row_queryset = model.objects.all()[: row_count_limit or None]
+        unique_values = {
+            serialized_field["id"]: set()
+            for serialized_field in serialized_fields
+            if serialized_field.get("field_constraints")
+        }
+
+        row_progress = progress.create_child(1, row_queryset.count())
+        if table.created_by_column_added:
+            row_queryset = row_queryset.select_related("created_by")
+        if table.last_modified_by_column_added:
+            row_queryset = row_queryset.select_related("last_modified_by")
+        for row in row_queryset.iterator(chunk_size=2000):
+            serialized_row = DatabaseExportSerializedStructure.row(
+                id=row.id,
+                order=str(row.order),
+                created_on=row.created_on.isoformat(),
+                updated_on=row.updated_on.isoformat(),
+                created_by=getattr(row, "created_by", None),
+                last_modified_by=getattr(row, "last_modified_by", None),
+            )
+            for field_object in model._field_objects.values():
+                field_name = field_object["name"]
+                field_type = field_object["type"]
+                # A user template never carries the values of write-only
+                # fields, like password hashes, so they are exported empty.
+                if import_export_config.is_user_template and field_type.write_only:
+                    serialized_row[field_name] = None
+                    continue
+                value = field_type.get_export_serialized_value(
+                    row, field_name, table_cache, files_zip, storage
+                )
+                if import_export_config.is_user_template:
+                    value = field_type.get_user_template_export_value(
+                        field_object["field"], value
+                    )
+                    if field_object["field"].id in unique_values:
+                        _add_unique_value(unique_values, field_object["field"], value)
+                serialized_row[field_name] = value
+            yield serialized_row
+            row_progress.increment(
+                state=EXPORT_SERIALIZED_EXPORTING_TABLE + str(table.name)
+            )
 
     def _make_synced_fields_read_only(
         self, serialized_fields: List[Dict], serialized_data_sync: Dict
@@ -877,11 +914,6 @@ class DatabaseApplicationType(ApplicationType):
 
         for serialized_table in serialized_tables:
             table_model = serialized_table["_model"]
-            rows_to_be_inserted = []
-            # Holds a mapping where the key is a model, and the value a list of
-            # objects that must be inserted. These objects are returned by the
-            # `set_import_serialized_value`, and will typically hold m2m relationships.
-            additional_objects_to_be_inserted = defaultdict(list)
 
             m2m_fields_to_not_import_as_already_done = set()
             for field in table_model._meta.get_fields():
@@ -893,57 +925,67 @@ class DatabaseApplicationType(ApplicationType):
                     else:
                         already_filled_up_through_table_names.add(db_table)
 
-            for serialized_row in serialized_table["rows"]:
-                (
-                    created_on,
-                    updated_on,
-                    created_by,
-                    last_modified_by,
-                ) = self._prepare_base_row_fields(
-                    serialized_row, now, user_email_mapping
-                )
+            # The rows are converted and inserted a batch at a time, because there
+            # could potentially be hundreds of thousands of them and they would
+            # otherwise all be in memory at the same time.
+            for serialized_rows in batched(
+                serialized_table["rows"], IMPORT_SERIALIZED_ROWS_BATCH_SIZE
+            ):
+                rows_to_be_inserted = []
+                # Holds a mapping where the key is a model, and the value a list of
+                # objects that must be inserted. These objects are returned by the
+                # `set_import_serialized_value`, and will typically hold m2m
+                # relationships.
+                additional_objects_to_be_inserted = defaultdict(list)
 
-                row_instance = table_model(
-                    id=serialized_row["id"],
-                    order=serialized_row["order"],
-                    created_on=created_on,
-                    updated_on=updated_on,
-                    created_by=created_by,
-                    last_modified_by=last_modified_by,
-                )
+                for serialized_row in serialized_rows:
+                    (
+                        created_on,
+                        updated_on,
+                        created_by,
+                        last_modified_by,
+                    ) = self._prepare_base_row_fields(
+                        serialized_row, now, user_email_mapping
+                    )
+                    row_instance = table_model(
+                        id=serialized_row["id"],
+                        order=serialized_row["order"],
+                        created_on=created_on,
+                        updated_on=updated_on,
+                        created_by=created_by,
+                        last_modified_by=last_modified_by,
+                    )
 
-                self._import_serialized_fields_values_to_row(
-                    row_instance,
-                    serialized_row,
-                    serialized_table["fields"],
-                    table_cache,
-                    additional_objects_to_be_inserted,
-                    m2m_fields_to_not_import_as_already_done,
-                    id_mapping,
-                    files_zip,
-                    storage,
-                )
+                    self._import_serialized_fields_values_to_row(
+                        row_instance,
+                        serialized_row,
+                        serialized_table["fields"],
+                        table_cache,
+                        additional_objects_to_be_inserted,
+                        m2m_fields_to_not_import_as_already_done,
+                        id_mapping,
+                        files_zip,
+                        storage,
+                    )
 
-                rows_to_be_inserted.append(row_instance)
+                    rows_to_be_inserted.append(row_instance)
+                    progress.increment(
+                        state=f"{IMPORT_SERIALIZED_IMPORTING_TABLE_DATA}{serialized_table['name']}"
+                    )
+
+                table_model.objects.bulk_create(
+                    rows_to_be_inserted, batch_size=IMPORT_SERIALIZED_ROWS_BATCH_SIZE
+                )
+                # Every row import can have additional objects that must be
+                # inserted, like for example the m2m relationships.
+                for model, objects in additional_objects_to_be_inserted.items():
+                    model.objects.bulk_create(
+                        objects, batch_size=IMPORT_SERIALIZED_ROWS_BATCH_SIZE
+                    )
                 progress.increment(
-                    state=f"{IMPORT_SERIALIZED_IMPORTING_TABLE_DATA}{serialized_table['name']}"
-                )
-
-            # We want to insert the rows in bulk because there could potentially be
-            # hundreds of thousands of rows in there and this will result in better
-            # performance.
-            for chunk in grouper(512, rows_to_be_inserted):
-                table_model.objects.bulk_create(chunk, batch_size=512)
-                progress.increment(
-                    len(chunk),
+                    len(rows_to_be_inserted),
                     state=f"{IMPORT_SERIALIZED_IMPORTING_TABLE_DATA}{serialized_table['name']}",
                 )
-
-            # Every row import can have additional objects that must be inserted,
-            # like for example the m2m relationships. We want to efficiently import
-            # them in bulk here.
-            for model, objects in additional_objects_to_be_inserted.items():
-                model.objects.bulk_create(objects, batch_size=512)
 
             # When the rows are inserted we keep the provide the old ids and because of
             # that the auto increment is still set at `1`. This needs to be set to the
@@ -1189,6 +1231,15 @@ class DatabaseApplicationType(ApplicationType):
             )
 
         return imported_tables
+
+    def load_serialized(self, file: IO[bytes]) -> Dict[str, Any]:
+        """
+        Loads the exported database with the rows of every table in a temporary
+        file, because those are what makes an export large.
+        """
+
+        rows_file = RowsTemporaryFile(EXPORT_SERIALIZED_ROWS_BATCH_SIZE)
+        return load_json_with_large_lists(file, {"tables.item.rows": rows_file.add})
 
     def import_serialized(
         self,

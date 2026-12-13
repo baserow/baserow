@@ -1,8 +1,10 @@
 import abc
 import dataclasses
+import json
 from collections import defaultdict
 from functools import cached_property
 from typing import (
+    IO,
     TYPE_CHECKING,
     Any,
     Dict,
@@ -135,6 +137,14 @@ class ImportExportConfig:
     only_structure: bool = False
     """
     Whether or not the export should include the user data
+    """
+
+    rows_in_temporary_file: bool = False
+    """
+    When True, an export keeps the rows of a table in a temporary file instead of
+    in a list, so the memory used doesn't grow with the number of rows. The rows
+    can then only be iterated and counted, which is why the caller has to ask for
+    it.
     """
 
     exclude_sensitive_data: bool = True
@@ -734,6 +744,17 @@ class ApplicationType(
         )
         progress.increment()
         return structure
+
+    def load_serialized(self, file: IO[bytes]) -> Dict[str, Any]:
+        """
+        Loads an exported application from the JSON file it was written to. Can be
+        overridden by a type whose exports can be too large to have in memory.
+
+        :param file: The JSON file, opened in binary mode.
+        :return: The exported application, to be passed to `import_serialized`.
+        """
+
+        return json.load(file)
 
     def import_serialized(
         self,

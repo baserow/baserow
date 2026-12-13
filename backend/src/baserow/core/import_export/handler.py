@@ -14,11 +14,10 @@ from zipfile import ZipFile
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import SuspiciousOperation
-from django.core.files.base import ContentFile
+from django.core.files.base import File
 from django.core.files.storage import Storage
 from django.db import transaction
 from django.db.models import Exists, OuterRef, QuerySet
-from django.utils.encoding import force_bytes
 
 import jsonschema
 import zipstream
@@ -47,7 +46,7 @@ from baserow.core.import_export.exceptions import (
     ImportExportResourceUntrustedSignature,
 )
 from baserow.core.import_export.id_mapping import seed_id_mappings
-from baserow.core.import_export.utils import chunk_generator
+from baserow.core.import_export.utils import json_chunk_generator
 from baserow.core.jobs.constants import JOB_FINISHED
 from baserow.core.models import (
     Application,
@@ -237,11 +236,18 @@ class ImportExportHandler:
                 application, import_export_config, zip_file, storage, progress_builder
             )
 
-        data_file_content = json.dumps(exported_application, indent=INDENT)
-        sha256 = hashlib.sha256(force_bytes(data_file_content)).hexdigest()
-        base_schema_path = f"{base_app_path}_{sha256}.json"
+        # The name of the file contains the checksum of its content, so the content
+        # is generated twice: now for the checksum and again when the zip file is
+        # written. That's instead of keeping the whole content in memory.
+        sha256 = hashlib.sha256()
+        for chunk in json_chunk_generator(exported_application, indent=INDENT):
+            sha256.update(chunk)
+        base_schema_path = f"{base_app_path}_{sha256.hexdigest()}.json"
 
-        zip_file.add(chunk_generator(data_file_content), base_schema_path)
+        zip_file.add(
+            json_chunk_generator(exported_application, indent=INDENT),
+            base_schema_path,
+        )
         application_data = {
             "id": application.id,
             "type": application_type.type,
@@ -548,7 +554,9 @@ class ImportExportHandler:
             compress_type=zipstream.ZIP_DEFLATED,
         )
         import_export_config = dataclasses.replace(
-            import_export_config, identity_export=IdentityExport()
+            import_export_config,
+            identity_export=IdentityExport(),
+            rows_in_temporary_file=True,
         )
 
         progress = ChildProgressBuilder.build(progress_builder, child_total=100)
@@ -900,8 +908,9 @@ class ImportExportHandler:
                 f"The file {data_file_path} does not exist."
             )
 
-        with storage.open(data_file_path) as data_file:
-            return json.load(data_file)
+        application_type = application_type_registry.get(application_manifest["type"])
+        with storage.open(data_file_path, "rb") as data_file:
+            return application_type.load_serialized(data_file)
 
     def _applications_that_may_refer_to_identities(
         self,
@@ -1161,8 +1170,7 @@ class ImportExportHandler:
             )
 
             with zip_file.open(file_info) as extracted_file:
-                file_content = extracted_file.read()
-                storage.save(extracted_file_path, ContentFile(file_content))
+                storage.save(extracted_file_path, File(extracted_file))
 
             progress.increment()
 
