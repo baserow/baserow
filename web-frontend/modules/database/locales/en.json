@@ -125,6 +125,7 @@
     "generateNewToken": "Generate new token",
     "showOrHide": "Show or hide the token",
     "copyToClipboard": "Copy to clipboard",
+    "copyFailedTitle": "Token not copied",
     "showDatabases": "show databases"
   },
   "apiTokenSettings": {

@@ -266,8 +266,16 @@ export default {
         this.$config.public.publicWebFrontendUrl + this.getPath(invitationLink)
       )
     },
-    copy(invitationLink) {
-      copyToClipboard(this.getUrl(invitationLink))
+    async copy(invitationLink) {
+      try {
+        await copyToClipboard(this.getUrl(invitationLink))
+      } catch {
+        this.$store.dispatch('toast/error', {
+          title: this.$t('copied.linkFailedTitle'),
+          message: this.$t('copied.linkFailedMessage'),
+        })
+        return
+      }
       this.copiedRefs[invitationLink.id]?.show()
     },
     /**

@@ -128,6 +128,22 @@ describe('LinkInvitationRoute', () => {
     }
   )
 
+  test('says the link was not copied when the browser refuses', async () => {
+    mockLinks([{ id: 1, slug: 'first', permissions: 'MEMBER' }])
+    const wrapper = await mountRoute()
+    copyToClipboard.mockRejectedValueOnce(
+      new DOMException('denied', 'NotAllowedError')
+    )
+
+    await rows(wrapper)[0].find('.invitation-links__action').trigger('click')
+    await flushPromises()
+
+    expect(rows(wrapper)[0].find('.copied--show').exists()).toBe(false)
+    expect(testApp.store.state.toast.items).toMatchObject([
+      { type: 'error', title: 'copied.linkFailedTitle' },
+    ])
+  })
+
   test('creates a link with the default invitation role', async () => {
     mockLinks([])
     mockServer.mock

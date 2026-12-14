@@ -393,7 +393,9 @@ describe('TemplateDetails', () => {
     ])(
       'of the %s on a %s template',
       async (_viewer, _shown, fields, onLinkPage, expected) => {
-        vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn() } })
+        vi.stubGlobal('navigator', {
+          clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+        })
         const wrapper = await mountComponent(
           {
             template: { ...template, ...fields },
