@@ -521,10 +521,15 @@ describe('field contexts keep has_workflow_actions in sync', () => {
 
   describe('a save that finishes after the person left the table', () => {
     let refreshed = null
-    const refreshTable = ({ callback }) => (refreshed = callback())
+    let refreshEvent = null
+    const refreshTable = (event) => {
+      refreshEvent = event
+      refreshed = event.callback()
+    }
 
     beforeEach(() => {
       refreshed = null
+      refreshEvent = null
       testApp.getApp().$bus.$on('table-refresh', refreshTable)
     })
 
@@ -555,7 +560,13 @@ describe('field contexts keep has_workflow_actions in sync', () => {
       await testApp.store.dispatch('field/fetchAll', { table })
     }
 
-    const leaveDuringSave = async (component, request, response, props) => {
+    const leaveDuringSave = async (
+      component,
+      request,
+      response,
+      props,
+      whileAway = async () => {}
+    ) => {
       const wrapper = await mountContext(component, {
         table,
         field: buttonField(),
@@ -568,6 +579,7 @@ describe('field contexts keep has_workflow_actions in sync', () => {
       request.mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
       const saving = wrapper.vm.submit({ ...response, type: 'button' })
       wrapper.unmount()
+      await whileAway()
       release({ data: response })
       await saving
       await refreshed
@@ -629,6 +641,26 @@ describe('field contexts keep has_workflow_actions in sync', () => {
       await leaveDuringSave(CreateFieldContext, client.post, buttonField())
 
       expect(testApp.store.getters['field/get'](7)).toBeDefined()
+    })
+
+    test('a create the table fetched again while saving shows once', async () => {
+      openTable({ id: 2, type: 'grid' })
+
+      await leaveDuringSave(
+        CreateFieldContext,
+        client.post,
+        buttonField(),
+        {},
+        async () => {
+          client.get.mockResolvedValueOnce({ data: [buttonField()] })
+          await testApp.store.dispatch('field/fetchAll', { table })
+        }
+      )
+
+      expect(testApp.store.getters['field/getAll'].map((f) => f.id)).toEqual([
+        7,
+      ])
+      expect(refreshEvent.newField).toBeUndefined()
     })
 
     test('a create shows on the cards once its card is closed', async () => {

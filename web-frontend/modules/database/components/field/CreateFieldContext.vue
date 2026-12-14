@@ -158,7 +158,9 @@ export default {
         const valuesAfterSave = form.fieldValuesAfterSave()
 
         const callback = async () => {
-          await forceCreateCallback()
+          if (!this.isFieldInStore(newField)) {
+            await forceCreateCallback()
+          }
           // Only once the response is committed, since it carries a
           // `has_workflow_actions` computed before the actions existed.
           if (valuesAfterSave !== null) {
@@ -326,7 +328,9 @@ export default {
           undoRedoActionGroupId,
         })
       const applied = await applyFieldSaveOfClosedEditor(this, this.table, {
-        newField: event.newField,
+        newField: this.isFieldInStore(event.newField)
+          ? undefined
+          : event.newField,
         includeFieldOptions: true,
         callback: event.callback,
         dropped: reportDropped,
@@ -334,6 +338,13 @@ export default {
       if (!applied) {
         await reportDropped()
       }
+    },
+    /**
+     * Going back to the table while the save runs fetches its fields, the new
+     * one included.
+     */
+    isFieldInStore(field) {
+      return this.$store.getters['field/get'](field.id) !== undefined
     },
     /**
      * Tells the view the field was made in that it is done. Once the person has
