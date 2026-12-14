@@ -4,6 +4,7 @@ from channels.testing import WebsocketCommunicator
 
 from baserow.config.asgi import application
 from baserow.contrib.database.fields.handler import FieldHandler
+from baserow.core.models import WorkspaceUser
 from tests.baserow.contrib.database.utils import get_message, received_message
 
 pytestmark = pytest.mark.usefixtures("fake_async_redis")
@@ -42,5 +43,12 @@ async def test_join_row_page_after_field_type_changed(data_fixture):
     )
     response = await get_message(communicator, "page_add")
     assert response["parameters"] == {"table_id": table.id, "row_id": row_2.id}
+
+    await sync_to_async(WorkspaceUser.objects.filter(user=user).delete)()
+
+    await communicator.send_json_to(
+        {"page": "row", "table_id": table.id, "row_id": row_1.id}
+    )
+    assert await communicator.receive_nothing(timeout=0.5)
 
     await communicator.disconnect()

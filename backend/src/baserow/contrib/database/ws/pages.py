@@ -167,8 +167,7 @@ class RowPageType(PageType):
                 workspace=table.database.workspace,
                 context=table,
             )
-            row_handler = RowHandler()
-            row_handler.get_row(user, table, row_id)
+            RowHandler().has_row(user, table, row_id, raise_error=True)
         except (
             UserNotInWorkspace,
             TableDoesNotExist,
