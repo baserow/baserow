@@ -264,6 +264,25 @@ def test_get_by_key_records_the_last_call_once_per_interval(data_fixture, cache_
         assert token.last_call == later
 
 
+@pytest.mark.django_db
+def test_update_last_call_with_a_custom_interval(data_fixture):
+    token = data_fixture.create_token()
+    handler = TokenHandler()
+    start = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+
+    with freeze_time(start):
+        handler.update_last_call(token)
+    with freeze_time(start + timedelta(minutes=5)):
+        handler.update_last_call(token, update_interval=timedelta(minutes=10))
+    token.refresh_from_db()
+    assert token.last_call == start
+
+    with freeze_time(start + timedelta(minutes=10)):
+        handler.update_last_call(token, update_interval=timedelta(minutes=10))
+    token.refresh_from_db()
+    assert token.last_call == start + timedelta(minutes=10)
+
+
 def _start_and_wait_until_blocked(executor, function):
     """
     Runs the function on another connection and returns its future once it waits for

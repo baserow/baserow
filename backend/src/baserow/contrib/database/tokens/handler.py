@@ -1,8 +1,8 @@
+from datetime import datetime, timedelta, timezone
 from typing import List, Union
 
 from django.db import transaction
 from django.db.models import Q
-from django.utils import timezone
 
 from rest_framework.request import Request
 
@@ -80,17 +80,22 @@ class TokenHandler:
 
         return token
 
-    def update_last_call(self, token: Token) -> None:
+    def update_last_call(
+        self,
+        token: Token,
+        update_interval: timedelta = TOKEN_LAST_CALL_UPDATE_INTERVAL,
+    ) -> None:
         """
-        Stores that the token is being used, at most once per
-        `TOKEN_LAST_CALL_UPDATE_INTERVAL` because writing it on every call is too
-        slow. The actual last call can therefore be more recent than `last_call`.
+        Stores that the token is being used, at most once per `update_interval`
+        because writing it on every call is too slow. The actual last call can
+        therefore be more recent than `last_call`.
 
         :param token: The token that is being used.
+        :param update_interval: The minimum time between two updates.
         """
 
-        now = timezone.now()
-        threshold = now - TOKEN_LAST_CALL_UPDATE_INTERVAL
+        now = datetime.now(tz=timezone.utc)
+        threshold = now - update_interval
         if token.last_call is not None and token.last_call > threshold:
             return
 
