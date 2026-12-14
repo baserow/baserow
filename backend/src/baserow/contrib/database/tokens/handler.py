@@ -1,6 +1,8 @@
+from datetime import datetime, timedelta, timezone
 from typing import List, Union
 
 from django.db import transaction
+from django.db.models import Q
 
 from rest_framework.request import Request
 
@@ -13,6 +15,7 @@ from baserow.contrib.database.tokens.cache import (
     set_cached_token,
 )
 from baserow.contrib.database.tokens.constants import (
+    TOKEN_LAST_CALL_UPDATE_INTERVAL,
     TOKEN_OPERATION_TYPES,
     TOKEN_TO_OPERATION_MAP,
 )
@@ -20,6 +23,7 @@ from baserow.core.handler import CoreHandler
 from baserow.core.registries import object_scope_type_registry
 from baserow.core.telemetry.utils import baserow_trace_handler
 from baserow.core.types import PermissionCheck
+from baserow.core.user.identity import is_human
 from baserow.core.utils import random_string
 
 from .exceptions import (
@@ -41,7 +45,8 @@ from .operations import (
 class TokenHandler:
     def get_by_key(self, key):
         """
-        Fetches a single token instance based on the key.
+        Fetches a single token instance based on the key, and records that the token
+        is being used if it wasn't cached.
 
         :param key: The unique token key.
         :param key: str
@@ -65,7 +70,43 @@ class TokenHandler:
             raise TokenDoesNotExist(f"The token with key {key} does not exist.")
 
         set_cached_token(token)
+
+        # Only done when the token isn't cached, so most calls don't pay for it. It
+        # must come after caching the token, because it can wait for a rotation or
+        # deletion that removes the token from the cache. Tokens of disabled or non
+        # human users are rejected, so those don't count as a call.
+        if token.user.is_active and is_human(token.user):
+            self.update_last_call(token)
+
         return token
+
+    def update_last_call(
+        self,
+        token: Token,
+        update_interval: timedelta = TOKEN_LAST_CALL_UPDATE_INTERVAL,
+    ) -> None:
+        """
+        Stores that the token is being used, at most once per `update_interval`
+        because writing it on every call is too slow. The actual last call can
+        therefore be more recent than `last_call`.
+
+        :param token: The token that is being used.
+        :param update_interval: The minimum time between two updates.
+        """
+
+        now = datetime.now(tz=timezone.utc)
+        threshold = now - update_interval
+        if token.last_call is not None and token.last_call > threshold:
+            return
+
+        # The condition is repeated in the query so that parallel calls write once.
+        # `objects` would join the workspace and move the condition to a subquery,
+        # which Postgres doesn't check again after waiting for a parallel call.
+        updated = Token.objects_and_trash.filter(
+            Q(last_call__isnull=True) | Q(last_call__lte=threshold), id=token.id
+        ).update(last_call=now)
+        if updated:
+            token.last_call = now
 
     def get_token(self, user, token_id, base_queryset=None):
         """
