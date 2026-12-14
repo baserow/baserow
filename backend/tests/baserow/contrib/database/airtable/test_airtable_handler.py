@@ -268,11 +268,12 @@ def test_extract_shared_view_schema():
     assert "symbol" not in table["columns"][2]["typeOptions"]
 
     table_data = tables["tbl2R4lt3QnjdlAtt"]
-    assert [row["id"] for row in table_data["rows"]] == [
+    assert table_data["ordered_row_ids"] == [
         "recSecondRow0000002",
         "recThirdRow00000003",
         "recFirstRow00000001",
     ]
+    assert len(table_data["rows"]) == 3
     assert table_data["viewDatas"] == table["views"]
     assert (
         "https://dl.airtable.com/.attachments/anonymized1/anon1/file-a.txt"
