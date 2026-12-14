@@ -539,9 +539,15 @@ describe('field contexts keep has_workflow_actions in sync', () => {
       testApp.store.commit('view/SET_SELECTED', { ...openView, _: {} })
     }
 
-    const leaveDuringSave = async (component, request, response, v = view) => {
-      const props = { table, field: buttonField(), view: v, allFieldsInTable }
-      const wrapper = await mountContext(component, { ...props, database })
+    const leaveDuringSave = async (component, request, response, props) => {
+      const wrapper = await mountContext(component, {
+        table,
+        field: buttonField(),
+        view,
+        allFieldsInTable,
+        database,
+        ...props,
+      })
       let release = null
       request.mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
       const saving = wrapper.vm.submit({ ...response, type: 'button' })
@@ -595,12 +601,10 @@ describe('field contexts keep has_workflow_actions in sync', () => {
       const gallery = { id: 3, type: 'gallery' }
       openTable(gallery)
 
-      await leaveDuringSave(
-        CreateFieldContext,
-        client.post,
-        buttonField(),
-        gallery
-      )
+      await leaveDuringSave(CreateFieldContext, client.post, buttonField(), {
+        view: gallery,
+        applyInitialFieldOptions: true,
+      })
 
       const options =
         testApp.store.getters['page/view/gallery/getAllFieldOptions']
@@ -608,7 +612,9 @@ describe('field contexts keep has_workflow_actions in sync', () => {
     })
 
     test('a create shows on the view it was made in', async () => {
-      await leaveDuringSave(CreateFieldContext, client.post, buttonField())
+      await leaveDuringSave(CreateFieldContext, client.post, buttonField(), {
+        applyInitialFieldOptions: true,
+      })
 
       const created = client.post.mock.calls[0][2]
       expect(client.patch).toHaveBeenCalledWith(
@@ -616,6 +622,12 @@ describe('field contexts keep has_workflow_actions in sync', () => {
         { field_options: { 7: { hidden: false } } },
         expect.objectContaining({ headers: created.headers })
       )
+    })
+
+    test('a create from a field picker keeps the view options it gets on the server', async () => {
+      await leaveDuringSave(CreateFieldContext, client.post, buttonField())
+
+      expect(client.patch).not.toHaveBeenCalled()
     })
   })
 })

@@ -72,6 +72,11 @@ export default {
       type: Object,
       required: true,
     },
+    applyInitialFieldOptions: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
     forcedType: {
       type: [String, null],
       required: false,
@@ -329,8 +334,9 @@ export default {
     },
     /**
      * Tells the view the field was made in that it is done. Once the person has
-     * left, nobody listens, so that view gets its initial field options here:
-     * through the page store while it is still open, else on the server only.
+     * left, nobody listens, so a host that applies the view's initial field
+     * options has them applied here instead: through the page store while the
+     * view is still open, else on the server only.
      */
     async reportFieldCreated({ newField, undoRedoActionGroupId }) {
       if (!this.$.isUnmounted) {
@@ -338,6 +344,9 @@ export default {
           newField,
           undoRedoActionGroupId,
         })
+        return
+      }
+      if (!this.applyInitialFieldOptions) {
         return
       }
       const values = this.$registry
