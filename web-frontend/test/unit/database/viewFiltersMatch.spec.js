@@ -1108,6 +1108,7 @@ const linkRowContainsCases = [
   { rowValue: [{ id: 1 }], filterValue: 'u', expected: false },
   { rowValue: [{ value: 'C++ rewrite' }], filterValue: 'C++', expected: true },
   { rowValue: [{ value: 'abc' }], filterValue: 'a.c', expected: false },
+  { rowValue: [{ value: 'ΟΣ' }], filterValue: 'σ', expected: true },
 ]
 
 const linkRowNotContainsCases = [
@@ -1144,6 +1145,7 @@ const linkRowNotContainsCases = [
   { rowValue: [{ id: 1 }], filterValue: 'u', expected: true },
   { rowValue: [{ value: 'C++ rewrite' }], filterValue: 'C++', expected: false },
   { rowValue: [{ value: 'abc' }], filterValue: 'a.c', expected: true },
+  { rowValue: [{ value: 'ΟΣ' }], filterValue: 'σ', expected: false },
 ]
 
 export const dateDaysAfterValidCases = [
