@@ -129,7 +129,10 @@ export function genericHasValueContainsFilter(
   filterValue = String(filterValue).toLowerCase().trim()
 
   for (let i = 0; i < cellValue.length; i++) {
-    const value = String(cellValue[i][valueField]).toLowerCase().trim()
+    const raw = cellValue[i][valueField]
+    const value = String(raw === undefined ? '' : raw)
+      .toLowerCase()
+      .trim()
     if (value.includes(filterValue)) {
       return true
     }

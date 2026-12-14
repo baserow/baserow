@@ -66,6 +66,7 @@ import {
   getGroupByParentRowOffset,
   getGroupByRowInsertLocation,
   getMissingGroupBySectionRanges,
+  groupDisplayForPath,
   groupDisplayFromRow,
   canMoveRowsAcrossGroupByFields,
   hasWritableGroupByPathChange,
@@ -4278,7 +4279,12 @@ export const actions = {
       getters.getActiveGroupBys,
       fields
     )
-    const groupValues = groupPathDefaults(path, groupByFields, this.$registry)
+    const groupValues = groupPathDefaults(
+      path,
+      groupByFields,
+      this.$registry,
+      groupDisplayForPath(getters.getGroupByLayout.items, path, groupByFields)
+    )
     await dispatch('createNewRow', {
       view,
       table,
@@ -4309,7 +4315,12 @@ export const actions = {
       getters.getActiveGroupBys,
       fields
     )
-    const groupValues = groupPathDefaults(path, groupByFields, this.$registry)
+    const groupValues = groupPathDefaults(
+      path,
+      groupByFields,
+      this.$registry,
+      groupDisplayForPath(getters.getGroupByLayout.items, path, groupByFields)
+    )
     // Seed the group values into every row so the batch keeps them together
     // in this group instead of scattering them by their own values.
     await dispatch('createNewRows', {
@@ -4896,12 +4907,14 @@ export const actions = {
     }
 
     const destinationGroupValues = crossesGroup
-      ? groupPathDefaults(
-          targetGroupPath,
-          groupByFields,
-          $registry,
-          targetGroupDisplay
-        )
+      ? groupPathDefaults(targetGroupPath, groupByFields, $registry, {
+          ...groupDisplayForPath(
+            getters.getGroupByLayout.items,
+            targetGroupPath,
+            groupByFields
+          ),
+          ...targetGroupDisplay,
+        })
       : {}
     const destinationGroupRequestValues = {}
     for (const field of groupByFields) {
