@@ -16,7 +16,8 @@ import responses
 import zipstream
 from celery.exceptions import SoftTimeLimitExceeded
 from freezegun import freeze_time
-from PIL import Image
+from PIL import Image, ImageOps
+from PIL.PngImagePlugin import PngInfo
 
 from baserow.core.models import UserFile
 from baserow.core.storage import ExportZipFile
@@ -480,6 +481,69 @@ def test_upload_tiff_keeps_full_size_in_displayed_orientation(
     )
 
     assert (user_file.image_width, user_file.image_height) == expected_size
+
+
+def _save_options_with_orientation(image_format, exif_orientation, xmp_orientation):
+    options = {}
+    xmp = (
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/">'
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+        '<rdf:Description xmlns:tiff="http://ns.adobe.com/tiff/1.0/" '
+        f'tiff:Orientation="{xmp_orientation}"/></rdf:RDF></x:xmpmeta>'
+    )
+    if image_format == "TIFF":
+        options["tiffinfo"] = {}
+        if exif_orientation:
+            options["tiffinfo"][274] = exif_orientation
+        if xmp_orientation:
+            options["tiffinfo"][700] = xmp.encode()
+        return options
+    if exif_orientation:
+        options["exif"] = Image.Exif()
+        options["exif"][0x0112] = exif_orientation
+    if xmp_orientation and image_format == "PNG":
+        options["pnginfo"] = PngInfo()
+        options["pnginfo"].add_itxt("XML:com.adobe.xmp", xmp)
+    elif xmp_orientation:
+        options["xmp"] = xmp.encode()
+    return options
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("image_format", ["JPEG", "PNG", "WEBP", "TIFF"])
+@pytest.mark.parametrize("orientation_in", ["exif", "xmp", "exif_and_xmp"])
+@pytest.mark.parametrize("orientation", range(1, 9))
+@pytest.mark.parametrize("size", [(200, 150), (2400, 2399)])
+def test_upload_image_keeps_size_of_fully_loaded_image_in_displayed_orientation(
+    data_fixture, tmpdir, image_format, orientation_in, orientation, size
+):
+    user = data_fixture.create_user()
+    storage = FileSystemStorage(location=str(tmpdir), base_url="http://localhost")
+
+    # Every format handles the orientation in its own way. A TIFF, for example,
+    # adjusts it while it's loaded, and one in the EXIF data already when it's
+    # opened, but one that is only in the XMP data not.
+    options = _save_options_with_orientation(
+        image_format,
+        orientation if "exif" in orientation_in else None,
+        # The EXIF data goes first, so with both the XMP data must be ignored.
+        {"exif": None, "xmp": orientation, "exif_and_xmp": orientation % 8 + 1}[
+            orientation_in
+        ],
+    )
+    image_bytes = BytesIO()
+    Image.new("RGB", size, color="red").save(image_bytes, image_format, **options)
+
+    # The size that was stored before a JPEG was loaded smaller.
+    fully_loaded = Image.open(BytesIO(image_bytes.getvalue()))
+    ImageOps.exif_transpose(fully_loaded, in_place=True)
+    assert fully_loaded.size == (size[::-1] if orientation >= 5 else size)
+
+    user_file = UserFileHandler().upload_user_file(
+        user, "photo", image_bytes, storage=storage
+    )
+
+    assert (user_file.image_width, user_file.image_height) == fully_loaded.size
 
 
 @pytest.mark.django_db

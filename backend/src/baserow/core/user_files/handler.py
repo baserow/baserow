@@ -291,26 +291,32 @@ class UserFileHandler:
         )
         if largest_thumbnail_side:
             image.draft(None, (largest_thumbnail_side, largest_thumbnail_side))
+        loaded_smaller = image.size != full_size
 
         # adjust image orientation, if exif data differs from the image data
         turned_on_its_side = False
         try:
-            # Read before the orientation is adjusted, because that removes it. It
-            # can't be derived from the size changing, because an almost square
-            # image can be loaded as a square one. The image is loaded first,
-            # because some formats, like TIFF, adjust the orientation themselves
-            # while loading, and the full size is then already the displayed one.
-            image.load()
-            orientation = image.getexif().get(ExifTags.Base.Orientation)
+            if loaded_smaller:
+                # Read in the same way as the adjustment itself does, and before
+                # it, because it removes the orientation. Whether the image was
+                # turned can't be derived from its size changing, because an
+                # almost square image can be loaded as a square one.
+                image.load()
+                orientation = image.getexif().get(ExifTags.Base.Orientation)
             ImageOps.exif_transpose(image, in_place=True)
-            turned_on_its_side = orientation in (5, 6, 7, 8)
+            turned_on_its_side = loaded_smaller and orientation in (5, 6, 7, 8)
         # ignore cases of incomplete images
         except OSError:
             pass
 
         image_width = image.width
         image_height = image.height
-        if turned_on_its_side:
+        # Only an image that is loaded smaller needs its full size worked out. For
+        # every other one it's the size it has now, whatever its format did with
+        # the orientation while opening or loading it.
+        if not loaded_smaller:
+            full_size = image.size
+        elif turned_on_its_side:
             full_size = full_size[::-1]
 
         for name, size in settings.USER_THUMBNAILS.items():
@@ -326,6 +332,9 @@ class UserFileHandler:
                 size_copy[1] = round(image_height / image_width * size_copy[0])
 
             try:
+                # Fails for an image that can't be loaded, also when the
+                # thumbnail is so small that making it doesn't need the pixels.
+                image.load()
                 thumbnail = ImageOps.fit(image, size_copy, Image.LANCZOS)
             except OSError:
                 pass
