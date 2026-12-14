@@ -5,19 +5,21 @@
  * as value. This allow add the same data with multiple representation to the clipboard.
  * We can have a row saved as tsv string or as json string. Values must be strings.
  * @param {object} values object of mime types -> clipboard content.
- * @returns {boolean} Whether the browser ran the copy command.
+ * @returns {boolean} Whether the values reached the clipboard.
  */
 export const setRichClipboard = (values) => {
+  let valuesSet = false
   const listener = (e) => {
     e.preventDefault()
     e.stopPropagation()
     Object.entries(values).forEach(([type, content]) => {
       e.clipboardData.setData(type, content)
     })
+    valuesSet = true
   }
   document.addEventListener('copy', listener)
   try {
-    return document.execCommand('copy')
+    return document.execCommand('copy') && valuesSet
   } finally {
     document.removeEventListener('copy', listener)
   }

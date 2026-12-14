@@ -11,12 +11,14 @@ describe('copyToClipboard', () => {
   }
   let copied
 
-  function copyCommand(runs) {
+  function copyCommand(runs, dispatchesCopy = true) {
     copied = {}
     document.execCommand = vi.fn(() => {
-      const event = new Event('copy')
-      event.clipboardData = { setData: (type, data) => (copied[type] = data) }
-      document.dispatchEvent(event)
+      if (dispatchesCopy) {
+        const event = new Event('copy')
+        event.clipboardData = { setData: (type, data) => (copied[type] = data) }
+        document.dispatchEvent(event)
+      }
       return runs
     })
   }
@@ -41,6 +43,13 @@ describe('copyToClipboard', () => {
   test('rejects when the copy command is refused too', async () => {
     clipboardApi.refused()
     copyCommand(false)
+
+    await expect(copyToClipboard('secret-key')).rejects.toBe(denied)
+  })
+
+  test('rejects when the copy command reports success without copying', async () => {
+    clipboardApi.refused()
+    copyCommand(true, false)
 
     await expect(copyToClipboard('secret-key')).rejects.toBe(denied)
   })
