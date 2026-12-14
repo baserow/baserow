@@ -26,6 +26,7 @@
         })
       "
       @created="$emit('created', $event)"
+      @values-changed="$emit('type-values-changed', $event)"
     />
   </form>
 </template>
@@ -56,7 +57,7 @@ export default {
       default: () => [],
     },
   },
-  emits: ['created'],
+  emits: ['created', 'type-values-changed'],
   setup() {
     return { v$: useVuelidate({ $lazy: true }) }
   },

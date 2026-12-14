@@ -1,0 +1,7 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`FormulaInputField mode changes > keeps absent placeholders empty and displays supplied placeholders > null placeholder 1`] = `"--formula-placeholder: '';"`;
+
+exports[`FormulaInputField mode changes > keeps absent placeholders empty and displays supplied placeholders > omitted placeholder 1`] = `"--formula-placeholder: '';"`;
+
+exports[`FormulaInputField mode changes > keeps absent placeholders empty and displays supplied placeholders > supplied placeholder 1`] = `"--formula-placeholder: 'Enter an email address';"`;
