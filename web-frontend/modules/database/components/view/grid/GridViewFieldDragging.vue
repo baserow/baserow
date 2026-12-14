@@ -135,6 +135,9 @@ export default {
      */
     start(field, event) {
       event.preventDefault()
+      if (event.button !== 0) {
+        return
+      }
       // The release of an earlier press can be lost (e.g. a second press arriving
       // first), which would otherwise leave its window listeners behind.
       this.cancel()
@@ -316,6 +319,9 @@ export default {
      * position, then the order in the field options is updated accordingly.
      */
     async up(event) {
+      if (event.button !== 0) {
+        return
+      }
       event.preventDefault()
       this.cancel()
 

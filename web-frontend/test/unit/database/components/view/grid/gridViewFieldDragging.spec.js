@@ -4,12 +4,13 @@ import GridViewFieldDragging from '@baserow/modules/database/components/view/gri
 
 const colour = { id: 1 }
 const soil = { id: 2 }
-const press = { clientX: 100, clientY: 10, preventDefault() {} }
+const press = { clientX: 100, clientY: 10, button: 0, preventDefault() {} }
 const moveTo = (clientX, buttons) =>
   window.dispatchEvent(
     new MouseEvent('mousemove', { clientX, clientY: 10, buttons })
   )
-const release = () => window.dispatchEvent(new MouseEvent('mouseup'))
+const release = (button = 0) =>
+  window.dispatchEvent(new MouseEvent('mouseup', { button }))
 const pressPage = (button) =>
   window.dispatchEvent(new MouseEvent('mousedown', { button }))
 
@@ -50,11 +51,17 @@ test('a header drag reorders only while the left button is held and leaves nothi
   moveTo(450, 0)
   release()
   dragTo(450, 1)
+  pressPage(1)
+  release(1)
   pressPage(0)
   release()
+  wrapper.vm.start(colour, { ...press, button: 1 })
+  moveTo(450, 5)
+  release(1)
   expect(dispatch).not.toHaveBeenCalled()
 
   dragTo(450, 1)
+  wrapper.vm.start(colour, { ...press, button: 1 })
   release()
   expect(dispatch).toHaveBeenCalledWith(
     'view/grid/updateSingleFieldOptionOrder',
