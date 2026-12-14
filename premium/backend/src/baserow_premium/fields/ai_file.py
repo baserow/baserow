@@ -46,6 +46,5 @@ class AIFile:
         return get_default_storage().open(self.file_path, mode="rb")
 
     def read_content(self) -> bytes:
-        storage = get_default_storage()
-        with storage.open(self.file_path, mode="rb") as f:
+        with self.open() as f:
             return f.read()

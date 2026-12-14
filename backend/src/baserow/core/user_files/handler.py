@@ -272,7 +272,7 @@ class UserFileHandler:
             because it can be loaded smaller than it is.
         """
 
-        from PIL import Image, ImageOps
+        from PIL import ExifTags, Image, ImageOps
 
         storage = storage or get_default_storage()
 
@@ -291,19 +291,23 @@ class UserFileHandler:
         )
         if largest_thumbnail_side:
             image.draft(None, (largest_thumbnail_side, largest_thumbnail_side))
-        loaded_size = image.size
 
         # adjust image orientation, if exif data differs from the image data
+        turned_on_its_side = False
         try:
+            # Read before the orientation is adjusted, because that removes it. It
+            # can't be derived from the size changing, because an almost square
+            # image can be loaded as a square one.
+            orientation = image.getexif().get(ExifTags.Base.Orientation)
             ImageOps.exif_transpose(image, in_place=True)
+            turned_on_its_side = orientation in (5, 6, 7, 8)
         # ignore cases of incomplete images
         except OSError:
             pass
 
         image_width = image.width
         image_height = image.height
-        if image.size != loaded_size:
-            # The orientation turned the image on its side.
+        if turned_on_its_side:
             full_size = full_size[::-1]
 
         for name, size in settings.USER_THUMBNAILS.items():

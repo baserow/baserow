@@ -118,16 +118,16 @@ def make_field_renderer(
     return _call
 
 
-def _prepare_calendar(
+def generate_calendar(
     qs: QuerySet,
     view: CalendarView,
     user_timezone: str = "UTC",
     limit: int | None = None,
-) -> tuple[Calendar, typing.Iterator[Event]]:
+) -> typing.Iterator[bytes]:
     """
-    Prepares a Calendar object without events and the events to add to it, from a
-    CalendarView-related QuerySet. The events are made one at a time while they're
-    read.
+    Generates the ICalendar feed of a CalendarView-related QuerySet one event at a
+    time, so that the rows and the events of a large view aren't all in memory at
+    the same time.
 
     :param qs: QuerySet's model must match view's model. QuerySet should not have any
     sorting/limiting applied, because it will be processed in this function. Events will
@@ -139,6 +139,7 @@ def _prepare_calendar(
       used if date field is a date.
     :param limit: when provided, tells how many events should be returned in ICalendar
       feed.
+    :raises CalendarViewHasNoDateField: Directly, and not while generating.
     """
 
     date_field = view.date_field
@@ -248,46 +249,10 @@ def _prepare_calendar(
             evt.add("location", row_url)
             yield evt
 
-    return ical, events()
-
-
-def build_calendar(
-    qs: QuerySet,
-    view: CalendarView,
-    user_timezone: str = "UTC",
-    limit: int | None = None,
-) -> Calendar:
-    """
-    Build Calendar object from a CalendarView-related QuerySet. See
-    `_prepare_calendar` for the parameters.
-    """
-
-    ical, events = _prepare_calendar(qs, view, user_timezone, limit)
-    for event in events:
-        ical.add_component(event)
-    return ical
-
-
-def generate_calendar(
-    qs: QuerySet,
-    view: CalendarView,
-    user_timezone: str = "UTC",
-    limit: int | None = None,
-) -> typing.Iterator[bytes]:
-    """
-    Generates the same content as `build_calendar(...).to_ical()` one event at a
-    time, so that the rows and the events of a large view aren't all in memory at
-    the same time. See `_prepare_calendar` for the parameters.
-
-    :raises CalendarViewHasNoDateField: Directly, and not while generating.
-    """
-
-    ical, events = _prepare_calendar(qs, view, user_timezone, limit)
-
     def generate() -> typing.Iterator[bytes]:
         calendar_end = b"END:VCALENDAR\r\n"
         yield ical.to_ical().removesuffix(calendar_end)
-        for event in events:
+        for event in events():
             yield event.to_ical()
         yield calendar_end
 
