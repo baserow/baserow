@@ -157,6 +157,13 @@ export default {
       this.upEvent = (event) => this.up(event)
       window.addEventListener('mouseup', this.upEvent)
 
+      this.downEvent = (event) => {
+        if (event.button === 0) {
+          this.cancel()
+        }
+      }
+      window.addEventListener('mousedown', this.downEvent, true)
+
       this.keydownEvent = (event) => {
         if (event.key === 'Escape') {
           // When the user presses the escape key we want to cancel the action
@@ -298,6 +305,7 @@ export default {
       this.mouseStartY = 0
       window.removeEventListener('mousemove', this.moveEvent)
       window.removeEventListener('mouseup', this.upEvent)
+      window.removeEventListener('mousedown', this.downEvent, true)
       document.body.removeEventListener('keydown', this.keydownEvent)
       clearTimeout(this.scrollTimeout)
       this.autoScrolling = false

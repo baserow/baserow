@@ -10,6 +10,8 @@ const moveTo = (clientX, buttons) =>
     new MouseEvent('mousemove', { clientX, clientY: 10, buttons })
   )
 const release = () => window.dispatchEvent(new MouseEvent('mouseup'))
+const pressPage = (button) =>
+  window.dispatchEvent(new MouseEvent('mousedown', { button }))
 
 test('a header drag reorders only while the left button is held and leaves nothing behind', () => {
   const dispatch = vi.fn()
@@ -46,6 +48,9 @@ test('a header drag reorders only while the left button is held and leaves nothi
   release()
   wrapper.vm.start(colour, press)
   moveTo(450, 0)
+  release()
+  dragTo(450, 1)
+  pressPage(0)
   release()
   expect(dispatch).not.toHaveBeenCalled()
 
