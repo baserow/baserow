@@ -38,6 +38,7 @@ from baserow.contrib.database.export.registries import (
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.views.exceptions import ViewNotInTable
+from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.models import GridView, GridViewFieldOptions
 from baserow.core.action.context import set_action_source
 from baserow.core.action.signals import action_done
@@ -119,7 +120,11 @@ def test_a_public_view_export_is_reported_as_public(get_storage_mock, data_fixtu
         table=table, public=True, allow_public_export=True
     )
     created = ExportHandler().create_pending_export_job(
-        None, table, grid_view, {"exporter_type": "csv", "export_charset": "utf-8"}
+        None,
+        table,
+        grid_view,
+        {"exporter_type": "csv", "export_charset": "utf-8"},
+        ViewHandler().encode_public_view_token(grid_view),
     )
     job = ExportJob.objects.get(id=created.id)
 
@@ -1094,7 +1099,12 @@ def run_export_job_with_mock_storage(
     close = stub_file.close
     stub_file.close = lambda: None
     handler = ExportHandler()
-    job = handler.create_pending_export_job(user, table, grid_view, options)
+    public_view_token = (
+        ViewHandler().encode_public_view_token(grid_view) if user is None else None
+    )
+    job = handler.create_pending_export_job(
+        user, table, grid_view, options, public_view_token
+    )
     handler.run_export_job(job)
     actual = stub_file.getvalue().decode(options["export_charset"])
     close()
