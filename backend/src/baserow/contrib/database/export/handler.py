@@ -25,9 +25,11 @@ from baserow.contrib.database.fields.field_sortings import serialize_sorts_to_st
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.views.exceptions import ViewNotInTable
 from baserow.contrib.database.views.filters import AdHocFilters
+from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.models import View
 from baserow.contrib.database.views.registries import view_type_registry
 from baserow.core.action.context import get_action_source, set_action_source
+from baserow.core.exceptions import PermissionDenied
 from baserow.core.handler import CoreHandler
 from baserow.core.storage import (
     _create_storage_dir_if_missing_and_open,
@@ -140,6 +142,9 @@ class ExportHandler:
             state=EXPORT_JOB_PENDING_STATUS,
             export_options=export_options,
             action_source=get_action_source(user),
+            public_view_token=(
+                ViewHandler().encode_public_view_token(view) if user is None else None
+            ),
         )
         return job
 
@@ -162,6 +167,12 @@ class ExportHandler:
         table = job.table
         view = job.view
         ExportHandler._raise_if_no_export_permissions(job.user, table, view)
+        # An anonymous job must not outlive the access it was created with, so a
+        # password or slug change since then fails it.
+        if job.user is None and not ViewHandler().is_public_view_token_valid(
+            view, job.public_view_token
+        ):
+            return _mark_job_as_failed(job, PermissionDenied())
         set_action_source(job.user, job.action_source)
         try:
             return _mark_job_as_finished(_open_file_and_run_export(job))
