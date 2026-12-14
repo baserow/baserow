@@ -2,6 +2,34 @@ from urllib.parse import urlsplit
 
 from rest_framework import serializers
 
+from baserow.core.generative_ai.http import (
+    UNSAFE_AI_PROVIDER_URL_MESSAGE,
+    VALIDATE_URL_ADDRESS_CONTEXT,
+    is_ai_provider_url_address_allowed,
+)
+
+
+def validate_url_address(serializer: serializers.Serializer, url: str) -> str:
+    """
+    Checks the address of a provider URL when the serializer is asked to, which is
+    when a workspace or an AI integration saves it.
+
+    :param serializer: The provider settings serializer validating the URL.
+    :param url: The URL to check, which can be blank.
+    :raises ValidationError: When the instance doesn't allow the address.
+    :return: The URL.
+    """
+
+    if (
+        url
+        and serializer.context.get(VALIDATE_URL_ADDRESS_CONTEXT)
+        and not is_ai_provider_url_address_allowed(url)
+    ):
+        raise serializers.ValidationError(
+            UNSAFE_AI_PROVIDER_URL_MESSAGE, code="unsafe_address"
+        )
+    return url
+
 
 class GenerativeAIModelsSerializer(serializers.Serializer):
     models = serializers.ListField(
@@ -32,6 +60,9 @@ class OpenAISettingsSerializer(BaseOpenAISettingsSerializer):
         "https://eu.api.openai.com/v1, https://<your-resource-name>.openai.azure.com,"
         "or any other OpenAI compatible API.",
     )
+
+    def validate_base_url(self, value: str) -> str:
+        return validate_url_address(self, value)
 
 
 class AnthropicSettingsSerializer(GenerativeAIModelsSerializer):
@@ -125,7 +156,7 @@ class OllamaSettingsSerializer(GenerativeAIModelsSerializer):
             or parsed.hostname is None
         ):
             raise serializers.ValidationError(error_message)
-        return value.rstrip("/")
+        return validate_url_address(self, value.rstrip("/"))
 
 
 class OpenRouterSettingsSerializer(BaseOpenAISettingsSerializer):
