@@ -539,6 +539,22 @@ describe('field contexts keep has_workflow_actions in sync', () => {
       testApp.store.commit('view/SET_SELECTED', { ...openView, _: {} })
     }
 
+    const openOtherTable = async () => {
+      const otherTable = { id: 2, _: { selected: false } }
+      testApp.store.commit('table/SET_SELECTED', {
+        database: { tables: [otherTable] },
+        table: otherTable,
+      })
+      const otherField = buttonField({ id: 20, table_id: 2, name: 'Other' })
+      client.get.mockResolvedValueOnce({ data: [otherField] })
+      await testApp.store.dispatch('field/fetchAll', { table: otherTable })
+    }
+
+    const loadFieldsOfTable = async () => {
+      client.get.mockResolvedValueOnce({ data: [] })
+      await testApp.store.dispatch('field/fetchAll', { table })
+    }
+
     const leaveDuringSave = async (component, request, response, props) => {
       const wrapper = await mountContext(component, {
         table,
@@ -569,14 +585,7 @@ describe('field contexts keep has_workflow_actions in sync', () => {
     })
 
     test('an update leaves the fields of another table alone', async () => {
-      const otherTable = { id: 2, _: { selected: false } }
-      testApp.store.commit('table/SET_SELECTED', {
-        database: { tables: [otherTable] },
-        table: otherTable,
-      })
-      const otherField = buttonField({ id: 20, table_id: 2, name: 'Other' })
-      client.get.mockResolvedValueOnce({ data: [otherField] })
-      await testApp.store.dispatch('field/fetchAll', { table: otherTable })
+      await openOtherTable()
 
       await leaveDuringSave(
         UpdateFieldContext,
@@ -589,8 +598,33 @@ describe('field contexts keep has_workflow_actions in sync', () => {
       ])
     })
 
+    test('a create opened before another table leaves that table alone', async () => {
+      const bus = testApp.getApp().$bus
+      bus.$off('table-refresh', refreshTable)
+      let queued = null
+      bus.$on('table-refresh', ({ callback }) => (queued = callback))
+      openTable({ id: 2, type: 'grid' })
+      await loadFieldsOfTable()
+
+      await leaveDuringSave(CreateFieldContext, client.post, buttonField(), {
+        applyInitialFieldOptions: true,
+      })
+      await openOtherTable()
+      await queued()
+
+      expect(testApp.store.getters['field/getAll'].map((f) => f.name)).toEqual([
+        'Other',
+      ])
+      expect(client.patch).toHaveBeenCalledWith(
+        `/database/views/${view.id}/field-options/`,
+        { field_options: { 7: { hidden: false } } },
+        expect.anything()
+      )
+    })
+
     test('a create reaches the other view of the same table', async () => {
       openTable({ id: 2, type: 'grid' })
+      await loadFieldsOfTable()
 
       await leaveDuringSave(CreateFieldContext, client.post, buttonField())
 
@@ -600,6 +634,7 @@ describe('field contexts keep has_workflow_actions in sync', () => {
     test('a create shows on the cards once its card is closed', async () => {
       const gallery = { id: 3, type: 'gallery' }
       openTable(gallery)
+      await loadFieldsOfTable()
 
       await leaveDuringSave(CreateFieldContext, client.post, buttonField(), {
         view: gallery,

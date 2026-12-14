@@ -320,16 +320,19 @@ export default {
         this.$emit('field-created', event)
         return
       }
+      const reportDropped = () =>
+        this.reportFieldCreated({
+          newField: event.newField,
+          undoRedoActionGroupId,
+        })
       const applied = await applyFieldSaveOfClosedEditor(this, this.table, {
         newField: event.newField,
         includeFieldOptions: true,
         callback: event.callback,
+        dropped: reportDropped,
       })
       if (!applied) {
-        await this.reportFieldCreated({
-          newField: event.newField,
-          undoRedoActionGroupId,
-        })
+        await reportDropped()
       }
     },
     /**
