@@ -449,6 +449,40 @@ def test_upload_almost_square_jpeg_keeps_full_size_in_displayed_orientation(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "orientation,expected_size",
+    [
+        (1, (200, 150)),
+        (2, (200, 150)),
+        (3, (200, 150)),
+        (4, (200, 150)),
+        (5, (150, 200)),
+        (6, (150, 200)),
+        (7, (150, 200)),
+        (8, (150, 200)),
+    ],
+)
+def test_upload_tiff_keeps_full_size_in_displayed_orientation(
+    data_fixture, tmpdir, orientation, expected_size
+):
+    user = data_fixture.create_user()
+    storage = FileSystemStorage(location=str(tmpdir), base_url="http://localhost")
+
+    # A TIFF adjusts the orientation itself while it's loaded, unlike a JPEG.
+    image = Image.new("RGB", (200, 150), color="red")
+    exif = Image.Exif()
+    exif[0x0112] = orientation
+    image_bytes = BytesIO()
+    image.save(image_bytes, format="TIFF", exif=exif)
+
+    user_file = UserFileHandler().upload_user_file(
+        user, "photo.tiff", image_bytes, storage=storage
+    )
+
+    assert (user_file.image_width, user_file.image_height) == expected_size
+
+
+@pytest.mark.django_db
 @responses.activate
 def test_upload_user_file_by_url(data_fixture, tmpdir):
     user = data_fixture.create_user()

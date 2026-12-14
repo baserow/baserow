@@ -297,7 +297,10 @@ class UserFileHandler:
         try:
             # Read before the orientation is adjusted, because that removes it. It
             # can't be derived from the size changing, because an almost square
-            # image can be loaded as a square one.
+            # image can be loaded as a square one. The image is loaded first,
+            # because some formats, like TIFF, adjust the orientation themselves
+            # while loading, and the full size is then already the displayed one.
+            image.load()
             orientation = image.getexif().get(ExifTags.Base.Orientation)
             ImageOps.exif_transpose(image, in_place=True)
             turned_on_its_side = orientation in (5, 6, 7, 8)
