@@ -1,4 +1,3 @@
-import json
 from unittest.mock import patch
 
 from django.db import connection
@@ -17,6 +16,7 @@ from rest_framework.status import (
 )
 
 from baserow.contrib.database.data_sync.handler import DataSyncHandler
+from baserow.contrib.database.file_import.data_file import read_file_import_data
 from baserow.contrib.database.file_import.models import FileImportJob
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.tokens.handler import TokenHandler
@@ -477,9 +477,9 @@ def test_create_table_with_data(
     assert job.database == database
 
     with patch_filefield_storage():
-        with job.data_file.open("r") as fin:
-            data = json.load(fin)
-            assert data.get("data") == [
+        with job.data_file.open("rb") as fin:
+            data = read_file_import_data(fin)
+            assert list(data.get("data")) == [
                 ["A", "B", "C", "D"],
                 ["1-1", "1-2", "1-3", "1-4", "1-5"],
                 ["2-1", "2-2", "2-3"],
