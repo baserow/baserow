@@ -4,8 +4,9 @@ import pickle  # nosec B403
 import re
 import tempfile
 import uuid
+from decimal import Decimal
 from itertools import batched
-from typing import IO, Any, Callable, Iterable, Iterator, Sized
+from typing import IO, Any, Callable, Iterable, Iterator
 
 from django.conf import settings
 from django.core.files.base import File
@@ -137,9 +138,8 @@ def json_chunk_generator(
 ) -> Iterator[bytes]:
     """
     Generates the JSON of the data in chunks, like `json.dumps` followed by
-    `chunk_generator`, but without having the whole document in memory. An iterable
-    with a length that JSON doesn't know, like rows that are kept in a temporary
-    file, is written as a list, one item at a time.
+    `chunk_generator`, but without having the whole document in memory. Rows that
+    are kept in a temporary file are written as a list, one item at a time.
 
     :param data: The data to serialize.
     :param indent: The indentation of everything apart from the items that are
@@ -154,9 +154,9 @@ def json_chunk_generator(
     iterables = {}
 
     def default(value):
-        # Only with a length, because that rules out a generator. It could be read
-        # just once, while the content of an export is generated twice.
-        if not isinstance(value, Iterable) or not isinstance(value, Sized):
+        # Only rows in a temporary file, because they can be read more than once.
+        # The content of an export is generated twice.
+        if not isinstance(value, RowsInTemporaryFile):
             raise TypeError(
                 f"Object of type {type(value).__name__} is not JSON serializable"
             )
@@ -209,7 +209,16 @@ def load_json_with_large_lists(
     :return: The loaded data.
     """
 
-    events = ijson.parse(file, use_float=True)
+    def parse() -> Iterator[tuple[str, str, Any]]:
+        # Not parsed with `use_float`, because that fails on an integer that
+        # doesn't fit in 64 bits. The other numbers are then a Decimal, while
+        # `json.load` makes them a float.
+        for prefix, event, value in ijson.parse(file):
+            if event == "number" and isinstance(value, Decimal):
+                value = float(value)
+            yield prefix, event, value
+
+    events = parse()
 
     def items(list_prefix: str) -> Iterator[Any]:
         item_prefix = f"{list_prefix}.item"

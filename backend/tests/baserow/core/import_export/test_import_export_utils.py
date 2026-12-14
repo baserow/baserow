@@ -10,15 +10,15 @@ from baserow.core.import_export.utils import (
 )
 
 
-class ReadableMoreThanOnce:
+class ReadableOnceWithLength:
     def __init__(self, items):
-        self.items = items
+        self.items = iter(items)
 
     def __len__(self):
-        return len(self.items)
+        return 2
 
     def __iter__(self):
-        yield from self.items
+        return self.items
 
 
 def test_json_chunk_generator_without_iterable_matches_json_dumps():
@@ -37,9 +37,9 @@ def test_json_chunk_generator_writes_iterables_as_lists(indent):
     second_rows = [{"id": 3, "field_2": ["é", 1.5, True]}]
     data = {
         "tables": [
-            {"id": 1, "rows": ReadableMoreThanOnce(first_rows), "name": "First"},
-            {"id": 2, "rows": ReadableMoreThanOnce(second_rows), "name": "Second"},
-            {"id": 3, "rows": ReadableMoreThanOnce([]), "name": "Empty"},
+            {"id": 1, "rows": RowsTemporaryFile(2).add(first_rows), "name": "First"},
+            {"id": 2, "rows": RowsTemporaryFile(2).add(second_rows), "name": "Second"},
+            {"id": 3, "rows": RowsTemporaryFile(2).add([]), "name": "Empty"},
         ]
     }
 
@@ -59,7 +59,7 @@ def test_json_chunk_generator_writes_iterables_as_lists(indent):
 
 def test_json_chunk_generator_splits_into_chunks():
     rows = [{"id": index, "field_1": "value"} for index in range(100)]
-    data = {"rows": ReadableMoreThanOnce(rows)}
+    data = {"rows": RowsTemporaryFile(2).add(rows)}
 
     chunks = list(json_chunk_generator(data, chunk_size=64))
 
@@ -73,9 +73,18 @@ def test_json_chunk_generator_fails_on_value_that_is_not_serializable():
         list(json_chunk_generator({"value": object()}))
 
 
-def test_json_chunk_generator_fails_on_iterable_that_can_be_read_only_once():
+@pytest.mark.parametrize(
+    "rows",
+    [
+        (row for row in [{"id": 1}]),
+        # Has a length, but is empty the second time the content is generated.
+        ReadableOnceWithLength([{"id": 1}, {"id": 2}]),
+        [{"id": 1}].__iter__(),
+    ],
+)
+def test_json_chunk_generator_fails_on_iterable_that_can_be_read_only_once(rows):
     with pytest.raises(TypeError):
-        list(json_chunk_generator({"rows": (row for row in [{"id": 1}])}))
+        list(json_chunk_generator({"rows": rows}))
 
 
 def test_rows_temporary_file_keeps_the_rows_of_many_tables_in_one_file():
@@ -125,6 +134,28 @@ def test_load_json_with_large_lists_without_large_list_matches_json_load():
 
     assert loaded == data
     assert isinstance(loaded["decimal"], float)
+
+
+def test_load_json_with_large_lists_loads_numbers_like_json_load():
+    content = (
+        b'{"large": 100000000000000000000, "negative": -100000000000000000000, '
+        b'"integer": 3, "decimal": 1.5, "zeros": -2.50, "exponent": 1E2, '
+        b'"small": 0.1, "rows": [{"value": 100000000000000000000}, {"value": 0.25}]}'
+    )
+    received = []
+
+    loaded = load_json_with_large_lists(
+        io.BytesIO(content), {"rows": lambda rows: received.extend(rows)}
+    )
+
+    expected = json.loads(content)
+    assert received == expected.pop("rows")
+    assert loaded.pop("rows") is None
+    assert loaded == expected
+    assert {key: type(value) for key, value in loaded.items()} == {
+        key: type(value) for key, value in expected.items()
+    }
+    assert [type(row["value"]) for row in received] == [int, float]
 
 
 def test_load_json_with_large_lists_hands_over_the_items_one_at_a_time():

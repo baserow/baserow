@@ -14,10 +14,13 @@ from baserow.contrib.database.fields.models import FormulaField, TextField
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.contrib.database.table.models import Table
+from baserow.contrib.database.views.handler import ViewHandler
 from baserow.core.action.models import Action
 from baserow.core.action.registries import action_type_registry
 from baserow.core.actions import CreateApplicationActionType
 from baserow.core.handler import CoreHandler
+from baserow.core.import_export.exceptions import ImportExportResourceInvalidFile
+from baserow.core.import_export.utils import json_chunk_generator
 from baserow.core.models import Template
 from baserow.core.registries import ImportExportConfig, application_type_registry
 from baserow.core.snapshots.handler import SnapshotHandler
@@ -220,6 +223,71 @@ def test_import_export_database_with_rows_in_temporary_file(data_fixture):
     # The id sequence continues after the imported rows.
     new_row = RowHandler().force_create_row(user=user, table=imported_table)
     assert new_row.id == rows[4].id + 1
+
+
+@pytest.mark.django_db
+def test_import_export_database_file_with_number_view_default_values(data_fixture):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    table = data_fixture.create_database_table(database=database)
+    integer_field = data_fixture.create_number_field(table=table, name="integer")
+    decimal_field = data_fixture.create_number_field(
+        table=table, name="decimal", number_decimal_places=2
+    )
+    view = data_fixture.create_grid_view(table=table)
+    # An integer that doesn't fit in 64 bits.
+    ViewHandler().update_view_default_values(
+        user=user,
+        view=view,
+        items=[
+            {"field": integer_field.id, "enabled": True, "value": 10**20},
+            {"field": decimal_field.id, "enabled": True, "value": 1.5},
+        ],
+    )
+
+    database_type = application_type_registry.get("database")
+    config = ImportExportConfig(
+        include_permission_data=True, rows_in_temporary_file=True
+    )
+    content = b"".join(
+        json_chunk_generator(database_type.export_serialized(database, config))
+    )
+    assert b"100000000000000000000" in content
+
+    imported_database = database_type.import_serialized(
+        data_fixture.create_workspace(user=user),
+        database_type.load_serialized(io.BytesIO(content)),
+        config,
+        {},
+        None,
+        None,
+    )
+
+    imported_table = imported_database.table_set.get()
+    imported_default_values = {
+        default_value.field.name: default_value.value
+        for default_value in ViewHandler().get_view_default_values(
+            imported_table.view_set.get()
+        )
+    }
+    assert imported_default_values == {
+        default_value.field.name: default_value.value
+        for default_value in ViewHandler().get_view_default_values(view)
+    }
+    assert imported_default_values["integer"] == 10**20
+    assert imported_default_values["decimal"] == 1.5
+
+
+def test_load_serialized_invalid_database_does_not_expose_the_content():
+    content = b'{"name": "Private name", "tables": [{"rows": [{"id": 1}, {"id": }]}]}'
+
+    with pytest.raises(ImportExportResourceInvalidFile) as error:
+        application_type_registry.get("database").load_serialized(io.BytesIO(content))
+
+    assert "Private" not in str(error.value)
+    # Also not as the cause, because that's logged with it.
+    assert error.value.__cause__ is None
+    assert error.value.__suppress_context__ is True
 
 
 def test_load_serialized_database_keeps_rows_in_temporary_file():

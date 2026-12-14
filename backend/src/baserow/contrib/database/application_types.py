@@ -17,6 +17,8 @@ from django.urls import include, path
 from django.utils import translation
 from django.utils.translation import gettext as _
 
+import ijson
+
 from baserow.contrib.database.api.serializers import DatabaseSerializer
 from baserow.contrib.database.db.schema import safe_django_schema_editor
 from baserow.contrib.database.fields.field_cache import FieldCache
@@ -34,6 +36,7 @@ from baserow.contrib.database.views.registries import view_type_registry
 from baserow.core.db import specific_queryset
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.import_export import imported_identity_emails
+from baserow.core.import_export.exceptions import ImportExportResourceInvalidFile
 from baserow.core.import_export.utils import (
     RowsTemporaryFile,
     load_json_with_large_lists,
@@ -90,7 +93,9 @@ def _add_unique_value(
     seen.add(text)
 
 
-EXPORT_SERIALIZED_ROWS_BATCH_SIZE = 2000
+# Kept small, because the rows of a batch are in memory a few times, which adds
+# up for rows with large values.
+EXPORT_SERIALIZED_ROWS_BATCH_SIZE = 512
 IMPORT_SERIALIZED_ROWS_BATCH_SIZE = 512
 
 
@@ -312,7 +317,7 @@ class DatabaseApplicationType(ApplicationType):
             row_queryset = row_queryset.select_related("created_by")
         if table.last_modified_by_column_added:
             row_queryset = row_queryset.select_related("last_modified_by")
-        for row in row_queryset.iterator(chunk_size=2000):
+        for row in row_queryset.iterator(chunk_size=EXPORT_SERIALIZED_ROWS_BATCH_SIZE):
             serialized_row = DatabaseExportSerializedStructure.row(
                 id=row.id,
                 order=str(row.order),
@@ -1239,7 +1244,14 @@ class DatabaseApplicationType(ApplicationType):
         """
 
         rows_file = RowsTemporaryFile(EXPORT_SERIALIZED_ROWS_BATCH_SIZE)
-        return load_json_with_large_lists(file, {"tables.item.rows": rows_file.add})
+        try:
+            return load_json_with_large_lists(file, {"tables.item.rows": rows_file.add})
+        except ijson.JSONError:
+            # Without the original exception, because its message contains a part
+            # of the file, which would end up in the error of the job.
+            raise ImportExportResourceInvalidFile(
+                "The file of the database is corrupted."
+            ) from None
 
     def import_serialized(
         self,

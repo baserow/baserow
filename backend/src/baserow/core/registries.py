@@ -142,9 +142,9 @@ class ImportExportConfig:
     rows_in_temporary_file: bool = False
     """
     When True, an export keeps the rows of a table in a temporary file instead of
-    in a list, so the memory used doesn't grow with the number of rows. The rows
-    can then only be iterated and counted, which is why the caller has to ask for
-    it.
+    in a list, so that they're not all in memory. What a field type caches for the
+    whole table, like the relations of a link row field, still is. The rows can
+    then only be iterated and counted, which is why the caller has to ask for it.
     """
 
     exclude_sensitive_data: bool = True
