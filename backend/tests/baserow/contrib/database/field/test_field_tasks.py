@@ -28,7 +28,8 @@ from baserow.contrib.database.fields.tasks import (
     update_workspaces_periodic_fields,
 )
 from baserow.contrib.database.rows.handler import RowHandler
-from baserow.contrib.database.table.models import RichTextFieldMention
+from baserow.contrib.database.table.cache import table_model_local_key
+from baserow.contrib.database.table.models import RichTextFieldMention, Table
 from baserow.core.cache import local_cache
 from baserow.core.models import Template, Workspace
 from baserow.core.psycopg import psycopg
@@ -1069,6 +1070,60 @@ def test_update_workspaces_periodic_fields_extends_run_lock(data_fixture, settin
         # freeze, see the comment on
         # test_run_periodic_fields_updates_clears_lock_after_completion.
         assert cache.get(RUN_LOCK_KEY) == "held"
+
+
+@pytest.mark.django_db
+def test_update_workspaces_periodic_fields_forgets_table_models_per_workspace(
+    data_fixture, settings
+):
+    settings.BASEROW_PERIODIC_FIELD_UPDATE_UNUSED_WORKSPACE_INTERVAL_MIN = 5
+    settings.BASEROW_USE_LOCAL_CACHE = True
+    workspaces = [_workspace_with_now_formula(data_fixture) for _ in range(2)]
+    tables = [
+        Table.objects.get(database__workspace=workspace) for workspace in workspaces
+    ]
+    SingletonAutoRescheduleFlag(RUN_LOCK_KEY, timeout=RUN_LOCK_TTL).acquire("held")
+    cached_models_when_a_workspace_starts = []
+
+    def update_and_record(workspace_id, update_now):
+        cached_models_when_a_workspace_starts.append(
+            [
+                local_cache.get_if_cached(table_model_local_key(table.id))
+                for table in tables
+            ]
+        )
+        _update_workspace_periodic_fields(workspace_id, update_now)
+        # The update itself only leaves the models of some tables behind, for
+        # example the ones it reads but doesn't change, so one is left on purpose.
+        Table.objects.get(database__workspace_id=workspace_id).get_model()
+
+    with (
+        patch(
+            "baserow.contrib.database.fields.tasks._update_workspace_periodic_fields",
+            side_effect=update_and_record,
+        ),
+        freeze_time("2023-02-27 10:30"),
+        local_cache.context(),
+    ):
+        update_workspaces_periodic_fields(
+            [workspace.id for workspace in workspaces],
+            True,
+            batch_index=0,
+            run_token="held",
+        )
+        cached_models_afterwards = [
+            local_cache.get_if_cached(table_model_local_key(table.id))
+            for table in tables
+        ]
+
+    for table in tables:
+        field = table.field_set.get()
+        row = table.get_model().objects.get()
+        assert getattr(row, f"field_{field.id}") == datetime(
+            2023, 2, 27, 10, 30, tzinfo=timezone.utc
+        )
+    assert cached_models_when_a_workspace_starts == [[None, None], [None, None]]
+    assert cached_models_afterwards == [None, None]
 
 
 @pytest.mark.django_db
