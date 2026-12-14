@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import GoogleForm from '@baserow/modules/integrations/google/components/GoogleForm'
 import GoogleGmailSendEmailServiceForm from '@baserow/modules/integrations/google/components/GoogleGmailSendEmailServiceForm'
+import IntegrationDropdown from '@baserow/modules/core/components/integrations/IntegrationDropdown'
 
 describe('Google integration and Gmail forms', () => {
   let testApp
@@ -111,6 +112,21 @@ describe('Google integration and Gmail forms', () => {
       },
     })
     expect(wrapper.html()).toMatchSnapshot()
+  })
+
+  test('Gmail integration dropdown asks for Gmail access when creating an account', async () => {
+    const wrapper = await testApp.mount(GoogleGmailSendEmailServiceForm, {
+      props: { application },
+      global: {
+        provide: {
+          formulaComponent: { template: '<input />' },
+          dataProvidersAllowed: [],
+        },
+      },
+    })
+    expect(
+      wrapper.findComponent(IntegrationDropdown).props('serviceTypes')
+    ).toEqual(['google_gmail_send_email'])
   })
 
   test.each([
@@ -263,6 +279,8 @@ describe('Google form in the integration editor', () => {
   })
 })
 
+const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.send'
+
 describe('Gmail public action validation', () => {
   test('accepts redacted public services but rejects empty editor recipients', async () => {
     const testApp = new TestApp()
@@ -281,4 +299,96 @@ describe('Gmail public action validation', () => {
       await testApp.afterEach()
     }
   })
+
+  test('reports a disconnected Google account of the application', async () => {
+    const testApp = new TestApp()
+    try {
+      await testApp.store.dispatch('application/forceCreate', {
+        id: 102,
+        type: 'database',
+        name: 'Database',
+        workspace: { id: 1 },
+        tables: [],
+      })
+      const application = testApp.store.getters['application/get'](102)
+      await testApp.store.dispatch('integration/forceCreate', {
+        application,
+        integration: {
+          id: 9,
+          name: 'Google',
+          type: 'google',
+          connected: false,
+        },
+      })
+      const kind = testApp._app.$registry.get(
+        'service',
+        'google_gmail_send_email'
+      )
+      expect(
+        kind.getErrorMessage({
+          service: { integration_id: 9, to_emails: { formula: "'a@b.c'" } },
+          application,
+        })
+      ).toBe('oauthAccountIntegrationType.errorNotConnected')
+    } finally {
+      await testApp.afterEach()
+    }
+  })
+
+  test.each([
+    {
+      scopes: [],
+      service: { required_scopes: [GMAIL_SCOPE] },
+      expected: 'googleGmail.permissionRequired',
+    },
+    {
+      scopes: [GMAIL_SCOPE],
+      service: { required_scopes: [GMAIL_SCOPE] },
+      expected: null,
+    },
+    // Published services don't carry the scopes they need.
+    { scopes: [], service: {}, expected: null },
+  ])(
+    'reports a connected account missing the Gmail permission: %j',
+    async ({ scopes, service, expected }) => {
+      const testApp = new TestApp()
+      try {
+        await testApp.store.dispatch('application/forceCreate', {
+          id: 103,
+          type: 'database',
+          name: 'Database',
+          workspace: { id: 1 },
+          tables: [],
+        })
+        const application = testApp.store.getters['application/get'](103)
+        await testApp.store.dispatch('integration/forceCreate', {
+          application,
+          integration: {
+            id: 9,
+            name: 'Google',
+            type: 'google',
+            connected: true,
+            account_email: 'sender@example.com',
+            scopes,
+          },
+        })
+        const kind = testApp._app.$registry.get(
+          'service',
+          'google_gmail_send_email'
+        )
+        expect(
+          kind.getErrorMessage({
+            service: {
+              integration_id: 9,
+              to_emails: { formula: "'a@b.c'" },
+              ...service,
+            },
+            application,
+          })
+        ).toBe(expected)
+      } finally {
+        await testApp.afterEach()
+      }
+    }
+  )
 })

@@ -35,16 +35,38 @@ export class GoogleGmailSendEmailServiceType extends WorkflowActionServiceTypeMi
   /**
    * Validate the editor configuration before the shared service checks run.
    * Published services omit recipient formulas; only editor values are checked.
-   * Account consent and resolved recipient validity are checked when dispatching.
+   * The shared checks (deactivated type, disconnected account) come before a
+   * connected account that hasn't allowed Gmail yet. That permission is only
+   * known when the service carries its `required_scopes`, so published
+   * services skip it. The backend checks consent and resolved recipients
+   * again when dispatching.
    *
+   * @param {Object} args The service and its context.
+   * @param {Object} args.service The service being validated.
+   * @param {Object} [args.application] The application holding the integration,
+   *   needed to report the integration's own error and missing permission.
+   * @param {Object} [args.workspace] The workspace, to report a deactivated type.
    * @returns {string|null} The configuration error, or no error for an empty editor.
    */
-  getErrorMessage({ service }) {
+  getErrorMessage(args) {
+    const { service, application } = args
     if (!service) return null
     if (!service.integration_id)
       return this.app.$i18n.t('googleGmail.integrationRequired')
     if (service.to_emails !== undefined && !service.to_emails?.formula?.length)
       return this.app.$i18n.t('googleGmail.recipientRequired')
-    return super.getErrorMessage({ service })
+    const sharedError = super.getErrorMessage(args)
+    if (sharedError) return sharedError
+    if (application) {
+      const integration = this.app.$store.getters[
+        'integration/getIntegrationById'
+      ](application, service.integration_id)
+      if (
+        integration &&
+        this.integrationType.getMissingScopes(integration, service).length > 0
+      )
+        return this.app.$i18n.t('googleGmail.permissionRequired')
+    }
+    return null
   }
 }

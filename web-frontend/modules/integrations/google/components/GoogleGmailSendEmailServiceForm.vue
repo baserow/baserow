@@ -13,6 +13,7 @@
         :integrations="integrations"
         :integration-type="integrationType"
         :allow-editing="allowIntegrationEditing"
+        :service-types="[serviceType.getType()]"
       />
     </FormGroup>
     <template
