@@ -198,9 +198,13 @@ class ExportPublicViewView(APIView):
 
         view_handler = ViewHandler()
         authorization_token = get_public_view_authorization_token(request)
-        view = view_handler.get_public_view_by_slug(
+        public_view = view_handler.get_public_view_by_slug(
             request.user, slug, authorization_token=authorization_token
-        ).specific
+        )
+        # Sign the view exactly as it was authorized, because `.specific` fetches
+        # it again and could already see a changed password or slug.
+        public_view_token = view_handler.encode_public_view_token(public_view)
+        view = public_view.specific
         table = view.table
         option_data = _validate_options(request.data)
 
@@ -208,7 +212,9 @@ class ExportPublicViewView(APIView):
         # path parameter.
         option_data.pop("view_id", None)
 
-        job = ExportHandler.create_and_start_new_job(None, table, view, option_data)
+        job = ExportHandler.create_and_start_new_job(
+            None, table, view, option_data, public_view_token
+        )
         serialized_job = ExportJobSerializer(job).data
         serialized_job["id"] = export_public_view_signer.dumps(serialized_job["id"])
         return Response(serialized_job)

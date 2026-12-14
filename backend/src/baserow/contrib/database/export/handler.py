@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 from datetime import datetime, timezone
 from os.path import join
@@ -6,6 +7,7 @@ from typing import Any, Dict, Optional
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.utils.crypto import constant_time_compare
 
 from loguru import logger
 from opentelemetry import trace
@@ -25,9 +27,11 @@ from baserow.contrib.database.fields.field_sortings import serialize_sorts_to_st
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.views.exceptions import ViewNotInTable
 from baserow.contrib.database.views.filters import AdHocFilters
+from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.models import View
 from baserow.contrib.database.views.registries import view_type_registry
 from baserow.core.action.context import get_action_source, set_action_source
+from baserow.core.exceptions import PermissionDenied
 from baserow.core.handler import CoreHandler
 from baserow.core.storage import (
     _create_storage_dir_if_missing_and_open,
@@ -72,6 +76,7 @@ class ExportHandler:
         table: Table,
         view: Optional[View],
         export_options: Dict[str, Any],
+        public_view_token: Optional[str] = None,
     ) -> ExportJob:
         """
         For the provided user, table, optional view and options will create a new
@@ -84,10 +89,14 @@ class ExportHandler:
             itself.
         :param export_options: A dict containing exporter_type and the relevant options
             for that type.
+        :param public_view_token: For an anonymous job, the token of the public view
+            the request was authorized with. The job only runs while it is valid.
         :return: The created export job.
         """
 
-        job = ExportHandler.create_pending_export_job(user, table, view, export_options)
+        job = ExportHandler.create_pending_export_job(
+            user, table, view, export_options, public_view_token
+        )
         # Ensure we only trigger the job after the transaction we are in has committed
         # and created the export job in the database. Otherwise the job might run before
         # we commit and crash as there is no job yet.
@@ -100,6 +109,7 @@ class ExportHandler:
         table: Table,
         view: Optional[View],
         export_options: Dict[str, Any],
+        public_view_token: Optional[str] = None,
     ):
         """
         Creates a new pending export job configured with the providing options but does
@@ -114,6 +124,8 @@ class ExportHandler:
             itself.
         :param export_options: A dict containing exporter_type and the relevant options
             for that type.
+        :param public_view_token: For an anonymous job, the token of the public view
+            the request was authorized with. The job only runs while it is valid.
         :raises ViewNotInTable: If the view does not belong to the table.
         :return: The created export job.
         """
@@ -140,6 +152,11 @@ class ExportHandler:
             state=EXPORT_JOB_PENDING_STATUS,
             export_options=export_options,
             action_source=get_action_source(user),
+            public_view_token_hash=(
+                _hash_public_view_token(public_view_token)
+                if public_view_token
+                else None
+            ),
         )
         return job
 
@@ -162,6 +179,18 @@ class ExportHandler:
         table = job.table
         view = job.view
         ExportHandler._raise_if_no_export_permissions(job.user, table, view)
+        # An anonymous job must not outlive the access it was created with, so a
+        # password or slug change since then fails it. Jobs created by an older
+        # version have no hash and are not checked.
+        if (
+            job.user is None
+            and job.public_view_token_hash is not None
+            and not constant_time_compare(
+                job.public_view_token_hash,
+                _hash_public_view_token(ViewHandler().encode_public_view_token(view)),
+            )
+        ):
+            return _mark_job_as_failed(job, PermissionDenied())
         set_action_source(job.user, job.action_source)
         try:
             return _mark_job_as_finished(_open_file_and_run_export(job))
@@ -308,6 +337,15 @@ def _mark_job_as_finished(export_job: ExportJob) -> ExportJob:
     export_job.progress_percentage = 100.0
     export_job.save()
     return export_job
+
+
+def _hash_public_view_token(token: str) -> str:
+    """
+    Hashes a public view token, so a job can detect a password or slug change
+    without storing a token that grants access to the view.
+    """
+
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def _mark_job_as_failed(job, e):
