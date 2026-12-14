@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 from datetime import datetime, timezone
 from os.path import join
@@ -6,6 +7,7 @@ from typing import Any, Dict, Optional
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.utils.crypto import constant_time_compare
 
 from loguru import logger
 from opentelemetry import trace
@@ -150,7 +152,11 @@ class ExportHandler:
             state=EXPORT_JOB_PENDING_STATUS,
             export_options=export_options,
             action_source=get_action_source(user),
-            public_view_token=public_view_token,
+            public_view_token_hash=(
+                _hash_public_view_token(public_view_token)
+                if public_view_token
+                else None
+            ),
         )
         return job
 
@@ -174,9 +180,15 @@ class ExportHandler:
         view = job.view
         ExportHandler._raise_if_no_export_permissions(job.user, table, view)
         # An anonymous job must not outlive the access it was created with, so a
-        # password or slug change since then fails it.
-        if job.user is None and not ViewHandler().is_public_view_token_valid(
-            view, job.public_view_token
+        # password or slug change since then fails it. Jobs created by an older
+        # version have no hash and are not checked.
+        if (
+            job.user is None
+            and job.public_view_token_hash is not None
+            and not constant_time_compare(
+                job.public_view_token_hash,
+                _hash_public_view_token(ViewHandler().encode_public_view_token(view)),
+            )
         ):
             return _mark_job_as_failed(job, PermissionDenied())
         set_action_source(job.user, job.action_source)
@@ -325,6 +337,15 @@ def _mark_job_as_finished(export_job: ExportJob) -> ExportJob:
     export_job.progress_percentage = 100.0
     export_job.save()
     return export_job
+
+
+def _hash_public_view_token(token: str) -> str:
+    """
+    Hashes a public view token, so a job can detect a password or slug change
+    without storing a token that grants access to the view.
+    """
+
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def _mark_job_as_failed(job, e):
