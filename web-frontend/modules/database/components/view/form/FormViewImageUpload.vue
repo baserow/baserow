@@ -50,7 +50,7 @@ export default {
           this.dragging = true
         },
         leave: () => {
-          this[name].dragging = false
+          this.dragging = false
         },
         progress: (event) => {
           const percentage = Math.round((event.loaded * 100) / event.total)
