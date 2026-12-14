@@ -4,18 +4,34 @@ action, the public fields of its type and the schema of the properties the
 application reads from the action's result.
 """
 
+from django.contrib.auth.models import AnonymousUser
 from django.urls import reverse
 
 import pytest
 from rest_framework.status import HTTP_200_OK
 
+from baserow.contrib.builder.api.workflow_actions.serializers import (
+    BuilderWorkflowActionSerializer,
+)
 from baserow.contrib.builder.domains.handler import DomainHandler
+from baserow.contrib.builder.elements.models import Element
+from baserow.contrib.builder.elements.permission_manager import (
+    ElementVisibilityPermissionManager,
+)
+from baserow.contrib.builder.handler import BuilderHandler
 from baserow.contrib.builder.preview import (
     BuilderPreviewGrantHandler,
     get_builder_preview_cookie_name,
 )
 from baserow.contrib.builder.workflow_actions.models import EventTypes
+from baserow.contrib.builder.workflow_actions.registries import (
+    builder_workflow_action_type_registry,
+)
+from baserow.contrib.builder.workflow_actions.service import (
+    BuilderWorkflowActionService,
+)
 from baserow.contrib.integrations.core.models import CoreHTTPRequestService
+from baserow.core.exceptions import UserNotInWorkspace
 
 # Values only the editor of the application works with.
 ROW_VALUE = "TESTED-ROW-VALUE"
@@ -169,6 +185,51 @@ def _assert_public_services(app, response):
 
     body = response.content.decode()
     assert [value for value in EDITOR_VALUES if value in body] == []
+
+
+@pytest.mark.django_db
+def test_public_workflow_action_fields_follow_visitor_permissions(app, data_fixture):
+    """Editor access must not expose fields used only by a visitor's hidden actions."""
+
+    hidden_button = data_fixture.create_builder_button_element(
+        page=app["page"], visibility=Element.VISIBILITY_TYPES.LOGGED_IN
+    )
+    notification = app["page"].builderworkflowaction_set.get(order=3)
+    notification.element = hidden_button
+    notification.save()
+    # The fixture's test dispatch populated caches before this direct model change.
+    ElementVisibilityPermissionManager.invalidate_builder_element_visibility_cache(
+        app["draft"].id
+    )
+    BuilderHandler.invalidate_builder_public_properties_cache(app["draft"])
+
+    public_actions = BuilderWorkflowActionService().get_public_workflow_actions(
+        app["user"], app["page"], AnonymousUser()
+    )
+
+    assert len(public_actions) == 4
+    actions_by_id = {action.id: action for action in public_actions}
+    row_service = actions_by_id[app["create_row"].id].service.specific
+    rows_service = actions_by_id[app["create_rows"].id].service.specific
+    assert row_service.public_schema["properties"] == {}
+    assert rows_service.public_schema["items"]["properties"] == {}
+
+    with pytest.raises(UserNotInWorkspace):
+        BuilderWorkflowActionService().get_public_workflow_actions(
+            data_fixture.create_user(), app["page"], AnonymousUser()
+        )
+
+
+@pytest.mark.django_db
+def test_unprepared_public_action_service_exposes_no_schema(app):
+    serialized = builder_workflow_action_type_registry.get_serializer(
+        app["create_row"],
+        BuilderWorkflowActionSerializer,
+        extra_params={"public": True},
+    ).data
+
+    assert serialized["service"]["schema"] is None
+    assert "sample_data" not in serialized["service"]
 
 
 @pytest.mark.django_db

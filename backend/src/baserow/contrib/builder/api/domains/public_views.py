@@ -513,25 +513,14 @@ class PublicBuilderWorkflowActionsView(APIView):
         """
 
         page = PageHandler().get_page(page_id)
-        workflow_actions = BuilderWorkflowActionService().get_workflow_actions(
-            user, page
+        workflow_actions = BuilderWorkflowActionService().get_public_workflow_actions(
+            user, page, user_source_user
         )
-
-        # The page reads the result of an action's service by the properties its
-        # formulas name, so the schema of the service describes those only.
-        external_properties = BuilderHandler().get_builder_public_properties(
-            user_source_user, page.builder
-        )["external"]
 
         return [
             builder_workflow_action_type_registry.get_serializer(
                 workflow_action,
                 BuilderWorkflowActionSerializer,
-                context={
-                    "allowed_fields": external_properties.get(
-                        getattr(workflow_action, "service_id", None), []
-                    )
-                },
                 extra_params={"public": True},
             ).data
             for workflow_action in workflow_actions

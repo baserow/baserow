@@ -99,6 +99,12 @@ class PublicServiceSerializer(serializers.ModelSerializer):
         }
 
 
+class PreparedPublicServiceSerializer(PublicServiceSerializer):
+    """Expose only the public schema prepared by the permission-aware service."""
+
+    schema = serializers.JSONField(source="public_schema", read_only=True, default=None)
+
+
 class CreateServiceSerializer(serializers.ModelSerializer):
     """
     This serializer allow to set the type of a service and the service id before which
@@ -147,9 +153,9 @@ class PolymorphicServiceRequestSerializer(PolymorphicRequestSerializer):
 class PublicPolymorphicServiceSerializer(PolymorphicServiceSerializer):
     """
     The service of another object, like a workflow action, for public returned
-    values: the public fields of its type, and the schema of the properties named
-    in the `allowed_fields` context.
+    values: the public fields of its type and its prepared public schema.
+    An unprepared service exposes no schema.
     """
 
-    base_class = PublicServiceSerializer
+    base_class = PreparedPublicServiceSerializer
     extra_params = {"public": True}

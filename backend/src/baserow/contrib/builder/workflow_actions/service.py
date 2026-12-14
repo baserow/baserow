@@ -12,6 +12,7 @@ from baserow.contrib.builder.elements.models import Element
 from baserow.contrib.builder.elements.permission_manager import (
     ElementVisibilityPermissionManager,
 )
+from baserow.contrib.builder.handler import BuilderHandler
 from baserow.contrib.builder.pages.models import Page
 from baserow.contrib.builder.preview import BuilderPreviewActor
 from baserow.contrib.builder.workflow_actions.exceptions import (
@@ -56,6 +57,7 @@ from baserow.core.handler import CoreHandler
 from baserow.core.services.types import DispatchResult
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.user.identity import is_human
+from baserow.core.user_sources.user_source_user import UserSourceUser
 
 if TYPE_CHECKING:
     from baserow.contrib.builder.models import Builder
@@ -120,6 +122,40 @@ class BuilderWorkflowActionService:
         return self.handler.get_workflow_actions(
             page, base_queryset=user_workflow_actions
         )
+
+    def get_public_workflow_actions(
+        self,
+        user: AbstractUser,
+        page: Page,
+        user_source_user: UserSourceUser,
+    ) -> list[WorkflowAction]:
+        """
+        Return visible actions with their service schemas restricted to the visitor.
+
+        :param user: The actor allowed to read the page, including its preview actor.
+        :param page: The page whose actions are requested.
+        :param user_source_user: The visitor whose visible formulas determine which
+            service result fields may be exposed, independently of editor access.
+        :return: Permission-filtered actions with transient public service schemas.
+        """
+
+        workflow_actions = list(self.get_workflow_actions(user, page))
+        external_properties = BuilderHandler().get_builder_public_properties(
+            user_source_user, page.builder
+        )["external"]
+
+        for workflow_action in workflow_actions:
+            if (
+                isinstance(workflow_action, BuilderWorkflowServiceAction)
+                and workflow_action.service_id is not None
+            ):
+                service = workflow_action.service.specific
+                # This schema is only attached to the returned instance, never saved.
+                service.public_schema = service.get_type().generate_public_schema(
+                    service, allowed_fields=external_properties.get(service.id, [])
+                )
+
+        return workflow_actions
 
     def get_builder_workflow_actions(
         self,
