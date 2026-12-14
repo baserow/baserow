@@ -23,6 +23,7 @@ from baserow.core.handler import CoreHandler
 from baserow.core.registries import object_scope_type_registry
 from baserow.core.telemetry.utils import baserow_trace_handler
 from baserow.core.types import PermissionCheck
+from baserow.core.user.identity import is_human
 from baserow.core.utils import random_string
 
 from .exceptions import (
@@ -68,12 +69,15 @@ class TokenHandler:
         except Token.DoesNotExist:
             raise TokenDoesNotExist(f"The token with key {key} does not exist.")
 
-        # Only done when the token isn't cached, so most calls don't pay for it. A
-        # disabled user's token is rejected, so that doesn't count as a call.
-        if token.user.is_active:
+        set_cached_token(token)
+
+        # Only done when the token isn't cached, so most calls don't pay for it. It
+        # must come after caching the token, because it can wait for a rotation or
+        # deletion that removes the token from the cache. Tokens of disabled or non
+        # human users are rejected, so those don't count as a call.
+        if token.user.is_active and is_human(token.user):
             self.update_last_call(token)
 
-        set_cached_token(token)
         return token
 
     def update_last_call(self, token: Token) -> None:

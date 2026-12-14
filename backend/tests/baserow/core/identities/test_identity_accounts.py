@@ -136,6 +136,9 @@ def test_identity_cannot_use_human_database_token(
     with pytest.raises(AuthenticationFailed):
         TokenAuthentication().authenticate(request)
 
+    token.refresh_from_db()
+    assert token.last_call is None
+
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("credential", ["key", "oauth"])
