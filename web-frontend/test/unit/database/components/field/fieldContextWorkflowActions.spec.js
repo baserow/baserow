@@ -679,6 +679,10 @@ describe('field contexts keep has_workflow_actions in sync', () => {
     })
 
     test('a create shows on the view it was made in', async () => {
+      openTable(view)
+      await loadFieldsOfTable()
+      testApp.store.commit('page/view/grid/SET_LAST_GRID_ID', 99)
+
       await leaveDuringSave(CreateFieldContext, client.post, buttonField(), {
         applyInitialFieldOptions: true,
       })

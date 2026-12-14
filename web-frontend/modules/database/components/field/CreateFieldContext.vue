@@ -349,8 +349,8 @@ export default {
     /**
      * Tells the view the field was made in that it is done. Once the person has
      * left, nobody listens, so a host that applies the view's initial field
-     * options has them applied here instead: through the page store while the
-     * view is still open, else on the server only.
+     * options has them applied here instead: saved for that view, and shown
+     * in it when it is still open.
      */
     async reportFieldCreated({ newField, undoRedoActionGroupId }) {
       if (!this.$.isUnmounted) {
@@ -370,17 +370,16 @@ export default {
         return
       }
       try {
+        await ViewService(this.$client).updateFieldOptions({
+          viewId: this.view.id,
+          values: { field_options: { [newField.id]: values } },
+          undoRedoActionGroupId,
+        })
         if (this.$store.getters['view/getSelectedId'] === this.view.id) {
           await this.$store.dispatch(
             `page/view/${this.view.type}/updateFieldOptionsOfField`,
-            { field: newField, values, oldValues: {}, undoRedoActionGroupId }
+            { field: newField, values, oldValues: {}, readOnly: true }
           )
-        } else {
-          await ViewService(this.$client).updateFieldOptions({
-            viewId: this.view.id,
-            values: { field_options: { [newField.id]: values } },
-            undoRedoActionGroupId,
-          })
         }
       } catch (error) {
         notifyIf(error, 'view')
