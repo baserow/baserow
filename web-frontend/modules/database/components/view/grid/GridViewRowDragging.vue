@@ -182,6 +182,8 @@ export default {
      * the correct position.
      */
     start(row, event) {
+      // A drag can start again before the mouseup, so drop the old listeners.
+      this.cancel()
       const element = this.getScrollElement()
 
       this.row = row
@@ -214,6 +216,12 @@ export default {
      * dragging a row. It can also be called while auto scrolling.
      */
     move(event = null, startAutoScroll = true) {
+      // The mouseup can get lost, for example outside the window. Then a move
+      // without the left button pressed must end the drag instead of continuing it.
+      if (event?.type === 'mousemove' && (event.buttons & 1) === 0) {
+        this.cancel()
+        return
+      }
       if (event !== null) {
         event.preventDefault()
         this.lastMoveEvent = event

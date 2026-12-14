@@ -135,6 +135,8 @@ export default {
      */
     start(field, event) {
       event.preventDefault()
+      // A drag can start again before the mouseup, so drop the old listeners.
+      this.cancel()
       this.field = field
       this.targetFieldId = field.id
       this.dragging = true
@@ -167,6 +169,12 @@ export default {
      * dragging a field. It can also be called while auto scrolling.
      */
     move(event = null, startAutoScroll = true) {
+      // The mouseup can get lost, for example outside the window. Then a move
+      // without the left button pressed must end the drag instead of continuing it.
+      if (event?.type === 'mousemove' && (event.buttons & 1) === 0) {
+        this.cancel()
+        return
+      }
       if (event !== null) {
         event.preventDefault()
         this.lastMoveEvent = event
@@ -293,6 +301,7 @@ export default {
       window.removeEventListener('mouseup', this.upEvent)
       document.body.removeEventListener('keydown', this.keydownEvent)
       clearTimeout(this.scrollTimeout)
+      this.autoScrolling = false
     },
     /**
      * Called when the user releases the mouse on a the desired position. It will
@@ -310,6 +319,11 @@ export default {
       // We don't need to do anything if the field needs to be placed after itself
       // because that wouldn't change the position.
       if (this.field.id === this.targetFieldId) {
+        return
+      }
+
+      // The field can be deleted or hidden while it's being dragged.
+      if (!this.fields.some((f) => f.id === this.field.id)) {
         return
       }
 
