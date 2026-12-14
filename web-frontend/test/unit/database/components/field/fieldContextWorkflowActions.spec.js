@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import UpdateFieldContext from '@baserow/modules/database/components/field/UpdateFieldContext'
 import CreateFieldContext from '@baserow/modules/database/components/field/CreateFieldContext'
+import InsertFieldContext from '@baserow/modules/database/components/field/InsertFieldContext'
 
 /**
  * The field create/update response carries a `has_workflow_actions` computed
@@ -72,13 +73,17 @@ describe('field contexts keep has_workflow_actions in sync', () => {
     ...overrides,
   })
 
+  const contextOf = (wrapper) =>
+    wrapper.vm.$refs.createFieldContext ?? wrapper.vm
+
   const mountContext = async (component, propsData) => {
     const wrapper = await testApp.mount(component, {
       propsData,
       global: { stubs: { FieldForm: FieldFormStub } },
     })
-    wrapper.vm.$refs.context.forceRender()
-    await wrapper.vm.$nextTick()
+    const context = contextOf(wrapper)
+    context.$refs.context.forceRender()
+    await context.$nextTick()
     return wrapper
   }
 
@@ -577,7 +582,7 @@ describe('field contexts keep has_workflow_actions in sync', () => {
       })
       let release = null
       request.mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
-      const saving = wrapper.vm.submit({ ...response, type: 'button' })
+      const saving = contextOf(wrapper).submit({ ...response, type: 'button' })
       wrapper.unmount()
       await whileAway()
       release({ data: response })
@@ -637,10 +642,18 @@ describe('field contexts keep has_workflow_actions in sync', () => {
     test('a create reaches the other view of the same table', async () => {
       openTable({ id: 2, type: 'grid' })
       await loadFieldsOfTable()
+      testApp.store.commit('page/view/grid/SET_LAST_GRID_ID', 2)
+      testApp.store.commit('page/view/grid/REPLACE_ALL_FIELD_OPTIONS', {
+        1: { hidden: true },
+      })
 
-      await leaveDuringSave(CreateFieldContext, client.post, buttonField())
+      await leaveDuringSave(CreateFieldContext, client.post, buttonField(), {
+        applyInitialFieldOptions: true,
+      })
 
       expect(testApp.store.getters['field/get'](7)).toBeDefined()
+      const options = testApp.store.getters['page/view/grid/getAllFieldOptions']
+      expect(options[7].hidden).toBe(true)
     })
 
     test('a create the table fetched again while saving shows once', async () => {
@@ -678,16 +691,17 @@ describe('field contexts keep has_workflow_actions in sync', () => {
       expect(options[7].hidden).toBe(false)
     })
 
-    test('a create shows on the view it was made in', async () => {
+    test('a create from insert left or right shows on the view it was made in', async () => {
       openTable(view)
       await loadFieldsOfTable()
       testApp.store.commit('page/view/grid/SET_LAST_GRID_ID', 99)
 
-      await leaveDuringSave(CreateFieldContext, client.post, buttonField(), {
-        applyInitialFieldOptions: true,
+      await leaveDuringSave(InsertFieldContext, client.post, buttonField(), {
+        fromField: allFieldsInTable[0],
       })
 
       const created = client.post.mock.calls[0][2]
+      expect(client.patch).toHaveBeenCalledOnce()
       expect(client.patch).toHaveBeenCalledWith(
         `/database/views/${view.id}/field-options/`,
         { field_options: { 7: { hidden: false } } },
