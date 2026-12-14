@@ -10,12 +10,14 @@ from baserow.contrib.integrations.oauth_account.service_types import (
     API_OPERATION_TIMEOUT_SECONDS,
     OAuthAccountServiceTypeMixin,
 )
+from baserow.core.feature_flags import FF_GOOGLE_INTEGRATION, feature_flag_is_enabled
 from baserow.core.formula.serializers import FormulaSerializerField
 from baserow.core.formula.validator import ensure_array, ensure_email, ensure_string
 from baserow.core.services.exceptions import (
     InvalidContextContentDispatchException,
     RemoteBusyDispatchException,
     RemoteRefusedDispatchException,
+    ServiceImproperlyConfiguredDispatchException,
 )
 from baserow.core.services.registries import DispatchTypes, ServiceType
 from baserow.core.services.types import DispatchResult, FormulaToResolve, ServiceDict
@@ -94,6 +96,12 @@ class GoogleGmailSendEmailServiceType(OAuthAccountServiceTypeMixin, ServiceType)
         :raises RemoteRefusedDispatchException: When the send response is invalid.
         """
         integration = self.get_oauth_integration(service)
+        if not feature_flag_is_enabled(
+            FF_GOOGLE_INTEGRATION, user=integration.connected_by
+        ):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "Google integrations are disabled."
+            )
         if not resolved_values["to_emails"]:
             raise InvalidContextContentDispatchException(
                 "At least one recipient email is required."

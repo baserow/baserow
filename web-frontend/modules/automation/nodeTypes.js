@@ -1663,6 +1663,9 @@ export class GoogleGmailSendEmailActionNodeType extends ActionNodeTypeMixin(
   static getType() {
     return 'google_gmail_send_email'
   }
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
   getOrder() {
     return 95
   }
