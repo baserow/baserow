@@ -135,6 +135,9 @@ export default {
      */
     start(field, event) {
       event.preventDefault()
+      // The release of an earlier press can be lost (e.g. a second press arriving
+      // first), which would otherwise leave its window listeners behind.
+      this.cancel()
       this.field = field
       this.targetFieldId = field.id
       this.dragging = true
@@ -168,6 +171,10 @@ export default {
      */
     move(event = null, startAutoScroll = true) {
       if (event !== null) {
+        if ((event.buttons & 1) === 0) {
+          this.cancel()
+          return
+        }
         event.preventDefault()
         this.lastMoveEvent = event
       } else {
@@ -293,6 +300,7 @@ export default {
       window.removeEventListener('mouseup', this.upEvent)
       document.body.removeEventListener('keydown', this.keydownEvent)
       clearTimeout(this.scrollTimeout)
+      this.autoScrolling = false
     },
     /**
      * Called when the user releases the mouse on a the desired position. It will
