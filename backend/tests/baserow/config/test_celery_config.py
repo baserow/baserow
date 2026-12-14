@@ -1,6 +1,8 @@
 import queue
+import subprocess
 import threading
 import time
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -223,6 +225,88 @@ def test_threads_pool_runs_worker_process_init_handlers():
 
     assert len(received) == 1
     pool.executor.shutdown()
+
+
+ENTRYPOINT = Path(__file__).parents[3] / "docker" / "docker-entrypoint.sh"
+
+
+def _worker_command(role, pool="", concurrency="", minimal=""):
+    # Stub the image bootstrap and capture the command the entrypoint would execute.
+    result = subprocess.run(  # noqa: S603
+        [
+            "/bin/bash",
+            "-c",
+            """
+            source() { :; }
+            startup_plugin_setup() { :; }
+            exec() { echo "${CELERY_CUSTOM_WORKER_POOL:-prefork} $*" >&3; }
+            builtin source "$@" 3>&1 >/dev/null
+            """,
+            "bash",
+            str(ENTRYPOINT),
+            role,
+        ],
+        env={
+            "BASEROW_CELERY_POOL": pool,
+            "BASEROW_AMOUNT_OF_WORKERS": concurrency,
+            "BASEROW_RUN_MINIMAL": minimal,
+            "HOSTNAME": "test-worker",
+        },
+        check=True,
+        text=True,
+        capture_output=True,
+        timeout=5,
+    )
+    return result.stdout.split()
+
+
+def _queues(command):
+    return set(command[command.index("-Q") + 1].split(","))
+
+
+@pytest.mark.parametrize(
+    "pool,concurrency,minimal,combined",
+    [
+        ("", "2", "", False),
+        ("prefork", "1", "yes", True),
+        ("prefork", "2", "yes", False),
+        ("threads", "2", "", False),
+        ("threads", "1", "yes", True),
+        ("threads", "2", "yes", False),
+    ],
+)
+def test_worker_pool_and_subscriptions(pool, concurrency, minimal, combined):
+    worker = _worker_command("celery-worker", pool, concurrency, minimal)
+    export = _worker_command("celery-exportworker", pool, concurrency, minimal)
+    regular_queues = {"celery", "automation_workflow"}
+    export_queues = {"export", "chat_run"}
+    probe = _worker_command(
+        "celery-exportworker-healthcheck", pool, concurrency, minimal
+    )
+    if combined:
+        assert probe == []
+        assert _queues(worker) == regular_queues | export_queues
+        assert export[1:] == ["tail", "-f", "/dev/null"]
+    else:
+        assert _queues(worker) == regular_queues
+        assert "export-worker@test-worker" in probe
+        assert _queues(export) == export_queues
+        assert "--disable-prefetch" in export
+    for cmd in [worker] if combined else [worker, export]:
+        assert cmd[cmd.index("--concurrency") + 1] == concurrency
+        if pool == "threads":
+            assert cmd[0] == "baserow.config.celery:ThreadsPool"
+            assert cmd[cmd.index("-P") + 1] == "custom"
+        else:
+            assert cmd[0] == "prefork"
+            assert "-P" not in cmd
+
+
+@pytest.mark.parametrize("role", ["celery-worker", "celery-exportworker"])
+def test_worker_rejects_unknown_pool_even_in_minimal_mode(role):
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        _worker_command(role, pool="gevent", concurrency="1", minimal="yes")
+    assert "BASEROW_CELERY_POOL must be prefork or threads" in error.value.stderr
 
 
 @pytest.fixture
