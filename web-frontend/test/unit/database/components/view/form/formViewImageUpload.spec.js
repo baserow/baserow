@@ -52,4 +52,38 @@ describe('FormViewImageUpload', () => {
     await wrapper.trigger('dragleave')
     expect(wrapper.classes()).not.toContain('form-view__file--dragging')
   })
+
+  test('an upload in progress shows one label at a time while other files are dragged or dropped on the area', async () => {
+    let onUploadProgress
+    testApp.mock.onPost('/user-files/upload-file/').reply((config) => {
+      onUploadProgress = config.onUploadProgress
+      return new Promise(() => {})
+    })
+    const wrapper = await testApp.mount(FormViewImageUpload)
+    const image = new File(['x'], 'photo.png', { type: 'image/png' })
+    const notAnImage = new File(['x'], 'notes.txt', { type: 'text/plain' })
+    const shownStates = () =>
+      ['dragging', 'uploading', 'error'].filter((state) =>
+        wrapper.classes().includes(`form-view__file--${state}`)
+      )
+
+    await wrapper.trigger('drop', { dataTransfer: { files: [image] } })
+    await flushPromises()
+    onUploadProgress({ loaded: 1, total: 4 })
+    await flushPromises()
+    expect(shownStates()).toEqual(['uploading'])
+
+    await wrapper.trigger('dragenter')
+    onUploadProgress({ loaded: 2, total: 4 })
+    await flushPromises()
+    expect(shownStates()).toEqual(['dragging'])
+
+    await wrapper.trigger('dragleave')
+    expect(shownStates()).toEqual(['uploading'])
+
+    await wrapper.trigger('drop', { dataTransfer: { files: [notAnImage] } })
+    onUploadProgress({ loaded: 3, total: 4 })
+    await flushPromises()
+    expect(shownStates()).toEqual(['uploading'])
+  })
 })

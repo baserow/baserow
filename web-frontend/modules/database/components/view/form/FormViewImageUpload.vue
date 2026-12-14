@@ -5,7 +5,7 @@
     :class="{
       'form-view__file--dragging': dragging,
       'form-view__file--uploading': uploading && !dragging,
-      'form-view__file--error': !isImage && !dragging,
+      'form-view__file--error': !isImage && !dragging && !uploading,
     }"
   >
     <slot></slot>
