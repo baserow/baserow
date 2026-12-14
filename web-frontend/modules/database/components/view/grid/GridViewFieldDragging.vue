@@ -96,6 +96,7 @@ export default {
       // Event handler references for cleanup
       moveEvent: null,
       upEvent: null,
+      downEvent: null,
       keydownEvent: null,
       scrollTimeout: null,
     }

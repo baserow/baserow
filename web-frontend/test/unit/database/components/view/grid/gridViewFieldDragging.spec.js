@@ -4,7 +4,6 @@ import GridViewFieldDragging from '@baserow/modules/database/components/view/gri
 
 const colour = { id: 1 }
 const soil = { id: 2 }
-const press = { clientX: 100, clientY: 10, button: 0, preventDefault() {} }
 const moveTo = (clientX, buttons) =>
   window.dispatchEvent(
     new MouseEvent('mousemove', { clientX, clientY: 10, buttons })
@@ -35,19 +34,33 @@ test('a header drag reorders only while the left button is held and leaves nothi
       },
     },
   })
+  const header = document.createElement('div')
+  header.addEventListener('mousedown', (event) =>
+    wrapper.vm.start(colour, event)
+  )
+  document.body.appendChild(header)
+  const pressHeader = (button = 0) =>
+    header.dispatchEvent(
+      new MouseEvent('mousedown', {
+        button,
+        clientX: 100,
+        clientY: 10,
+        bubbles: true,
+      })
+    )
   const dragTo = (clientX, buttons) => {
-    wrapper.vm.start(colour, press)
+    pressHeader()
     moveTo(clientX, buttons)
   }
 
   dragTo(450, 4)
   release()
-  wrapper.vm.start(colour, press)
-  wrapper.vm.start(colour, press)
+  pressHeader()
+  pressHeader()
   release()
   moveTo(450, 1)
   release()
-  wrapper.vm.start(colour, press)
+  pressHeader()
   moveTo(450, 0)
   release()
   dragTo(450, 1)
@@ -55,13 +68,13 @@ test('a header drag reorders only while the left button is held and leaves nothi
   release(1)
   pressPage(0)
   release()
-  wrapper.vm.start(colour, { ...press, button: 1 })
+  pressHeader(1)
   moveTo(450, 5)
   release(1)
   expect(dispatch).not.toHaveBeenCalled()
 
   dragTo(450, 1)
-  wrapper.vm.start(colour, { ...press, button: 1 })
+  pressHeader(1)
   release()
   expect(dispatch).toHaveBeenCalledWith(
     'view/grid/updateSingleFieldOptionOrder',
@@ -73,4 +86,5 @@ test('a header drag reorders only while the left button is held and leaves nothi
   dragTo(590, 1)
   expect(wrapper.emitted('scroll')).toHaveLength(2)
   wrapper.unmount()
+  header.remove()
 })
