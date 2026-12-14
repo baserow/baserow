@@ -807,6 +807,7 @@ class TableHandler:
             is_duplicate=True,
             exclude_sensitive_data=False,
             copied_by=user,
+            rows_in_temporary_file=True,
         )
 
         serialized_tables = database_type.export_tables_serialized([table], config)

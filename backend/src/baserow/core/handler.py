@@ -2709,6 +2709,7 @@ class CoreHandler:
             is_duplicate=True,
             exclude_sensitive_data=False,
             copied_by=user,
+            rows_in_temporary_file=True,
         )
         # export the application
         specific_application = application.specific
