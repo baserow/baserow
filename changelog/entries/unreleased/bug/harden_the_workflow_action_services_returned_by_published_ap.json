@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Harden the workflow action services returned by published applications. Existing applications must be re-published for the change to fully take effect.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}

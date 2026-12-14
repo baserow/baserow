@@ -15,11 +15,16 @@ from rest_framework.status import (
 
 from baserow.api.user_files.serializers import UserFileSerializer
 from baserow.contrib.builder.data_sources.exceptions import DataSourceDoesNotExist
+from baserow.contrib.builder.domains.handler import DomainHandler
 from baserow.contrib.builder.elements.models import Element
 from baserow.contrib.builder.pages.models import Page
 from baserow.contrib.builder.preview import (
     BuilderPreviewGrantHandler,
     get_builder_preview_cookie_name,
+)
+from baserow.contrib.builder.workflow_actions.models import (
+    EventTypes,
+    SlackWriteMessageWorkflowAction,
 )
 from baserow.contrib.database.views.models import SORT_ORDER_ASC
 from baserow.contrib.integrations.core.models import CoreHTTPDataSourceService
@@ -2903,3 +2908,66 @@ def test_public_page_lists_serve_cached_anonymous_records_without_queries(
         response = api_client.get(url)
     assert response.status_code == HTTP_200_OK
     assert len(response.json()) == 1
+
+
+@pytest.mark.django_db
+def test_public_workflow_actions_slack_write_message_service_fields(
+    api_client, data_fixture
+):
+    """
+    The published and the preview pages get the bot of a Slack action, which is
+    what they check to show its button. The channel and the message stay with
+    the dispatch.
+    """
+
+    user = data_fixture.create_user()
+    builder = data_fixture.create_builder_application(user=user)
+    page = data_fixture.create_builder_page(builder=builder)
+    element = data_fixture.create_builder_button_element(page=page)
+    integration = data_fixture.create_slack_bot_integration(
+        application=builder, user=user
+    )
+    service = data_fixture.create_slack_write_message_service(
+        integration=integration, channel="general", text="'Hello'"
+    )
+    data_fixture.create_builder_workflow_service_action(
+        SlackWriteMessageWorkflowAction,
+        page=page,
+        element=element,
+        event=EventTypes.CLICK,
+        service=service,
+    )
+    domain = data_fixture.create_builder_custom_domain(builder=builder)
+
+    domain = DomainHandler().publish(domain)
+
+    published_page = domain.published_to.visible_pages.get()
+    response = api_client.get(
+        reverse(
+            "api:builder:domains:list_workflow_actions",
+            kwargs={"page_id": published_page.id},
+        )
+    )
+    assert response.status_code == HTTP_200_OK
+    [published_action] = response.json()
+    assert published_action["type"] == "slack_write_message"
+    published_service = published_action["service"]
+    assert published_service["type"] == "slack_write_message"
+    assert published_service["integration_id"] is not None
+    assert "channel" not in published_service
+    assert "text" not in published_service
+
+    authenticate_builder_preview(api_client, builder, user)
+    response = api_client.get(
+        reverse(
+            "api:builder:preview:list_workflow_actions",
+            kwargs={"builder_id": builder.id, "page_id": page.id},
+        )
+    )
+    assert response.status_code == HTTP_200_OK
+    [preview_action] = response.json()
+    preview_service = preview_action["service"]
+    assert preview_service["type"] == "slack_write_message"
+    assert preview_service["integration_id"] == integration.id
+    assert "channel" not in preview_service
+    assert "text" not in preview_service

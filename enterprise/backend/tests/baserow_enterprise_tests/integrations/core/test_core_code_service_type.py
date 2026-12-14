@@ -7,6 +7,10 @@ from django.urls import reverse
 import pytest
 from rest_framework.status import HTTP_200_OK
 
+from baserow.contrib.builder.preview import (
+    BuilderPreviewGrantHandler,
+    get_builder_preview_cookie_name,
+)
 from baserow.contrib.builder.workflow_actions.models import EventTypes
 from baserow.contrib.builder.workflow_actions.service import (
     BuilderWorkflowActionService,
@@ -227,6 +231,95 @@ def test_core_code_workflow_action_dispatch_returns_formula_used_public_result(
             "function main() { return { publicValue: 42, hiddenValue: 7 } }",
         )
     ]
+
+
+def test_core_code_workflow_action_public_schema_describes_formula_used_result(
+    api_client, enterprise_data_fixture, code_runner_registered
+):
+    user = enterprise_data_fixture.create_user()
+    enterprise_data_fixture.enable_enterprise()
+
+    builder = enterprise_data_fixture.create_builder_application(user=user)
+    page = enterprise_data_fixture.create_builder_page(user=user, builder=builder)
+    element = enterprise_data_fixture.create_builder_button_element(page=page)
+    service = enterprise_data_fixture.create_enterprise_core_code_service(
+        code="function main() { return { publicValue: 42, hiddenValue: 7 } }",
+        sample_data={"data": {"publicValue": 42, "hiddenValue": 7}, "status": 200},
+    )
+    workflow_action = CoreCodeWorkflowAction.objects.create(
+        page=page,
+        element=element,
+        event=EventTypes.CLICK,
+        service=service,
+        order=0,
+    )
+    BuilderWorkflowActionService().create_workflow_action(
+        user,
+        NotificationWorkflowActionType(),
+        page=page,
+        element=element,
+        event=EventTypes.CLICK,
+        title=f"get('previous_action.{workflow_action.id}.publicValue')",
+    )
+
+    token = BuilderPreviewGrantHandler().create_grant(builder, user)
+    _, session_token = BuilderPreviewGrantHandler().exchange_token(token)
+    api_client.cookies[get_builder_preview_cookie_name()] = session_token
+    response = api_client.get(
+        reverse(
+            "api:builder:preview:list_workflow_actions",
+            kwargs={"builder_id": builder.id, "page_id": page.id},
+        )
+    )
+
+    assert response.status_code == HTTP_200_OK, response.json()
+    code_service = next(
+        action["service"] for action in response.json() if action["type"] == "code"
+    )
+    assert set(code_service) == {"id", "type", "schema"}
+    assert list(code_service["schema"]["properties"]) == ["publicValue"]
+    assert code_service["schema"]["required"] == ["publicValue"]
+    assert "hiddenValue" not in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    "sample,allowed_fields,expected_properties",
+    [
+        ({"used": 1, "unused": 2}, None, ["unused", "used"]),
+        ({"used": 1, "unused": 2}, ["used"], ["used"]),
+        ({"used": 1, "unused": 2}, [], []),
+    ],
+)
+def test_core_code_service_type_schema_holds_allowed_properties(
+    enterprise_data_fixture,
+    code_runner_registered,
+    sample,
+    allowed_fields,
+    expected_properties,
+):
+    service = enterprise_data_fixture.create_enterprise_core_code_service(
+        sample_data={"data": sample, "status": 200}
+    )
+
+    schema = service.get_type().generate_schema(service, allowed_fields=allowed_fields)
+
+    assert sorted(schema["properties"]) == expected_properties
+    assert sorted(schema["required"]) == expected_properties
+
+
+def test_core_code_service_type_schema_of_unused_list_result(
+    enterprise_data_fixture, code_runner_registered
+):
+    service = enterprise_data_fixture.create_enterprise_core_code_service(
+        sample_data={"data": [{"value": 1}], "status": 200}
+    )
+    service_type = service.get_type()
+
+    assert service_type.generate_schema(service, allowed_fields=[]) is None
+    assert service_type.generate_schema(service, allowed_fields=["0"])["type"] == (
+        "array"
+    )
+    assert service_type.generate_schema(service)["type"] == "array"
 
 
 @pytest.mark.parametrize("state", [None, "test_clone", "live"])

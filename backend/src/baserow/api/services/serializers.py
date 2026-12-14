@@ -145,4 +145,11 @@ class PolymorphicServiceRequestSerializer(PolymorphicRequestSerializer):
 
 
 class PublicPolymorphicServiceSerializer(PolymorphicServiceSerializer):
+    """
+    The service of another object, like a workflow action, for public returned
+    values: the public fields of its type, and the schema of the properties named
+    in the `allowed_fields` context.
+    """
+
+    base_class = PublicServiceSerializer
     extra_params = {"public": True}
