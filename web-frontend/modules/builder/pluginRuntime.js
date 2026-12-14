@@ -23,6 +23,7 @@ import {
   ChoiceElementType,
   CheckboxElementType,
   DateTimePickerElementType,
+  DurationInputElementType,
   IFrameElementType,
   RepeatElementType,
   RecordSelectorElementType,
@@ -160,6 +161,7 @@ export default async function register(nuxtApp) {
   $registry.register('element', new ChoiceElementType(context))
   $registry.register('element', new CheckboxElementType(context))
   $registry.register('element', new DateTimePickerElementType(context))
+  $registry.register('element', new DurationInputElementType(context))
   $registry.register('element', new RecordSelectorElementType(context))
   $registry.register('element', new RepeatElementType(context))
   $registry.register('element', new RatingInputElementType(context))

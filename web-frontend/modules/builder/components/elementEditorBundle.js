@@ -20,3 +20,5 @@ export { default as DateTimePickerElementForm } from '@baserow/modules/builder/c
 export { default as MenuElementForm } from '@baserow/modules/builder/components/elements/components/forms/general/MenuElementForm'
 export { default as RatingElementForm } from '@baserow/modules/builder/components/elements/components/forms/general/RatingElementForm'
 export { default as RatingInputElementForm } from '@baserow/modules/builder/components/elements/components/forms/general/RatingInputElementForm.vue'
+
+export { default as DurationInputElementForm } from '@baserow/modules/builder/components/elements/components/forms/general/DurationInputElementForm'

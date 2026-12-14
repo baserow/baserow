@@ -212,7 +212,11 @@ const RatingInputElementForm = lazyComponent(() =>
   )
 )
 
-const DurationInputElementForm = lazyComponent(() => import('@baserow/modules/builder/components/elementEditorBundle').then(bundle => bundle.DurationInputElementForm))
+const DurationInputElementForm = lazyComponent(() =>
+  import('@baserow/modules/builder/components/elementEditorBundle').then(
+    (bundle) => bundle.DurationInputElementForm
+  )
+)
 
 export class ElementType extends Registerable {
   get name() {
