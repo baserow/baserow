@@ -155,6 +155,11 @@ class UserSubjectType(SubjectType):
     def get_display_name(self, subject: AbstractUser) -> str:
         return subject.first_name
 
+    def get_usage_delegate_name(self, subject: AbstractUser) -> str:
+        """Match the name shown by the subjects picker for this person."""
+
+        return subject.first_name or subject.email
+
     def get_queryset(self, include_trash: bool = False) -> QuerySet[User]:
         users = User.objects_and_identities.select_related("profile")
         if not include_trash:

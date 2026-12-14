@@ -58,7 +58,7 @@ class UsagePermissionsField(serializers.ListField):
             named.append(
                 {
                     **entry,
-                    "subject_name": subject_type.get_display_name(subject)
+                    "subject_name": subject_type.get_usage_delegate_name(subject)
                     if subject is not None
                     else str(entry["subject_id"]),
                 }

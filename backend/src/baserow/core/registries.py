@@ -1835,6 +1835,17 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
         """Return the type used for human-only option selection."""
         return self
 
+    def get_usage_delegate_name(self, subject: Subject) -> str:
+        """
+        Return the name shown for a delegate stored in a usage policy. It must
+        match the `subject_name` returned for the subject by its options queryset.
+
+        :param subject: A subject stored in a usage policy.
+        :return: The name to display for the delegate.
+        """
+
+        return self.get_display_name(subject)
+
     def get_workspace_subjects(self, workspace: "Workspace", include_trash=False):
         """Return the subjects whose direct roles belong to a workspace.
 

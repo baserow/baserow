@@ -122,8 +122,6 @@ class UsagePermissions:
         :param previous_policy: Stored references retained by an update, if any.
         :raises serializers.ValidationError: If any reference is ineligible.
         """
-        if policy:
-            feature_flag_is_enabled(FF_USAGE_PERMISSIONS, raise_if_disabled=True)
         previous = {
             (entry["subject_type"], entry["subject_id"])
             for entry in previous_policy or []
@@ -135,6 +133,7 @@ class UsagePermissions:
         ]
         if not policy:
             return
+        feature_flag_is_enabled(FF_USAGE_PERMISSIONS, raise_if_disabled=True)
         subjects = cls.subjects(policy)
         valid = len(subjects) == len(
             {(entry["subject_type"], entry["subject_id"]) for entry in policy}
