@@ -400,7 +400,13 @@ def test_parse_large_json_and_remove_invalid_surrogate_characters_fallback():
 
 @responses.activate
 @pytest.mark.parametrize(
-    "body", [b"<html>Service unavailable</html>", b'{"data": {"rows": [{"id"', b""]
+    "body",
+    [
+        b"<html>Service unavailable</html>",
+        b'{"data": {"rows": [{"id"',
+        b"",
+        "<html>Service indisponible, réessayez</html>".encode("latin-1"),
+    ],
 )
 def test_parse_large_json_and_remove_invalid_surrogate_characters_invalid(body):
     responses.add(responses.GET, "https://airtable.com/data", body=body)

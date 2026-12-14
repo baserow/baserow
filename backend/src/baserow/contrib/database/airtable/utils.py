@@ -206,12 +206,11 @@ def parse_large_json_and_remove_invalid_surrogate_characters(
     except json.decoder.JSONDecodeError:
         try:
             json_decoded_content = json.loads(content)
-        except json.decoder.JSONDecodeError as exception:
+        # Also when it can't be decoded, like an error page in another encoding.
+        except (json.decoder.JSONDecodeError, UnicodeDecodeError) as exception:
             # The same exception as `response.json()` raises, because that one is
             # reported as Airtable not being reachable.
-            raise RequestsJSONDecodeError(
-                exception.msg, exception.doc, exception.pos
-            ) from exception
+            raise RequestsJSONDecodeError(str(exception), "", 0) from exception
 
     for path, function in large_lists.items():
         _replace_large_lists(json_decoded_content, path.split("."), function)
