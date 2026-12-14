@@ -1,10 +1,14 @@
 import { OAuthAccountIntegrationType } from '@baserow/modules/integrations/oauthAccount/integrationTypes'
 import googleImage from '@baserow/modules/integrations/google/assets/images/google.svg?url'
+import { FF_GOOGLE_INTEGRATION } from '@baserow/modules/core/plugins/featureFlags'
 import GoogleForm from '@baserow/modules/integrations/google/components/GoogleForm'
 
 export class GoogleIntegrationType extends OAuthAccountIntegrationType {
   static getType() {
     return 'google'
+  }
+  isEnabled() {
+    return this.app.$featureFlagIsEnabled(FF_GOOGLE_INTEGRATION)
   }
   get providerName() {
     return 'Google'
@@ -39,6 +43,7 @@ export class GoogleIntegrationType extends OAuthAccountIntegrationType {
    * @returns {boolean} Whether the shared sign-in flow can use this client.
    */
   canSignIn(config, integration) {
+    if (!this.isEnabled()) return false
     return integration?.client_mode === 'custom'
       ? Boolean(
           integration.id &&

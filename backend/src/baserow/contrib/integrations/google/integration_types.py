@@ -1,7 +1,10 @@
+from django.contrib.auth.models import AbstractUser
+
 from baserow.contrib.integrations.oauth_account.integration_types import (
     OAuthAccountIntegrationDict,
     OAuthAccountIntegrationTypeMixin,
 )
+from baserow.core.feature_flags import FF_GOOGLE_INTEGRATION, feature_flag_is_enabled
 from baserow.core.integrations.registries import IntegrationType
 
 from .models import GoogleIntegration
@@ -37,6 +40,9 @@ class GoogleIntegrationType(OAuthAccountIntegrationTypeMixin, IntegrationType):
     def secret_fields(self):
         return [*super().secret_fields, "client_secret"]
 
+    def is_enabled(self, user: AbstractUser | None = None) -> bool:
+        return feature_flag_is_enabled(FF_GOOGLE_INTEGRATION, user=user)
+
     def get_sign_in_creation_values(self):
         """A sign-in creates an integration only through the installation client."""
 
@@ -59,6 +65,9 @@ class GoogleIntegrationType(OAuthAccountIntegrationTypeMixin, IntegrationType):
         Update callers hold the parent Integration row lock shared with OAuth
         callbacks, then read the provider fields, serializing generation changes.
         """
+        feature_flag_is_enabled(
+            FF_GOOGLE_INTEGRATION, user=user, raise_if_disabled=True
+        )
         values = super().prepare_values(values, user, application, instance)
         if values.get("client_mode") == "default":
             values["client_secret"] = ""
