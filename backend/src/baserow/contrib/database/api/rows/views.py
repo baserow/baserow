@@ -10,6 +10,7 @@ from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.serializers import Serializer
 from rest_framework.status import HTTP_204_NO_CONTENT
 from rest_framework.views import APIView
 
@@ -153,6 +154,7 @@ from .serializers import (
     ListRowsQueryParamsSerializer,
     MoveRowQueryParamsSerializer,
     RowHistorySerializer,
+    RowIdSerializer,
     RowSerializer,
     UpdateRowQueryParamsSerializer,
     get_batch_row_serializer_class,
@@ -233,6 +235,43 @@ def check_token_can_read_linked_tables(
 
     TokenHandler().check_can_read_linked_tables(
         token, RowHandler().get_linked_tables_written_by_rows_values(model, rows_values)
+    )
+
+
+def get_updated_row_serializer_class(
+    request: Request,
+    table: Table,
+    model,
+    user_field_names: bool = False,
+    exclude_field_ids: set[int] | None = None,
+) -> type[Serializer]:
+    """
+    Returns the serializer class for the rows in the response of an update or move. A
+    database token without read access to the table only gets the row id back, because
+    it can update rows without changing them, so their values would let it read the
+    table.
+
+    :param request: The request that might be authenticated with a token.
+    :param table: The table that the rows belong to.
+    :param model: The generated model of the table.
+    :param user_field_names: Whether to use the field names instead of the ids.
+    :param exclude_field_ids: The ids of the fields to leave out of the response.
+    :return: The serializer class for a single row.
+    """
+
+    token_handler = TokenHandler()
+    token = token_handler.get_token_from_request(request)
+    if token is not None and not token_handler.has_table_permission(
+        token, "read", table
+    ):
+        return RowIdSerializer
+
+    return get_row_serializer_class(
+        model,
+        RowSerializer,
+        is_response=True,
+        user_field_names=user_field_names,
+        exclude_field_ids=exclude_field_ids,
     )
 
 
@@ -1018,6 +1057,8 @@ class RowView(APIView):
             " Linking rows in a link row field also needs read access to the "
             "linked table, or to the linked rows in the view for a link to the same "
             "table."
+            " A database token without read permission on the table only gets the "
+            "`id` of the row back."
         ),
         request=get_example_row_serializer_class(
             example_type="patch", user_field_names=True
@@ -1075,7 +1116,8 @@ class RowView(APIView):
         :param request: The request object
         :param table_id: The id of the table to update the row in
         :param row_id: The id of the row to update
-        :return: The updated row values serialized as a json object
+        :return: The updated row values serialized as a json object, or only the row
+            id if a token without read access to the table is used.
         """
 
         table = TableHandler().get_table(table_id)
@@ -1126,10 +1168,10 @@ class RowView(APIView):
         hidden_field_ids = (
             get_hidden_field_ids_for_view_user(request.user, view) if view else None
         )
-        serializer_class = get_row_serializer_class(
+        serializer_class = get_updated_row_serializer_class(
+            request,
+            table,
             model,
-            RowSerializer,
-            is_response=True,
             user_field_names=user_field_names,
             exclude_field_ids=hidden_field_ids,
         )
@@ -1294,7 +1336,9 @@ class RowMoveView(APIView):
         "position. It is only possible to move the row before another existing row or "
         "to the end. If the `before_id` is provided then the row related to "
         "the `row_id` parameter is moved before that row. If the `before_id` "
-        "parameter is not provided, then the row will be moved to the end.",
+        "parameter is not provided, then the row will be moved to the end. A database "
+        "token without read permission on the table only gets the `id` of the row "
+        "back.",
         request=None,
         responses={
             200: get_example_row_serializer_class(
@@ -1358,8 +1402,8 @@ class RowMoveView(APIView):
             view=view,
         )
 
-        serializer_class = get_row_serializer_class(
-            model, RowSerializer, is_response=True, user_field_names=user_field_names
+        serializer_class = get_updated_row_serializer_class(
+            request, table, model, user_field_names=user_field_names
         )
         serializer = serializer_class(row)
         return Response(serializer.data)
@@ -1618,6 +1662,8 @@ class BatchRowsView(APIView):
             " Linking rows in a link row field also needs read access to the "
             "linked table, or to the linked rows in the view for a link to the same "
             "table."
+            " A database token without read permission on the table only gets the "
+            "`id` of each row back."
             "\n\n **WARNING:** This endpoint doesn't yet work with row updated webhooks."
         ),
         request=get_example_batch_rows_serializer_class(
@@ -1718,10 +1764,10 @@ class BatchRowsView(APIView):
         hidden_field_ids = (
             get_hidden_field_ids_for_view_user(request.user, view) if view else None
         )
-        response_row_serializer_class = get_row_serializer_class(
+        response_row_serializer_class = get_updated_row_serializer_class(
+            request,
+            table,
             model,
-            RowSerializer,
-            is_response=True,
             user_field_names=user_field_names,
             exclude_field_ids=hidden_field_ids,
         )
@@ -1735,7 +1781,9 @@ class BatchRowsView(APIView):
             serializer_class=response_serializer_class,
             updated_field_ids=updated_data.updated_field_ids,
             cascade_update=updated_data.cascade_update,
-            view=view,
+            # Which rows the view filters hide depends on the row values, so it's left
+            # out if the values can't be returned.
+            view=None if response_row_serializer_class is RowIdSerializer else view,
         )
 
 
