@@ -504,6 +504,9 @@ export const getters = {
       state.loaded.viewId === viewId
     )
   },
+  isLoadedForTable: (state) => (tableId) => {
+    return state.loaded?.tableId === tableId
+  },
   get: (state) => (id) => {
     return state.items.find((item) => item.id === id)
   },

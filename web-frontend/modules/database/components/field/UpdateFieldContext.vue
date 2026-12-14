@@ -57,6 +57,7 @@ import context from '@baserow/modules/core/mixins/context'
 import FieldForm from '@baserow/modules/database/components/field/FieldForm'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { createNewUndoRedoActionGroupId } from '@baserow/modules/database/utils/action'
+import { applyFieldSaveOfClosedEditor } from '@baserow/modules/database/utils/field'
 
 export default {
   name: 'UpdateFieldContext',
@@ -126,6 +127,8 @@ export default {
     },
     async submit(values) {
       this.loading = true
+      // Leaving the page mid save unmounts the editor and clears the ref.
+      const form = this.$refs.form
 
       const type = values.type
       delete values.type
@@ -147,7 +150,7 @@ export default {
         const fieldId = this.field.id
         let actionsSaved = true
         try {
-          await this.$refs.form.afterFieldSaved(fieldId, {
+          await form.afterFieldSaved(fieldId, {
             undoRedoActionGroupId,
           })
         } catch (error) {
@@ -156,7 +159,7 @@ export default {
         }
         this.actionsFailed = !actionsSaved
         // Read after the save, so it reflects what actually persisted.
-        const valuesAfterSave = this.$refs.form.fieldValuesAfterSave()
+        const valuesAfterSave = form.fieldValuesAfterSave()
 
         // The callback must be called as soon the parent page has refreshed the rows.
         // This is to prevent incompatible values when the field changes before the
@@ -182,7 +185,11 @@ export default {
           this.hide()
           this.$emit('updated')
         }
-        this.$emit('update', { callback })
+        if (this.$.isUnmounted) {
+          await applyFieldSaveOfClosedEditor(this, this.table, { callback })
+        } else {
+          this.$emit('update', { callback })
+        }
       } catch (error) {
         this.loading = false
         let handledByForm = false
