@@ -1,6 +1,8 @@
 from typing import List, Union
 
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 
 from rest_framework.request import Request
 
@@ -13,6 +15,7 @@ from baserow.contrib.database.tokens.cache import (
     set_cached_token,
 )
 from baserow.contrib.database.tokens.constants import (
+    TOKEN_LAST_CALL_UPDATE_INTERVAL,
     TOKEN_OPERATION_TYPES,
     TOKEN_TO_OPERATION_MAP,
 )
@@ -41,7 +44,8 @@ from .operations import (
 class TokenHandler:
     def get_by_key(self, key):
         """
-        Fetches a single token instance based on the key.
+        Fetches a single token instance based on the key, and records that the token
+        is being used if it wasn't cached.
 
         :param key: The unique token key.
         :param key: str
@@ -64,8 +68,36 @@ class TokenHandler:
         except Token.DoesNotExist:
             raise TokenDoesNotExist(f"The token with key {key} does not exist.")
 
+        # Only done when the token isn't cached, so most calls don't pay for it. A
+        # disabled user's token is rejected, so that doesn't count as a call.
+        if token.user.is_active:
+            self.update_last_call(token)
+
         set_cached_token(token)
         return token
+
+    def update_last_call(self, token: Token) -> None:
+        """
+        Stores that the token is being used, at most once per
+        `TOKEN_LAST_CALL_UPDATE_INTERVAL` because writing it on every call is too
+        slow. The actual last call can therefore be more recent than `last_call`.
+
+        :param token: The token that is being used.
+        """
+
+        now = timezone.now()
+        threshold = now - TOKEN_LAST_CALL_UPDATE_INTERVAL
+        if token.last_call is not None and token.last_call > threshold:
+            return
+
+        # The condition is repeated in the query so that parallel calls write once.
+        # `objects` would join the workspace and move the condition to a subquery,
+        # which Postgres doesn't check again after waiting for a parallel call.
+        updated = Token.objects_and_trash.filter(
+            Q(last_call__isnull=True) | Q(last_call__lte=threshold), id=token.id
+        ).update(last_call=now)
+        if updated:
+            token.last_call = now
 
     def get_token(self, user, token_id, base_queryset=None):
         """

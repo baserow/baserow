@@ -1,0 +1,9 @@
+{
+    "type": "refactor",
+    "message": "Record when a database token was last used",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-14"
+}
