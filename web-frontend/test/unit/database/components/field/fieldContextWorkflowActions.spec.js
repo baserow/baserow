@@ -518,4 +518,104 @@ describe('field contexts keep has_workflow_actions in sync', () => {
       expect(wrapper.vm.defaultValues.id).toBeUndefined()
     })
   })
+
+  describe('a save that finishes after the person left the table', () => {
+    let refreshed = null
+    const refreshTable = ({ callback }) => (refreshed = callback())
+
+    beforeEach(() => {
+      refreshed = null
+      testApp.getApp().$bus.$on('table-refresh', refreshTable)
+    })
+
+    afterEach(() => testApp.getApp().$bus.$off('table-refresh', refreshTable))
+
+    const openTable = (openView) => {
+      const selected = { ...table, _: { selected: false } }
+      testApp.store.commit('table/SET_SELECTED', {
+        database: { tables: [selected] },
+        table: selected,
+      })
+      testApp.store.commit('view/SET_SELECTED', { ...openView, _: {} })
+    }
+
+    const leaveDuringSave = async (component, request, response, v = view) => {
+      const props = { table, field: buttonField(), view: v, allFieldsInTable }
+      const wrapper = await mountContext(component, { ...props, database })
+      let release = null
+      request.mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
+      const saving = wrapper.vm.submit({ ...response, type: 'button' })
+      wrapper.unmount()
+      release({ data: response })
+      await saving
+      await refreshed
+      expect(afterFieldSavedOptions).toHaveLength(1)
+    }
+
+    test('an update reaches the fields of the table left', async () => {
+      client.get.mockResolvedValueOnce({ data: [buttonField()] })
+      await testApp.store.dispatch('field/fetchAll', { table })
+      const renamed = buttonField({ name: 'Renamed' })
+
+      await leaveDuringSave(UpdateFieldContext, client.patch, renamed)
+
+      expect(testApp.store.getters['field/get'](7).name).toBe('Renamed')
+    })
+
+    test('an update leaves the fields of another table alone', async () => {
+      const otherTable = { id: 2, _: { selected: false } }
+      testApp.store.commit('table/SET_SELECTED', {
+        database: { tables: [otherTable] },
+        table: otherTable,
+      })
+      const otherField = buttonField({ id: 20, table_id: 2, name: 'Other' })
+      client.get.mockResolvedValueOnce({ data: [otherField] })
+      await testApp.store.dispatch('field/fetchAll', { table: otherTable })
+
+      await leaveDuringSave(
+        UpdateFieldContext,
+        client.patch,
+        buttonField({ name: 'Renamed' })
+      )
+
+      expect(testApp.store.getters['field/getAll'].map((f) => f.name)).toEqual([
+        'Other',
+      ])
+    })
+
+    test('a create reaches the other view of the same table', async () => {
+      openTable({ id: 2, type: 'grid' })
+
+      await leaveDuringSave(CreateFieldContext, client.post, buttonField())
+
+      expect(testApp.store.getters['field/get'](7)).toBeDefined()
+    })
+
+    test('a create shows on the cards once its card is closed', async () => {
+      const gallery = { id: 3, type: 'gallery' }
+      openTable(gallery)
+
+      await leaveDuringSave(
+        CreateFieldContext,
+        client.post,
+        buttonField(),
+        gallery
+      )
+
+      const options =
+        testApp.store.getters['page/view/gallery/getAllFieldOptions']
+      expect(options[7].hidden).toBe(false)
+    })
+
+    test('a create shows on the view it was made in', async () => {
+      await leaveDuringSave(CreateFieldContext, client.post, buttonField())
+
+      const created = client.post.mock.calls[0][2]
+      expect(client.patch).toHaveBeenCalledWith(
+        `/database/views/${view.id}/field-options/`,
+        { field_options: { 7: { hidden: false } } },
+        expect.objectContaining({ headers: created.headers })
+      )
+    })
+  })
 })
