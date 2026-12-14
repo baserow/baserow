@@ -224,10 +224,12 @@ def test_before_send_keeps_other_context_errors(caplog):
     context.detach(token)
     reused_token = _detach_failure_record(caplog, token)
     other_context = _detach_failure_record(caplog, _token_of_another_context())
+    other_var = _detach_failure_record(caplog, contextvars.ContextVar("x").set(1))
     event = {"level": "error"}
 
     for record in (
         reused_token,
+        other_var,
         logging.makeLogRecord({**vars(other_context), "msg": "Failed to attach"}),
         logging.makeLogRecord({**vars(other_context), "name": "baserow"}),
     ):

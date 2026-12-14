@@ -104,6 +104,7 @@ def drop_abandoned_span_context_detach_events(
         and log_record.getMessage() == "Failed to detach context"
         and log_record.exc_info is not None
         and isinstance(log_record.exc_info[1], ValueError)
+        and str(log_record.exc_info[1]).endswith("was created in a different Context")
     ):
         return None
 
