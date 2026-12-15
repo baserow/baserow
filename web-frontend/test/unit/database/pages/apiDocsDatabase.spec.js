@@ -16,7 +16,7 @@ describe('Database API docs page', () => {
     await testApp.afterEach()
   })
 
-  test('jumps to a table from the menu only once its section has loaded', async () => {
+  test('menu links jump to their section only once the page has loaded', async () => {
     const { mockServer } = testApp
     const clients = mockServer.createTable(1, 'Clients')
     const projects = mockServer.createTable(2, 'Projects')
@@ -53,6 +53,7 @@ describe('Database API docs page', () => {
         .find((link) => link.text().endsWith(`(id: ${projects.id})`))
 
     await projectsLink().trigger('click')
+    await wrapper.findAll('.api-docs__nav-link').at(-1).trigger('click')
     expect(wrapper.find('.skeleton').exists()).toBe(true)
     expect(errorHandler).not.toHaveBeenCalled()
     expect(scrollTop).not.toHaveBeenCalled()
