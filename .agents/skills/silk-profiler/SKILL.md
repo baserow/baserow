@@ -161,7 +161,7 @@ EXPLAIN ANALYZE <paste query from silk_sqlquery here>;
 
 ### Step 6: Read Stack Traces
 
-Stack traces are stored reversed: the **top** is ORM/Silk internals, the **middle** contains Baserow application frames (paths containing `baserow/src/baserow/`), and the **bottom** is Django server/threading boilerplate. Scan for the Baserow frames in the middle — those are the ones that matter.
+Stack traces are stored reversed: the **top** is ORM/Silk internals, the **middle** contains Baserow application frames (paths containing `backend/src/baserow/`), and the **bottom** is Django server/threading boilerplate. Scan for the Baserow frames in the middle — those are the ones that matter.
 
 ```sql
 SELECT traceback FROM silk_sqlquery WHERE id = <query_id>;
@@ -212,7 +212,7 @@ Once you've identified the problematic query and its origin in the stack trace:
 
 **Symptom:** Queries inside a Python for-loop that could be replaced with a single bulk operation.
 
-**Fix:** Collect IDs first, do a single bulk query, then map results back. Common in Baserow: `break_dependencies_for_field` called per-field instead of batching, `FieldCache.reset_cache()` called inside loops invalidating cached data.
+**Fix:** Collect IDs first, do a single bulk query, then map results back. Common in Baserow: `break_dependencies_for_fields` called once per field instead of once with the whole list, `FieldCache.reset_cache()` called inside loops invalidating cached data.
 
 ### `specific_iterator` or `specific_queryset` / `.specific` Overhead
 

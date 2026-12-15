@@ -143,10 +143,10 @@ Run the narrowest relevant test command first.
 
 Examples:
 
-- `just b test baserow/core/test_core_handler.py`
-- `just b test baserow/api/groups/test_workspace_views.py`
-- `just b test premium/backend/tests/baserow_premium_tests/api/license/test_premium_license_views.py`
-- `just b test enterprise/backend/tests/baserow_enterprise_tests/teams/test_team_handler.py`
+- `just b test tests/baserow/core/test_core_handler.py`
+- `just b test tests/baserow/api/groups/test_workspace_views.py`
+- `just b test ../premium/backend/tests/baserow_premium_tests/api/license/test_premium_license_views.py`
+- `just b test ../enterprise/backend/tests/baserow_enterprise_tests/teams/test_team_handler.py`
 
 If you changed settings-sensitive or query-count-sensitive tests, check the exact failure instead of weakening the assertion immediately.
 

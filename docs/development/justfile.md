@@ -76,7 +76,7 @@ just dcd ps                 # SHow running containers
 # Backend (from root)
 just b test              # Run backend tests
 just b lint              # Lint backend
-just b shell             # Django shell
+just b shell_plus        # Django shell (alias: just b sp)
 just b migrate           # Run migrations
 just b manage <cmd>      # Any manage.py command
 

@@ -1,5 +1,5 @@
 ---
-name: Add Or Update Builder Element Type
+name: add-update-builder-element-type
 description: Add or update a Baserow Application Builder element type across backend models, backend ElementType registration, frontend element registry/components/forms/icons/translations, migrations, and targeted tests. Use when creating or changing an element shown in the builder add-element modal, page preview, public page rendering, form elements, collection elements, container elements, or enterprise-only builder elements.
 version: 1.0.0
 ---
@@ -128,7 +128,8 @@ Match existing Vue 3 semantics. If a file contains JSX, use `.jsx` or `.tsx`.
 
 Check these hooks before inventing new behavior:
 
-- Placement and child restrictions: backend `validate_place`, frontend
+- Placement and child restrictions: backend `validate_position` and
+  `validate_position_as_child` on `ElementType`, frontend
   `isDisallowedReason`, `child_types_allowed`, and container mixins.
 - Form elements: backend `FormElementTypeMixin` or `InputElementType`; frontend
   `FormElementType`, `formElement`, `formElementForm`, `formDataType`, `isValid`,

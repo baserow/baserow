@@ -1,5 +1,5 @@
 ---
-name: Runtime Formulas
+name: create-update-runtime-formula
 description: Create or update Baserow runtime formulas in `core/formula/runtime_formula_types.py`. Use when adding or updating a runtime formula.
 version: 1.0.0
 ---
@@ -91,7 +91,7 @@ The runtime formula argument type defines the acceptable arguments for a runtime
 
 When creating a new runtime formula type, consider whether a new argument type is necessary or whether an existing argument type is already available that satisfies the requirements.
 
-Note that the constructor can accept kwargs, such as `cast_to_int` for `NumberBaserowRuntimeFormulaType`. E.g. `RuntimeRound` uses `optional=True, cast_to_int=True`.
+Note that the constructor can accept kwargs, such as `cast_to_int` for `NumberBaserowRuntimeFormulaArgumentType`. E.g. `RuntimeRound` uses `optional=True, cast_to_int=True`.
 
 All argument types must implement both `test()` and `parse()`. The `get_error_message()` method is special, which is described next.
 

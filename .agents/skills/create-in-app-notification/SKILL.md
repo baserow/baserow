@@ -1,5 +1,5 @@
 ---
-name: Create In-App Notification
+name: create-in-app-notification
 description: Create or update a Baserow in-app notification for an event. Use when adding a backend `NotificationType`, wiring frontend notification rendering and routing, defining the notification target, or preventing duplicate notifications for the same event object.
 ---
 

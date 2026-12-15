@@ -119,7 +119,7 @@ regression test that imports with an old-to-new `id_mapping`.
 ### Builder or Dashboard data source
 
 1. Ensure the backend service type has `DispatchTypes.DATA`.
-2. Confirm `dispatch()` returns the shape expected by `get_schema()`, `get_data_schema()`, `get_result()`, or existing frontend consumers.
+2. Confirm `dispatch()` returns the shape described by the backend `generate_schema()` and read by the backend `get_result_value()`, the frontend `getDataSchema()` and `getResult()`, or existing frontend consumers.
 3. Add frontend service type behavior for data-source UX, including form component, validation, schema helpers, result helpers, and error messages.
 4. Register the service in backend and frontend integration registries.
 5. Check data-source create/update/dispatch serializers and tests if new fields or output shape are introduced.
