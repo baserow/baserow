@@ -9,6 +9,7 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from loguru import logger
 from opentelemetry import metrics
 
+from baserow.core.cache import local_cache
 from baserow.ws.presence import (
     ANONYMOUS_ALLOWED_PRESENCE_EVENTS,
     ANONYMOUS_USER_ID,
@@ -217,11 +218,13 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
         handler = getattr(self, get_handler_name(message), None)
         if handler is None:
             raise ValueError("No handler for message type %s" % message["type"])
-        if message["type"] == "websocket.connect":
-            with websocket_phase("connect"):
+        # Per message like LocalCacheMiddleware: a connection-long cache goes stale.
+        with local_cache.context():
+            if message["type"] == "websocket.connect":
+                with websocket_phase("connect"):
+                    await handler(message)
+            else:
                 await handler(message)
-        else:
-            await handler(message)
 
     async def connect(self):
         await self.accept()
