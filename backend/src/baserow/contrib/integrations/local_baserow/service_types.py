@@ -2648,7 +2648,7 @@ class LocalBaserowUpsertRowServiceType(
             return [
                 {
                     **item,
-                    "enabled": item.get("enabled", True) or False,
+                    "enabled": bool(item.get("enabled", True)),
                     "field_id": self._import_field_mapping_field_id(
                         item["field_id"], id_mapping, keeps_unmapped
                     ),
