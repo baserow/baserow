@@ -81,7 +81,12 @@ def test_task_left_in_open_transaction_does_not_break_next_task(
         level="error",
     )
     mock_counter.add.assert_called_once_with(
-        1, {"task_name": "baserow.example.leaky_task", "queue": "export"}
+        1,
+        {
+            "task_name": "baserow.example.leaky_task",
+            "queue": "export",
+            "worker_pool": "unknown",
+        },
     )
 
 
@@ -133,6 +138,7 @@ def test_task_left_in_open_transaction_sends_one_sentry_event(sentry_events):
     assert event["tags"] == {
         "task_name": "baserow.example.leaky_task",
         "queue": "export",
+        "worker_pool": "unknown",
     }
     # The open atomic blocks are described before the connection is reset.
     assert event["contexts"]["open_database_transaction"]["transactions"] == {
@@ -605,3 +611,59 @@ def test_threads_pool_time_limits_of_a_finished_task_spare_the_next_one(
     second = _apply(threads_pool, _query_for(0.5))
 
     assert second.get(timeout=5) == "done"
+
+
+def _slot_counts():
+    from baserow.config.celery import _observe_worker_slots
+
+    return {
+        point.attributes["state"]: point.value for point in _observe_worker_slots(None)
+    }
+
+
+def test_thread_slots_recover_when_an_overdue_task_returns(threads_pool, monkeypatch):
+    from baserow.config import celery
+
+    monkeypatch.setattr(celery, "_worker", SimpleNamespace(pool=threads_pool))
+    monkeypatch.setattr(celery, "_OVERDUE_AFTER_SECONDS", 0.02)
+    monkeypatch.setattr("sentry_sdk.capture_message", Mock())
+    assert celery.get_worker_pool() == "threads"
+    assert _slot_counts() == {"available": 1, "running": 0, "overdue": 0}
+    started, release = threading.Event(), threading.Event()
+
+    def wait():
+        started.set()
+        release.wait(5)
+
+    result = threads_pool.apply_async(wait, callback=lambda _: None, timeout=0.2)
+    try:
+        assert started.wait(2)
+        assert _slot_counts() == {"available": 0, "running": 1, "overdue": 0}
+        deadline = time.monotonic() + 2
+        while not _slot_counts()["overdue"] and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert _slot_counts() == {"available": 0, "running": 0, "overdue": 1}
+    finally:
+        release.set()
+        result.get(timeout=5)
+    assert _slot_counts() == {"available": 1, "running": 0, "overdue": 0}
+
+
+def test_prefork_child_reports_one_slot_and_ignores_nested_eager_tasks(monkeypatch):
+    from baserow.config import celery
+
+    monkeypatch.setattr(celery, "_worker", None)
+    assert _slot_counts() == {}
+    celery.remember_worker(
+        SimpleNamespace(pool=concurrency.get_implementation("prefork")(limit=8))
+    )
+    assert celery.get_worker_pool() == "prefork"
+    assert _slot_counts() == {"available": 1, "running": 0, "overdue": 0}
+    task = FakeTask()
+    signals.task_prerun.send(sender=task)
+    try:
+        _send_task_postrun(FakeTask(is_eager=True))
+        assert _slot_counts() == {"available": 0, "running": 1, "overdue": 0}
+    finally:
+        _send_task_postrun(task)
+    assert _slot_counts()["available"] == 1

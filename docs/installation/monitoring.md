@@ -145,6 +145,81 @@ normal sampling budget and baseline compaction.
 In a collector cluster, route all spans sharing a trace ID to the same tail-sampling
 instance; otherwise the sampler cannot make a decision over the complete trace.
 
+## Monitor chat runs in SigNoz
+
+Enable OpenTelemetry on the API, every worker consuming `chat_run` and the regular
+worker running `sweep_chat_runs`. Point them at your internal SigNoz OTLP/HTTP
+receiver, or forward metrics, traces and logs from your existing Collector.
+
+```bash
+BASEROW_ENABLE_OTEL=true
+OTEL_EXPORTER_OTLP_ENDPOINT=http://signoz-otel-collector:4318
+```
+
+Replace the example host with your receiver. Check for signal-specific endpoint
+overrides and remove obsolete exporter destinations and credentials. Retain the
+deployment environment, version and a unique instance or pod identity through the
+Collector. The dedicated chat and shared export workers can both have service name
+`celery-exportworker`. Keep the API and regular worker in scope for fleet-wide panels.
+
+### Build a dashboard
+
+In SigNoz Metrics Explorer, filter by environment. Start with five-minute windows.
+Use increases for counters and histogram counts, accounting for resets per series
+before summing. For delta exports sum the deltas. Merge histogram buckets across
+instances before computing percentiles. Show sample counts alongside latency.
+
+| Question | Metrics and grouping |
+| --- | --- |
+| Is demand being served? | Compare `baserow.chat_run.accepted`, the count of `baserow.chat_run.queue_wait` (claims) and `baserow.chat_run.finished` by `run_type`. These events can fall in different windows. |
+| Are replies getting slower? | Graph p50 and p95 of `baserow.chat_run.queue_wait`, `baserow.chat_run.time_to_first_token` and `baserow.chat_run.duration` in seconds by `run_type` and `worker_pool`. Filter duration to `status=completed` for successful replies. All three start at run creation. |
+| Are users getting answers? | Break down `baserow.chat_run.finished` by `worker_pool`, `status` and `error_code`. Compute failed / (completed + failed) when the denominator is positive. Show cancellations separately. A Celery task can succeed while the run fails. |
+| Did streaming stop? | Count `baserow.chat_run.output_unavailable` by `worker_pool`, `run_type` and `reason`. The worker disables its live output once on `append_failed` or `buffer_limit`. It can still save the reply. |
+| Is work stuck? | Show `baserow.chat_run.queued`, `baserow.chat_run.oldest_queued_age` (seconds) and `baserow.chat_run.expired_leases` across the deployment. Use the window increase in histogram sum divided by the increase in count for the mean sample. |
+| Is there spare capacity? | Take the latest fresh `baserow.celery.worker.slots` gauge per pod, `process.pid`, `worker_pool` and `state`. Sum by pool and state. Occupied slots are `running` plus `overdue`. Exclude stale processes. Each prefork child contributes one slot. Shared workers include non-chat work. |
+
+First token means the first nonempty answer text successfully appended to Redis.
+It excludes progress and Kuma reasoning. It measures server publication. Check
+browser delivery separately with a synthetic chat that streams and then reloads
+the persisted reply. A run without published answer text contributes no timing.
+
+The 30-second sweep samples active database rows in one aggregate query before
+recovery when telemetry is enabled. It records zeros when idle. These histograms
+describe repeated snapshots, so summing their values would count waiting runs
+multiple times. A never-claimed run ends under `worker_pool=unclaimed`. Recovery
+of a lost lease uses `unknown` because the original pool is unavailable. Include
+both in overall failure rates. Traffic on a shared queue has no fixed split.
+
+### Initial alerts and actions
+
+Calibrate these starting points against prefork at representative traffic levels.
+
+- **Missing telemetry** — If the sweep histogram count stops increasing for three
+  export intervals or is absent, check beat, the regular worker and Collector.
+  Alert separately on missing slot samples from expected live workers. Default
+  SDK exports are one minute apart.
+- **Stalled intake** — If mean oldest age exceeds 30 seconds for five minutes,
+  check subscriptions, spare slots and broker health. For accepted work with no
+  claims, check enqueue errors. Investigate any `not_started` immediately.
+- **Blocked worker** — Investigate any overdue slot or increase in
+  `baserow.celery.task.time_limit` with `limit=overdue`. This is a thread still
+  occupied 60 seconds after its hard limit. Restore prefork capacity and confirm
+  new replies before draining the affected worker. A ping can still succeed.
+- **Lost or degraded replies** — Investigate any expired lease, `interrupted`,
+  `persist_failed` or output failure. Check worker restarts, PostgreSQL locks,
+  `baserow.celery.task.open_transaction`, Redis latency and evictions. Reconcile
+  tool writes before retrying. A timed-out thread can still finish a write.
+- **Latency regression** — Compare like run types with enough samples. If first
+  answer p95 doubles for two consecutive windows with stable queue wait, inspect
+  provider and tool spans. Filter `baserow.celery.task.duration` by
+  `queue=chat_run` and inspect task traces by `baserow.celery.worker_pool`.
+  Check CPU throttling, memory and connection headroom before adding slots.
+
+Verify in staging with one harmless chat on each pool. Expect one acceptance,
+claim, first answer and completed outcome per text reply. Pause consumption on
+an isolated queue for one sweep, then resume. Queued work and age should rise
+and subsequent samples should return to zero. Confirm the saved reply on reload.
+
 ## WebSocket and realtime metrics
 
 WebSocket metrics are independent of trace sampling. Group them by deployment or pod

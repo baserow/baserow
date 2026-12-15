@@ -97,6 +97,7 @@ def test_celery_task_gets_independent_linked_trace_and_one_domain_operation():
                     "task_name": "baserow.example.task",
                     "queue": "celery",
                     "state": "SUCCESS",
+                    "worker_pool": "unknown",
                 },
             )
     finally:
@@ -109,6 +110,7 @@ def test_celery_task_gets_independent_linked_trace_and_one_domain_operation():
     assert operation_span.parent.span_id == task_span.context.span_id
     assert task_span.attributes[OTEL_CELERY_TASK_ROOT_ATTRIBUTE] is True
     assert task_span.attributes[OTEL_CELERY_TASK_QUEUE_ATTRIBUTE] == "celery"
+    assert task_span.attributes["baserow.celery.worker_pool"] == "unknown"
     assert task_span.attributes[OTEL_CELERY_TASK_DURATION_ATTRIBUTE] == 11_000
     assert task_span.attributes[OTEL_SLOW_CELERY_TASK_ATTRIBUTE] is True
     provider.shutdown()

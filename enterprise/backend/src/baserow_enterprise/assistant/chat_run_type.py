@@ -86,6 +86,7 @@ class AssistantChatRunType(ChatRunType):
     """
 
     type = ASSISTANT_RUN_TYPE
+    answer_variant = "ai/message"
 
     def can_read(self, user: AbstractUser, run: ChatRun) -> bool:
         """
