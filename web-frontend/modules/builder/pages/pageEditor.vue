@@ -21,6 +21,7 @@ import PageEditorContent from '@baserow/modules/builder/components/PageEditorCon
 
 definePageMeta({
   layout: 'app',
+  useRouteApplicationParam: 'builderId',
   middleware: [
     'settings',
     'authenticated',

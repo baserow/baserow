@@ -50,10 +50,3 @@ export const SIDEBAR_TYPES = {
   WORKSPACE: 'workspace',
   ALL_WORKSPACES: 'all-workspaces',
 }
-
-/**
- * @param {object} route The route of the page.
- * @returns {string} The one of `SIDEBAR_TYPES` the `app` layout renders for it.
- */
-export const getSidebarType = (route) =>
-  route.meta.sidebarType ?? SIDEBAR_TYPES.WORKSPACE

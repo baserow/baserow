@@ -109,10 +109,7 @@ import {
 } from '@baserow/modules/core/utils/events'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { createWhenMounted } from '@baserow/modules/core/utils/whenMounted'
-import {
-  SIDEBAR_TYPES,
-  getSidebarType,
-} from '@baserow/modules/core/utils/constants'
+import { SIDEBAR_TYPES } from '@baserow/modules/core/utils/constants'
 import { provideWorkspaceSidebarVisible } from '@baserow/modules/core/composables/useWorkspaceSidebar'
 
 const store = useStore()
@@ -146,7 +143,9 @@ const router = useRouter()
 
 // Pages can render an alternative sidebar via
 // `definePageMeta({ sidebarType: SIDEBAR_TYPES.ALL_WORKSPACES })`.
-const sidebarType = computed(() => getSidebarType(route))
+const sidebarType = computed(
+  () => route.meta.sidebarType ?? SIDEBAR_TYPES.WORKSPACE
+)
 
 provideWorkspaceSidebarVisible(
   computed(

@@ -50,6 +50,7 @@ describe('posthog plugin', () => {
     const store = useNuxtApp().$store
     store.commit('workspace/UNSELECT')
     store.commit('workspace/SET_ITEMS', [])
+    store.commit('application/SET_ITEMS', [])
     Object.assign(config, original)
     vi.restoreAllMocks()
   })
@@ -99,28 +100,53 @@ describe('posthog plugin', () => {
   })
 
   test.each([
-    ['the selected workspace on a table', '/database/1/table/2', 7],
-    // The overview selects its workspace after the navigation has finished.
+    ['the workspace of the database on a table', '/database/1/table/2', 9],
+    [
+      'the workspace of the database on a row',
+      '/database/1/table/2/3/row/4',
+      9,
+    ],
+    ['the workspace of the builder on a page', '/builder/1/page/2', 9],
+    ['the workspace of the automation', '/automation/1/workflow/2', 9],
+    ['the workspace of the dashboard', '/dashboard/1', 9],
+    ['the workspace of the agent', '/agent/1', 9],
+    [
+      'no workspace for a database the user does not have',
+      '/database/5/table/2',
+      null,
+    ],
     ['the workspace of the route on an overview', '/workspace/9', 9],
+    [
+      'the workspace of the route on its settings',
+      '/workspace/9/settings/members',
+      9,
+    ],
+    [
+      'the workspace of the route on its audit log',
+      '/workspace/9/audit-log',
+      9,
+    ],
     ['no workspace for one the user does not have', '/workspace/8', null],
     ['no workspace on the all workspaces page', '/all-workspaces', null],
+    ['no workspace on the recently viewed page', '/recently-viewed', null],
     ['no workspace on an admin page', '/admin/settings', null],
+    ['no workspace on the licenses', '/admin/licenses', null],
+    ['no workspace on a license', '/admin/license/1', null],
     ['no workspace on the API docs', '/api-docs', null],
     [
       'no workspace on the API docs of a database',
       '/api-docs/database/1',
       null,
     ],
+    ['no workspace on a template', '/template/some-template', null],
   ])('tags a page view with %s', async (_, path, workspaceId) => {
     const store = useNuxtApp().$store
     store.commit('workspace/SET_ITEMS', [{ id: 7 }, { id: 9 }])
+    store.commit('application/SET_ITEMS', [{ id: 1, workspace: { id: 9 } }])
+    // The selected workspace is kept when leaving it, so it never counts.
     store.commit('workspace/SET_SELECTED', store.getters['workspace/get'](7))
 
     expect(await capturedPageView(path)).toBe(workspaceId)
-  })
-
-  test('tags a page view with no workspace when none is selected', async () => {
-    expect(await capturedPageView('/database/1/table/2')).toBe(null)
   })
 
   describe('with the session recording enabled', () => {

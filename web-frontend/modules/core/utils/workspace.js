@@ -1,9 +1,9 @@
-import { isAdminRoute } from '@baserow/modules/core/adminTypes'
-import {
-  SIDEBAR_TYPES,
-  getSidebarType,
-} from '@baserow/modules/core/utils/constants'
 import { ConcurrentPriorityTaskQueue } from '@baserow/modules/core/utils/queue'
+
+const getRouteParamId = (route, param) => {
+  const id = parseInt(route.params[param], 10)
+  return Number.isNaN(id) ? null : id
+}
 
 /**
  * The workspace a route explicitly points to. Pages can opt out or change the param
@@ -12,45 +12,40 @@ import { ConcurrentPriorityTaskQueue } from '@baserow/modules/core/utils/queue'
  * @param {object} route The route to read the workspace of.
  * @returns {number|null} The workspace id, or `null` when the route names none.
  */
-export const getRouteWorkspaceId = (route) => {
-  const param = route.meta.useRouteWorkspaceParam ?? 'workspaceId'
-  const workspaceId = parseInt(route.params[param], 10)
-  return Number.isNaN(workspaceId) ? null : workspaceId
-}
+export const getRouteWorkspaceId = (route) =>
+  getRouteParamId(route, route.meta.useRouteWorkspaceParam ?? 'workspaceId')
 
 /**
- * Whether the page shows the selected workspace: only the `app` layout does, in
- * its workspace sidebar and outside of the admin pages.
+ * The application a page is about. A page names the param holding it by doing:
+ * `definePageMeta({ useRouteApplicationParam: 'databaseId' })`.
  *
- * @param {object} app The app holding the registry.
- * @param {object} route The route of the page.
- * @returns {boolean} `true` when the selected workspace is the one of the page.
+ * @param {object} route The route to read the application of.
+ * @returns {number|null} The application id, or `null` when the page names none.
  */
-const showsSelectedWorkspace = (app, route) =>
-  route.meta.layout === 'app' &&
-  getSidebarType(route) === SIDEBAR_TYPES.WORKSPACE &&
-  !isAdminRoute(app.$registry, route)
+const getRouteApplicationId = (route) =>
+  getRouteParamId(route, route.meta.useRouteApplicationParam)
 
 /**
- * The workspace a page is shown in. A route that points to a workspace decides,
- * because pages select their workspace without blocking the navigation, so the
- * selected one can still be the workspace that was left. It only counts when the
- * user has that workspace, so an id that can't be opened is never reported. The
- * selected workspace is kept when leaving it, so it only counts on a page that
- * shows it.
+ * The workspace a page is shown in: the one its route points to, or the one of
+ * the application it is about. Every other page is in no workspace, because the
+ * selected workspace is kept when leaving it and says nothing about the page. A
+ * workspace or application the user doesn't have is never reported.
  *
- * @param {object} app The app holding the store and the registry.
+ * @param {object} app The app holding the store.
  * @param {object} route The route of the page.
  * @returns {number|null} The workspace id, or `null` outside of a workspace.
  */
 export const getPageWorkspaceId = (app, route) => {
-  const routeWorkspaceId = getRouteWorkspaceId(route)
-  if (routeWorkspaceId !== null) {
-    return app.$store.getters['workspace/get'](routeWorkspaceId)?.id ?? null
+  const { getters } = app.$store
+  const workspaceId = getRouteWorkspaceId(route)
+  if (workspaceId !== null) {
+    return getters['workspace/get'](workspaceId)?.id ?? null
   }
-  return showsSelectedWorkspace(app, route)
-    ? (app.$store.getters['workspace/getSelected']?.id ?? null)
-    : null
+  const applicationId = getRouteApplicationId(route)
+  if (applicationId === null) {
+    return null
+  }
+  return getters['application/get'](applicationId)?.workspace.id ?? null
 }
 
 export const canListIdentities = (app, workspace) =>
