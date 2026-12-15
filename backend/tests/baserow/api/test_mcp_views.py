@@ -67,6 +67,27 @@ def test_list_endpoints_excludes_oauth_grants(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_list_endpoints_excludes_left_and_trashed_workspaces(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    other_member = data_fixture.create_user()
+    left_workspace = data_fixture.create_workspace(user=user, members=[other_member])
+    trashed_workspace = data_fixture.create_workspace(user=user)
+    endpoint = data_fixture.create_mcp_endpoint(user=user, workspace=workspace)
+    data_fixture.create_mcp_endpoint(user=user, workspace=left_workspace)
+    data_fixture.create_mcp_endpoint(user=user, workspace=trashed_workspace)
+    left_workspace.workspaceuser_set.filter(user=user).delete()
+    trashed_workspace.trashed = True
+    trashed_workspace.save()
+
+    response = api_client.get(
+        reverse("api:mcp:list_endpoints"), HTTP_AUTHORIZATION=f"JWT {token}"
+    )
+    assert response.status_code == HTTP_200_OK
+    assert [e["id"] for e in response.json()] == [endpoint.id]
+
+
+@pytest.mark.django_db
 def test_endpoint_routes_do_not_see_oauth_grants(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     workspace = data_fixture.create_workspace(user=user)

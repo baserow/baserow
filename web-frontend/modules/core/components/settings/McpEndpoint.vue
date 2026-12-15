@@ -49,7 +49,7 @@
       </div>
       <div class="mcp-endpoint__meta">
         <div class="mcp-endpoint__workspace">
-          {{ workspace.name }}
+          {{ endpoint.workspace_name }}
         </div>
         <div class="mcp-endpoint__toggle">
           <a @click="toggle">
@@ -168,9 +168,6 @@ export default {
     endpointUrl() {
       const key = this.reveal ? this.endpoint.key : '•••••••'
       return this.getEndpointUrl(key)
-    },
-    workspace() {
-      return this.$store.getters['workspace/get'](this.endpoint.workspace_id)
     },
   },
   methods: {

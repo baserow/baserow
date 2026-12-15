@@ -50,19 +50,24 @@ class MCPEndpointsView(APIView):
         tags=["MCP endpoints"],
         operation_id="list_mcp_endpoints",
         description=(
-            "Lists all the MCP (Model Context Protocol) endpoints of a user. These can"
-            "be used to directly integrate with an LLM like Claude, and let the LLM "
-            "perform actions directly in Baserow. Treat your MCP URL like a password,"
-            "as it has the ability to modify data in Baserow."
+            "Lists the MCP (Model Context Protocol) endpoints of a user in the "
+            "workspaces they are still a member of. These can be used to directly "
+            "integrate with an LLM like Claude, and let the LLM perform actions "
+            "directly in Baserow. Treat your MCP URL like a password, as it has the "
+            "ability to modify data in Baserow."
         ),
         responses={200: MCPEndpointSerializer(many=True)},
     )
     def get(self, request):
-        """Lists all the MCP endpoints of the authenticated user."""
+        """
+        Lists the MCP endpoints of the authenticated user, without the ones in
+        workspaces they left or that are trashed, because those no longer work.
+        """
 
-        endpoints = LEGACY_ENDPOINTS.filter(user=request.user).select_related(
-            "workspace"
-        )
+        endpoints = LEGACY_ENDPOINTS.filter(
+            user=request.user,
+            workspace__workspaceuser__user=request.user,
+        ).select_related("workspace")
         serializer = MCPEndpointSerializer(endpoints, many=True)
         return Response(serializer.data)
 
