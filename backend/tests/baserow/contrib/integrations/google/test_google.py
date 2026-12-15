@@ -33,6 +33,7 @@ from baserow.contrib.integrations.oauth_account.service import OAuthAccountServi
 from baserow.core.action.handler import ActionHandler
 from baserow.core.action.scopes import ApplicationActionScopeType
 from baserow.core.deferred_callbacks import deferred_callback_context
+from baserow.core.handler import CoreHandler
 from baserow.core.integrations.actions import UpdateIntegrationActionType
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.registries import integration_type_registry
@@ -489,6 +490,45 @@ def test_google_action_roundtrip_for_each_surface(data_fixture, surface):
     assert imported.service.specific.integration_id == replacement.id
     assert imported.service.specific.subject == service.subject
     assert imported.service.specific.to_emails == service.to_emails
+
+
+def test_duplicate_database_keeps_google_connection(data_fixture, google):
+    """Database duplication retains the account and remaps its Gmail action."""
+    from baserow.contrib.database.workflow_actions.registries import (
+        database_workflow_action_type_registry,
+    )
+
+    user, _, integration = google
+    database = data_fixture.create_database_application(user=user)
+    integration.application = database
+    integration.save()
+    service = ServiceHandler().create_service(
+        GoogleGmailSendEmailServiceType(),
+        integration=integration,
+        to_emails="'recipient@example.com'",
+        subject="'Subject'",
+        body="'Body'",
+    )
+    table = data_fixture.create_database_table(database=database)
+    field = data_fixture.create_button_field(table=table)
+    kind = database_workflow_action_type_registry.get("google_gmail_send_email")
+    data_fixture.create_database_workflow_action(
+        kind.model_class, field=field, service=service
+    )
+
+    clone = CoreHandler().duplicate_application(user, database)
+
+    copied = GoogleIntegration.objects.get(application=clone)
+    assert copied.id != integration.id
+    assert copied.connected is True
+    assert copied.access_token == integration.access_token
+    assert copied.refresh_token == integration.refresh_token
+    assert copied.connected_by == user
+    assert copied.expires_at == integration.expires_at
+    assert copied.scopes == integration.scopes
+    copied_action = kind.model_class.objects.get(field__table__database=clone)
+    assert copied_action.service.specific.integration_id == copied.id
+    assert copied_action.service.specific.subject == service.subject
 
 
 def test_gmail_builder_public_serialization_hides_composer(data_fixture):
