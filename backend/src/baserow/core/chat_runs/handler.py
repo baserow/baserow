@@ -40,6 +40,10 @@ class LeaseRenewal:
     cancel_requested: bool
 
 
+def _expired_lease_filter(now: datetime) -> Q:
+    return Q(status=ChatRunStatus.RUNNING, lease_expires_at__lt=now)
+
+
 class ChatRunHandler:
     """Synchronous lifecycle operations shared by HTTP requests and Celery tasks.
 
@@ -419,9 +423,7 @@ class ChatRunHandler:
         counts = self.runs.filter(status__in=ACTIVE_CHAT_RUN_STATUSES).aggregate(
             oldest=Min("created_on", filter=queued),
             waiting=Count("pk", filter=queued),
-            expired=Count(
-                "pk", filter=Q(status=ChatRunStatus.RUNNING, lease_expires_at__lt=now)
-            ),
+            expired=Count("pk", filter=_expired_lease_filter(now)),
         )
         telemetry.record_backlog(now, **counts)
 
@@ -429,9 +431,9 @@ class ChatRunHandler:
         """Called by ``sweep_chat_runs`` to end runs with expired worker leases."""
 
         now = timezone.now()
-        run_ids = self.runs.filter(
-            status=ChatRunStatus.RUNNING, lease_expires_at__lt=now
-        ).values_list("id", flat=True)[:SWEEP_BATCH_SIZE]
+        run_ids = self.runs.filter(_expired_lease_filter(now)).values_list(
+            "id", flat=True
+        )[:SWEEP_BATCH_SIZE]
         ended = 0
         for run_id in run_ids:
             try:
@@ -467,9 +469,7 @@ class ChatRunHandler:
         with transaction.atomic():
             run = (
                 self.runs.select_for_update()
-                .filter(
-                    id=run_id, status=ChatRunStatus.RUNNING, lease_expires_at__lt=now
-                )
+                .filter(_expired_lease_filter(now), id=run_id)
                 .first()
             )
             if run is None:
