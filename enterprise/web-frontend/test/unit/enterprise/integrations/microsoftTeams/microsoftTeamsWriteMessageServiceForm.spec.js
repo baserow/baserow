@@ -293,6 +293,57 @@ describe('Microsoft Teams write message service form', () => {
     )
   })
 
+  test('editing a manual team ID preserves the channel ID', async () => {
+    const wrapper = await mountForm(
+      {
+        team_id: rawId('abc'),
+        channel_id: rawId('c1'),
+        destination_label: 'General · Marketing',
+      },
+      { scopes: ['User.Read'] }
+    )
+    const teamInput = destination(wrapper, 'team_id').find('.form-input__input')
+
+    for (const id of ['abcd', 'abcde']) {
+      await teamInput.setValue(id)
+      await flushPromises()
+      const values = wrapper.emitted('values-changed').at(-1)[0]
+      expect(values.team_id).toEqual(rawId(id))
+      expect(values.channel_id).toEqual(rawId('c1'))
+      expect(values.destination_label).toBe('')
+      expect(
+        destination(wrapper, 'channel_id').find('.form-input__input').element
+          .value
+      ).toBe('c1')
+    }
+  })
+
+  test('editing a fixed team formula preserves the channel ID', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [{ id: 't1', name: 'Marketing' }])
+    testApp.mock
+      .onGet(/channels\/$/)
+      .reply(200, [{ id: 'c1', name: 'General' }])
+    const wrapper = await mountForm({
+      team_id: rawId('t1'),
+      channel_id: rawId('c1'),
+    })
+    await toggle(wrapper, 'team_id')
+
+    destination(wrapper, 'team_id')
+      .findComponent(FormulaInputField)
+      .vm.$emit('input', "'t2'")
+    await flushPromises()
+
+    const values = wrapper.emitted('values-changed').at(-1)[0]
+    expect(values.team_id).toEqual({ formula: "'t2'", mode: 'simple' })
+    expect(values.channel_id).toEqual(rawId('c1'))
+    expect(
+      destination(wrapper, 'channel_id')
+        .findComponent({ name: 'Dropdown' })
+        .props('value')
+    ).toBe('c1')
+  })
+
   test('picking another team clears the channel', async () => {
     testApp.mock.onGet(/teams\/$/).reply(200, [{ id: 't1', name: 'A' }])
     testApp.mock.onGet(/channels\/$/).reply(200, [])

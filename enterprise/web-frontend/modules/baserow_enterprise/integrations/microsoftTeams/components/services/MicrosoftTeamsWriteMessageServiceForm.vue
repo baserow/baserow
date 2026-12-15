@@ -523,16 +523,13 @@ export default {
         toggle()
       }
     },
-    /** Preserve labels for mode changes; invalidate a channel for a new team ID. */
+    /** Preserve labels for mode changes without clearing manually entered IDs. */
     updateDestination(field, value) {
       const previousId = literalFromFormula(this.values[field])
       const nextId = literalFromFormula(value)
       this.values[field] = value
       if (previousId !== nextId) {
         this.values.destination_label = ''
-        if (field === 'team_id' && previousId && nextId) {
-          this.clearChannel()
-        }
       }
     },
     clearChannel() {
