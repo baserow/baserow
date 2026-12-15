@@ -737,6 +737,9 @@ class CoreConfig(AppConfig):
         import baserow.core.last_viewed.receivers  # noqa: F401
         import baserow.core.mcp.receivers  # noqa: F401
         import baserow.core.receivers  # noqa: F401
+        from baserow.core.receivers import connect_polymorphic_proxy_delete_signals
+
+        connect_polymorphic_proxy_delete_signals()
         import baserow.core.user_templates.receivers  # noqa: F401
         from baserow.core.telemetry.telemetry import setup_logging
 

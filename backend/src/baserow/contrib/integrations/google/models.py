@@ -3,8 +3,8 @@ from django.db import models
 from baserow.contrib.integrations.oauth_account.models import (
     OAuthAccountIntegrationMixin,
 )
+from baserow.core.config_fields import CharConfigField, FormulaConfigField
 from baserow.core.fields import EncryptedTextField
-from baserow.core.formula.field import FormulaField
 from baserow.core.integrations.models import Integration
 from baserow.core.services.models import Service
 
@@ -58,13 +58,16 @@ class GoogleIntegration(OAuthAccountIntegrationMixin, Integration):
 
 
 class GoogleGmailSendEmailService(Service):
-    to_emails = FormulaField(help_text="Recipient email addresses.")
-    cc_emails = FormulaField(blank=True, help_text="CC email addresses.")
-    bcc_emails = FormulaField(blank=True, help_text="BCC email addresses.")
-    subject = FormulaField(help_text="The email subject.")
-    body = FormulaField(help_text="The email body.")
-    body_type = models.CharField(
+    to_emails = FormulaConfigField(help_text="Recipient email addresses.")
+    cc_emails = FormulaConfigField(help_text="CC email addresses.")
+    bcc_emails = FormulaConfigField(help_text="BCC email addresses.")
+    subject = FormulaConfigField(help_text="The email subject.")
+    body = FormulaConfigField(help_text="The email body.")
+    body_type = CharConfigField(
         max_length=10,
-        choices=[("plain", "Plain text"), ("html", "HTML")],
         default="plain",
+        help_text="The MIME type of the body: `plain` or `html`.",
     )
+
+    class Meta:
+        proxy = True

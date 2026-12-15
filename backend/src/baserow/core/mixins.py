@@ -1,4 +1,5 @@
 import abc
+import copy
 from decimal import Decimal
 from typing import Callable, Generic, List, Optional, TypeVar
 
@@ -10,8 +11,6 @@ from django.db.models.fields import NOT_PROVIDED
 from django.db.models.fields.mixins import FieldCacheMixin
 from django.utils.functional import cached_property
 
-from django_cte import CTEManager
-
 from baserow.core.constants import NOTE_MAX_LEN
 from baserow.core.db import (
     get_highest_order_of_queryset,
@@ -20,7 +19,12 @@ from baserow.core.db import (
 )
 from baserow.core.exceptions import IdDoesNotExist
 from baserow.core.fields import SyncedDateTimeField
-from baserow.core.managers import NoTrashManager, TrashOnlyManager, make_trash_manager
+from baserow.core.managers import (
+    NoTrashManager,
+    ProxyAwareCTEManager,
+    TrashOnlyManager,
+    make_trash_manager,
+)
 from baserow.core.registry import Instance, ModelRegistryMixin
 
 
@@ -217,10 +221,18 @@ class PolymorphicContentTypeMixin:
         self._ensure_content_type_is_set()
         super().save(*args, **kwargs)
 
+    # Proxy models of a polymorphic model are types of their own: their managers
+    # only return the rows of their type. See `ProxyContentTypeManagerMixin`.
+    filter_proxy_by_content_type = True
+
     def _ensure_content_type_is_set(self):
         if not self.id:
             if not self.content_type_id:
-                self.content_type = ContentType.objects.get_for_model(self)
+                # `for_concrete_model=False` gives a proxy model its own content type.
+                # It changes nothing for concrete models.
+                self.content_type = ContentType.objects.get_for_model(
+                    self, for_concrete_model=False
+                )
 
     @cached_property
     def specific(self):
@@ -242,6 +254,13 @@ class PolymorphicContentTypeMixin:
             return self
         elif isinstance(self, model_class):
             return self
+        elif (
+            enhance_queryset is None
+            and model_class._meta.concrete_model is self._meta.concrete_model
+        ):
+            # A proxy of the same table: the row is already loaded, so it only has
+            # to change class.
+            return self._as_proxy_instance(model_class)
         else:
             content_type = ContentType.objects.get_for_id(self.content_type_id)
             # We deliberately want to use the `_base_manager` here so it's works exactly
@@ -250,6 +269,23 @@ class PolymorphicContentTypeMixin:
             if callable(enhance_queryset):
                 queryset = enhance_queryset(queryset)
             return queryset.get(id=self.id)
+
+    def _as_proxy_instance(self, model_class):
+        """
+        Returns a copy of this instance as the given proxy model of its concrete
+        model, without querying the database.
+
+        :param model_class: A proxy model sharing this instance's concrete model.
+        :return: The instance of the proxy model.
+        """
+
+        instance = model_class.__new__(model_class)
+        instance.__dict__ = self.__dict__.copy()
+        instance._state = copy.copy(self._state)
+        instance._state.fields_cache = dict(self._state.fields_cache)
+        # The cached `specific` and `specific_class` of this instance are copied too.
+        instance.__dict__.pop("specific", None)
+        return instance
 
     @cached_property
     def specific_class(self):
@@ -310,7 +346,9 @@ class PolymorphicContentTypeMixin:
             for parent_or_self in reversed(all_parents_and_self[1:]):
                 parent_or_self.delete(keep_parents=True)
         self.__class__ = new_model_class
-        self.content_type = ContentType.objects.get_for_model(new_model_class)
+        self.content_type = ContentType.objects.get_for_model(
+            new_model_class, for_concrete_model=False
+        )
 
         def get_field_name(field):
             if isinstance(field, models.ForeignKey):
@@ -469,7 +507,7 @@ def make_trashable_mixin(parent):
     class TrashableMixin(models.Model):
         objects = no_trash_manager()
         trash = trash_only_manager()
-        objects_and_trash = CTEManager()
+        objects_and_trash = ProxyAwareCTEManager()
 
         class Meta:
             abstract = True
@@ -490,7 +528,7 @@ class TrashableModelMixin(models.Model):
 
     objects = NoTrashManager()
     trash = TrashOnlyManager()
-    objects_and_trash = CTEManager()
+    objects_and_trash = ProxyAwareCTEManager()
 
     class Meta:
         abstract = True

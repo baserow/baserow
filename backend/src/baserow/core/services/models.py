@@ -56,6 +56,13 @@ class Service(
         on_delete=models.SET(get_default_service_service),
     )
 
+    config = models.JSONField(
+        default=dict,
+        db_default={},
+        blank=True,
+        help_text="The settings of service types declared as config fields, see "
+        "`baserow.core.config_fields`.",
+    )
     sample_data = models.JSONField(
         default=None,
         blank=True,

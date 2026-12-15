@@ -14,6 +14,7 @@ from baserow.contrib.integrations.oauth_account.service_types import (
     API_OPERATION_TIMEOUT_SECONDS,
     BUSY_STATUS_CODES,
 )
+from baserow.core.config_fields import get_config_field
 from baserow.core.exceptions import FeatureDisabledException
 from baserow.core.formula import BaserowFormulaObject
 from baserow.core.formula.validator import ensure_string
@@ -145,7 +146,7 @@ class MicrosoftTeamsWriteMessageServiceType(
         from baserow.core.formula.serializers import FormulaSerializerField
 
         def help_text(name):
-            return MicrosoftTeamsWriteMessageService._meta.get_field(name).help_text
+            return get_config_field(MicrosoftTeamsWriteMessageService, name).help_text
 
         return {
             "integration_id": serializers.IntegerField(

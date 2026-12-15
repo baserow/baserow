@@ -16,6 +16,7 @@ from baserow.contrib.integrations.slack.constants import (
 from baserow.contrib.integrations.slack.integration_types import SlackBotIntegrationType
 from baserow.contrib.integrations.slack.models import SlackWriteMessageService
 from baserow.contrib.integrations.utils import send_http_request
+from baserow.core.config_fields import get_config_field
 from baserow.core.formula import BaserowFormulaObject
 from baserow.core.formula.validator import ensure_string
 from baserow.core.services.dispatch_context import DispatchContext
@@ -68,17 +69,19 @@ class SlackWriteMessageServiceType(ServiceType):
                 help_text="The id of the Slack bot integration.",
             ),
             "channel": serializers.CharField(
-                help_text=SlackWriteMessageService._meta.get_field("channel").help_text,
+                help_text=get_config_field(
+                    SlackWriteMessageService, "channel"
+                ).help_text,
                 # Refused here rather than by the insert, which answers 500.
-                max_length=SlackWriteMessageService._meta.get_field(
-                    "channel"
+                max_length=get_config_field(
+                    SlackWriteMessageService, "channel"
                 ).max_length,
                 allow_blank=True,
                 required=False,
                 default="",
             ),
             "text": FormulaSerializerField(
-                help_text=SlackWriteMessageService._meta.get_field("text").help_text
+                help_text=get_config_field(SlackWriteMessageService, "text").help_text
             ),
         }
 
