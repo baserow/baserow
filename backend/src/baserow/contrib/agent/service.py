@@ -25,7 +25,6 @@ from baserow.core.handler import CoreHandler
 from baserow.core.identities.handler import IdentityHandler
 from baserow.core.identities.service import IdentityService
 from baserow.core.integrations.operations import UpdateIntegrationOperationType
-from baserow.core.models import UserProfile
 from baserow.core.operations import (
     CreateApplicationsWorkspaceOperationType,
     UpdateApplicationOperationType,
@@ -533,8 +532,8 @@ class AgentService:
 
         return (
             UserSubjectType()
+            .get_human_subject_type()
             .get_options_queryset(agent.workspace, search, exclude_ids)
-            .filter(subject_user_type=UserProfile.UserType.HUMAN)
             .order_by("subject_name", "subject_id")
             .values_list("subject_id", flat=True)
         )

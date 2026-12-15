@@ -1796,6 +1796,10 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
 
     # Interactive users persist undoable actions and get a product analytics person.
     is_interactive_user: bool = False
+    # Subjects of this type can be selected in identity and integration usage
+    # policies. Each type still validates individual subjects through
+    # `are_valid_usage_delegates`.
+    can_be_usage_delegate: bool = False
 
     display_name_field: Optional[str] = None
     lookup_fields = ("id", "pk")
@@ -1826,6 +1830,21 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
         """
 
         return self
+
+    def get_human_subject_type(self) -> "SubjectType":
+        """Return the type used for human-only option selection."""
+        return self
+
+    def get_usage_delegate_name(self, subject: Subject) -> str:
+        """
+        Return the name shown for a delegate stored in a usage policy. It must
+        match the `subject_name` returned for the subject by its options queryset.
+
+        :param subject: A subject stored in a usage policy.
+        :return: The name to display for the delegate.
+        """
+
+        return self.get_display_name(subject)
 
     def get_workspace_subjects(self, workspace: "Workspace", include_trash=False):
         """Return the subjects whose direct roles belong to a workspace.
@@ -1951,6 +1970,12 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
 
         return [True] * len(subjects)
 
+    def are_valid_usage_delegates(
+        self, subjects: List[Subject], workspace: "Workspace"
+    ) -> List[bool]:
+        """Return which subjects may be selected as delegates in this workspace."""
+        return self.are_in_workspace(subjects, workspace)
+
     def is_in_workspace(
         self,
         subject: Subject,
@@ -1994,6 +2019,17 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
         """
 
         pass
+
+    def get_user_ids_included_in_subjects(
+        self, subjects: List[Subject]
+    ) -> dict[int, set[int]]:
+        """Resolve included user IDs in bulk when the subject type supports it."""
+        return {
+            subject.id: {
+                user.id for user in self.get_users_included_in_subject(subject)
+            }
+            for subject in subjects
+        }
 
     @abc.abstractmethod
     def get_users_included_in_subject(self, subject) -> List["AbstractUser"]:

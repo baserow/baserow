@@ -1,10 +1,11 @@
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from django.db.models.signals import post_delete
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from baserow.core.models import WorkspaceInvitation
 from baserow.core.signals import workspace_invitation_accepted
+from baserow_enterprise.teams.models import Team, TeamSubject
 from baserow_enterprise.teams.subjects import TeamSubjectType
 
 User = get_user_model()
@@ -75,3 +76,17 @@ def connect_to_post_delete_signals_to_cascade_deletion_to_team_subjects():
 
     post_delete.connect(cascade_workspace_user_delete, WorkspaceUser)
     post_delete.connect(cascade_team_invitation_links_delete, Team)
+
+
+@receiver(post_save, sender=Team)
+@receiver(post_delete, sender=Team)
+def invalidate_team_usage_data(sender, instance, **kwargs):
+    """Refresh cached team workspace, trash state and display name after writes."""
+    TeamSubjectType.invalidate_usage_cache(instance.id)
+
+
+@receiver(post_save, sender=TeamSubject)
+@receiver(post_delete, sender=TeamSubject)
+def invalidate_team_membership_usage_data(sender, instance, **kwargs):
+    """Make policy checks in the same request observe membership writes."""
+    TeamSubjectType.invalidate_usage_cache(instance.team_id)

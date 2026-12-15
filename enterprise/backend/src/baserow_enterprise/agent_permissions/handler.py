@@ -4,7 +4,7 @@ from django.db.models import Prefetch, QuerySet
 from rest_framework.exceptions import ValidationError
 
 from baserow.contrib.agent.models import AgentApplication
-from baserow.core.models import UserProfile, Workspace
+from baserow.core.models import Workspace
 from baserow.core.subjects import UserSubjectType
 from baserow_enterprise.teams.handler import TeamHandler
 from baserow_enterprise.teams.subjects import TeamSubjectType
@@ -81,12 +81,9 @@ class AgentParticipationHandler:
             )
         users = (
             UserSubjectType()
+            .get_human_subject_type()
             .get_queryset()
-            .filter(
-                id__in=user_ids,
-                workspaceuser__workspace=agent.workspace,
-                profile__user_type=UserProfile.UserType.HUMAN,
-            )
+            .filter(id__in=user_ids, workspaceuser__workspace=agent.workspace)
         )
         teams = (
             TeamSubjectType()
@@ -152,8 +149,8 @@ class AgentParticipationHandler:
 
         users = (
             UserSubjectType()
+            .get_human_subject_type()
             .get_options_queryset(workspace, search, exclude_user_ids)
-            .filter(subject_user_type=UserProfile.UserType.HUMAN)
         )
         teams = TeamSubjectType().get_options_queryset(
             workspace, search, exclude_team_ids
