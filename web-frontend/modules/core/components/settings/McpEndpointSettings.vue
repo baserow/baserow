@@ -35,11 +35,11 @@
         <Error :error="error"></Error>
         <div v-if="listLoading" class="loading"></div>
         <div v-else>
-          <p v-if="endpoints.length === 0" class="margin-top-3">
+          <p v-if="visibleEndpoints.length === 0" class="margin-top-3">
             {{ $t('mcpEndpointSettings.noEndpointsMessage') }}
           </p>
           <McpEndpoint
-            v-for="endpoint in endpoints"
+            v-for="endpoint in visibleEndpoints"
             :key="endpoint.id"
             :endpoint="endpoint"
             @deleted="deleteEndpoint(endpoint.id)"
@@ -102,6 +102,16 @@ export default {
     showEndpoints() {
       return this.selectedTabIndex === 1
     },
+    /**
+     * Only the endpoints in a workspace that is in the store, so that a card
+     * never renders without its workspace, also while the workspaces are still
+     * loading or after the user is removed from one.
+     */
+    visibleEndpoints() {
+      return this.endpoints.filter((endpoint) =>
+        this.$store.getters['workspace/get'](endpoint.workspace_id)
+      )
+    },
   },
   /**
    * When the component is mounted we immediately want to fetch all the endpoints, so
@@ -110,11 +120,7 @@ export default {
   async mounted() {
     try {
       const { data } = await McpEndpointService(this.$client).fetchAll()
-      // Endpoints in a workspace the user has left no longer work, and the
-      // backend refuses to delete them.
-      this.endpoints = data.filter((endpoint) =>
-        this.$store.getters['workspace/get'](endpoint.workspace_id)
-      )
+      this.endpoints = data
       this.listLoading = false
     } catch (error) {
       this.listLoading = false

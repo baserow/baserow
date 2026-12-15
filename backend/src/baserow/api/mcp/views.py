@@ -58,11 +58,16 @@ class MCPEndpointsView(APIView):
         responses={200: MCPEndpointSerializer(many=True)},
     )
     def get(self, request):
-        """Lists all the MCP endpoints of the authenticated user."""
+        """
+        Lists the MCP endpoints of the authenticated user, without the ones in
+        workspaces they left or that are trashed, because those no longer work.
+        """
 
-        endpoints = LEGACY_ENDPOINTS.filter(user=request.user).select_related(
-            "workspace"
-        )
+        endpoints = LEGACY_ENDPOINTS.filter(
+            user=request.user,
+            workspace__workspaceuser__user=request.user,
+            workspace__trashed=False,
+        ).select_related("workspace")
         serializer = MCPEndpointSerializer(endpoints, many=True)
         return Response(serializer.data)
 

@@ -1978,11 +1978,11 @@
     "createEndpoint": "Create endpoint",
     "createNewTitle": "Create MCP server endpoint",
     "backToOverview": "Back",
-    "noEndpointsMessage": "No MCP (Model Context Protocol) server endpoints have been added. These can be used to directly integrate with an LLM like Claude, and let the LLM perform actions directly in Baserow. Create a server endpoint to get started.",
+    "noEndpointsMessage": "No MCP (Model Context Protocol) server endpoints have been added. These can be used to directly integrate with an LLM like Claude, and let the LLM perform actions directly in Baserow.",
     "oauthTab": "OAuth",
     "endpointTab": "Endpoint",
-    "deprecatedTitle": "Endpoint URLs are deprecated",
-    "deprecatedMessage": "They will be removed in a future release, and they only work in config files, such as in Claude Desktop, Cursor or Windsurf. Connect your MCP client with the URL from the OAuth tab instead."
+    "deprecatedTitle": "Endpoint URLs will be removed",
+    "deprecatedMessage": "They only work in config files, such as in Claude Desktop, Cursor or Windsurf. Connect your MCP client with the URL from the OAuth tab instead."
   },
   "mcpOAuthConnections": {
     "title": "Connect an AI tool",
