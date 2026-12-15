@@ -1,5 +1,8 @@
 import { isAdminRoute } from '@baserow/modules/core/adminTypes'
-import { SIDEBAR_TYPES } from '@baserow/modules/core/utils/constants'
+import {
+  SIDEBAR_TYPES,
+  getSidebarType,
+} from '@baserow/modules/core/utils/constants'
 import { ConcurrentPriorityTaskQueue } from '@baserow/modules/core/utils/queue'
 
 /**
@@ -25,8 +28,7 @@ export const getRouteWorkspaceId = (route) => {
  */
 const showsSelectedWorkspace = (app, route) =>
   route.meta.layout === 'app' &&
-  (route.meta.sidebarType ?? SIDEBAR_TYPES.WORKSPACE) ===
-    SIDEBAR_TYPES.WORKSPACE &&
+  getSidebarType(route) === SIDEBAR_TYPES.WORKSPACE &&
   !isAdminRoute(app.$registry, route)
 
 /**
