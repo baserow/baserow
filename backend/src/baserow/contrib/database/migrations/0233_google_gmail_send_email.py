@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('core', '0141_ai_provider_excluded_workspaces'),
-        ('database', '0231_exportjob_action_source'),
+        ('database', '0232_exportjob_public_view_token_hash'),
     ]
 
     operations = [
