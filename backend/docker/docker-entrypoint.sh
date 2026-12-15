@@ -407,7 +407,8 @@ case "$1" in
     ;;
     celery-exportworker)
       if runs_single_celery_worker; then
-        echo "The combined worker consumes all queues. Idling."
+        echo "Minimal mode with one slot. This export worker will idle."
+        echo "The celery-worker service must consume the export and chat_run queues."
         exec tail -f /dev/null
       else
         export OTEL_SERVICE_NAME="celery-exportworker"

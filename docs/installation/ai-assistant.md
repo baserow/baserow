@@ -297,12 +297,15 @@ Background runs use the existing worker infrastructure:
 - **Worker.** The tasks run on the `chat_run` queue, which the existing export
   worker (`celery-exportworker`) consumes, so no new service is needed. With custom
   worker commands, at least one worker must consume `chat_run`, or Kuma
-  messages wait and fail after an hour. For how worker settings affect Kuma, see
-  `BASEROW_AMOUNT_OF_WORKERS` and `BASEROW_RUN_MINIMAL` in the
-  [Celery configuration](https://baserow.io/docs/installation%2Fconfiguration#celery-configuration).
+  messages wait and fail after an hour.
   The worker calls Kuma's model, so with the deprecated environment model it
   also needs `BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL` and the provider's
   credentials.
+- **Capacity.** Each Kuma reply occupies one worker slot. With one export
+  worker and `BASEROW_AMOUNT_OF_WORKERS=1`, replies wait for an active export
+  or reply to finish. If `BASEROW_RUN_MINIMAL` combines all queues on that
+  single slot, a reply also delays other background tasks, including real-time
+  updates.
 - **Dedicated chat capacity.** To run chat on threads, start a separate
   `celery-exportworker -Q chat_run` container with `BASEROW_CELERY_POOL=threads`
   and minimal mode unset. Once it serves replies, roll the prefork export workers
