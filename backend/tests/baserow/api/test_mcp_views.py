@@ -70,7 +70,8 @@ def test_list_endpoints_excludes_oauth_grants(api_client, data_fixture):
 def test_list_endpoints_excludes_left_and_trashed_workspaces(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     workspace = data_fixture.create_workspace(user=user)
-    left_workspace = data_fixture.create_workspace(user=user)
+    other_member = data_fixture.create_user()
+    left_workspace = data_fixture.create_workspace(user=user, members=[other_member])
     trashed_workspace = data_fixture.create_workspace(user=user)
     endpoint = data_fixture.create_mcp_endpoint(user=user, workspace=workspace)
     data_fixture.create_mcp_endpoint(user=user, workspace=left_workspace)
