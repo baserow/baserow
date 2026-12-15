@@ -157,10 +157,7 @@ def run_periodic_fields_updates(
 
     if not dispatch:
         for wid in _collect_ordered_workspace_ids(workspace_id):
-            try:
-                _update_workspace_periodic_fields(wid, update_now)
-            finally:
-                _forget_workspace_table_models()
+            _update_workspace_periodic_fields(wid, update_now)
         return
 
     # One cycle at a time. Acquire the fenced run lock before the (potentially heavy)
@@ -307,7 +304,11 @@ def _run_periodic_field_type_update_per_workspace(
         fields_in_db = list(field_group)
         database_updated_fields = []
         try:
-            with transaction.atomic():
+            # Every table model that is built stays in the local cache, together with
+            # its own copy of the models of all the tables it links to. Without
+            # clearing per database, the memory of the process grows with every
+            # database of the workspace and is not given back afterwards.
+            with local_cache.context(), transaction.atomic():
                 database_updated_fields = field_type_instance.run_periodic_update(
                     fields_in_db,
                     already_updated_fields=database_updated_fields,
@@ -400,8 +401,6 @@ def update_workspaces_periodic_fields(
                         "Periodic field update failed for workspace {workspace_id}.",
                         workspace_id=workspace_id,
                     )
-                finally:
-                    _forget_workspace_table_models()
     except SoftTimeLimitExceeded:
         # Out of time, wherever in the loop it happened: stop cleanly so the task
         # succeeds and the chord callback releases the lock. Continuing would run
@@ -409,13 +408,6 @@ def update_workspaces_periodic_fields(
         # The unprocessed workspaces keep their stale `now` and are picked up next
         # cycle.
         _warn_out_of_time(batch_index, workspace_id, len(workspace_ids) - index)
-
-
-def _forget_workspace_table_models() -> None:
-    # The generated model of every table that is touched is kept in the local cache,
-    # which is otherwise only cleared when the task ends. Without this, the memory of
-    # the process grows with every workspace in the batch and is not given back.
-    local_cache.clear()
 
 
 def _warn_out_of_time(
