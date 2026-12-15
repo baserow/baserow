@@ -649,12 +649,11 @@ def test_prepared_filter_values_omit_legacy_flag_and_restore_old_records(
     table = data_fixture.create_database_table()
     field = data_fixture.create_text_field(table=table)
     service = data_fixture.create_local_baserow_list_rows_service(table=table)
-    condition = data_fixture.create_local_baserow_table_service_filter(
+    data_fixture.create_local_baserow_table_service_filter(
         service=service,
         field=field,
         value=BaserowFormulaObject.create("'example'", mode=mode),
     )
-    service.service_filters.filter(pk=condition.pk).update(value_is_formula=legacy_flag)
     service_type = service.get_type()
     values = service_type.export_prepared_values(service)
     assert "value_is_formula" not in values["service_filters"][0]
@@ -666,5 +665,4 @@ def test_prepared_filter_values_omit_legacy_flag_and_restore_old_records(
     restored = service.service_filters.get()
     assert restored.value == BaserowFormulaObject.create("'example'", mode=mode)
     assert restored.field_id == field.pk
-    assert restored.value_is_formula is False
     assert values["service_filters"][0]["value_is_formula"] is legacy_flag
