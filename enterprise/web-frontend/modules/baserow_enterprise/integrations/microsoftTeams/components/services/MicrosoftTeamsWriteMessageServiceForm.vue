@@ -87,6 +87,7 @@
         small-label
         required
         class="margin-bottom-2"
+        :class="{ 'microsoft-teams-destination': pickersAvailable }"
         :error-message="teams.error"
       >
         <InjectedFormulaInput
@@ -147,6 +148,7 @@
         small-label
         required
         class="margin-bottom-2"
+        :class="{ 'microsoft-teams-destination': pickersAvailable }"
         :error-message="channels.error"
       >
         <InjectedFormulaInput
@@ -209,6 +211,7 @@
       small-label
       required
       class="margin-bottom-2"
+      :class="{ 'microsoft-teams-destination': pickersAvailable }"
       :error-message="chats.error"
     >
       <InjectedFormulaInput
