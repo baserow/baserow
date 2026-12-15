@@ -343,13 +343,19 @@ class BuilderWorkflowServiceActionType(
 
         if prop_name == "service":
             service = workflow_action.service.specific
-            return ServiceHandler().export_service(
+            serialized_service = ServiceHandler().export_service(
                 service,
                 import_export_config=import_export_config,
                 files_zip=files_zip,
                 storage=storage,
                 cache=cache,
             )
+            if getattr(import_export_config, "is_publishing", False):
+                # The result of a test run is what the editor shows next to
+                # the action. A published application only runs the action.
+                serialized_service["sample_data"] = None
+                serialized_service.pop("sample_data_table_ids", None)
+            return serialized_service
 
         return super().serialize_property(
             workflow_action,
