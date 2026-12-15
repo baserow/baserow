@@ -400,6 +400,9 @@ const updateNav = () => {
 
 const navigate = (to) => {
   const section = document.querySelector(`[id='${to}']`)
+  if (!section) {
+    return
+  }
   document.documentElement.scrollTop =
     section.offsetTop - 20 + header.value.clientHeight
 }
