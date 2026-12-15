@@ -230,7 +230,6 @@ class LocalBaserowTableServiceFilterableMixin:
                 "field_id": f.field_id,
                 "type": f.type,
                 "value": f.value,
-                "value_is_formula": f.value["mode"] != BASEROW_FORMULA_MODE_RAW,
                 "group_id": f.group_id,
             }
             for f in instance.service_filters_with_untrashed_fields
@@ -599,6 +598,12 @@ class LocalBaserowTableServiceFilterableMixin:
             if service_filters is None:
                 return
 
+            # Older undo records include the obsolete ORM flag. Formula mode is
+            # authoritative; do not forward that flag to the model constructor.
+            service_filters = [
+                {key: value for key, value in item.items() if key != "value_is_formula"}
+                for item in service_filters
+            ]
             replace_filters(
                 service.service_filters.all(),
                 service_filters,
