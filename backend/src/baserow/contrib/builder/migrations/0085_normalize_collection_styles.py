@@ -29,7 +29,7 @@ def normalize_nulls(apps, schema_editor):
 
 class Migration(migrations.Migration):
     atomic = False
-    dependencies = [("builder", "0083_durationinputelement")]
+    dependencies = [("builder", "0084_google_gmail_send_email")]
     operations = [
         migrations.RunPython(normalize_nulls, migrations.RunPython.noop),
         migrations.SeparateDatabaseAndState(
