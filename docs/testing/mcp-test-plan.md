@@ -80,17 +80,9 @@ no tool choice. Test it once on a release candidate:
 
 ### Endpoint key
 
-The UI can no longer create an endpoint, so create one with the API:
-
-```bash
-curl -X POST <backend url>/api/mcp/endpoints/ \
-  -H "Authorization: JWT YOUR_JWT" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "Test", "workspace_id": YOUR_WORKSPACE_ID}'
-```
-
-It then shows on the **Endpoint** tab, which only appears when the user has an
-endpoint. The UI shows the SSE URL with the key pre-filled:
+Create an endpoint. With OAuth on, this is on the **Endpoint** tab; with OAuth
+off there are no tabs and the page lists the endpoints directly. The UI shows
+the SSE URL with the key pre-filled:
 
 ```
 <backend url>/mcp/YOUR_ENDPOINT_KEY/sse

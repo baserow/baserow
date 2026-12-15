@@ -1,9 +1,0 @@
-{
-    "type": "feature",
-    "message": "The MCP server settings no longer offer to create key based endpoints; connect MCP clients with OAuth instead. Existing endpoints keep working and stay listed for now.",
-    "issue_origin": "github",
-    "issue_number": null,
-    "domain": "core",
-    "bullet_points": [],
-    "created_at": "2026-12-15"
-}
