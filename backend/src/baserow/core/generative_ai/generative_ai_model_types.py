@@ -244,11 +244,22 @@ class OpenAIFileHandler(FileHandler):
 
         from openai import OpenAI
 
+        from .http import create_address_validating_client
+
         mt = self._model_type
         api_key = mt.get_api_key(workspace, settings_override)
         organization = mt.get_organization(workspace, settings_override)
         base_url = mt.get_base_url(workspace, settings_override)
-        return OpenAI(api_key=api_key, organization=organization, base_url=base_url)
+        http_client = None
+        if base_url and mt.validates_url_address(workspace, settings_override):
+            # The SDK closes the client it is given together with its own.
+            http_client = create_address_validating_client()
+        return OpenAI(
+            api_key=api_key,
+            organization=organization,
+            base_url=base_url,
+            http_client=http_client,
+        )
 
     def _upload(
         self,
@@ -258,10 +269,12 @@ class OpenAIFileHandler(FileHandler):
     ) -> None:
         from pydantic_ai import UploadedFile
 
-        data = ai_file.read_content()
-        with self._get_upload_client(workspace, settings_override) as client:
+        with (
+            ai_file.open() as file,
+            self._get_upload_client(workspace, settings_override) as client,
+        ):
             uploaded = client.files.create(
-                file=(ai_file.name, data), purpose="user_data"
+                file=(ai_file.name, file), purpose="user_data"
             )
         ai_file.provider_file_id = uploaded.id
         ai_file.content = UploadedFile(
@@ -293,9 +306,13 @@ class AnthropicFileHandler(FileHandler):
     # 5 MB per image, 32 MB per request, 600 images/request, 600 pages
     _MAX_EMBED_PAYLOAD_BYTES = 30 * 1024 * 1024  # 32 MB minus headroom
     _MAX_EMBEDS_PER_REQUEST = 600
+    _MAX_UPLOAD_BYTES = 500 * 1024 * 1024  # Files API limit per file
 
     def __init__(self, model_type: AnthropicGenerativeAIModelType):
         self._model_type = model_type
+
+    def _can_upload_file(self, ext: str, size: int) -> bool:
+        return ext in self._UPLOADABLE_EXTENSIONS and size <= self._MAX_UPLOAD_BYTES
 
     def _get_sync_client(
         self,
@@ -327,9 +344,11 @@ class AnthropicFileHandler(FileHandler):
     ) -> None:
         from pydantic_ai import UploadedFile
 
-        data = ai_file.read_content()
-        with self._get_sync_client(workspace, settings_override) as client:
-            uploaded = client.beta.files.upload(file=(ai_file.name, data))
+        with (
+            ai_file.open() as file,
+            self._get_sync_client(workspace, settings_override) as client,
+        ):
+            uploaded = client.beta.files.upload(file=(ai_file.name, file))
         ai_file.provider_file_id = uploaded.id
         ai_file.content = UploadedFile(
             file_id=uploaded.id,
@@ -354,6 +373,32 @@ class AnthropicFileHandler(FileHandler):
 
 
 class BaseOpenAIGenerativeAIModelType(GenerativeAIModelType):
+    # The setting with the URL of the provider, when it can be configured.
+    url_setting: Optional[str] = None
+
+    def validates_url_address(
+        self,
+        workspace: Optional[Workspace] = None,
+        settings_override: Optional[dict[str, Any]] = None,
+    ) -> bool:
+        """
+        A provider URL set by a workspace or an AI integration can only point to a
+        public address, unless the instance allows private addresses. A URL that is
+        configured for the whole instance is used as it is.
+
+        :param workspace: The workspace for settings resolution.
+        :param settings_override: Optional provider settings override.
+        :return: Whether the client has to check the address it connects to.
+        """
+
+        from .http import allows_private_ai_provider_addresses
+
+        if self.url_setting is None or allows_private_ai_provider_addresses():
+            return False
+        return not self.is_instance_setting(
+            workspace, self.url_setting, settings_override
+        )
+
     def get_api_key(
         self,
         workspace: Optional[Workspace] = None,
@@ -406,7 +451,14 @@ class BaseOpenAIGenerativeAIModelType(GenerativeAIModelType):
         api_key = self.get_api_key(workspace, settings_override)
         organization = self.get_organization(workspace, settings_override)
         base_url = self.get_base_url(workspace, settings_override)
-        provider = OpenAIProvider(api_key=api_key, base_url=base_url)
+        if base_url and self.validates_url_address(workspace, settings_override):
+            from .openai_compatible import AddressValidatingOpenAIProvider
+
+            provider = AddressValidatingOpenAIProvider(
+                api_key=api_key, base_url=base_url
+            )
+        else:
+            provider = OpenAIProvider(api_key=api_key, base_url=base_url)
         # No provider takes an organization, and passing our own client would move
         # its lifecycle out of the provider.
         provider.client.organization = organization
@@ -420,6 +472,7 @@ class BaseOpenAIGenerativeAIModelType(GenerativeAIModelType):
 
 class OpenAIGenerativeAIModelType(BaseOpenAIGenerativeAIModelType):
     type = "openai"
+    url_setting = "base_url"
 
     def get_web_search_tool(
         self, model_name: str, with_function_tools: bool
@@ -1052,6 +1105,7 @@ class MistralGenerativeAIModelType(GenerativeAIModelType):
 
 class OllamaGenerativeAIModelType(BaseOpenAIGenerativeAIModelType):
     type = "ollama"
+    url_setting = "host"
 
     @cached_property
     def file_handler(self) -> EmbedOnlyFileHandler:
@@ -1124,9 +1178,13 @@ class OllamaGenerativeAIModelType(BaseOpenAIGenerativeAIModelType):
         from pydantic_ai.providers.ollama import OllamaProvider
 
         host = self.get_host(workspace, settings_override)
-        return OpenAIChatModel(
-            model_name, provider=OllamaProvider(base_url=f"{host}/v1")
-        )
+        if self.validates_url_address(workspace, settings_override):
+            from .openai_compatible import AddressValidatingOllamaProvider
+
+            provider = AddressValidatingOllamaProvider(base_url=f"{host}/v1")
+        else:
+            provider = OllamaProvider(base_url=f"{host}/v1")
+        return OpenAIChatModel(model_name, provider=provider)
 
     def get_settings_serializer(self) -> type:
         from baserow.api.generative_ai.serializers import OllamaSettingsSerializer

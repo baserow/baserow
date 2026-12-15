@@ -1,7 +1,7 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import FieldForm from '@baserow/modules/database/components/field/FieldForm'
 
-describe('FieldForm field type dropdown', () => {
+describe('FieldForm', () => {
   let testApp = null
 
   beforeEach(() => {
@@ -15,7 +15,7 @@ describe('FieldForm field type dropdown', () => {
 
   // Shallow: the real Dropdown registers a MutationObserver on a ref that
   // happy-dom never populates, and the type list is all this asserts on.
-  const mountForm = async (defaultValues = {}) =>
+  const mountForm = async (defaultValues = {}, stubs = {}) =>
     testApp.mount(FieldForm, {
       shallow: true,
       propsData: {
@@ -26,6 +26,7 @@ describe('FieldForm field type dropdown', () => {
         database: { id: 1, workspace: { id: 1 } },
         defaultValues,
       },
+      global: { stubs },
     })
 
   const hideButtonType = () => {
@@ -50,5 +51,21 @@ describe('FieldForm field type dropdown', () => {
     hideButtonType()
     const wrapper = await mountForm({ id: 5, type: 'button', label: 'Open' })
     expect(Object.keys(wrapper.vm.fieldTypes)).toContain('button')
+  })
+
+  test('the sub-form still saves after the form is closed mid save', async () => {
+    const afterFieldSaved = vi.fn()
+    const FieldButtonSubForm = {
+      methods: { afterFieldSaved },
+      template: '<div />',
+    }
+    const wrapper = await mountForm({ type: 'button' }, { FieldButtonSubForm })
+
+    await wrapper.vm.submit()
+    const form = wrapper.vm
+    wrapper.unmount()
+    await form.afterFieldSaved(7, {})
+
+    expect(afterFieldSaved).toHaveBeenCalledWith(7, {})
   })
 })

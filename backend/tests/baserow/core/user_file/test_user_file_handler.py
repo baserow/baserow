@@ -1,6 +1,6 @@
 import re
 import string
-from io import BytesIO
+from io import BufferedReader, BytesIO
 from unittest.mock import MagicMock, patch
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -16,7 +16,8 @@ import responses
 import zipstream
 from celery.exceptions import SoftTimeLimitExceeded
 from freezegun import freeze_time
-from PIL import Image
+from PIL import Image, ImageOps
+from PIL.PngImagePlugin import PngInfo
 
 from baserow.core.models import UserFile
 from baserow.core.storage import ExportZipFile
@@ -367,6 +368,185 @@ def test_upload_user_file_active_content_block_policy_uses_mime_type(
 
 
 @pytest.mark.django_db
+@override_settings(USER_THUMBNAILS={"tiny": [None, 21], "card_cover": [300, 160]})
+@pytest.mark.parametrize(
+    "orientation,expected_size,expected_tiny_size",
+    [
+        (None, (2400, 1200), (42, 21)),
+        # Rotated on its side by the camera.
+        (6, (1200, 2400), (10, 21)),
+    ],
+)
+def test_upload_large_jpeg_keeps_full_size_and_loads_it_smaller(
+    data_fixture, tmpdir, orientation, expected_size, expected_tiny_size
+):
+    user = data_fixture.create_user()
+    storage = FileSystemStorage(location=str(tmpdir), base_url="http://localhost")
+    handler = UserFileHandler()
+
+    image = Image.new("RGB", (2400, 1200), color="red")
+    exif = Image.Exif()
+    if orientation is not None:
+        exif[0x0112] = orientation
+    image_bytes = BytesIO()
+    image.save(image_bytes, format="JPEG", exif=exif)
+
+    loaded_sizes = []
+    original_fit = __import__("PIL.ImageOps", fromlist=["fit"]).fit
+
+    def fit(image, *args, **kwargs):
+        loaded_sizes.append(image.size)
+        return original_fit(image, *args, **kwargs)
+
+    with patch("PIL.ImageOps.fit", side_effect=fit):
+        user_file = handler.upload_user_file(
+            user, "photo.jpg", image_bytes, storage=storage
+        )
+
+    assert user_file.is_image is True
+    assert (user_file.image_width, user_file.image_height) == expected_size
+    # The image is decoded at a quarter of its size, which is still at least as
+    # large as the largest thumbnail.
+    assert len(loaded_sizes) == len(settings.USER_THUMBNAILS)
+    assert set(loaded_sizes) == {(expected_size[0] // 4, expected_size[1] // 4)}
+
+    thumbnail = Image.open(tmpdir.join("thumbnails", "tiny", user_file.name).open("rb"))
+    assert thumbnail.size == expected_tiny_size
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "orientation,expected_size",
+    [
+        (1, (2400, 2399)),
+        (2, (2400, 2399)),
+        (3, (2400, 2399)),
+        (4, (2400, 2399)),
+        (5, (2399, 2400)),
+        (6, (2399, 2400)),
+        (7, (2399, 2400)),
+        (8, (2399, 2400)),
+    ],
+)
+def test_upload_almost_square_jpeg_keeps_full_size_in_displayed_orientation(
+    data_fixture, tmpdir, orientation, expected_size
+):
+    user = data_fixture.create_user()
+    storage = FileSystemStorage(location=str(tmpdir), base_url="http://localhost")
+
+    # Loaded smaller as a square image, so the size doesn't show that the
+    # orientation turns it on its side.
+    image = Image.new("RGB", (2400, 2399), color="red")
+    exif = Image.Exif()
+    exif[0x0112] = orientation
+    image_bytes = BytesIO()
+    image.save(image_bytes, format="JPEG", exif=exif)
+
+    user_file = UserFileHandler().upload_user_file(
+        user, "photo.jpg", image_bytes, storage=storage
+    )
+
+    assert (user_file.image_width, user_file.image_height) == expected_size
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "orientation,expected_size",
+    [
+        (1, (200, 150)),
+        (2, (200, 150)),
+        (3, (200, 150)),
+        (4, (200, 150)),
+        (5, (150, 200)),
+        (6, (150, 200)),
+        (7, (150, 200)),
+        (8, (150, 200)),
+    ],
+)
+def test_upload_tiff_keeps_full_size_in_displayed_orientation(
+    data_fixture, tmpdir, orientation, expected_size
+):
+    user = data_fixture.create_user()
+    storage = FileSystemStorage(location=str(tmpdir), base_url="http://localhost")
+
+    # A TIFF adjusts the orientation itself while it's loaded, unlike a JPEG.
+    image = Image.new("RGB", (200, 150), color="red")
+    exif = Image.Exif()
+    exif[0x0112] = orientation
+    image_bytes = BytesIO()
+    image.save(image_bytes, format="TIFF", exif=exif)
+
+    user_file = UserFileHandler().upload_user_file(
+        user, "photo.tiff", image_bytes, storage=storage
+    )
+
+    assert (user_file.image_width, user_file.image_height) == expected_size
+
+
+def _save_options_with_orientation(image_format, exif_orientation, xmp_orientation):
+    options = {}
+    xmp = (
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/">'
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+        '<rdf:Description xmlns:tiff="http://ns.adobe.com/tiff/1.0/" '
+        f'tiff:Orientation="{xmp_orientation}"/></rdf:RDF></x:xmpmeta>'
+    )
+    if image_format == "TIFF":
+        options["tiffinfo"] = {}
+        if exif_orientation:
+            options["tiffinfo"][274] = exif_orientation
+        if xmp_orientation:
+            options["tiffinfo"][700] = xmp.encode()
+        return options
+    if exif_orientation:
+        options["exif"] = Image.Exif()
+        options["exif"][0x0112] = exif_orientation
+    if xmp_orientation and image_format == "PNG":
+        options["pnginfo"] = PngInfo()
+        options["pnginfo"].add_itxt("XML:com.adobe.xmp", xmp)
+    elif xmp_orientation:
+        options["xmp"] = xmp.encode()
+    return options
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("image_format", ["JPEG", "PNG", "WEBP", "TIFF"])
+@pytest.mark.parametrize("orientation_in", ["exif", "xmp", "exif_and_xmp"])
+@pytest.mark.parametrize("orientation", range(1, 9))
+@pytest.mark.parametrize("size", [(200, 150), (2400, 2399)])
+def test_upload_image_keeps_size_of_fully_loaded_image_in_displayed_orientation(
+    data_fixture, tmpdir, image_format, orientation_in, orientation, size
+):
+    user = data_fixture.create_user()
+    storage = FileSystemStorage(location=str(tmpdir), base_url="http://localhost")
+
+    # Every format handles the orientation in its own way. A TIFF, for example,
+    # adjusts it while it's loaded, and one in the EXIF data already when it's
+    # opened, but one that is only in the XMP data not.
+    options = _save_options_with_orientation(
+        image_format,
+        orientation if "exif" in orientation_in else None,
+        # The EXIF data goes first, so with both the XMP data must be ignored.
+        {"exif": None, "xmp": orientation, "exif_and_xmp": orientation % 8 + 1}[
+            orientation_in
+        ],
+    )
+    image_bytes = BytesIO()
+    Image.new("RGB", size, color="red").save(image_bytes, image_format, **options)
+
+    # The size that was stored before a JPEG was loaded smaller.
+    fully_loaded = Image.open(BytesIO(image_bytes.getvalue()))
+    ImageOps.exif_transpose(fully_loaded, in_place=True)
+    assert fully_loaded.size == (size[::-1] if orientation >= 5 else size)
+
+    user_file = UserFileHandler().upload_user_file(
+        user, "photo", image_bytes, storage=storage
+    )
+
+    assert (user_file.image_width, user_file.image_height) == fully_loaded.size
+
+
+@pytest.mark.django_db
 @responses.activate
 def test_upload_user_file_by_url(data_fixture, tmpdir):
     user = data_fixture.create_user()
@@ -423,6 +603,46 @@ def test_upload_user_file_by_url(data_fixture, tmpdir):
     file_path = tmpdir.join("user_files", user_file.name)
     assert file_path.isfile()
     assert file_path.open().read() == "Hello World"
+
+
+@pytest.mark.django_db
+@responses.activate
+@override_settings(BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB=6)
+def test_upload_user_file_by_url_stops_too_large_download_without_content_length(
+    data_fixture, tmpdir
+):
+    user = data_fixture.create_user()
+    storage = FileSystemStorage(location=str(tmpdir), base_url="http://localhost")
+
+    class Body(BufferedReader):
+        downloaded = None
+
+        def close(self):
+            if not self.closed:
+                self.downloaded = self.tell()
+            super().close()
+
+    body = Body(BytesIO(b"a" * 100))
+    responses.add(
+        responses.GET,
+        "https://baserow.io/test.txt",
+        body=body,
+        status=200,
+        content_type="text/plain",
+    )
+
+    with (
+        patch("baserow.core.user_files.handler.URL_DOWNLOAD_CHUNK_SIZE", 4),
+        pytest.raises(FileSizeTooLargeError),
+    ):
+        UserFileHandler().upload_user_file_by_url(
+            user, "https://baserow.io/test.txt", storage=storage
+        )
+
+    # Two chunks are enough to exceed the limit, the rest is never downloaded.
+    assert body.downloaded == 8
+    assert UserFile.objects.count() == 0
+    assert not tmpdir.join("user_files").exists()
 
 
 @pytest.mark.django_db

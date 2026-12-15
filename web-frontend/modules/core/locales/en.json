@@ -680,7 +680,7 @@
     "mistralModelIdentifierDescription": "Enter a [Mistral model identifier](https://docs.mistral.ai/models/). For example: `mistral-large-latest`, `mistral-medium-latest`, or `mistral-small-latest`.",
     "ollama": "Ollama",
     "ollamaHostLabel": "Host",
-    "ollamaHostDescription": "Provide the hostname to your [Ollama](https://ollama.com/) server. This typically runs locally on your own device.",
+    "ollamaHostDescription": "Provide the host of your [Ollama](https://ollama.com/) server, for example `https://ollama.example.com`. In a workspace or an AI integration it must be a public address, unless your Baserow installation allows private addresses.",
     "ollamaModelsLabel": "Enabled Models",
     "ollamaModelsDescription": "Provide a comma-separated list of [models installed in Ollama](https://ollama.com/library). A model must be downloaded and installed before Baserow can use it. For example: `gemma3,qwen3,llama3.3`.",
     "ollamaModelIdentifierDescription": "Enter the identifier of a [model installed in Ollama](https://ollama.com/library). For example: `gemma3`, `qwen3`, or `llama3.3`.",

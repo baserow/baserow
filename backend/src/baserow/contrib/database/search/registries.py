@@ -1,6 +1,7 @@
 import time
 from contextlib import nullcontext
 from datetime import datetime, timezone
+from itertools import batched
 from typing import TYPE_CHECKING, Any, Optional, Type
 
 from django.db import router, transaction
@@ -182,17 +183,21 @@ class SearchDataUpdaterType(Instance):
         """
 
         # Ordered to avoid deadlocks when updating the same cells.
-        self.queue_model.objects.bulk_create(
-            [
-                self.queue_model(field_id=field_id, row_id=row_id, **values)
-                for field_id in sorted(set(field_ids))
-                for row_id in sorted(set(row_ids or [None]))
-            ],
-            update_conflicts=True,
-            unique_fields=["field_id", "row_id"],
-            update_fields=["updated_on", *values],
-            batch_size=1000,
+        sorted_row_ids = sorted(set(row_ids or [None]))
+        pending_updates = (
+            self.queue_model(field_id=field_id, row_id=row_id, **values)
+            for field_id in sorted(set(field_ids))
+            for row_id in sorted_row_ids
         )
+        # Created per batch, because `bulk_create` would otherwise hold an object
+        # for every cell in memory at once.
+        for batch in batched(pending_updates, 1000):
+            self.queue_model.objects.bulk_create(
+                batch,
+                update_conflicts=True,
+                unique_fields=["field_id", "row_id"],
+                update_fields=["updated_on", *values],
+            )
 
     def _get_reschedule_flag(self, table_id: int) -> SingletonAutoRescheduleFlag:
         return SingletonAutoRescheduleFlag(

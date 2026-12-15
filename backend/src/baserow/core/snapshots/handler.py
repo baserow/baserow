@@ -845,6 +845,7 @@ class SnapshotHandler:
             workspace_for_user_references=workspace,
             is_duplicate=True,
             exclude_sensitive_data=False,
+            rows_in_temporary_file=True,
         )
         try:
             exported_application = application_type.export_serialized(
@@ -920,6 +921,7 @@ class SnapshotHandler:
             is_duplicate=True,
             exclude_sensitive_data=False,
             restored_by=restored_by,
+            rows_in_temporary_file=True,
         )
         # Temporary set the workspace for the application so that the permissions can
         # be correctly set during the import process.

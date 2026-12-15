@@ -5,7 +5,7 @@ on a free local port.
 
 modes:
   hang_query   logs in, then never answers a query
-  hang_select  answers the schema queries, never answers the select of the rows
+  hang_select  answers the schema queries, never answers the fetch of the rows
   hang_insert, hang_commit  answers every other query, never answers that one
   drop_insert, drop_commit  answers every other query, closes the connection on that one
   reject_commit  answers a commit with a serialization failure
@@ -113,6 +113,7 @@ class FakePostgreSQLServer:
         self.rows = rows
         self.count = count
         self.rows_sent = 0
+        self.cursor_rows = []
         self.stopped = threading.Event()
         self.listener = listen()
         self.port = self.listener.getsockname()[1]
@@ -199,12 +200,16 @@ class FakePostgreSQLServer:
             return result(columns, rows, status)
         if "count(*)" in query:
             return result([("count", 20)], [[self.count]], status)
-        if not query.startswith("select"):
-            return message(b"C", text("SELECT 0")) + message(b"Z", status)
-        if self.mode == "hang_select":
-            return None
-        limit = re.search(r" limit (\d+)$", query)
-        rows = [[i, f"row {i}"] for i in range(1, self.rows + 1)]
-        rows = rows[: int(limit[1])] if limit else rows
-        self.rows_sent += len(rows)
-        return result([("id", 23), ("name", 25)], rows, status)
+        if query.startswith("declare"):
+            limit = re.search(r" limit (\d+)$", query)
+            rows = [[i, f"row {i}"] for i in range(1, self.rows + 1)]
+            self.cursor_rows = rows[: int(limit[1])] if limit else rows
+            return message(b"C", text("DECLARE CURSOR")) + message(b"Z", status)
+        if query.startswith("fetch"):
+            if self.mode == "hang_select":
+                return None
+            size = int(re.search(r"fetch forward (\d+)", query)[1])
+            rows, self.cursor_rows = self.cursor_rows[:size], self.cursor_rows[size:]
+            self.rows_sent += len(rows)
+            return result([("id", 23), ("name", 25)], rows, status)
+        return message(b"C", text("SELECT 0")) + message(b"Z", status)

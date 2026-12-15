@@ -17,6 +17,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from enum import Enum
 from functools import lru_cache
+from itertools import batched
 from typing import TYPE_CHECKING, Iterable, List
 from uuid import uuid4
 
@@ -589,22 +590,26 @@ class SearchHandler:
                     field_id__in=field_ids,
                     row_id__isnull=False,
                 ).update(deletion_workspace_id=workspace_id, updated_on=now)
-            PendingSearchValueUpdate.objects.bulk_create(
-                [
-                    PendingSearchValueUpdate(
-                        field_id=field_id,
-                        row_id=row_id,
-                        deletion_workspace_id=workspace_id,
-                        updated_on=now,
-                    )
-                    for field_id in sorted(field_ids)
-                    for row_id in sorted(row_ids or [None])
-                ],
-                update_conflicts=True,
-                unique_fields=["field_id", "row_id"],
-                update_fields=["updated_on", "deletion_workspace_id"],
-                batch_size=settings.SEARCH_UPDATE_BATCH_SIZE,
+            sorted_row_ids = sorted(row_ids or [None])
+            pending_updates = (
+                PendingSearchValueUpdate(
+                    field_id=field_id,
+                    row_id=row_id,
+                    deletion_workspace_id=workspace_id,
+                    updated_on=now,
+                )
+                for field_id in sorted(field_ids)
+                for row_id in sorted_row_ids
             )
+            # Created per batch, because `bulk_create` would otherwise hold an
+            # object for every cell in memory at once.
+            for batch in batched(pending_updates, settings.SEARCH_UPDATE_BATCH_SIZE):
+                PendingSearchValueUpdate.objects.bulk_create(
+                    batch,
+                    update_conflicts=True,
+                    unique_fields=["field_id", "row_id"],
+                    update_fields=["updated_on", "deletion_workspace_id"],
+                )
 
         transaction.on_commit(mark_for_deletion)
 

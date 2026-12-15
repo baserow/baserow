@@ -13,6 +13,7 @@ import responses
 from advocate.exceptions import UnacceptableAddressException
 from baserow.contrib.database.data_sync.utils import (
     ServerLocalAddressValidator,
+    SpooledRows,
     get_data_sync_request_function,
     get_data_sync_session,
 )
@@ -99,3 +100,21 @@ def test_get_data_sync_request_function_rejects_private_ip():
 def test_get_data_sync_session_rejects_private_ip():
     with pytest.raises(UnacceptableAddressException):
         get_data_sync_session().get("http://10.0.0.1:80/", timeout=5)
+
+
+def test_spooled_rows_can_be_read_more_than_once_in_batches():
+    source_rows = [{"id": 1, "name": "A"}, {"id": 2}, {"id": 3, "name": "C"}]
+
+    with SpooledRows(iter(source_rows), batch_size=2) as rows:
+        assert len(rows) == 3
+        assert rows.property_keys == {"id", "name"}
+        assert list(rows.batches()) == [tuple(source_rows[:2]), (source_rows[2],)]
+        assert list(rows) == source_rows
+        assert list(rows) == source_rows
+
+
+def test_spooled_rows_without_rows():
+    with SpooledRows(iter([]), batch_size=2) as rows:
+        assert len(rows) == 0
+        assert rows.property_keys == set()
+        assert list(rows) == []

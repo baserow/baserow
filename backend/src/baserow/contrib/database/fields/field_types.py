@@ -4578,12 +4578,16 @@ class LinkRowFieldType(
             through_model_fields = through_model._meta.get_fields()
             current_field_name = through_model_fields[1].name
             relation_field_name = through_model_fields[2].name
-            for relation in through_model.objects.filter(
-                Q(**{f"{relation_field_name}__trashed": False})
+            # Only the ids are fetched, in chunks, because a model instance for
+            # every relation takes a lot of memory for a table with many of them.
+            for row_id, relation_id in (
+                through_model.objects.filter(
+                    Q(**{f"{relation_field_name}__trashed": False})
+                )
+                .values_list(f"{current_field_name}_id", f"{relation_field_name}_id")
+                .iterator(chunk_size=2000)
             ):
-                cache[cache_entry][
-                    getattr(relation, f"{current_field_name}_id")
-                ].append(getattr(relation, f"{relation_field_name}_id"))
+                cache[cache_entry][row_id].append(relation_id)
 
         return cache[cache_entry][row.id]
 
@@ -6430,10 +6434,12 @@ class MultipleSelectFieldType(
             through_model_fields = through_model._meta.get_fields()
             current_field_name = through_model_fields[1].name
             relation_field_name = through_model_fields[2].name
-            for relation in through_model.objects.all():
-                cache[cache_entry][
-                    getattr(relation, f"{current_field_name}_id")
-                ].append(getattr(relation, f"{relation_field_name}_id"))
+            # Only the ids are fetched, in chunks, because a model instance for
+            # every relation takes a lot of memory for a table with many of them.
+            for row_id, relation_id in through_model.objects.values_list(
+                f"{current_field_name}_id", f"{relation_field_name}_id"
+            ).iterator(chunk_size=2000):
+                cache[cache_entry][row_id].append(relation_id)
 
         return cache[cache_entry][row.id]
 
@@ -8611,11 +8617,13 @@ class MultipleCollaboratorsFieldType(
                     )
                     .values("id")
                 }
-            ).select_related(relation_field_name)
-            for relation in users_relation:
-                cache[cache_entry][
-                    getattr(relation, f"{current_field_name}_id")
-                ].append(getattr(relation, relation_field_name).email)
+            )
+            # Only the values are fetched, in chunks, because a model instance for
+            # every relation takes a lot of memory for a table with many of them.
+            for row_id, email in users_relation.values_list(
+                f"{current_field_name}_id", f"{relation_field_name}__email"
+            ).iterator(chunk_size=2000):
+                cache[cache_entry][row_id].append(email)
         return cache[cache_entry][row.id]
 
     def set_import_serialized_value(

@@ -112,6 +112,24 @@ describe('Microsoft integration', () => {
     expect(detail).toBe('microsoftIntegrationForm.workAccount')
   })
 
+  test('adds no separator when the email is the account name', async () => {
+    const wrapper = await mountForm(
+      connected({ account_name: 'alice@contoso.com' })
+    )
+
+    const detail = wrapper.find('.oauth-account-form__account-detail').text()
+    expect(detail).toBe('microsoftIntegrationForm.workAccount')
+  })
+
+  test('separates the email from the account type', async () => {
+    const wrapper = await mountForm(connected())
+
+    const detail = wrapper.find('.oauth-account-form__account-detail').text()
+    expect(detail).toMatch(
+      /^alice@contoso\.com\s*·\s*microsoftIntegrationForm\.workAccount$/
+    )
+  })
+
   test('passes the sign-in through to the shared form', async () => {
     const popup = { location: {}, closed: false, close: vi.fn() }
     vi.spyOn(window, 'open').mockReturnValue(popup)

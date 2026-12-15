@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix the error shown when leaving the page while a field is still saving, and keep the page and a button field's action edits in line with the save.",
+    "issue_origin": "github",
+    "issue_number": 7172,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}

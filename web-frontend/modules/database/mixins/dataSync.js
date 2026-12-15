@@ -37,6 +37,14 @@ export default {
     },
   },
   methods: {
+    getCustomHumanReadableJobState(jobState) {
+      const translations = {
+        'data-sync-fetching-rows': this.$t('dataSyncRuns.stateFetchingRows'),
+        'data-sync-writing-rows': this.$t('dataSyncRuns.stateWritingRows'),
+        'data-sync-deleting-rows': this.$t('dataSyncRuns.stateDeletingRows'),
+      }
+      return translations[jobState] || this.$t('job.stateStarted')
+    },
     toggleVisibleField(key) {
       const index = this.syncedProperties.findIndex((f) => key === f)
       if (index > -1) {

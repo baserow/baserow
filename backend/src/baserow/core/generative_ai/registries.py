@@ -378,6 +378,14 @@ class FileHandler:
                 )
 
 
+class InstanceProviderSettings(dict):
+    """
+    Provider settings configured for the whole instance: by an instance admin, or
+    with environment variables. Settings in a plain dict are taken as set by a
+    workspace or an AI integration.
+    """
+
+
 @dataclass(frozen=True)
 class ResolvedModelSettings:
     """The connection settings of a model, and whose credentials they are."""
@@ -538,13 +546,52 @@ class GenerativeAIModelType(Instance):
             An authoritative empty value suppresses the environment fallback.
         """
 
+        configured, value, _ = self._resolve_configured_setting(
+            workspace, key, settings_override, feature_type, state
+        )
+        return configured, value
+
+    def is_instance_setting(
+        self,
+        workspace: Optional[Workspace],
+        key: str,
+        settings_override: Optional[dict[str, Any]] = None,
+    ) -> bool:
+        """
+        Tell who configured a connection setting, like a provider URL.
+
+        :param workspace: The workspace scope, or None for instance settings.
+        :param key: The provider setting to resolve.
+        :param settings_override: Explicit provider settings supplied by the caller.
+        :returns: True when the value `get_configured_setting` resolves, or the
+            environment setting used without one, was configured for the whole
+            instance. False when a workspace or an AI integration set it.
+        """
+
+        return self._resolve_configured_setting(workspace, key, settings_override)[2]
+
+    def _resolve_configured_setting(
+        self,
+        workspace: Optional[Workspace],
+        key: str,
+        settings_override: Optional[dict[str, Any]] = None,
+        feature_type: str | None = None,
+        state: Optional[ScopedAIProviderState] = None,
+    ) -> tuple[bool, Any, bool]:
+        # `get_configured_setting`, and whether the value belongs to the instance:
+        # an instance provider, `InstanceProviderSettings`, or no value at all,
+        # which leaves the environment setting. Models can mix both scopes, so
+        # they're never reported as the instance's.
         model_settings_override = None
         if settings_override is not None and key in settings_override:
+            is_instance_override = isinstance(
+                settings_override, InstanceProviderSettings
+            )
             if key != "models":
-                return True, settings_override[key]
+                return True, settings_override[key], is_instance_override
             complete_override = self._get_complete_provider_settings(settings_override)
             if complete_override is not None:
-                return True, complete_override["models"]
+                return True, complete_override["models"], False
             model_settings_override = settings_override[key]
 
         if state is None:
@@ -559,12 +606,12 @@ class GenerativeAIModelType(Instance):
             if legacy_settings is not None:
                 # Legacy settings that could not be imported still own their
                 # connection and models independently of the instance provider.
-                return True, legacy_settings.get(key)
+                return True, legacy_settings.get(key), False
         instance_provider = instance_providers.get(self.type)
         if workspace_provider is None and instance_provider is None:
             if model_settings_override is not None:
-                return True, model_settings_override
-            return False, None
+                return True, model_settings_override, False
+            return False, None, True
 
         if key == "models":
             workspace_models = []
@@ -602,7 +649,7 @@ class GenerativeAIModelType(Instance):
                     for model in model_settings_override
                     if model in effective_model_set
                 ]
-            return True, effective_models
+            return True, effective_models, False
 
         provider = None
         if workspace_provider is not None and workspace_provider.is_active:
@@ -614,8 +661,12 @@ class GenerativeAIModelType(Instance):
         ):
             provider = instance_provider
         if provider is None:
-            return True, None
-        return True, self._get_provider_setting(provider, key)
+            return True, None, False
+        return (
+            True,
+            self._get_provider_setting(provider, key),
+            provider.workspace_id is None,
+        )
 
     @staticmethod
     def _get_provider_setting(provider: Any, key: str) -> Any:
@@ -625,7 +676,7 @@ class GenerativeAIModelType(Instance):
 
     def _get_provider_settings(self, provider: Any) -> dict[str, Any]:
         extra_setting_names = AI_PROVIDER_TYPES[self.type]["extra_settings"]
-        return {
+        provider_settings = {
             "api_key": provider.api_key,
             "models": [
                 model.model_identifier
@@ -634,6 +685,9 @@ class GenerativeAIModelType(Instance):
             ],
             **{name: provider.extra_settings.get(name) for name in extra_setting_names},
         }
+        if provider.workspace_id is None:
+            return InstanceProviderSettings(provider_settings)
+        return provider_settings
 
     def _get_complete_legacy_workspace_settings(
         self, workspace: Optional[Workspace]
@@ -808,18 +862,20 @@ class GenerativeAIModelType(Instance):
                 # provider getters do; import validation must not alter them here.
                 api_key_setting = environment_settings["api_key"]
                 return ResolvedModelSettings(
-                    {
-                        "api_key": getattr(settings, api_key_setting)
-                        if api_key_setting
-                        else None,
-                        "models": getattr(settings, environment_settings["models"]),
-                        **{
-                            name: getattr(settings, setting_name)
-                            for name, setting_name in environment_settings[
-                                "extra_settings"
-                            ].items()
-                        },
-                    },
+                    InstanceProviderSettings(
+                        {
+                            "api_key": getattr(settings, api_key_setting)
+                            if api_key_setting
+                            else None,
+                            "models": getattr(settings, environment_settings["models"]),
+                            **{
+                                name: getattr(settings, setting_name)
+                                for name, setting_name in environment_settings[
+                                    "extra_settings"
+                                ].items()
+                            },
+                        }
+                    ),
                     True,
                 )
 

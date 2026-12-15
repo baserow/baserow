@@ -39,6 +39,9 @@ from .registries import webhook_event_type_registry
 from .typing import EventConfigItem
 from .validators import get_webhook_request_function
 
+WEBHOOK_CALL_LOG_MAX_BODY_BYTES = 5 * 1024 * 1024
+WEBHOOK_CALL_LOG_TRUNCATED_MARKER = "\n[truncated at 5 MB]"
+
 if TYPE_CHECKING:
     from baserow.contrib.database.webhooks.registries import WebhookEventType
 
@@ -428,7 +431,23 @@ class WebhookHandler:
             headers=headers,
             json=payload,
             timeout=settings.BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS,
+            stream=True,
         )
+        # The body only ends up in the call log, so no more of the final response
+        # is read than what's kept there. The body of a redirect is still read
+        # completely by `requests` before it follows it.
+        body = bytearray()
+        try:
+            for chunk in response.iter_content(chunk_size=64 * 1024):
+                body += chunk
+                if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
+                    break
+        finally:
+            response.close()
+        content = bytes(body[:WEBHOOK_CALL_LOG_MAX_BODY_BYTES])
+        if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
+            content += WEBHOOK_CALL_LOG_TRUNCATED_MARKER.encode()
+        response._content = content
 
         if response.history:
             # If there is a redirect, response.request will point to the final request
@@ -506,10 +525,20 @@ class WebhookHandler:
         Helper function, which will format a requests request object.
         """
 
+        body = request.body or "{}"
+        if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
+            # Formatting a large body would create several copies of it in memory.
+            body = body[:WEBHOOK_CALL_LOG_MAX_BODY_BYTES]
+            if isinstance(body, bytes):
+                body = body.decode("utf-8", errors="replace")
+            body += WEBHOOK_CALL_LOG_TRUNCATED_MARKER
+        else:
+            body = json.dumps(json.loads(body), indent=4)
+
         return "{}\r\n{}\r\n\r\n{}".format(
             request.method + " " + request.url,
             "\r\n".join("{}: {}".format(k, v) for k, v in request.headers.items()),
-            json.dumps(json.loads(request.body or "{}"), indent=4),
+            body,
         )
 
     def format_response(self, response: Response) -> str:

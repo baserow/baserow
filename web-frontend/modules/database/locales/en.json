@@ -1296,7 +1296,10 @@
     "triggerManual": "Manual",
     "triggerPeriodic": "Periodic",
     "byUser": "by {name}",
-    "duration": "{seconds}s"
+    "duration": "{seconds}s",
+    "stateFetchingRows": "Fetching rows from the source...",
+    "stateWritingRows": "Updating the table...",
+    "stateDeletingRows": "Removing deleted rows..."
   },
   "configureDataSyncVisibleFields": {
     "title": "Change synced fields",

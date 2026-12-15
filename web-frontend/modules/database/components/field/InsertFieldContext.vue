@@ -6,6 +6,7 @@
     :force-typed="forcedType"
     :all-fields-in-table="allFieldsInTable"
     :database="database"
+    apply-initial-field-options
     @field-created="$emit('field-created', $event)"
     @field-created-callback-done="updateInsertedFieldOrder"
   ></CreateFieldContext>

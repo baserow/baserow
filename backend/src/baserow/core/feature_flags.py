@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
 
 FF_ENABLE_ALL = "*"
+FF_GOOGLE_INTEGRATION = "google-integration"
 FF_MICROSOFT_INTEGRATION = "microsoft-integration"
 
 

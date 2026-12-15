@@ -13,7 +13,9 @@ from rest_framework.status import (
     HTTP_404_NOT_FOUND,
 )
 
+from baserow.contrib.database.export.handler import ExportHandler
 from baserow.contrib.database.export.models import ExportJob
+from baserow.contrib.database.views.models import View
 from baserow_premium.api.views.signers import export_public_view_signer
 
 
@@ -96,6 +98,48 @@ def test_create_public_view_export_respecting_view_password(
         HTTP_BASEROW_VIEW_AUTHORIZATION=f"JWT {public_view_token}",
     )
     assert response.status_code == HTTP_200_OK
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("change", [None, "password", "slug"])
+def test_queued_public_view_export_stops_after_password_or_slug_change(
+    api_client, premium_data_fixture, tmpdir, change
+):
+    (
+        grid,
+        public_view_token,
+    ) = premium_data_fixture.create_public_password_protected_grid_view_with_token(
+        password="12345678",
+        allow_public_export=True,
+    )
+    response = api_client.post(
+        reverse("api:premium:view:export_public_view", kwargs={"slug": grid.slug}),
+        data={"exporter_type": "csv"},
+        format="json",
+        HTTP_BASEROW_VIEW_AUTHORIZATION=f"JWT {public_view_token}",
+    )
+    assert response.status_code == HTTP_200_OK
+    job = ExportJob.objects.get(
+        id=export_public_view_signer.loads(response.json()["id"])
+    )
+
+    if change == "password":
+        grid.set_password("new-password")
+    elif change == "slug":
+        grid.slug = View.create_new_slug()
+    grid.save()
+
+    storage = FileSystemStorage(location=str(tmpdir), base_url="http://localhost")
+    with patch("baserow.core.storage.get_default_storage", return_value=storage):
+        ExportHandler.run_export_job(job)
+
+    job.refresh_from_db()
+    if change is None:
+        assert job.state == "finished"
+    else:
+        assert job.state == "failed"
+        assert job.exported_file_name is None
 
 
 @pytest.mark.django_db

@@ -35,15 +35,18 @@ def _field_carries_files(field) -> bool:
 
 @receiver(rows_created)
 def on_rows_created(sender, rows, before, user, table, **kwargs):
+    # Counted now, so that the rows aren't kept in memory until the commit.
+    row_count = len(rows)
     transaction.on_commit(
-        lambda: update_table_usage.delay(table.id, row_count=len(rows))
+        lambda: update_table_usage.delay(table.id, row_count=row_count)
     )
 
 
 @receiver(rows_deleted)
 def on_rows_deleted(sender, rows, user, table, **kwargs):
+    row_count = len(rows)
     transaction.on_commit(
-        lambda: update_table_usage.delay(table.id, row_count=-len(rows))
+        lambda: update_table_usage.delay(table.id, row_count=-row_count)
     )
 
 

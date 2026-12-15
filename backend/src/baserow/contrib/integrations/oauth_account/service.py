@@ -257,7 +257,11 @@ class OAuthAccountService:
                 )
             )
             integration = CreateIntegrationActionType.do(
-                user, self.integration_type, application, name=name
+                user,
+                self.integration_type,
+                application,
+                name=name,
+                **self.integration_type.get_sign_in_creation_values(),
             )
             # The same instance the creation is broadcast with, on commit, so
             # other editors see it connected.
