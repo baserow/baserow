@@ -16,8 +16,27 @@
       @update:selected-index="selectedTabIndex = $event"
     ></Tabs>
     <!-- v-show keeps the connections loaded while the other tab is open. -->
-    <McpOAuthConnections v-show="showOAuth" @loaded="connectionsLoaded" />
+    <McpOAuthConnections
+      v-show="showOAuth"
+      :key="oauthAttempt"
+      @loaded="connectionsLoaded"
+    />
     <div v-if="showOAuth && !oauthLoaded" class="loading"></div>
+    <Alert
+      v-if="showOAuth && oauthFailed"
+      type="error"
+      data-test="mcp-oauth-load-failed"
+    >
+      <template #title>{{
+        $t('mcpEndpointSettings.oauthLoadFailedTitle')
+      }}</template>
+      {{ $t('mcpEndpointSettings.oauthLoadFailedMessage') }}
+      <template #actions>
+        <button class="alert__actions-button-text" @click="retryOAuth">
+          {{ $t('mcpEndpointSettings.retry') }}
+        </button>
+      </template>
+    </Alert>
     <div
       v-if="hasEndpoints"
       v-show="showEndpoints"
@@ -56,6 +75,8 @@ export default {
   data() {
     return {
       oauthLoaded: false,
+      oauthFailed: false,
+      oauthAttempt: 0,
       selectedTabIndex: 0,
       endpoints: [],
     }
@@ -73,12 +94,15 @@ export default {
   },
   /**
    * Fetches the user's existing key based endpoints. They still work, but new ones
-   * can't be created anymore.
+   * can't be created anymore. Endpoints in a workspace the user has left are
+   * skipped: they no longer work and the backend refuses to delete them.
    */
   async mounted() {
     try {
       const { data } = await McpEndpointService(this.$client).fetchAll()
-      this.endpoints = data
+      this.endpoints = data.filter((endpoint) =>
+        this.$store.getters['workspace/get'](endpoint.workspace_id)
+      )
     } catch (error) {
       this.handleError(error, 'endpoint')
     }
@@ -90,9 +114,18 @@ export default {
      */
     connectionsLoaded(success) {
       this.oauthLoaded = true
+      this.oauthFailed = !success
       if (!success) {
         this.selectedTabIndex = 1
       }
+    },
+    /**
+     * Mounts the OAuth connections again, which fetches them again.
+     */
+    retryOAuth() {
+      this.oauthLoaded = false
+      this.oauthFailed = false
+      this.oauthAttempt++
     },
     /**
      * Called when a endpoint is already deleted. It must then be removed from the

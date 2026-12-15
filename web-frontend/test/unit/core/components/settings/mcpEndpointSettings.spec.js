@@ -102,13 +102,38 @@ describe('McpEndpointSettings', () => {
     expect(oauth(wrapper).isVisible()).toBe(true)
   })
 
-  test('lists an endpoint whose workspace the user has left', async () => {
+  test('hides endpoints in a workspace the user has left', async () => {
     const wrapper = await mount({
       endpoints: [{ ...endpoint, workspace_id: 99 }],
     })
-    await tabs(wrapper)[1].trigger('click')
 
-    expect(endpointList(wrapper).text()).toContain('Old endpoint')
+    expect(tabs(wrapper)).toHaveLength(0)
+    expect(endpointList(wrapper).exists()).toBe(false)
+  })
+
+  test('shows an error with a retry when OAuth fails and there are no endpoints', async () => {
+    await seedWorkspaces(testApp.store, [{ id: 1, name: 'Workspace' }])
+    testApp.dontFailOnErrorResponses()
+    testApp.mock.onGet('/mcp/oauth/connections/').replyOnce(500, {})
+    testApp.mock.onGet('/mcp/oauth/connections/').reply(200, {
+      mcp_url: 'https://api.example.com/mcp',
+      connections: [],
+    })
+    testApp.mock.onGet('/mcp/endpoints/').reply(200, [])
+    const wrapper = await testApp.mount(McpEndpointSettings)
+    await flushPromises()
+
+    const failed = wrapper.find('[data-test="mcp-oauth-load-failed"]')
+    expect(failed.exists()).toBe(true)
+    expect(oauth(wrapper).exists()).toBe(false)
+
+    await failed.find('button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="mcp-oauth-load-failed"]').exists()).toBe(
+      false
+    )
+    expect(oauth(wrapper).isVisible()).toBe(true)
   })
 
   test('opens the endpoints tab when the OAuth connections fail to load', async () => {

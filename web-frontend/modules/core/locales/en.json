@@ -1978,7 +1978,10 @@
     "oauthTab": "OAuth",
     "endpointTab": "Endpoint",
     "deprecatedTitle": "Key based endpoints are being removed",
-    "deprecatedMessage": "New endpoints can no longer be created, and the ones below will stop working in a future release. Connect your MCP client with the URL from the OAuth tab instead."
+    "deprecatedMessage": "New endpoints can no longer be created, and the ones below will stop working in a future release. Connect your MCP client with the URL from the OAuth tab instead.",
+    "oauthLoadFailedTitle": "Couldn't load the MCP server details",
+    "oauthLoadFailedMessage": "The URL and connected apps could not be loaded.",
+    "retry": "Retry"
   },
   "mcpOAuthConnections": {
     "title": "Connect an AI tool",
