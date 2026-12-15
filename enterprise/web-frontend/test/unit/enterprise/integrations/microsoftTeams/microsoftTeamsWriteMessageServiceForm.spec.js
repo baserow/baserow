@@ -107,7 +107,7 @@ describe('Microsoft Teams write message service form', () => {
     const needsConfirmation =
       formula.props('mode') !== 'raw' && formula.props('value')
     await input.findComponent({ name: 'ButtonText' }).trigger('click')
-    if (needsConfirmation) {
+    if (needsConfirmation && formula.props('mode') !== 'raw') {
       await formula
         .findComponent({ name: 'FormulaInputModeChangeModal' })
         .findAllComponents({ name: 'Button' })[1]
@@ -155,6 +155,109 @@ describe('Microsoft Teams write message service form', () => {
     expect(wrapper.vm.values.destination_label).toBe('General · Marketing')
     // Only the message is a formula input: the team and channel are lists.
     expect(wrapper.findAll('.formula-input-field__editor')).toHaveLength(1)
+  })
+
+  test('switching a fixed team ID to formula mode keeps the channel picker', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [{ id: 't1', name: 'Marketing' }])
+    testApp.mock
+      .onGet(/channels\/$/)
+      .reply(200, [{ id: 'c1', name: 'General' }])
+    const wrapper = await mountForm({
+      team_id: rawId('t1'),
+      channel_id: rawId('c1'),
+    })
+
+    await toggle(wrapper, 'team_id')
+
+    expect(wrapper.vm.values.team_id).toEqual({
+      formula: "'t1'",
+      mode: 'simple',
+    })
+    expect(wrapper.vm.values.channel_id).toEqual(rawId('c1'))
+    expect(
+      destination(wrapper, 'channel_id')
+        .findComponent({ name: 'Dropdown' })
+        .exists()
+    ).toBe(true)
+    expect(destination(wrapper, 'channel_id').text()).toContain('General')
+    expect(destination(wrapper, 'channel_id').text()).toContain(
+      'microsoftTeamsForm.useFormula'
+    )
+  })
+
+  test('a team mode round trip preserves both IDs and the destination label', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [{ id: 't1', name: 'Marketing' }])
+    testApp.mock
+      .onGet(/channels\/$/)
+      .reply(200, [{ id: 'c1', name: 'General' }])
+    const wrapper = await mountForm({
+      team_id: rawId('t1'),
+      channel_id: rawId('c1'),
+      destination_label: 'General · Marketing',
+    })
+
+    await toggle(wrapper, 'team_id')
+    await toggle(wrapper, 'team_id')
+
+    expect(wrapper.vm.values.team_id).toEqual(rawId('t1'))
+    expect(wrapper.vm.values.channel_id).toEqual(rawId('c1'))
+    expect(wrapper.vm.values.destination_label).toBe('General · Marketing')
+    expect(
+      destination(wrapper, 'channel_id')
+        .findComponent({ name: 'Dropdown' })
+        .exists()
+    ).toBe(true)
+  })
+
+  test('selecting another team clears the channel without changing its formula mode', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [
+      { id: 't1', name: 'Marketing' },
+      { id: 't2', name: 'Sales' },
+    ])
+    const wrapper = await mountForm({
+      team_id: rawId('t1'),
+      channel_id: { formula: "get('previous_node.1.channel')", mode: 'simple' },
+    })
+
+    pick(wrapper, 'team_id', 't2')
+    await flushPromises()
+
+    expect(wrapper.vm.values.channel_id).toEqual({
+      formula: '',
+      mode: 'simple',
+    })
+    expect(
+      destination(wrapper, 'channel_id')
+        .find('.formula-input-field__editor')
+        .exists()
+    ).toBe(true)
+  })
+
+  test('an unknown team disables the channel list without changing the channel mode', async () => {
+    testApp.mock.onGet(/teams\/$/).reply(200, [{ id: 't1', name: 'Marketing' }])
+    testApp.mock.onGet(/channels\/$/).reply(200, [])
+    const wrapper = await mountForm({
+      team_id: { formula: "get('previous_node.1.team')", mode: 'simple' },
+      channel_id: rawId('c1'),
+    })
+    await toggle(wrapper, 'team_id')
+
+    const channel = destination(wrapper, 'channel_id')
+    const list = channel.findComponent({ name: 'Dropdown' })
+    expect(list.exists()).toBe(true)
+    expect(list.props('disabled')).toBe(true)
+    expect(list.props('placeholder')).toBe('microsoftTeamsForm.chooseTeamFirst')
+    expect(channel.find('.formula-input-field__editor').exists()).toBe(false)
+    expect(wrapper.vm.values.channel_id).toEqual(rawId('c1'))
+    expect(channel.text()).toContain('microsoftTeamsForm.useFormula')
+
+    await toggle(wrapper, 'channel_id')
+    expect(channel.find('.formula-input-field__editor').exists()).toBe(true)
+    expect(channel.text()).toContain('microsoftTeamsForm.pickFromList')
+    await toggle(wrapper, 'channel_id')
+    expect(channel.findComponent({ name: 'Dropdown' }).props('disabled')).toBe(
+      true
+    )
   })
 
   test('picking another team clears the channel', async () => {

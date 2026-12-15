@@ -129,7 +129,7 @@
               size="small"
               button-type="button"
               :disabled="disabled"
-              @click="toggle"
+              @click="toggleDestination('team_id', toggle)"
             >
               {{
                 mode === 'raw'
@@ -159,11 +159,17 @@
         >
           <template #raw-input="{ value, input, disabled, readOnly }">
             <Dropdown
-              v-if="canPick('channel_id')"
-              :value="value"
-              :disabled="disabled || readOnly"
+              v-if="pickersAvailable"
+              :value="pickedTeamId ? value : null"
+              :disabled="disabled || readOnly || !pickedTeamId"
               :loading="channels.loading"
-              :placeholder="$t('microsoftTeamsForm.channelPlaceholder')"
+              :placeholder="
+                $t(
+                  pickedTeamId
+                    ? 'microsoftTeamsForm.channelPlaceholder'
+                    : 'microsoftTeamsForm.chooseTeamFirst'
+                )
+              "
               show-search
               @input="pickChannel($event, input)"
             >
@@ -190,14 +196,12 @@
               size="small"
               button-type="button"
               :disabled="disabled"
-              @click="toggle"
+              @click="toggleDestination('channel_id', toggle)"
             >
               {{
                 mode === 'raw'
                   ? $t('microsoftTeamsForm.useFormula')
-                  : canPick('channel_id')
-                    ? $t('microsoftTeamsForm.pickFromList')
-                    : $t('microsoftTeamsForm.useId')
+                  : $t('microsoftTeamsForm.pickFromList')
               }}
             </ButtonText>
           </template>
@@ -253,7 +257,7 @@
             size="small"
             button-type="button"
             :disabled="disabled"
-            @click="toggle"
+            @click="toggleDestination('chat_id', toggle)"
           >
             {{
               mode === 'raw'
@@ -408,7 +412,7 @@ export default {
       )
     },
     pickedTeamId() {
-      return this.pickable('team_id')
+      return this.pickersAvailable
         ? literalFromFormula(this.values.team_id)
         : null
     },
@@ -495,8 +499,30 @@ export default {
     pickable(field) {
       return this.canPick(field) && !this.isFormula(field)
     },
+    /** Keep fixed IDs when only their input mode changes. */
+    toggleDestination(field, toggle) {
+      const value = this.values[field]
+      const id = literalFromFormula(value)
+      if (value.mode !== 'raw' && id !== null) {
+        this.updateDestination(field, { ...value, ...formulaForId(id) })
+      } else {
+        toggle()
+      }
+    },
+    /** Preserve labels for mode changes; invalidate a channel for a new team ID. */
     updateDestination(field, value) {
+      const previousId = literalFromFormula(this.values[field])
+      const nextId = literalFromFormula(value)
       this.values[field] = value
+      if (previousId !== nextId) {
+        this.values.destination_label = ''
+        if (field === 'team_id' && previousId && nextId) {
+          this.clearChannel()
+        }
+      }
+    },
+    clearChannel() {
+      this.values.channel_id = { ...this.values.channel_id, formula: '' }
       this.values.destination_label = ''
     },
     /**
@@ -544,8 +570,7 @@ export default {
       if (teamId === literalFromFormula(this.values.team_id)) return
       input(teamId)
       // The channel belongs to the team.
-      this.values.channel_id = formulaForId('')
-      this.values.destination_label = ''
+      this.clearChannel()
     },
     pickChannel(channelId, input) {
       const channel = this.channels.items.find(({ id }) => id === channelId)

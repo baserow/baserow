@@ -1335,6 +1335,7 @@
     "automatic": "Automatic"
   },
   "microsoftTeamsForm": {
+    "chooseTeamFirst": "Choose a team first",
     "alertMessage": "Sign in with Microsoft to send messages as your work or school account.",
     "integrationLabel": "Microsoft account",
     "sentAs": "Sent as {name} ({email}).",
