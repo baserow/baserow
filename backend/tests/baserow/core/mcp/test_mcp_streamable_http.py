@@ -648,3 +648,4 @@ def test_client_hanging_up_mid_body_ends_the_request_quietly(data_fixture, path)
     async_to_sync(BaserowMCPServer().sse_app())(scope, receive, send)
 
     assert sent == []
+    assert messages == []
