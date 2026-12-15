@@ -331,6 +331,9 @@ class BaserowMCPServer:
                     try:
                         body = await request.body()
                     except ClientDisconnect:
+                        logger.debug(
+                            "MCP client disconnected before sending the full body."
+                        )
                         return
                     if _is_initialize(body):
                         server.capture_event(endpoint, "mcp_connected", {})

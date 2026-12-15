@@ -199,6 +199,9 @@ class DjangoChannelsSseServerTransport:
         try:
             body = await request.body()
         except ClientDisconnect:
+            logger.debug(
+                f"Client disconnected before sending the full body: {session_id}"
+            )
             return
         logger.debug(f"Received JSON: {body}")
         channel_layer = get_channel_layer()
