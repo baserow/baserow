@@ -2,6 +2,11 @@ import { Registerable } from '@baserow/modules/core/registry'
 import { getCoreGroup } from '@baserow/modules/core/serviceTypes'
 
 export class WorkflowActionType extends Registerable {
+  /** Whether the type is offered for new actions; saved actions stay registered. */
+  isEnabled() {
+    return true
+  }
+
   get form() {
     return null
   }

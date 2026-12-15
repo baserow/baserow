@@ -5,6 +5,17 @@ Google integrations connect accounts for Gmail actions. They use Baserow's
 reconnection, token refresh, permissions, and the lifecycle of copied connections.
 Calendar actions, attachments, replies and sender aliases are not supported.
 
+## Enable the feature
+
+Google integrations and Gmail actions are disabled by default. Add
+`google-integration` to `FEATURE_FLAGS` on the backend, workers and frontend,
+then restart them. Preserve any other enabled flags. `FEATURE_FLAGS=*` also
+includes Google/Gmail, so remove the wildcard to disable this feature.
+
+Turning the flag off hides Google/Gmail from creation menus and prevents account
+creation, OAuth sign-in and sending through existing integrations. Saved
+integrations and workflows remain stored for when the flag is enabled again.
+
 ## Before you start
 
 Use a Google account that you can add as a test user. The account used to create the
@@ -80,7 +91,9 @@ for the web-client configuration.
 
 For a local test, use a custom client:
 
-1. Open a Baserow Automation application, then open its **Integrations** settings.
+1. Open a Baserow Automation or Application Builder application, then open its
+   **Integrations** settings. Database button actions also offer integration
+   creation and editing from their integration dropdown.
 2. Add a **Google** integration and give it a recognizable name.
 3. Choose **Custom client**, then paste the **Client ID** and **Client secret**
    from Google into the corresponding fields.
@@ -97,7 +110,8 @@ Builders do not need to enter the installation's secret in each integration.
 
 ## Test a Gmail action
 
-1. Add a **Gmail send email** action to an Automation workflow.
+1. Add a **Gmail send email** action to an Automation workflow, an Application
+   Builder workflow, or a Database button field.
 2. Select the connected Google integration.
 3. If Baserow asks for Gmail sending permission, sign in through the action's
    account form and grant that permission.

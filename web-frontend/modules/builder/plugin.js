@@ -106,6 +106,7 @@ import {
   TableThemeConfigBlockType,
 } from '@baserow/modules/builder/themeConfigBlockTypes'
 import {
+  GoogleGmailSendEmailWorkflowActionType,
   CreateRowWorkflowActionType,
   NotificationWorkflowActionType,
   OpenPageWorkflowActionType,
@@ -395,6 +396,10 @@ export default defineNuxtPlugin({
     $registry.register(
       'workflowAction',
       new SlackWriteMessageWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleGmailSendEmailWorkflowActionType(context)
     )
 
     $registry.register(

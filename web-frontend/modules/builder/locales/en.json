@@ -579,11 +579,11 @@
     "namePlaceholder": "Source name",
     "nameLabel": "Name",
     "actionLabel": "Action",
-    "integrationLabel": "Connection",
+    "integrationLabel": "Integration",
     "authenticationLabel": "Authentication",
     "noAuthentication": "No authentication",
     "servicePlaceholder": "Choose action...",
-    "integrationPlaceholder": "Choose connection...",
+    "integrationPlaceholder": "Choose integration...",
     "searchActionPlaceholder": "Search actions",
     "noActionsFound": "No actions found",
     "errorUniqueName": "Data source name must be unique."

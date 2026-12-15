@@ -1300,6 +1300,7 @@ class DatabaseApplicationType(ApplicationType):
                 cache=integration_cache,
                 files_zip=files_zip,
                 storage=storage,
+                import_export_config=import_export_config,
             )
             progress.increment(state=IMPORT_SERIALIZED_IMPORTING)
 
