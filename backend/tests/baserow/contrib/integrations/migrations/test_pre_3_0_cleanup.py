@@ -1,11 +1,12 @@
 from django.core.exceptions import FieldDoesNotExist
+from django.db import IntegrityError, transaction
 
 import pytest
 
 
 @pytest.mark.once_per_day_in_ci
 def test_mapping_null_remains_disabled(migrator, data_fixture, teardown_table_metadata):
-    """Normalize mappings and retire the flag without breaking old ORM writers."""
+    """Constrain normalized mappings and retire the flag while retaining its column."""
     old = migrator.migrate(
         [("integrations", "0050_googlegmailsendemailservice_googleintegration")]
     )
@@ -53,13 +54,15 @@ def test_mapping_null_remains_disabled(migrator, data_fixture, teardown_table_me
         value_is_formula=True,
     )
     assert CurrentFilter.objects.get(pk=legacy_filter.pk).value["mode"] == "simple"
-    # A late 3.0 import must remain accepted during rollout.
-    Mapping._base_manager.filter(pk=rows[0].pk).update(enabled=None)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Mapping._base_manager.filter(pk=rows[0].pk).update(enabled=None)
     reversed_state = migrator.migrate(
         [("integrations", "0050_googlegmailsendemailservice_googleintegration")]
     )
     Mapping = reversed_state.apps.get_model("integrations", "LocalBaserowTableServiceFieldMapping")
     assert Mapping._meta.get_field("enabled").null is True
+    assert Mapping._base_manager.get(pk=rows[0].pk).enabled is False
+    Mapping._base_manager.filter(pk=rows[0].pk).update(enabled=None)
     assert Mapping._base_manager.get(pk=rows[0].pk).enabled is None
 
     ReversedFilter = reversed_state.apps.get_model("integrations", "LocalBaserowTableServiceFilter")

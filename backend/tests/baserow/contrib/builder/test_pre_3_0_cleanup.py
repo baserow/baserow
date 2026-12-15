@@ -1,16 +1,14 @@
 from importlib import import_module
 
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 
 import pytest
 
 
 @pytest.mark.once_per_day_in_ci
-def test_styles_backfill_batches_resumes_and_preserves_old_writes(
-    migrator, monkeypatch
-):
-    """Bound large backfills, resume committed batches, and allow 3.0 NULL writes."""
+def test_styles_backfill_batches_resumes_and_enforces_not_null(migrator, monkeypatch):
+    """Bound and resume backfills, enforce NOT NULL, and restore nullability on rollback."""
     from django.db.models.query import QuerySet
 
     old = migrator.migrate([("builder", "0084_google_gmail_send_email")])
@@ -58,11 +56,13 @@ def test_styles_backfill_batches_resumes_and_preserves_old_writes(
         migration.normalize_nulls(new.apps, editor)
     assert sum(q["sql"].startswith("SELECT") for q in queries) == 1
     assert not any(q["sql"].startswith("UPDATE") for q in queries)
-    # Old 3.0 writers still work; the physical constraint belongs to next release.
-    Field.objects.filter(pk=empty[0].pk).update(styles=None)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Field.objects.filter(pk=empty[0].pk).update(styles=None)
     reversed_state = migrator.migrate([("builder", "0084_google_gmail_send_email")])
     Field = reversed_state.apps.get_model("builder", "CollectionField")
     assert Field._meta.get_field("styles").null is True
+    assert Field.objects.get(pk=empty[0].pk).styles == {}
+    Field.objects.filter(pk=empty[0].pk).update(styles=None)
     assert Field.objects.get(pk=empty[0].pk).styles is None
     assert Field.objects.get(pk=custom.pk).styles == {"color": "red"}
 

@@ -31,17 +31,31 @@ class Migration(migrations.Migration):
     atomic = False
     dependencies = [("builder", "0084_google_gmail_send_email")]
     operations = [
-        migrations.RunPython(normalize_nulls, migrations.RunPython.noop),
-        migrations.SeparateDatabaseAndState(
-            # 3.0 API/import writers can still send explicit NULL during rollout.
-            # TODO ZDM: reconcile NULLs again and enforce physical NOT NULL after
-            # this release has retired those writers. New inputs normalize NULL.
-            state_operations=[
-                migrations.AlterField(
-                    model_name="collectionfield",
-                    name="styles",
-                    field=models.JSONField(default=dict, help_text="The theme overrides for this field"),
-                ),
+        # Block new NULL writes before the backfill. These short DDL operations
+        # are retry-safe even if a later non-atomic batch fails before recording
+        # this migration. Recreating our own temporary guard also handles a retry
+        # after SET NOT NULL has already committed.
+        migrations.RunSQL(
+            [
+                'ALTER TABLE "builder_collectionfield" DROP CONSTRAINT IF EXISTS "builder_styles_not_null"',
+                'ALTER TABLE "builder_collectionfield" ADD CONSTRAINT "builder_styles_not_null" CHECK ("styles" IS NOT NULL) NOT VALID',
             ],
+            'ALTER TABLE "builder_collectionfield" DROP CONSTRAINT IF EXISTS "builder_styles_not_null"',
+        ),
+        migrations.RunPython(normalize_nulls, migrations.RunPython.noop),
+        # Validate without holding ACCESS EXCLUSIVE for the table scan. The
+        # validated check lets PostgreSQL set NOT NULL without another scan.
+        migrations.RunSQL(
+            'ALTER TABLE "builder_collectionfield" VALIDATE CONSTRAINT "builder_styles_not_null"',
+            migrations.RunSQL.noop,
+        ),
+        migrations.AlterField(
+            model_name="collectionfield",
+            name="styles",
+            field=models.JSONField(default=dict, help_text="The theme overrides for this field"),
+        ),
+        migrations.RunSQL(
+            'ALTER TABLE "builder_collectionfield" DROP CONSTRAINT IF EXISTS "builder_styles_not_null"',
+            migrations.RunSQL.noop,
         ),
     ]
