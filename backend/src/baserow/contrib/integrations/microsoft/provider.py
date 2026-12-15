@@ -6,6 +6,7 @@ state, refresh and lifecycle, comes from the OAuth account base.
 https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow
 """
 
+import hashlib
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -75,6 +76,16 @@ class MicrosoftProvider(OAuthProvider):
                 return None
             return OAuthClient(integration.client_id, integration.client_secret)
         return self.get_instance_client()
+
+    @staticmethod
+    def connection_fingerprint(client: OAuthClient) -> str:
+        """
+        Bind stored tokens to their application, independently of secret rotation.
+
+        Pending sign-ins still use OAuthClient.fingerprint, which includes the secret.
+        """
+
+        return hashlib.sha256(client.client_id.encode()).hexdigest()
 
     def _endpoint(self, name: str) -> str:
         return (
@@ -173,7 +184,7 @@ class MicrosoftProvider(OAuthProvider):
             name=str(claims.get("name") or ""),
             extra={
                 "tenant_id": str(claims.get("tid") or "")[:64],
-                "connected_client": client.fingerprint,
+                "connected_client": self.connection_fingerprint(client),
             },
         )
 

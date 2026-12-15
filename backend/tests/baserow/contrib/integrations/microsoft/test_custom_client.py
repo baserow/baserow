@@ -11,6 +11,7 @@ import pytest
 
 from baserow.contrib.integrations.microsoft.models import MicrosoftIntegration
 from baserow.contrib.integrations.microsoft.provider import MicrosoftProvider
+from baserow.contrib.integrations.oauth_account.exceptions import ReconnectRequired
 from baserow.contrib.integrations.oauth_account.handler import OAuthAccountHandler
 from baserow.contrib.integrations.oauth_account.providers import OAuthClient
 from baserow.core.handler import CoreHandler
@@ -69,7 +70,9 @@ def test_custom_client_sign_in_and_refresh_without_instance_client(
     assert response.status_code == 200, response.json()
     integration.refresh_from_db()
     assert integration.connected
-    assert integration.connected_client == CUSTOM.fingerprint
+    assert integration.connected_client == MicrosoftProvider.connection_fingerprint(
+        CUSTOM
+    )
     assert request.call_args.kwargs["data"]["client_secret"] == CUSTOM.client_secret
     integration.expires_at = timezone.now()
     integration.save()
@@ -154,3 +157,84 @@ def test_client_changes_invalidate_tokens_and_pending_sign_in(api_client, data_f
     assert MicrosoftProvider().get_client(integration) == OAuthClient(
         "client-id", "client-secret"
     )
+
+
+@override_settings(**MICROSOFT_SETTINGS)
+@pytest.mark.parametrize(
+    "setting, value, stays_connected",
+    [
+        ("INTEGRATIONS_MICROSOFT_CLIENT_SECRET", "rotated-secret", True),
+        ("INTEGRATIONS_MICROSOFT_CLIENT_ID", "different-client", False),
+    ],
+)
+def test_instance_connection_binds_to_client_id_not_secret(
+    api_client, data_fixture, mocker, setting, value, stays_connected
+):
+    """Use a real sign-in binding, then refresh with the current instance settings."""
+
+    user, token = data_fixture.create_user_and_token()
+    app = data_fixture.create_builder_application(user=user)
+    response = post(api_client, token, "start", {"application_id": app.id})
+    assert response.status_code == 200, response.json()
+    state = parse_qs(urlparse(response.json()["authorization_url"]).query)["state"][0]
+    request = mocker.patch(PROVIDER_REQUEST, return_value=token_response())
+    response = post(api_client, token, "complete", {"state": state, "code": "code"})
+    assert response.status_code == 200, response.json()
+    integration = MicrosoftIntegration.objects.get(
+        id=response.json()["integration"]["id"]
+    )
+    integration.expires_at = timezone.now()
+    integration.save()
+    request.reset_mock()
+    handler = OAuthAccountHandler(integration_type_registry.get("microsoft"))
+
+    with override_settings(**{setting: value}):
+        integration.refresh_from_db()
+        assert integration.connected is stays_connected
+        if stays_connected:
+            assert handler.get_access_token(integration, []) == "new-access"
+            assert request.call_args.kwargs["data"]["client_secret"] == value
+            assert request.call_args.kwargs["data"]["client_id"] == "client-id"
+        else:
+            with pytest.raises(ReconnectRequired):
+                handler.get_access_token(integration, [])
+            request.assert_not_called()
+
+
+@override_settings(**MICROSOFT_SETTINGS)
+def test_rotating_instance_secret_rejects_an_existing_pending_sign_in(
+    api_client, data_fixture, mocker
+):
+    """Persistent token binding must not weaken pending-state credential checks."""
+
+    user, token = data_fixture.create_user_and_token()
+    app = data_fixture.create_builder_application(user=user)
+    response = post(api_client, token, "start", {"application_id": app.id})
+    assert response.status_code == 200, response.json()
+    state = parse_qs(urlparse(response.json()["authorization_url"]).query)["state"][0]
+    request = mocker.patch(PROVIDER_REQUEST)
+
+    with override_settings(INTEGRATIONS_MICROSOFT_CLIENT_SECRET="rotated-secret"):
+        response = post(api_client, token, "complete", {"state": state, "code": "code"})
+
+    assert response.status_code == 400
+    assert response.json()["error"] == "ERROR_OAUTH_STATE_INVALID"
+    request.assert_not_called()
+    assert not MicrosoftIntegration.objects.filter(application=app).exists()
+
+
+@override_settings(**MICROSOFT_SETTINGS)
+@pytest.mark.parametrize(
+    "legacy_binding", ["", OAuthClient("client-id", "client-secret").fingerprint]
+)
+def test_legacy_instance_connections_remain_connected(data_fixture, legacy_binding):
+    integration = data_fixture.create_microsoft_integration(
+        connected_client=legacy_binding
+    )
+
+    assert integration.connected
+    if legacy_binding:
+        with override_settings(INTEGRATIONS_MICROSOFT_CLIENT_ID="different-client"):
+            assert not integration.connected
+        with override_settings(INTEGRATIONS_MICROSOFT_CLIENT_SECRET="rotated-secret"):
+            assert not integration.connected

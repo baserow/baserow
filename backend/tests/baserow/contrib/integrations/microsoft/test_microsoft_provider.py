@@ -155,7 +155,7 @@ def test_the_account_is_read_from_the_id_token():
     assert identity.name == "Alice"
     assert identity.extra == {
         "tenant_id": TENANT_ID,
-        "connected_client": CLIENT.fingerprint,
+        "connected_client": MicrosoftProvider.connection_fingerprint(CLIENT),
     }
 
     with pytest.raises(OAuthFailed):

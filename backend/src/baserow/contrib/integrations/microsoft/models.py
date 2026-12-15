@@ -65,8 +65,14 @@ class MicrosoftIntegration(OAuthAccountIntegrationMixin, Integration):
         if self.client_mode == "default" and not self.connected_client:
             return super().connected
         client = MicrosoftProvider().get_client(self)
+        # Older connections used a full-credentials fingerprint. Accept it only
+        # while the credentials still match; after a secret change it cannot
+        # identify the original client safely without prior normalization.
         return bool(
-            super().connected and client and self.connected_client == client.fingerprint
+            super().connected
+            and client
+            and self.connected_client
+            in (MicrosoftProvider.connection_fingerprint(client), client.fingerprint)
         )
 
     @classmethod
