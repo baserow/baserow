@@ -35,11 +35,11 @@
         <Error :error="error"></Error>
         <div v-if="listLoading" class="loading"></div>
         <div v-else>
-          <p v-if="visibleEndpoints.length === 0" class="margin-top-3">
+          <p v-if="endpoints.length === 0" class="margin-top-3">
             {{ $t('mcpEndpointSettings.noEndpointsMessage') }}
           </p>
           <McpEndpoint
-            v-for="endpoint in visibleEndpoints"
+            v-for="endpoint in endpoints"
             :key="endpoint.id"
             :endpoint="endpoint"
             @deleted="deleteEndpoint(endpoint.id)"
@@ -101,16 +101,6 @@ export default {
     },
     showEndpoints() {
       return this.selectedTabIndex === 1
-    },
-    /**
-     * Only the endpoints in a workspace that is in the store, so that a card
-     * never renders without its workspace, also while the workspaces are still
-     * loading or after the user is removed from one.
-     */
-    visibleEndpoints() {
-      return this.endpoints.filter((endpoint) =>
-        this.$store.getters['workspace/get'](endpoint.workspace_id)
-      )
     },
   },
   /**

@@ -1,6 +1,5 @@
 import flushPromises from 'flush-promises'
 import { TestApp } from '@baserow/test/helpers/testApp'
-import { seedWorkspaces } from '@baserow/test/helpers/store'
 import McpEndpointSettings from '@baserow/modules/core/components/settings/McpEndpointSettings.vue'
 
 describe('McpEndpointSettings', () => {
@@ -45,36 +44,26 @@ describe('McpEndpointSettings', () => {
     )
   })
 
-  test('only lists endpoints whose workspace is in the store', async () => {
-    await seedWorkspaces(testApp.store, [{ id: 1, name: 'First' }])
+  test('shows the workspace of an endpoint without the workspaces loaded', async () => {
     testApp.mock.onGet('/mcp/oauth/connections/').reply(200, {
       mcp_url: 'https://api.example.com/mcp',
       connections: [],
     })
     testApp.mock.onGet('/mcp/endpoints/').reply(200, [
-      { id: 1, name: 'Current', key: 'a', workspace_id: 1 },
-      { id: 2, name: 'Later', key: 'b', workspace_id: 2 },
+      {
+        id: 1,
+        name: 'Endpoint',
+        key: 'a',
+        workspace_id: 1,
+        workspace_name: 'My workspace',
+      },
     ])
     const wrapper = await testApp.mount(McpEndpointSettings)
     await flushPromises()
     await tabs(wrapper)[1].trigger('click')
 
-    expect(endpoints(wrapper).text()).toContain('Current')
-    expect(endpoints(wrapper).text()).not.toContain('Later')
-
-    // The workspaces can load after the endpoints, for example on the API docs.
-    await testApp.store.dispatch('workspace/forceCreate', {
-      id: 2,
-      name: 'Second',
-    })
-    await flushPromises()
-    expect(endpoints(wrapper).text()).toContain('Later')
-
-    // The user is removed from a workspace while the settings are open.
-    testApp.store.commit('workspace/DELETE_ITEM', 1)
-    await flushPromises()
-    expect(endpoints(wrapper).text()).not.toContain('Current')
-    expect(endpoints(wrapper).text()).toContain('Later')
+    expect(endpoints(wrapper).text()).toContain('Endpoint')
+    expect(endpoints(wrapper).text()).toContain('My workspace')
   })
 
   test('switches between the OAuth and endpoint tabs', async () => {
