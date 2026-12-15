@@ -401,6 +401,7 @@ class LocalBaserowTableServiceFieldMapping(models.Model):
         on_delete=models.CASCADE,
         help_text="The Baserow field that this mapping relates to.",
     )
+    # TODO ZDM: enforce physical NOT NULL after 3.0 NULL writers retire.
     enabled = models.BooleanField(
         default=True,
         help_text="Indicates if the field mapping is enabled. If it is disabled, "

@@ -800,6 +800,7 @@ class CollectionField(models.Model):
         help_text="The configuration of the field.",
     )
 
+    # TODO ZDM: enforce physical NOT NULL after 3.0 NULL writers retire.
     styles = models.JSONField(
         default=dict,
         help_text="The theme overrides for this field",

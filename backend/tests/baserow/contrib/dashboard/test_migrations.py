@@ -283,3 +283,9 @@ def test_grid_cleanup_catches_late_legacy_widgets(migrator, data_fixture):
             [modern.pk],
         )
         assert cursor.fetchone() == (True,)
+
+    reversed_state = migrator.migrate([("dashboard", "0010_date_filter_widget")])
+    Widget = reversed_state.apps.get_model("dashboard", "Widget")
+    assert Widget.objects.get(pk=modern.pk).grid_layout_initialized is True
+    assert Widget.objects.get(pk=configured.pk).grid_y == 3
+    assert Widget.objects.get(pk=summary.pk).grid_height == 4
