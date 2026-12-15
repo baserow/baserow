@@ -134,9 +134,7 @@
               {{
                 mode === 'raw'
                   ? $t('microsoftTeamsForm.useFormula')
-                  : canPick('team_id')
-                    ? $t('microsoftTeamsForm.pickFromList')
-                    : $t('microsoftTeamsForm.useId')
+                  : $t('microsoftTeamsForm.pickFromList')
               }}
             </ButtonText>
           </template>
@@ -269,9 +267,7 @@
             {{
               mode === 'raw'
                 ? $t('microsoftTeamsForm.useFormula')
-                : canPick('chat_id')
-                  ? $t('microsoftTeamsForm.pickFromList')
-                  : $t('microsoftTeamsForm.useId')
+                : $t('microsoftTeamsForm.pickFromList')
             }}
           </ButtonText>
         </template>
