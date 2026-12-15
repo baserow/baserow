@@ -315,8 +315,8 @@ class LocalBaserowTableServiceFilter(ServiceFilter):
         blank=True,
         help_text="The filter value that must be compared to the field's value.",
     )
-    # TODO ZDM: remove this field in the next version. The filter formula mode
-    # now defines whether the value is raw or a formula.
+    # TODO ZDM: 3.0 ORM queries still require this column during deployment.
+    # Stage ORM removal before dropping it; legacy imports use formula mode.
     value_is_formula = models.BooleanField(
         default=False,
         help_text="Indicates whether the value is a formula or not.",
@@ -402,7 +402,6 @@ class LocalBaserowTableServiceFieldMapping(models.Model):
         help_text="The Baserow field that this mapping relates to.",
     )
     enabled = models.BooleanField(
-        null=True,  # TODO zdm remove me after v1.27
         default=True,
         help_text="Indicates if the field mapping is enabled. If it is disabled, "
         "we will not use the `value` when creating and updating rows.",

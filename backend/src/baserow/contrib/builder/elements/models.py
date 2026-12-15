@@ -803,7 +803,6 @@ class CollectionField(models.Model):
     styles = models.JSONField(
         default=dict,
         help_text="The theme overrides for this field",
-        null=True,  # TODO zdm remove me after 1.27
     )
 
     def get_type(self):

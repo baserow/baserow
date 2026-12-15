@@ -1,3 +1,4 @@
+from django.db import connection
 from django.db.migrations.recorder import MigrationRecorder
 from django.db.models.query import QuerySet
 
@@ -210,3 +211,75 @@ def test_text_filter_relational_schema_preserves_existing_widgets(migrator):
     assert not Target.objects.exists()
     assert not Group.objects.exists()
     assert not Condition.objects.exists()
+
+
+@pytest.mark.once_per_day_in_ci
+def test_grid_cleanup_catches_late_legacy_widgets(migrator, data_fixture):
+    """Catch late writes without moving configured widgets or losing trash."""
+    old = migrator.migrate([("dashboard", "0010_date_filter_widget")])
+    dashboard = data_fixture.create_dashboard_application()
+    Widget = old.apps.get_model("dashboard", "Widget")
+    ContentType = old.apps.get_model("contenttypes", "ContentType")
+    Summary = old.apps.get_model("dashboard", "SummaryWidget")
+    summary_type = ContentType.objects.get_for_model(Summary)
+    other_type = ContentType.objects.get_for_model(Widget)
+    configured = Widget.objects.create(
+        dashboard_id=dashboard.pk,
+        content_type=other_type,
+        order=1,
+        grid_layout_initialized=True,
+        grid_x=2,
+        grid_y=3,
+        grid_width=2,
+        grid_height=5,
+    )
+    summary = Widget.objects.create(
+        dashboard_id=dashboard.pk,
+        content_type=summary_type,
+        order=2,
+        grid_layout_initialized=False,
+    )
+    trashed = Widget.objects.create(
+        dashboard_id=dashboard.pk,
+        content_type=other_type,
+        order=3,
+        trashed=True,
+        grid_layout_initialized=False,
+    )
+    last = Widget.objects.create(
+        dashboard_id=dashboard.pk,
+        content_type=other_type,
+        order=4,
+        grid_layout_initialized=False,
+    )
+    new = migrator.migrate([("dashboard", "0011_catch_up_widget_grid_layout")])
+    Widget = new.apps.get_model("dashboard", "Widget")
+    assert list(
+        Widget._base_manager.filter(
+            pk__in=[configured.pk, summary.pk, trashed.pk, last.pk]
+        )
+        .order_by("order")
+        .values_list(
+            "grid_x",
+            "grid_y",
+            "grid_width",
+            "grid_height",
+            "trashed",
+        )
+    ) == [
+        (2, 3, 2, 5, False),
+        (0, 8, 6, 4, False),
+        (0, 12, 6, 9, True),
+        (0, 12, 6, 9, False),
+    ]
+
+    # The next backend omits the marker; 3.0 can still read it as initialized.
+    modern = Widget.objects.create(
+        dashboard_id=dashboard.pk, content_type_id=other_type.pk, order=5
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT grid_layout_initialized FROM dashboard_widget WHERE id = %s",
+            [modern.pk],
+        )
+        assert cursor.fetchone() == (True,)

@@ -2701,7 +2701,10 @@ class LocalBaserowUpsertRowServiceType(
         LocalBaserowTableServiceFieldMapping.objects.bulk_create(
             [
                 LocalBaserowTableServiceFieldMapping(
-                    **field_mapping,
+                    **{
+                        **field_mapping,
+                        "enabled": field_mapping.get("enabled", True) or False,
+                    },
                     service=service,
                 )
                 for field_mapping in field_mappings

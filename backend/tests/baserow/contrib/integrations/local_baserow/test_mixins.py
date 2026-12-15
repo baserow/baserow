@@ -638,3 +638,25 @@ def test_local_baserow_table_service_refinements_without_field_mapping():
     sorts = [{"field_id": 2, "order_by": "ASC"}]
 
     assert LocalBaserowTableServiceSortableMixin().deserialize_sorts(sorts, {}) == sorts
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "mode,legacy_flag,expected", [("raw", True, False), ("simple", False, True)]
+)
+def test_prepared_filter_values_use_formula_mode(
+    data_fixture, mode, legacy_flag, expected
+):
+    """Undo snapshots must use authoritative mode even when the old flag is stale."""
+    table = data_fixture.create_database_table()
+    field = data_fixture.create_text_field(table=table)
+    service = data_fixture.create_local_baserow_list_rows_service(table=table)
+    condition = data_fixture.create_local_baserow_table_service_filter(
+        service=service,
+        field=field,
+        value=BaserowFormulaObject.create("'example'", mode=mode),
+    )
+    service.service_filters.filter(pk=condition.pk).update(value_is_formula=legacy_flag)
+    values = service.get_type().export_prepared_values(service)
+    assert values["service_filters"][0]["value_is_formula"] is expected
+    assert values["service_filters"][0]["value"]["mode"] == mode

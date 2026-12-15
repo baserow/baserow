@@ -887,7 +887,9 @@ class CollectionElementWithFieldsTypeMixin(CollectionElementTypeMixin):
 
         created_fields = CollectionField.objects.bulk_create(
             [
-                CollectionField(**field, order=index)
+                CollectionField(
+                    **{**field, "styles": field.get("styles") or {}}, order=index
+                )
                 for index, field in enumerate(fields)
             ]
         )
@@ -923,7 +925,9 @@ class CollectionElementWithFieldsTypeMixin(CollectionElementTypeMixin):
 
             created_fields = CollectionField.objects.bulk_create(
                 [
-                    CollectionField(**field, order=index)
+                    CollectionField(
+                        **{**field, "styles": field.get("styles") or {}}, order=index
+                    )
                     for index, field in enumerate(values["fields"])
                 ]
             )
