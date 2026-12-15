@@ -15,6 +15,7 @@ import Dashboard from '@baserow/modules/dashboard/components/Dashboard'
 
 definePageMeta({
   layout: 'app',
+  useRouteApplicationParam: 'dashboardId',
   middleware: [
     'settings',
     'authenticated',

@@ -2,6 +2,7 @@ import { nextTick } from 'vue'
 import { useNuxtApp, useRouter, useRuntimeConfig } from '#imports'
 
 import { carriesPrivateLinkToken } from '@baserow/modules/core/utils/templatePrivateLink'
+import { getPageWorkspaceId } from '@baserow/modules/core/utils/workspace'
 import {
   getPosthogOptions,
   getPublishedPageViewProperties,
@@ -120,6 +121,7 @@ export default defineNuxtPlugin({
 
         posthog.capture('$pageview', {
           $current_url: `${window.location.origin}${to.fullPath}`,
+          workspace_id: getPageWorkspaceId(nuxtApp, to),
         })
       })
     })

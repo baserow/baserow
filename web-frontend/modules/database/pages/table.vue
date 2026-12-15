@@ -45,6 +45,7 @@ import { getDefaultView } from '@baserow/modules/database/utils/view'
 definePageMeta({
   name: 'database-table',
   layout: 'app',
+  useRouteApplicationParam: 'databaseId',
   middleware: [
     'settings',
     'authenticated',
