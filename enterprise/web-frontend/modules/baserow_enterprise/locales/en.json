@@ -1336,6 +1336,7 @@
   },
   "microsoftTeamsForm": {
     "chooseTeamFirst": "Choose a team first",
+    "dynamicTeamChannelHelp": "The team is calculated when this action runs. Enter a channel ID or use a formula.",
     "alertMessage": "Sign in with Microsoft to send messages as your work or school account.",
     "integrationLabel": "Microsoft account",
     "sentAs": "Sent as {name} ({email}).",

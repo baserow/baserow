@@ -150,6 +150,11 @@
         class="margin-bottom-2"
         :class="{ 'microsoft-teams-destination': pickersAvailable }"
         :error-message="channels.error"
+        :helper-text="
+          pickersAvailable && hasDynamicTeam && !isFormula('channel_id')
+            ? $t('microsoftTeamsForm.dynamicTeamChannelHelp')
+            : ''
+        "
       >
         <InjectedFormulaInput
           :model-value="values.channel_id"
@@ -159,7 +164,7 @@
         >
           <template #raw-input="{ value, input, disabled, readOnly }">
             <Dropdown
-              v-if="pickersAvailable"
+              v-if="pickersAvailable && !hasDynamicTeam"
               :value="pickedTeamId ? value : null"
               :disabled="disabled || readOnly || !pickedTeamId"
               :loading="channels.loading"
@@ -201,7 +206,9 @@
               {{
                 mode === 'raw'
                   ? $t('microsoftTeamsForm.useFormula')
-                  : $t('microsoftTeamsForm.pickFromList')
+                  : hasDynamicTeam
+                    ? $t('microsoftTeamsForm.useId')
+                    : $t('microsoftTeamsForm.pickFromList')
               }}
             </ButtonText>
           </template>
@@ -415,6 +422,13 @@ export default {
       return this.pickersAvailable
         ? literalFromFormula(this.values.team_id)
         : null
+    },
+    /** A runtime team formula cannot supply a channel list while editing. */
+    hasDynamicTeam() {
+      return (
+        !isFormulaEmpty(this.values.team_id) &&
+        literalFromFormula(this.values.team_id) === null
+      )
     },
     teamItems() {
       return this.withCurrent(this.teams.items, 'team_id')

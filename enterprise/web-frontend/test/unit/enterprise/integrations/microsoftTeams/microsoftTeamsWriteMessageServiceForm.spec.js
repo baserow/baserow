@@ -233,7 +233,40 @@ describe('Microsoft Teams write message service form', () => {
     ).toBe(true)
   })
 
-  test('an unknown team disables the channel list without changing the channel mode', async () => {
+  test('a dynamic team keeps the raw channel ID visible and editable', async () => {
+    const wrapper = await mountForm({
+      team_id: { formula: "get('previous_node.1.team')", mode: 'simple' },
+      channel_id: rawId('c1'),
+    })
+    const channel = destination(wrapper, 'channel_id')
+    const input = channel.find('.form-input__input')
+
+    expect(channel.findComponent({ name: 'Dropdown' }).exists()).toBe(false)
+    expect(input.element.value).toBe('c1')
+    expect(wrapper.text()).toContain(
+      'microsoftTeamsForm.dynamicTeamChannelHelp'
+    )
+    await input.setValue('c2')
+    await flushPromises()
+    expect(wrapper.emitted('values-changed').at(-1)[0].channel_id).toEqual(
+      rawId('c2')
+    )
+    expect(testApp.mock.history.get).toHaveLength(0)
+
+    await toggle(wrapper, 'channel_id')
+    expect(channel.find('.formula-input-field__editor').exists()).toBe(true)
+    expect(channel.text()).toContain('microsoftTeamsForm.useId')
+    expect(wrapper.text()).not.toContain(
+      'microsoftTeamsForm.dynamicTeamChannelHelp'
+    )
+    await toggle(wrapper, 'channel_id')
+    expect(channel.find('.form-input__input').element.value).toBe('c2')
+    expect(wrapper.text()).toContain(
+      'microsoftTeamsForm.dynamicTeamChannelHelp'
+    )
+  })
+
+  test('an empty team disables the channel list without changing the channel mode', async () => {
     testApp.mock.onGet(/teams\/$/).reply(200, [{ id: 't1', name: 'Marketing' }])
     testApp.mock.onGet(/channels\/$/).reply(200, [])
     const wrapper = await mountForm({
