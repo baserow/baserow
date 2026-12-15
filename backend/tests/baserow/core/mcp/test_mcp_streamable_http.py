@@ -1,4 +1,5 @@
 from datetime import timedelta
+from uuid import uuid4
 
 from django.conf import settings
 from django.urls import reverse
@@ -619,3 +620,31 @@ def test_connection_properties_tell_transport_auth_and_app_apart(data_fixture):
         "client_name": "Cursor",
         "client_host": None,
     }
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("path", ["/mcp", "/mcp/messages/"])
+def test_client_hanging_up_mid_body_ends_the_request_quietly(data_fixture, path):
+    key = data_fixture.create_mcp_endpoint().key
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": path,
+        "query_string": f"session_id={uuid4().hex}".encode(),
+        "headers": [(b"authorization", f"Bearer {key}".encode())],
+    }
+    messages = [
+        {"type": "http.request", "body": b"{", "more_body": True},
+        {"type": "http.disconnect"},
+    ]
+    sent = []
+
+    async def receive():
+        return messages.pop(0)
+
+    async def send(message):
+        sent.append(message)
+
+    async_to_sync(BaserowMCPServer().sse_app())(scope, receive, send)
+
+    assert sent == []
