@@ -4619,7 +4619,8 @@ export const actions = {
           .filter(
             (field) =>
               $registry.get('field', field.type).isReadOnlyField(field) ||
-              updatedFieldIds.includes(field.id)
+              updatedFieldIds.includes(field.id) ||
+              (groupPath !== null && `field_${field.id}` in groupPath)
           )
           .map((field) => `field_${field.id}`)
         commit('FINALIZE_ROWS_IN_BUFFER', {

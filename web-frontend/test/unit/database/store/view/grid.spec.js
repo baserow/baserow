@@ -4890,7 +4890,7 @@ describe('Grid view store', () => {
     expect(store.state.grid.count).toBe(3)
   })
 
-  test('createNewRowInGroup saves a row in a link row group filtered by the linked row name', async () => {
+  test('createNewRowInGroup saves a row in a link row group filtered by the linked row name and takes the name from the server', async () => {
     const fields = [
       { id: 1, type: 'text', primary: true, _: { type: { type: 'text' } } },
       {
@@ -4937,8 +4937,12 @@ describe('Grid view store', () => {
     expect(row._.matchFilters).toBe(true)
     const [item] = JSON.parse(mockServer.mock.history.post[0].data).items
     expect(item.field_2).toEqual([7])
-    finishCreate([200, { items: [{ id: 11, field_2: link }], metadata: {} }])
+    const renamed = [{ id: 7, value: 'Beta launch' }]
+    finishCreate([200, { items: [{ id: 11, field_2: renamed }], metadata: {} }])
     await creating
+
+    expect(row.field_2).toEqual(renamed)
+    expect(row._.matchFilters).toBe(false)
   })
 
   test('moveRow into a link sub-group added in the page keeps the row with both link names', async () => {
