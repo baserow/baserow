@@ -315,8 +315,6 @@ class LocalBaserowTableServiceFilter(ServiceFilter):
         blank=True,
         help_text="The filter value that must be compared to the field's value.",
     )
-    # TODO ZDM: 3.0 ORM queries still require this column during deployment.
-    # Stage ORM removal before dropping it; legacy imports use formula mode.
     value_is_formula = models.BooleanField(
         default=False,
         help_text="Indicates whether the value is a formula or not.",
