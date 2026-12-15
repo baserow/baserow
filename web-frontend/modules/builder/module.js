@@ -25,13 +25,17 @@ export default defineNuxtModule({
     nuxt.options.runtimeConfig.public.builderDangerousRelaxPreviewSecurity ??= false
 
     // The core Sentry setup reads `appConfig.sentry.config`, so errors thrown by
-    // an application's custom JavaScript aren't reported as Baserow errors.
-    nuxt.options.appConfig.sentry ||= {}
-    nuxt.options.appConfig.sentry.config ||= {}
-    nuxt.options.appConfig.sentry.config.denyUrls = [
-      ...(nuxt.options.appConfig.sentry.config.denyUrls || []),
-      ...AUTHOR_CODE_SENTRY_DENY_URLS,
-    ]
+    // an application's custom JavaScript aren't reported as Baserow errors. The
+    // patterns are added once every module is set up, because a module loaded
+    // later, like SaaS, may replace that config with its own.
+    nuxt.hook('modules:done', () => {
+      nuxt.options.appConfig.sentry ||= {}
+      nuxt.options.appConfig.sentry.config ||= {}
+      nuxt.options.appConfig.sentry.config.denyUrls = [
+        ...(nuxt.options.appConfig.sentry.config.denyUrls || []),
+        ...AUTHOR_CODE_SENTRY_DENY_URLS,
+      ]
+    })
 
     // Add main plugin
     addPlugin(resolve('./plugin.js'))
