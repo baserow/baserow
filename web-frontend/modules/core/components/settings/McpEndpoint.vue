@@ -49,7 +49,7 @@
       </div>
       <div class="mcp-endpoint__meta">
         <div class="mcp-endpoint__workspace">
-          {{ workspace.name }}
+          {{ workspace?.name }}
         </div>
         <div class="mcp-endpoint__toggle">
           <a @click="toggle">

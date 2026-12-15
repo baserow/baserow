@@ -2,6 +2,7 @@ import flushPromises from 'flush-promises'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { seedWorkspaces } from '@baserow/test/helpers/store'
 import McpEndpointSettings from '@baserow/modules/core/components/settings/McpEndpointSettings.vue'
+import McpEndpoint from '@baserow/modules/core/components/settings/McpEndpoint.vue'
 
 const endpoint = {
   id: 1,
@@ -81,15 +82,33 @@ describe('McpEndpointSettings', () => {
   })
 
   test('goes back to OAuth only once the last endpoint is deleted', async () => {
-    const wrapper = await mount({ endpoints: [endpoint] })
+    const other = { ...endpoint, id: 2, name: 'Other endpoint' }
+    const wrapper = await mount({ endpoints: [endpoint, other] })
     await tabs(wrapper)[1].trigger('click')
 
-    wrapper.vm.deleteEndpoint(endpoint.id)
+    wrapper.findAllComponents(McpEndpoint)[0].vm.$emit('deleted')
+    await flushPromises()
+
+    expect(tabs(wrapper)).toHaveLength(2)
+    expect(endpointList(wrapper).isVisible()).toBe(true)
+    expect(endpointList(wrapper).text()).not.toContain('Old endpoint')
+    expect(endpointList(wrapper).text()).toContain('Other endpoint')
+
+    wrapper.findAllComponents(McpEndpoint)[0].vm.$emit('deleted')
     await flushPromises()
 
     expect(tabs(wrapper)).toHaveLength(0)
     expect(endpointList(wrapper).exists()).toBe(false)
     expect(oauth(wrapper).isVisible()).toBe(true)
+  })
+
+  test('lists an endpoint whose workspace the user has left', async () => {
+    const wrapper = await mount({
+      endpoints: [{ ...endpoint, workspace_id: 99 }],
+    })
+    await tabs(wrapper)[1].trigger('click')
+
+    expect(endpointList(wrapper).text()).toContain('Old endpoint')
   })
 
   test('opens the endpoints tab when the OAuth connections fail to load', async () => {

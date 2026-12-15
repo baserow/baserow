@@ -1,6 +1,7 @@
 <template>
   <div>
     <h2 class="box__title">{{ $t('mcpEndpointSettings.title') }}</h2>
+    <Error :error="error"></Error>
     <!-- Key based endpoints can no longer be created. The tab only shows for users
     that still have some, so they can find, copy or delete them. -->
     <Tabs
@@ -39,7 +40,6 @@
         @deleted="deleteEndpoint(endpoint.id)"
       ></McpEndpoint>
     </div>
-    <Error :error="error"></Error>
   </div>
 </template>
 
