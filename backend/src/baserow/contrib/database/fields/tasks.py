@@ -24,6 +24,7 @@ from baserow.contrib.database.search.handler import SearchHandler
 from baserow.contrib.database.table.models import RichTextFieldMention
 from baserow.contrib.database.views.handler import ViewSubscriptionHandler
 from baserow.contrib.database.views.models import View, ViewSubscription
+from baserow.core.cache import local_cache
 from baserow.core.models import Template, Workspace
 from baserow.core.psycopg import (
     is_query_canceled_error,
@@ -156,7 +157,10 @@ def run_periodic_fields_updates(
 
     if not dispatch:
         for wid in _collect_ordered_workspace_ids(workspace_id):
-            _update_workspace_periodic_fields(wid, update_now)
+            try:
+                _update_workspace_periodic_fields(wid, update_now)
+            finally:
+                _forget_workspace_table_models()
         return
 
     # One cycle at a time. Acquire the fenced run lock before the (potentially heavy)
@@ -396,6 +400,8 @@ def update_workspaces_periodic_fields(
                         "Periodic field update failed for workspace {workspace_id}.",
                         workspace_id=workspace_id,
                     )
+                finally:
+                    _forget_workspace_table_models()
     except SoftTimeLimitExceeded:
         # Out of time, wherever in the loop it happened: stop cleanly so the task
         # succeeds and the chord callback releases the lock. Continuing would run
@@ -403,6 +409,13 @@ def update_workspaces_periodic_fields(
         # The unprocessed workspaces keep their stale `now` and are picked up next
         # cycle.
         _warn_out_of_time(batch_index, workspace_id, len(workspace_ids) - index)
+
+
+def _forget_workspace_table_models() -> None:
+    # The generated model of every table that is touched is kept in the local cache,
+    # which is otherwise only cleared when the task ends. Without this, the memory of
+    # the process grows with every workspace in the batch and is not given back.
+    local_cache.clear()
 
 
 def _warn_out_of_time(
