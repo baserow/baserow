@@ -4600,6 +4600,14 @@ export const actions = {
       rowsPopulated.forEach((row) => {
         createAndUpdateRowQueue.lock(row._.persistentId)
       })
+      const seededRows = rowsPopulated.map((row) => ({ ...row }))
+      const isSeededValueUnchanged = (key) =>
+        rowsPopulated.every((row, i) =>
+          _.isEqual(
+            (getters.getRow(row.id) ?? seededRows[i])[key],
+            seededRows[i][key]
+          )
+        )
 
       try {
         let data = {}
@@ -4620,7 +4628,9 @@ export const actions = {
             (field) =>
               $registry.get('field', field.type).isReadOnlyField(field) ||
               updatedFieldIds.includes(field.id) ||
-              (groupPath !== null && `field_${field.id}` in groupPath)
+              (groupPath !== null &&
+                `field_${field.id}` in groupPath &&
+                isSeededValueUnchanged(`field_${field.id}`))
           )
           .map((field) => `field_${field.id}`)
         commit('FINALIZE_ROWS_IN_BUFFER', {

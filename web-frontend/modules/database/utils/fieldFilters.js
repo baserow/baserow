@@ -126,7 +126,7 @@ export function genericHasValueContainsFilter(
     return false
   }
 
-  const pattern = new RegExp(_.escapeRegExp(String(filterValue).trim()), 'i')
+  const pattern = new RegExp(_.escapeRegExp(String(filterValue).trim()), 'iu')
 
   for (let i = 0; i < cellValue.length; i++) {
     const raw = cellValue[i][valueField]
