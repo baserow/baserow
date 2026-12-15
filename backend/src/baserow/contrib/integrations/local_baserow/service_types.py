@@ -2648,6 +2648,7 @@ class LocalBaserowUpsertRowServiceType(
             return [
                 {
                     **item,
+                    "enabled": item.get("enabled", True) or False,
                     "field_id": self._import_field_mapping_field_id(
                         item["field_id"], id_mapping, keeps_unmapped
                     ),
@@ -2701,10 +2702,7 @@ class LocalBaserowUpsertRowServiceType(
         LocalBaserowTableServiceFieldMapping.objects.bulk_create(
             [
                 LocalBaserowTableServiceFieldMapping(
-                    **{
-                        **field_mapping,
-                        "enabled": field_mapping.get("enabled", True) or False,
-                    },
+                    **field_mapping,
                     service=service,
                 )
                 for field_mapping in field_mappings

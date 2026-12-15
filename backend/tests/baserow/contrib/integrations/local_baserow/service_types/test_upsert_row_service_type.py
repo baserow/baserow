@@ -2275,8 +2275,13 @@ def test_import_legacy_null_mapping_stays_disabled(data_fixture, enabled, expect
     """Legacy NULL imports must not activate a previously disabled mapping."""
     service = data_fixture.create_local_baserow_upsert_row_service()
     field = data_fixture.create_text_field()
-    imported = LocalBaserowUpsertRowServiceType().create_instance_from_serialized(
-        {"field_mappings": [{"field_id": field.pk, "enabled": enabled, "value": ""}]},
-        {},
+    service_type = LocalBaserowUpsertRowServiceType()
+    config = ImportExportConfig(include_permission_data=False)
+    serialized = service_type.export_serialized(service, config)
+    serialized["field_mappings"] = [
+        {"field_id": field.pk, "enabled": enabled, "value": ""}
+    ]
+    imported = service_type.import_serialized(
+        None, serialized, {}, import_export_config=config
     )
     assert imported.field_mappings.get().enabled is expected
