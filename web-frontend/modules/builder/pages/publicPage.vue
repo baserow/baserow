@@ -21,6 +21,7 @@ import {
   createError,
 } from '#app'
 import {
+  getPageParamsValue,
   resolveApplicationRoute,
   resolveBuilderPagePath,
   resolveSafeNextPath,
@@ -285,17 +286,7 @@ const {
     }
 
     // Merge the query string values with the page parameters
-    const pageParamsValue = Object.assign({}, query, pageParams)
-    pageFound.query_params.forEach((queryParam) => {
-      if (queryParam.name in pageParamsValue) {
-        return
-      }
-      if (queryParam.type === 'text') {
-        pageParamsValue[queryParam.name] = ''
-      } else {
-        pageParamsValue[queryParam.name] = null
-      }
-    })
+    const pageParamsValue = getPageParamsValue(pageFound, pageParams, query)
     const page = await store.getters['page/getById'](builder, pageFound.id)
 
     try {

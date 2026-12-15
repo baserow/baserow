@@ -120,6 +120,7 @@
 import InjectedFormulaInput from '@baserow/modules/core/components/formula/InjectedFormulaInput'
 import elementForm from '@baserow/modules/builder/mixins/elementForm'
 import { pathParametersInError } from '@baserow/modules/builder/utils/params'
+import { FF_BUILDER_PAGE_MODAL } from '@baserow/modules/core/plugins/featureFlags'
 
 export default {
   name: 'LinkNavigationSelectionForm',
@@ -146,19 +147,34 @@ export default {
         query_parameters: [],
         target: 'self',
       },
-      linkNavigationSelectionTargetOptions: [
-        { value: 'self', label: this.$t('linkNavigationSelection.targetSelf') },
-        {
-          value: 'blank',
-          label: this.$t('linkNavigationSelection.targetNewTab'),
-        },
-      ],
       tooltipOptions: {
         contentClasses: ['tooltip__content--expandable'],
       },
     }
   },
   computed: {
+    linkNavigationSelectionTargetOptions() {
+      const options = [
+        { value: 'self', label: this.$t('linkNavigationSelection.targetSelf') },
+        {
+          value: 'blank',
+          label: this.$t('linkNavigationSelection.targetNewTab'),
+        },
+      ]
+      // Only a page of the application can be displayed in a modal. A link that
+      // already opens one keeps the option even when the feature is disabled.
+      if (
+        this.values.navigation_type === 'page' &&
+        (this.$featureFlagIsEnabled(FF_BUILDER_PAGE_MODAL) ||
+          this.values.target === 'modal')
+      ) {
+        options.push({
+          value: 'modal',
+          label: this.$t('linkNavigationSelection.targetModal'),
+        })
+      }
+      return options
+    },
     pages() {
       return this.$store.getters['page/getVisiblePages'](this.builder)
     },
@@ -183,6 +199,9 @@ export default {
         } else if (value === 'custom') {
           this.values.navigation_type = 'custom'
           this.values.navigate_to_page_id = null
+          if (this.values.target === 'modal') {
+            this.values.target = 'self'
+          }
         } else if (!isNaN(value)) {
           this.values.navigation_type = 'page'
           this.values.navigate_to_page_id = value

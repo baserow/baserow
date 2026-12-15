@@ -78,30 +78,35 @@ function groupElementsBySection(
   }))
 }
 
+/**
+ * Splits the elements of a page into the sections they are displayed in.
+ *
+ * @param {Array} elements The root elements of the page and its shared page.
+ * @param {Object} registry The registry the element types are in.
+ * @returns {Array} Every section config, with the elements it displays.
+ */
+export function getPageElementSections(elements, registry) {
+  const elementsBySection = groupElementsBySection(elements, registry)
+
+  return PAGE_ELEMENT_SECTION_CONFIGS.map((section) => ({
+    ...section,
+    elements:
+      elementsBySection.find((group) => group.section === section.key)
+        ?.elements || [],
+  }))
+}
+
 export default {
   computed: {
     pageElementSections() {
-      const elementsBySection = groupElementsBySection(
+      return getPageElementSections(
         [...(this.sharedElements || []), ...(this.elements || [])],
         this.$registry
       )
-
-      return PAGE_ELEMENT_SECTION_CONFIGS.map((section) => ({
-        ...section,
-        elements: this.getElementsForSection(section, elementsBySection),
-      }))
     },
     visiblePageElementSections() {
       return this.pageElementSections.filter(
         (section) => section.elements.length !== 0
-      )
-    },
-  },
-  methods: {
-    getElementsForSection(section, elementsBySection) {
-      return (
-        elementsBySection.find((group) => group.section === section.key)
-          ?.elements || []
       )
     },
   },

@@ -13,6 +13,7 @@ from baserow.contrib.builder.workflow_actions.registries import (
     builder_workflow_action_type_registry,
 )
 from baserow.contrib.builder.workflow_actions.workflow_action_types import (
+    CloseModalWorkflowActionType,
     CoreHttpRequestActionType,
     LocalBaserowWorkflowActionType,
     LogoutWorkflowActionType,
@@ -458,6 +459,7 @@ def test_import_open_page_workflow_action(data_fixture):
         NotificationWorkflowActionType,
         OpenPageWorkflowActionType,
         LogoutWorkflowActionType,
+        CloseModalWorkflowActionType,
         RefreshDataSourceWorkflowActionType,
     ],
 )

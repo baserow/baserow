@@ -45,6 +45,7 @@ ActionType = Literal[
     "delete_row",
     "refresh_data_source",
     "logout",
+    "close_modal",
 ]
 
 
@@ -156,6 +157,7 @@ _CHANGEABLE_FIELDS: dict[str, tuple[str, ...]] = {
     "delete_row": ("table_id", "row_id"),
     "refresh_data_source": ("data_source",),
     "logout": (),
+    "close_modal": (),
 }
 
 # Fields that carry a database ID when given as an int; refs stay strings.
@@ -232,6 +234,7 @@ _TO_ORM_KWARGS: dict[str, Any] = {
     "notification": _notification_orm_kwargs,
     "open_page": _open_page_orm_kwargs,
     "logout": lambda _: {},
+    "close_modal": lambda _: {},
 }
 
 # ---------------------------------------------------------------------------
@@ -246,6 +249,7 @@ _SERVICE_TYPE: dict[str, str | None] = {
     "delete_row": "local_baserow_delete_row",
     "refresh_data_source": None,
     "logout": None,
+    "close_modal": None,
 }
 
 
@@ -505,6 +509,7 @@ class ActionCreate(BaseModel):
     - delete_row: table_id, row_id
     - refresh_data_source: data_source
     - logout: nothing more
+    - close_modal: nothing more. Closes the modal the page is opened in, if any
 
     Send all of them in the same call: a call missing any of them is rejected
     in full, and every retry costs a round trip. Numeric IDs must come from a
@@ -559,8 +564,12 @@ class ActionCreate(BaseModel):
         default=None,
         description="(open_page) Query parameter mappings.",
     )
-    target: Literal["self", "blank"] = Field(
-        default="self", description="(open_page) Navigation target."
+    target: Literal["self", "blank", "modal"] = Field(
+        default="self",
+        description=(
+            "(open_page) Navigation target. `modal` opens the page content in a "
+            "modal and only works when navigating to a page."
+        ),
     )
 
     # create_row / update_row / delete_row
@@ -841,8 +850,12 @@ class ActionChanges(BaseModel):
         default=None,
         description="(open_page) Query parameter mappings. Replaces the whole list.",
     )
-    target: Literal["self", "blank"] | None = Field(
-        default=None, description="(open_page) Navigation target."
+    target: Literal["self", "blank", "modal"] | None = Field(
+        default=None,
+        description=(
+            "(open_page) Navigation target. `modal` opens the page content in a "
+            "modal and only works when navigating to a page."
+        ),
     )
     table_id: int | None = Field(
         default=None,

@@ -842,6 +842,32 @@ def test_link_element_path_parameter_wrong_type(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_link_element_can_open_its_page_in_a_modal(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    builder = data_fixture.create_builder_application(user=user)
+    page = data_fixture.create_builder_page(builder=builder)
+    other_page = data_fixture.create_builder_page(builder=builder, path="/other")
+    link_element = data_fixture.create_builder_link_element(
+        page=page,
+        navigation_type=LinkElement.NAVIGATION_TYPES.PAGE,
+        navigate_to_page=other_page,
+    )
+
+    url = reverse("api:builder:element:item", kwargs={"element_id": link_element.id})
+    response = api_client.patch(
+        url,
+        {"target": "modal"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["target"] == "modal"
+    link_element.refresh_from_db()
+    assert link_element.target == LinkElement.TARGETS.MODAL
+
+
+@pytest.mark.django_db
 def test_can_move_element_outside_container(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     page = data_fixture.create_builder_page(user=user)

@@ -92,11 +92,14 @@ export class Event {
         }
       }
 
-      this.app.$store.dispatch('builderWorkflowAction/setDispatching', {
-        workflowAction,
-        dispatchedById,
-        isDispatching: true,
-      })
+      const setDispatching = (isDispatching) =>
+        this.app.$store.dispatch('builderWorkflowAction/setDispatching', {
+          workflowAction,
+          dispatchedById: isDispatching ? dispatchedById : null,
+          isDispatching,
+        })
+
+      setDispatching(true)
       try {
         additionalContext[workflowAction.id] = await workflowActionType.execute(
           {
@@ -110,6 +113,9 @@ export class Event {
               currentDispatchId,
             },
             resolveFormula: localResolveFormula,
+            // Lets an action that waits for the visitor, like a page opened in
+            // a modal, stop showing its element as busy meanwhile.
+            setDispatching,
           }
         )
       } catch (e) {
@@ -121,11 +127,7 @@ export class Event {
           })
         )
       } finally {
-        this.app.$store.dispatch('builderWorkflowAction/setDispatching', {
-          workflowAction,
-          dispatchedById: null,
-          isDispatching: false,
-        })
+        setDispatching(false)
       }
     }
   }

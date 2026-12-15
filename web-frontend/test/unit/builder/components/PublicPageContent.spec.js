@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import PublicPageContent from '@baserow/modules/builder/components/PublicPageContent'
 import { ElementType } from '@baserow/modules/builder/elementTypes'
+import { DataProviderType } from '@baserow/modules/core/dataProviderTypes'
+import { inject } from 'vue'
 
 const useHead = vi.hoisted(() => vi.fn())
 
@@ -212,5 +214,169 @@ describe('PublicPageContent Preview security notice', () => {
     ['the application is published', { elements: [embed], mode: 'public' }],
   ])('is hidden when %s', async (_, options) => {
     expect(await mountPage(options)).toBe(false)
+  })
+})
+
+describe('PublicPageContent page modal', () => {
+  let wrapper = null
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    vi.restoreAllMocks()
+    useHead.mockClear()
+  })
+
+  const makePage = (id, path, extra = {}) => ({
+    id,
+    name: `Page ${id}`,
+    path,
+    shared: false,
+    order: id,
+    graph: {},
+    elements: [],
+    elementMap: {},
+    orderedElements: [],
+    path_params: [],
+    query_params: [],
+    visibility: 'all',
+    ...extra,
+  })
+
+  const mountWithModal = async () => {
+    const page = makePage(1, '/')
+    const rowPage = makePage(2, '/rows/:id', {
+      path_params: [{ name: 'id', type: 'numeric' }],
+      query_params: [{ name: 'tab', type: 'text' }],
+    })
+    const sharedPage = makePage(3, '__shared__', { shared: true })
+    const builder = {
+      id: 1,
+      breakpoints: { mobile: 640, tablet: 1024 },
+      theme: {},
+      pages: [page, rowPage, sharedPage],
+      user_sources: [],
+      login_page_id: null,
+      scripts: [],
+      custom_code: { css: '', js: '' },
+    }
+
+    const { $store } = useNuxtApp()
+    const dispatch = $store.dispatch.bind($store)
+    const dispatchSpy = vi
+      .spyOn($store, 'dispatch')
+      .mockImplementation((action, payload) =>
+        action.endsWith('/fetchPublished') ||
+        action.startsWith('dataSourceContent/')
+          ? Promise.resolve()
+          : dispatch(action, payload)
+      )
+    vi.spyOn(DataProviderType, 'initAll').mockResolvedValue()
+
+    let controller = null
+    wrapper = await mountSuspended(PublicPageContent, {
+      props: {
+        workspace: { id: 1 },
+        builder,
+        page,
+        params: {},
+        path: '/',
+        mode: 'public',
+      },
+      global: {
+        stubs: {
+          // Any component of the page can reach the modal: the toasts are one.
+          BuilderToasts: {
+            setup() {
+              controller = inject('builderPageModal')
+            },
+            template: '<div />',
+          },
+          PageContent: true,
+          ABModal: {
+            props: ['open'],
+            template: '<div v-if="open" class="modal-stub"><slot /></div>',
+          },
+          BuilderPageModalContent: {
+            props: ['page', 'pageParamsValue'],
+            template:
+              '<div class="modal-content-stub">{{ page.id }} {{ JSON.stringify(pageParamsValue) }}</div>',
+          },
+        },
+      },
+    })
+    await flushPromises()
+    return { controller, dispatchSpy, rowPage, page }
+  }
+
+  test('displays the page a URL leads to with the parameters of the URL', async () => {
+    const { controller, dispatchSpy, rowPage } = await mountWithModal()
+
+    // Resolves only once the modal closes.
+    controller.open('/rows/12?tab=details')
+    await flushPromises()
+
+    expect(dispatchSpy).toHaveBeenCalledWith('element/fetchPublished', {
+      builder: expect.objectContaining({ id: 1 }),
+      page: rowPage,
+    })
+    expect(DataProviderType.initAll).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        page: rowPage,
+        pageParamsValue: { id: '12', tab: 'details' },
+      })
+    )
+    expect(wrapper.find('.modal-content-stub').text()).toBe(
+      '2 {"tab":"details","id":"12"}'
+    )
+  })
+
+  test('lets what opened it wait until it closes, without refreshing the page underneath', async () => {
+    const { controller, dispatchSpy } = await mountWithModal()
+    const onShown = vi.fn()
+    const closed = vi.fn()
+    controller.open('/rows/12', { onShown }).then(closed)
+    await flushPromises()
+    dispatchSpy.mockClear()
+
+    expect(onShown).toHaveBeenCalled()
+    expect(closed).not.toHaveBeenCalled()
+
+    controller.close()
+    await flushPromises()
+
+    expect(wrapper.find('.modal-stub').exists()).toBe(false)
+    expect(closed).toHaveBeenCalled()
+    expect(dispatchSpy).not.toHaveBeenCalledWith(
+      'dataSourceContent/debouncedFetchPageDataSourceContent',
+      expect.anything()
+    )
+  })
+
+  test('stops what opened it from going on when the visitor navigates away', async () => {
+    const { controller } = await mountWithModal()
+    const closed = vi.fn()
+    controller.open('/rows/12').then(closed)
+    await flushPromises()
+
+    // A link in the modal to the page underneath navigates to it.
+    vi.spyOn(wrapper.vm.$router, 'push').mockResolvedValue()
+    await controller.open('/?tab=x')
+    await flushPromises()
+
+    expect(wrapper.find('.modal-stub').exists()).toBe(false)
+    expect(closed).not.toHaveBeenCalled()
+  })
+
+  test('navigates instead when the URL leads to the page underneath', async () => {
+    const { controller } = await mountWithModal()
+    const push = vi.spyOn(wrapper.vm.$router, 'push').mockResolvedValue()
+
+    await controller.open('/?tab=x')
+    await flushPromises()
+
+    expect(push).toHaveBeenCalledWith('/?tab=x')
+    expect(wrapper.find('.modal-stub').exists()).toBe(false)
   })
 })
