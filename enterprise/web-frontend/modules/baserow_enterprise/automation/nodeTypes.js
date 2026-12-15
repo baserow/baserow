@@ -140,6 +140,11 @@ export class MicrosoftTeamsWriteMessageActionNodeType extends ActionNodeTypeMixi
     return this.serviceType.integrationType.isEnabled()
   }
 
+  // Show the Teams logo (the service's image) instead of an icon.
+  get iconClass() {
+    return null
+  }
+
   get name() {
     return this.app.$i18n.t('nodeType.microsoftTeamsWriteMessageName')
   }

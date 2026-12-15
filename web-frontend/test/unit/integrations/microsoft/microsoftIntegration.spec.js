@@ -175,7 +175,7 @@ describe('Microsoft integration', () => {
       redirect_uri: 'https://b.io/integrations/microsoft/oauth-callback',
     })
     const wrapper = await mountForm({})
-    expect(wrapper.findComponent({ name: 'Dropdown' }).exists()).toBe(false)
+    expect(wrapper.find('.radio-card').exists()).toBe(false)
     expect(wrapper.find('input[type="password"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('microsoftIntegrationForm.saveFirst')
     expect(wrapper.text()).toContain(
@@ -187,10 +187,14 @@ describe('Microsoft integration', () => {
   test('offers custom credentials alongside a configured instance app', async () => {
     const wrapper = await mountForm({})
     expect(wrapper.find('input[type="password"]').exists()).toBe(false)
-    const dropdown = wrapper.findComponent({ name: 'Dropdown' })
-    expect(dropdown.exists()).toBe(true)
-    dropdown.vm.$emit('update:modelValue', 'custom')
+    const [instanceApp, ownApp] = wrapper.findAll('.radio-card')
+    expect(instanceApp.classes()).toContain('radio-card--selected')
+    expect(wrapper.find('.oauth-client-form__redirect').exists()).toBe(false)
+    await ownApp.trigger('click')
     await flushPromises()
+    expect(wrapper.find('.oauth-client-form__redirect-uri').text()).toBe(
+      'https://b.io/integrations/microsoft/oauth-callback'
+    )
     expect(wrapper.find('input[type="password"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('microsoftIntegrationForm.saveFirst')
     expect(wrapper.text()).not.toContain('oauthAccountForm.signIn')
@@ -255,14 +259,10 @@ describe('Microsoft integration', () => {
     wrapper.vm.show()
     await flushPromises()
     expect(document.body.querySelector('.actions--right button')).toBeNull()
-    const clientMode = wrapper
-      .findAllComponents({ name: 'FormGroup' })
-      .find(
-        (group) =>
-          group.props('label') === 'microsoftIntegrationForm.clientMode'
-      )
-      .findComponent({ name: 'Dropdown' })
-    clientMode.vm.$emit('update:modelValue', 'custom')
+    const ownApp = wrapper
+      .findAllComponents({ name: 'RadioCard' })
+      .find((card) => card.props('value') === 'custom')
+    await ownApp.trigger('click')
     await flushPromises()
     const inputFor = (label) =>
       wrapper

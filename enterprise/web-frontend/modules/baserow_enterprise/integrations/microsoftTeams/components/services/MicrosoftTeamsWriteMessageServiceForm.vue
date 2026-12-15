@@ -57,6 +57,9 @@
                 : $t('microsoftTeamsForm.reconnect')
             }}
           </Button>
+          <ButtonText v-if="signingIn" @click.prevent="cancelSignIn">
+            {{ $t('action.cancel') }}
+          </ButtonText>
         </template>
       </Alert>
       <Alert v-if="signInError" type="error">
@@ -342,6 +345,7 @@ export default {
       chats: null,
       signingIn: false,
       signInError: '',
+      abortController: null,
     }
   },
   computed: {
@@ -470,6 +474,9 @@ export default {
       loadFailed
     )
   },
+  beforeUnmount() {
+    this.abortController?.abort()
+  },
   methods: {
     literalFromFormula,
     /** Whether the field is using the formula editor rather than a raw ID. */
@@ -555,12 +562,14 @@ export default {
       const popup = openOAuthSignInPopup(this.integrationType.getType())
       this.signingIn = true
       this.signInError = ''
+      this.abortController = new AbortController()
       try {
         await this.oauth.signIn({
           popup,
           application: this.application,
           integration: this.integration,
           serviceTypes: [this.serviceType.getType()],
+          signal: this.abortController.signal,
         })
       } catch (error) {
         let code = null
@@ -581,7 +590,13 @@ export default {
         }
       } finally {
         this.signingIn = false
+        this.abortController = null
       }
+    },
+    cancelSignIn() {
+      // The popup may be cut off from this page, so its closing can't be
+      // waited for: the person gives up here instead.
+      this.abortController?.abort()
     },
   },
 }

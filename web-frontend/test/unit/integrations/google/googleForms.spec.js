@@ -229,11 +229,11 @@ describe('Google integration and Gmail forms', () => {
     expect(wrapper.text()).toContain('googleIntegration.signInThrough')
     expect(wrapper.text()).toContain('googleIntegration.account')
     // The redirect URI only matters for a custom client.
-    expect(wrapper.find('.google-form__redirect').exists()).toBe(false)
+    expect(wrapper.find('.oauth-client-form__redirect').exists()).toBe(false)
     expect(wrapper.find('input[type="password"]').exists()).toBe(false)
 
     await wrapper.findAll('.radio-card')[1].trigger('click')
-    expect(wrapper.find('.google-form__redirect-uri').text()).toBe(
+    expect(wrapper.find('.oauth-client-form__redirect-uri').text()).toBe(
       'https://example.com/integrations/google/oauth-callback'
     )
     expect(wrapper.text()).toContain('googleIntegration.saveChanges')

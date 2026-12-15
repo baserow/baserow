@@ -7,6 +7,8 @@ import AutomationBuilderFormulaInput from '@baserow/modules/automation/component
 import InjectedFormulaInput from '@baserow/modules/core/components/formula/InjectedFormulaInput'
 import FormulaInputField from '@baserow/modules/core/components/formula/FormulaInputField'
 import MicrosoftTeamsWriteMessageServiceForm from '@baserow_enterprise/integrations/microsoftTeams/components/services/MicrosoftTeamsWriteMessageServiceForm'
+import { OAuthSignInError } from '@baserow/modules/integrations/oauthAccount/composables/useOAuthSignIn'
+import { OAUTH_ERROR_CODE } from '@baserow/modules/integrations/oauthAccount/constants'
 
 const TEAMS_SCOPES = [
   'User.Read',
@@ -552,6 +554,39 @@ describe('Microsoft Teams write message service form', () => {
     )
     expect(wrapper.text()).not.toContain('microsoftTeamsForm.grantAccess')
     expect(testApp.mock.history.get).toHaveLength(1)
+  })
+
+  test('a reconnect can be cancelled when its sign-in window is gone', async () => {
+    const wrapper = await mountForm({}, { connected: false })
+    const open = vi.spyOn(window, 'open').mockReturnValue({ close: vi.fn() })
+    // Like the real sign-in, it waits for the popup until it's given up on.
+    wrapper.vm.oauth.signIn = ({ signal }) =>
+      new Promise((resolve, reject) =>
+        signal.addEventListener('abort', () =>
+          reject(new OAuthSignInError(OAUTH_ERROR_CODE.SIGN_IN_CANCELLED))
+        )
+      )
+    const reconnect = () =>
+      wrapper
+        .findAll('button')
+        .find((button) => button.text() === 'microsoftTeamsForm.reconnect')
+
+    await reconnect().trigger('click')
+    await flushPromises()
+    open.mockRestore()
+    const cancel = wrapper
+      .findAll('a, button')
+      .find((element) => element.text() === 'action.cancel')
+    expect(cancel).toBeDefined()
+
+    await cancel.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.vm.signingIn).toBe(false)
+    expect(reconnect().attributes('disabled')).toBeUndefined()
+    expect(wrapper.text()).not.toContain('action.cancel')
+    // Giving up isn't a failure to report.
+    expect(wrapper.text()).not.toContain('oauthAccountErrors')
   })
 
   test('refuses a personal account', async () => {

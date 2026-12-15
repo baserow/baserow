@@ -1,22 +1,22 @@
-.google-form__hint {
+.oauth-client-form__hint {
   margin: 0;
   font-size: 13px;
   color: $palette-neutral-900;
 }
 
-.google-form__apps {
+.oauth-client-form__apps {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-.google-form__client-fields {
+.oauth-client-form__client-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-.google-form__redirect {
+.oauth-client-form__redirect {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -28,7 +28,7 @@
   @include rounded($rounded-md);
 }
 
-.google-form__redirect-uri {
+.oauth-client-form__redirect-uri {
   display: block;
   flex: 1 1 auto;
   min-width: 0;
@@ -38,7 +38,7 @@
   color: $palette-neutral-1200;
 }
 
-.google-form__redirect-copy {
+.oauth-client-form__redirect-copy {
   flex: 0 0 28px;
   width: 28px;
   height: 28px;
