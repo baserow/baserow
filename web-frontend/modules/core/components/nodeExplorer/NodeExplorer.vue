@@ -19,6 +19,7 @@
             :title="hierarchyNode.name"
           >
             <NodeExplorerTab
+              ref="tab"
               v-model="search"
               :hierarchy-node="hierarchyNode"
               :empty-results="emptyResults"
@@ -35,6 +36,7 @@
         </Tabs>
         <template v-else-if="filteredNodesHierarchy.length === 1">
           <NodeExplorerTab
+            ref="tab"
             v-model="search"
             :hierarchy-node="filteredNodesHierarchy[0]"
             :empty-results="emptyResults"
@@ -345,11 +347,19 @@ export default {
      * @param {Number} retries how many more frames to wait for the row.
      */
     scrollToPath(path, retries = 10) {
+      const paths = this.getPathAndParents(path).reverse()
+      // Only the active tab is mounted. A ref inside v-for is an array.
+      const tab = Array.isArray(this.$refs.tab)
+        ? this.$refs.tab[0]
+        : this.$refs.tab
+      if (tab?.scrollToOffscreenPath(paths)) {
+        this.$nextTick(() => this.scrollToPath(path, retries))
+        return
+      }
       const rows = Array.from(
         this.$refs.wrapper?.querySelectorAll('[data-node-path]') || []
       )
-      const row = this.getPathAndParents(path)
-        .reverse()
+      const row = paths
         .map((candidate) =>
           rows.find((row) => row.dataset.nodePath === candidate)
         )
