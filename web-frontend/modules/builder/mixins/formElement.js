@@ -35,7 +35,28 @@ export default {
       return this.displayFormDataError ? this.getErrorMessage() : ''
     },
   },
+  watch: {
+    // Watch here so a component's setFormData override also handles the default.
+    inputValue: {
+      handler(value) {
+        this.setFormData(value)
+      },
+      immediate: true,
+    },
+  },
   methods: {
+    setFormData(value) {
+      return this.formMethods.setFormData(value)
+    },
+    onFormElementTouch() {
+      return this.formMethods.onFormElementTouch()
+    },
+    handleFormElementChange() {
+      return this.formMethods.handleFormElementChange(this.onFormElementTouch)
+    },
+    onFormElementEdit() {
+      return this.formMethods.onFormElementEdit()
+    },
     /** Override this method to display the right error message. */
     getErrorMessage() {
       return ''

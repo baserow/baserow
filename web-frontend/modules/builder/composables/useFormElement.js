@@ -90,7 +90,7 @@ export function useFormElement({
     return true
   }
 
-  function handleFormElementChange() {
+  function handleFormElementChange(touch = onFormElementTouch) {
     if (
       !elementType.value.hasAncestorOfType(
         unref(elementPage),
@@ -98,7 +98,7 @@ export function useFormElement({
         FormContainerElementType.getType()
       )
     ) {
-      onFormElementTouch()
+      touch()
     }
   }
 
@@ -115,7 +115,6 @@ export function useFormElement({
       inputValue.value = value
     }
   })
-  watch(inputValue, setFormData, { immediate: true })
   onBeforeUnmount(() => {
     $store.dispatch('formData/removeFormData', {
       page: unref(elementPage),
@@ -129,10 +128,12 @@ export function useFormElement({
     formElementEdited,
     resolvedDefaultValue,
     displayFormDataError,
-    setFormData,
-    onFormElementTouch,
-    handleFormElementChange,
-    onFormElementEdit,
+    formMethods: {
+      setFormData,
+      onFormElementTouch,
+      handleFormElementChange,
+      onFormElementEdit,
+    },
   }
 }
 
@@ -154,7 +155,9 @@ export async function changeSelection(form, value) {
 }
 
 export function useChangeableFormElement(element) {
-  const form = useFormElement(element)
+  const { formMethods, ...state } = useFormElement(element)
+  const form = { ...state, ...formMethods }
+  watch(form.inputValue, form.setFormData, { immediate: true })
   const selection = proxyRefs({ ...element, ...form })
   return {
     ...form,
