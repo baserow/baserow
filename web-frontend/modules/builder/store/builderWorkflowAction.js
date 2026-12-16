@@ -180,12 +180,12 @@ const actions = {
 
     commit('SET_ITEMS', { page, workflowActions })
   },
-  async fetchPublished({ commit, rootGetters }, { page }) {
+  async fetchPublished({ commit, rootGetters }, { page, signal = null }) {
     const { $registry, $i18n, $client, $config } = this
     const previewBuilderId = rootGetters['publicBuilder/getPreviewBuilderId']
     const { data: workflowActions } = await PublishedBuilderService(
       $client
-    ).fetchWorkflowActions(page.id, previewBuilderId)
+    ).fetchWorkflowActions(page.id, previewBuilderId, signal)
 
     commit('SET_ITEMS', { page, workflowActions })
   },

@@ -40,6 +40,12 @@ export class Event {
     const currentDispatchId = uuid()
 
     for (let i = 0; i < workflowActions.length; i += 1) {
+      // The page modal displaying the page was closed or replaced meanwhile, e.g.
+      // while an action waited for the server: the remaining actions are about a
+      // page the visitor left. The main page's controller is always active.
+      if (applicationContext.pageModal?.active === false) {
+        break
+      }
       const workflowActionContext = {}
       const workflowAction = workflowActions[i]
       const workflowActionType = this.app.$registry.get(

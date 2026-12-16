@@ -14,10 +14,11 @@
         :shared-elements="sharedElements"
       />
     </RecursiveWrapper>
-    <ABModal :open="pageModal.state.value !== null" @close="pageModal.close">
+    <ABModal :open="pageModal.state.value !== null" @close="pageModal.close()">
       <BuilderPageModalContent
         v-if="pageModal.state.value"
-        :key="pageModal.state.value.key"
+        :key="pageModal.state.value.session.id"
+        :session="pageModal.state.value.session"
         :page="pageModal.state.value.page"
         :page-params-value="pageModal.state.value.pageParamsValue"
       />
@@ -101,7 +102,10 @@ const pageModal = useBuilderPageModal({
   mode: props.mode,
 })
 
-const pageModalController = { open: pageModal.open, close: pageModal.close }
+const pageModalController = {
+  open: pageModal.open,
+  close: () => pageModal.close(),
+}
 
 provide('builderPageModal', pageModalController)
 provide('workspace', props.workspace)

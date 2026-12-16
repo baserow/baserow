@@ -51,6 +51,14 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  /**
+   * @type {Object} - The session of the modal that displayed the page, see
+   *  `BuilderPageModalSession` in `useBuilderPageModal`.
+   */
+  session: {
+    type: Object,
+    required: true,
+  },
 })
 
 const store = useStore()
@@ -59,12 +67,19 @@ const { $registry } = useNuxtApp()
 const mode = inject('mode')
 const parentApplicationContext = inject('applicationContext', {})
 
+// What the page starts, like a workflow, may finish after the visitor closed it
+// and opened another page: it must not close or replace that one, so it reaches
+// the modal through the controller of its session.
+const pageModal = props.session.controller
+
 const applicationContext = computed(() => ({
   ...unref(parentApplicationContext),
   pageParamsValue: props.pageParamsValue,
   inPageModal: true,
+  pageModal,
 }))
 
+provide('builderPageModal', pageModal)
 provide('currentPage', props.page)
 provide('applicationContext', applicationContext)
 
@@ -87,11 +102,16 @@ const dispatchContext = computed(() =>
 watch(
   dispatchContext,
   (newDispatchContext, oldDispatchContext) => {
-    if (!_.isEqual(newDispatchContext, oldDispatchContext)) {
+    // Once the session ended, the page opened next may be the same one.
+    if (
+      props.session.active &&
+      !_.isEqual(newDispatchContext, oldDispatchContext)
+    ) {
       store.dispatch('dataSourceContent/debouncedFetchPageDataSourceContent', {
         page: props.page,
         data: newDispatchContext,
         mode,
+        signal: props.session.signal,
       })
     }
   },
