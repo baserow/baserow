@@ -21,6 +21,7 @@ from baserow.contrib.database.api.rows.serializers import (
     RowSerializer,
     get_row_serializer_class,
 )
+from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.views.handler import ViewHandler, ViewIndexingHandler
 from baserow.contrib.database.views.models import (
@@ -1169,6 +1170,78 @@ def test_public_gallery_view_fields_include_cover_image(api_client, data_fixture
     response_json = response.json()
     assert response.status_code == HTTP_200_OK
     assert len(response_json["fields"]) == 1
+
+
+@pytest.mark.django_db
+def test_public_view_info_query_count_does_not_grow_with_fields(
+    api_client, data_fixture
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    data_fixture.create_text_field(table=table, primary=True)
+    view = data_fixture.create_grid_view(table=table, public=True)
+    url = reverse("api:database:views:public_info", kwargs={"slug": view.slug})
+    handler = FieldHandler()
+
+    def add_link(name, create_primary):
+        linked_table = data_fixture.create_database_table(database=table.database)
+        create_primary(linked_table)
+        handler.create_field(
+            user, table, "link_row", name=name, link_row_table=linked_table
+        )
+        view.get_field_options(create_if_missing=True)
+        GridViewFieldOptions.objects.filter(grid_view=view).update(hidden=False)
+
+    def create_lookup_primary(linked_table):
+        primary = data_fixture.create_text_field(table=linked_table, primary=True)
+        other_table = data_fixture.create_database_table(database=table.database)
+        target = data_fixture.create_text_field(table=other_table, primary=True)
+        through = handler.create_field(
+            user, linked_table, "link_row", name="through", link_row_table=other_table
+        )
+        handler.update_field(
+            user,
+            primary,
+            new_type_name="lookup",
+            through_field_id=through.id,
+            target_field_id=target.id,
+        )
+
+    def add_fields(suffix):
+        handler.create_field(user, table, "multiple_collaborators", name=f"c{suffix}")
+        handler.create_field(user, table, "single_select", name=f"s{suffix}")
+        handler.create_field(
+            user, table, "formula", name=f"f{suffix}", formula=f"field('s{suffix}')"
+        )
+        add_link(
+            f"l{suffix}",
+            lambda t: data_fixture.create_multiple_collaborators_field(
+                table=t, primary=True
+            ),
+        )
+        add_link(f"k{suffix}", create_lookup_primary)
+
+    def get_public_info():
+        with CaptureQueriesContext(connection) as captured:
+            response = api_client.get(url)
+        assert response.status_code == HTTP_200_OK
+        user_queries = [
+            query
+            for query in captured.captured_queries
+            if '"auth_user"' in query["sql"]
+        ]
+        return len(response.json()["fields"]), len(captured), len(user_queries)
+
+    add_link("text", lambda t: data_fixture.create_text_field(table=t, primary=True))
+    assert get_public_info()[2] == 0
+    add_fields(1)
+    get_public_info()
+    fields_count, queries_count, user_queries_count = get_public_info()
+    add_fields(2)
+    add_fields(3)
+
+    assert user_queries_count == 1
+    assert get_public_info() == (fields_count + 10, queries_count, 1)
 
 
 @pytest.mark.django_db

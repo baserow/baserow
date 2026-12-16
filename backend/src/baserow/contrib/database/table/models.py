@@ -3,7 +3,7 @@ import re
 import uuid
 from collections import defaultdict
 from types import MethodType
-from typing import Iterable, Iterator, List, Optional, Type, TypedDict
+from typing import Iterable, Iterator, List, Optional, Set, Type, TypedDict
 
 from django.apps import apps
 from django.conf import settings
@@ -533,6 +533,18 @@ class TableModelTrashAndObjectsManager(models.Manager):
 
     def get_queryset(self):
         qs = TableModelQuerySet(self.model, using=self._db)
+        # Trashed fields stay on the model so inserts can fill their columns, but
+        # reads must not select them, because the trash cleanup drops those columns
+        # while other requests can still hold a model built before that.
+        trashed_names = {
+            field_object["name"]
+            for field_object in self.model._trashed_field_objects.values()
+        }
+        deferred = [
+            f.name for f in self.model._meta.concrete_fields if f.name in trashed_names
+        ]
+        if deferred:
+            qs = qs.defer(*deferred)
         return qs
 
 
@@ -667,6 +679,37 @@ class GeneratedTableModel(HierarchicalModelMixin, models.Model):
             if field_type_registry.get_by_type(field_object["type"]).update_always
             is True
         ]
+
+    @classmethod
+    def get_names_of_purged_trashed_fields(
+        cls, field_objects: Optional[Iterable[FieldObject]] = None
+    ) -> Set[str]:
+        """
+        Returns the names of the trashed fields whose column the trash cleanup dropped
+        after this model was built, so writes can leave them out. Call it after the
+        table has been queried in the current transaction: the cleanup then either
+        committed already or waits for this transaction before dropping a column.
+
+        :param field_objects: Only check these field objects. Defaults to every
+            trashed field of the model. Without trashed fields, no query runs.
+        """
+
+        if field_objects is None:
+            field_objects = cls._trashed_field_objects.values()
+        names_by_id = {
+            field_object["field"].id: field_object["name"]
+            for field_object in field_objects
+            if field_object["field"].trashed
+        }
+        if not names_by_id:
+            return set()
+
+        existing_ids = Field.objects_and_trash.filter(
+            id__in=names_by_id.keys()
+        ).values_list("id", flat=True)
+        for field_id in existing_ids:
+            del names_by_id[field_id]
+        return set(names_by_id.values())
 
     @classmethod
     def get_fields_with_uninitialized_search_data(

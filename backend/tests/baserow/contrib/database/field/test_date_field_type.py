@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone
+from itertools import product
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ValidationError
@@ -16,6 +17,7 @@ from baserow.contrib.database.formula.types.formula_types import (
     BaserowFormulaDateType,
 )
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.search.handler import SearchHandler
 from baserow.contrib.database.views.handler import ViewHandler
 from baserow.core.psycopg import is_psycopg3
 from baserow.core.registries import ImportExportConfig
@@ -592,6 +594,54 @@ def test_import_export_date_field(data_fixture):
     assert date_field.date_format == number_field_imported.date_format
     assert date_field.date_include_time == number_field_imported.date_include_time
     assert date_field.date_time_format == number_field_imported.date_time_format
+
+    formula_field = data_fixture.create_formula_field(
+        table=date_field.table,
+        formula="todate('20200101', 'YYYYMMDD')",
+        formula_type="date",
+        date_format="US",
+        date_include_time=False,
+        date_time_format="12",
+    )
+    for field, unsupported in product([date_field, formula_field], ["*", [], {}]):
+        field_type = field_type_registry.get_by_model(field)
+        unsupported_imported = field_type.import_serialized(
+            field.table,
+            {
+                **field_type.export_serialized(field),
+                "date_format": unsupported,
+                "date_time_format": unsupported,
+            },
+            ImportExportConfig(include_permission_data=True),
+            {},
+            DeferredForeignKeyUpdater(),
+        )
+        unsupported_imported.refresh_from_db()
+        assert unsupported_imported.date_format == "ISO"
+        assert unsupported_imported.date_time_format == "24"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_date_field_with_unsupported_format_is_searchable_and_filterable(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    field = data_fixture.create_date_field(
+        table=table, date_include_time=True, date_format="*", date_time_format="*"
+    )
+    model = table.get_model()
+    query = "2024-03-05 09:30"
+    row = RowHandler().create_row(user, table, {field.db_column: query}, model=model)
+    model.objects.create()
+    view = data_fixture.create_grid_view(table=table)
+    data_fixture.create_view_filter(
+        view=view, field=field, type="contains", value=query
+    )
+
+    SearchHandler.update_search_data(table)
+    found = SearchHandler.full_text_search_in_table(model.objects.all(), query, [field])
+    filtered = ViewHandler().apply_filters(view, model.objects.all())
+
+    assert [r.id for r in found] == [r.id for r in filtered] == [row.id]
 
 
 @pytest.mark.django_db

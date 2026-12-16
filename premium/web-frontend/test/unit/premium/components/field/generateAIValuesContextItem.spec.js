@@ -31,7 +31,7 @@ describe('GenerateAIValuesContextItem component', () => {
     error: null,
   }
 
-  const mountComponent = (field) =>
+  const mountComponent = (field, mocks = {}) =>
     testApp.mount(GenerateAIValuesContextItem, {
       props: {
         field,
@@ -39,12 +39,24 @@ describe('GenerateAIValuesContextItem component', () => {
         database: { id: 1, workspace },
       },
       global: {
+        mocks,
         stubs: {
           GenerateAIValuesModal: true,
           PaidFeaturesModal: true,
         },
       },
     })
+
+  test.each([
+    ['without row edit rights', {}, { $hasPermission: () => false }],
+    ['on a read-only field', { read_only: true }, {}],
+  ])('item is hidden %s', async (_, fieldChanges, mocks) => {
+    await testApp.getStore().dispatch('workspace/forceCreate', workspace)
+
+    const wrapper = await mountComponent({ ...aiField, ...fieldChanges }, mocks)
+
+    expect(wrapper.find('li').exists()).toBe(false)
+  })
 
   test('item is disabled and does not open the modal when the prompt is broken', async () => {
     await testApp.getStore().dispatch('workspace/forceCreate', workspace)

@@ -45,6 +45,9 @@ const mutations = {
   SET_ELEMENT_TOUCHED(state, { page, uniqueElementId, wasTouched }) {
     setFormEntryAtPath(page, `${uniqueElementId}.touched`, wasTouched)
   },
+  SET_ELEMENT_EDITED(state, { page, uniqueElementId, wasEdited }) {
+    setFormEntryAtPath(page, `${uniqueElementId}.edited`, wasEdited)
+  },
 }
 
 const actions = {
@@ -56,6 +59,9 @@ const actions = {
   },
   setElementTouched({ commit }, { page, uniqueElementId, wasTouched }) {
     commit('SET_ELEMENT_TOUCHED', { page, uniqueElementId, wasTouched })
+  },
+  setElementEdited({ commit }, { page, uniqueElementId, wasEdited }) {
+    commit('SET_ELEMENT_EDITED', { page, uniqueElementId, wasEdited })
   },
 }
 
@@ -72,6 +78,9 @@ const getters = {
   },
   getElementTouched: (state, getters) => (page, uniqueElementId) => {
     return getters.getElementFormEntry(page, uniqueElementId).touched
+  },
+  getElementEdited: (state, getters) => (page, uniqueElementId) => {
+    return getters.getElementFormEntry(page, uniqueElementId).edited
   },
 }
 

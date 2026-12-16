@@ -33,6 +33,13 @@
   }
 }
 
+.data-source-item__warning {
+  align-self: center;
+  margin-left: 12px;
+  font-size: 18px;
+  color: $palette-yellow-500;
+}
+
 .data-source-item__actions {
   display: flex;
   gap: 5px;

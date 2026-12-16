@@ -16,6 +16,7 @@ from baserow.contrib.builder.tools.formulas import (
     BuilderFormulaContext,
     BuilderFormulaError,
     current_record_of,
+    earlier_form_inputs_of,
     page_formula_context,
     page_read_from,
     write_builder_formulas,
@@ -113,6 +114,7 @@ def repair_builder_formula_errors(
             context = contexts[read_from.id]
             with (
                 current_record_of(context, first.kind, first.source),
+                earlier_form_inputs_of(context, first.kind, first.source),
                 context.scope_to_current_record(),
             ):
                 # Everything here was refused or is a description, so the model

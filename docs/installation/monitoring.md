@@ -145,6 +145,24 @@ normal sampling budget and baseline compaction.
 In a collector cluster, route all spans sharing a trace ID to the same tail-sampling
 instance; otherwise the sampler cannot make a decision over the complete trace.
 
+## Chat run and worker metrics
+
+A Celery task can succeed even when the chat run fails. Use
+`baserow.chat_run.finished` to count committed outcomes by `status` and
+`error_code`. Runs that ended before a worker claimed them have
+`worker_pool=unclaimed`. When recovery ends a run after its lease expires,
+the original pool is unknown.
+
+| Metric | Interpretation |
+| --- | --- |
+| `baserow.chat_run.accepted` | Counts newly committed runs, including those still waiting for a worker. |
+| `baserow.chat_run.queue_wait` | Seconds from creation until a worker claims the run. Runs still waiting contribute no sample. |
+| `baserow.chat_run.time_to_first_token` | Seconds from creation until the server publishes the first nonempty answer text. This includes queue time and excludes reasoning, progress updates and delivery to the browser. |
+| `baserow.chat_run.duration` | Seconds from creation until the run reaches a terminal state, including queue time. |
+| `baserow.chat_run.output_unavailable` | Counts runs where the worker stopped streaming output. The final reply can still be saved. |
+| `baserow.chat_run.queued`, `baserow.chat_run.oldest_queued_age`, `baserow.chat_run.expired_leases` | The recovery sweep samples queued runs, the oldest wait in seconds and expired leases before recovery. An idle sweep records zeros. Summing samples across sweeps can count the same run repeatedly. |
+| `baserow.celery.worker.slots` | Current slots by `worker_pool` and `state`. Occupied slots include both `running` and `overdue` across all queues the worker serves. |
+
 ## WebSocket and realtime metrics
 
 WebSocket metrics are independent of trace sampling. Group them by deployment or pod

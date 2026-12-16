@@ -536,8 +536,9 @@ def test_update_workflow_action_with_invalid_event(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("actor", ["anonymous", "baserow_user"])
 def test_dispatch_action_checks_element_visibility_whatever_the_managers_order(
-    data_fixture, settings
+    data_fixture, settings, actor
 ):
     """
     The visibility of the action's element is enforced by the service itself, so
@@ -562,11 +563,34 @@ def test_dispatch_action_checks_element_visibility_whatever_the_managers_order(
         page=page, element=element, event=EventTypes.CLICK
     )
 
+    user = AnonymousUser() if actor == "anonymous" else data_fixture.create_user()
     dispatch_context = BuilderDispatchContext(HttpRequest(), page)
     with pytest.raises(PermissionDenied):
         BuilderWorkflowActionService().dispatch_action(
-            AnonymousUser(), workflow_action, dispatch_context
+            user, workflow_action, dispatch_context
         )
+
+
+@pytest.mark.django_db
+def test_dispatch_actor_of_a_baserow_account_on_a_published_builder(data_fixture):
+    """
+    A Baserow account has no role on a published builder, so it dispatches as a
+    logged-out visitor. On the draft builder it keeps its own permissions, and a
+    non-human account is never turned into a visitor.
+    """
+
+    user = data_fixture.create_user()
+    draft = data_fixture.create_builder_application(user=user)
+    published = data_fixture.create_builder_application(workspace=None)
+    data_fixture.create_builder_custom_domain(builder=draft, published_to=published)
+    identity = data_fixture.create_identity(workspace=draft.workspace)
+    anonymous = AnonymousUser()
+    service = BuilderWorkflowActionService()
+
+    assert isinstance(service._get_dispatch_actor(user, published), AnonymousUser)
+    assert service._get_dispatch_actor(user, draft) is user
+    assert service._get_dispatch_actor(identity, published) is identity
+    assert service._get_dispatch_actor(anonymous, published) is anonymous
 
 
 @pytest.mark.django_db

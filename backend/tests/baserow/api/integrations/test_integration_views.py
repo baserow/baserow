@@ -110,9 +110,9 @@ def test_list_the_workspace_integrations_an_application_can_use(
     "create_application,expected_types",
     [
         # Only what its button actions carry.
-        ("create_database_application", ["slack_bot", "smtp"]),
+        ("create_database_application", ["http_auth", "slack_bot", "smtp"]),
         # Only what its action tools' services use.
-        ("create_agent_application", ["slack_bot", "smtp"]),
+        ("create_agent_application", ["http_auth", "slack_bot", "smtp"]),
         # Its data sources always use its own integration.
         ("create_dashboard_application", []),
     ],
@@ -133,6 +133,9 @@ def test_list_the_workspace_integrations_of_the_types_an_application_can_use(
     slack_bot = data_fixture.create_slack_bot_integration(
         application=shared_application
     )
+    http_auth = data_fixture.create_http_auth_integration(
+        application=shared_application
+    )
 
     url = reverse(
         "api:integrations:list_workspace", kwargs={"application_id": application.id}
@@ -143,7 +146,11 @@ def test_list_the_workspace_integrations_of_the_types_an_application_can_use(
     response_json = response.json()
     assert response_json["shared_application"]["id"] == shared_application.id
     assert sorted(response_json["integration_types"]) == expected_types
-    ids_by_type = {"smtp": smtp.id, "slack_bot": slack_bot.id}
+    ids_by_type = {
+        "smtp": smtp.id,
+        "slack_bot": slack_bot.id,
+        "http_auth": http_auth.id,
+    }
     assert sorted(i["id"] for i in response_json["integrations"]) == sorted(
         ids_by_type[integration_type] for integration_type in expected_types
     )

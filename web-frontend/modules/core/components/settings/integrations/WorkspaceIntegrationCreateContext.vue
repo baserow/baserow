@@ -34,7 +34,8 @@ import context from '@baserow/modules/core/mixins/context'
 /**
  * Lists the integration types a workspace integration can have, to pick the one
  * to create. The only type the workspace refuses, the MCP server, is managed by
- * the agents and isn't registered as an integration type in the frontend.
+ * the agents and isn't registered as an integration type in the frontend. A
+ * disabled type, e.g. while its feature flag is off, isn't offered.
  */
 export default {
   name: 'WorkspaceIntegrationCreateContext',
@@ -42,7 +43,9 @@ export default {
   emits: ['select'],
   computed: {
     integrationTypes() {
-      return this.$registry.getOrderedList('integration')
+      return this.$registry
+        .getOrderedList('integration')
+        .filter((integrationType) => integrationType.isEnabled())
     },
   },
   methods: {

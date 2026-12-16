@@ -18,6 +18,7 @@ from baserow.core.constants import (
     DATE_TIME_FORMAT_CHOICES,
     RatingStyleChoices,
 )
+from baserow.core.duration import DURATION_FORMATS, H_M
 from baserow.core.formula.field import FormulaField, JSONFormulaField
 from baserow.core.formula.serializers import collect_json_formula_field_properties
 from baserow.core.graph.models import GraphPointMixin
@@ -29,6 +30,10 @@ from baserow.core.mixins import (
     WithRegistry,
 )
 from baserow.core.user_files.models import UserFile
+
+DURATION_INPUT_FORMAT_CHOICES = [
+    (key, value["name"]) for key, value in DURATION_FORMATS.items()
+]
 
 
 class BackgroundTypes(models.TextChoices):
@@ -1005,6 +1010,28 @@ class DateTimePickerElement(FormElement):
         default="24",
         max_length=32,
         help_text="24 (14:00) or 12 (02:30) PM",
+    )
+
+
+class DurationInputElement(FormElement):
+    """
+    An input element of duration type.
+    """
+
+    label = FormulaField(
+        help_text="The text label for this duration input",
+    )
+    default_value = FormulaField(
+        help_text="This duration input's default value.",
+    )
+    placeholder = FormulaField(
+        help_text="The placeholder text which should be applied to the element.",
+    )
+    duration_format = models.CharField(
+        choices=DURATION_INPUT_FORMAT_CHOICES,
+        default=H_M,
+        max_length=32,
+        help_text="The format in which the duration is typed and shown.",
     )
 
 

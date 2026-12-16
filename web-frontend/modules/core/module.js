@@ -78,6 +78,7 @@ export default defineNuxtModule({
         baserowDashboardDataSourceDispatchConcurrency: 5,
         posthogProjectApiKey: '',
         posthogHost: '',
+        posthogOptions: '',
         baserowEmbeddedShareUrl: 'http://localhost:3000',
         baserowUsePgFulltextSearch: 'true',
         integrationLocalBaserowPageSizeLimit: 200,

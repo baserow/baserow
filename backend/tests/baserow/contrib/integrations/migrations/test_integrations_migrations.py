@@ -258,3 +258,36 @@ def test_0045_clears_legacy_agent_authorization(migrator, teardown_table_metadat
         )
 
     assert authorizations == [(None, None), ("auth.User", user.id)]
+
+
+def _http_trigger_uid_index():
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT i.indisvalid AND i.indisready, pg_get_indexdef(i.indexrelid)
+            FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+            WHERE c.relname = 'integ_http_trigger_uid_idx'
+              AND i.indrelid = 'integrations_corehttptriggerservice'::regclass
+            """
+        )
+        return cursor.fetchone()
+
+
+@pytest.mark.once_per_day_in_ci
+def test_0048_indexes_http_trigger_uid_and_reverses(migrator, teardown_table_metadata):
+    before = [("integrations", "0047_http_auth_integration")]
+    after = [("integrations", "0048_corehttptriggerservice_uid_idx")]
+
+    migrator.migrate(before)
+    assert _http_trigger_uid_index() is None
+
+    migrator.migrate(after)
+    valid, definition = _http_trigger_uid_index()
+    assert valid
+    assert "USING btree (uid)" in definition
+
+    migrator.migrate(before)
+    assert _http_trigger_uid_index() is None
+
+    migrator.migrate(after)
+    assert _http_trigger_uid_index()[0]

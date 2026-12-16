@@ -1,20 +1,47 @@
 {
   "fieldSuggestions": {
+    "hasImage": "{field} includes an image",
+    "hasDocument": "{field} includes a document",
+    "atLeast": "{field} is {value} or more",
+    "myEmail": "{field} matches the logged-in user’s email",
+    "parameter": "{field} matches the {parameter} page parameter",
+    "reverseGroup": "Reverse the group order for {field}",
+    "reverseSort": "Reverse the sort order for {field}",
+    "sortAscending": "Sort by {field} in ascending order",
+    "sortNewest": "Show the newest {field} first",
+    "sortHighest": "Show the highest {field} first",
+    "groupField": "Group rows by {field}",
+    "groupMonth": "Group rows by the month and year of {field}",
+    "matchAll": "Require all current filters to match",
+    "matchAny": "Show rows matching any current filter",
+    "removeFilter": "Remove the filter on {field}",
     "isOption": "{field} is {value}",
     "hasOption": "{field} includes {value}",
     "thisWeek": "{field} is this week",
     "thisMonth": "{field} is this month",
     "today": "{field} is today",
-    "hasImage": "{field} includes an image",
-    "hasDocument": "{field} includes a document",
     "checked": "{field} is checked",
     "unchecked": "{field} is unchecked",
-    "atLeast": "{field} is {value} or more",
     "over": "{field} is greater than {value}",
-    "myEmail": "{field} matches the logged-in user’s email",
-    "parameter": "{field} matches the {parameter} page parameter",
     "notEmpty": "{field} has a value",
-    "empty": "{field} is empty"
+    "empty": "{field} is empty",
+    "colorGreen": "Green when {condition}",
+    "colorOrange": "Orange when {condition}",
+    "colorBlue": "Blue when {condition}"
+  },
+  "viewEditor": {
+    "sorts": "View sorts",
+    "sortsPlaceholder": "How should these rows be sorted?",
+    "sortsTooltip": "Ask Kuma to sort rows",
+    "groups": "View grouping",
+    "groupsPlaceholder": "How should these rows be grouped?",
+    "groupsTooltip": "Ask Kuma to group rows",
+    "filters": "View filters",
+    "filtersPlaceholder": "Describe the rows you want to see…",
+    "filtersTooltip": "Ask Kuma to set view filters",
+    "colors": "Row colors",
+    "colorsPlaceholder": "Which rows should be highlighted?",
+    "colorsTooltip": "Ask Kuma to add a row color rule"
   },
   "databaseSnapshotPermissions": {
     "description": "Includes the permissions set on the database, its tables and its views."
@@ -142,6 +169,7 @@
     "generateNewToken": "Generate new token",
     "showOrHide": "Show or hide the token",
     "copyToClipboard": "Copy to clipboard",
+    "copyFailedTitle": "Token not copied",
     "showDatabases": "show databases"
   },
   "apiTokenSettings": {
@@ -456,7 +484,8 @@
     "firstRowHeader": "First row is header",
     "limitFileSize": "The maximum file size is {limit}MB.",
     "limitError": "It is not possible to import more than {limit} rows.",
-    "emptyCSV": "This CSV file is empty."
+    "emptyCSV": "This CSV file is empty.",
+    "nulCharactersWarning": "This file contains NUL characters, so it might not be a CSV file or might use another encoding. If the preview looks wrong, save the file as a UTF-8 CSV and try again."
   },
   "importer": {
     "fieldDefaultName": "Field {count}",
@@ -1312,7 +1341,10 @@
     "triggerManual": "Manual",
     "triggerPeriodic": "Periodic",
     "byUser": "by {name}",
-    "duration": "{seconds}s"
+    "duration": "{seconds}s",
+    "stateFetchingRows": "Fetching rows from the source...",
+    "stateWritingRows": "Updating the table...",
+    "stateDeletingRows": "Removing deleted rows..."
   },
   "configureDataSyncVisibleFields": {
     "title": "Change synced fields",
@@ -1396,6 +1428,8 @@
     "smtpWorkspaceIntegrationIncomplete": "This workspace SMTP integration has no server. A workspace admin can fill in its host in the workspace settings, under Integrations.",
     "slackTokenMissing": "This bot has no token. Add a new bot with its token, or paste one into this bot, before the button can post.",
     "slackWorkspaceTokenMissing": "This workspace bot has no token. Add a new bot with its token, or have a workspace admin paste one into this bot in the workspace settings, under Integrations.",
+    "httpAuthKeyMissing": "This HTTP authentication has no key. Enter it in the authentication before the button can send the request.",
+    "httpAuthWorkspaceKeyMissing": "This workspace HTTP authentication has no key. Have a workspace admin enter it in the workspace settings, under Integrations.",
     "slackData": "Data",
     "startWorkflowMissing": "This action's workflow can't be found. It may have been deleted, or you may not have access to it. Pick another workflow, or ask someone who can see this one.",
     "startWorkflowUnpublished": "This workflow hasn't been published yet. Publish it before the button can start it.",

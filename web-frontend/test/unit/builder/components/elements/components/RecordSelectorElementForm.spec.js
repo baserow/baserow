@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import '@baserow/modules/builder/enums'
+import { DATA_PROVIDERS_ALLOWED_ELEMENTS } from '@baserow/modules/builder/enums'
 import RecordSelectorElementForm from '@baserow/modules/builder/components/elements/components/forms/general/RecordSelectorElementForm.vue'
 import ApplicationBuilderFormulaInput from '@baserow/modules/builder/components/ApplicationBuilderFormulaInput.vue'
 import FormulaInputField from '@baserow/modules/core/components/formula/FormulaInputField.vue'
@@ -7,6 +7,15 @@ import { DATA_SCOPES } from '@baserow/modules/builder/constants'
 
 describe('RecordSelectorElementForm formula scopes', () => {
   test('offers the current option row only in the option suffix formula editor', async () => {
+    const earlierInput = {
+      id: 10,
+      page_id: 1,
+      type: 'input_text',
+      label: { formula: '' },
+      default_value: { formula: '' },
+      placeholder: { formula: '' },
+      styles: {},
+    }
     const element = {
       id: 20,
       page_id: 1,
@@ -38,7 +47,7 @@ describe('RecordSelectorElementForm formula scopes', () => {
           },
         },
       ],
-      graph: { 0: 20, 20: {} },
+      graph: { 0: 10, 10: { next: { '': [20] } }, 20: {} },
     }
     const sharedPage = { id: 2, shared: true, dataSources: [], graph: {} }
     const builder = {
@@ -47,11 +56,18 @@ describe('RecordSelectorElementForm formula scopes', () => {
       selectedElement: element,
       theme: {},
     }
-    useNuxtApp().$store.commit('element/SET_ITEMS', {
+    const store = useNuxtApp().$store
+    store.commit('element/SET_ITEMS', {
       builder,
       page,
-      elements: [element],
+      elements: [earlierInput, element],
     })
+    for (const pageElement of [earlierInput, element]) {
+      await store.dispatch('element/_setElementNamespacePath', {
+        page,
+        element: pageElement,
+      })
+    }
     builder.selectedElement = element
 
     const wrapper = await mountSuspended(RecordSelectorElementForm, {
@@ -64,12 +80,14 @@ describe('RecordSelectorElementForm formula scopes', () => {
           elementPage: page,
           mode: 'editing',
           formulaComponent: ApplicationBuilderFormulaInput,
+          // As the General side panel provides them for a form element.
+          dataProvidersAllowed: DATA_PROVIDERS_ALLOWED_ELEMENTS,
           applicationContext: {
             builder,
             page,
             element,
             mode: 'editing',
-            dataScope: DATA_SCOPES.EXCLUDE_TARGET_SUBTREE,
+            dataScope: DATA_SCOPES.PRECEDING_FORM_DATA,
           },
         },
         stubs: {
@@ -106,9 +124,17 @@ describe('RecordSelectorElementForm formula scopes', () => {
     expect(formulaInputs[0].emitted('input').at(-1)).toEqual([
       "get('current_record.field_1')",
     ])
-    expect(providerNames(formulaInputs[1])).not.toContain('current_record')
-    expect(providerNames(formulaInputs[2])).not.toContain('current_record')
-    expect(providerNames(formulaInputs[3])).not.toContain('current_record')
+    expect(providerNames(formulaInputs[0])).not.toContain('form_data')
+    // The label, default value and placeholder formulas read the earlier
+    // input, but not the current option row.
+    for (const formulaInput of formulaInputs.slice(1)) {
+      expect(providerNames(formulaInput)).not.toContain('current_record')
+      const formDataNode = formulaInput
+        .props('nodesHierarchy')
+        .flatMap((group) => group.nodes || [])
+        .find((node) => node.identifier === 'form_data')
+      expect(formDataNode.nodes.map((node) => node.identifier)).toEqual(['10'])
+    }
     wrapper.unmount()
   })
 })

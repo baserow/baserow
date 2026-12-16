@@ -224,7 +224,7 @@ class ServiceFixtures:
             integrations_args = kwargs.pop("integration_args", {})
             service_type = service_type_registry.get_by_model(model_class)
             integration_type = service_type.get_integration_type()
-            if integration_type:
+            if integration_type and not service_type.integration_is_optional:
                 if integration_type.model_class is LocalBaserowIntegration:
                     table = kwargs.get("table")
                     if table is None and kwargs.get("table_id"):

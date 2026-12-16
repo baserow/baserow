@@ -623,3 +623,66 @@ def test_the_approver_reads_the_address_a_model_chosen_url_is_sent_to(http_actio
     )["values"]
 
     assert values["url"] == "https://evil.example/%5C@api.example.com/x"
+
+
+@pytest.fixture
+def authenticated_action(http_action, data_fixture):
+    """
+    The call_api action sending its key through an HTTP authentication: the
+    URL is a path joined to the base URL, and the typed key header is gone.
+    """
+
+    user, agent, action = http_action
+    integration = data_fixture.create_http_auth_integration(
+        application=agent,
+        base_url="https://api.example.com/v1",
+        auth_type="header",
+        key_name="X-API-Key",
+        key="INTEGRATION_CANARY",
+    )
+    return update(
+        http_action,
+        integration_id=integration.id,
+        url=raw("/orders"),
+        headers=[
+            {"key": "x-api-key", "value": raw("typed")},
+            {"key": "X-Trace", "value": formula(TRACE)},
+        ],
+    )
+
+
+@pytest.mark.django_db
+def test_the_approver_reads_that_an_authenticated_call_carries_a_key(
+    authenticated_action,
+):
+    action_type = HTTPRequestAgentActionType()
+
+    arguments = {"body": '{"order": 7}', "trace": "t-1"}
+    resolved = action_type.prepare(authenticated_action, arguments)
+    values = action_type.get_preview(authenticated_action, resolved, arguments)[
+        "values"
+    ]
+
+    # Joined to the base URL; the path the builder fixed stays hidden, as for
+    # any fixed URL, and the host is read.
+    assert values["url"] == f"https://api.example.com/{HIDDEN_VALUE}"
+    # The key the server adds wins over the typed header of the same name.
+    assert values["headers"] == {"X-API-Key": HIDDEN_VALUE, "X-Trace": "t-1"}
+    assert "INTEGRATION_CANARY" not in json.dumps([resolved, values])
+
+
+@pytest.mark.django_db
+def test_an_authenticated_call_off_the_base_url_is_refused_when_prepared(
+    authenticated_action,
+):
+    # The model picks the whole address.
+    action = authenticated_action
+    action.service.url = formula(TRACE)
+    action.service.save()
+
+    with pytest.raises(Exception, match="can only be sent to") as error:
+        HTTPRequestAgentActionType().prepare(
+            action, {"body": "{}", "trace": "https://evil.example.com/v1/x"}
+        )
+
+    assert code_of(error.value) == ToolErrorCode.INVALID_INPUT

@@ -136,9 +136,14 @@ const withoutTestResults = (dataSourcesToWatch) =>
   )
 
 // Watchers
+// While the page loads, the load fetches the content of the data sources
+// itself once they have arrived, so the watchers don't fetch it a second time.
 watch(
   () => withoutTestResults(dataSources.value),
   (newDataSources, oldDataSources) => {
+    if (props.loading) {
+      return
+    }
     if (!_.isEqual(newDataSources, oldDataSources)) {
       $store.dispatch('dataSourceContent/debouncedFetchPageDataSourceContent', {
         page: props.page,
@@ -153,6 +158,9 @@ watch(
 watch(
   () => withoutTestResults(sharedDataSources.value),
   (newDataSources, oldDataSources) => {
+    if (props.loading) {
+      return
+    }
     if (!_.isEqual(newDataSources, oldDataSources)) {
       $store.dispatch('dataSourceContent/debouncedFetchPageDataSourceContent', {
         page: sharedPage.value,
@@ -166,6 +174,9 @@ watch(
 watch(
   dispatchContext,
   (newDispatchContext, oldDispatchContext) => {
+    if (props.loading) {
+      return
+    }
     if (!_.isEqual(newDispatchContext, oldDispatchContext)) {
       $store.dispatch('dataSourceContent/debouncedFetchPageDataSourceContent', {
         page: props.page,
@@ -180,6 +191,9 @@ watch(
 watch(
   applicationDispatchContext,
   (newDispatchContext, oldDispatchContext) => {
+    if (props.loading) {
+      return
+    }
     if (!_.isEqual(newDispatchContext, oldDispatchContext)) {
       $store.dispatch('dataSourceContent/debouncedFetchPageDataSourceContent', {
         page: sharedPage.value,

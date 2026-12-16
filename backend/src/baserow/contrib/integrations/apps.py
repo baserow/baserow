@@ -7,7 +7,14 @@ class IntegrationsConfig(AppConfig):
     def ready(self):
         from baserow.contrib.integrations.ai.integration_types import AIIntegrationType
         from baserow.contrib.integrations.core.integration_types import (
+            HTTPAuthIntegrationType,
             SMTPIntegrationType,
+        )
+        from baserow.contrib.integrations.google.integration_types import (
+            GoogleIntegrationType,
+        )
+        from baserow.contrib.integrations.google.service_types import (
+            GoogleGmailSendEmailServiceType,
         )
         from baserow.contrib.integrations.local_baserow.integration_types import (
             LocalBaserowIntegrationType,
@@ -15,17 +22,24 @@ class IntegrationsConfig(AppConfig):
         from baserow.contrib.integrations.mcp.integration_types import (
             MCPServerIntegrationType,
         )
+        from baserow.contrib.integrations.microsoft.integration_types import (
+            MicrosoftIntegrationType,
+        )
         from baserow.contrib.integrations.slack.integration_types import (
             SlackBotIntegrationType,
         )
         from baserow.core.integrations.registries import integration_type_registry
         from baserow.core.services.registries import service_type_registry
 
+        integration_type_registry.register(GoogleIntegrationType())
+        service_type_registry.register(GoogleGmailSendEmailServiceType())
         integration_type_registry.register(LocalBaserowIntegrationType())
         integration_type_registry.register(SMTPIntegrationType())
+        integration_type_registry.register(HTTPAuthIntegrationType())
         integration_type_registry.register(AIIntegrationType())
         integration_type_registry.register(SlackBotIntegrationType())
         integration_type_registry.register(MCPServerIntegrationType())
+        integration_type_registry.register(MicrosoftIntegrationType())
 
         from baserow.contrib.integrations.mcp.actions import (
             ConnectMCPServerAccountActionType,

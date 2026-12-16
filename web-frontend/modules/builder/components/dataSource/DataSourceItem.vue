@@ -20,6 +20,11 @@
           ) && $emit('edit', dataSource)
         "
       />
+      <i
+        v-if="warningMessage"
+        v-tooltip:[warningTooltipOptions]="warningMessage"
+        class="data-source-item__warning iconoir-warning-triangle"
+      ></i>
       <div
         v-if="
           $hasPermission(
@@ -74,6 +79,12 @@ export default {
     },
   },
   emits: ['delete', 'edit', 'share'],
+  data() {
+    return {
+      // A sentence, so it wraps instead of running out of the list.
+      warningTooltipOptions: { contentClasses: 'tooltip__content--expandable' },
+    }
+  },
   computed: {
     errorMessage() {
       return this.dataSourceType?.getErrorMessage({
@@ -85,6 +96,13 @@ export default {
     isInError() {
       return Boolean(this.errorMessage)
     },
+    warningMessage() {
+      return this.dataSourceType?.getWarningMessage({
+        service: this.dataSource,
+        application: this.builder,
+        workspace: this.workspace,
+      })
+    },
     dataSourceType() {
       if (!this.dataSource.type) {
         return null
@@ -95,9 +113,12 @@ export default {
       return this.dataSourceType?.integrationType
     },
     image() {
-      if (this.dataSourceType && !this.integrationType) {
-        // A service without an integration is shown with its own image, or
-        // else its icon.
+      if (
+        this.dataSourceType &&
+        (!this.integrationType || this.dataSourceType.integrationIsOptional)
+      ) {
+        // A service without an integration, or for which it's optional, is
+        // shown with its own image, or else its icon.
         return this.dataSourceType.image
       }
       return this.integrationType?.image || 'default.png'

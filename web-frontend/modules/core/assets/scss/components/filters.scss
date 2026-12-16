@@ -28,6 +28,13 @@
   min-width: 0;
 }
 
+.context__footer.filters__footer {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 52px;
+  padding-block: 8px;
+}
+
 .filters__footer-end {
   display: flex;
   flex-shrink: 0;
@@ -294,6 +301,7 @@
   }
 }
 
+.filters__item:has(> .filters__condition-item--highlighted),
 .filters__change-highlight {
   position: relative;
 

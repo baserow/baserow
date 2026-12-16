@@ -745,11 +745,13 @@ class LinkRowFieldSerializerMixin(serializers.ModelSerializer):
     )
 
     def get_link_row_table_primary_field(self, instance):
-        related_field = instance.link_row_table_primary_field
-        if related_field is None:
+        nested_fields = field_type_registry.get_by_model(
+            instance
+        ).get_nested_serialized_fields(instance)
+        if not nested_fields:
             return None
         return field_type_registry.get_serializer(
-            related_field.specific, FieldSerializer
+            nested_fields[0], FieldSerializer, self.context
         ).data
 
 

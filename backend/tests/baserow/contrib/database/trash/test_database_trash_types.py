@@ -267,6 +267,82 @@ def test_perm_delete_field(data_fixture):
 
 
 @pytest.mark.django_db
+def test_rows_can_be_read_with_a_model_built_before_a_trashed_field_is_deleted(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    primary = data_fixture.create_text_field(table=table, primary=True, name="Name")
+    trashed_field = FieldHandler().create_field(
+        user, table, "formula", name="Formula", formula="field('Name')"
+    )
+    row = RowHandler().create_row(user, table, {primary.db_column: "a"})
+    FieldHandler().delete_field(user, trashed_field)
+
+    # A request that built its model before the trash cleanup dropped the column
+    # must still be able to read and update the rows.
+    model = table.get_model()
+    TrashHandler.permanently_delete(trashed_field)
+
+    queryset = model.objects.all().distinct()
+    assert queryset.count() == 1
+    assert [getattr(row, primary.db_column) for row in queryset] == ["a"]
+
+    RowHandler().update_rows(
+        user, table, [{"id": row.id, primary.db_column: "b"}], model=model
+    )
+    assert getattr(model.objects.get(id=row.id), primary.db_column) == "b"
+
+
+@pytest.mark.django_db
+def test_rows_can_be_written_with_a_model_built_before_trashed_fields_are_deleted(
+    data_fixture,
+):
+    table, user, row, _, _ = setup_interesting_test_table(data_fixture)
+    primary = table.get_primary_field()
+    fields_to_purge = list(table.field_set.exclude(id=primary.id))
+    # These stay in the trash, so their columns must still be written.
+    kept_boolean = FieldHandler().create_field(
+        user, table, "boolean", name="Kept boolean", boolean_default=True
+    )
+    kept_last_modified = FieldHandler().create_field(
+        user, table, "last_modified", name="Kept last modified"
+    )
+    for field in fields_to_purge + [kept_boolean, kept_last_modified]:
+        FieldHandler().delete_field(user, field)
+
+    model = table.get_model()
+    for field in Field.objects_and_trash.filter(table=table, trashed=True).exclude(
+        id__in=[kept_boolean.id, kept_last_modified.id]
+    ):
+        TrashHandler.permanently_delete(field)
+
+    with freeze_time("2026-01-02 03:04"):
+        created_row = (
+            RowHandler()
+            .create_rows(user, table, [{primary.db_column: "created"}], model=model)
+            .created_rows[0]
+        )
+        RowHandler().update_row(
+            user,
+            table,
+            model.objects.get(id=row.id),
+            {primary.db_column: "updated"},
+            model=model,
+        )
+
+    TrashHandler.restore_item(user, "field", kept_boolean.id)
+    TrashHandler.restore_item(user, "field", kept_last_modified.id)
+    rows = table.get_model().objects.in_bulk([created_row.id, row.id])
+    assert getattr(rows[created_row.id], primary.db_column) == "created"
+    assert getattr(rows[created_row.id], kept_boolean.db_column) is True
+    assert getattr(rows[row.id], primary.db_column) == "updated"
+    assert getattr(rows[row.id], kept_last_modified.db_column) == datetime(
+        2026, 1, 2, 3, 4, tzinfo=timezone.utc
+    )
+
+
+@pytest.mark.django_db
 def test_perm_delete_link_row_field(data_fixture):
     user = data_fixture.create_user()
     database = data_fixture.create_database_application(user=user, name="Placeholder")
@@ -1112,6 +1188,36 @@ def test_perm_delete_table_and_related_link_row_field(data_fixture):
     assert TrashEntry.objects.count() == 0
     assert LinkRowField.objects_and_trash.all().count() == 0
     assert Table.objects_and_trash.all().count() == 1
+
+
+@pytest.mark.django_db
+def test_perm_delete_select_fields_and_tables_after_their_rows_were_deleted(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    products = data_fixture.create_database_table(database=database)
+    orders = data_fixture.create_database_table(database=database)
+    category = data_fixture.create_single_select_field(table=products)
+    status = data_fixture.create_single_select_field(table=orders)
+    for field in (category, status):
+        option = data_fixture.create_select_option(field=field)
+        form = data_fixture.create_form_view(table=field.table)
+        form_field = data_fixture.create_form_view_field_option(form, field)
+        form_field.allowed_select_options.set([option])
+    data_fixture.create_link_row_field(table=orders, link_row_table=products)
+    order = RowHandler().create_row(user, orders)
+    RowHandler().delete_row_by_id(user, orders, order.id)
+
+    TrashHandler.trash(user, database.workspace, database, category)
+    TrashHandler.trash(user, database.workspace, database, orders)
+    TrashEntry.objects.update(should_be_permanently_deleted=True)
+    TrashHandler.permanently_delete_marked_trash()
+
+    assert TrashEntry.objects.count() == 0
+    assert not Field.objects_and_trash.filter(id=category.id).exists()
+    assert not Table.objects_and_trash.filter(id=orders.id).exists()
+    assert f"database_table_{orders.id}" not in connection.introspection.table_names()
 
 
 @pytest.mark.django_db

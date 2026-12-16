@@ -282,6 +282,7 @@ export default {
       selectedTabIndex: 0,
       dbIndexError: false,
       fieldConstraintError: null,
+      submittedChildForm: null,
     }
   },
   computed: {
@@ -412,6 +413,8 @@ export default {
     async submit(deep) {
       this.dbIndexError = false
       this.fieldConstraintError = null
+      // Leaving the page mid save clears the ref before the save ends.
+      this.submittedChildForm = this.$refs.childForm ?? null
       await form.methods.submit.bind(this)(deep)
     },
     showDbIndexError() {
@@ -487,8 +490,9 @@ export default {
      * update contexts.
      */
     async afterFieldSaved(fieldId, options = {}) {
-      if (typeof this.$refs.childForm?.afterFieldSaved === 'function') {
-        await this.$refs.childForm.afterFieldSaved(fieldId, options)
+      const childForm = this.$refs.childForm ?? this.submittedChildForm
+      if (typeof childForm?.afterFieldSaved === 'function') {
+        await childForm.afterFieldSaved(fieldId, options)
       }
     },
     /**
@@ -496,8 +500,9 @@ export default {
      * more after it was built. `null` when the type has nothing to correct.
      */
     fieldValuesAfterSave() {
-      if (typeof this.$refs.childForm?.fieldValuesAfterSave === 'function') {
-        return this.$refs.childForm.fieldValuesAfterSave()
+      const childForm = this.$refs.childForm ?? this.submittedChildForm
+      if (typeof childForm?.fieldValuesAfterSave === 'function') {
+        return childForm.fieldValuesAfterSave()
       }
       return null
     },

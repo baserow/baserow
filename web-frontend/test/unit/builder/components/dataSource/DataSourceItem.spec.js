@@ -42,4 +42,33 @@ describe('DataSourceItem', () => {
       'iconoir-warning-circle'
     )
   })
+
+  test('points out a data source sending an Authorization header', async () => {
+    const wrapper = await mountComponent({
+      id: 1,
+      name: 'Products',
+      type: 'http_get',
+      url: { formula: "'https://example.test'" },
+      headers: [
+        { id: 1, key: 'Accept', value: { formula: "'application/json'" } },
+        { id: 2, key: 'authorization', value: { formula: "'Bearer abc'" } },
+      ],
+    })
+
+    expect(wrapper.find('.data-source-item__warning').exists()).toBe(true)
+  })
+
+  test('shows no warning without an Authorization header', async () => {
+    const wrapper = await mountComponent({
+      id: 1,
+      name: 'Products',
+      type: 'http_get',
+      url: { formula: "'https://example.test'" },
+      headers: [
+        { id: 1, key: 'Accept', value: { formula: "'application/json'" } },
+      ],
+    })
+
+    expect(wrapper.find('.data-source-item__warning').exists()).toBe(false)
+  })
 })

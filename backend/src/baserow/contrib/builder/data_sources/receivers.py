@@ -1,6 +1,10 @@
 from django.db.models.signals import pre_delete
 
 from baserow.contrib.builder.data_sources.models import DataSource
+from baserow.contrib.builder.data_sources.signals import data_sources_dispatched
+from baserow.contrib.builder.data_sources.telemetry import (
+    record_data_sources_dispatched,
+)
 from baserow.core.services.deferred_deletion import (
     defer_service_deletion,
     is_service_deletion_deferred,
@@ -35,3 +39,7 @@ def before_data_source_permanently_deleted(sender, instance, **kwargs):
 
 def connect_to_data_source_pre_delete_signal():
     pre_delete.connect(before_data_source_permanently_deleted, DataSource)
+
+
+def connect_to_data_source_signals():
+    data_sources_dispatched.connect(record_data_sources_dispatched)

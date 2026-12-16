@@ -193,9 +193,10 @@ const col3Shown = computed(
 )
 
 // Preserve authentication logic
-if (route.query.token) {
+if (route.query.token || route.query.user_session) {
   const newQuery = { ...route.query }
   delete newQuery.token
+  delete newQuery.user_session
   router.replace({ query: newQuery })
 }
 

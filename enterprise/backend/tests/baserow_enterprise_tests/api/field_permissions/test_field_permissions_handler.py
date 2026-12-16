@@ -592,13 +592,14 @@ def test_cannot_create_or_update_rows_without_proper_permisisons(
         )
 
     def _import_rows_with_values(values):
-        return RowHandler().import_rows(
+        row_ids, report = RowHandler().import_rows(
             user=test_user,
             table=table,
             data=[values],
             configuration=None,
             validate=False,
         )
+        return list(model.objects.filter(id__in=row_ids)), report
 
     _assign_role(Role.objects.get(uid="EDITOR"))
 
@@ -1111,13 +1112,14 @@ def test_if_license_expires_field_permissions_are_ignored(
         )
 
     def _import_rows_with_values(values):
-        return RowHandler().import_rows(
+        row_ids, report = RowHandler().import_rows(
             user=user,
             table=table,
             data=[values],
             configuration=None,
             validate=False,
         )
+        return list(model.objects.filter(id__in=row_ids)), report
 
     FieldPermissionsHandler.update_field_permissions(user, text_field, "NOBODY")
 

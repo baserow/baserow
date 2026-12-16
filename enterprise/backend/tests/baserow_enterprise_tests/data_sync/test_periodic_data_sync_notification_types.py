@@ -1,12 +1,15 @@
 from datetime import time
+from types import SimpleNamespace
 
 from django.test.utils import override_settings
 
 import pytest
 
 from baserow_enterprise.data_sync.handler import EnterpriseDataSyncHandler
+from baserow_enterprise.data_sync.models import DEACTIVATION_REASON_LICENSE_UNAVAILABLE
 from baserow_enterprise.data_sync.notification_types import (
     PeriodicDataSyncDeactivatedNotificationType,
+    TwoWaySyncDeactivatedNotificationType,
 )
 
 
@@ -45,3 +48,22 @@ def test_webhook_deactivated_notification_can_be_render_as_email(
         == "The periodic data sync failed more than 4 consecutive times"
         " and was therefore deactivated."
     )
+
+
+@pytest.mark.parametrize(
+    "data,expected",
+    [
+        (
+            {"deactivation_reason": DEACTIVATION_REASON_LICENSE_UNAVAILABLE},
+            "The two-way sync was turned off because the workspace's license no "
+            "longer includes it.",
+        ),
+        ({}, "The two-way sync was deactivated because an update failed"),
+    ],
+)
+def test_two_way_sync_deactivated_email_description_follows_the_reason(data, expected):
+    notification = SimpleNamespace(data=data)
+
+    assert TwoWaySyncDeactivatedNotificationType.get_notification_description_for_email(
+        notification, {}
+    ).startswith(expected)

@@ -46,7 +46,7 @@ global:
   baserow:
     imageRegistry: baserow
     image:
-      tag: 3.0.0
+      tag: 3.0.1
     imagePullSecrets: []
     serviceAccount:
       shared: true

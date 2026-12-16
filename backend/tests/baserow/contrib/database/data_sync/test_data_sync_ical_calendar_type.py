@@ -8,9 +8,13 @@ import responses
 from freezegun import freeze_time
 
 from baserow.contrib.database.data_sync.handler import DataSyncHandler
+from baserow.contrib.database.data_sync.ical_data_sync_type import (
+    ICAL_NOT_A_CALENDAR_ERROR,
+)
 from baserow.contrib.database.data_sync.models import DataSyncSyncedProperty
 from baserow.contrib.database.data_sync.utils import (
     DATA_SYNC_BLOCKED_URL_ERROR,
+    DATA_SYNC_SERVER_URL_ERROR,
     compare_date,
 )
 
@@ -79,9 +83,11 @@ def test_ical_sync_data_sync_table_without_dtend(data_fixture):
 
 
 @pytest.mark.django_db
-def test_ical_sync_private_address_blocked_when_not_allowed(data_fixture):
-    # When private addresses are not allowed the request goes through advocate, so
-    # an iCal URL pointing to a private address must fail with a clear sync error.
+@pytest.mark.parametrize(
+    "allow_private,error",
+    [(True, DATA_SYNC_SERVER_URL_ERROR), (False, DATA_SYNC_BLOCKED_URL_ERROR)],
+)
+def test_ical_sync_server_local_address_blocked(data_fixture, allow_private, error):
     user = data_fixture.create_user()
     database = data_fixture.create_database_application(user=user)
 
@@ -96,8 +102,34 @@ def test_ical_sync_private_address_blocked_when_not_allowed(data_fixture):
         # Port 80 is in advocate's whitelist, so the private IP check itself is hit.
         ical_url="http://127.0.0.1:80/ical.ics",
     )
+    with override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=allow_private):
+        data_sync = handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    assert data_sync.last_error == error
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_ical_sync_not_a_calendar_hides_the_response(data_fixture):
+    responses.add(
+        responses.GET,
+        "https://baserow.io/ical.ics",
+        status=200,
+        body="internal-secret-value",
+    )
+
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="ical_calendar",
+        synced_properties=["uid"],
+        ical_url="https://baserow.io/ical.ics",
+    )
     data_sync = handler.sync_data_sync_table(user=user, data_sync=data_sync)
-    assert data_sync.last_error == DATA_SYNC_BLOCKED_URL_ERROR
+    assert data_sync.last_error == ICAL_NOT_A_CALENDAR_ERROR
 
 
 @pytest.mark.django_db
@@ -106,7 +138,7 @@ def test_ical_sync_private_address_blocked_when_not_allowed(data_fixture):
 def test_ical_sync_private_address_allowed_when_setting_enabled(data_fixture):
     responses.add(
         responses.GET,
-        "http://127.0.0.1/ical.ics",
+        "http://192.168.1.10:8081/ical.ics",
         status=200,
         body=ICAL_FEED_WITH_ONE_ITEMS_WITHOUT_DTEND,
     )
@@ -122,7 +154,7 @@ def test_ical_sync_private_address_allowed_when_setting_enabled(data_fixture):
         table_name="Test",
         type_name="ical_calendar",
         synced_properties=["uid"],
-        ical_url="http://127.0.0.1/ical.ics",
+        ical_url="http://192.168.1.10:8081/ical.ics",
     )
     data_sync = handler.sync_data_sync_table(user=user, data_sync=data_sync)
 

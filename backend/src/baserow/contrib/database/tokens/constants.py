@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from baserow.contrib.database.rows.operations import (
     DeleteDatabaseRowOperationType,
     ReadDatabaseRowOperationType,
@@ -17,3 +19,5 @@ TOKEN_TO_OPERATION_MAP = {
 }
 
 OPERATION_TO_TOKEN_MAP = {v: k for k, v in TOKEN_TO_OPERATION_MAP.items()}
+
+TOKEN_LAST_CALL_UPDATE_INTERVAL = timedelta(hours=1)

@@ -92,10 +92,28 @@ def test_single_select_field_type(data_fixture):
         user=user,
         table=table,
         type_name="single_select",
-        select_options=[],
+        select_options=[
+            {"value": "A", "color": "blue"},
+            {"value": "B", "color": "red"},
+        ],
         name="Another Single Select",
     )
+    option_a, option_b = field.select_options.all()
+    form_field = data_fixture.create_form_view_field_option(
+        data_fixture.create_form_view(table=table),
+        field,
+        include_all_select_options=False,
+    )
+    form_field.allowed_select_options.set([option_a, option_b])
+    field_handler.update_field(
+        user=user,
+        field=field,
+        select_options=[{"id": option_b.id, "value": "B", "color": "red"}],
+    )
+    assert list(form_field.allowed_select_options.all()) == [option_b]
+
     field_handler.update_field(user=user, field=field, new_type_name="text")
+    assert SelectOption.objects.count() == 0
 
 
 @pytest.mark.django_db

@@ -65,9 +65,26 @@ class CoreCodeServiceType(CoreServiceType):
 
         schema_builder = SchemaBuilder()
         schema_builder.add_object(service.sample_data["data"])
+        schema = schema_builder.to_schema()
+
+        if allowed_fields is not None:
+            if "properties" in schema:
+                schema["properties"] = {
+                    name: value
+                    for name, value in schema["properties"].items()
+                    if name in allowed_fields
+                }
+                if "required" in schema:
+                    schema["required"] = [
+                        name for name in schema["required"] if name in allowed_fields
+                    ]
+            elif not allowed_fields:
+                # A result that isn't an object has no properties to choose
+                # from: it is described when something of it is used.
+                return None
 
         return {
-            **schema_builder.to_schema(),
+            **schema,
             "title": self.get_schema_name(service),
         }
 

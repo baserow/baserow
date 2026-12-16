@@ -23,14 +23,12 @@
         :service-types="serviceTypes"
         @submitted="submit"
         @created="createdBySelf"
+        @type-values-changed="typeValues = $event"
       />
 
       <Error :error="error"></Error>
 
-      <div
-        v-if="!create || !actualIntegrationType.createsItself"
-        class="actions actions--right"
-      >
+      <div v-if="!createsItself" class="actions actions--right">
         <Button
           size="large"
           :loading="loading"
@@ -84,10 +82,19 @@ export default {
       required: false,
       default: () => [],
     },
+    /**
+     * Values a new integration starts with instead of the defaults of its
+     * type, like ones taken from where it's going to be used.
+     */
+    prefillValues: {
+      type: Object,
+      required: false,
+      default: null,
+    },
   },
   emits: ['created'],
   data() {
-    return { loading: false, initialValues: null }
+    return { loading: false, initialValues: null, typeValues: null }
   },
   computed: {
     actualIntegrationType() {
@@ -95,6 +102,18 @@ export default {
         return this.integrationType
       }
       return this.$registry.get('integration', this.integration.type)
+    },
+    /**
+     * Whether the form creates the integration, instead of the create button,
+     * with the values the type's form has now.
+     */
+    createsItself() {
+      return (
+        this.create &&
+        this.actualIntegrationType.createsItselfWith(
+          this.typeValues ?? this.getDefaultIntegrationValues()
+        )
+      )
     },
     integrations() {
       return this.$store.getters['integration/getIntegrations'](
@@ -110,8 +129,10 @@ export default {
 
     async shown() {
       this.hideError()
+      this.typeValues = null
       await this.$nextTick()
       this.initialValues = this.$refs.form.getFormValues()
+      this.typeValues = this.initialValues
     },
     getDefaultIntegrationValues() {
       const name = getNextAvailableNameInSequence(
@@ -119,7 +140,11 @@ export default {
         this.integrations.map(({ name }) => name)
       )
 
-      return { name, ...this.actualIntegrationType.getDefaultValues() }
+      return {
+        name,
+        ...this.actualIntegrationType.getDefaultValues(),
+        ...this.prefillValues,
+      }
     },
     /**
      * The integration's own form created it, e.g. after a sign-in, and stored

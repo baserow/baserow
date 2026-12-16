@@ -1,7 +1,12 @@
-from django.db import connection
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+
+from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext, override_settings
 
 import pytest
+from freezegun import freeze_time
 
 from baserow.contrib.database.api.tokens.authentications import TokenAuthentication
 from baserow.contrib.database.tokens.cache import (
@@ -11,6 +16,7 @@ from baserow.contrib.database.tokens.cache import (
     invalidate_cached_token,
     set_cached_token,
 )
+from baserow.contrib.database.tokens.exceptions import TokenDoesNotExist
 from baserow.contrib.database.tokens.handler import TokenHandler
 from baserow.contrib.database.tokens.models import Token
 from baserow.core.user.identity import is_human
@@ -229,3 +235,134 @@ def test_token_cached_with_an_incomplete_profile_is_reloaded(data_fixture):
 
     assert get_cached_token(token.key) is None
     assert is_human(TokenHandler().get_by_key(token.key).user)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cache_ttl", [0, 30])
+def test_get_by_key_records_the_last_call_once_per_interval(data_fixture, cache_ttl):
+    token = data_fixture.create_token()
+    start = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+
+    def _call(at):
+        # The real Redis TTL doesn't follow the frozen time.
+        invalidate_cached_token(token.key)
+        with freeze_time(at), CaptureQueriesContext(connection) as ctx:
+            fetched = TokenHandler().get_by_key(token.key)
+        token.refresh_from_db()
+        assert fetched.last_call == token.last_call
+        return [q["sql"] for q in ctx if q["sql"].startswith("UPDATE")]
+
+    with override_settings(BASEROW_CACHE_TTL_SECONDS=cache_ttl):
+        assert len(_call(start)) == 1
+        assert token.last_call == start
+
+        assert _call(start + timedelta(minutes=59)) == []
+        assert token.last_call == start
+
+        later = start + timedelta(minutes=61)
+        assert len(_call(later)) == 1
+        assert token.last_call == later
+
+
+@pytest.mark.django_db
+def test_update_last_call_with_a_custom_interval(data_fixture):
+    token = data_fixture.create_token()
+    handler = TokenHandler()
+    start = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+
+    with freeze_time(start):
+        handler.update_last_call(token)
+    with freeze_time(start + timedelta(minutes=5)):
+        handler.update_last_call(token, update_interval=timedelta(minutes=10))
+    token.refresh_from_db()
+    assert token.last_call == start
+
+    with freeze_time(start + timedelta(minutes=10)):
+        handler.update_last_call(token, update_interval=timedelta(minutes=10))
+    token.refresh_from_db()
+    assert token.last_call == start + timedelta(minutes=10)
+
+
+def _start_and_wait_until_blocked(executor, function):
+    """
+    Runs the function on another connection and returns its future once it waits for
+    a lock held by the current transaction.
+    """
+
+    pids = []
+
+    def _run():
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_backend_pid()")
+                pids.append(cursor.fetchone()[0])
+            return function()
+        finally:
+            connection.close()
+
+    future = executor.submit(_run)
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT cardinality(pg_blocking_pids(%s)) > 0", [pids[0] if pids else 0]
+            )
+            if cursor.fetchone()[0]:
+                return future
+        time.sleep(0.01)
+    raise AssertionError("The parallel call never waited for a lock.")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_update_last_call_writes_once_for_parallel_calls(data_fixture):
+    token = data_fixture.create_token()
+    loaded_by_the_other_call = Token.objects.get(id=token.id)
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with transaction.atomic():
+            TokenHandler().update_last_call(token)
+            first_call = token.last_call
+            other_call = _start_and_wait_until_blocked(
+                executor,
+                lambda: TokenHandler().update_last_call(loaded_by_the_other_call),
+            )
+        other_call.result(timeout=10)
+
+    token.refresh_from_db()
+    assert token.last_call == first_call
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("revoke", ["rotate_token_key", "delete_token"])
+@_CACHE_ON
+def test_a_call_waiting_for_a_revocation_does_not_cache_the_old_key(
+    data_fixture, revoke
+):
+    user = data_fixture.create_user()
+    token = data_fixture.create_token(user=user)
+    old_key = token.key
+    invalidate_cached_token(old_key)
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with transaction.atomic():
+            getattr(TokenHandler(), revoke)(user, token)
+            call = _start_and_wait_until_blocked(
+                executor, lambda: TokenHandler().get_by_key(old_key)
+            )
+        call.result(timeout=10)
+
+    assert get_cached_token(old_key) is None
+    with pytest.raises(TokenDoesNotExist):
+        TokenHandler().get_by_key(old_key)
+
+
+@pytest.mark.django_db
+@_CACHE_OFF
+def test_get_by_key_does_not_record_a_call_of_a_disabled_user(data_fixture):
+    user = data_fixture.create_user(is_active=False)
+    token = data_fixture.create_token(user=user)
+
+    TokenHandler().get_by_key(token.key)
+
+    token.refresh_from_db()
+    assert token.last_call is None

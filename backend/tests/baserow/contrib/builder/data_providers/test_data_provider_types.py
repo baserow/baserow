@@ -28,6 +28,7 @@ from baserow.contrib.builder.data_sources.builder_dispatch_context import (
 from baserow.contrib.builder.data_sources.exceptions import DataSourceDoesNotExist
 from baserow.contrib.builder.elements.exceptions import ElementImproperlyConfigured
 from baserow.contrib.builder.elements.handler import ElementHandler
+from baserow.contrib.builder.elements.models import ChoiceElement
 from baserow.contrib.builder.formula_importer import import_formula
 from baserow.contrib.builder.workflow_actions.models import EventTypes
 from baserow.contrib.database.fields.handler import FieldHandler
@@ -156,6 +157,69 @@ def test_form_data_provider_validate_data_chunk(mock_handler):
     assert (
         exc.value.args[0]
         == "The form element with ID 42 of type elt_type is misconfigured: Error"
+    )
+
+
+@pytest.mark.django_db
+def test_form_data_provider_get_data_chunk_with_choices_reading_each_other(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    page = data_fixture.create_builder_page(user=user)
+    text_input = data_fixture.create_builder_input_text_element(page=page)
+    first = data_fixture.create_builder_choice_element(
+        page=page,
+        option_type=ChoiceElement.OPTION_TYPE.FORMULAS,
+        formula_value=f"get('form_data.{text_input.id}')",
+    )
+    second = data_fixture.create_builder_choice_element(
+        page=page,
+        option_type=ChoiceElement.OPTION_TYPE.FORMULAS,
+        formula_value=f"get('form_data.{first.id}')",
+    )
+    itself = data_fixture.create_builder_choice_element(
+        page=page, option_type=ChoiceElement.OPTION_TYPE.FORMULAS
+    )
+    itself.formula_value = f"get('form_data.{itself.id}')"
+    itself.save()
+
+    fake_request = HttpRequest()
+    fake_request.data = {
+        "metadata": json.dumps(
+            {
+                "form_data": {
+                    str(text_input.id): "a",
+                    str(first.id): "a",
+                    str(second.id): "a",
+                    str(itself.id): "a",
+                }
+            }
+        )
+    }
+    dispatch_context = BuilderDispatchContext(
+        fake_request, page, only_expose_public_allowed_properties=False
+    )
+    form_data_provider = FormDataProviderType()
+
+    # A choice whose options read an earlier form element is validated.
+    assert form_data_provider.get_data_chunk(dispatch_context, [str(second.id)]) == "a"
+
+    first.formula_value = f"get('form_data.{second.id}')"
+    first.save()
+
+    for read, reported in [(first, first), (second, second), (itself, itself)]:
+        with pytest.raises(InvalidRuntimeFormula) as exc:
+            form_data_provider.get_data_chunk(dispatch_context, [str(read.id)])
+
+        assert exc.value.args[0] == (
+            f"The form element with ID {reported.id} of type choice is "
+            "misconfigured: its value depends on itself, directly or through "
+            "another form element"
+        )
+
+    # The failed validations leave nothing behind.
+    assert (
+        form_data_provider.get_data_chunk(dispatch_context, [str(text_input.id)]) == "a"
     )
 
 

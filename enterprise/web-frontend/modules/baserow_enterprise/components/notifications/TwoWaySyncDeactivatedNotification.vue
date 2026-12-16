@@ -5,7 +5,15 @@
     @click="markAsReadAndHandleClick"
   >
     <div class="notification-panel__notification-content-title">
-      <i18n-t scope="global" keypath="twoWaySyncDeactivated.title" tag="span">
+      <i18n-t
+        scope="global"
+        :keypath="
+          isLicenseUnavailable
+            ? 'twoWaySyncDeactivated.licenseUnavailable'
+            : 'twoWaySyncDeactivated.title'
+        "
+        tag="span"
+      >
         <template #name>
           <strong>{{ notification.data.table_name }}</strong>
         </template>
@@ -21,6 +29,13 @@ export default {
   name: 'TwoWaySyncDeactivated',
   emits: ['close-panel'],
   mixins: [notificationContent],
+  computed: {
+    isLicenseUnavailable() {
+      return (
+        this.notification.data.deactivation_reason === 'LICENSE_UNAVAILABLE'
+      )
+    },
+  },
   methods: {
     handleClick() {
       this.$emit('close-panel')

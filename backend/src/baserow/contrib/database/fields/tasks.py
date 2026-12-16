@@ -24,6 +24,7 @@ from baserow.contrib.database.search.handler import SearchHandler
 from baserow.contrib.database.table.models import RichTextFieldMention
 from baserow.contrib.database.views.handler import ViewSubscriptionHandler
 from baserow.contrib.database.views.models import View, ViewSubscription
+from baserow.core.cache import local_cache
 from baserow.core.models import Template, Workspace
 from baserow.core.psycopg import (
     is_query_canceled_error,
@@ -303,7 +304,11 @@ def _run_periodic_field_type_update_per_workspace(
         fields_in_db = list(field_group)
         database_updated_fields = []
         try:
-            with transaction.atomic():
+            # Every table model that is built stays in the local cache, together with
+            # its own copy of the models of all the tables it links to. Without
+            # clearing per database, the memory of the process grows with every
+            # database of the workspace and is not given back afterwards.
+            with local_cache.context(), transaction.atomic():
                 database_updated_fields = field_type_instance.run_periodic_update(
                     fields_in_db,
                     already_updated_fields=database_updated_fields,

@@ -9,11 +9,13 @@ from django.db import models
 from baserow.contrib.integrations.core.constants import (
     BODY_TYPE,
     CSV_FILE_READER_INPUT_TYPE,
+    HTTP_AUTH_TYPE,
     HTTP_METHOD,
     PERIODIC_INTERVAL_CHOICES,
     PERIODIC_TIMEZONE_DEFAULT,
     RESPONSE_BODY_TYPE,
 )
+from baserow.core.fields import EncryptedTextField
 from baserow.core.formula.field import FormulaField
 from baserow.core.integrations.models import Integration
 from baserow.core.services.models import Service
@@ -54,6 +56,66 @@ class SMTPIntegration(Integration):
         blank=True,
         null=True,
         help_text="The SMTP password for authentication.",
+    )
+
+
+class HTTPAuthIntegration(Integration):
+    """
+    Keeps the key an API wants, for the HTTP request action and the HTTP data
+    source. The key is only ever sent to `base_url`, added by the server when
+    the request goes out, and is never readable once saved.
+    """
+
+    base_url = models.CharField(
+        max_length=2000,
+        default="",
+        blank=True,
+        help_text="The only address the key is sent to, e.g. "
+        "`https://api.example.com/v1`. Request URLs are joined to it.",
+    )
+    auth_type = models.CharField(
+        max_length=10,
+        choices=HTTP_AUTH_TYPE.choices,
+        default=HTTP_AUTH_TYPE.BEARER,
+        help_text="How the key is sent.",
+    )
+    scheme = models.CharField(
+        max_length=64,
+        default="Bearer",
+        blank=True,
+        help_text="What the `Authorization` header says before the key, for the "
+        "`bearer` auth type, e.g. `Bearer` or `Token`. Empty sends the key alone.",
+    )
+    key_name = models.CharField(
+        max_length=255,
+        default="",
+        blank=True,
+        help_text="The name of the header or query parameter the key is sent in, "
+        "for the `header` and `query` auth types.",
+    )
+    username = models.CharField(
+        max_length=255,
+        default="",
+        blank=True,
+        help_text="The username, for the `basic` auth type, unless the key is it.",
+    )
+    key_as_username = models.BooleanField(
+        default=False,
+        help_text="For the `basic` auth type: whether the key is sent as the "
+        "username, with `basic_password` as the password, as some APIs expect.",
+    )
+    basic_password = models.CharField(
+        max_length=255,
+        default="",
+        blank=True,
+        help_text="For the `basic` auth type when the key is the username: the "
+        "password sent with it, often empty. Not a secret, so it can be read.",
+    )
+    key = EncryptedTextField(
+        context="integrations.httpauthintegration.key",
+        blank=True,
+        default="",
+        help_text="The key, token or, for basic auth, the password.",
     )
 
 
@@ -497,6 +559,12 @@ class CoreHTTPTriggerService(Service):
         ],
         help_text="The maximum time to wait for the workflow response in seconds.",
     )
+
+    class Meta:
+        indexes = [
+            # Every incoming webhook request looks its trigger up by uid.
+            models.Index(fields=["uid"], name="integ_http_trigger_uid_idx"),
+        ]
 
 
 class CoreInboundEmailTriggerService(Service):

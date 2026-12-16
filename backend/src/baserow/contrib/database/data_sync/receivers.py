@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Q
 from django.dispatch import receiver
 
 from baserow.contrib.database.api.rows.serializers import serialize_rows_for_response
@@ -13,6 +14,37 @@ from .tasks import (
     two_way_sync_row_deleted,
     two_way_sync_row_updated,
 )
+
+
+def _without_rows_keyed_like_another(rows, table, model):
+    """
+    A restored copy carries the key of the row the sync kept. Pushing it would add a
+    second source row, so it stays in Baserow only.
+    """
+
+    key_columns = [
+        p.field.db_column
+        for p in table.data_sync.synced_properties.filter(
+            unique_primary=True
+        ).select_related("field")
+    ]
+    if not key_columns:
+        return rows
+
+    taken = Q()
+    for row in rows:
+        key = {column: getattr(row, column) for column in key_columns}
+        if None not in key.values():
+            taken |= Q(**key) & ~Q(id=row.id)
+    if not taken:
+        return rows
+
+    taken_keys = set(model.objects.filter(taken).values_list(*key_columns))
+    return [
+        row
+        for row in rows
+        if tuple(getattr(row, column) for column in key_columns) not in taken_keys
+    ]
 
 
 @receiver(rows_created)
@@ -36,6 +68,10 @@ def rows_created_receiver(
     # that case, it's directly from the source table, and we don't want to re do the
     # operation in the source.
     if skip_two_way_sync:
+        return
+
+    rows = _without_rows_keyed_like_another(rows, table, model)
+    if not rows:
         return
 
     transaction.on_commit(

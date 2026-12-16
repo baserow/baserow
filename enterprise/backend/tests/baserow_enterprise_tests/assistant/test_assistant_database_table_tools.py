@@ -1401,6 +1401,7 @@ def test_generate_formula_documentation_completeness(data_fixture):
         "many_to_many_count",
         "array_length",
         "array_join_values",
+        "array_join_file_visible_names",
     ]
 
     missing_functions = []

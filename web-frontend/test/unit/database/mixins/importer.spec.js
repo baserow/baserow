@@ -36,6 +36,11 @@ describe('test file importer', () => {
       importer.methods.makeHeaderUniqueAndValid(['', 'Field 1', '', ''])
     ).toEqual(['Field 2', 'Field 1', 'Field 3', 'Field 4'])
   })
+  test('NUL characters are removed before checking names', () => {
+    expect(
+      importer.methods.makeHeaderUniqueAndValid(['\0', 'A', 'A\0', 'B\0 '])
+    ).toEqual(['Field 1', 'A', 'A 2', 'B'])
+  })
   test('too long names get truncated to max length', () => {
     const header = ['x'.repeat(255), 'y'.repeat(256), 'z'.repeat(300)]
     const expectedHeader = ['x'.repeat(255), 'y'.repeat(255), 'z'.repeat(255)]

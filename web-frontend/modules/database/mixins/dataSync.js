@@ -37,6 +37,14 @@ export default {
     },
   },
   methods: {
+    getCustomHumanReadableJobState(jobState) {
+      const translations = {
+        'data-sync-fetching-rows': this.$t('dataSyncRuns.stateFetchingRows'),
+        'data-sync-writing-rows': this.$t('dataSyncRuns.stateWritingRows'),
+        'data-sync-deleting-rows': this.$t('dataSyncRuns.stateDeletingRows'),
+      }
+      return translations[jobState] || this.$t('job.stateStarted')
+    },
     toggleVisibleField(key) {
       const index = this.syncedProperties.findIndex((f) => key === f)
       if (index > -1) {
@@ -135,6 +143,7 @@ export default {
       }
     },
     async update(table, values, syncTable = true) {
+      this.hideError()
       this.updateLoading = true
 
       try {
@@ -150,6 +159,7 @@ export default {
         if (syncTable) {
           await this.syncTable(this.table)
         }
+        return true
       } catch (error) {
         if (error.handler && error.handler.code === 'ERROR_SYNC_ERROR') {
           this.showError(
@@ -157,9 +167,10 @@ export default {
             error.handler.detail
           )
           error.handler.handled()
-          return
+          return false
         }
         this.handleError(error)
+        return false
       } finally {
         this.updateLoading = false
       }

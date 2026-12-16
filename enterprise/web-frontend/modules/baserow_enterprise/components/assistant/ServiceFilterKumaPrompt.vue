@@ -13,6 +13,7 @@
       store.getters['assistant/runningServiceFilters'].some(matchesTarget)
     "
     can-chat
+    :use-saved-chat="!builder"
     error-name="dataSource"
     :suggestions="suggestions"
     :needs-clarification="clarification.length > 0"

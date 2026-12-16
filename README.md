@@ -35,7 +35,7 @@ Why teams choose Baserow:
 [![Deploy to Heroku](https://www.herokucdn.com/deploy/button.svg)](https://www.heroku.com/deploy/?template=https://github.com/baserow/baserow/tree/master)
 
 ```bash
-docker run -v baserow_data:/baserow/data -p 80:80 -p 443:443 baserow/baserow:3.0.0
+docker run -v baserow_data:/baserow/data -p 80:80 -p 443:443 baserow/baserow:3.0.1
 ```
 
 ![Baserow database builder](docs/assets/screenshot.png "Baserow database builder screenshot")
@@ -107,7 +107,7 @@ Created by Baserow B.V. - bram@baserow.io.
 
 Distributes under the MIT license. See `LICENSE` for more information.
 
-Version: 3.0.0
+Version: 3.0.1
 
 The official repository can be found at https://github.com/baserow/baserow.
 

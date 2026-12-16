@@ -1,7 +1,8 @@
-import json
+import tempfile
 from typing import Any
 
-from django.core.files.base import ContentFile
+from django.conf import settings
+from django.core.files.base import File
 from django.db import transaction
 
 from rest_framework import serializers
@@ -34,7 +35,6 @@ from baserow.contrib.database.rows.exceptions import (
     ReportMaxErrorCountExceeded,
 )
 from baserow.contrib.database.rows.handler import RowHandler
-from baserow.contrib.database.rows.types import FileImportDict
 from baserow.contrib.database.table.actions import CreateTableActionType
 from baserow.contrib.database.table.exceptions import (
     InitialTableDataDuplicateName,
@@ -46,6 +46,7 @@ from baserow.core.jobs.exceptions import MaxJobCountExceeded
 from baserow.core.jobs.models import JobQuerySet
 from baserow.core.jobs.registries import JobType
 
+from .data_file import read_file_import_data, write_file_import_data
 from .models import FileImportJob
 from .serializers import ReportSerializer
 
@@ -170,16 +171,10 @@ class FileImportJobType(JobType):
                 for field in RowHandler().get_import_fields(job.user, job.table)
             ]
 
-        data_file = ContentFile(
-            json.dumps(
-                {
-                    "data": values["data"],
-                    "configuration": configuration or None,
-                },
-                ensure_ascii=False,
-            ).encode("utf8")
-        )
-        job.data_file.save(None, data_file)
+        with tempfile.TemporaryFile(dir=settings.FILE_UPLOAD_TEMP_DIR) as data_file:
+            write_file_import_data(data_file, values["data"], configuration or None)
+            data_file.seek(0)
+            job.data_file.save(None, File(data_file))
 
     def before_delete(self, job):
         """
@@ -231,40 +226,40 @@ class FileImportJobType(JobType):
         creation of the table.
         """
 
-        with job.data_file.open("r") as fin:
-            data: FileImportDict = json.load(fin)
-        try:
-            if job.table is None:
-                new_table, error_report = action_type_registry.get_by_type(
-                    CreateTableActionType
-                ).do(
-                    job.user,
-                    job.database,
-                    name=job.name,
-                    data=data["data"],
-                    first_row_header=job.first_row_header,
-                    progress=progress,
-                )
+        with job.data_file.open("rb") as data_file:
+            data = read_file_import_data(data_file)
+            try:
+                if job.table is None:
+                    new_table, error_report = action_type_registry.get_by_type(
+                        CreateTableActionType
+                    ).do(
+                        job.user,
+                        job.database,
+                        name=job.name,
+                        data=data["data"],
+                        first_row_header=job.first_row_header,
+                        progress=progress,
+                    )
 
-                job.table = new_table
-                job.save(update_fields=("table",))
-            else:
-                _, error_report = action_type_registry.get_by_type(
-                    ImportRowsActionType
-                ).do(
-                    job.user,
-                    table=job.table,
-                    data=data,
-                    progress=progress,
-                )
-        # when a job handler fails, celery worker will not commit and `after_commit`
-        # won't be called. That's why we need to catch this specific error and
-        # perform a bit of cleanup on the job.
-        except ReportMaxErrorCountExceeded as err:
-            self.cleanup_job(job, err.report)
-            raise
-        except Exception:
-            raise
+                    job.table = new_table
+                    job.save(update_fields=("table",))
+                else:
+                    _, error_report = action_type_registry.get_by_type(
+                        ImportRowsActionType
+                    ).do(
+                        job.user,
+                        table=job.table,
+                        data=data,
+                        progress=progress,
+                    )
+            # when a job handler fails, celery worker will not commit and `after_commit`
+            # won't be called. That's why we need to catch this specific error and
+            # perform a bit of cleanup on the job.
+            except ReportMaxErrorCountExceeded as err:
+                self.cleanup_job(job, err.report)
+                raise
+            except Exception:
+                raise
 
         def after_commit():
             """

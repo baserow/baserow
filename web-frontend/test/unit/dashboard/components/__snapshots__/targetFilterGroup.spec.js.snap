@@ -33,7 +33,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="Name">Name</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                       </ul>
                       <!--v-if-->
                       <!--v-if-->
@@ -55,7 +57,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.is">viewFilter.is</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -63,7 +67,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.isNot">viewFilter.isNot</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -71,7 +77,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.contains">viewFilter.contains</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -79,7 +87,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.containsNot">viewFilter.containsNot</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -87,7 +97,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.containsWord">viewFilter.containsWord</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -95,7 +107,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.doesntContainWord">viewFilter.doesntContainWord</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -103,7 +117,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.startsWith">viewFilter.startsWith</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -111,7 +127,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.lengthIsLowerThan">viewFilter.lengthIsLowerThan</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -119,7 +137,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.isEmpty">viewFilter.isEmpty</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -127,7 +147,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.isNotEmpty">viewFilter.isNotEmpty</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                       </ul>
                       <!--v-if-->
                       <!--v-if-->
@@ -185,7 +207,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                             <!--v-if--><span class="select__item-name-text" title="viewFilterContext.and">viewFilterContext.and</span>
                           </div>
                           <!--v-if-->
-                        </a><i class="select__item-active-icon iconoir-check"></i></li>
+                        </a><i class="select__item-active-icon iconoir-check"></i>
+                        <!--v-if-->
+                      </li>
                       <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                           <div class="select__item-name">
                             <!--v-if-->
@@ -193,7 +217,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                             <!--v-if--><span class="select__item-name-text" title="viewFilterContext.or">viewFilterContext.or</span>
                           </div>
                           <!--v-if-->
-                        </a><i class="select__item-active-icon iconoir-check"></i></li>
+                        </a><i class="select__item-active-icon iconoir-check"></i>
+                        <!--v-if-->
+                      </li>
                     </ul>
                     <!--v-if-->
                     <!--v-if-->
@@ -217,7 +243,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="Name">Name</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                       </ul>
                       <!--v-if-->
                       <!--v-if-->
@@ -239,7 +267,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.is">viewFilter.is</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -247,7 +277,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.isNot">viewFilter.isNot</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -255,7 +287,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.contains">viewFilter.contains</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -263,7 +297,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.containsNot">viewFilter.containsNot</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -271,7 +307,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.containsWord">viewFilter.containsWord</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -279,7 +317,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.doesntContainWord">viewFilter.doesntContainWord</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -287,7 +327,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.startsWith">viewFilter.startsWith</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -295,7 +337,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.lengthIsLowerThan">viewFilter.lengthIsLowerThan</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -303,7 +347,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.isEmpty">viewFilter.isEmpty</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -311,7 +357,9 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.isNotEmpty">viewFilter.isNotEmpty</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                       </ul>
                       <!--v-if-->
                       <!--v-if-->
@@ -399,7 +447,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                         <!--v-if--><span class="select__item-name-text" title="Name">Name</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                 </ul>
                 <!--v-if-->
                 <!--v-if-->
@@ -421,7 +471,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                         <!--v-if--><span class="select__item-name-text" title="viewFilter.is">viewFilter.is</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -429,7 +481,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                         <!--v-if--><span class="select__item-name-text" title="viewFilter.isNot">viewFilter.isNot</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -437,7 +491,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                         <!--v-if--><span class="select__item-name-text" title="viewFilter.contains">viewFilter.contains</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -445,7 +501,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                         <!--v-if--><span class="select__item-name-text" title="viewFilter.containsNot">viewFilter.containsNot</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -453,7 +511,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                         <!--v-if--><span class="select__item-name-text" title="viewFilter.containsWord">viewFilter.containsWord</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -461,7 +521,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                         <!--v-if--><span class="select__item-name-text" title="viewFilter.doesntContainWord">viewFilter.doesntContainWord</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -469,7 +531,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                         <!--v-if--><span class="select__item-name-text" title="viewFilter.startsWith">viewFilter.startsWith</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -477,7 +541,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                         <!--v-if--><span class="select__item-name-text" title="viewFilter.lengthIsLowerThan">viewFilter.lengthIsLowerThan</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -485,7 +551,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                         <!--v-if--><span class="select__item-name-text" title="viewFilter.isEmpty">viewFilter.isEmpty</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                   <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                       <div class="select__item-name">
                         <!--v-if-->
@@ -493,7 +561,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                         <!--v-if--><span class="select__item-name-text" title="viewFilter.isNotEmpty">viewFilter.isNotEmpty</span>
                       </div>
                       <!--v-if-->
-                    </a><i class="select__item-active-icon iconoir-check"></i></li>
+                    </a><i class="select__item-active-icon iconoir-check"></i>
+                    <!--v-if-->
+                  </li>
                 </ul>
                 <!--v-if-->
                 <!--v-if-->
@@ -560,7 +630,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                               <!--v-if--><span class="select__item-name-text" title="Name">Name</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                       </ul>
                       <!--v-if-->
                       <!--v-if-->
@@ -582,7 +654,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.is">viewFilter.is</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -590,7 +664,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.isNot">viewFilter.isNot</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -598,7 +674,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.contains">viewFilter.contains</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -606,7 +684,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.containsNot">viewFilter.containsNot</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -614,7 +694,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.containsWord">viewFilter.containsWord</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -622,7 +704,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.doesntContainWord">viewFilter.doesntContainWord</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -630,7 +714,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.startsWith">viewFilter.startsWith</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -638,7 +724,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.lengthIsLowerThan">viewFilter.lengthIsLowerThan</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -646,7 +734,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.isEmpty">viewFilter.isEmpty</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                         <li class="select__item select__item--no-options visible" role="listitem"><a class="select__item-link">
                             <div class="select__item-name">
                               <!--v-if-->
@@ -654,7 +744,9 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                               <!--v-if--><span class="select__item-name-text" title="viewFilter.isNotEmpty">viewFilter.isNotEmpty</span>
                             </div>
                             <!--v-if-->
-                          </a><i class="select__item-active-icon iconoir-check"></i></li>
+                          </a><i class="select__item-active-icon iconoir-check"></i>
+                          <!--v-if-->
+                        </li>
                       </ul>
                       <!--v-if-->
                       <!--v-if-->

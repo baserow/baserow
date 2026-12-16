@@ -1,3 +1,4 @@
+from time import perf_counter
 from typing import List, Optional
 
 from django.contrib.auth.models import AbstractUser
@@ -14,9 +15,11 @@ from baserow.contrib.builder.domains.operations import (
 from baserow.contrib.builder.domains.signals import (
     domain_created,
     domain_deleted,
+    domain_published,
     domain_updated,
     domains_reordered,
 )
+from baserow.contrib.builder.domains.types import PublishOutcome, publish_outcome_for
 from baserow.contrib.builder.models import Builder
 from baserow.contrib.builder.operations import (
     ListDomainsBuilderOperationType,
@@ -278,8 +281,26 @@ class DomainService:
             context=domain,
         )
 
-        domain = self.handler.publish(domain, progress)
+        started = perf_counter()
+        is_first_publish = domain.last_published is None
+
+        def send_published(outcome: PublishOutcome):
+            domain_published.send_robust(
+                self,
+                domain=domain,
+                user=user,
+                outcome=outcome,
+                is_first_publish=is_first_publish,
+                duration_ms=(perf_counter() - started) * 1000,
+            )
+
+        try:
+            domain = self.handler.publish(domain, progress)
+        except Exception as exc:
+            send_published(publish_outcome_for(exc))
+            raise
 
         domain_updated.send(self, domain=domain, user=user)
+        send_published(PublishOutcome.COMPLETED)
 
         return domain

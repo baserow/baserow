@@ -134,8 +134,12 @@ export default {
   computed: {
     workflowActionMenuGroups() {
       const groups = new Map()
+      const enabledWorkflowActionTypes =
+        this.availableWorkflowActionTypes.filter((workflowActionType) =>
+          workflowActionType.isEnabled()
+        )
 
-      this.availableWorkflowActionTypes.forEach((workflowActionType) => {
+      enabledWorkflowActionTypes.forEach((workflowActionType) => {
         const group = workflowActionType.group
 
         if (!groups.has(group.id)) {

@@ -225,6 +225,7 @@ const props = defineProps({
   /** The name of the error messages to show, see `getMessage`. */
   errorName: { type: String, default: null },
   canChat: Boolean,
+  useSavedChat: Boolean,
   chatOpen: Boolean,
   chatWorking: Boolean,
   needsClarification: Boolean,
@@ -358,7 +359,10 @@ async function focusTextarea() {
 }
 
 function openPrompt() {
-  inlineHost.value = trigger.value?.closest('[data-editor-prompt-host]')
+  const host = trigger.value?.closest('[data-editor-prompt-host]')
+  inlineHost.value =
+    host?.querySelector(':scope > [data-editor-prompt-outlet]') || host
+  undoGroup.value = null
   state.value = 'open'
   emit('opened')
   errorMessage.value = ''
@@ -371,6 +375,7 @@ function closePrompt() {
   if (state.value !== 'idle') emit('dismissed')
   if (sidebar.value) target.value = null
   turns.value = []
+  undoGroup.value = null
   undoState.value = null
   inlineHost.value = null
   state.value = 'idle'
@@ -385,13 +390,16 @@ function dismiss() {
 }
 
 function handoff() {
-  if (props.parameters.draft) {
+  if (!props.useSavedChat) {
     target.value = reactive({
       id,
       prompt,
       messages: chatMessages,
-      canUndo: canUndoDraft,
-      undo: undoDraft,
+      canUndo: computed(
+        () =>
+          canUndoDraft.value || (state.value === 'open' && !!undoGroup.value)
+      ),
+      undo: () => (canUndoDraft.value ? undoDraft() : undo()),
       submit,
       label: computed(() =>
         [props.title, props.label].filter(Boolean).join(' · ')
@@ -437,7 +445,7 @@ async function submit(text = prompt.value) {
     const result = await AssistantService(app.$client).runAction(
       props.action,
       message,
-      parameters.draft && turns.value.length
+      turns.value.length
         ? { ...parameters, previous_turns: turns.value.slice(-4) }
         : parameters
     )
@@ -450,23 +458,25 @@ async function submit(text = prompt.value) {
     emit('completed', result.result || {})
     await nextTick()
     if (current !== revision) return
-    if (result.result?.draft) {
+    if (sidebar.value || result.result?.draft) {
       turns.value.push({ message, summary: result.summary.slice(0, 2000) })
+      if (prompt.value.trim() === message) prompt.value = ''
+    }
+    if (result.result?.draft) {
       undoState.value = !isEqual(props.parameters, parameters)
         ? {
             before: parameters.draft,
             after: cloneDeep(props.parameters),
           }
         : null
-      if (prompt.value.trim() === message) prompt.value = ''
       state.value = 'open'
       focusTextarea()
       return
     }
     summary.value = result.summary
     undoGroup.value = result.changed ? result.actionGroupId : null
-    prompt.value = ''
-    state.value = 'done'
+    if (!sidebar.value) prompt.value = ''
+    state.value = sidebar.value ? 'open' : 'done'
   } catch (error) {
     if (current !== revision) return
     state.value = 'open'
@@ -479,12 +489,13 @@ async function submit(text = prompt.value) {
 }
 
 async function undo() {
-  state.value = 'idle'
+  const expectedActionGroupId = undoGroup.value
+  undoGroup.value = null
+  if (!sidebar.value) state.value = 'idle'
   await store.dispatch('undoRedo/undo', {
     showLoadingToast: true,
-    expectedActionGroupId: undoGroup.value,
+    expectedActionGroupId,
   })
-  undoGroup.value = null
 }
 
 defineExpose({ dismiss })

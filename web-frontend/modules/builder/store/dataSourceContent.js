@@ -7,6 +7,9 @@ const state = () => ({})
 
 const fetchTimeoutPerPage = {}
 
+// Maps a held page id to the last fetch asked for while it was held, or `null`.
+const heldFetchPerPage = new Map()
+
 const mutations = {
   SET_CONTENT(state, { page, dataSourceId, value }) {
     if (!page.contents) {
@@ -125,6 +128,10 @@ const actions = {
     { dispatch },
     { page, data: queryData, mode }
   ) {
+    if (heldFetchPerPage.has(page.id)) {
+      heldFetchPerPage.set(page.id, { page, data: queryData, mode })
+      return
+    }
     if (fetchTimeoutPerPage[page.id]) {
       clearTimeout(fetchTimeoutPerPage[page.id])
     }
@@ -139,6 +146,37 @@ const actions = {
         handleDispatchError(error, this.app)
       }
     }, 500)
+  },
+
+  /**
+   * Holds the debounced content fetch of the given page. The data source modal
+   * holds it while it's open so that a test doesn't dispatch the page's data
+   * sources again. The last fetch asked for meanwhile runs on release.
+   *
+   * The hold is a plain flag per page, not a counter: the first release lifts
+   * it whatever the number of holds. That's enough because only one data source
+   * modal is open at a time.
+   */
+  holdPageDataSourceContentFetch(context, { page }) {
+    if (!heldFetchPerPage.has(page.id)) {
+      heldFetchPerPage.set(page.id, null)
+    }
+  },
+
+  /**
+   * Releases the hold set by `holdPageDataSourceContentFetch`, used by the data
+   * source modal so that a test doesn't dispatch the page's data sources again.
+   * Runs the last fetch asked for while the page was held, if any.
+   */
+  releasePageDataSourceContentFetch({ dispatch }, { page }) {
+    if (!heldFetchPerPage.has(page.id)) {
+      return
+    }
+    const pending = heldFetchPerPage.get(page.id)
+    heldFetchPerPage.delete(page.id)
+    if (pending !== null) {
+      dispatch('debouncedFetchPageDataSourceContent', pending)
+    }
   },
 
   clearDataSourceContent({ commit }, { page, dataSourceId }) {

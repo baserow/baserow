@@ -278,6 +278,24 @@ describe('Enterprise builder element types', () => {
     ).toBe('Advanced')
   })
 
+  test('HTML element is an advanced paid feature', () => {
+    const testApp = useNuxtApp()
+
+    for (const licenseType of [
+      testApp.$registry.get('license', 'advanced'),
+      testApp.$registry.get('license', 'enterprise_without_support'),
+      testApp.$registry.get('license', 'enterprise'),
+    ]) {
+      expect(licenseType.getFeatures()).toContain(
+        EnterpriseFeaturesObject.BUILDER_HTML_ELEMENT
+      )
+    }
+
+    expect(
+      testApp.$registry.get('paidFeature', 'builder_html_element').getPlan()
+    ).toBe('Advanced')
+  })
+
   test('graph element defaults use formula series', () => {
     const testApp = useNuxtApp()
     const elementType = testApp.$registry.get('element', 'graph')

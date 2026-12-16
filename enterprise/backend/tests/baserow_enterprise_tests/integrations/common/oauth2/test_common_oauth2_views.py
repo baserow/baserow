@@ -871,3 +871,32 @@ def test_oauth2_callback_keeps_the_https_origin_of_the_site(api_client, data_fix
     assert response["Location"].startswith(
         f"https://{hostname}/login?user_source_oidc_token__{user_source.id}="
     )
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_oauth2_login_with_an_unknown_issuer_redirects_with_error(
+    api_client, data_fixture
+):
+    """
+    An issuer that matches none of the user source's providers redirects back to
+    the application with the provider does not exist error.
+    """
+
+    provider, application_url = create_provider_and_session(
+        api_client, data_fixture, with_state=False
+    )
+    user_source_id = provider.user_source.id
+
+    response = api_client.get(
+        reverse(
+            "api:user_sources:sso_oauth2_openid_connect:login",
+            kwargs={"user_source_uid": provider.user_source.uid},
+        ),
+        {"iss": "https://unknown.example.com", "original": application_url},
+    )
+
+    assert response.status_code == HTTP_302_FOUND
+    assert response["Location"].startswith(application_url)
+    query_params = dict(parse_qsl(urlparse(response["Location"]).query))
+    assert query_params[f"oidc_error__{user_source_id}"] == "errorProviderDoesNotExist"

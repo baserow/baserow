@@ -43,7 +43,9 @@ class SlackWriteMessageServiceType(ServiceType):
 
     allowed_fields = ["integration_id", "channel", "text"]
     serializer_field_names = ["integration_id", "channel", "text"]
-    public_serializer_field_names = ["integration_id", "channel", "text"]
+    # A published page only checks that the action has a bot. The channel and
+    # the message are read by the dispatch, on the server.
+    public_serializer_field_names = ["integration_id"]
     simple_formula_fields = ["text"]
 
     def get_configuration_errors(
@@ -82,9 +84,9 @@ class SlackWriteMessageServiceType(ServiceType):
 
     @property
     def public_serializer_field_overrides(self):
-        # When we're exposing this service type via a "public" serializer,
-        #  use the same overrides as usual.
-        return self.serializer_field_overrides
+        # Of this type's own fields, the "public" serializer only has the
+        # integration id, so it only takes that override.
+        return {"integration_id": self.serializer_field_overrides["integration_id"]}
 
     def formulas_to_resolve(
         self, service: SlackWriteMessageService

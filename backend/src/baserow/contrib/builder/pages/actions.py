@@ -26,6 +26,7 @@ PAGE_ACTION_CONTEXT = _('in builder "%(builder_name)s" (%(builder_id)s).')
 
 class CreatePageActionType(UndoableActionType):
     type = "create_page"
+    analytics_params = ["builder_id", "page_id"]
     description = ActionTypeDescription(
         _("Create page"),
         _('Page "%(page_name)s" (%(page_id)s) created'),
@@ -84,6 +85,7 @@ class CreatePageActionType(UndoableActionType):
 
 class UpdatePageActionType(UndoableActionType):
     type = "update_page"
+    analytics_params = ["builder_id", "page_id"]
     description = ActionTypeDescription(
         _("Update page"),
         _('Page "%(page_name)s" (%(page_id)s) updated'),
@@ -139,6 +141,7 @@ class UpdatePageActionType(UndoableActionType):
 
 class DeletePageActionType(UndoableActionType):
     type = "delete_page"
+    analytics_params = ["builder_id", "page_id"]
     description = ActionTypeDescription(
         _("Delete page"),
         _('Page "%(page_name)s" (%(page_id)s) deleted'),
@@ -183,6 +186,7 @@ class DeletePageActionType(UndoableActionType):
 
 class DuplicatePageActionType(UndoableActionType):
     type = "duplicate_page"
+    analytics_params = ["builder_id", "page_id"]
     description = ActionTypeDescription(
         _("Duplicate page"),
         _(
@@ -249,6 +253,7 @@ class DuplicatePageActionType(UndoableActionType):
 
 class OrderPagesActionType(UndoableActionType):
     type = "order_pages"
+    analytics_params = ["builder_id"]
     description = ActionTypeDescription(
         _("Order pages"),
         _("Pages ordered"),

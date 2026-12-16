@@ -136,6 +136,26 @@ describe('ViewFilterForm match snapshots', () => {
     expect(wrapper.element).toMatchSnapshot()
   })
 
+  test('highlights only the returned filter and keeps the original editable rows', async () => {
+    const wrapper = await mountViewFilterForm({
+      fields,
+      view,
+      database,
+      readOnly: false,
+    })
+    wrapper.vm.filtersApplied({ changed_filter_ids: [10] })
+    await wrapper.vm.$nextTick()
+    const rows = wrapper.findAllComponents({ name: 'ViewFieldConditionItem' })
+    expect(
+      rows
+        .filter((row) =>
+          row.classes().includes('filters__condition-item--highlighted')
+        )
+        .map((row) => row.props('filter').id)
+    ).toEqual([10])
+    expect(rows[0].props('filter')).toBe(wrapper.vm.view.filters[0])
+  })
+
   test('Full view filter component', async () => {
     const wrapper = await mountViewFilterForm({
       fields,

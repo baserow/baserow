@@ -22,6 +22,13 @@ class SyncError(Exception):
     """
 
 
+class UnconfirmedWriteError(SyncError):
+    """
+    Raised when a write was sent to the data sync source, but the source never
+    confirmed it, so it may or may not have been applied.
+    """
+
+
 class DataSyncDoesNotExist(Exception):
     """
     Raised when the data sync does not exist.
@@ -44,6 +51,6 @@ class TwoWayDataSyncNotSupported(Exception):
 
 class DataSyncCredentialRequired(Exception):
     """
-    Raised when a connection target field is changed without re-supplying the
-    associated credential field.
+    Raised when an update changes the connection target or syncs more properties
+    without re-supplying the credential.
     """

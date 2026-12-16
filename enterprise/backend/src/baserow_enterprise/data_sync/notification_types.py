@@ -60,14 +60,16 @@ class TwoWaySyncDeactivatedData:
     table_name: str
     table_id: int
     database_id: int
+    deactivation_reason: str
 
     @classmethod
-    def from_data_sync(cls, data_sync: DataSync):
+    def from_data_sync(cls, data_sync: DataSync, deactivation_reason: str):
         return cls(
             data_sync_id=data_sync.id,
             table_name=data_sync.table.name,
             table_id=data_sync.table.id,
             database_id=data_sync.table.database_id,
+            deactivation_reason=deactivation_reason,
         )
 
 
@@ -166,13 +168,16 @@ class TwoWaySyncDeactivatedNotificationType(
     def notify_admins_in_workspace(
         cls,
         data_sync: DataSync,
+        deactivation_reason: str,
     ) -> List[NotificationRecipient]:
         table = data_sync.table
         workspace = table.database.workspace
         return notify_admins_in_workspace(
             workspace,
             cls.type,
-            data=asdict(TwoWaySyncDeactivatedData.from_data_sync(data_sync)),
+            data=asdict(
+                TwoWaySyncDeactivatedData.from_data_sync(data_sync, deactivation_reason)
+            ),
         )
 
     @classmethod
@@ -183,6 +188,13 @@ class TwoWaySyncDeactivatedNotificationType(
 
     @classmethod
     def get_notification_description_for_email(cls, notification, context):
+        deactivation_reason = notification.data.get("deactivation_reason")
+        if deactivation_reason == DEACTIVATION_REASON_LICENSE_UNAVAILABLE:
+            return _(
+                "The two-way sync was turned off because the workspace's license no "
+                "longer includes it. Rows still sync one way. Turn two-way sync back "
+                "on after renewing the license."
+            )
         return _(
             "The two-way sync was deactivated because an update failed too many times "
             "consecutively. Please manually sync, and reactivate when the problem is "

@@ -148,7 +148,7 @@ from baserow.contrib.database.formula.types.formula_types import (
     BaserowFormulaSingleFileType,
     BaserowFormulaURLType,
 )
-from baserow.contrib.database.models import Table
+from baserow.contrib.database.models import Database, Table
 from baserow.contrib.database.table.cache import prefetch_model_caches
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.contrib.database.types import SerializedRowHistoryFieldMetadata
@@ -267,6 +267,7 @@ from .fields import (
 )
 from .fields import DurationField as DurationModelField
 from .handler import FieldHandler
+from .mixins import get_date_format
 from .models import (
     AbstractSelectOption,
     AutonumberField,
@@ -306,6 +307,7 @@ from .registries import (
     ManyToManyGroupByMixin,
     ReadOnlyFieldType,
     StartingRowType,
+    field_extension_registry,
     field_type_registry,
 )
 from .rich_text_utils import (
@@ -1998,9 +2000,10 @@ class DateFieldType(FieldType):
                 value = parser.isoparse(value)
             except Exception:
                 try:
-                    if instance.date_format == "EU":
+                    date_format = get_date_format(instance.date_format)
+                    if date_format == "EU":
                         value = parser.parse(value, dayfirst=True)
-                    elif instance.date_format == "ISO":
+                    elif date_format == "ISO":
                         value = parser.parse(value, yearfirst=True)
                     else:
                         value = parser.parse(value)
@@ -3541,17 +3544,52 @@ class LinkRowFieldType(
             models.Prefetch(name, queryset=related_queryset)
         )
 
+    def _prefetch_primary_fields(self, queryset, per_content_type_queryset_hook):
+        primary_fields = field_extension_registry.enhance_fields_queryset(
+            Field.objects.filter(primary=True)
+            .select_related("content_type")
+            .prefetch_related("select_options", "field_constraints")
+        )
+        return queryset.prefetch_related(
+            models.Prefetch(
+                "link_row_table__database",
+                queryset=Database.objects.select_related("workspace"),
+            ),
+            models.Prefetch(
+                "link_row_table__field_set",
+                queryset=specific_queryset(
+                    primary_fields,
+                    per_content_type_queryset_hook=per_content_type_queryset_hook,
+                ),
+                to_attr=LinkRowField.RELATED_PPRIMARY_FIELD_ATTR,
+            ),
+        )
+
     def enhance_field_queryset(
         self, queryset: QuerySet[Field], field: Field
     ) -> QuerySet[Field]:
-        base_field_queryset = FieldHandler().get_base_fields_queryset()
-        return queryset.prefetch_related(
-            models.Prefetch(
-                "link_row_table__field_set",
-                queryset=specific_queryset(base_field_queryset.filter(primary=True)),
-                to_attr=LinkRowField.RELATED_PPRIMARY_FIELD_ATTR,
+        def enhance_primary_field_queryset(primary_field_model, primary_queryset):
+            return field_type_registry.get_by_model(
+                primary_field_model
+            ).enhance_field_queryset(primary_queryset, primary_field_model)
+
+        return self._prefetch_primary_fields(queryset, enhance_primary_field_queryset)
+
+    def enhance_field_queryset_for_serialization(
+        self, queryset: QuerySet[Field], field: Field
+    ) -> QuerySet[Field]:
+        def enhance_primary_field_queryset(primary_field_model, primary_queryset):
+            return field_type_registry.get_by_model(
+                primary_field_model
+            ).enhance_field_queryset_for_serialization(
+                primary_queryset, primary_field_model
             )
-        )
+
+        return self._prefetch_primary_fields(queryset, enhance_primary_field_queryset)
+
+    def get_nested_serialized_fields(self, field: LinkRowField) -> List[Field]:
+        primary_field = field.link_row_table_primary_field
+        return [] if primary_field is None else [primary_field.specific]
 
     def enhance_field_queryset_for_dependencies(
         self, queryset: QuerySet[Field], field_model: Type[Field]
@@ -4540,12 +4578,16 @@ class LinkRowFieldType(
             through_model_fields = through_model._meta.get_fields()
             current_field_name = through_model_fields[1].name
             relation_field_name = through_model_fields[2].name
-            for relation in through_model.objects.filter(
-                Q(**{f"{relation_field_name}__trashed": False})
+            # Only the ids are fetched, in chunks, because a model instance for
+            # every relation takes a lot of memory for a table with many of them.
+            for row_id, relation_id in (
+                through_model.objects.filter(
+                    Q(**{f"{relation_field_name}__trashed": False})
+                )
+                .values_list(f"{current_field_name}_id", f"{relation_field_name}_id")
+                .iterator(chunk_size=2000)
             ):
-                cache[cache_entry][
-                    getattr(relation, f"{current_field_name}_id")
-                ].append(getattr(relation, f"{relation_field_name}_id"))
+                cache[cache_entry][row_id].append(relation_id)
 
         return cache[cache_entry][row.id]
 
@@ -4604,29 +4646,6 @@ class LinkRowFieldType(
             ]
         else:
             return []
-
-    def get_import_dependency_when_referenced(
-        self,
-        serialized_field: Dict[str, Any],
-        reference_name: str,
-        serialized_fields_map: Dict[int, Dict[str, Any]],
-        primary_table_fields_map: Dict[int, int],
-    ) -> Optional[Tuple[Union[int, str], Union[int, str]]]:
-        # A link row field renders the linked table's primary field, so referencing it
-        # by name really depends on that primary field, reached via this link row
-        # field. This is the import-time counterpart of `get_field_dependencies`.
-        related_table_id = serialized_field.get("link_row_table_id", None)
-
-        # A missing table means we're referencing a table that already exists before
-        # the import (i.e. duplicating a table/field), so there is nothing to order.
-        if related_table_id is None or related_table_id not in primary_table_fields_map:
-            return None
-
-        primary_field_id = primary_table_fields_map[related_table_id]
-        if primary_field_id not in serialized_fields_map:
-            return None
-
-        return (serialized_fields_map[primary_field_id]["name"], reference_name)
 
     def should_backup_field_data_for_same_type_update(
         self, old_field: LinkRowField, new_field_attrs: Dict[str, Any]
@@ -5963,9 +5982,9 @@ class SingleSelectFieldType(CollationSortMixin, SelectOptionBaseFieldType):
     ):
         if to_delete:
             model = field.table.get_model()
-            model.objects.filter(**{f"{field.db_column}_id__in": to_delete}).update(
-                **{field.db_column: None}
-            )
+            model.objects_and_trash.filter(
+                **{f"{field.db_column}_id__in": to_delete}
+            ).update(**{field.db_column: None})
 
     def get_distribution_group_by_value(self, field_name: str):
         return f"{field_name}__value"
@@ -6415,10 +6434,12 @@ class MultipleSelectFieldType(
             through_model_fields = through_model._meta.get_fields()
             current_field_name = through_model_fields[1].name
             relation_field_name = through_model_fields[2].name
-            for relation in through_model.objects.all():
-                cache[cache_entry][
-                    getattr(relation, f"{current_field_name}_id")
-                ].append(getattr(relation, f"{relation_field_name}_id"))
+            # Only the ids are fetched, in chunks, because a model instance for
+            # every relation takes a lot of memory for a table with many of them.
+            for row_id, relation_id in through_model.objects.values_list(
+                f"{current_field_name}_id", f"{relation_field_name}_id"
+            ).iterator(chunk_size=2000):
+                cache[cache_entry][row_id].append(relation_id)
 
         return cache[cache_entry][row.id]
 
@@ -8596,11 +8617,13 @@ class MultipleCollaboratorsFieldType(
                     )
                     .values("id")
                 }
-            ).select_related(relation_field_name)
-            for relation in users_relation:
-                cache[cache_entry][
-                    getattr(relation, f"{current_field_name}_id")
-                ].append(getattr(relation, relation_field_name).email)
+            )
+            # Only the values are fetched, in chunks, because a model instance for
+            # every relation takes a lot of memory for a table with many of them.
+            for row_id, email in users_relation.values_list(
+                f"{current_field_name}_id", f"{relation_field_name}__email"
+            ).iterator(chunk_size=2000):
+                cache[cache_entry][row_id].append(email)
         return cache[cache_entry][row.id]
 
     def set_import_serialized_value(

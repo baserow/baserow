@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "The two-factor sign-in screen now shows a message when the code can't be checked (network or server error), is incomplete or the sign-in has expired, instead of clearing the code silently.",
+    "issue_origin": "github",
+    "issue_number": 7055,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-11-19"
+}

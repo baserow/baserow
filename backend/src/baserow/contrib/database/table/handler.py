@@ -1,5 +1,5 @@
 import traceback
-from typing import Any, Dict, List, NewType, Optional, Tuple, cast
+from typing import Any, Collection, Dict, Iterator, List, NewType, Optional, Tuple, cast
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -49,6 +49,7 @@ from baserow.core.utils import (
     Progress,
     find_unused_name,
     grouper,
+    remove_null_characters,
 )
 
 from .constants import (
@@ -245,6 +246,28 @@ class TableUsageHandler:
             total_tables_counted += len(table_ids)
 
         return total_tables_counted
+
+
+class InitialTableDataRows:
+    """
+    The rows of the initial data of a table, without the header and with every
+    value as text. The values are converted while iterating, so that a large import
+    isn't copied in memory.
+    """
+
+    def __init__(self, data: Collection[List[Any]], first_row_header: bool):
+        self.data = data
+        self.first_row_header = first_row_header
+
+    def __len__(self) -> int:
+        return len(self.data) - (1 if self.first_row_header else 0)
+
+    def __iter__(self) -> Iterator[List[str]]:
+        rows = iter(self.data)
+        if self.first_row_header:
+            next(rows, None)
+        for row in rows:
+            yield [str(value) for value in row]
 
 
 @baserow_trace_handler
@@ -501,13 +524,14 @@ class TableHandler:
         return table
 
     def normalize_initial_table_data(
-        self, data: List[List[Any]], first_row_header: bool
-    ) -> Tuple[List, List]:
+        self, data: Collection[List[Any]], first_row_header: bool
+    ) -> Tuple[List, "InitialTableDataRows"]:
         """
         Normalizes the provided initial table data. The amount of columns will be made
         equal for each row. The header and the rows will also be separated.
 
-        :param data: A list containing all the provided rows.
+        :param data: All the provided rows. It's iterated over multiple times, so
+            it doesn't have to be in memory.
         :param first_row_header: Indicates if the first row is the header. For each
             of these header columns a field is going to be created.
         :raises InvalidInitialTableData: When the data doesn't contain a column or row.
@@ -516,8 +540,7 @@ class TableHandler:
         :raises ReservedBaserowFieldNameException: When the field name is reserved by
             Baserow.
         :raises InvalidBaserowFieldName: When the field name is invalid (empty).
-        :return: A list containing the field names with a type and a list containing all
-            the rows.
+        :return: A list containing the field names with a type and all the rows.
         """
 
         if len(data) == 0:
@@ -535,7 +558,17 @@ class TableHandler:
         if largest_column_count == 0:
             raise InvalidInitialTableData("At least one column should be provided.")
 
-        fields = data.pop(0) if first_row_header else []
+        # PostgreSQL can't store NUL characters, and a header taken from an imported
+        # file can contain them. A `null` header is an empty name, so it's rejected
+        # below like any other empty name.
+        fields = (
+            [
+                "" if name is None else str(remove_null_characters(name))
+                for name in next(iter(data))
+            ]
+            if first_row_header
+            else []
+        )
 
         for i in range(len(fields), largest_column_count):
             fields.append(_("Field %d") % (i + 1,))
@@ -550,6 +583,9 @@ class TableHandler:
         # this method is consistent with api usage.
         field_name_set = {str(name).strip() for name in fields}
 
+        if "" in field_name_set:
+            raise InvalidBaserowFieldName()
+
         if len(field_name_set) != len(fields):
             raise InitialTableDataDuplicateName()
 
@@ -562,13 +598,9 @@ class TableHandler:
         if len(field_name_set.intersection(RESERVED_BASEROW_FIELD_NAMES)) > 0:
             raise ReservedBaserowFieldNameException()
 
-        if "" in field_name_set:
-            raise InvalidBaserowFieldName()
-
         fields_with_type = [(field_name, "text", {}) for field_name in fields]
-        result = [[str(value) for value in row] for row in data]
 
-        return fields_with_type, result
+        return fields_with_type, InitialTableDataRows(data, first_row_header)
 
     def get_example_table_field_and_data(self):
         """
@@ -775,6 +807,7 @@ class TableHandler:
             is_duplicate=True,
             exclude_sensitive_data=False,
             copied_by=user,
+            rows_in_temporary_file=True,
         )
 
         serialized_tables = database_type.export_tables_serialized([table], config)

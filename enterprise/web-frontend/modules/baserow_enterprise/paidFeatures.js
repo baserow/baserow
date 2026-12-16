@@ -1,4 +1,5 @@
 import { PaidFeature } from '@baserow_premium/paidFeatures'
+import { MicrosoftIntegrationType } from '@baserow/modules/integrations/microsoft/integrationTypes'
 
 export class SSOPaidFeature extends PaidFeature {
   static getType() {
@@ -364,6 +365,38 @@ export class XLSFileReaderPaidFeature extends PaidFeature {
   }
 }
 
+export class MicrosoftTeamsPaidFeature extends PaidFeature {
+  static getType() {
+    return 'microsoft_teams'
+  }
+
+  getPlan() {
+    return 'Advanced'
+  }
+
+  getIconClass() {
+    return 'iconoir-chat-lines'
+  }
+
+  getName() {
+    return this.app.$i18n.t('enterpriseFeatures.microsoftTeams')
+  }
+
+  getImage() {
+    return null
+  }
+
+  getContent() {
+    return this.app.$i18n.t('enterpriseFeatures.microsoftTeamsContent')
+  }
+
+  isEnabled() {
+    return this.app.$registry
+      .get('integration', MicrosoftIntegrationType.getType())
+      .isEnabled()
+  }
+}
+
 export class SemanticSearchPaidFeature extends PaidFeature {
   static getType() {
     return 'semantic_search'
@@ -448,7 +481,7 @@ export class BuilderHTMLElementPaidFeature extends PaidFeature {
   }
 
   getPlan() {
-    return 'Enterprise'
+    return 'Advanced'
   }
 
   getIconClass() {

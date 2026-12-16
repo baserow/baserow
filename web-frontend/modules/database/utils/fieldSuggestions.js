@@ -65,3 +65,52 @@ export function filterSuggestions(
   }
   return [...sampleSize(examples, 3), ...sampleSize(fallback, 3)].slice(0, 3)
 }
+
+export function viewConditionSuggestions(fields, filters, filterTypes, t) {
+  // The scoped view action accepts fewer field types than the manual filter editor.
+  const supported = fields.filter((field) => {
+    if (['single_select', 'multiple_select'].includes(field.type)) {
+      return field.select_options?.some(({ value }) => value?.trim())
+    }
+    if (field.type === 'formula') {
+      return ['text', 'char', 'url', 'number', 'boolean', 'date'].includes(
+        field.formula_type
+      )
+    }
+    return ['text', 'number', 'boolean', 'date'].includes(field.type)
+  })
+  return filterSuggestions(supported, filters, filterTypes, t)
+}
+
+export function viewOrderingSuggestions(
+  fields,
+  rules,
+  t,
+  { grouping, atLimit, canCreateField }
+) {
+  const examples = []
+  for (const field of fields.filter((field) => !field.trashed)) {
+    const rule = rules.find((rule) => rule.field === field.id)
+    if (rule) {
+      examples.push(
+        t(
+          grouping
+            ? 'fieldSuggestions.reverseGroup'
+            : 'fieldSuggestions.reverseSort',
+          { field: field.name }
+        )
+      )
+    } else if (!atLimit) {
+      const type = field.formula_type || field.type
+      const isDate = ['date', 'created_on', 'last_modified'].includes(type)
+      let key = 'sortAscending'
+      if (grouping) key = 'groupField'
+      else if (isDate) key = 'sortNewest'
+      else if (['number', 'rating'].includes(type)) key = 'sortHighest'
+      examples.push(t('fieldSuggestions.' + key, { field: field.name }))
+      if (grouping && isDate && canCreateField)
+        examples.push(t('fieldSuggestions.groupMonth', { field: field.name }))
+    }
+  }
+  return sampleSize(examples, 3)
+}

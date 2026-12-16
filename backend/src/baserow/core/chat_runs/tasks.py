@@ -4,6 +4,7 @@ from django.db import DEFAULT_DB_ALIAS, transaction
 
 from asgiref.sync import async_to_sync
 from celery import Celery, Task
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
 
 from baserow.config.celery import app
@@ -78,6 +79,12 @@ def sweep_chat_runs(self: Task) -> None:
     """
 
     handler = ChatRunHandler()
+    try:
+        handler.record_backlog()
+    except (SoftTimeLimitExceeded, TimeLimitExceeded):
+        raise
+    except Exception as exc:
+        logger.warning("Could not sample chat run backlog ({})", type(exc).__name__)
     handler.finalize_lost_runs()
     handler.fail_not_started_runs()
     waiting = handler.count_runs_newly_waiting_too_long()

@@ -127,6 +127,7 @@
 
 .ab-dropdownitem__item-link {
   display: block;
+  cursor: pointer;
   padding: var(--input-vertical-padding, 8px)
     var(--input-horizontal-padding, 12px);
   color: var(--input-text-color, $color-neutral-900);

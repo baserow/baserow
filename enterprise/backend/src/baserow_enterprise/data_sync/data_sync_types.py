@@ -6,7 +6,10 @@ from loguru import logger
 from baserow.contrib.database.data_sync.data_sync_types import (
     PostgreSQLDataSyncType as BaserowPostgreSQLDataSyncType,
 )
-from baserow.contrib.database.data_sync.exceptions import SyncError
+from baserow.contrib.database.data_sync.exceptions import (
+    SyncError,
+    UnconfirmedWriteError,
+)
 from baserow.contrib.database.data_sync.models import DataSync
 from baserow.core.psycopg import psycopg, sql
 
@@ -44,14 +47,21 @@ class PostgreSQLDataSyncType(BaserowPostgreSQLDataSyncType):
         returning = None
 
         with self._connection(data_sync) as cursor:
+            commit_sent = False
             try:
                 cursor.execute(query, params)
                 if fetch_all:
                     returning = cursor.fetchall()
-                cursor.connection.commit()
-            except psycopg.OperationalError:
+                commit_sent = True
+                cursor.commit()
+            except SyncError as error:
+                if commit_sent:
+                    raise UnconfirmedWriteError(str(error)) from error
+                raise
+            except psycopg.OperationalError as error:
                 logger.warning("PostgreSQL data sync connection error", exc_info=True)
-                raise SyncError(
+                unconfirmed = commit_sent and error.diag.sqlstate is None
+                raise (UnconfirmedWriteError if unconfirmed else SyncError)(
                     "Could not connect to the PostgreSQL database. Please "
                     "verify the hostname, port, credentials, and SSL mode."
                 )
@@ -65,13 +75,12 @@ class PostgreSQLDataSyncType(BaserowPostgreSQLDataSyncType):
         return returning
 
     def _filter_rows_without_unique_primary(self, serialized_rows, unique_primaries):
-        # Filters out the rows that have an empty unique primary value. If the value is
-        # empty, then the update can't be done reliably. A row could and up in that
-        # state if the creation has gone wrong.
+        # A row added in Baserow has no source key yet: empty, or false when boolean.
         return [
             row
             for row in serialized_rows
-            if all(bool(row.get(p.field.db_column)) for p in unique_primaries)
+            if all(row.get(p.field.db_column) is not None for p in unique_primaries)
+            and not all(row.get(p.field.db_column) is False for p in unique_primaries)
         ]
 
     def create_rows(self, serialized_rows, data_sync: "DataSync") -> List[dict]:

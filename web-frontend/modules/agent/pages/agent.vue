@@ -13,6 +13,7 @@ import { normalizeError } from '@baserow/modules/database/utils/errors'
 
 definePageMeta({
   layout: 'app',
+  useRouteApplicationParam: 'agentId',
   middleware: [
     'settings',
     'authenticated',

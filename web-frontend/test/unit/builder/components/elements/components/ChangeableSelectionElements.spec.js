@@ -370,8 +370,31 @@ describe('Selection change workflows', () => {
       await vi.advanceTimersByTimeAsync(600)
       await flushPromises()
 
-      expect(wrapper.get('.ab-dropdown__selected-text').text()).toBe('Beta')
+      // The visitor chose a value, which a new default value doesn't replace.
+      expect(wrapper.get('.ab-dropdown__selected-text').text()).toBe('Alpha')
       expect(notifications()).toHaveLength(1)
+    })
+
+    test('does not fire when taking a changed default formula', async () => {
+      const { wrapper, element, page, builder, values } = await mountSelection(
+        type,
+        {
+          elementValues: { multiple: true },
+        }
+      )
+
+      vi.useFakeTimers()
+      await testApp.store.dispatch('element/forceUpdate', {
+        builder,
+        page,
+        element,
+        values: { default_value: { mode: 'raw', formula: String(values[1]) } },
+      })
+      await vi.advanceTimersByTimeAsync(600)
+      await flushPromises()
+
+      expect(wrapper.get('.ab-dropdown__selected-text').text()).toBe('Beta')
+      expect(notifications()).toHaveLength(0)
     })
 
     test('does not fire while opening, searching, closing or loading options', async () => {

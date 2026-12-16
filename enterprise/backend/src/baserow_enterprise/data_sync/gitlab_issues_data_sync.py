@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 from requests.exceptions import JSONDecodeError, RequestException
 
@@ -8,6 +8,7 @@ from baserow.contrib.database.data_sync.exceptions import SyncError
 from baserow.contrib.database.data_sync.registries import DataSyncProperty, DataSyncType
 from baserow.contrib.database.data_sync.utils import (
     compare_date,
+    get_data_sync_blocked_url_error,
     get_data_sync_request_function,
 )
 from baserow.contrib.database.fields.models import (
@@ -219,7 +220,7 @@ class GitLabIssuesDataSyncType(DataSyncType):
         "gitlab_project_id",
     ]
     secret_field_dependencies = {
-        "gitlab_access_token": ["gitlab_url"],
+        "gitlab_access_token": ["gitlab_url", "gitlab_project_id"],
     }
 
     def prepare_sync_job_values(self, instance):
@@ -283,7 +284,6 @@ class GitLabIssuesDataSyncType(DataSyncType):
         )
         headers = {"PRIVATE-TOKEN": f"{instance.gitlab_access_token}"}
         page, per_page = 1, 50
-        issues = []
         progress = None
         try:
             while True:
@@ -320,24 +320,23 @@ class GitLabIssuesDataSyncType(DataSyncType):
                 if not data:
                     break
 
-                issues.extend(data)
+                yield from data
                 page += 1
         except UnacceptableAddressException:
             raise SyncError(
-                "The provided GitLab URL is not allowed because it points to a "
-                "private address or non-standard port."
+                get_data_sync_blocked_url_error(
+                    "The provided GitLab URL is not allowed because it points to a "
+                    "private address or non-standard port."
+                )
             )
-        except RequestException as e:
-            raise SyncError(f"Error fetching GitLab Issues: {str(e)}")
-
-        return issues
+        except RequestException:
+            raise SyncError("Could not fetch GitLab issues from the provided URL.")
 
     def get_all_rows(
         self,
         instance,
         progress_builder: Optional[ChildProgressBuilder] = None,
-    ) -> List[Dict]:
-        issues = []
+    ) -> Iterator[Dict]:
         for issue in self._fetch_issues(instance, progress_builder):
             issue_id = get_value_at_path(issue, "id")
             created_at = self._parse_datetime(get_value_at_path(issue, "created_at"))
@@ -351,29 +350,25 @@ class GitLabIssuesDataSyncType(DataSyncType):
                 [label for label in get_value_at_path(issue, "labels", [])]
             )
 
-            issues.append(
-                {
-                    "id": issue_id,
-                    "iid": get_value_at_path(issue, "iid", ""),
-                    "project_id": get_value_at_path(issue, "project_id", ""),
-                    "title": get_value_at_path(issue, "title", ""),
-                    "description": escape_user_file_references(
-                        get_value_at_path(issue, "description", "")
-                    ),
-                    "state": get_value_at_path(issue, "state", ""),
-                    "created_at": created_at,
-                    "updated_at": updated_at,
-                    "closed_at": closed_at,
-                    "closed_by": get_value_at_path(issue, "closed_by.name", ""),
-                    "labels": labels,
-                    "assignees": assignees,
-                    "author": get_value_at_path(issue, "author.name", ""),
-                    "upvotes": get_value_at_path(issue, "upvotes", ""),
-                    "downvotes": get_value_at_path(issue, "downvotes", ""),
-                    "due_date": due_date,
-                    "milestone": get_value_at_path(issue, "milestone.title", ""),
-                    "url": get_value_at_path(issue, "web_url", ""),
-                }
-            )
-
-        return issues
+            yield {
+                "id": issue_id,
+                "iid": get_value_at_path(issue, "iid", ""),
+                "project_id": get_value_at_path(issue, "project_id", ""),
+                "title": get_value_at_path(issue, "title", ""),
+                "description": escape_user_file_references(
+                    get_value_at_path(issue, "description", "")
+                ),
+                "state": get_value_at_path(issue, "state", ""),
+                "created_at": created_at,
+                "updated_at": updated_at,
+                "closed_at": closed_at,
+                "closed_by": get_value_at_path(issue, "closed_by.name", ""),
+                "labels": labels,
+                "assignees": assignees,
+                "author": get_value_at_path(issue, "author.name", ""),
+                "upvotes": get_value_at_path(issue, "upvotes", ""),
+                "downvotes": get_value_at_path(issue, "downvotes", ""),
+                "due_date": due_date,
+                "milestone": get_value_at_path(issue, "milestone.title", ""),
+                "url": get_value_at_path(issue, "web_url", ""),
+            }

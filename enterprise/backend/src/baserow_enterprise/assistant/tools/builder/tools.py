@@ -867,7 +867,7 @@ def create_form_elements(
     ] = None,
 ) -> dict[str, Any]:
     """\
-    Create form elements on a page: form_container, input_text, choice, checkbox, datetime_picker, record_selector.
+    Create form elements on a page: form_container, input_text, choice, checkbox, datetime_picker, duration_input, record_selector.
 
     WHEN to use: User wants a form to collect input data.
     WHAT it does: Creates form containers and input elements with validation.
@@ -880,6 +880,7 @@ def create_form_elements(
     - input_text: validation_type (any, email, integer), is_multiline.
     - choice: choice_options, multiple.
     - record_selector: needs data_source.
+    - duration_input: duration_format (h:mm when omitted). Its value is a number of seconds; write a fixed default_value as typed, like "1:30".
 
     ## Edit Forms
     For forms that edit existing data, set default_value on each input using $formula: to reference the field value from the page's data source (e.g. "$formula: the Name field from the <data source name> data source").
@@ -1421,7 +1422,7 @@ def setup_page(
 
     ## Execution Order
     1. Data sources (list_rows, get_row) — so elements can reference them.
-    2. Elements (in order — parents before children): heading, text, button, link, image, column, form_container, simple_container, input_text, choice, checkbox, datetime_picker, record_selector, table, repeat.
+    2. Elements (in order — parents before children): heading, text, button, link, image, column, form_container, simple_container, input_text, choice, checkbox, datetime_picker, duration_input, record_selector, table, repeat.
     3. Actions (click, submit) — attached to elements via ref.
 
     ## Element Fields by Type
@@ -1434,6 +1435,7 @@ def setup_page(
     - input_text: label, placeholder, default_value, required, validation_type, is_multiline
     - choice: label, choice_options, multiple
     - checkbox: label, default_value
+    - duration_input: label, placeholder, default_value, required, duration_format
     - table: data_source (ref), fields [{name, type ("text"/"button"), value (text) or label (button)}]
     - repeat: data_source (ref), orientation
 

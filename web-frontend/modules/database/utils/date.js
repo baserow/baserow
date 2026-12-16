@@ -26,33 +26,25 @@ const timeMapping = {
   },
 }
 
-export const getDateMomentFormat = (type) => {
-  if (!Object.prototype.hasOwnProperty.call(dateMapping, type)) {
-    throw new Error(`${type} wasn't found in the date mapping.`)
-  }
-  return dateMapping[type].momentFormat
-}
+export const getSupportedDateFormat = (type) =>
+  Object.hasOwn(dateMapping, type) ? type : 'ISO'
 
-export const getTimeMomentFormat = (type) => {
-  if (!Object.prototype.hasOwnProperty.call(timeMapping, type)) {
-    throw new Error(`${type} wasn't found in the time mapping.`)
-  }
-  return timeMapping[type].momentFormat
-}
+export const getSupportedTimeFormat = (type) =>
+  Object.hasOwn(timeMapping, type) ? type : '24'
 
-export const getDateHumanReadableFormat = (type) => {
-  if (!Object.prototype.hasOwnProperty.call(dateMapping, type)) {
-    throw new Error(`${type} wasn't found in the date mapping.`)
-  }
-  return dateMapping[type].humanFormat
-}
+const dateMappingFor = (type) => dateMapping[getSupportedDateFormat(type)]
 
-export const getTimeHumanReadableFormat = (type) => {
-  if (!Object.prototype.hasOwnProperty.call(timeMapping, type)) {
-    throw new Error(`${type} wasn't found in the time mapping.`)
-  }
-  return timeMapping[type].humanFormat
-}
+const timeMappingFor = (type) => timeMapping[getSupportedTimeFormat(type)]
+
+export const getDateMomentFormat = (type) => dateMappingFor(type).momentFormat
+
+export const getTimeMomentFormat = (type) => timeMappingFor(type).momentFormat
+
+export const getDateHumanReadableFormat = (type) =>
+  dateMappingFor(type).humanFormat
+
+export const getTimeHumanReadableFormat = (type) =>
+  timeMappingFor(type).humanFormat
 
 /**
  * Returns the timezone for a given field. If the field doesn't have a timezone

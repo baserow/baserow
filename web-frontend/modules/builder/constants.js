@@ -14,12 +14,14 @@ export const DEFAULT_USER_ROLE_PREFIX = '__user_source_'
  *
  * This is intentionally a compound object so data providers can interpret the
  * options that apply to their data, including whether they can read the target
- * element, its descendants, or its schema properties.
+ * element, its descendants, or its schema properties. A scope can also limit
+ * form data to the form elements placed before the target in page order.
  */
 const DEFAULT_DATA_SCOPE = {
   includeTargetElement: false,
   includeTargetDescendants: false,
   includeTargetSchemaProperties: false,
+  onlyPrecedingFormData: false,
 }
 
 export const DATA_SCOPES = {
@@ -38,5 +40,12 @@ export const DATA_SCOPES = {
     ...DEFAULT_DATA_SCOPE,
     includeTargetElement: true,
     includeTargetDescendants: true,
+  },
+  // For a form element's own formulas (label, default value, ...): they read
+  // only the form elements placed before it, so two defaults can't read each
+  // other.
+  PRECEDING_FORM_DATA: {
+    ...DEFAULT_DATA_SCOPE,
+    onlyPrecedingFormData: true,
   },
 }

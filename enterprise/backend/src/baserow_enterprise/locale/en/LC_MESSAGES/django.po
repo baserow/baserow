@@ -323,6 +323,10 @@ msgstr ""
 msgid "Row comment is posted"
 msgstr ""
 
+#: baserow_enterprise/automation/nodes/node_types.py:158
+msgid "Send Teams message"
+msgstr ""
+
 #: baserow_enterprise/builder/elements/element_types.py:46
 msgid "HTML"
 msgstr ""
@@ -445,36 +449,43 @@ msgstr ""
 msgid "Data sync table \"%(table_name)s\" (%(table_id)s) updated"
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:106
+#: baserow_enterprise/data_sync/notification_types.py:108
 #, python-format
 msgid "%(name)s periodic data sync has been deactivated."
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:115
+#: baserow_enterprise/data_sync/notification_types.py:117
 msgid ""
 "The periodic data sync has been disabled because the workspace no longer has "
 "a valid license for data sync features. Please update your license to "
 "restore automatic syncing."
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:121
+#: baserow_enterprise/data_sync/notification_types.py:123
 #, python-format
 msgid ""
 "The periodic data sync failed more than %(max_failures)s consecutive times "
 "and was therefore deactivated."
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:150
+#: baserow_enterprise/data_sync/notification_types.py:152
 #, python-format
 msgid "%(table_name)s two-way sync update failed."
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:180
+#: baserow_enterprise/data_sync/notification_types.py:185
 #, python-format
 msgid "%(table_name)s two-way sync deactivated."
 msgstr ""
 
-#: baserow_enterprise/data_sync/notification_types.py:187
+#: baserow_enterprise/data_sync/notification_types.py:194
+msgid ""
+"The two-way sync was turned off because the workspace's license no longer "
+"includes it. Rows still sync one way. Turn two-way sync back on after "
+"renewing the license."
+msgstr ""
+
+#: baserow_enterprise/data_sync/notification_types.py:199
 msgid ""
 "The two-way sync was deactivated because an update failed too many times "
 "consecutively. Please manually sync, and reactivate when the problem is "
@@ -490,6 +501,34 @@ msgstr ""
 msgid ""
 "Field \"%(field_name)s\" (%(field_id)s): permissions updated to role "
 "\"%(role)s\" and \"allow in forms\" set to \"%(allow_in_forms)s\""
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:310
+msgid "Message ID"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:314
+msgid "Created at"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:316
+msgid "Message link"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:317
+msgid "Destination type"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:318
+msgid "Team ID"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:319
+msgid "Channel ID"
+msgstr ""
+
+#: baserow_enterprise/integrations/microsoft_teams/service_types.py:320
+msgid "Chat ID"
 msgstr ""
 
 #: baserow_enterprise/role/actions.py:35

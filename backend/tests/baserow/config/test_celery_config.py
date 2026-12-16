@@ -1,6 +1,8 @@
 import queue
+import subprocess
 import threading
 import time
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -79,7 +81,12 @@ def test_task_left_in_open_transaction_does_not_break_next_task(
         level="error",
     )
     mock_counter.add.assert_called_once_with(
-        1, {"task_name": "baserow.example.leaky_task", "queue": "export"}
+        1,
+        {
+            "task_name": "baserow.example.leaky_task",
+            "queue": "export",
+            "worker_pool": "unknown",
+        },
     )
 
 
@@ -131,6 +138,7 @@ def test_task_left_in_open_transaction_sends_one_sentry_event(sentry_events):
     assert event["tags"] == {
         "task_name": "baserow.example.leaky_task",
         "queue": "export",
+        "worker_pool": "unknown",
     }
     # The open atomic blocks are described before the connection is reset.
     assert event["contexts"]["open_database_transaction"]["transactions"] == {
@@ -223,6 +231,88 @@ def test_threads_pool_runs_worker_process_init_handlers():
 
     assert len(received) == 1
     pool.executor.shutdown()
+
+
+ENTRYPOINT = Path(__file__).parents[3] / "docker" / "docker-entrypoint.sh"
+
+
+def _worker_command(role, pool="", concurrency="", minimal=""):
+    # Stub the image bootstrap and capture the command the entrypoint would execute.
+    result = subprocess.run(  # noqa: S603
+        [
+            "/bin/bash",
+            "-c",
+            """
+            source() { :; }
+            startup_plugin_setup() { :; }
+            exec() { echo "${CELERY_CUSTOM_WORKER_POOL:-prefork} $*" >&3; }
+            builtin source "$@" 3>&1 >/dev/null
+            """,
+            "bash",
+            str(ENTRYPOINT),
+            role,
+        ],
+        env={
+            "BASEROW_CELERY_POOL": pool,
+            "BASEROW_AMOUNT_OF_WORKERS": concurrency,
+            "BASEROW_RUN_MINIMAL": minimal,
+            "HOSTNAME": "test-worker",
+        },
+        check=True,
+        text=True,
+        capture_output=True,
+        timeout=5,
+    )
+    return result.stdout.split()
+
+
+def _queues(command):
+    return set(command[command.index("-Q") + 1].split(","))
+
+
+@pytest.mark.parametrize(
+    "pool,concurrency,minimal,combined",
+    [
+        ("", "2", "", False),
+        ("prefork", "1", "yes", True),
+        ("prefork", "2", "yes", False),
+        ("threads", "2", "", False),
+        ("threads", "1", "yes", True),
+        ("threads", "2", "yes", False),
+    ],
+)
+def test_worker_pool_and_subscriptions(pool, concurrency, minimal, combined):
+    worker = _worker_command("celery-worker", pool, concurrency, minimal)
+    export = _worker_command("celery-exportworker", pool, concurrency, minimal)
+    regular_queues = {"celery", "automation_workflow"}
+    export_queues = {"export", "chat_run"}
+    probe = _worker_command(
+        "celery-exportworker-healthcheck", pool, concurrency, minimal
+    )
+    if combined:
+        assert probe == []
+        assert _queues(worker) == regular_queues | export_queues
+        assert export[1:] == ["tail", "-f", "/dev/null"]
+    else:
+        assert _queues(worker) == regular_queues
+        assert "export-worker@test-worker" in probe
+        assert _queues(export) == export_queues
+        assert "--disable-prefetch" in export
+    for cmd in [worker] if combined else [worker, export]:
+        assert cmd[cmd.index("--concurrency") + 1] == concurrency
+        if pool == "threads":
+            assert cmd[0] == "baserow.config.celery:ThreadsPool"
+            assert cmd[cmd.index("-P") + 1] == "custom"
+        else:
+            assert cmd[0] == "prefork"
+            assert "-P" not in cmd
+
+
+@pytest.mark.parametrize("role", ["celery-worker", "celery-exportworker"])
+def test_worker_rejects_unknown_pool_even_in_minimal_mode(role):
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        _worker_command(role, pool="gevent", concurrency="1", minimal="yes")
+    assert "BASEROW_CELERY_POOL must be prefork or threads" in error.value.stderr
 
 
 @pytest.fixture
@@ -521,3 +611,59 @@ def test_threads_pool_time_limits_of_a_finished_task_spare_the_next_one(
     second = _apply(threads_pool, _query_for(0.5))
 
     assert second.get(timeout=5) == "done"
+
+
+def _slot_counts():
+    from baserow.config.celery import _observe_worker_slots
+
+    return {
+        point.attributes["state"]: point.value for point in _observe_worker_slots(None)
+    }
+
+
+def test_thread_slots_recover_when_an_overdue_task_returns(threads_pool, monkeypatch):
+    from baserow.config import celery
+
+    monkeypatch.setattr(celery, "_worker", SimpleNamespace(pool=threads_pool))
+    monkeypatch.setattr(celery, "_OVERDUE_AFTER_SECONDS", 0.02)
+    monkeypatch.setattr("sentry_sdk.capture_message", Mock())
+    assert celery.get_worker_pool() == "threads"
+    assert _slot_counts() == {"available": 1, "running": 0, "overdue": 0}
+    started, release = threading.Event(), threading.Event()
+
+    def wait():
+        started.set()
+        release.wait(5)
+
+    result = threads_pool.apply_async(wait, callback=lambda _: None, timeout=0.2)
+    try:
+        assert started.wait(2)
+        assert _slot_counts() == {"available": 0, "running": 1, "overdue": 0}
+        deadline = time.monotonic() + 2
+        while not _slot_counts()["overdue"] and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert _slot_counts() == {"available": 0, "running": 0, "overdue": 1}
+    finally:
+        release.set()
+        result.get(timeout=5)
+    assert _slot_counts() == {"available": 1, "running": 0, "overdue": 0}
+
+
+def test_prefork_child_reports_one_slot_and_ignores_nested_eager_tasks(monkeypatch):
+    from baserow.config import celery
+
+    monkeypatch.setattr(celery, "_worker", None)
+    assert _slot_counts() == {}
+    celery.remember_worker(
+        SimpleNamespace(pool=concurrency.get_implementation("prefork")(limit=8))
+    )
+    assert celery.get_worker_pool() == "prefork"
+    assert _slot_counts() == {"available": 1, "running": 0, "overdue": 0}
+    task = FakeTask()
+    signals.task_prerun.send(sender=task)
+    try:
+        _send_task_postrun(FakeTask(is_eager=True))
+        assert _slot_counts() == {"available": 0, "running": 1, "overdue": 0}
+    finally:
+        _send_task_postrun(task)
+    assert _slot_counts()["available"] == 1

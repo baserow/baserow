@@ -20,10 +20,14 @@ import CoreIteratorServiceForm from '@baserow/modules/integrations/core/componen
 import CoreCSVFileReaderServiceForm from '@baserow/modules/integrations/core/components/services/CoreCSVFileReaderServiceForm'
 import CorePeriodicTriggerServiceForm from '@baserow/modules/integrations/core/components/services/CorePeriodicTriggerServiceForm.vue'
 import CoreStartWorkflowServiceForm from '@baserow/modules/integrations/core/components/services/CoreStartWorkflowServiceForm.vue'
-import { SMTPIntegrationType } from '@baserow/modules/integrations/core/integrationTypes'
+import {
+  HTTPAuthIntegrationType,
+  SMTPIntegrationType,
+} from '@baserow/modules/integrations/core/integrationTypes'
 import CoreResponseServiceForm from '@baserow/modules/integrations/core/components/services/CoreResponseServiceForm.vue'
 import CoreHTTPDataSourceServiceForm from '@baserow/modules/integrations/core/components/services/CoreHTTPDataSourceServiceForm'
 import httpRequestImage from '@baserow/modules/integrations/core/assets/images/httpRequest.svg?url'
+import { isAuthorizationHeader } from '@baserow/modules/integrations/core/utils/httpAuth'
 import {
   HTTP_DATA_SOURCE_MAX_RESULT_LIMIT,
   HTTP_DATA_SOURCE_TYPE,
@@ -63,6 +67,19 @@ const getFormulaText = (app, { formula, mode }) => {
   }
 }
 
+/**
+ * The warning of an HTTP request sending an `Authorization` header: every
+ * editor of the application can read its key.
+ *
+ * @param {object} app The Nuxt app, for its translations.
+ * @param {object} service The service, with its header rows in `headers`.
+ * @returns {string|null} The warning, or null without such a header.
+ */
+const getAuthorizationHeaderWarning = (app, service) =>
+  service?.headers?.some(isAuthorizationHeader)
+    ? app.$i18n.t('serviceType.warningAuthorizationHeader')
+    : null
+
 const WEEKDAYS = [
   'monday',
   'tuesday',
@@ -96,6 +113,17 @@ export class CoreHTTPRequestServiceType extends WorkflowActionServiceTypeMixin(
     return getHTTPGroup(this.app)
   }
 
+  get integrationType() {
+    return this.app.$registry.get(
+      'integration',
+      HTTPAuthIntegrationType.getType()
+    )
+  }
+
+  get integrationIsOptional() {
+    return true
+  }
+
   get name() {
     return this.app.$i18n.t('serviceType.coreHTTPRequest')
   }
@@ -104,18 +132,29 @@ export class CoreHTTPRequestServiceType extends WorkflowActionServiceTypeMixin(
     return this.app.$i18n.t('serviceType.coreHTTPRequestDescription')
   }
 
-  getErrorMessage({ service }) {
+  getErrorMessage(args) {
+    const { service } = args
     // We check undefined because the url is not returned in public mode the
     // property is just ignored
     if (
       service !== undefined &&
       service.url !== undefined &&
-      !service.url.formula
+      !service.url.formula &&
+      // With an HTTP authentication, an empty URL is its base URL.
+      !service.integration_id
     ) {
       return this.app.$i18n.t('serviceType.errorUrlMissing')
     }
 
-    return super.getErrorMessage({ service })
+    // With the application, an HTTP authentication without a key is reported.
+    return super.getErrorMessage(args)
+  }
+
+  getWarningMessage(args) {
+    return (
+      getAuthorizationHeaderWarning(this.app, args.service) ||
+      super.getWarningMessage(args)
+    )
   }
 
   getDataSchema(service) {
@@ -652,6 +691,17 @@ export class CoreHTTPDataSourceServiceType extends DataSourceServiceTypeMixin(
     return getHTTPGroup(this.app)
   }
 
+  get integrationType() {
+    return this.app.$registry.get(
+      'integration',
+      HTTPAuthIntegrationType.getType()
+    )
+  }
+
+  get integrationIsOptional() {
+    return true
+  }
+
   get canBeTested() {
     return true
   }
@@ -667,13 +717,15 @@ export class CoreHTTPDataSourceServiceType extends DataSourceServiceTypeMixin(
     return url ? `GET ${url}` : this.name
   }
 
-  getErrorMessage({ service }) {
+  getErrorMessage(args) {
+    const { service } = args
     // The url isn't returned in public mode, where nothing is checked.
     if (service?.url === undefined) {
       return super.getErrorMessage({ service })
     }
 
-    if (!service.url.formula) {
+    // With an HTTP authentication, an empty URL is its base URL.
+    if (!service.url.formula && !service.integration_id) {
       return this.app.$i18n.t('serviceType.errorUrlMissing')
     }
 
@@ -682,7 +734,14 @@ export class CoreHTTPDataSourceServiceType extends DataSourceServiceTypeMixin(
       return this.app.$i18n.t('serviceType.errorHTTPDataSourceNotTested')
     }
 
-    return super.getErrorMessage({ service })
+    return super.getErrorMessage(args)
+  }
+
+  getWarningMessage(args) {
+    return (
+      getAuthorizationHeaderWarning(this.app, args.service) ||
+      super.getWarningMessage(args)
+    )
   }
 
   getDataSchema(service) {

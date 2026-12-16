@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 from icalendar import Calendar
 from requests.exceptions import RequestException
@@ -11,9 +11,14 @@ from .exceptions import SyncError
 from .models import ICalCalendarDataSync
 from .registries import DataSyncProperty, DataSyncType
 from .utils import (
-    DATA_SYNC_BLOCKED_URL_ERROR,
     compare_date,
+    get_data_sync_blocked_url_error,
     get_data_sync_request_function,
+)
+
+ICAL_NOT_A_CALENDAR_ERROR = (
+    "Could not read the calendar file. Check that the URL points to an iCal (.ics) "
+    "file."
 )
 
 
@@ -83,7 +88,7 @@ class ICalCalendarDataSyncType(DataSyncType):
         self,
         instance,
         progress_builder: Optional[ChildProgressBuilder] = None,
-    ) -> List[Dict]:
+    ) -> Iterator[Dict]:
         # The progress bar is difficult to setup because there are only three steps
         # that must completed. We're therefore using working with a total of three
         # because it gives some sense of what's going on.
@@ -94,7 +99,7 @@ class ICalCalendarDataSyncType(DataSyncType):
                 "GET", instance.ical_url, timeout=60
             )
         except UnacceptableAddressException:
-            raise SyncError(DATA_SYNC_BLOCKED_URL_ERROR)
+            raise SyncError(get_data_sync_blocked_url_error())
         except (RequestException, ConnectionError):
             raise SyncError("The provided URL could not be reached.")
 
@@ -106,20 +111,16 @@ class ICalCalendarDataSyncType(DataSyncType):
 
         try:
             calendar = Calendar.from_ical(response.content)
-        except ValueError as e:
-            raise SyncError(f"Could not read calendar file: {str(e)}")
+        except ValueError:
+            raise SyncError(ICAL_NOT_A_CALENDAR_ERROR) from None
         progress.increment(by=1)  # makes the total `2`
 
-        events = [
-            {
-                "uid": str(component.get("uid")),
-                "dtstart": getattr(component.get("dtstart"), "dt", None),
-                "dtend": getattr(component.get("dtend"), "dt", None),
-                "summary": str(component.get("summary") or ""),
-            }
-            for component in calendar.walk()
-            if component.name == "VEVENT"
-        ]
+        for component in calendar.walk():
+            if component.name == "VEVENT":
+                yield {
+                    "uid": str(component.get("uid")),
+                    "dtstart": getattr(component.get("dtstart"), "dt", None),
+                    "dtend": getattr(component.get("dtend"), "dt", None),
+                    "summary": str(component.get("summary") or ""),
+                }
         progress.increment(by=1)  # makes the total `3`
-
-        return events

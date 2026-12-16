@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Real-time connections no longer close when a row is opened after a field type change",
+    "issue_origin": "github",
+    "issue_number": 7170,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}

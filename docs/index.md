@@ -53,6 +53,8 @@ Baserow by following one the guides below:
 * [Integrations that connect an account](installation/oauth-account-integrations.md):
   How integrations that sign in to another service's account work, and how to register
   Baserow with a provider.
+* [Microsoft integration setup](installation/microsoft-integration-setup.md): Register
+  the Microsoft Entra app that Microsoft integrations sign in through.
 * [Encryption keys](installation/encryption-keys.md): Back up, restore and change the
   key that encrypts stored credentials.
 * [DEPRECATED: Install on Ubuntu](installation/old-install-on-ubuntu.md): A deprecated
@@ -69,6 +71,8 @@ Baserow by following one the guides below:
   and how instance and workspace settings combine.
 * [Setup AI-assistant](installation/ai-assistant.md): A quick guide on how to setup the
   AI-assistant.
+* [Google integration setup](installation/google-integrations.md): Create a Google
+  Cloud project and OAuth web client, connect an account, and test sending Gmail.
 
 ## Baserow Tutorials
 
@@ -141,6 +145,7 @@ Everything related to contributing and developing for Baserow.
   and when to add your own.
 * [Metrics and Logs](./development/metrics-and-logs.md): How to work with metrics and logs
   to aid with monitoring Baserow as a developer.
+* [Product Analytics](./development/product-analytics.md): How to send PostHog events and what they may contain
 * [Backend Tests](development/running-tests.md): A guide on how to run python tests for the backend.
 
 ## Plugins

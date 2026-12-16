@@ -214,6 +214,90 @@ describe('FormulaInputField validates on display', () => {
   })
 })
 
+// ── Validation follows what can be read ─────────────────────────────
+// What a formula can read may change while the formula stays the same, for
+// example when a builder element is moved above the one it reads. The
+// displayed formula is validated again each time the nodes it can read change.
+
+describe('FormulaInputField validates again when its nodes change', () => {
+  let testApp = null
+
+  beforeEach(() => {
+    testApp = new TestApp()
+  })
+
+  afterEach(async () => {
+    await testApp.afterEach()
+  })
+
+  /** Mounts a field whose `page` provider accepts only the `readable` paths. */
+  async function mountField(value, readable = []) {
+    const provider = {
+      getType: () => 'page',
+      isValid: ([name]) => readable.includes(name),
+    }
+    const wrapper = await testApp.mount(FormulaInputField, {
+      props: {
+        value,
+        mode: 'advanced',
+        validationContext: { dataProviderRegistry: [provider] },
+      },
+    })
+    await wrapper.vm.$nextTick()
+    return wrapper
+  }
+
+  async function changeNodes(wrapper) {
+    await wrapper.setProps({ nodesHierarchy: [] })
+    await flushPromises()
+  }
+
+  it('follows a reference that stops and starts being readable', async () => {
+    const readable = ['name']
+    const wrapper = await mountField("get('page.name')", readable)
+    expect(wrapper.vm.isFormulaInvalid).toBe(false)
+
+    readable.pop()
+    await changeNodes(wrapper)
+    expect(wrapper.vm.isFormulaInvalid).toBe(true)
+    expect(wrapper.emitted('update:invalid').at(-1)).toEqual([true])
+    expect(wrapper.emitted('input')).toBeUndefined()
+
+    readable.push('name')
+    await changeNodes(wrapper)
+    expect(wrapper.vm.isFormulaInvalid).toBe(false)
+    expect(wrapper.emitted('update:invalid').at(-1)).toEqual([false])
+  })
+
+  it('keeps the error of an edit that was not emitted', async () => {
+    // The value stays the valid `now()`, only the editor holds `now()(`.
+    const wrapper = await mountField('now()')
+    wrapper.vm.editor.commands.insertContent('(')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.isFormulaInvalid).toBe(true)
+
+    await changeNodes(wrapper)
+    expect(wrapper.vm.isFormulaInvalid).toBe(true)
+  })
+
+  it('keeps the error of a value the editor cannot render', async () => {
+    const wrapper = await mountField('$formula: now()')
+    expect(wrapper.vm.isFormulaInvalid).toBe(true)
+
+    await changeNodes(wrapper)
+    expect(wrapper.vm.isFormulaInvalid).toBe(true)
+  })
+
+  it('stays valid in raw mode', async () => {
+    const wrapper = await mountField("get('page.name')")
+    await wrapper.setProps({ mode: 'raw' })
+    expect(wrapper.vm.isFormulaInvalid).toBe(false)
+
+    await changeNodes(wrapper)
+    expect(wrapper.vm.isFormulaInvalid).toBe(false)
+  })
+})
+
 describe('FormulaInputField mode changes', () => {
   let testApp = null
 
@@ -269,6 +353,18 @@ describe('FormulaInputField mode changes', () => {
     return wrapper
   }
 
+  it('keeps absent placeholders empty and displays supplied placeholders', async () => {
+    const wrapper = await mountField()
+    const placeholderStyle = () =>
+      wrapper.find('.formula-input-field').attributes('style')
+
+    expect(placeholderStyle()).toMatchSnapshot('omitted placeholder')
+    await wrapper.setProps({ placeholder: 'Enter an email address' })
+    expect(placeholderStyle()).toMatchSnapshot('supplied placeholder')
+    await wrapper.setProps({ placeholder: null })
+    expect(placeholderStyle()).toMatchSnapshot('null placeholder')
+  })
+
   it('does not show the raw mode toggle unless raw values are allowed', async () => {
     const wrapper = await mountField({ allowRawValues: false })
 
@@ -293,6 +389,25 @@ describe('FormulaInputField mode changes', () => {
       ).toBe(active)
     }
   )
+
+  it('lets a custom toggle use the shared raw-to-formula conversion', async () => {
+    const wrapper = await mountField(
+      { value: "19:it's@thread.v2", mode: 'raw' },
+      {
+        'mode-toggle': `<template #mode-toggle="{ mode, disabled, toggle }">
+          <button class="custom-mode-toggle" :disabled="disabled" @click="toggle">{{ mode }}</button>
+        </template>`,
+      }
+    )
+
+    expect(wrapper.find('.formula-input-field__mode-toggle').exists()).toBe(
+      false
+    )
+    expect(wrapper.find('.custom-mode-toggle').text()).toBe('raw')
+    await wrapper.find('.custom-mode-toggle').trigger('click')
+    expect(wrapper.emitted('update:mode').at(-1)).toEqual(['simple'])
+    expect(wrapper.emitted('input').at(-1)).toEqual(["'19:it\\'s@thread.v2'"])
+  })
 
   it('renders a default form input in raw mode', async () => {
     const wrapper = await mountField({
@@ -833,6 +948,29 @@ describe('FormulaInputField reveals clicked nodes in the explorer', () => {
     expect(chip.find('.get-formula-component__step').text()).toBe('Customer')
     expect(chip.find('.get-formula-component__leaf').text()).toBe('Email')
     expect(chip.text()).not.toContain('Previous node')
+  })
+
+  it('names a part its nodes do not have with getMissingNodeName', async () => {
+    const props = { value: "get('form_data.96')", mode: 'advanced' }
+    const raw = await testApp.mount(FormulaInputField, { props })
+    await raw.vm.$nextTick()
+    expect(raw.find('.get-formula-component__source').text()).toBe('form_data')
+    expect(raw.find('.get-formula-component__leaf').text()).toBe('96')
+
+    // Only the second part is named, so the first one stays raw.
+    const names = { 'form_data.96': 'Missing' }
+    const wrapper = await testApp.mount(FormulaInputField, {
+      props: {
+        ...props,
+        getMissingNodeName: (pathParts) => names[pathParts.join('.')],
+      },
+    })
+    await wrapper.vm.$nextTick()
+
+    const chip = wrapper.find('.get-formula-component')
+    expect(chip.classes()).toContain('get-formula-component--error')
+    expect(chip.find('.get-formula-component__source').text()).toBe('form_data')
+    expect(chip.find('.get-formula-component__leaf').text()).toBe('Missing')
   })
 
   it('shows a provider that is its own source by its short name', async () => {

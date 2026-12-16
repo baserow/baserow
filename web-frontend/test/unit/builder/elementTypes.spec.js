@@ -2,6 +2,7 @@ import { useNuxtApp } from '#app'
 import {
   CheckboxElementType,
   ChoiceElementType,
+  DurationInputElementType,
   ElementType,
   InputTextElementType,
   RecordSelectorElementType,
@@ -25,6 +26,7 @@ import {
   SHARE_TYPES,
 } from '@baserow/modules/builder/enums'
 import { LocalBaserowListRowsServiceType } from '@baserow/modules/integrations/localBaserow/serviceTypes'
+import { Timedelta } from '@baserow/modules/core/utils/duration'
 
 describe('elementTypes tests', () => {
   let testApp
@@ -1101,6 +1103,89 @@ describe('elementTypes tests', () => {
           }
         )
       ).toEqual({ type: 'array', items: { type: 'string' } })
+    })
+    test('DurationInputElementType | required | no value.', () => {
+      const elementType = new DurationInputElementType()
+      expect(elementType.isValid({ required: true }, null)).toBe(false)
+      expect(elementType.isValid({ required: true }, '')).toBe(false)
+    })
+    test('DurationInputElementType | not required | no value.', () => {
+      const elementType = new DurationInputElementType()
+      expect(elementType.isValid({ required: false }, null)).toBe(true)
+      expect(elementType.isValid({ required: false }, undefined)).toBe(true)
+    })
+    test.each([
+      [0, true],
+      [5400, true],
+      [-5400, true],
+      // 999999999 days, the longest duration the backend accepts.
+      [86399999913600, true],
+      [-86399999913600, true],
+      ['abc', false],
+      [NaN, false],
+      [Infinity, false],
+      [86399999913601, false],
+      [-86399999913601, false],
+      [86400000000000, false],
+      [-86400000000000, false],
+    ])(
+      'DurationInputElementType | required | value=%j is valid: %s',
+      (value, expected) => {
+        const elementType = new DurationInputElementType()
+        expect(elementType.isValid({ required: true }, value)).toBe(expected)
+      }
+    )
+    test.each([
+      ['h:mm', '1:30', 5400],
+      ['h:mm', '90', 5400],
+      ['h:mm:ss', '1:30', 90],
+      ['h:mm', 5430, 5460],
+      ['h:mm:ss', new Timedelta(90000), 90],
+      ['h:mm', '-1:30', -5400],
+      ['h:mm', '', null],
+      ['h:mm', null, null],
+      ['h:mm', 'abc', null],
+      ['h:mm', true, null],
+    ])(
+      'DurationInputElementType default: format=%s, value=%j',
+      (durationFormat, defaultValue, expected) => {
+        const elementType = new DurationInputElementType()
+        vi.spyOn(elementType, 'resolveFormula').mockReturnValue(defaultValue)
+
+        expect(
+          elementType.getInitialFormDataValue(
+            { default_value: {}, duration_format: durationFormat },
+            {}
+          )
+        ).toBe(expected)
+      }
+    )
+    test('DurationInputElementType | parseInputValue.', () => {
+      const elementType = new DurationInputElementType()
+      expect(
+        elementType.parseInputValue({ duration_format: 'h:mm' }, 'abc')
+      ).toBe('abc')
+      expect(
+        elementType.parseInputValue({ duration_format: 'unknown' }, '1:30')
+      ).toBe(5400)
+    })
+    test('DurationInputElementType | a sign with no digits is not a duration.', () => {
+      const elementType = new DurationInputElementType()
+      const element = { duration_format: 'h:mm', required: true }
+      expect(elementType.parseInputValue(element, '-')).toBe('-')
+      expect(elementType.parseInputValue(element, ' - ')).toBe('-')
+      expect(elementType.isValid(element, '-')).toBe(false)
+      expect(
+        elementType.isValid(element, elementType.parseInputValue(element, '-0'))
+      ).toBe(true)
+
+      vi.spyOn(elementType, 'resolveFormula').mockReturnValue('-')
+      expect(
+        elementType.getInitialFormDataValue(
+          { ...element, default_value: {} },
+          {}
+        )
+      ).toBe(null)
     })
   })
 

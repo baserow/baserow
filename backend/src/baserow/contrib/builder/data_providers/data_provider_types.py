@@ -65,6 +65,12 @@ _visibility_check_in_progress: ContextVar[frozenset[int]] = ContextVar(
     "_visibility_check_in_progress", default=frozenset()
 )
 
+# The IDs of the form elements whose value is being validated, used to detect
+# form elements whose validation depends on their own value.
+_form_data_validation_in_progress: ContextVar[frozenset[int]] = ContextVar(
+    "_form_data_validation_in_progress", default=frozenset()
+)
+
 
 class BuilderDataProviderType(DataProviderType):
     def get_request_serializer(self):
@@ -127,8 +133,10 @@ class FormDataProviderType(BuilderDataProviderType):
         self, path: List[str], validation_context: Optional[Dict[str, Any]] = None
     ) -> bool:
         """
-        Refuses a form input the page doesn't have, and any on the shared page,
-        when the page is known.
+        When the page is known, refuses a form input the page doesn't have, and
+        every form input when the formula is on the shared page. In a form
+        element's own formula, it also refuses the element itself and the inputs
+        placed after it.
 
         :raises FormulaPathNotReadable: When the input can't be read there.
         """
@@ -141,6 +149,12 @@ class FormDataProviderType(BuilderDataProviderType):
             raise FormulaPathNotReadable(
                 f"'{full}' can't be read: items on the shared page, like a form in a "
                 "header, can't read form inputs."
+            )
+        if path and path[0] in context.later_form_inputs:
+            raise FormulaPathNotReadable(
+                f"'{full}' can't be read: a form element reads only the form "
+                "elements placed before it. Those before it: "
+                f"{listed(context.form_inputs)}."
             )
         if not path or path[0] not in context.form_inputs:
             raise FormulaPathNotReadable(
@@ -156,13 +170,31 @@ class FormDataProviderType(BuilderDataProviderType):
         :param element_id: The ID of the element we're validating.
         :param data_chunk: The form data value which we're validating.
         :raises InvalidFormulaContextContent: if the validation fails.
+        :raises InvalidRuntimeFormula: if the element is misconfigured, or if its
+            validation depends on its own value.
         """
 
         element: Type[FormElement] = ElementHandler().get_element(element_id)  # type: ignore
         element_type: FormElementTypeMixin = element.get_type()  # type: ignore
 
+        if element.id in _form_data_validation_in_progress.get():
+            # Validating the value resolves formulas of the element, like the
+            # options of a choice, and they read this value again, directly or
+            # through another form element, so the validation would never end.
+            raise InvalidRuntimeFormula(
+                f"The form element with ID {element.id} of "
+                f"type {element_type.type} is misconfigured: its value depends on "
+                "itself, directly or through another form element"
+            )
+
         try:
-            return element_type.is_valid(element, data_chunk, dispatch_context)
+            token = _form_data_validation_in_progress.set(
+                _form_data_validation_in_progress.get() | {element.id}
+            )
+            try:
+                return element_type.is_valid(element, data_chunk, dispatch_context)
+            finally:
+                _form_data_validation_in_progress.reset(token)
         except ElementImproperlyConfigured as exc:
             raise InvalidRuntimeFormula(
                 f"The form element with ID {element.id} of "

@@ -1,7 +1,6 @@
-import json
-
 import pytest
 
+from baserow.contrib.database.file_import.data_file import read_file_import_data
 from baserow.contrib.database.file_import.job_types import FileImportJobType
 from baserow.contrib.database.file_import.models import FileImportJob
 from baserow.core.jobs.constants import JOB_FINISHED, JOB_PENDING, JOB_STARTED
@@ -38,8 +37,9 @@ def test_after_job_creation_snapshots_import_fields(
                 "configuration": configuration,
             },
         )
-        with job.data_file.open("r") as data_file:
-            import_data = json.load(data_file)
+        with job.data_file.open("rb") as data_file:
+            import_data = read_file_import_data(data_file)
+            assert list(import_data["data"]) == [["Ada", True]]
 
     assert import_data["configuration"]["import_fields"] == expected_import_fields
 

@@ -152,7 +152,14 @@ export const DATA_PROVIDERS_ALLOWED_ELEMENTS = [
   FormDataProviderType.getType(),
 ]
 
-export const DATA_PROVIDERS_ALLOWED_FORM_ELEMENTS = [
+/**
+ * The data providers a record selector's option suffix can use. The suffix is
+ * resolved once per option with the option's own row index, which form data
+ * can't be combined with, so it reads no form data.
+ *
+ * @type {String[]}
+ */
+export const DATA_PROVIDERS_ALLOWED_RECORD_SELECTOR_OPTION_SUFFIX = [
   UserDataProviderType.getType(),
   CurrentRecordDataProviderType.getType(),
   PageParameterDataProviderType.getType(),

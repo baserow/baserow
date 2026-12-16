@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 from baserow.contrib.database.data_sync.exceptions import SyncError
 from baserow.contrib.database.data_sync.registries import DataSyncProperty, DataSyncType
@@ -183,7 +183,12 @@ class JiraIssuesDataSyncType(DataSyncType):
         "jira_username",
     ]
     secret_field_dependencies = {
-        "jira_api_token": ["jira_url"],
+        "jira_api_token": [
+            "jira_url",
+            "jira_project_key",
+            "jira_username",
+            "jira_authentication",
+        ],
     }
 
     def prepare_sync_job_values(self, instance):
@@ -230,7 +235,7 @@ class JiraIssuesDataSyncType(DataSyncType):
         self,
         instance,
         progress_builder: Optional[ChildProgressBuilder] = None,
-    ) -> List[Dict]:
+    ) -> Iterator[Dict]:
         from jira2markdown import convert
 
         if instance.jira_project_key:
@@ -238,7 +243,6 @@ class JiraIssuesDataSyncType(DataSyncType):
         else:
             jql = "created IS NOT EMPTY ORDER BY created DESC"
 
-        issue_list = []
         progress = ChildProgressBuilder.build(progress_builder, child_total=10)
         fetched_issues = fetch_issues(
             instance,
@@ -270,7 +274,7 @@ class JiraIssuesDataSyncType(DataSyncType):
             updated = self._parse_datetime(issue["fields"].get("updated"))
             resolved = self._parse_datetime(issue["fields"].get("resolutiondate"))
             due = self._parse_datetime(issue["fields"].get("duedate"))
-            issue_dict = {
+            yield {
                 "jira_id": jira_id,
                 "summary": summary,
                 "description": escape_user_file_references(convert(description)),
@@ -285,7 +289,4 @@ class JiraIssuesDataSyncType(DataSyncType):
                 "project": project,
                 "url": issue_url,
             }
-            issue_list.append(issue_dict)
         progress.increment(by=1)
-
-        return issue_list

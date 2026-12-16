@@ -6,6 +6,7 @@ import pytest
 
 from baserow.core.duration import (
     DURATION_REGEXPS,
+    duration_value_to_timedelta,
     format_value_with_duration_format,
     is_valid_duration_format,
     parse_duration_value,
@@ -459,6 +460,51 @@ class TestParseDurationValue:
 
         regex.match.assert_not_called()
         fallback.assert_not_called()
+
+
+class TestDurationValueToTimedelta:
+    @pytest.mark.parametrize(
+        "value,format,expected",
+        [
+            (None, "h:mm", None),
+            (timedelta(seconds=5430), "h:mm", timedelta(seconds=5430)),
+            # a number is a number of seconds, rounded to the format
+            (5430, "h:mm", timedelta(seconds=5460)),
+            (5430, "h:mm:ss", timedelta(seconds=5430)),
+            (90.26, "h:mm:ss.s", timedelta(seconds=90.3)),
+            (90.256, "h:mm:ss.ss", timedelta(seconds=90.26)),
+            (90.2556, "h:mm:ss.sss", timedelta(seconds=90.256)),
+            (5400, "d h", timedelta(hours=2)),
+            (-5430, "d h:mm", timedelta(seconds=-5460)),
+            (90.5, "d h:mm:ss", timedelta(seconds=91)),
+            (5430, "d h mm", timedelta(seconds=5460)),
+            (90.5, "d h mm ss", timedelta(seconds=91)),
+            # numeric text is a number of seconds too
+            ("90", "h:mm", timedelta(seconds=120)),
+            # other text is parsed with the format
+            ("1:30", "h:mm", timedelta(seconds=5400)),
+            ("1:30", "h:mm:ss", timedelta(seconds=90)),
+        ],
+    )
+    def test_converts_and_rounds_to_the_format(self, value, format, expected):
+        assert duration_value_to_timedelta(value, format) == expected
+
+    @pytest.mark.parametrize(
+        "value,format",
+        [
+            (5400, "invalid"),
+            ("abc", "h:mm"),
+            (float("nan"), "h:mm"),
+        ],
+    )
+    def test_raises_value_error_for_invalid_input(self, value, format):
+        with pytest.raises(ValueError):
+            duration_value_to_timedelta(value, format)
+
+    @pytest.mark.parametrize("value", [1e20, float("inf")])
+    def test_raises_overflow_error_for_out_of_range_numbers(self, value):
+        with pytest.raises(OverflowError):
+            duration_value_to_timedelta(value, "h:mm")
 
 
 def test_postgres_interval_parsing_cost_grows_linearly():

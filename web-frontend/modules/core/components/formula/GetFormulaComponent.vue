@@ -76,7 +76,7 @@ export default {
     NodeViewWrapper,
   },
   mixins: [formulaComponent],
-  inject: ['nodesHierarchy'],
+  inject: ['nodesHierarchy', 'getMissingNodeName'],
   data() {
     return {
       // How much the chip is shortened to fit on one line: 0 shows it all, 1
@@ -145,7 +145,8 @@ export default {
     /**
      * Walks the path through the data explorer's nodes, so each part has the
      * name shown in the explorer, its node (for the icon) and whether it's a
-     * list index.
+     * list index. A part the explorer doesn't have, like a deleted source, is
+     * named by the formula input when it can, and shown raw otherwise.
      */
     resolvedParts() {
       const allRootNodes = this.nodesHierarchy.flatMap(
@@ -156,7 +157,7 @@ export default {
       let lastNode = null
       const parts = []
 
-      for (const identifier of this.rawPathParts) {
+      for (const [index, identifier] of this.rawPathParts.entries()) {
         let nodeFound = null
         if (currentLevelNodes) {
           nodeFound = currentLevelNodes.find(
@@ -182,7 +183,10 @@ export default {
             isIndex: true,
           })
         } else {
-          parts.push({ name: identifier, node: null, isIndex: false })
+          const name =
+            this.getMissingNodeName(this.rawPathParts.slice(0, index + 1)) ||
+            identifier
+          parts.push({ name, node: null, isIndex: false })
           currentLevelNodes = null
         }
       }

@@ -399,6 +399,15 @@ const datePrepareValueForCopy = [
     },
     expectedValue: '2021-12-08 04:06 PM',
   },
+  {
+    fieldValue: '2021-12-04T10:57:22.184611Z',
+    field: {
+      date_format: '*',
+      date_include_time: true,
+      date_time_format: '*',
+    },
+    expectedValue: '2021-12-04 10:57',
+  },
 ]
 
 const datePrepareValueForPaste = [

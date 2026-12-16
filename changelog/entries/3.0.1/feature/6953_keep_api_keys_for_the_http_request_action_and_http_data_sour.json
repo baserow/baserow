@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Keep API keys for the HTTP request action and HTTP data source in a write-only HTTP authentication integration",
+    "issue_origin": "github",
+    "issue_number": 6953,
+    "domain": "integration",
+    "bullet_points": [],
+    "created_at": "2026-12-03"
+}

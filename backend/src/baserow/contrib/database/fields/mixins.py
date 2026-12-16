@@ -7,10 +7,28 @@ from baserow.core.constants import (
     DATE_TIME_FORMAT_CHOICES,
 )
 
+DEFAULT_DATE_FORMAT = DATE_FORMAT_CHOICES[0][0]
+FALLBACK_DATE_FORMAT = "ISO"
+DEFAULT_DATE_TIME_FORMAT = DATE_TIME_FORMAT_CHOICES[0][0]
+
+
+def get_date_format(date_format):
+    if isinstance(date_format, str) and date_format in DATE_FORMAT:
+        return date_format
+    return FALLBACK_DATE_FORMAT
+
+
+def get_time_format(date_time_format):
+    if isinstance(date_time_format, str) and date_time_format in DATE_TIME_FORMAT:
+        return date_time_format
+    return DEFAULT_DATE_TIME_FORMAT
+
 
 def get_date_time_format(options, format_type):
-    date_format_for_type = DATE_FORMAT[options.date_format][format_type]
-    time_format_for_type = DATE_TIME_FORMAT[options.date_time_format][format_type]
+    date_format = get_date_format(options.date_format)
+    time_format = get_time_format(options.date_time_format)
+    date_format_for_type = DATE_FORMAT[date_format][format_type]
+    time_format_for_type = DATE_TIME_FORMAT[time_format][format_type]
     if options.date_include_time:
         format_time = f"{date_format_for_type} {time_format_for_type}"
         return format_time
@@ -27,7 +45,7 @@ class BaseDateMixin(models.Model):
 
     date_format = models.CharField(
         choices=DATE_FORMAT_CHOICES,
-        default=DATE_FORMAT_CHOICES[0][0],
+        default=DEFAULT_DATE_FORMAT,
         max_length=32,
         help_text="EU (20/02/2020), US (02/20/2020) or ISO (2020-02-20)",
     )
@@ -36,7 +54,7 @@ class BaseDateMixin(models.Model):
     )
     date_time_format = models.CharField(
         choices=DATE_TIME_FORMAT_CHOICES,
-        default=DATE_TIME_FORMAT_CHOICES[0][0],
+        default=DEFAULT_DATE_TIME_FORMAT,
         max_length=32,
         help_text="24 (14:30) or 12 (02:30 PM)",
     )

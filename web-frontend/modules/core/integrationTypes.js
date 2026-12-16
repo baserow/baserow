@@ -123,6 +123,17 @@ export class IntegrationType extends Registerable {
   }
 
   /**
+   * Like `createsItself`, for a type whose form creates the integration only
+   * with some values, e.g. when no credentials have to be saved first.
+   *
+   * @param {Object} values The values of the integration's form.
+   * @returns {boolean}
+   */
+  createsItselfWith(values) {
+    return this.createsItself
+  }
+
+  /**
    * The props the integration form gets besides `application` and
    * `defaultValues`. A form that creates the integration itself gets the
    * name typed around it, the service types it's used for and this type.
@@ -160,5 +171,15 @@ export class IntegrationType extends Registerable {
 
   getOrder() {
     return 0
+  }
+
+  /**
+   * Whether integrations of this type can be created and used, e.g. false
+   * while a feature flag hides the type. A disabled type isn't offered.
+   *
+   * @returns {boolean}
+   */
+  isEnabled() {
+    return true
   }
 }

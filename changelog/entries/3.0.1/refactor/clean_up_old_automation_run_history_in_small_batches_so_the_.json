@@ -1,0 +1,9 @@
+{
+    "type": "refactor",
+    "message": "Clean up old automation run history in small batches, so the cleanup keeps up even when a lot of history has built up.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "automation",
+    "bullet_points": [],
+    "created_at": "2026-12-08"
+}

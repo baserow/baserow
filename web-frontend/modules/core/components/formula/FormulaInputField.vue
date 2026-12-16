@@ -14,7 +14,7 @@
           role="textbox"
           :class="classes"
           :editor="editor"
-          :style="{ '--formula-placeholder': `'${placeholder}'` }"
+          :style="{ '--formula-placeholder': `'${placeholder ?? ''}'` }"
         />
       </div>
       <div v-else class="formula-input-field__raw-input">
@@ -47,18 +47,26 @@
       >
         {{ formatBadge }}
       </button>
-      <ButtonIcon
+      <slot
         v-if="allowRawValues && !readOnly"
-        class="formula-input-field__mode-toggle"
-        :class="{
-          'formula-input-field__mode-toggle--active': !isRawMode,
-        }"
-        icon="iconoir-sigma-function"
-        type="secondary"
+        name="mode-toggle"
+        :mode="activeMode"
         :disabled="disabled"
         :title="rawModeToggleTitle"
-        @click="toggleRawMode"
-      />
+        :toggle="toggleRawMode"
+      >
+        <ButtonIcon
+          class="formula-input-field__mode-toggle"
+          :class="{
+            'formula-input-field__mode-toggle--active': !isRawMode,
+          }"
+          icon="iconoir-sigma-function"
+          type="secondary"
+          :disabled="disabled"
+          :title="rawModeToggleTitle"
+          @click="toggleRawMode"
+        />
+      </slot>
       <EditorPrompt
         v-if="showEditorPrompt"
         action="generate_runtime_formula"
@@ -264,7 +272,10 @@ export default {
   },
 
   provide() {
-    return { nodesHierarchy: computed(() => this.nodesHierarchy) }
+    return {
+      nodesHierarchy: computed(() => this.nodesHierarchy),
+      getMissingNodeName: (pathParts) => this.getMissingNodeName?.(pathParts),
+    }
   },
   inject: {
     forInput: { from: 'forInput', default: null },
@@ -302,6 +313,16 @@ export default {
       type: Array,
       required: false,
       default: () => [],
+    },
+    /**
+     * Names a part of a data path that `nodesHierarchy` doesn't have, like a
+     * deleted source, from the path up to that part: `(pathParts) => String`.
+     * A data chip shows the raw part when this isn't given or returns nothing.
+     */
+    getMissingNodeName: {
+      type: Function,
+      required: false,
+      default: null,
     },
     allowNodeSelection: {
       type: String,
@@ -701,6 +722,11 @@ export default {
       },
       deep: true,
     },
+    // What a formula can read may change while the formula stays the same, for
+    // example when a builder element is moved above the one it reads, and its
+    // validity has to follow. This runs after the flush, once the editor holds
+    // the formula being displayed.
+    nodesHierarchy: { handler: 'revalidateFormula', flush: 'post' },
   },
   created() {
     this.syncMode()
@@ -823,6 +849,17 @@ export default {
           }
         : { scope: null, title: '', message: '' }
       return validationResult.valid
+    },
+    /**
+     * Validate the displayed formula again. An invalid edit is never emitted,
+     * so it only exists in the editor, while a value the editor can't render
+     * only exists in `value`.
+     */
+    revalidateFormula() {
+      const editedFormula = this.editor
+        ? this.toFormula(this.editor.getJSON())
+        : null
+      this.validateFormula(editedFormula || this.value)
     },
     emitChange() {
       this.errorExpanded = false

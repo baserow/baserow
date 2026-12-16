@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fixed the MCP server settings failing to show endpoints when one of them belongs to a workspace you left.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-15"
+}

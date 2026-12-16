@@ -83,4 +83,74 @@ describe('dataSourceContent store', () => {
     expect(page.contents).toEqual({})
     expect(store.getters['dataSourceContent/getLoading'](page)).toBe(false)
   })
+
+  test('a held page fetches its content once, with the last data, when released', async () => {
+    vi.useFakeTimers()
+    const page = { id: 44, _: {}, contents: {} }
+    mock.onPost('builder/page/44/dispatch-data-sources/').reply(200, {})
+
+    await store.dispatch('dataSourceContent/holdPageDataSourceContentFetch', {
+      page,
+    })
+    store.dispatch('dataSourceContent/debouncedFetchPageDataSourceContent', {
+      page,
+      data: { page_parameter: { id: 1 } },
+    })
+    store.dispatch('dataSourceContent/debouncedFetchPageDataSourceContent', {
+      page,
+      data: { page_parameter: { id: 2 } },
+    })
+    await vi.runAllTimersAsync()
+
+    expect(mock.history.post).toHaveLength(0)
+
+    await store.dispatch(
+      'dataSourceContent/releasePageDataSourceContentFetch',
+      { page }
+    )
+    await vi.runAllTimersAsync()
+
+    expect(mock.history.post).toHaveLength(1)
+    expect(JSON.parse(mock.history.post[0].data)).toEqual({
+      metadata: { page_parameter: { id: 2 } },
+    })
+  })
+
+  test('a held page with no fetch asked for fetches nothing when released', async () => {
+    vi.useFakeTimers()
+    const page = { id: 45, _: {}, contents: {} }
+    mock.onPost('builder/page/45/dispatch-data-sources/').reply(200, {})
+
+    await store.dispatch('dataSourceContent/holdPageDataSourceContentFetch', {
+      page,
+    })
+    await store.dispatch(
+      'dataSourceContent/releasePageDataSourceContentFetch',
+      { page }
+    )
+    await vi.runAllTimersAsync()
+
+    expect(mock.history.post).toHaveLength(0)
+
+    store.dispatch('dataSourceContent/debouncedFetchPageDataSourceContent', {
+      page,
+      data: {},
+    })
+    await vi.runAllTimersAsync()
+
+    expect(mock.history.post).toHaveLength(1)
+  })
+
+  test('releasing a page that was never held does nothing', async () => {
+    vi.useFakeTimers()
+    const page = { id: 46, _: {}, contents: {} }
+
+    await store.dispatch(
+      'dataSourceContent/releasePageDataSourceContentFetch',
+      { page }
+    )
+    await vi.runAllTimersAsync()
+
+    expect(mock.history.post).toHaveLength(0)
+  })
 })

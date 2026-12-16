@@ -7,7 +7,10 @@ from requests.exceptions import HTTPError, RequestException
 
 from advocate.exceptions import UnacceptableAddressException
 from baserow.contrib.database.data_sync.exceptions import SyncError
-from baserow.contrib.database.data_sync.utils import get_data_sync_session
+from baserow.contrib.database.data_sync.utils import (
+    get_data_sync_blocked_url_error,
+    get_data_sync_session,
+)
 from baserow.core.utils import ChildProgressBuilder
 
 from .models import (
@@ -37,7 +40,11 @@ def _first_error_message(http_error: HTTPError) -> str:
                 return messages[0]
         except Exception:
             pass
-    return str(http_error)
+        return (
+            "Could not fetch Jira issues: Jira answered with status "
+            f"{response.status_code}."
+        )
+    return "Could not fetch Jira issues from the provided URL."
 
 
 def _is_cloud_from_server_info(info: Optional[dict[str, Any]]) -> bool:
@@ -160,13 +167,12 @@ def fetch_issues(
     jql: str,
     fields: List[str],
     progress_builder: Optional[ChildProgressBuilder] = None,
-) -> List[dict]:
+) -> Iterator[dict]:
     """
     Fetch all issues matching a JQL query from a Jira instance, requesting only
-    the given issue fields.
+    the given issue fields. They're yielded page by page.
     """
 
-    issues: List[dict] = []
     progress = None
 
     try:
@@ -187,19 +193,20 @@ def fetch_issues(
             page_issues = page.get("issues") or []
             if i == 0 and not page_issues:
                 raise SyncError(JIRA_NO_ISSUES_ERROR)
-            issues.extend(page_issues)
-        return issues
+            yield from page_issues
     except SyncError:
         raise
     except UnacceptableAddressException:
         raise SyncError(
-            "The provided Jira URL is not allowed because it points to a private "
-            "address or non-standard port."
+            get_data_sync_blocked_url_error(
+                "The provided Jira URL is not allowed because it points to a private "
+                "address or non-standard port."
+            )
         )
     except HTTPError as e:
         raise SyncError(_first_error_message(e))
-    except RequestException as e:
-        raise SyncError(f"Error connecting to Jira: {str(e)}")
+    except RequestException:
+        raise SyncError("Could not fetch Jira issues from the provided URL.")
     finally:
         if progress is None:
             ChildProgressBuilder.build(progress_builder, child_total=1)

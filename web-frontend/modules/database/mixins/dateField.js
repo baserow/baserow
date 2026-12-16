@@ -149,14 +149,19 @@ export default {
      */
     chooseDate(field, value) {
       const timezone = getFieldTimezone(field) || 'UTC'
-      const momentDate = this.momentDate || moment.utc()
-      const pickerDate = moment(value)
-        .set({
-          hour: momentDate.hour(),
-          minute: momentDate.minute(),
-          second: momentDate.second(),
-        })
-        .tz(timezone, true)
+      const time = this.momentDate || moment.utc().tz(timezone)
+      const day = moment(value)
+      const pickerDate = moment.tz(
+        {
+          year: day.year(),
+          month: day.month(),
+          date: day.date(),
+          hour: time.hour(),
+          minute: time.minute(),
+          second: time.second(),
+        },
+        timezone
+      )
       this.updateCopy(field, pickerDate)
       this.updateFormattedDateValue()
     },

@@ -68,7 +68,9 @@ def test_two_way_row_created_during_fetch_is_not_deleted_by_that_sync(
     original_get_all_rows = type(data_sync_type).get_all_rows
 
     def slow_get_all_rows(self, instance, progress_builder=None):
-        rows = original_get_all_rows(self, instance, progress_builder=progress_builder)
+        rows = list(
+            original_get_all_rows(self, instance, progress_builder=progress_builder)
+        )
         if "id" not in created_during_fetch:
             # A user adds a row through the normal, permitted entry point while
             # the fetch is still running. No transaction or lock is held here.
@@ -124,7 +126,9 @@ def test_two_way_row_deleted_during_fetch_is_not_created_again_by_that_sync(
     original_get_all_rows = type(data_sync_type).get_all_rows
 
     def slow_get_all_rows(self, instance, progress_builder=None):
-        rows = original_get_all_rows(self, instance, progress_builder=progress_builder)
+        rows = list(
+            original_get_all_rows(self, instance, progress_builder=progress_builder)
+        )
         if "id" not in deleted_during_fetch:
             # The user deletes a row through the normal entry point while the
             # fetch is still running. The delete is pushed to the source.

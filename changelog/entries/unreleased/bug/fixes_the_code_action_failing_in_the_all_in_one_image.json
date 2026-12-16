@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fixes the code action failing in the all-in-one image",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}

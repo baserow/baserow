@@ -28,12 +28,21 @@ from baserow.contrib.database.workflow_actions.registries import (
     DatabaseWorkflowActionType,
 )
 from baserow.contrib.database.workflow_actions.types import DatabaseWorkflowActionDict
-from baserow.contrib.integrations.core.integration_types import SMTPIntegrationType
+from baserow.contrib.integrations.core.integration_types import (
+    HTTPAuthIntegrationType,
+    SMTPIntegrationType,
+)
 from baserow.contrib.integrations.core.models import SMTPIntegration
 from baserow.contrib.integrations.core.service_types import (
     CoreHTTPRequestServiceType,
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
+)
+from baserow.contrib.integrations.google.integration_types import (
+    GoogleIntegrationType,
+)
+from baserow.contrib.integrations.google.service_types import (
+    GoogleGmailSendEmailServiceType,
 )
 from baserow.contrib.integrations.local_baserow.mixins import (
     UpdateRowRequiresRowIdMixin,
@@ -64,6 +73,8 @@ from baserow.core.services.registries import service_type_registry
 from baserow.core.services.types import DispatchResult
 from baserow.core.utils import is_hostname_safe
 from baserow.core.workflow_actions.models import WorkflowAction
+
+from .models import GoogleGmailSendEmailWorkflowAction
 
 if TYPE_CHECKING:
     from baserow.contrib.automation.workflows.models import AutomationWorkflow
@@ -619,6 +630,8 @@ class CoreHTTPRequestWorkflowActionType(DatabaseWorkflowServiceActionType):
     type = "http_request"
     model_class = CoreHTTPRequestWorkflowAction
     service_type = CoreHTTPRequestServiceType.type
+    # Optional: the key of the API, from the field's database or workspace.
+    allowed_integration_types = [HTTPAuthIntegrationType.type]
 
     # What an endpoint answers with is unknowable until it has answered once.
     captures_sample_data = True
@@ -626,6 +639,7 @@ class CoreHTTPRequestWorkflowActionType(DatabaseWorkflowServiceActionType):
     # Everything that decides which request goes out. `timeout` is left out:
     # it changes how long the answer may take, not what is in it.
     sample_data_shaping_fields = [
+        "integration",
         "http_method",
         "url",
         "body_type",
@@ -883,3 +897,17 @@ class OpenUrlWorkflowActionType(DatabaseWorkflowActionType):
     class SerializedDict(DatabaseWorkflowActionDict):
         url: str
         target: str
+
+
+class GoogleGmailSendEmailWorkflowActionType(DatabaseWorkflowServiceActionType):
+    type = "google_gmail_send_email"
+    model_class = GoogleGmailSendEmailWorkflowAction
+    service_type = GoogleGmailSendEmailServiceType.type
+    allowed_integration_types = [GoogleIntegrationType.type]
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleGmailSendEmailServiceType.model_class, integration=None
+            )
+        }

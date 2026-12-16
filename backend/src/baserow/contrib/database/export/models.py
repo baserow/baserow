@@ -53,6 +53,14 @@ class ExportJob(models.Model):
         help_text="The channel the export was started from, which it is reported "
         "as made by.",
     )
+    public_view_token_hash = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        help_text="A hash of the public view's access token when an anonymous "
+        "export job was created. The job only runs while the view's current token "
+        "has the same hash, so changing the view's password or slug stops it.",
+    )
 
     def is_cancelled_or_expired(self):
         return self.state in [EXPORT_JOB_CANCELLED_STATUS, EXPORT_JOB_EXPIRED_STATUS]

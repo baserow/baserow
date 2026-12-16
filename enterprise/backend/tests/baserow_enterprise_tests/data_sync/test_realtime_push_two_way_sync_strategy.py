@@ -1,4 +1,4 @@
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.db import connection, transaction
@@ -6,22 +6,40 @@ from django.test.utils import override_settings
 from django.urls import reverse
 
 import pytest
-from rest_framework.status import HTTP_402_PAYMENT_REQUIRED
+from rest_framework.status import HTTP_400_BAD_REQUEST, HTTP_402_PAYMENT_REQUIRED
 
 from baserow.contrib.database.api.rows.serializers import serialize_rows_for_response
 from baserow.contrib.database.data_sync.handler import DataSyncHandler
+from baserow.contrib.database.data_sync.models import DataSync
 from baserow.contrib.database.data_sync.registries import (
     data_sync_type_registry,
     two_way_sync_strategy_type_registry,
 )
+from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.views.models import GridViewFieldOptions
 from baserow.core.db import specific_iterator
 from baserow.core.notifications.models import Notification
+from baserow.core.trash.handler import TrashHandler
+from baserow_enterprise.data_sync.models import (
+    DEACTIVATION_REASON_FAILURE,
+    DEACTIVATION_REASON_LICENSE_UNAVAILABLE,
+)
 from baserow_enterprise.data_sync.notification_types import (
     TwoWaySyncDeactivatedNotificationType,
     TwoWaySyncUpdateFailedNotificationType,
 )
+from baserow_enterprise.data_sync.tasks import (
+    call_periodic_data_sync_syncs_that_are_due,
+)
+from baserow_enterprise.view_ownership_types import RestrictedViewOwnershipType
+
+
+def _source_rows(table_name):
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT * FROM {table_name} ORDER BY id")
+        return cursor.fetchall()
 
 
 @pytest.mark.django_db(transaction=True)
@@ -282,7 +300,7 @@ def test_two_way_sync_is_deactivated_after_consecutive_failure(
 ):
     enterprise_data_fixture.enable_enterprise()
     default_database = settings.DATABASES["default"]
-    user = enterprise_data_fixture.create_user()
+    user, token = enterprise_data_fixture.create_user_and_token()
 
     database = enterprise_data_fixture.create_database_application(user=user)
 
@@ -363,6 +381,7 @@ def test_two_way_sync_is_deactivated_after_consecutive_failure(
         "table_name": data_sync.table.name,
         "table_id": data_sync.table.id,
         "database_id": data_sync.table.database_id,
+        "deactivation_reason": DEACTIVATION_REASON_FAILURE,
     }
 
     mock_task_context.retry.assert_not_called()
@@ -374,6 +393,18 @@ def test_two_way_sync_is_deactivated_after_consecutive_failure(
     # Should be equal to one because we created one independant writable field.
     assert Field.objects.filter(read_only=False).count() == 1
 
+    response = api_client.patch(
+        reverse(
+            "api:database:rows:item",
+            kwargs={"table_id": data_sync.table_id, "row_id": rows[0].id},
+        ),
+        {f"field_{text_field.id}": "edited"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["detail"][f"field_{text_field.id}"][0]["code"] == "read_only"
+
     # Change the table name back, so that it will properly be deleted when this test
     # finishes.
     with connection.cursor() as cursor:
@@ -384,7 +415,7 @@ def test_two_way_sync_is_deactivated_after_consecutive_failure(
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(DEBUG=True)
-def test_two_way_sync_consecutive_failures_are_reset_on_success(
+def test_two_way_sync_failures_reset_on_success_keeps_concurrent_turn_off(
     enterprise_data_fixture, create_postgresql_test_table, api_client, synced_roles
 ):
     enterprise_data_fixture.enable_enterprise()
@@ -449,16 +480,111 @@ def test_two_way_sync_consecutive_failures_are_reset_on_success(
     mock_task_context.request.retries = 0
     mock_task_context.retry = Mock()
 
+    DataSync.objects.filter(pk=data_sync.pk).update(two_way_sync=False)
     two_way_sync_strategy.rows_created(mock_task_context, serialized_rows, data_sync)
 
     data_sync.refresh_from_db()
     assert data_sync.two_way_sync_consecutive_failures == 0
+    assert data_sync.two_way_sync is False
 
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(DEBUG=True)
+def test_two_way_sync_is_deactivated_by_the_periodic_check_when_license_is_gone(
+    enterprise_data_fixture, create_postgresql_test_table, synced_roles
+):
+    enterprise_data_fixture.enable_enterprise()
+    default_database = settings.DATABASES["default"]
+    user = enterprise_data_fixture.create_user()
+    database = enterprise_data_fixture.create_database_application(user=user)
+
+    handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        two_way_sync=True,
+        synced_properties=["id", "text_col", "char_col", "int_col"],
+        postgresql_host=default_database["HOST"],
+        postgresql_username=default_database["USER"],
+        postgresql_password=default_database["PASSWORD"],
+        postgresql_port=default_database["PORT"],
+        postgresql_database=default_database["NAME"],
+        postgresql_table=create_postgresql_test_table,
+        postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+    )
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    _, text_field, char_field, int_field = specific_iterator(
+        data_sync.table.field_set.all().order_by("id")
+    )
+    restricted_view = enterprise_data_fixture.create_grid_view(
+        user, table=data_sync.table, ownership_type=RestrictedViewOwnershipType.type
+    )
+    GridViewFieldOptions.objects.update_or_create(
+        grid_view=restricted_view, field=char_field, defaults={"hidden": True}
+    )
+    note_field = enterprise_data_fixture.create_text_field(table=data_sync.table)
+
+    call_periodic_data_sync_syncs_that_are_due()
+
+    assert DataSync.objects.get(id=data_sync.id).two_way_sync is True
+
+    enterprise_data_fixture.delete_all_licenses()
+    TrashHandler.trash(user, database.workspace, database, data_sync.table)
+    call_periodic_data_sync_syncs_that_are_due()
+
+    assert DataSync.objects.get(id=data_sync.id).two_way_sync is True
+    TrashHandler.restore_item(user, "table", data_sync.table_id)
+    FieldHandler().delete_field(user, int_field)
+
+    with patch("baserow.ws.registries.broadcast_to_channel_group") as broadcast:
+        call_periodic_data_sync_syncs_that_are_due()
+    TrashHandler.restore_item(user, "field", int_field.id)
+    int_field.refresh_from_db()
+    assert int_field.read_only is True
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    assert sorted(
+        (c.args[0], f["id"], f["read_only"])
+        for c in broadcast.delay.call_args_list
+        if c.args[1]["type"] == "field_updated"
+        for f in [c.args[1]["field"], *c.args[1]["related_fields"]]
+    ) == sorted(
+        [
+            (f"table-{data_sync.table_id}", text_field.id, True),
+            (f"table-{data_sync.table_id}", char_field.id, True),
+            (f"restricted-view-{restricted_view.id}", text_field.id, True),
+        ]
+    )
+    data_sync.refresh_from_db()
+    assert data_sync.two_way_sync is False
+    text_field.refresh_from_db()
+    note_field.refresh_from_db()
+    assert text_field.read_only is True
+    assert note_field.read_only is False
+
+    notification = Notification.objects.get(
+        type=TwoWaySyncDeactivatedNotificationType.type
+    )
+    assert [r.id for r in notification.recipients.all()] == [user.id]
+    assert (
+        notification.data["deactivation_reason"]
+        == DEACTIVATION_REASON_LICENSE_UNAVAILABLE
+    )
+
+    enterprise_data_fixture.enable_enterprise()
+    call_periodic_data_sync_syncs_that_are_due()
+
+    data_sync.refresh_from_db()
+    assert data_sync.two_way_sync is False
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("push", ["rows_created", "rows_updated", "rows_deleted"])
 def test_two_way_sync_update_without_valid_license(
-    enterprise_data_fixture, create_postgresql_test_table, api_client
+    enterprise_data_fixture, create_postgresql_test_table, api_client, push
 ):
     enterprise_data_fixture.enable_enterprise()
     default_database = settings.DATABASES["default"]
@@ -498,20 +624,12 @@ def test_two_way_sync_update_without_valid_license(
     fields = specific_iterator(data_sync.table.field_set.all().order_by("id"))
     text_field = fields[1]
 
-    row_handler = RowHandler()
-    rows = row_handler.create_rows(
-        user=user,
-        table=data_sync.table,
-        rows_values=[
-            {
-                f"field_{text_field.id}": "text",
-            }
-        ],
-        signal_params={"skip_two_way_sync": True},
-    ).created_rows
-
     model = data_sync.table.get_model()
-    serialized_rows = serialize_rows_for_response(rows, model)
+    serialized_rows = serialize_rows_for_response(
+        list(model.objects.order_by("id")[:1]), model
+    )
+    serialized_rows[0][f"field_{text_field.id}"] = "edited"
+    source_rows = _source_rows(create_postgresql_test_table)
     data_sync_type = data_sync_type_registry.get_by_model(data_sync)
     two_way_sync_strategy = two_way_sync_strategy_type_registry.get(
         data_sync_type.two_way_sync_strategy_type
@@ -521,15 +639,29 @@ def test_two_way_sync_update_without_valid_license(
     mock_task_context.request.retries = 0
     mock_task_context.retry = Mock()
 
-    two_way_sync_strategy.rows_created(mock_task_context, serialized_rows, data_sync)
-
-    with connection.cursor() as cursor:
-        cursor.execute(
-            f"SELECT count(*) FROM {create_postgresql_test_table}",
+    push_args = [[text_field.id]] if push == "rows_updated" else []
+    for _ in range(2):
+        getattr(two_way_sync_strategy, push)(
+            mock_task_context, serialized_rows, data_sync, *push_args
         )
-        result = cursor.fetchone()
-        # Should be equal to the old number because no rows should have been created.
-        assert result[0] == 2
+
+    assert _source_rows(create_postgresql_test_table) == source_rows
+    data_sync.refresh_from_db()
+    assert data_sync.two_way_sync is False
+    text_field.refresh_from_db()
+    assert text_field.read_only is True
+    notifications = Notification.objects.filter(
+        type=TwoWaySyncDeactivatedNotificationType.type
+    )
+    assert [n.data["deactivation_reason"] for n in notifications] == [
+        DEACTIVATION_REASON_LICENSE_UNAVAILABLE
+    ]
+
+    enterprise_data_fixture.enable_enterprise()
+    getattr(two_way_sync_strategy, push)(
+        mock_task_context, serialized_rows, data_sync, *push_args
+    )
+    assert _source_rows(create_postgresql_test_table) == source_rows
 
 
 @pytest.mark.django_db(transaction=True)

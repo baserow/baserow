@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "The MCP server settings now warn that key based endpoint URLs are deprecated and will be removed in a future release; connect MCP clients with OAuth instead.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-15"
+}

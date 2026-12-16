@@ -393,25 +393,32 @@ class PublicDataSourcesView(APIView):
         for fields in public_properties["external"].values():
             allowed_fields.extend(fields)
 
+        def works_without_integration(service_type):
+            return (
+                service_type.integration_type is None
+                or service_type.integration_is_optional
+            )
+
         return [
             service_type_registry.get_serializer(
                 data_source.service,
                 PublicDataSourceSerializer,
                 context={"data_source": data_source, "allowed_fields": allowed_fields},
-                # A type without an integration, like an HTTP request, holds what
-                # an integration would, like the author's headers: visitors only
-                # get its public fields.
+                # A type that works without an integration, like an HTTP
+                # request, holds what an integration would, like the author's
+                # headers: visitors only get its public fields.
                 extra_params={
-                    "public": data_source.service.get_type().integration_type is None
+                    "public": works_without_integration(data_source.service.get_type())
                 },
             ).data
             for data_source in data_sources
             if data_source.service
             # A data source of a type which needs an integration isn't set up
-            # until it has one. Other types, like an HTTP request, never do.
+            # until it has one. Other types, like an HTTP request, work
+            # without one.
             and (
                 data_source.service.integration_id
-                or data_source.service.get_type().integration_type is None
+                or works_without_integration(data_source.service.get_type())
             )
         ]
 
@@ -479,16 +486,20 @@ class PublicBuilderWorkflowActionsView(APIView):
                     page_id
                 ),
                 default=lambda: self._get_public_page_workflow_actions(
-                    request.user_source_user, page_id
+                    request.user_source_user, request.user_source_user, page_id
                 ),
                 timeout=BUILDER_PUBLIC_RECORDS_CACHE_TTL_SECONDS,
             )
         else:
-            data = self._get_public_page_workflow_actions(request.user, page_id)
+            data = self._get_public_page_workflow_actions(
+                request.user, request.user_source_user, page_id
+            )
 
         return Response(data)
 
-    def _get_public_page_workflow_actions(self, user: AbstractUser, page_id: int):
+    def _get_public_page_workflow_actions(
+        self, user: AbstractUser, user_source_user: UserSourceUser, page_id: int
+    ):
         """
         Returns a list of serialized workflow actions that belong to the given page id.
 
@@ -496,13 +507,14 @@ class PublicBuilderWorkflowActionsView(APIView):
         being previewed.
 
         :param user: the user requesting the actions.
+        :param user_source_user: the user source user we want the data for.
         :param page_id: the page id.
         :return: a list of serialized workflow actions.
         """
 
         page = PageHandler().get_page(page_id)
-        workflow_actions = BuilderWorkflowActionService().get_workflow_actions(
-            user, page
+        workflow_actions = BuilderWorkflowActionService().get_public_workflow_actions(
+            user, page, user_source_user
         )
 
         return [

@@ -1,6 +1,7 @@
 import json
 import uuid
 from collections import defaultdict
+from datetime import timedelta
 from io import BytesIO
 from tempfile import tempdir
 from unittest.mock import MagicMock, Mock
@@ -24,6 +25,7 @@ from baserow.contrib.builder.elements.element_types import (
     ChoiceElementType,
     ColumnElementType,
     DateTimePickerElementType,
+    DurationInputElementType,
     FormContainerElementType,
     HeadingElementType,
     IFrameElementType,
@@ -39,10 +41,12 @@ from baserow.contrib.builder.elements.element_types import (
 from baserow.contrib.builder.elements.exceptions import ElementImproperlyConfigured
 from baserow.contrib.builder.elements.handler import ElementHandler
 from baserow.contrib.builder.elements.models import (
+    DURATION_INPUT_FORMAT_CHOICES,
     CheckboxElement,
     ChoiceElement,
     ChoiceElementOption,
     DateTimePickerElement,
+    DurationInputElement,
     Element,
     HeadingElement,
     InputTextElement,
@@ -57,7 +61,12 @@ from baserow.contrib.builder.elements.registries import (
 from baserow.contrib.builder.elements.service import ElementService
 from baserow.contrib.builder.pages.handler import PageHandler
 from baserow.contrib.builder.pages.service import PageService
+from baserow.contrib.database.api.fields.serializers import DurationFieldSerializer
 from baserow.contrib.database.fields.handler import FieldHandler
+from baserow.contrib.database.fields.models import DURATION_FORMAT_CHOICES
+from baserow.contrib.integrations.local_baserow.utils import (
+    guess_cast_function_from_response_serializer_field,
+)
 from baserow.core.formula.types import (
     BASEROW_FORMULA_FORMAT_MARKDOWN,
     BASEROW_FORMULA_FORMAT_PLAIN,
@@ -844,6 +853,25 @@ def test_page_with_element_using_form_data_has_dependencies_import_first(data_fi
     form_input_clone = InputTextElement.objects.get(page=page_clone)
     heading_clone = HeadingElement.objects.get(page=page_clone)
     assert heading_clone.value["formula"] == f"get('form_data.{form_input_clone.id}')"
+
+
+@pytest.mark.django_db
+def test_page_with_form_element_reading_an_earlier_one_is_duplicated(data_fixture):
+    user = data_fixture.create_user()
+    page = data_fixture.create_builder_page(user=user)
+    first = data_fixture.create_builder_input_text_element(page=page, label="'First'")
+    data_fixture.create_builder_input_text_element(
+        page=page, label="'Second'", default_value=f"get('form_data.{first.id}')"
+    )
+
+    page_clone = PageService().duplicate_page(user, page)
+
+    clones = {
+        clone.label["formula"]: clone
+        for clone in InputTextElement.objects.filter(page=page_clone)
+    }
+    first_clone, second_clone = clones["'First'"], clones["'Second'"]
+    assert second_clone.default_value["formula"] == f"get('form_data.{first_clone.id}')"
 
 
 @pytest.mark.django_db
@@ -1709,6 +1737,80 @@ def test_datetime_picker_element_is_valid(
         assert str(element_type.is_valid(element, value, {})) == expected
 
 
+@pytest.mark.parametrize(
+    "required,duration_format,value,expected",
+    [
+        (False, "h:mm", None, None),
+        (False, "h:mm", "", None),
+        (True, "h:mm", None, ValueError),
+        (True, "h:mm", "", ValueError),
+        (True, "h:mm", 0, 0),
+        (False, "h:mm", 5400, 5400),
+        (False, "h:mm", 5400.0, 5400),
+        (False, "h:mm", 5430, 5460),
+        (False, "h:mm:ss", 5430, 5430),
+        (False, "h:mm:ss.s", 90.26, 90.3),
+        (False, "h:mm", -5400, -5400),
+        (False, "h:mm", "1:30", ValueError),
+        (False, "h:mm", "abc", ValueError),
+        (False, "h:mm", True, ValueError),
+        (False, "h:mm", [1], ValueError),
+        (False, "h:mm", 1e20, ValueError),
+        (False, "h:mm", float("nan"), ValueError),
+        (False, "h:mm", float("inf"), ValueError),
+        # 999999999 days is the longest duration, as in the web-frontend.
+        (False, "h:mm", 86399999913600, 86399999913600),
+        (False, "h:mm", -86399999913600, -86399999913600),
+        (False, "h:mm:ss.sss", 86399999913600, 86399999913600),
+        (False, "h:mm", 86399999913620, 86399999913600),
+        (False, "h:mm", 86399999913660, ValueError),
+        (False, "h:mm", -86399999913660, ValueError),
+        (False, "h:mm:ss", 86399999913601, ValueError),
+        (False, "h:mm:ss", -86399999913601, ValueError),
+        (False, "h:mm", 86400000000000, ValueError),
+        (False, "h:mm", -86400000000000, ValueError),
+    ],
+)
+def test_duration_input_element_is_valid(required, duration_format, value, expected):
+    element_type = DurationInputElementType()
+    element = DurationInputElement(required=required, duration_format=duration_format)
+    if expected is ValueError:
+        with pytest.raises(ValueError):
+            element_type.is_valid(element, value, {})
+    else:
+        result = element_type.is_valid(element, value, {})
+        assert result == expected
+        assert type(result) is type(expected)
+
+
+@pytest.mark.parametrize(
+    "duration_format,value,expected",
+    [
+        ("h:mm:ss.s", 90.5, timedelta(seconds=90.5)),
+        ("h:mm", 5400, timedelta(seconds=5400)),
+        ("h:mm", 0, timedelta(0)),
+        # An empty input that is not required empties the duration field.
+        ("h:mm", None, None),
+        ("h:mm", "", None),
+    ],
+)
+def test_duration_input_value_can_be_written_to_a_duration_field(
+    duration_format, value, expected
+):
+    element = DurationInputElement(duration_format=duration_format)
+    element_value = DurationInputElementType().is_valid(element, value, {})
+
+    # As the duration field type creates its serializer.
+    serializer = DurationFieldSerializer("h:mm:ss.sss", required=False, allow_null=True)
+    cast = guess_cast_function_from_response_serializer_field(serializer, None)
+
+    assert serializer.run_validation(cast(element_value)) == expected
+
+
+def test_duration_input_formats_are_those_of_the_duration_field():
+    assert DURATION_INPUT_FORMAT_CHOICES == DURATION_FORMAT_CHOICES
+
+
 def test_element_type_has_display_name(element_type):
     from django.utils.translation import gettext_lazy as _
 
@@ -1784,6 +1886,7 @@ def test_element_type_get_event_names(data_fixture):
         (ChoiceElementType, "label"),
         (ChoiceElementType, "formula_name"),
         (DateTimePickerElementType, "label"),
+        (DurationInputElementType, "label"),
         (RatingInputElementType, "label"),
         (RecordSelectorElementType, "label"),
     ],
@@ -1811,6 +1914,7 @@ def test_element_type_rendered_formula_allows_markdown_format(
         (InputTextElementType, "default_value"),
         (CheckboxElementType, "default_value"),
         (ChoiceElementType, "formula_value"),
+        (DurationInputElementType, "default_value"),
         (RecordSelectorElementType, "default_value"),
     ],
 )

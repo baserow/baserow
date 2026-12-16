@@ -66,6 +66,15 @@ export class DataSyncType extends Registerable {
   getTwoWayDataSyncStrategy() {
     return null
   }
+
+  /**
+   * The `name` and `label` of the credential that must be provided again when an
+   * existing data sync starts syncing more properties or turns on two-way sync, or
+   * `null` if none is needed.
+   */
+  getExtendingSyncCredential() {
+    return null
+  }
 }
 
 export class ICalCalendarDataSyncType extends DataSyncType {
@@ -103,5 +112,13 @@ export class PostgreSQLDataSyncType extends DataSyncType {
 
   getFormComponent() {
     return PostgreSQLDataSync
+  }
+
+  getExtendingSyncCredential() {
+    const { $i18n: i18n } = this.app
+    return {
+      name: 'postgresql_password',
+      label: i18n.t('postgreSQLDataSync.password'),
+    }
   }
 }

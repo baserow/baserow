@@ -19,6 +19,7 @@ from .constants import (
 )
 from .handler import ChatRunHandler
 from .models import ChatRun
+from .telemetry import record_first_token, record_output_unavailable
 
 PendingEvent = tuple[str, dict[str, Any]]
 MAX_PENDING_BYTES = 1024 * 1024
@@ -90,8 +91,10 @@ class ChatRunJournal:
     for terminal persistence. A disabled writer never recreates a missing prefix.
     """
 
-    def __init__(self, run: ChatRun) -> None:
+    def __init__(self, run: ChatRun, *, answer_variant: str | None = None) -> None:
         self.run = run
+        self._answer_variant = answer_variant
+        self._first_token_recorded = False
         self.buffer = ChatRunBuffer(run.id)
         self.stop_requested = threading.Event()
         self._stop_reason: ChatRunStopReason | None = None
@@ -157,7 +160,7 @@ class ChatRunJournal:
     async def flush(self) -> None:
         async with self._flush_lock:
             if self.output_unavailable:
-                await self._invalidate_output()
+                await self._invalidate_output("buffer_limit")
                 return
             if not self._pending:
                 return
@@ -171,12 +174,29 @@ class ChatRunJournal:
                 # A timeout can mean the append committed. Never retry it, and
                 # never append an incomplete suffix after an eviction/outage.
                 self._disable_output()
-                await self._invalidate_output()
+                await self._invalidate_output("append_failed")
                 logger.warning("Live output unavailable for chat run {}", self.run.id)
+                return
 
-    async def _invalidate_output(self) -> None:
+            if not self._first_token_recorded and any(
+                kind == ChatRunEventKind.TEXT_DELTA
+                and data.get("text")
+                and data.get("variant") == self._answer_variant
+                for kind, data in batch
+            ):
+                self._first_token_recorded = True
+                try:
+                    record_first_token(self.run)
+                except Exception:
+                    logger.warning("Could not record chat run first-token timing.")
+
+    async def _invalidate_output(self, reason: str) -> None:
         if not self._invalidation_attempted:
             self._invalidation_attempted = True
+            try:
+                record_output_unavailable(self.run, reason)
+            except Exception:
+                logger.warning("Could not record chat run output failure.")
             try:
                 await self.buffer.invalidate()
             except Exception:

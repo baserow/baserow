@@ -56,6 +56,8 @@ import context from '@baserow/modules/core/mixins/context'
 import FieldForm from '@baserow/modules/database/components/field/FieldForm'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { createNewUndoRedoActionGroupId } from '@baserow/modules/database/utils/action'
+import { applyFieldSaveOfClosedEditor } from '@baserow/modules/database/utils/field'
+import ViewService from '@baserow/modules/database/services/view'
 
 export default {
   name: 'CreateFieldContext',
@@ -69,6 +71,11 @@ export default {
     view: {
       type: Object,
       required: true,
+    },
+    applyInitialFieldOptions: {
+      type: Boolean,
+      required: false,
+      default: false,
     },
     forcedType: {
       type: [String, null],
@@ -109,6 +116,8 @@ export default {
         return await this.retry(values)
       }
       this.loading = true
+      // Leaving the page mid save unmounts the editor and clears the ref.
+      const form = this.$refs.form
 
       const type = values.type
       delete values.type
@@ -131,7 +140,7 @@ export default {
         // must not roll the field back, so it is only surfaced.
         let actionsSaved = true
         try {
-          await this.$refs.form.afterFieldSaved(newField.id, {
+          await form.afterFieldSaved(newField.id, {
             undoRedoActionGroupId,
           })
         } catch (error) {
@@ -146,10 +155,12 @@ export default {
           this.defaultValues.id = newField.id
         }
         // Read after the save, so it reflects what actually persisted.
-        const valuesAfterSave = this.$refs.form.fieldValuesAfterSave()
+        const valuesAfterSave = form.fieldValuesAfterSave()
 
         const callback = async () => {
-          await forceCreateCallback()
+          if (!this.isFieldInStore(newField)) {
+            await forceCreateCallback()
+          }
           // Only once the response is committed, since it carries a
           // `has_workflow_actions` computed before the actions existed.
           if (valuesAfterSave !== null) {
@@ -167,18 +178,18 @@ export default {
             return
           }
           this.hidePending = false
-          this.$refs.form.reset()
+          this.$refs.form?.reset()
           this.hide()
-          this.$emit('field-created-callback-done', {
-            newField,
-            undoRedoActionGroupId,
-          })
+          await this.reportFieldCreated({ newField, undoRedoActionGroupId })
         }
-        this.$emit('field-created', { callback, newField, fetchNeeded })
+        await this.emitFieldCreated(
+          { callback, newField, fetchNeeded },
+          undoRedoActionGroupId
+        )
       } catch (error) {
         this.loading = false
         this.flushPendingHide()
-        const handledByForm = this.$refs.form.handleErrorByForm(error)
+        const handledByForm = this.$refs.form?.handleErrorByForm(error)
         if (!handledByForm) {
           notifyIf(error, 'field')
         }
@@ -191,6 +202,7 @@ export default {
      */
     async retry(values) {
       this.loading = true
+      const form = this.$refs.form
       const field = this.createdField
       const type = values.type
       delete values.type
@@ -209,7 +221,7 @@ export default {
 
         let actionsSaved = true
         try {
-          await this.$refs.form.afterFieldSaved(field.id, {
+          await form.afterFieldSaved(field.id, {
             undoRedoActionGroupId,
           })
         } catch (error) {
@@ -217,7 +229,7 @@ export default {
           notifyIf(error, 'field')
         }
         // Read after the save, so it reflects what actually persisted.
-        const valuesAfterSave = this.$refs.form.fieldValuesAfterSave()
+        const valuesAfterSave = form.fieldValuesAfterSave()
 
         const callback = async () => {
           await forceUpdateCallback()
@@ -238,9 +250,9 @@ export default {
           this.createdField = null
           this.createdActionGroupId = null
           delete this.defaultValues.id
-          this.$refs.form.reset()
+          this.$refs.form?.reset()
           this.hide()
-          this.$emit('field-created-callback-done', {
+          await this.reportFieldCreated({
             newField: this.$store.getters['field/get'](field.id) ?? field,
             undoRedoActionGroupId,
           })
@@ -248,17 +260,20 @@ export default {
         // The same event the create path emits, so the parent refreshes its
         // rows before the change is committed. A retry can change the type,
         // which is when reading rows against the old column goes wrong.
-        this.$emit('field-created', {
-          callback,
-          newField: field,
-          fetchNeeded: this.$registry
-            .get('field', type)
-            .shouldFetchDataWhenAdded(),
-        })
+        await this.emitFieldCreated(
+          {
+            callback,
+            newField: field,
+            fetchNeeded: this.$registry
+              .get('field', type)
+              .shouldFetchDataWhenAdded(),
+          },
+          undoRedoActionGroupId
+        )
       } catch (error) {
         this.loading = false
         this.flushPendingHide()
-        if (!this.$refs.form.handleErrorByForm(error)) {
+        if (!this.$refs.form?.handleErrorByForm(error)) {
           notifyIf(error, 'field')
         }
       }
@@ -294,17 +309,89 @@ export default {
       this.createdField = null
       this.createdActionGroupId = null
       delete this.defaultValues.id
-      this.$refs.form.reset()
-      this.$emit('field-created-callback-done', {
-        newField,
-        undoRedoActionGroupId,
-      })
+      this.$refs.form?.reset()
+      return this.reportFieldCreated({ newField, undoRedoActionGroupId })
     },
     /**
-     * Runs the close that arrived mid save, now that the save has settled.
+     * Once the person has left, nobody listens to the editor, so the table is
+     * refreshed with the field as for one made elsewhere. A table no longer
+     * loaded has nothing to refresh, so only the view it was made in is told.
+     */
+    async emitFieldCreated(event, undoRedoActionGroupId) {
+      if (!this.$.isUnmounted) {
+        this.$emit('field-created', event)
+        return
+      }
+      const reportDropped = () =>
+        this.reportFieldCreated({
+          newField: event.newField,
+          undoRedoActionGroupId,
+        })
+      const applied = await applyFieldSaveOfClosedEditor(this, this.table, {
+        newField: this.isFieldInStore(event.newField)
+          ? undefined
+          : event.newField,
+        includeFieldOptions: true,
+        callback: event.callback,
+        dropped: reportDropped,
+      })
+      if (!applied) {
+        await reportDropped()
+      }
+    },
+    /**
+     * Going back to the table while the save runs fetches its fields, the new
+     * one included.
+     */
+    isFieldInStore(field) {
+      return this.$store.getters['field/get'](field.id) !== undefined
+    },
+    /**
+     * Tells the view the field was made in that it is done. Once the person has
+     * left, nobody listens, so a host that applies the view's initial field
+     * options has them applied here instead: saved for that view, and shown
+     * in it when it is still open.
+     */
+    async reportFieldCreated({ newField, undoRedoActionGroupId }) {
+      if (!this.$.isUnmounted) {
+        this.$emit('field-created-callback-done', {
+          newField,
+          undoRedoActionGroupId,
+        })
+        return
+      }
+      if (!this.applyInitialFieldOptions) {
+        return
+      }
+      const values = this.$registry
+        .get('view', this.view.type)
+        .getInitialFieldOptionsForView(this.view)
+      if (!values) {
+        return
+      }
+      try {
+        await ViewService(this.$client).updateFieldOptions({
+          viewId: this.view.id,
+          values: { field_options: { [newField.id]: values } },
+          undoRedoActionGroupId,
+        })
+        if (this.$store.getters['view/getSelectedId'] === this.view.id) {
+          await this.$store.dispatch(
+            `page/view/${this.view.type}/updateFieldOptionsOfField`,
+            { field: newField, values, oldValues: {}, readOnly: true }
+          )
+        }
+      } catch (error) {
+        notifyIf(error, 'view')
+      }
+    },
+    /**
+     * Runs the close that arrived mid save, or the unmount, now that the save
+     * has settled.
      */
     flushPendingHide() {
-      if (this.hidePending && this.createdField !== null) {
+      const closed = this.hidePending || this.$.isUnmounted
+      if (closed && this.createdField !== null) {
         this.reportCreatedField()
       }
       this.hidePending = false

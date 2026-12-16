@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import UpdateFieldContext from '@baserow/modules/database/components/field/UpdateFieldContext'
 import CreateFieldContext from '@baserow/modules/database/components/field/CreateFieldContext'
+import InsertFieldContext from '@baserow/modules/database/components/field/InsertFieldContext'
 
 /**
  * The field create/update response carries a `has_workflow_actions` computed
@@ -72,13 +73,17 @@ describe('field contexts keep has_workflow_actions in sync', () => {
     ...overrides,
   })
 
+  const contextOf = (wrapper) =>
+    wrapper.vm.$refs.createFieldContext ?? wrapper.vm
+
   const mountContext = async (component, propsData) => {
     const wrapper = await testApp.mount(component, {
       propsData,
       global: { stubs: { FieldForm: FieldFormStub } },
     })
-    wrapper.vm.$refs.context.forceRender()
-    await wrapper.vm.$nextTick()
+    const context = contextOf(wrapper)
+    context.$refs.context.forceRender()
+    await context.$nextTick()
     return wrapper
   }
 
@@ -516,6 +521,198 @@ describe('field contexts keep has_workflow_actions in sync', () => {
       expect(wrapper.emitted('field-created-callback-done')).toHaveLength(1)
       expect(wrapper.vm.createdField).toBe(null)
       expect(wrapper.vm.defaultValues.id).toBeUndefined()
+    })
+  })
+
+  describe('a save that finishes after the person left the table', () => {
+    let refreshed = null
+    let refreshEvent = null
+    const refreshTable = (event) => {
+      refreshEvent = event
+      refreshed = event.callback()
+    }
+
+    beforeEach(() => {
+      refreshed = null
+      refreshEvent = null
+      testApp.getApp().$bus.$on('table-refresh', refreshTable)
+    })
+
+    afterEach(() => testApp.getApp().$bus.$off('table-refresh', refreshTable))
+
+    const openTable = (openView) => {
+      const selected = { ...table, _: { selected: false } }
+      testApp.store.commit('table/SET_SELECTED', {
+        database: { tables: [selected] },
+        table: selected,
+      })
+      testApp.store.commit('view/SET_SELECTED', { ...openView, _: {} })
+    }
+
+    const openOtherTable = async () => {
+      const otherTable = { id: 2, _: { selected: false } }
+      testApp.store.commit('table/SET_SELECTED', {
+        database: { tables: [otherTable] },
+        table: otherTable,
+      })
+      const otherField = buttonField({ id: 20, table_id: 2, name: 'Other' })
+      client.get.mockResolvedValueOnce({ data: [otherField] })
+      await testApp.store.dispatch('field/fetchAll', { table: otherTable })
+    }
+
+    const loadFieldsOfTable = async () => {
+      client.get.mockResolvedValueOnce({ data: [] })
+      await testApp.store.dispatch('field/fetchAll', { table })
+    }
+
+    const leaveDuringSave = async (
+      component,
+      request,
+      response,
+      props,
+      whileAway = async () => {}
+    ) => {
+      const wrapper = await mountContext(component, {
+        table,
+        field: buttonField(),
+        view,
+        allFieldsInTable,
+        database,
+        ...props,
+      })
+      let release = null
+      request.mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
+      const saving = contextOf(wrapper).submit({ ...response, type: 'button' })
+      wrapper.unmount()
+      await whileAway()
+      release({ data: response })
+      await saving
+      await refreshed
+      expect(afterFieldSavedOptions).toHaveLength(1)
+    }
+
+    test('an update reaches the fields of the table left', async () => {
+      client.get.mockResolvedValueOnce({ data: [buttonField()] })
+      await testApp.store.dispatch('field/fetchAll', { table })
+      const renamed = buttonField({ name: 'Renamed' })
+
+      await leaveDuringSave(UpdateFieldContext, client.patch, renamed)
+
+      expect(testApp.store.getters['field/get'](7).name).toBe('Renamed')
+    })
+
+    test('an update leaves the fields of another table alone', async () => {
+      await openOtherTable()
+
+      await leaveDuringSave(
+        UpdateFieldContext,
+        client.patch,
+        buttonField({ name: 'Renamed' })
+      )
+
+      expect(testApp.store.getters['field/getAll'].map((f) => f.name)).toEqual([
+        'Other',
+      ])
+    })
+
+    test('a create opened before another table leaves that table alone', async () => {
+      const bus = testApp.getApp().$bus
+      bus.$off('table-refresh', refreshTable)
+      let queued = null
+      bus.$on('table-refresh', ({ callback }) => (queued = callback))
+      openTable({ id: 2, type: 'grid' })
+      await loadFieldsOfTable()
+
+      await leaveDuringSave(CreateFieldContext, client.post, buttonField(), {
+        applyInitialFieldOptions: true,
+      })
+      await openOtherTable()
+      await queued()
+
+      expect(testApp.store.getters['field/getAll'].map((f) => f.name)).toEqual([
+        'Other',
+      ])
+      expect(client.patch).toHaveBeenCalledWith(
+        `/database/views/${view.id}/field-options/`,
+        { field_options: { 7: { hidden: false } } },
+        expect.anything()
+      )
+    })
+
+    test('a create reaches the other view of the same table', async () => {
+      openTable({ id: 2, type: 'grid' })
+      await loadFieldsOfTable()
+      testApp.store.commit('page/view/grid/SET_LAST_GRID_ID', 2)
+      testApp.store.commit('page/view/grid/REPLACE_ALL_FIELD_OPTIONS', {
+        1: { hidden: true },
+      })
+
+      await leaveDuringSave(CreateFieldContext, client.post, buttonField(), {
+        applyInitialFieldOptions: true,
+      })
+
+      expect(testApp.store.getters['field/get'](7)).toBeDefined()
+      const options = testApp.store.getters['page/view/grid/getAllFieldOptions']
+      expect(options[7].hidden).toBe(true)
+    })
+
+    test('a create the table fetched again while saving shows once', async () => {
+      openTable({ id: 2, type: 'grid' })
+
+      await leaveDuringSave(
+        CreateFieldContext,
+        client.post,
+        buttonField(),
+        {},
+        async () => {
+          client.get.mockResolvedValueOnce({ data: [buttonField()] })
+          await testApp.store.dispatch('field/fetchAll', { table })
+        }
+      )
+
+      expect(testApp.store.getters['field/getAll'].map((f) => f.id)).toEqual([
+        7,
+      ])
+      expect(refreshEvent.newField).toBeUndefined()
+    })
+
+    test('a create shows on the cards once its card is closed', async () => {
+      const gallery = { id: 3, type: 'gallery' }
+      openTable(gallery)
+      await loadFieldsOfTable()
+
+      await leaveDuringSave(CreateFieldContext, client.post, buttonField(), {
+        view: gallery,
+        applyInitialFieldOptions: true,
+      })
+
+      const options =
+        testApp.store.getters['page/view/gallery/getAllFieldOptions']
+      expect(options[7].hidden).toBe(false)
+    })
+
+    test('a create from insert left or right shows on the view it was made in', async () => {
+      openTable(view)
+      await loadFieldsOfTable()
+      testApp.store.commit('page/view/grid/SET_LAST_GRID_ID', 99)
+
+      await leaveDuringSave(InsertFieldContext, client.post, buttonField(), {
+        fromField: allFieldsInTable[0],
+      })
+
+      const created = client.post.mock.calls[0][2]
+      expect(client.patch).toHaveBeenCalledOnce()
+      expect(client.patch).toHaveBeenCalledWith(
+        `/database/views/${view.id}/field-options/`,
+        { field_options: { 7: { hidden: false } } },
+        expect.objectContaining({ headers: created.headers })
+      )
+    })
+
+    test('a create from a field picker keeps the view options it gets on the server', async () => {
+      await leaveDuringSave(CreateFieldContext, client.post, buttonField())
+
+      expect(client.patch).not.toHaveBeenCalled()
     })
   })
 })

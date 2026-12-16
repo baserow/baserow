@@ -1,5 +1,5 @@
 <template>
-  <li class="context__menu-item">
+  <li v-if="canGenerate" class="context__menu-item">
     <a
       v-tooltip="fieldError"
       class="context__menu-item-link"
@@ -19,7 +19,10 @@
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import FieldService from '@baserow_premium/services/field'
 import PremiumFeatures from '@baserow_premium/features'
-import { setAIFieldErrorFromGenerationError } from '@baserow_premium/utils/aiField'
+import {
+  canGenerateAIFieldValues,
+  setAIFieldErrorFromGenerationError,
+} from '@baserow_premium/utils/aiField'
 import { getEnabledModelsForAIProviderFeature } from '@baserow/modules/core/aiProviderModelFeatureTypes'
 
 export default {
@@ -38,6 +41,10 @@ export default {
       type: String,
       required: true,
     },
+    table: {
+      type: Object,
+      required: true,
+    },
     database: {
       type: Object,
       required: true,
@@ -49,6 +56,14 @@ export default {
     }
   },
   computed: {
+    canGenerate() {
+      return canGenerateAIFieldValues(
+        this,
+        this.field,
+        this.table,
+        this.database.workspace.id
+      )
+    },
     workspace() {
       return this.$store.getters['workspace/get'](this.database.workspace.id)
     },

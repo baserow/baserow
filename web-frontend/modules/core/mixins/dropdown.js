@@ -207,6 +207,9 @@ export default {
     currentValue() {
       return this.modelValue !== undefined ? this.modelValue : this.value
     },
+    handleKeyboardOnBody() {
+      return true
+    },
     visibleDropdownItems() {
       this.dropdownItemsVersion
       return this.getDropdownItemComponents().filter((item) =>
@@ -382,7 +385,9 @@ export default {
       const isElementOrigin = isDomElement(target)
 
       this.open = true
-      this.focusedDropdownItem = this.currentValue
+      if (this.handleKeyboardOnBody) {
+        this.focusedDropdownItem = this.currentValue
+      }
       this.opener = isElementOrigin ? target : null
       this.$emit('show')
 
@@ -442,6 +447,9 @@ export default {
       this.hideCleanupFunctions.push(clickOutsideEventCancel)
 
       const keydownEvent = (event) => {
+        if (!this.handleKeyboardOnBody) {
+          return
+        }
         if (
           // Check if the context menu is still open
           this.open &&
@@ -453,6 +461,16 @@ export default {
           event.stopPropagation()
           event.preventDefault()
           this.handleUpAndDownArrowPress(event)
+        }
+        // A button in the dropdown, such as an item's own action or the
+        // footer's, answers the Enter key itself.
+        if (
+          this.open &&
+          event.key === 'Enter' &&
+          event.target instanceof HTMLButtonElement &&
+          this.$el.contains(event.target)
+        ) {
+          return
         }
         // Allow the Enter key to select the value that is currently being focused
         if (this.open && event.key === 'Enter') {
@@ -663,25 +681,25 @@ export default {
      * the index of the current child, the next child enabled child is set as focused.
      */
     handleUpAndDownArrowPress(event) {
-      const children = this.selectableDropdownItems
-
       const isArrowUp = event.key === 'ArrowUp'
-      let index = children.findIndex((item) =>
+      const current = this.selectableDropdownItems.find((item) =>
         _.isEqual(item.value, this.focusedDropdownItem)
       )
-      index = isArrowUp ? index - 1 : index + 1
-
-      // Check if the new index is within the allowed range.
-      if (index < 0 || index > children.length - 1) {
-        return
+      const next = this.getAdjacentDropdownItem(current, isArrowUp)
+      if (next) {
+        this.focusedDropdownItem = next.value
+        this.scrollToDropdownItem(next, isArrowUp)
       }
-
-      const next = children[index]
-      this.focusedDropdownItem = next.value
-      this.$refs.items.scrollTop = this.getScrollTopAmountForNextChild(
-        next,
-        isArrowUp
-      )
+    },
+    getAdjacentDropdownItem(current, isArrowUp) {
+      const items = this.selectableDropdownItems
+      const index = items.indexOf(current)
+      return items[index + (isArrowUp ? -1 : 1)]
+    },
+    scrollToDropdownItem(item, isArrowUp) {
+      const list = this.$refs.items
+      const scrollUp = isArrowUp ?? item.$el.offsetTop < list.scrollTop
+      list.scrollTop = this.getScrollTopAmountForNextChild(item, scrollUp)
     },
     /**
      * This method calculates the expected container scroll top offset if the next

@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Creating and updating rows no longer fails with a \"column does not exist\" error while trashed fields are permanently deleted.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-08"
+}

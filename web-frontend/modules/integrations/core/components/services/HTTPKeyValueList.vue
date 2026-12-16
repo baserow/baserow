@@ -1,21 +1,63 @@
 <template>
-  <div>
-    <template v-if="rows.length">
-      <div class="row" style="--gap: 6px">
-        <label class="col col-5 control__label control__label--small">
+  <div class="http-key-value-list">
+    <template v-if="rows.length || lockedRow">
+      <div class="http-key-value-list__header">
+        <label class="control__label control__label--small">
           {{ $t('coreHTTPRequestServiceForm.name') }}
         </label>
-        <label class="col col-7 control__label control__label--small">
+        <label class="control__label control__label--small">
           {{ $t('coreHTTPRequestServiceForm.value') }}
         </label>
       </div>
       <div
+        v-if="lockedRow"
+        class="http-key-value-list__row http-key-value-list__locked-row"
+      >
+        <div class="http-key-value-list__name">
+          <FormInput :model-value="lockedRow.name" disabled />
+        </div>
+        <div class="http-key-value-list__value">
+          <div
+            v-tooltip="lockedValue"
+            class="form-input form-input--disabled formula-input-field formula-input-field--disabled http-key-value-list__locked-value"
+          >
+            <span
+              v-if="lockedRow.prefix"
+              class="http-key-value-list__locked-prefix"
+              >{{ lockedRow.prefix }}</span
+            >
+            <span class="get-formula-component">
+              <span class="get-formula-component__content">
+                <span class="get-formula-component__source">
+                  <i
+                    class="get-formula-component__source-icon iconoir-key-alt"
+                  ></i>
+                  <span class="get-formula-component__source-name">{{
+                    lockedRow.source
+                  }}</span>
+                </span>
+                <span class="get-formula-component__leaf">{{
+                  lockedRow.label
+                }}</span>
+              </span>
+            </span>
+          </div>
+        </div>
+        <div
+          class="http-key-value-list__action http-key-value-list__locked-icon"
+        >
+          <i
+            v-tooltip="$t('httpKeyValueList.lockedRowTooltip')"
+            class="iconoir-lock"
+          ></i>
+        </div>
+      </div>
+      <div
         v-for="(row, index) in rows"
         :key="row.id"
-        style="--gap: 6px"
-        class="row margin-bottom-1"
+        class="http-key-value-list__row"
       >
-        <div class="col col-5">
+        <div class="http-key-value-list__name">
           <FormInput
             :model-value="row.key"
             :error="!!errorAt(index)"
@@ -24,17 +66,17 @@
             @blur="v$.$touch()"
           />
         </div>
-        <div class="col col-5">
+        <div class="http-key-value-list__value">
           <InjectedFormulaInput
             :model-value="row.value"
             :placeholder="$t('coreHTTPRequestServiceForm.valuePlaceholder')"
             @update:model-value="updateRow(index, { value: $event })"
           />
         </div>
-        <div class="col col-2">
+        <div class="http-key-value-list__action">
           <ButtonIcon icon="iconoir-bin" @click="deleteRow(row)" />
         </div>
-        <div v-show="errorAt(index)" class="error margin-left-1">
+        <div v-show="errorAt(index)" class="error http-key-value-list__error">
           {{ errorAt(index) }}
         </div>
       </div>
@@ -75,9 +117,29 @@ const props = defineProps({
     type: String,
     required: true,
   },
+  /**
+   * A row added by the server, like the key of an HTTP authentication: shown
+   * locked, without its value. `name` is the header or query parameter,
+   * `prefix` the text before the key, `source` the integration's name and
+   * `label` what the key stands for.
+   */
+  lockedRow: {
+    type: Object,
+    required: false,
+    default: null,
+  },
 })
 
 const rows = defineModel({ type: Array, default: () => [] })
+
+// What the server sends in the locked row, the key itself left out.
+const lockedValue = computed(() => {
+  if (!props.lockedRow) {
+    return ''
+  }
+  const { prefix, source, label } = props.lockedRow
+  return `${prefix ? `${prefix} ` : ''}${source} › ${label}`
+})
 
 const rules = {
   rows: httpKeyValueRowsRules((...args) => $i18n.t(...args)),

@@ -16,6 +16,7 @@ from baserow.api.decorators import (
     validate_body,
     validate_body_custom_fields,
 )
+from baserow.api.errors import ERROR_PERMISSION_DENIED
 from baserow.api.schemas import CLIENT_SESSION_ID_SCHEMA_PARAMETER, get_error_schema
 from baserow.api.utils import (
     CustomFieldRegistryMappingSerializer,
@@ -68,6 +69,7 @@ from baserow.contrib.builder.pages.exceptions import PageDoesNotExist, PageNotIn
 from baserow.contrib.builder.pages.handler import PageHandler
 from baserow.contrib.builder.pages.service import PageService
 from baserow.contrib.builder.pages.signals import page_loaded
+from baserow.core.exceptions import PermissionException
 from baserow.core.formula.exceptions import InvalidRuntimeFormula
 from baserow.core.graph.exceptions import (
     GraphPointNotFoundInGraph,
@@ -112,6 +114,7 @@ class ElementsView(APIView):
     @map_exceptions(
         {
             PageDoesNotExist: ERROR_PAGE_DOES_NOT_EXIST,
+            PermissionException: ERROR_PERMISSION_DENIED,
         }
     )
     def get(self, request, page_id):
@@ -120,7 +123,7 @@ class ElementsView(APIView):
         has access to that page.
         """
 
-        page = PageHandler().get_page(page_id)
+        page = PageHandler().get_editor_page(page_id)
 
         service = ElementService()
 

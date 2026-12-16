@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import codecs
 import csv
 import hashlib
 import inspect
@@ -23,6 +24,7 @@ from typing import (
     Any,
     Dict,
     Iterable,
+    Iterator,
     List,
     Optional,
     Sequence,
@@ -648,7 +650,12 @@ def remove_invalid_surrogate_characters(
     if encoding is None:
         encoding = guess_json_utf(content)
 
-    decoded_content = content.decode(encoding, "ignore")
+    return _remove_invalid_surrogate_characters_from_text(
+        content.decode(encoding, "ignore")
+    )
+
+
+def _remove_invalid_surrogate_characters_from_text(decoded_content: str) -> str:
     decoded_content = decoded_content.replace("\x00", "")
 
     # Matching is comparatively expensive, and the escape sequences are rare, so
@@ -668,6 +675,49 @@ def remove_invalid_surrogate_characters(
         r"\1",
         decoded_content,
     )
+
+
+def remove_invalid_surrogate_characters_in_chunks(
+    chunks: Iterable[bytes], encoding: Optional[str] = None
+) -> Iterator[str]:
+    """
+    Does the same as `remove_invalid_surrogate_characters` for content that is
+    provided in chunks, so that it doesn't have to be in memory as a whole.
+
+    :param chunks: The chunks of the content where the illegal unicode characters
+        must be removed from.
+    :param encoding: The coding of the provided content. Will be guessed if nothing
+        is provided.
+    :return: The decoded chunks where the unicode illegal unicode characters are
+        removed from. They're not split at the same places as the provided chunks.
+    """
+
+    # The longest sequence that must be seen as a whole is a surrogate pair.
+    longest_sequence = len("\\ud83d\\ude00")
+    decoder = None
+    pending = ""
+    for chunk in chunks:
+        if decoder is None:
+            decoder = codecs.getincrementaldecoder(
+                encoding or guess_json_utf(chunk) or "utf-8"
+            )("ignore")
+        # Removed here already, because they would otherwise count for the
+        # length of an escape sequence below.
+        pending += decoder.decode(chunk).replace("\x00", "")
+        # An escape sequence can be divided over two chunks, and whether a
+        # backslash starts one depends on the backslashes before it. The text is
+        # therefore only cleaned up to a point that's not preceded by a backslash
+        # nearby, and the rest is kept for the next chunk.
+        end = len(pending)
+        while (backslash := pending.rfind("\\", 0, end)) != -1:
+            if end - backslash > longest_sequence:
+                break
+            end = backslash
+        yield _remove_invalid_surrogate_characters_from_text(pending[:end])
+        pending = pending[end:]
+    if decoder is not None:
+        pending += decoder.decode(b"", final=True)
+    yield _remove_invalid_surrogate_characters_from_text(pending)
 
 
 def remove_null_characters(value: Any) -> Any:
@@ -1417,7 +1467,10 @@ def _get_local_addresses() -> Set[ipaddress.IPv4Address | ipaddress.IPv6Address]
 
     local = set()
     for iface in netifaces.interfaces():
-        families = netifaces.ifaddresses(iface)
+        try:
+            families = netifaces.ifaddresses(iface)
+        except ValueError:
+            continue
         for family in (netifaces.AF_INET, netifaces.AF_INET6):
             for addr_info in families.get(family, []):
                 raw = addr_info.get("addr", "")
@@ -1430,6 +1483,27 @@ def _get_local_addresses() -> Set[ipaddress.IPv4Address | ipaddress.IPv6Address]
                 except ValueError:
                     continue
     return local
+
+
+def is_server_local_address(
+    ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address,
+    local_addresses: Set[ipaddress.IPv4Address | ipaddress.IPv6Address] | None = None,
+) -> bool:
+    """
+    Whether the address reaches this server or its host: an always blocked one
+    (loopback, link-local, ...) or one assigned to a local network interface, also
+    written as an IPv4-mapped IPv6 address.
+
+    :param ip_obj: The address to check.
+    :param local_addresses: The local interface addresses, when the caller already
+        has them. Fetched when not provided.
+    """
+
+    if _is_ip_unsafe(ip_obj):
+        return True
+    if local_addresses is None:
+        local_addresses = _get_local_addresses()
+    return (getattr(ip_obj, "ipv4_mapped", None) or ip_obj) in local_addresses
 
 
 def resolve_and_validate_hostname(
@@ -1465,7 +1539,7 @@ def resolve_and_validate_hostname(
         if _is_ip_unsafe(ip_obj):
             raise ValueError(f"Unsafe IP address: {ip}")
 
-        if ip_obj in local_addresses:
+        if is_server_local_address(ip_obj, local_addresses):
             raise ValueError(f"IP address assigned to this host: {ip}")
 
         if not allow_private and not ip_obj.is_global:

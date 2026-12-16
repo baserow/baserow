@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Harden the builder page element, data source and workflow action endpoints on published applications",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-07"
+}

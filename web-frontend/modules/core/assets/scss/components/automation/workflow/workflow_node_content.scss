@@ -67,8 +67,14 @@
   }
 }
 
-.workflow-node-content__note {
+.workflow-node-content__note,
+.workflow-node-content__warning {
   order: 1;
+}
+
+.workflow-node-content__warning {
+  font-size: 18px;
+  color: $palette-yellow-500;
 }
 
 .workflow-node-content__more--wrapper {
@@ -120,6 +126,11 @@
 
   &:has(img) {
     padding: 8px;
+  }
+
+  img {
+    width: 28px;
+    height: 28px;
   }
 }
 

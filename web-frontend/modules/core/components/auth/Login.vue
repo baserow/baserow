@@ -54,6 +54,7 @@
 
         <PasswordLogin
           v-if="!passwordLoginHidden"
+          ref="passwordLogin"
           :invitation="invitation"
           :display-forgot-password="
             settings.allow_reset_password && !passwordLoginHidden
@@ -244,10 +245,11 @@ export default {
       }
       await this.success()
     },
-    twoFactorExpired() {
+    twoFactorExpired(message) {
       this.twoFaToken = null
       this.twoFactorRequired = false
       this.twoFactorComponent = null
+      this.$nextTick(() => this.$refs.passwordLogin?.showError(message))
     },
   },
 }

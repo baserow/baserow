@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from http import HTTPStatus
 from io import BytesIO, IOBase
+from tempfile import SpooledTemporaryFile
 from typing import Dict, List, Optional, Tuple, Union
 
 from django.conf import settings
@@ -34,13 +35,17 @@ from baserow.contrib.database.airtable.registry import (
     airtable_column_type_registry,
     airtable_view_type_registry,
 )
-from baserow.contrib.database.application_types import DatabaseApplicationType
+from baserow.contrib.database.application_types import (
+    EXPORT_SERIALIZED_ROWS_BATCH_SIZE,
+    DatabaseApplicationType,
+)
 from baserow.contrib.database.export_serialized import DatabaseExportSerializedStructure
 from baserow.contrib.database.fields.field_types import FieldType, field_type_registry
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.models import Database
 from baserow.core.export_serialized import CoreExportSerializedStructure
 from baserow.core.handler import CoreHandler
+from baserow.core.import_export.utils import RowsTemporaryFile
 from baserow.core.models import Workspace
 from baserow.core.registries import ImportExportConfig
 from baserow.core.utils import (
@@ -69,7 +74,7 @@ from .import_report import (
     AirtableImportReport,
 )
 from .models import DownloadFile
-from .utils import parse_json_and_remove_invalid_surrogate_characters
+from .utils import parse_large_json_and_remove_invalid_surrogate_characters
 
 User = get_user_model()
 
@@ -120,6 +125,7 @@ def download_airtable_file(
                 download_file.url,
                 headers=headers,
                 timeout=AIRTABLE_REQUEST_TIMEOUT_SECONDS,
+                stream=True,
             )
         elif download_file.type == AIRTABLE_DOWNLOAD_FILE_TYPE_ATTACHMENT_ENDPOINT:
             response = AirtableHandler.fetch_attachment(
@@ -168,7 +174,10 @@ def download_airtable_file(
     # responses with Transfer-Encoding: chunked and Content-Encoding: gzip
     # where no Content-Length header is present.
     if file_size_bytes is None:
-        file_size_bytes = len(response.content)
+        try:
+            file_size_bytes = len(response.content)
+        except RequestException as e:
+            raise FileDownloadFailed(f"File {name} could not be downloaded: {e}")
 
     # Prevent upload to Baserow failures by excluding oversized files
     max_size_bytes = settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB
@@ -220,11 +229,17 @@ class AirtableFileImport:
         except FileDownloadFailed:
             raise KeyError(f"File '{name}' could not be downloaded")
 
-        stream = BytesIO(response.content)
-        try:
+        # Spooled to disk, so that a large file isn't held in memory.
+        with SpooledTemporaryFile(max_size=5 * 1024 * 1024) as stream:
+            try:
+                for chunk in response.iter_content(chunk_size=1024 * 1024):
+                    stream.write(chunk)
+            except RequestException:
+                raise KeyError(f"File '{name}' could not be downloaded")
+            finally:
+                response.close()
+            stream.seek(0)
             yield stream
-        finally:
-            stream.close()
 
     def close(self):
         pass
@@ -616,17 +631,19 @@ class AirtableHandler:
         row_order = [
             entry["rowId"] for view in views for entry in view.get("rowOrder", [])
         ]
-        rows_by_id = {row["id"]: row for row in rows}
-        ordered_rows = [
-            rows_by_id.pop(row_id) for row_id in row_order if row_id in rows_by_id
-        ]
-        ordered_rows.extend(rows_by_id.values())
+        # Only the ids are put in that order, because the rows themselves can be
+        # in a temporary file.
+        row_ids = dict.fromkeys(row["id"] for row in rows)
+        ordered_row_ids = list(
+            dict.fromkeys(row_id for row_id in row_order if row_id in row_ids) | row_ids
+        )
 
         schema = {"tableSchemas": [table]}
         tables = {
             table["id"]: {
                 "id": table["id"],
-                "rows": ordered_rows,
+                "rows": rows,
+                "ordered_row_ids": ordered_row_ids,
                 # The single view entry already contains the `columnOrder` and
                 # `rowOrder`, matching what the `readData` endpoint returns per view.
                 "viewDatas": views,
@@ -841,9 +858,10 @@ class AirtableHandler:
             headers["Range"] = "bytes=0-5"
 
             try:
+                # Closed, because the body of a streamed response is never read.
                 download_airtable_file(
                     file_name, download_file, init_data, request_id, cookies, headers
-                )
+                ).close()
             except FileDownloadFailed:
                 field_name = ""
                 table_name = ""
@@ -1036,7 +1054,10 @@ class AirtableHandler:
         field_mapping_per_table: dict,
         config: AirtableImportConfig,
         import_report: AirtableImportReport,
+        rows_temporary_file: Optional[RowsTemporaryFile] = None,
     ):
+        add_rows = rows_temporary_file.add if rows_temporary_file else list
+
         # A list containing all the exported table in Baserow format.
         exported_tables = []
 
@@ -1062,21 +1083,26 @@ class AirtableHandler:
             # could be references to other rows and fields. the
             # `files_to_download_for_table` is needed because every value could be
             # depending on additional files that must later be downloaded.
-            exported_rows = []
-            for row_index, row in enumerate(tables[table["id"]]["rows"]):
-                exported_rows.append(
-                    cls.to_baserow_row_export(
+            def export_rows(table=table, field_mapping=field_mapping):
+                table_row_id_mapping = row_id_mapping[table["id"]]
+                for row in tables[table["id"]]["rows"]:
+                    # Airtable has string row ids, so the new unique int is used
+                    # from here on.
+                    row["airtable_record_id"] = row["id"]
+                    row["id"] = table_row_id_mapping[row["id"]]
+                    yield cls.to_baserow_row_export(
                         table,
                         row_id_mapping,
                         field_mapping,
                         row,
-                        row_index,
+                        row["id"] - 1,
                         files_to_download_for_table,
                         config,
                         import_report,
                     )
-                )
-                converting_progress.increment(state=AIRTABLE_EXPORT_JOB_CONVERTING)
+                    converting_progress.increment(state=AIRTABLE_EXPORT_JOB_CONVERTING)
+
+            exported_rows = add_rows(export_rows())
 
             # Loop over all views to add them to them as failed to the import report
             # because the views are not yet supported.
@@ -1184,6 +1210,7 @@ class AirtableHandler:
         config: AirtableImportConfig,
         progress_builder: Optional[ChildProgressBuilder] = None,
         download_files_buffer: Union[None, IOBase] = None,
+        rows_temporary_file: Optional[RowsTemporaryFile] = None,
     ) -> Tuple[dict, IOBase]:
         """
         Converts the provided raw Airtable database dict to a Baserow export format and
@@ -1204,6 +1231,8 @@ class AirtableHandler:
             and report on this methods progress to the parent of the progress_builder.
         :param download_files_buffer: Optionally a file buffer can be provided to store
             the downloaded files in. They will be stored in memory if not provided.
+        :param rows_temporary_file: If provided, the converted rows are kept in it
+            instead of in memory.
         :return: The converted Airtable base in Baserow export format and a zip file
             containing the user files.
         """
@@ -1239,11 +1268,13 @@ class AirtableHandler:
         # references to the row.
         row_id_mapping = defaultdict(dict)
         for index, table in enumerate(schema["tableSchemas"]):
-            for row_index, row in enumerate(tables[table["id"]]["rows"]):
-                new_id = row_index + 1
-                row_id_mapping[table["id"]][row["id"]] = new_id
-                row["airtable_record_id"] = row["id"]
-                row["id"] = new_id
+            table_data = tables[table["id"]]
+            # The order of the rows can differ from the order they're provided in.
+            row_ids = table_data.get("ordered_row_ids") or (
+                row["id"] for row in table_data["rows"]
+            )
+            for row_index, row_id in enumerate(row_ids):
+                row_id_mapping[table["id"]][row_id] = row_index + 1
                 converting_progress.increment(state=AIRTABLE_EXPORT_JOB_CONVERTING)
 
         field_mapping_per_table = AirtableHandler._parse_table_fields(
@@ -1257,6 +1288,7 @@ class AirtableHandler:
             field_mapping_per_table,
             config,
             import_report,
+            rows_temporary_file,
         )
 
         # Just to be really clear that the automations and interfaces are not included.
@@ -1324,17 +1356,26 @@ class AirtableHandler:
         share_id: str,
         config: AirtableImportConfig,
         progress_builder: Optional[ChildProgressBuilder] = None,
+        rows_temporary_file: Optional[RowsTemporaryFile] = None,
     ) -> Tuple[dict, str, dict, dict, dict]:
         """
         :param share_id: The shared Airtable ID of which the data must be fetched.
         :param config: Additional configuration related to the import.
         :param progress_builder: If provided will be used to build a child progress bar
             and report on this methods progress to the parent of the progress_builder.
+        :param rows_temporary_file: If provided, the rows of the tables are kept in
+            it instead of in memory.
         :return: The fetched init_data, schema, and list of tables enrichted with all
             the row and view data.
         """
 
         progress = ChildProgressBuilder.build(progress_builder, child_total=100)
+        add_rows = rows_temporary_file.add if rows_temporary_file else list
+
+        def discard(items):
+            # Every view has the order of all the rows of the table, which is only
+            # used when importing a shared view.
+            return []
 
         # Execute the initial request to obtain the initial data that's needed to
         # make the request.
@@ -1351,10 +1392,11 @@ class AirtableHandler:
                 init_data=init_data,
                 request_id=request_id,
                 cookies=cookies,
-                stream=False,
             )
-            json_decoded_content = parse_json_and_remove_invalid_surrogate_characters(
-                response
+            json_decoded_content = (
+                parse_large_json_and_remove_invalid_surrogate_characters(
+                    response, {"data.table.rows": add_rows}
+                )
             )
             schema, tables = cls.extract_shared_view_schema(
                 json_decoded_content["data"]
@@ -1384,10 +1426,17 @@ class AirtableHandler:
                 # contains the schema of all the tables, so we do this for the first
                 # table.
                 fetch_application_structure=index == 0,
-                stream=False,
             )
-            json_decoded_content = parse_json_and_remove_invalid_surrogate_characters(
-                response
+            json_decoded_content = (
+                parse_large_json_and_remove_invalid_surrogate_characters(
+                    response,
+                    {
+                        "data.tableDatas.item.rows": add_rows,
+                        "data.tableDatas.item.viewDatas.item.rowOrder": discard,
+                        "data.rows": add_rows,
+                        "data.viewDatas.item.rowOrder": discard,
+                    },
+                )
             )
 
             tables.append(json_decoded_content)
@@ -1422,10 +1471,11 @@ class AirtableHandler:
                 init_data=init_data,
                 request_id=request_id,
                 cookies=cookies,
-                stream=False,
             )
-            json_decoded_content = parse_json_and_remove_invalid_surrogate_characters(
-                response
+            json_decoded_content = (
+                parse_large_json_and_remove_invalid_surrogate_characters(
+                    response, {"data.rowOrder": discard}
+                )
             )
             tables[table_id]["viewDatas"].append(json_decoded_content["data"])
 
@@ -1461,6 +1511,9 @@ class AirtableHandler:
             config = AirtableImportConfig()
 
         progress = ChildProgressBuilder.build(progress_builder, child_total=1000)
+        # The downloaded and the converted rows are kept in a temporary file,
+        # because all the rows of a large base can take a lot of memory.
+        rows_temporary_file = RowsTemporaryFile(EXPORT_SERIALIZED_ROWS_BATCH_SIZE)
 
         (
             init_data,
@@ -1472,6 +1525,7 @@ class AirtableHandler:
             share_id,
             config,
             progress.create_child_builder(represents_progress=100),
+            rows_temporary_file,
         )
 
         # Convert the raw Airtable data to Baserow export format so we can import that
@@ -1485,7 +1539,11 @@ class AirtableHandler:
             config,
             progress.create_child_builder(represents_progress=300),
             download_files_buffer,
+            rows_temporary_file,
         )
+        # The raw Airtable data can be large, and only the converted copy is used
+        # from here on.
+        del schema, tables
 
         import_export_config = ImportExportConfig(
             # We are not yet downloading any role/permission data from airtable so

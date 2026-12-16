@@ -8,18 +8,19 @@
   >
     <ABDateTimePicker
       ref="datePicker"
-      v-model="inputValue"
+      :model-value="inputValue"
       :date-format="DATE_FORMATS[element.date_format].format"
       :time-format="TIME_FORMATS[element.time_format].format"
       :include-time="element.include_time"
       :calendar-style="getStyleOverride('input')"
       :clock-style="getStyleOverride('input')"
-      @update:model-value="handleFormElementChange"
+      @update:model-value="onDateChange"
     ></ABDateTimePicker>
   </ABFormGroup>
 </template>
 
 <script>
+import moment from '@baserow/modules/core/moment'
 import formElement from '@baserow/modules/builder/mixins/formElement'
 import ABDateTimePicker from '@baserow/modules/builder/components/elements/baseComponents/ABDateTimePicker.vue'
 import { DATE_FORMATS, TIME_FORMATS } from '@baserow/modules/builder/enums'
@@ -55,6 +56,20 @@ export default {
     },
   },
   methods: {
+    /**
+     * The picker emits the date it shows each time the visitor leaves it, as
+     * a new date object. Leaving it with the same date is not an edit.
+     */
+    onDateChange(value) {
+      const changed =
+        Boolean(value || this.inputValue) &&
+        !moment(value).isSame(this.inputValue, 'minute')
+      this.inputValue = value
+      this.handleFormElementChange()
+      if (changed) {
+        this.onFormElementEdit()
+      }
+    },
     getErrorMessage() {
       if (this.inputValue) {
         return this.$t('dateTimePickerElementForm.invalidDateError')

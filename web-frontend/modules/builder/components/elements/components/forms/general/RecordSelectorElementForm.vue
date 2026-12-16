@@ -58,6 +58,7 @@
           $t('recordSelectorElementForm.optionNameSuffixPlaceholder')
         "
         :application-context-additions="optionSuffixFormulaContext"
+        :data-providers-allowed="optionSuffixDataProvidersAllowed"
       />
     </FormGroup>
     <FormGroup
@@ -146,6 +147,7 @@ import DataSourceDropdown from '@baserow/modules/builder/components/dataSource/D
 import PropertyOptionForm from '@baserow/modules/builder/components/elements/components/forms/general/settings/PropertyOptionForm'
 import { BASEROW_FORMULA_FORMATS } from '@baserow/modules/core/formula/constants'
 import { DATA_SCOPES } from '@baserow/modules/builder/constants'
+import { DATA_PROVIDERS_ALLOWED_RECORD_SELECTOR_OPTION_SUFFIX } from '@baserow/modules/builder/enums'
 
 export default {
   name: 'RecordSelectorElementForm',
@@ -165,6 +167,8 @@ export default {
       optionSuffixFormulaContext: {
         dataScope: DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
       },
+      optionSuffixDataProvidersAllowed:
+        DATA_PROVIDERS_ALLOWED_RECORD_SELECTOR_OPTION_SUFFIX,
       allowedValues: [
         'required',
         'data_source_id',

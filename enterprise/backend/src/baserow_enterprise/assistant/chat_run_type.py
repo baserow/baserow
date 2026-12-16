@@ -41,7 +41,7 @@ from .runs import (
     AssistantRunResult,
 )
 from .telemetry import AssistantTraceOutcome, PosthogTracingCallback
-from .types import UIContext
+from .types import AssistantMessageType, UIContext
 
 if TYPE_CHECKING:
     from baserow.core.chat_runs.journal import ChatRunJournal
@@ -86,6 +86,7 @@ class AssistantChatRunType(ChatRunType):
     """
 
     type = ASSISTANT_RUN_TYPE
+    answer_variant = AssistantMessageType.AI_MESSAGE.value
 
     def can_read(self, user: AbstractUser, run: ChatRun) -> bool:
         """

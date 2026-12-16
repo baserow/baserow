@@ -1501,6 +1501,81 @@ def test_list_fields_returns_formula_select_options_with_fixed_query_count(
 
 
 @pytest.mark.django_db
+def test_list_fields_returns_linked_primary_select_options_with_fixed_query_count(
+    api_client, data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+    database = data_fixture.create_database_application(user=user)
+    table = data_fixture.create_database_table(user=user, database=database)
+    options_table = data_fixture.create_database_table(user=user, database=database)
+    handler = FieldHandler()
+    select = handler.create_field(
+        user,
+        options_table,
+        "single_select",
+        name="sel",
+        select_options=[{"value": "o1", "color": "blue"}],
+    )
+
+    def add_link_to_table_with_select_lookup_primary(i):
+        linked = data_fixture.create_database_table(user=user, database=database)
+        data_fixture.create_text_field(table=linked, primary=True, name="p")
+        link = handler.create_field(
+            user,
+            linked,
+            "link_row",
+            name="options",
+            link_row_table=options_table,
+            has_related_field=False,
+        )
+        lookup = handler.create_field(
+            user,
+            linked,
+            "lookup",
+            name="lookup",
+            through_field_id=link.id,
+            target_field_id=select.id,
+        )
+        handler.change_primary_field(user, linked, lookup)
+        handler.create_field(
+            user,
+            table,
+            "link_row",
+            name=f"link{i}",
+            link_row_table=linked,
+            has_related_field=False,
+        )
+
+    url = reverse("api:database:fields:list", kwargs={"table_id": table.id})
+
+    def list_fields():
+        with CaptureQueriesContext(connection) as captured:
+            response = api_client.get(url, HTTP_AUTHORIZATION=f"JWT {token}")
+        assert response.status_code == HTTP_200_OK
+        options = [
+            [
+                o["value"]
+                for o in field["link_row_table_primary_field"]["select_options"]
+            ]
+            for field in response.json()
+            if field["type"] == "link_row"
+        ]
+        return options, len(captured)
+
+    add_link_to_table_with_select_lookup_primary(0)
+    list_fields()  # Warms up caches that aren't related to the fields.
+    options, num_queries = list_fields()
+    assert options == [["o1"]]
+
+    for i in range(1, 4):
+        add_link_to_table_with_select_lookup_primary(i)
+
+    options, more_links_num_queries = list_fields()
+    assert options == [["o1"]] * 4
+    assert more_links_num_queries == num_queries
+
+
+@pytest.mark.django_db
 def test_get_single_formula_field_returns_its_select_options(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     table = data_fixture.create_database_table(user=user)

@@ -142,6 +142,7 @@ class DataSourcesView(APIView):
     @map_exceptions(
         {
             PageDoesNotExist: ERROR_PAGE_DOES_NOT_EXIST,
+            PermissionException: ERROR_PERMISSION_DENIED,
         }
     )
     def get(self, request, page_id):
@@ -150,7 +151,7 @@ class DataSourcesView(APIView):
         user has access to that page.
         """
 
-        page = PageHandler().get_page(page_id)
+        page = PageHandler().get_editor_page(page_id)
 
         data_sources = DataSourceService().get_data_sources(request.user, page)
 
@@ -674,9 +675,7 @@ class DispatchDataSourcesView(APIView):
         Call the given data_source related service dispatch method.
         """
 
-        page = PageHandler().get_page(page_id)
-        if page.builder.is_published:
-            raise PermissionException
+        page = PageHandler().get_editor_page(page_id)
 
         dispatch_context = BuilderDispatchContext(
             request,

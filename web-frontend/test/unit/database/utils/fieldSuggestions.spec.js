@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { filterSuggestions } from '@baserow/modules/database/utils/fieldSuggestions'
+import {
+  filterSuggestions,
+  viewConditionSuggestions,
+  viewOrderingSuggestions,
+} from '@baserow/modules/database/utils/fieldSuggestions'
 
 const t = (key, values) => [key, ...Object.values(values || {})].join(' ')
 const types = Object.fromEntries(
@@ -75,4 +79,39 @@ describe('field suggestions', () => {
       'fieldSuggestions.isOption Slug new-project',
     ])
   })
+})
+
+test('view and color conditions use compatible action inputs and real select options', () => {
+  const candidates = [...fields, { id: 6, type: 'file', name: 'Photos' }]
+  expect(
+    viewConditionSuggestions(candidates, [{ field: 3 }], types, t)
+  ).toEqual([
+    expect.stringMatching(/^fieldSuggestions.isOption Stage (Shipped|Ready)$/),
+  ])
+})
+
+test('offers type-aware sorts and groupings within the remaining levels', () => {
+  const scoped = fields.slice(1, 3)
+  expect(
+    viewOrderingSuggestions(scoped, [], t, { grouping: false }).sort()
+  ).toEqual([
+    'fieldSuggestions.sortHighest Score',
+    'fieldSuggestions.sortNewest Deadline',
+  ])
+  expect(
+    viewOrderingSuggestions(scoped, [{ field: 2 }], t, {
+      grouping: true,
+      canCreateField: true,
+    }).sort()
+  ).toEqual([
+    'fieldSuggestions.groupField Deadline',
+    'fieldSuggestions.groupMonth Deadline',
+    'fieldSuggestions.reverseGroup Score',
+  ])
+  expect(
+    viewOrderingSuggestions(scoped, [{ field: 2 }], t, {
+      grouping: true,
+      atLimit: true,
+    })
+  ).toEqual(['fieldSuggestions.reverseGroup Score'])
 })

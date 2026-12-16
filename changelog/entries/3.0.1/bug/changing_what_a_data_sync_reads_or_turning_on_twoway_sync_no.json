@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Changing what a data sync reads or turning on two-way sync now needs access to the new source, or the password or token again",
+    "issue_origin": "github",
+    "issue_number": 7059,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-07"
+}

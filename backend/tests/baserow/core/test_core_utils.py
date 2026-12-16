@@ -35,6 +35,7 @@ from baserow.core.utils import (
     rate_limit_window_exceeded,
     remove_duplicates,
     remove_invalid_surrogate_characters,
+    remove_invalid_surrogate_characters_in_chunks,
     remove_null_characters,
     remove_special_characters,
     resolve_and_validate_hostname,
@@ -186,6 +187,34 @@ def test_remove_invalid_surrogate_characters():
         remove_invalid_surrogate_characters(rb"test\ud83d\ude00") == r"test\ud83d\ude00"
     )
     assert remove_invalid_surrogate_characters(rb"test\udc00test") == "testtest"
+
+
+def test_remove_invalid_surrogate_characters_in_chunks():
+    content = (
+        rb'{"a": "lone\ud83d", "b": "pair\ud83d\ude00", "c": "nul\u0000", '
+        rb'"d": "kept\\u0000", "e": "removed\\\u0000", "f": "\ud55c\n\t", '
+        rb'"g": "\\\\\\\\\ud83d\ude00\udc00", "h": "raw' + b"\x00" + rb'nul", '
+        rb'"i": "' + "multi byte é 😀".encode() + rb'", '
+        rb'"j": "\ud8' + b"\x00" * 20 + rb'3d\ude00"}'
+    )
+    expected = remove_invalid_surrogate_characters(content, "utf-8")
+
+    # The result may not depend on where the content is divided, also not when
+    # that's in the middle of an escape sequence or a multi byte character.
+    for chunk_size in range(1, len(content) + 1):
+        chunks = [
+            content[index : index + chunk_size]
+            for index in range(0, len(content), chunk_size)
+        ]
+        assert (
+            "".join(remove_invalid_surrogate_characters_in_chunks(chunks, "utf-8"))
+            == expected
+        )
+
+    assert "".join(remove_invalid_surrogate_characters_in_chunks([])) == ""
+    assert "".join(remove_invalid_surrogate_characters_in_chunks([content])) == (
+        expected
+    )
 
 
 def test_remove_null_characters():

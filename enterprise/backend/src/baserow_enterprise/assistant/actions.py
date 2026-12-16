@@ -5,6 +5,7 @@ import json
 from pydantic_ai import ModelRetry
 from pydantic_ai.exceptions import AgentRunError
 
+from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.integrations.local_baserow.service_filters.handler import (
     get_target_type,
 )
@@ -13,6 +14,7 @@ from baserow_enterprise.assistant.service_filters import run_service_filter_requ
 
 from .exceptions import EditorGenerationFailed
 from .runtime_formula_draft import generate_runtime_formula
+from .view_conditions import run_view_action
 
 
 def get_action_workspace(action, parameters):
@@ -22,6 +24,8 @@ def get_action_workspace(action, parameters):
         return target_type.get_workspace(target_type.get_owner(parameters["id"]))
     if action == "generate_runtime_formula":
         return CoreHandler().get_workspace(parameters["workspace_id"])
+    if "view_id" in parameters:
+        return ViewHandler().get_view(parameters["view_id"]).table.database.workspace
     raise ValueError(f"Unsupported assistant action: {action}")
 
 
@@ -53,4 +57,4 @@ def run_assistant_action(action, ctx, prompt, parameters, model_profile):
             return generate_runtime_formula(prompt, parameters, model_profile)
         except (AgentRunError, ModelRetry, TimeoutError) as exc:
             raise EditorGenerationFailed() from exc
-    raise ValueError(f"Unsupported assistant action: {action}")
+    return run_view_action(action, ctx, prompt, parameters, model_profile)

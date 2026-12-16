@@ -1,5 +1,6 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.db import connection, transaction
@@ -9,13 +10,19 @@ import pytest
 from celery.app.task import Task
 
 from baserow.contrib.database.api.rows.serializers import serialize_rows_for_response
+from baserow.contrib.database.data_sync.exceptions import SyncError
 from baserow.contrib.database.data_sync.handler import DataSyncHandler
 from baserow.contrib.database.data_sync.registries import (
     data_sync_type_registry,
     two_way_sync_strategy_type_registry,
 )
+from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.trash.models import TrashedRows
 from baserow.core.db import specific_iterator
+from baserow.core.notifications.models import Notification
+from baserow.core.trash.handler import TrashHandler
+from tests.baserow.contrib.database.data_sync.fake_pg import FakePostgreSQLServer
 
 
 @pytest.mark.django_db(transaction=True)
@@ -233,10 +240,12 @@ def test_update_row_in_postgresql_table(
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(DEBUG=True)
+@pytest.mark.parametrize("pk2", ["A", ""])
 def test_update_row_in_postgresql_table_with_multiple_primary_keys(
     enterprise_data_fixture,
     create_postgresql_test_table,
     synced_roles,
+    pk2,
 ):
     enterprise_data_fixture.enable_enterprise()
     default_database = settings.DATABASES["default"]
@@ -258,7 +267,7 @@ def test_update_row_in_postgresql_table_with_multiple_primary_keys(
 
     with connection.cursor() as cursor:
         cursor.execute(create_table_sql)
-        cursor.execute(insert_sql, (1, "A", "original"))
+        cursor.execute(insert_sql, (1, pk2, "original"))
     transaction.commit()
 
     try:
@@ -574,3 +583,163 @@ def test_skip_delete_row_in_postgresql_table_if_unique_primary_is_empty(
         )
         result = cursor.fetchone()
         assert result[0] == 1
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(DEBUG=True)
+def test_two_way_sync_writes_the_decimals_with_the_sync_that_raises_the_places(
+    enterprise_data_fixture, create_postgresql_test_table, synced_roles
+):
+    enterprise_data_fixture.enable_enterprise()
+    default_database = settings.DATABASES["default"]
+    user = enterprise_data_fixture.create_user()
+    database = enterprise_data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        two_way_sync=True,
+        synced_properties=["id", "decimal_col"],
+        postgresql_host=default_database["HOST"],
+        postgresql_username=default_database["USER"],
+        postgresql_password=default_database["PASSWORD"],
+        postgresql_port=default_database["PORT"],
+        postgresql_database=default_database["NAME"],
+        postgresql_table=create_postgresql_test_table,
+        postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+    )
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    field = data_sync.synced_properties.get(key="decimal_col").field.specific
+    FieldHandler().update_field(user=user, field=field, number_decimal_places=0)
+
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    field.refresh_from_db()
+    model = data_sync.table.get_model()
+    values = model.objects.order_by("id").values_list(f"field_{field.id}", flat=True)
+    assert (field.number_decimal_places, list(values)) == (
+        2,
+        [Decimal("99999999.22"), None],
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(DEBUG=True)
+def test_trashing_and_restoring_a_copy_keeps_the_source_rows(
+    enterprise_data_fixture,
+    create_postgresql_test_table,
+    synced_roles,
+):
+    enterprise_data_fixture.enable_enterprise()
+    default_database = settings.DATABASES["default"]
+    user = enterprise_data_fixture.create_user()
+
+    database = enterprise_data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        two_way_sync=True,
+        synced_properties=["id", "text_col"],
+        postgresql_host=default_database["HOST"],
+        postgresql_username=default_database["USER"],
+        postgresql_password=default_database["PASSWORD"],
+        postgresql_port=default_database["PORT"],
+        postgresql_database=default_database["NAME"],
+        postgresql_table=create_postgresql_test_table,
+        postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+    )
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    id_field = data_sync.synced_properties.get(key="id").field
+    copy = data_sync.table.get_model().objects.create(**{f"field_{id_field.id}": 1})
+
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    trashed_copy = TrashedRows.objects.get(row_ids=[copy.id])
+    TrashHandler.restore_item(user, "rows", trashed_copy.id, data_sync.table.id)
+
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT id FROM {create_postgresql_test_table} ORDER BY id")
+        assert cursor.fetchall() == [(1,), (2,)]
+
+
+def create_two_way_data_sync(enterprise_data_fixture, server):
+    enterprise_data_fixture.enable_enterprise()
+    user = enterprise_data_fixture.create_user()
+    database = enterprise_data_fixture.create_database_application(user=user)
+    data_sync = DataSyncHandler().create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        two_way_sync=True,
+        synced_properties=["id", "name"],
+        **server.source,
+    )
+    return data_sync, *data_sync.table.field_set.order_by("id")
+
+
+@pytest.mark.django_db
+@override_settings(BASEROW_POSTGRESQL_DATA_SYNC_STATEMENT_TIMEOUT=1, DEBUG=True)
+@patch(
+    "baserow.contrib.database.data_sync.postgresql_data_sync_type.SYNC_READ_MARGIN_SECONDS",
+    0,
+)
+def test_update_row_in_postgresql_table_gives_up_when_source_stops_answering(
+    enterprise_data_fixture, synced_roles
+):
+    with FakePostgreSQLServer("hang_commit") as server:
+        data_sync, id_field, name_field = create_two_way_data_sync(
+            enterprise_data_fixture, server
+        )
+        row = {f"field_{id_field.id}": 1, f"field_{name_field.id}": "name"}
+        data_sync_type = data_sync_type_registry.get_by_model(data_sync)
+
+        with pytest.raises(SyncError) as error:
+            data_sync_type.update_rows([row], data_sync, [name_field.id])
+
+    assert str(error.value) == "The PostgreSQL server did not answer in time."
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "mode,retries,failures",
+    [
+        ("hang_commit", 0, 1),
+        ("drop_commit", 0, 1),
+        ("reject_commit", 1, 0),
+        ("hang_insert", 1, 0),
+        ("drop_insert", 1, 0),
+    ],
+)
+@override_settings(BASEROW_POSTGRESQL_DATA_SYNC_STATEMENT_TIMEOUT=1, DEBUG=True)
+@patch(
+    "baserow.contrib.database.data_sync.postgresql_data_sync_type.SYNC_READ_MARGIN_SECONDS",
+    0,
+)
+def test_create_row_is_retried_unless_source_may_have_committed_it(
+    mode, retries, failures, enterprise_data_fixture, synced_roles
+):
+    task_context = Mock()
+    task_context.request.retries = 0
+    with FakePostgreSQLServer(mode) as server:
+        data_sync, _, name_field = create_two_way_data_sync(
+            enterprise_data_fixture, server
+        )
+        strategy = two_way_sync_strategy_type_registry.get(
+            data_sync_type_registry.get_by_model(data_sync).two_way_sync_strategy_type
+        )
+
+        strategy.rows_created(
+            task_context, [{"id": 1, f"field_{name_field.id}": "name"}], data_sync
+        )
+
+    assert task_context.retry.call_count == retries
+    notifications = Notification.objects.values_list("type", flat=True)
+    assert list(notifications) == ["two_way_sync_update_failed"] * failures
+    data_sync.refresh_from_db()
+    assert data_sync.two_way_sync_consecutive_failures == failures

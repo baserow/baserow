@@ -1,5 +1,5 @@
 <template>
-  <div class="form-view__field-wrapper">
+  <div ref="wrapper" class="form-view__field-wrapper">
     <div class="form-view__field">
       <div class="form-view__field-inner">
         <div class="form-view__field-name">
@@ -70,7 +70,7 @@ export default {
   },
   methods: {
     focus() {
-      this.$el.scrollIntoView({ behavior: 'smooth' })
+      this.$refs.wrapper.scrollIntoView({ behavior: 'smooth' })
       this.$emit('focussed')
     },
     isValid() {

@@ -43,6 +43,9 @@ from baserow.contrib.integrations.core.service_types import (
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
 )
+from baserow.contrib.integrations.google.service_types import (
+    GoogleGmailSendEmailServiceType,
+)
 from baserow.contrib.integrations.local_baserow.mixins import (
     UpdateRowRequiresRowIdMixin,
 )
@@ -72,6 +75,8 @@ from baserow.core.services.models import Service
 from baserow.core.services.registries import service_type_registry
 from baserow.core.services.types import DispatchResult
 from baserow.core.workflow_actions.models import WorkflowAction
+
+from .models import GoogleGmailSendEmailWorkflowAction
 
 
 class ActiveDataSourceIdField(serializers.IntegerField):
@@ -343,13 +348,19 @@ class BuilderWorkflowServiceActionType(
 
         if prop_name == "service":
             service = workflow_action.service.specific
-            return ServiceHandler().export_service(
+            serialized_service = ServiceHandler().export_service(
                 service,
                 import_export_config=import_export_config,
                 files_zip=files_zip,
                 storage=storage,
                 cache=cache,
             )
+            if getattr(import_export_config, "is_publishing", False):
+                # The result of a test run is what the editor shows next to
+                # the action. A published application only runs the action.
+                serialized_service["sample_data"] = None
+                serialized_service.pop("sample_data_table_ids", None)
+            return serialized_service
 
         return super().serialize_property(
             workflow_action,
@@ -632,3 +643,16 @@ class SlackWriteMessageWorkflowActionType(BuilderWorkflowServiceActionType):
     def get_pytest_params(self, pytest_data_fixture) -> Dict[str, int]:
         service = pytest_data_fixture.create_slack_write_message_service()
         return {"service": service}
+
+
+class GoogleGmailSendEmailWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_gmail_send_email"
+    model_class = GoogleGmailSendEmailWorkflowAction
+    service_type = GoogleGmailSendEmailServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleGmailSendEmailServiceType.model_class, integration=None
+            )
+        }

@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Turn off two-way data sync and make synced fields read-only when the workspace loses its data sync license, and refuse edits to synced fields right after two-way sync turns off",
+    "issue_origin": "github",
+    "issue_number": 7069,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-05"
+}

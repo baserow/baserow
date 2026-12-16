@@ -175,21 +175,22 @@ def test_row_page_can_add(data_fixture):
     row_1 = model.objects.create()
 
     # Success
-    row_page.can_add(user_1, user_1_websocket_id, table_1.id, row_1.id) is True
+    assert row_page.can_add(user_1, user_1_websocket_id, table_1.id, row_1.id) is True
 
     # Row doesn't exist
-    row_page.can_add(user_1, user_1_websocket_id, table_1.id, 999) is False
+    assert row_page.can_add(user_1, user_1_websocket_id, table_1.id, 999) is False
 
     # Table doesn't exist
-    row_page.can_add(user_1, user_1_websocket_id, 999, row_1.id) is False
+    assert row_page.can_add(user_1, user_1_websocket_id, 999, row_1.id) is False
 
     # User not in workspace
-    row_page.can_add(user_2, user_2_websocket_id, table_1.id, row_1.id) is False
+    assert row_page.can_add(user_2, user_2_websocket_id, table_1.id, row_1.id) is False
 
     # Permission denied
-    row_page.can_add(
-        AnonymousUser(), anonymous_websocket_id, table_1.id, row_1.id
-    ) is False
+    assert (
+        row_page.can_add(AnonymousUser(), anonymous_websocket_id, table_1.id, row_1.id)
+        is False
+    )
 
 
 @pytest.mark.websockets

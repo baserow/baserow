@@ -1,5 +1,77 @@
 # Changelog
 
+## Released 3.0.1
+
+### New features
+* [Builder] Form elements can now use the values of the form elements placed before them in formulas [#6504](https://github.com/baserow/baserow/issues/6504)
+* [Dashboard] Add a dashboard filter that lets viewers select a date or an inclusive date range to filter linked widgets. Dashboard editors can choose European, US, or ISO date formatting. [#6886](https://github.com/baserow/baserow/issues/6886)
+* [Dashboard] Add a numeric input format for dashboard filters [#6887](https://github.com/baserow/baserow/issues/6887)
+* [Integration] Keep API keys for the HTTP request action and HTTP data source in a write-only HTTP authentication integration [#6953](https://github.com/baserow/baserow/issues/6953)
+* [Builder] Choose options by typing in single-select dropdowns in Application Builder [#7022](https://github.com/baserow/baserow/issues/7022)
+* [Core] Add the POSTHOG_OPTIONS environment variable to override the Posthog settings
+* [Core] Choose newer models such as GPT-6.2, Claude Fable 5.2, Gemini 4 and Grok 4.7 when configuring AI providers. You can still enter an older model by name if your provider supports it.
+* [Core] Create templates from workspace applications and share them for others to install
+* [Core] Ho ho ho! Santa's Logistics now has a dashboard, festive automations, two helpful elves and fresh snow
+* [Core] Use Agent Builder to create AI agents that answer questions and run tasks in your workspace
+
+### Bug fixes
+* [Core] AI replies, emails and Airtable imports time out [#6931](https://github.com/baserow/baserow/issues/6931)
+  * AI replies have 60 seconds to finish after their 15-minute deadline. A tool already running may still finish after the chat is available again.
+  * Notification, invite and password reset emails time out after 60 seconds
+  * Airtable requests time out after 3 minutes
+* [Database] Faster row API when including only some fields [#6939](https://github.com/baserow/baserow/issues/6939)
+* [Core] Fix guided tour crashes during onboarding [#6941](https://github.com/baserow/baserow/issues/6941)
+* [Database] Turn off two-way data sync and make synced fields read-only when the workspace loses its data sync license, and refuse edits to synced fields right after two-way sync turns off [#7069](https://github.com/baserow/baserow/issues/7069)
+* [Builder] Creating and updating an Application Builder app can now be undone and redone, and both actions appear in the audit log
+* [Database] Changing what a data sync reads or turning on two-way sync now needs access to the new source, or the password or token again [#7059](https://github.com/baserow/baserow/issues/7059)
+* [Database] Closing or leaving an expanded row while a file is uploading no longer raises an error or adds the file to the wrong row.
+* [Database] Creating and updating rows no longer fails with a "column does not exist" error while trashed fields are permanently deleted.
+* [Database] Decode UTF-16 CSV files with a byte order mark and warn when a CSV file contains NUL characters
+* [Database] Fix an error when changing the type of a link row field that count, rollup or lookup fields go through
+* [Database] Fix database snapshots failing and duplicates losing lookup values when a lookup reads a link to a table whose primary field is a formula or lookup. [#7097](https://github.com/baserow/baserow/issues/7097)
+* [Database] Fix importing a file whose header row contains NUL characters
+* [Database] Fix an error when saving a formula that uses isblank on a file field or a lookup that returns a list.
+* [Database] Fix errors in views whose filters or colour conditions use a field the page does not have
+* [Database] Fix search and "contains" filters on tables whose date fields were imported with an unsupported date or time format [#7053](https://github.com/baserow/baserow/issues/7053)
+* [Builder] Fixes the error page breaking on the preview domain and when a published application fails to load
+* [Database] Fixes an error when a linked row's cell or modal is closed while the linked row is opening
+* [Database] Fixes errors and leftover state when switching the table type in the create table modal, and shows the error when a restored data sync fails
+* [Core] Fixes errors in other open tabs about workspace members after creating a workspace
+* [Builder] Fixed a server error when loading data sources for an element the user cannot access.
+* [Core] Fixes the code action failing on Cloudron
+* [Automation] Fixes the table of a row trigger being cleared when you test the trigger [#7005](https://github.com/baserow/baserow/issues/7005)
+* [Database] Formulas now turn file values into their file names when used as text, so isblank works on files and on a single file from index, and join lists file names. totext of a file no longer returns the raw file JSON.
+* [Builder] Harden the builder page element, data source and workflow action endpoints on published applications
+* [Builder] Harden user source login handling on published applications
+* [Builder] Harden workflow action dispatch permission checks on published applications
+* [Database] iCal, GitLab and Jira data syncs check every address they connect to, including redirects, and sync errors show fixed messages [#7066](https://github.com/baserow/baserow/issues/7066)
+* [Automation] Fix published webhook and email triggers that stopped starting their workflow after a test run
+* [Core] Keep the default Sentry error filters when the Sentry config is extended
+* [Builder] Logging out of a published application now also signs the visitor out in their other tabs
+* [Core] Logging out of Baserow now also signs that login out in your other tabs
+* [Database] PostgreSQL data sync now keeps the decimals of numbers, syncs Infinity and NaN values as empty cells, and no longer offers columns it cannot sync. [#7064](https://github.com/baserow/baserow/issues/7064)
+* [Database] PostgreSQL data sync now recognises Baserow's own database server under any address, including read replicas. [#7037](https://github.com/baserow/baserow/issues/7037)
+* [Builder] Published application pages now show an error message instead of failing silently when a data refresh is refused, and app users of different applications no longer share one request limit
+* [Core] Real-time connections no longer close when they receive a malformed message
+* [Database] Reject a null header when creating a table from data instead of failing the import job
+* [Database] Rename imported headers that are empty or duplicates once NUL characters are removed
+* [Database] Rows no longer fail to load with a "column does not exist" error while trashed fields are permanently deleted.
+* [Database] Searching a gallery or timeline view while rows load no longer reports an error.
+* [Core] Signing out no longer raises an error when another tab already renewed or ended the session, and signing out with an expired session opens the login page instead of the "User session expired" error page
+* [Automation] Stop the inbound email receiver from sending DMARC and TLS reports to sender domains
+* [Database] Synced rows whose source key is 0, empty or false now keep their id and what you added to them instead of being deleted and re-added on every sync, and synced tables no longer get duplicate rows when syncs overlap. Existing duplicates are moved to the trash on the next sync, also with row deletion turned off, and can be restored from there [#7061](https://github.com/baserow/baserow/issues/7061)
+* [Core] The two-factor sign-in screen now shows a message when the code can't be checked (network or server error), is incomplete or the sign-in has expired, instead of clearing the code silently. [#7055](https://github.com/baserow/baserow/issues/7055)
+* [Database] Viewers and commenters now see footer totals of a grid view that filters on a hidden field.
+
+### Refactors
+* [Automation] Clean up old automation run history in small batches, so the cleanup keeps up even when a lot of history has built up.
+* [Automation] Faster webhook trigger lookups on large instances
+
+### Breaking API changes
+* [Builder] Form element formulas can no longer read the element itself or form elements placed after it [#6504](https://github.com/baserow/baserow/issues/6504)
+* [Core] Baserow now uses Iconoir 7.12.2. If you load a custom frontend plugin through `ADDITIONAL_MODULES`, update any renamed or removed Iconoir 6 CSS classes so their icons remain visible. For example, replace `iconoir-db` with `iconoir-database` and `iconoir-cancel` with `iconoir-xmark`. [Iconoir 7 migration notes](https://github.com/iconoir-icons/iconoir/releases/tag/v7.0.0) [#6868](https://github.com/baserow/baserow/issues/6868)
+
+
 ## Released 3.0.0
 
 ### New features

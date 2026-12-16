@@ -28,3 +28,10 @@ class AIFieldPromptInvalidError(Exception):
     Raised when an AI field's prompt formula is broken (unparseable or references a
     field that no longer exists), so values cannot be generated.
     """
+
+
+class AIFieldReadOnlyError(Exception):
+    """
+    Raised when values are generated for a read-only AI field, like one kept in
+    sync by a data sync.
+    """

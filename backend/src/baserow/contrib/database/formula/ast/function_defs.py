@@ -270,6 +270,7 @@ def register_formula_functions(registry):
     registry.register(BaserowArrayUnique())
     registry.register(BaserowArrayLength())
     registry.register(BaserowArrayJoinValues())
+    registry.register(BaserowArrayJoinFileVisibleNames())
     registry.register(BaserowArraySlice())
     registry.register(BaserowFirst())
     registry.register(BaserowLast())
@@ -1013,11 +1014,15 @@ class BaserowSplitPart(ThreeArgumentBaserowFunction):
     def to_django_expression(
         self, arg1: Expression, arg2: Expression, arg3: Expression
     ) -> Expression:
+        # Positions that truncate to 0 or don't fit in an integer fail the whole
+        # query. Postgres sorts NaN above every number, so the upper bound
+        # catches it too.
         return Case(
             When(
                 condition=(
-                    LessThanEqualOrExpr(
-                        arg3, Value(0), output_field=fields.BooleanField()
+                    LessThanExpr(arg3, Value(1), output_field=fields.BooleanField())
+                    | GreaterThanExpr(
+                        arg3, Value(2147483647), output_field=fields.BooleanField()
                     )
                 ),
                 then=Value(""),
@@ -2734,6 +2739,28 @@ class BaserowArrayJoinValues(TwoArgumentBaserowFunction):
         return JSONBArrayJoinValues(arg1, arg2)
 
 
+class BaserowArrayJoinFileVisibleNames(BaserowArrayJoinValues):
+    """
+    Internal function used to cast a list of files to text.
+    """
+
+    type = "array_join_file_visible_names"
+
+    def to_django_expression(self, arg1: Expression, arg2: Expression) -> Expression:
+        # A file list holds each file directly. array_agg nests each file, or
+        # each linked row's file list, under `value`.
+        return JSONBArrayJoinValues(
+            arg1,
+            arg2,
+            item_sql="COALESCE(t.elem->>'visible_name', "
+            "t.elem->'value'->>'visible_name', "
+            "(SELECT string_agg(f.file->>'visible_name', ', ' ORDER BY f.rn) "
+            "FROM jsonb_array_elements(CASE jsonb_typeof(t.elem->'value') "
+            "WHEN 'array' THEN t.elem->'value' ELSE '[]'::jsonb END) "
+            "WITH ORDINALITY AS f(file, rn)))",
+        )
+
+
 class BaserowFilter(TwoArgumentBaserowFunction):
     type = "filter"
     arg1_type = [BaserowFormulaValidType]
@@ -2950,6 +2977,8 @@ class BaserowAggJoin(TwoArgumentBaserowFunction):
         arg2: BaserowExpression[BaserowFormulaValidType],
     ) -> BaserowExpression[BaserowFormulaType]:
         if isinstance(arg1.expression_type, BaserowFormulaArrayType):
+            if arg1.expression_type.holds_files:
+                return BaserowArrayJoinFileVisibleNames()(arg1, arg2)
             return BaserowArrayJoinValues()(arg1, arg2)
         return func_call.with_valid_type(BaserowFormulaTextType())
 
@@ -3205,12 +3234,14 @@ class BaserowJsonbExtractPathText(BaserowFunctionDefinition):
     def to_django_expression_given_args(
         self, expr_args: List[WrappedExpressionWithMetadata], *args, **kwargs
     ) -> WrappedExpressionWithMetadata:
-        return WrappedExpressionWithMetadata(
+        # Keep the args' joins, so a lookup of files can still be aggregated.
+        return WrappedExpressionWithMetadata.from_args(
             Func(
                 *[e.expression for e in expr_args],
                 function="jsonb_extract_path_text",
                 output_field=fields.TextField(),
-            )
+            ),
+            expr_args,
         )
 
     def __call__(

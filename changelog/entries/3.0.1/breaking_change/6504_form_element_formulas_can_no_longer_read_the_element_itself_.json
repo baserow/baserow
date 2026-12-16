@@ -1,0 +1,9 @@
+{
+    "type": "breaking_change",
+    "message": "Form element formulas can no longer read the element itself or form elements placed after it",
+    "issue_origin": "github",
+    "issue_number": 6504,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-07"
+}

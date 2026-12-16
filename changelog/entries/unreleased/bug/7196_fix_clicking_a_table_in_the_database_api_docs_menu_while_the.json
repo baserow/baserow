@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix clicking a table in the database API docs menu while the page is still loading throwing an error",
+    "issue_origin": "github",
+    "issue_number": 7196,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-15"
+}

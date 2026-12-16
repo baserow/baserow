@@ -31,7 +31,13 @@ describe('SlackWriteMessageServiceForm', () => {
     // from `$attrs`, which is what that fallthrough relies on.
     await testApp.store.dispatch('integration/forceCreate', {
       application: application(),
-      integration: { id: 9, type: 'slack_bot', name: 'Bot', order: '1' },
+      integration: {
+        id: 9,
+        application_id: APPLICATION_ID,
+        type: 'slack_bot',
+        name: 'Bot',
+        order: '1',
+      },
     })
 
     const wrapper = await testApp.mount(SlackWriteMessageServiceForm, {

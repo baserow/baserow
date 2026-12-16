@@ -20,9 +20,15 @@ from baserow.contrib.database.table.operations import (
     CreateRowDatabaseTableOperationType,
 )
 from baserow.contrib.integrations.core.constants import BODY_TYPE, HTTP_METHOD
+from baserow.contrib.integrations.core.http_auth import (
+    URLNotOnBaseURL,
+    get_key_placement,
+    join_url,
+)
 from baserow.contrib.integrations.core.models import (
     CoreHTTPRequestService,
     CoreSMTPEmailService,
+    HTTPAuthIntegration,
 )
 from baserow.contrib.integrations.local_baserow.mixins import (
     LocalBaserowTableServiceFilterableMixin,
@@ -270,8 +276,40 @@ class HTTPRequestAgentActionType(AgentActionType):
                     values[f"{field}.{position}"] = resolved_values[
                         f"{prefix}_{row.id}"
                     ]
+        base_url = self._get_base_url(service)
+        if base_url is not None:
+            # Joined here so that the approver reads, and the checks below
+            # look at, the address the request is sent to.
+            try:
+                values["url"] = join_url(values["url"], base_url)
+            except URLNotOnBaseURL as exc:
+                raise ToolInputError(
+                    f"This request can only be sent to {base_url}.",
+                    hint="Change only the part of the address the inputs describe.",
+                ) from exc
         self._check_request(action, service, values)
         return values
+
+    def _get_http_auth(
+        self, service: CoreHTTPRequestService
+    ) -> HTTPAuthIntegration | None:
+        """
+        :return: The service's HTTP authentication, or None without one.
+        """
+
+        if not service.integration_id:
+            return None
+        integration = service.integration.specific
+        return integration if isinstance(integration, HTTPAuthIntegration) else None
+
+    def _get_base_url(self, service: CoreHTTPRequestService) -> str | None:
+        """
+        :return: The base URL of the service's HTTP authentication, which the
+            request's URL is joined to, or None without one.
+        """
+
+        integration = self._get_http_auth(service)
+        return integration.base_url if integration else None
 
     def _check_request(
         self,
@@ -400,18 +438,18 @@ class HTTPRequestAgentActionType(AgentActionType):
         """
 
         try:
-            fixed = _split_as_sent(
-                ensure_string(
-                    resolve_formula(
-                        service.url,
-                        formula_runtime_function_registry,
-                        AgentActionDispatchContext(
-                            workspace=action.agent.workspace,
-                            tool_inputs={item["id"]: "" for item in action.inputs},
-                        ),
-                    )
+            url = ensure_string(
+                resolve_formula(
+                    service.url,
+                    formula_runtime_function_registry,
+                    AgentActionDispatchContext(
+                        workspace=action.agent.workspace,
+                        tool_inputs={item["id"]: "" for item in action.inputs},
+                    ),
                 )
             )
+            base_url = self._get_base_url(service)
+            fixed = _split_as_sent(url if base_url is None else join_url(url, base_url))
             return fixed if fixed.hostname else None
         # The empty-input URL may not resolve, or not parse.
         except Exception:
@@ -457,6 +495,20 @@ class HTTPRequestAgentActionType(AgentActionType):
                 row.key: shown(f"{field}.{position}")
                 for position, row in enumerate(rows)
                 if f"{field}.{position}" in resolved_values
+            }
+        integration = self._get_http_auth(service)
+        if integration is not None:
+            # The key is added when the request is sent, and wins over a row of
+            # the same name: the approver reads that the call carries one.
+            place, name = get_key_placement(integration)
+            field = "query_params" if place == "query" else "headers"
+            values[field] = {
+                name: HIDDEN_VALUE,
+                **{
+                    key: value
+                    for key, value in values[field].items()
+                    if key.lower() != name.lower()
+                },
             }
         values["body_type"] = service.body_type
         if "body_content" in resolved_values:

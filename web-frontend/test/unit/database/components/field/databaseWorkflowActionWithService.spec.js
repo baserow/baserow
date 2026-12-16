@@ -111,6 +111,30 @@ describe('DatabaseWorkflowActionWithService', () => {
     expect(dropdown.props('integrations').map((i) => i.name)).toEqual(['Bot'])
   })
 
+  test('a Gmail action lets the database editor edit its Google integration', async () => {
+    await seedApplications()
+    const database = testApp.store.getters['application/get'](OWN_DATABASE_ID)
+    await testApp.store.dispatch('integration/forceCreate', {
+      application: database,
+      integration: {
+        id: 8,
+        application_id: OWN_DATABASE_ID,
+        type: 'google',
+        name: 'Google account',
+        order: '1',
+      },
+    })
+
+    const wrapper = await mountAction('google_gmail_send_email', {}, database)
+    await flushPromises()
+
+    expect(
+      wrapper
+        .find('[aria-label="integrationDropdown.editIntegration"]')
+        .exists()
+    ).toBe(true)
+  })
+
   test('the form fetches nothing itself', async () => {
     // The cards are hidden rather than unmounted, so a fetch tied to this
     // form's own `created` runs once for the life of the editor and can never

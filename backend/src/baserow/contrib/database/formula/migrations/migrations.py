@@ -144,6 +144,75 @@ def all_aggregate_formulas(formulas: QuerySet) -> Q:
     return Q(id__in=aggregate_formula_ids)
 
 
+def formula_ids_casting_files_to_text() -> Set[int]:
+    """
+    Returns the ids of the formulas that cast a file value to text or join files.
+    A list of files used to become raw JSON, and a single file or a join of files
+    became "", so these formulas now compile to a different internal formula that
+    reads the visible names.
+    """
+
+    from baserow.contrib.database.fields.field_cache import FieldCache
+    from baserow.contrib.database.fields.models import (
+        Field,
+        FileField,
+        FormulaField,
+    )
+    from baserow.contrib.database.formula.types.typer import (
+        calculate_typed_expression,
+    )
+
+    # Only formulas that cast to text or join, and reference a file field, or a formula
+    # giving files, can change. Same-table formulas are inlined, so their file
+    # field ids appear in the internal formula too.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"""
+            SELECT DISTINCT formula.field_ptr_id
+            FROM {FormulaField._meta.db_table} formula
+            CROSS JOIN LATERAL regexp_matches(
+                formula.internal_formula, 'field_([0-9]{{1,18}})', 'g'
+            ) AS found
+            JOIN {Field._meta.db_table} field ON field.id = found[1]::bigint
+            LEFT JOIN {FileField._meta.db_table} file
+                ON file.field_ptr_id = field.id
+            LEFT JOIN {FormulaField._meta.db_table} referenced
+                ON referenced.field_ptr_id = field.id
+            WHERE (
+                formula.internal_formula LIKE '%%totext(%%'
+                OR formula.internal_formula LIKE '%%get_single_select_value(%%'
+                OR formula.internal_formula LIKE '%%array_join_values(%%'
+            )
+            AND (
+                file.field_ptr_id IS NOT NULL
+                OR referenced.formula_type = 'single_file'
+                OR referenced.array_formula_type = 'single_file'
+            )
+            """  # noqa: S608
+        )
+        candidate_ids = [row[0] for row in cursor.fetchall()]
+
+    field_cache = FieldCache()
+    formula_ids = set()
+    candidates = FormulaField.objects_and_trash.filter(
+        id__in=candidate_ids
+    ).select_related("table")
+    for formula in candidates:
+        try:
+            internal_formula = str(calculate_typed_expression(formula, field_cache))
+        except BaserowFormulaException:
+            continue
+        if (
+            "visible_name" in internal_formula
+            and internal_formula != formula.internal_formula
+        ):
+            formula_ids.add(formula.id)
+    return formula_ids
+
+
+FORMULAS_CASTING_FILES_TO_TEXT = SelectedOncePerRun(formula_ids_casting_files_to_text)
+
+
 # A list containing all Baserow formula versions and how to migrate to them. The last
 # item in the last is always the latest formula version. The versions in this list
 # must increment by one per version.
@@ -213,6 +282,14 @@ FORMULA_MIGRATIONS = FormulaMigrations(
             recalculate_formula_attributes_for=NO_FORMULAS,
             recalculate_field_dependencies_for=FORMULAS_WITH_STALE_FIELD_REFERENCES,
             recalculate_cell_values_for=FORMULAS_WITH_STALE_FIELD_REFERENCES,
+            force_recreate_formula_columns_for=NO_FORMULAS,
+        ),
+        FormulaMigration(
+            version=8,
+            # v8 casts and joins file values as their visible names, not JSON or "".
+            recalculate_formula_attributes_for=FORMULAS_CASTING_FILES_TO_TEXT,
+            recalculate_field_dependencies_for=NO_FORMULAS,
+            recalculate_cell_values_for=FORMULAS_CASTING_FILES_TO_TEXT,
             force_recreate_formula_columns_for=NO_FORMULAS,
         ),
     ]

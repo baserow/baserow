@@ -564,7 +564,16 @@ class RuntimeFormulaActionParameters(serializers.Serializer):
     )
 
 
+class ViewActionParameters(serializers.Serializer):
+    view_id = serializers.IntegerField(min_value=1)
+    previous_turns = DraftTurnSerializer(many=True, max_length=4, required=False)
+
+
 ACTION_PARAMETERS = {
+    "edit_view_filters": ViewActionParameters,
+    "add_row_color": ViewActionParameters,
+    "edit_view_sorts": ViewActionParameters,
+    "edit_view_group_bys": ViewActionParameters,
     "update_service_filters": ServiceFiltersRequestSerializer,
     "draft_service_filters": DraftServiceFiltersRequestSerializer,
     "generate_runtime_formula": RuntimeFormulaActionParameters,

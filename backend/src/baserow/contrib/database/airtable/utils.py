@@ -1,15 +1,27 @@
 import json
 import re
-from typing import Any, Optional, Union
+import tempfile
+from typing import Any, Callable, Iterable, Iterator, Optional, Union
 
+from django.conf import settings
+
+import ijson
 from requests import Response
+from requests.exceptions import JSONDecodeError as RequestsJSONDecodeError
 
 from baserow.contrib.database.airtable.constants import (
     AIRTABLE_DATE_FILTER_VALUE_MAP,
     AIRTABLE_MAX_DURATION_VALUE,
 )
 from baserow.contrib.database.airtable.exceptions import AirtableSkipFilter
-from baserow.core.utils import get_value_at_path, remove_invalid_surrogate_characters
+from baserow.core.import_export.utils import load_json_with_large_lists
+from baserow.core.utils import (
+    get_value_at_path,
+    remove_invalid_surrogate_characters,
+    remove_invalid_surrogate_characters_in_chunks,
+)
+
+AIRTABLE_DOWNLOAD_CHUNK_SIZE = 1024 * 1024
 
 
 def extract_share_id_from_url(public_base_url: str) -> str:
@@ -108,6 +120,100 @@ def parse_json_and_remove_invalid_surrogate_characters(response: Response) -> di
         # the original json didn't contain invalid surrogate characters.
         json_decoded_content = response.json()
 
+    return json_decoded_content
+
+
+class _ChunksFile:
+    """
+    Makes chunks readable like a file opened in binary mode, for a parser that
+    expects one.
+    """
+
+    def __init__(self, chunks: Iterable[bytes]):
+        self._chunks = iter(chunks)
+        self._buffer = b""
+
+    def read(self, size: int) -> bytes:
+        while len(self._buffer) < size:
+            chunk = next(self._chunks, None)
+            if chunk is None:
+                break
+            self._buffer += chunk
+        data, self._buffer = self._buffer[:size], self._buffer[size:]
+        return data
+
+
+def _replace_large_lists(
+    value: Any, path: list[str], function: Callable[[Iterator[Any]], Any]
+) -> Any:
+    if not path:
+        return function(iter(value)) if isinstance(value, list) else value
+    key, remaining_path = path[0], path[1:]
+    if key == "item" and isinstance(value, list):
+        for index, item in enumerate(value):
+            value[index] = _replace_large_lists(item, remaining_path, function)
+    elif isinstance(value, dict) and key in value:
+        value[key] = _replace_large_lists(value[key], remaining_path, function)
+    return value
+
+
+def parse_large_json_and_remove_invalid_surrogate_characters(
+    response: Response, large_lists: dict[str, Callable[[Iterator[Any]], Any]]
+) -> dict:
+    """
+    Does the same as `parse_json_and_remove_invalid_surrogate_characters`, but
+    without having the response and the lists that can be large in memory. The
+    response is downloaded and parsed in chunks.
+
+    :param response: The response from the request to Airtable. It must have been
+        requested with `stream=True`.
+    :param large_lists: The function to call for every list that can be large, by
+        the path of the list, like `data.rows`. See `load_json_with_large_lists`.
+    :return: Parsed JSON from the response, with the lists replaced.
+    """
+
+    with tempfile.TemporaryFile(dir=settings.FILE_UPLOAD_TEMP_DIR) as raw_file:
+
+        def download() -> Iterator[bytes]:
+            for chunk in response.iter_content(chunk_size=AIRTABLE_DOWNLOAD_CHUNK_SIZE):
+                raw_file.write(chunk)
+                yield chunk
+
+        chunks = download()
+        try:
+            return load_json_with_large_lists(
+                _ChunksFile(
+                    text.encode("utf-8")
+                    for text in remove_invalid_surrogate_characters_in_chunks(
+                        chunks, response.encoding
+                    )
+                ),
+                large_lists,
+            )
+        except ijson.JSONError:
+            # Parsing in chunks is stricter than parsing everything at once, for
+            # example about the size of a number. Such a response is parsed like
+            # before, which takes more memory.
+            for _ in chunks:
+                pass
+            raw_file.seek(0)
+            content = raw_file.read()
+
+    try:
+        json_decoded_content = json.loads(
+            remove_invalid_surrogate_characters(content, response.encoding)
+        )
+    except json.decoder.JSONDecodeError:
+        try:
+            json_decoded_content = json.loads(content)
+        # Also when it can't be decoded, like an error page in another encoding.
+        except (json.decoder.JSONDecodeError, UnicodeDecodeError) as exception:
+            # The same exception as `response.json()` raises, because that one is
+            # reported as Airtable not being reachable.
+            raise RequestsJSONDecodeError(str(exception), "", 0) from exception
+
+    for path, function in large_lists.items():
+        _replace_large_lists(json_decoded_content, path.split("."), function)
     return json_decoded_content
 
 

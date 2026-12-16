@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Any, Dict, Optional
 
+from django.contrib.auth.models import AbstractUser
 from django.db.models import DateTimeField
 from django.urls import URLResolver
 
@@ -100,10 +101,29 @@ class OAuthAccountIntegrationTypeMixin:
             for name in self.model_class.get_connection_fields()
         ]
 
+    def get_sign_in_creation_values(self) -> dict:
+        """
+        :return: The values an integration a sign-in creates starts with, so
+            the client the sign-in went through is the one it keeps using.
+        """
+
+        return {}
+
     def get_api_urls(self) -> list[URLResolver]:
         # The sign-in endpoints are shared by every OAuth account type, and
         # registered once by the integrations plugin.
         return []
+
+    def is_enabled(self, user: AbstractUser | None = None) -> bool:
+        """
+        Whether accounts of this type can be connected. The sign-in endpoints
+        answer as if a disabled type didn't exist.
+
+        :param user: Who asks, when there's someone.
+        :return: True unless the type is switched off, e.g. by a feature flag.
+        """
+
+        return True
 
     def supports_application_type(self, application_type) -> bool:
         """

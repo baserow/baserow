@@ -6,7 +6,10 @@ from django.utils import timezone
 import pytest
 from freezegun import freeze_time
 
-from baserow.contrib.automation.history.constants import HistoryStatusChoices
+from baserow.contrib.automation.history.constants import (
+    HISTORY_CLEANUP_TIME_LIMIT_SECONDS,
+    HistoryStatusChoices,
+)
 from baserow.contrib.automation.workflows.constants import (
     WORKFLOW_DIRTY_CACHE_KEY,
 )
@@ -425,3 +428,15 @@ def test_automation_periodic_cleanup_does_not_resume_a_timed_out_run(
     node_history.refresh_from_db()
     assert node_history.status == HistoryStatusChoices.ERROR
     assert node_history.workflow_history.status == HistoryStatusChoices.ERROR
+
+
+@pytest.mark.django_db
+@patch.object(AutomationWorkflowHandler, "clear_old_history")
+def test_automation_periodic_cleanup_clears_the_history_on_a_time_limit(
+    mock_clear_old_history,
+):
+    automation_periodic_cleanup()
+
+    mock_clear_old_history.assert_called_once_with(
+        time_limit=HISTORY_CLEANUP_TIME_LIMIT_SECONDS
+    )

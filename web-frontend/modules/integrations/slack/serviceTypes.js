@@ -38,10 +38,12 @@ export class SlackWriteMessageServiceType extends WorkflowActionServiceTypeMixin
     if (!service.integration_id) {
       return this.app.$i18n.t('serviceType.slackWriteMessageMissingIntegration')
     }
-    if (!service.channel?.length) {
+    // We check undefined because the channel and the message are not returned
+    // in public mode, the properties are just ignored.
+    if (service.channel !== undefined && !service.channel?.length) {
       return this.app.$i18n.t('serviceType.slackWriteMessageMissingChannel')
     }
-    if (!service.text?.formula?.length) {
+    if (service.text !== undefined && !service.text?.formula?.length) {
       return this.app.$i18n.t('serviceType.slackWriteMessageMissingMessage')
     }
     return super.getErrorMessage({ service })

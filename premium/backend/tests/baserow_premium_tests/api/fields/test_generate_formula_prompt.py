@@ -26,6 +26,7 @@ def test_if_prompt_contains_all_formula_functions():
         "many_to_many_count",
         "array_length",
         "array_join_values",
+        "array_join_file_visible_names",
     ]
 
     for function in formula_function_registry.registry.keys():

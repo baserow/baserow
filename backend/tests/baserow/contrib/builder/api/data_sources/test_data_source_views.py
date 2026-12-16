@@ -3247,7 +3247,7 @@ def test_dispatch_data_sources_view(
 
     assert response.status_code == 200
     assert response.json() == mock_service_contents
-    mock_get_page.assert_called_once_with(str(mock_page_id))
+    mock_get_page.assert_called_once_with(str(mock_page_id), base_queryset=None)
     mock_builder_dispatch_context.assert_called_once_with(
         ANY, mock_page, only_expose_public_allowed_properties=False
     )
