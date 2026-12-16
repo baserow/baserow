@@ -22,7 +22,12 @@ import sampleSize from 'lodash/sampleSize'
 import uniq from 'lodash/uniq'
 import { SIDEBAR_TYPES } from '@baserow/modules/core/utils/constants'
 import TemplateService from '@baserow/modules/core/services/template'
-import { viewSuggestions } from '@baserow/modules/database/utils/fieldSuggestions'
+import FieldService from '@baserow/modules/database/services/field'
+import {
+  applicationSuggestions,
+  pickSuggestionTable,
+  viewSuggestions,
+} from '@baserow/modules/database/utils/fieldSuggestions'
 import KumaInlinePrompt from '@baserow_enterprise/components/assistant/KumaInlinePrompt'
 
 const props = defineProps({
@@ -33,25 +38,61 @@ const props = defineProps({
   fields: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['dismissed', 'handoff'])
-const { $bus, $client, $registry } = useNuxtApp()
+const { $bus, $client, $registry, $hasPermission } = useNuxtApp()
 const store = useStore()
 const router = useRouter()
 const route = useRoute()
 const { t, tm, rt } = useI18n()
-const templates = ref([])
+const contextual = ref(null)
 onMounted(async () => {
-  if (props.kind !== 'database') return
+  if (props.kind === 'view' || props.kind === 'table') return
   try {
-    const { data } = await TemplateService($client).fetchAll()
-    const names = data
-      .flatMap(({ templates }) => templates)
-      .filter((template) => template.open_application === null && template.name)
-      .map((template) => template.name)
-    templates.value = sampleSize(uniq(names), 3)
+    contextual.value =
+      props.kind === 'database'
+        ? await templateSuggestions()
+        : await workspaceSuggestions()
   } catch (error) {
-    error.handler?.handled()
+    if (!error.handler) throw error
+    error.handler.handled()
+    contextual.value = []
   }
 })
+
+async function templateSuggestions() {
+  const { data } = await TemplateService($client).fetchAll()
+  const names = data
+    .flatMap(({ templates }) => templates)
+    .filter((template) => template.open_application === null && template.name)
+    .map((template) => template.name)
+  return sampleSize(uniq(names), 3).map((name) =>
+    t('fieldSuggestions.templateDatabase', { name })
+  )
+}
+
+async function workspaceSuggestions() {
+  const { workspace, kind } = props
+  const table = pickSuggestionTable(
+    store.getters['application/getAllOfWorkspace'](workspace),
+    store.getters['table/getSelectedId'],
+    (table) =>
+      $hasPermission('database.table.read', table, workspace.id) &&
+      $hasPermission('database.table.list_rows', table, workspace.id) &&
+      $hasPermission('database.table.list_fields', table, workspace.id)
+  )
+  if (!table) return []
+
+  // Loading through the field store would replace the open table's fields.
+  const fields = store.getters['field/isLoadedForTable'](table.id)
+    ? store.getters['field/getAll']
+    : (await FieldService($client).fetchAll(table.id)).data
+  return applicationSuggestions(
+    kind,
+    table,
+    fields,
+    $registry.getAll('viewFilter'),
+    t
+  )
+}
 
 const title = computed(() =>
   t('kumaCreation.' + props.kind, {
@@ -69,16 +110,6 @@ const suggestions = computed(() => {
       t
     )
   }
-  if (props.kind === 'database') {
-    return [
-      ...templates.value.map((name) =>
-        t('fieldSuggestions.templateDatabase', { name })
-      ),
-      ...sampleSize(['projectTracker', 'eventPlanning', 'bookCatalog'], 3).map(
-        (key) => t('fieldSuggestions.' + key)
-      ),
-    ].slice(0, 3)
-  }
   if (props.kind === 'table') {
     const examples = sampleSize(
       ['taskTable', 'contactTable', 'expenseTable'],
@@ -94,9 +125,19 @@ const suggestions = computed(() => {
       )
     return examples.slice(0, 3)
   }
-  return sampleSize(tm('kumaCreation.' + props.kind + 'Examples'), 3).map(
-    (example) => rt(example)
-  )
+  if (!contextual.value) return []
+  const remaining = 3 - contextual.value.length
+  const generic =
+    props.kind === 'database'
+      ? sampleSize(
+          ['projectTracker', 'eventPlanning', 'bookCatalog'],
+          remaining
+        ).map((key) => t('fieldSuggestions.' + key))
+      : sampleSize(
+          tm('kumaCreation.' + props.kind + 'Examples'),
+          remaining
+        ).map((example) => rt(example))
+  return [...contextual.value, ...generic]
 })
 
 async function openChat(text, send) {

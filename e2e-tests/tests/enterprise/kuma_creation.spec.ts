@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { createField } from "../../fixtures/database/field";
 import { createProjectsTable, enableKuma } from "../../fixtures/kumaEditor";
 import { baserowConfig } from "../../playwright.config";
 import { createAgent } from "../../fixtures/agent/agent";
@@ -16,11 +17,18 @@ async function openCreation(page: Page, name: string) {
     .click();
 }
 
-test("Kuma offers an editable example for each application type", async ({
+test("Kuma offers editable examples from the workspace for each application type", async ({
   workspacePage,
   page,
 }) => {
-  await enableKuma(workspacePage.workspace);
+  const table = await createProjectsTable(workspacePage.workspace);
+  await createField(
+    workspacePage.user,
+    "Stage",
+    "single_select",
+    { select_options: [{ value: "In review", color: "blue" }] },
+    table
+  );
   await workspacePage.goto();
   const modal = page.locator(".modal__box:visible");
   for (const type of [
@@ -36,7 +44,13 @@ test("Kuma offers an editable example for each application type", async ({
       .click();
     const card = modal.locator(".kuma-inline-prompt__card");
     await expect(card.getByRole("textbox")).toBeFocused();
-    const example = card.locator(".kuma-inline-prompt__suggestion").first();
+    const examples = card.locator(".kuma-inline-prompt__suggestion");
+    await expect(examples).toHaveCount(3);
+    const example = examples.first();
+    if (type !== "Database") {
+      await expect(example).toContainText("Projects where Stage is In review");
+      await expect(examples.nth(1)).toContainText("Projects");
+    }
     const text = await example.innerText();
     await example.click();
     await expect(card.getByRole("textbox")).toHaveValue(text.trim());
@@ -174,6 +188,7 @@ test("creation from All workspaces opens the right workspace before handing off"
     .click();
   await page.getByRole("button", { name: "With Kuma AI", exact: true }).click();
   const card = page.locator(".kuma-inline-prompt__card");
+  await expect(card.locator(".kuma-inline-prompt__suggestion")).toHaveCount(3);
   await card.getByRole("textbox").fill("Compare project budgets");
   await card.getByText("Chat about this").click();
   await expect(
