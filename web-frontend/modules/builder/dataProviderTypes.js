@@ -1035,6 +1035,16 @@ export class FormDataProviderType extends DataProviderType {
     )
   }
 
+  // Resolving a dynamic label could read form values, including passwords.
+  // Use only literal text for both searchable names and saved references.
+  getInputName(input) {
+    const { formula, mode } = input.label || input.placeholder || {}
+    const literal = formula?.trim().match(/^(['"])((?:\\.|(?!\1)[^\\])*)\1$/s)
+    const name =
+      mode === 'raw' ? formula : literal?.[2].replace(/\\(['"\\])/g, '$1')
+    return name?.trim() || this.app.$registry.get('element', input.type).name
+  }
+
   getDataSchema(applicationContext) {
     const { page, element: targetElement } = applicationContext
     const accessibleFormElements = this.formElementsInNamespacePath(
@@ -1051,7 +1061,7 @@ export class FormDataProviderType extends DataProviderType {
       properties: Object.fromEntries(
         accessibleFormElements.map((element) => {
           const elementType = this.app.$registry.get('element', element.type)
-          const name = elementType.getDisplayName(element, applicationContext)
+          const name = this.getInputName(element)
           return [
             element.id,
             {
@@ -1079,9 +1089,7 @@ export class FormDataProviderType extends DataProviderType {
       // An element that exists is named as the data explorer names it, also
       // when the formula can't read it, like a form element placed after the
       // target: the reference is invalid and its name helps to find it.
-      return this.app.$registry
-        .get('element', element.type)
-        .getDisplayName(element, applicationContext)
+      return this.getInputName(element)
     }
 
     return super.getPathTitle(applicationContext, pathParts)
@@ -1165,28 +1173,42 @@ export class PreviousActionDataProviderType extends DataProviderType {
     return getValueAtPath(dispatchResult, preparedPath)
   }
 
-  getNodes(applicationContext) {
-    const group = super.getNodes(applicationContext)
-    // Keep sample availability out of the schema. The explorer only shows
-    // the fallback hint when a visible action has no example.
-    return {
-      ...group,
-      nodes: group.nodes.map((node) => ({
-        ...node,
-        sampleLabel: this.app.$i18n.t('dataProviderType.testExample'),
-        missingSampleHint: this.app.$i18n.t('dataProviderType.requiresTesting'),
-      })),
-    }
-  }
-
-  getSampleValue({ page, element, workflowAction }, [actionId, ...path]) {
-    if (!workflowAction || path.includes('*')) {
-      return undefined
-    }
-    const previousActions = this.app.$store.getters[
+  getPreviousActions({ page, element, workflowAction }) {
+    if (!workflowAction) return []
+    return this.app.$store.getters[
       'builderWorkflowAction/getElementPreviousWorkflowActions'
     ](page, element.id, workflowAction)
-    const action = previousActions.find(({ id }) => id === Number(actionId))
+  }
+
+  getNodes(applicationContext) {
+    const group = super.getNodes(applicationContext)
+    const nodes = new Map(group.nodes.map((node) => [node.identifier, node]))
+    const hint = this.app.$i18n.t('dataProviderType.requiresTesting')
+    for (const action of this.getPreviousActions(applicationContext)) {
+      const node = nodes.get(String(action.id))
+      if (node) {
+        // Evaluate sample availability only for a visible action with no preview.
+        node.sampleLabel = this.app.$i18n.t('dataProviderType.testExample')
+        node.getMissingSampleHint = () =>
+          this.getActionSample(action) ? null : hint
+      } else if (action.service && action.type) {
+        const type = this.app.$registry.get('workflowAction', action.type)
+        if (type.requiresTestForSchema) {
+          // A hint does not introduce a reference before a schema exists.
+          group.nodes.push({
+            identifier: `hint_${action.id}`,
+            name: type.label,
+            icon: type.icon,
+            hintOnly: true,
+            hint,
+          })
+        }
+      }
+    }
+    return group
+  }
+
+  getActionSample(action) {
     if (!action?.service) {
       return undefined
     }
@@ -1203,12 +1225,38 @@ export class PreviousActionDataProviderType extends DataProviderType {
       sample.status >= 400 ||
       (['http_request', 'start_workflow'].includes(action.type) &&
         sample.data.status_code >= 400) ||
-      (isList && !Array.isArray(sample.data.results)) ||
-      this.isPlaceholder(sample, isList)
+      (isList && !Array.isArray(sample.data.results))
     ) {
       return undefined
     }
-    return getResultPreview(serviceType, action.service, sample.data, path)
+    const placeholder = this.isPlaceholder(sample, isList)
+    if (placeholder) return undefined
+    return {
+      serviceType,
+      service: action.service,
+      data: sample.data,
+      inconclusive: placeholder === undefined,
+    }
+  }
+
+  getSampleValue(applicationContext, [actionId, ...path]) {
+    if (path.includes('*')) return undefined
+    const action = this.getPreviousActions(applicationContext).find(
+      ({ id }) => id === Number(actionId)
+    )
+    const sample = this.getActionSample(action)
+    if (!sample) return undefined
+    const { serviceType, service, data, inconclusive } = sample
+    const value = getResultPreview(serviceType, service, data, path)
+    // A wide sample may have real values beyond the inspected prefix. Show
+    // a requested scalar only if it cannot be a sanitized placeholder.
+    if (
+      inconclusive &&
+      (typeof value === 'object' || isPlaceholderSampleData(value))
+    ) {
+      return undefined
+    }
+    return value
   }
 
   getWorkflowActionSchema(workflowAction) {
@@ -1228,13 +1276,9 @@ export class PreviousActionDataProviderType extends DataProviderType {
   }
 
   getDataSchema(applicationContext) {
-    const page = applicationContext.page
-
-    const previousActions = this.app.$store.getters[
-      'builderWorkflowAction/getElementPreviousWorkflowActions'
-    ](page, applicationContext.element.id, applicationContext.workflowAction)
-
-    const previousActionSchema = _.chain(previousActions)
+    const previousActionSchema = _.chain(
+      this.getPreviousActions(applicationContext)
+    )
       // Retrieve the associated schema for each action
       .map((workflowAction) => [
         workflowAction,

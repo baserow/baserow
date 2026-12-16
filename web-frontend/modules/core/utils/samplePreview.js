@@ -69,9 +69,9 @@ const PLACEHOLDER_BOOLEAN = false
  * is no placeholder in it to recognise.
  *
  * @param {any} data the `data` of a service's sample data.
- * @param {number} maxVisits stop after this many nodes. If no real value was
- *  found within the budget, conservatively withhold the example.
- * @returns {Boolean} true when every value is a placeholder or the budget ran out.
+ * @param {number} maxVisits stop after this many nodes.
+ * @returns {boolean|undefined} true for placeholders only, undefined when the
+ *  budget ran out before the result could be determined.
  */
 export const isPlaceholderSampleData = (data, maxVisits = Infinity) => {
   let visits = 0
@@ -101,5 +101,6 @@ export const isPlaceholderSampleData = (data, maxVisits = Infinity) => {
       value === PLACEHOLDER_BOOLEAN
     )
   }
-  return (onlyPlaceholders(data) && placeholders > 0) || visits > maxVisits
+  const result = onlyPlaceholders(data) && placeholders > 0
+  return visits > maxVisits ? undefined : result
 }

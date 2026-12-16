@@ -81,7 +81,8 @@
     }
   }
 
-  .node-explorer-content:not(.node-explorer-content--level-0) > & {
+  .node-explorer-content:not(.node-explorer-content--level-0)
+    > &:not([aria-disabled='true']) {
     cursor: pointer;
 
     &:hover {

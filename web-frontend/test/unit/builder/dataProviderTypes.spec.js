@@ -182,7 +182,8 @@ describe('Builder data provider types', () => {
     const firstRead = reads
     expect(sample('0', 'Email')).toBeUndefined()
     expect(sample('1', 'Amount')).toBeUndefined()
-    expect(reads).toBe(firstRead)
+    // Only the two requested indices are read once the budget runs out.
+    expect(reads).toBe(firstRead + 2)
   })
 
   test('keeps failure bodies out of previous action examples', () => {
