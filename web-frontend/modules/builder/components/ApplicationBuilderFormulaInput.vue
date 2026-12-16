@@ -27,8 +27,11 @@
 import FormulaInputField from '@baserow/modules/core/components/formula/FormulaInputField'
 import { DataSourceDataProviderType } from '@baserow/modules/builder/dataProviderTypes'
 import { buildFormulaFunctionNodes } from '@baserow/modules/core/formula'
-import { getDataNodesFromDataProvider } from '@baserow/modules/core/utils/dataProviders'
-import { useApplicationContext } from '@baserow/modules/builder/mixins/useApplicationContext'
+import {
+  getDataNodesFromDataProvider,
+  getSampleValueFromDataProviders,
+} from '@baserow/modules/core/utils/dataProviders'
+import { useApplicationContext } from '@baserow/modules/builder/composables/useApplicationContext'
 import { BASEROW_FORMULA_FORMAT_PLAIN } from '@baserow/modules/core/formula/constants'
 
 const props = defineProps({
@@ -54,9 +57,7 @@ const props = defineProps({
   },
 })
 
-const applicationContext = useApplicationContext(
-  props.applicationContextAdditions
-)
+const { applicationContext } = useApplicationContext(props)
 
 const elementPage = inject('elementPage')
 
@@ -109,6 +110,19 @@ const dataProviders = computed(() => {
   )
 })
 
+// Read the current editor context only when a visible row needs an example.
+const getDataNodeValue = (path) => {
+  // [All] and its descendants describe the schema, never an example.
+  if (/\.\*(?:\.|$)/.test(path)) {
+    return undefined
+  }
+  return getSampleValueFromDataProviders(
+    dataProviders.value,
+    applicationContext.value,
+    path
+  )
+}
+
 const nodesHierarchy = computed(() => {
   const hierarchy = []
 
@@ -123,6 +137,7 @@ const nodesHierarchy = computed(() => {
       type: 'data',
       icon: 'iconoir-database',
       nodes: filteredDataNodes,
+      getValue: getDataNodeValue,
     })
   }
 

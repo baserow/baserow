@@ -231,8 +231,10 @@ export default {
         case 'items':
           return {
             text: this.$t(
-              'dataExplorerNode.itemCount',
-              { count: preview.count },
+              preview.loadedOnly
+                ? 'dataExplorerNode.loadedItemCount'
+                : 'dataExplorerNode.itemCount',
+              { count: this.$n(preview.count) },
               preview.count
             ),
             muted: true,

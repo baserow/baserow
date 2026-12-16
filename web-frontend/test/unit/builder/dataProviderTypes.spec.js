@@ -26,6 +26,100 @@ describe('Builder data provider types', () => {
     await testApp.afterEach()
   })
 
+  test('previews the mapped field on the owning page and ignores test results', () => {
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'data_source')
+    const source = {
+      id: 8,
+      page_id: 2,
+      type: 'local_baserow_get_row',
+      schema: {
+        type: 'object',
+        properties: { field_1: { type: 'string', title: 'Name' } },
+      },
+      sample_data: { data: { Name: 'Bob' } },
+    }
+    const page = { id: 1, dataSources: [], contents: { 8: { Name: 'Other' } } }
+    const shared = {
+      id: 2,
+      shared: true,
+      dataSources: [source],
+      contents: { 8: { Name: 'Alice', count: 0, active: false, note: null } },
+    }
+    const context = { page, builder: { pages: [page, shared] } }
+    const sample = (...path) => provider.getSampleValue(context, ['8', ...path])
+
+    expect(sample('field_1')).toBe('Alice')
+    expect(sample('count')).toBe(0)
+    expect(sample('active')).toBe(false)
+    expect(sample('note')).toBeNull()
+    expect(sample('missing')).toBeUndefined()
+
+    // A failed dispatch stores null for the source, not a known empty field.
+    shared.contents[8] = null
+    expect(sample()).toBeUndefined()
+    expect(sample('field_1')).toBeUndefined()
+  })
+
+  test.each([10, 10000])(
+    'only reads the selected row of %i for previews',
+    (length) => {
+      let reads = 0
+      const results = new Proxy(Array(length).fill({ Name: 'Alice' }), {
+        get(target, key) {
+          if (/^\d+$/.test(String(key))) reads++
+          return target[key]
+        },
+      })
+      const source = {
+        id: 8,
+        type: 'local_baserow_list_rows',
+        schema: { items: { properties: { field_1: { title: 'Name' } } } },
+      }
+      const page = {
+        id: 1,
+        dataSources: [source],
+        contents: { 8: { results } },
+      }
+      const context = { page, builder: { pages: [page] } }
+      const provider = testApp
+        .getRegistry()
+        .get('builderDataProvider', 'data_source')
+      const sample = (...path) =>
+        provider.getSampleValue(context, ['8', ...path])
+
+      expect(sample('*')).toBeUndefined()
+      expect(sample('*', 'field_1')).toBeUndefined()
+      expect(sample('0', 'nested', '*')).toBeUndefined()
+      expect(reads).toBe(0)
+      expect(sample('0', 'field_1')).toBe('Alice')
+      expect(sample(String(length), 'field_1')).toBeUndefined()
+      expect(reads).toBe(1)
+    }
+  )
+
+  test('previews a single shared source context path without projecting lists', () => {
+    const source = {
+      id: 8,
+      type: 'local_baserow_list_rows',
+      context_data: { field_1: [{ value: 'Blue', color: null }] },
+    }
+    const page = { id: 1, dataSources: [] }
+    const shared = { id: 2, shared: true, dataSources: [source] }
+    const context = { page, builder: { pages: [page, shared] } }
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'data_source_context')
+    const sample = (...path) =>
+      provider.getSampleValue(context, ['8', 'field_1', ...path])
+
+    expect(sample('0', 'value')).toBe('Blue')
+    expect(sample('0', 'color')).toBeNull()
+    expect(sample('1', 'value')).toBeUndefined()
+    expect(sample('*', 'value')).toBeUndefined()
+  })
+
   test('formula context explorer supports CSV sources without context metadata', () => {
     const page = {
       id: 1,

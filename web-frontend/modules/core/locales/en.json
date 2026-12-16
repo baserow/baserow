@@ -1575,6 +1575,7 @@
     "selectNode": "Select",
     "emptyValue": "empty",
     "itemCount": "{count} item | {count} items",
+    "loadedItemCount": "{count} item loaded | {count} items loaded",
     "fieldCount": "{count} field | {count} fields"
   },
   "richTextEditor": {

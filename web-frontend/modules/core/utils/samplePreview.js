@@ -1,5 +1,15 @@
 export const SAMPLE_PREVIEW_MAX_LENGTH = 500
 
+// A paginated result can't be described by the length of its array alone.
+// Use a distinct type so ordinary objects with a count remain object values.
+export class SampleListCount {
+  constructor(loaded, { total, hasMore }) {
+    const knownTotal = Number.isSafeInteger(total) && total >= 0
+    this.count = knownTotal ? total : loaded
+    this.loadedOnly = !knownTotal && hasMore
+  }
+}
+
 /**
  * Describes a sample value so it can be shown on one line next to the name of
  * the data it belongs to, for example in the data explorer.
@@ -10,7 +20,7 @@ export const SAMPLE_PREVIEW_MAX_LENGTH = 500
  * @returns {null|{kind: string, text?: string, count?: number}} `null` when
  *  there is no value to show, otherwise one of:
  *  - `{ kind: 'empty' }` for a known value that holds nothing,
- *  - `{ kind: 'items', count }` for a list,
+ *  - `{ kind: 'items', count, loadedOnly? }` for a list,
  *  - `{ kind: 'fields', count }` for an object,
  *  - `{ kind: 'text', text }` for everything else.
  */
@@ -26,6 +36,9 @@ export const getSamplePreview = (
   }
   if (Array.isArray(value)) {
     return { kind: 'items', count: value.length }
+  }
+  if (value instanceof SampleListCount) {
+    return { kind: 'items', count: value.count, loadedOnly: value.loadedOnly }
   }
   if (typeof value === 'object') {
     return { kind: 'fields', count: Object.keys(value).length }
