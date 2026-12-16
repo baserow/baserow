@@ -126,6 +126,7 @@
             #mode-toggle="{ mode, toggle, disabled }"
           >
             <ButtonText
+              class="microsoft-teams-destination__toggle"
               size="small"
               button-type="button"
               :disabled="disabled"
@@ -196,6 +197,7 @@
             #mode-toggle="{ mode, toggle, disabled }"
           >
             <ButtonText
+              class="microsoft-teams-destination__toggle"
               size="small"
               button-type="button"
               :disabled="disabled"
@@ -259,6 +261,7 @@
           #mode-toggle="{ mode, toggle, disabled }"
         >
           <ButtonText
+            class="microsoft-teams-destination__toggle"
             size="small"
             button-type="button"
             :disabled="disabled"
