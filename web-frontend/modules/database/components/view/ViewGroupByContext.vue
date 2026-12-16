@@ -122,6 +122,7 @@
         :at-limit="atGroupByLimit"
         class="group-bys__footer"
         @highlight="highlightedRuleIds = $event"
+        @changed="$emit('changed')"
       >
         <span
           v-if="canAddGroupBy"

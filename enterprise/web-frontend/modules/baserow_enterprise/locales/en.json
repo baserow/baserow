@@ -1289,6 +1289,7 @@
   },
   "kumaInlinePrompt": {
     "createFilters": "Create filters",
+    "applying": "Applying…",
     "send": "Send",
     "draftChanged": "The draft changed while Kuma was working. Send again to revise the latest version.",
     "chatAboutThis": "Chat about this",

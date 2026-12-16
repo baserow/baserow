@@ -99,6 +99,7 @@
         :editable="!readOnly && !disableSort"
         :show-controls="canAddSort"
         @highlight="highlightedRuleIds = $event"
+        @changed="$emit('changed')"
       >
         <ButtonText
           v-if="canAddSort"

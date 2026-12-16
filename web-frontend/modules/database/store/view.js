@@ -496,6 +496,7 @@ export const actions = {
       readOnly = false,
       refreshFromFetch = false,
       optimisticUpdate = true,
+      undoRedoActionGroupId = null,
     }
   ) {
     const { $client, $registry } = this
@@ -545,8 +546,13 @@ export const actions = {
           }
         )
         // in some cases view may return extra data that were not present in values
-        const newValues = (await ViewService($client).update(view.id, values))
-          .data
+        const newValues = (
+          await ViewService($client).update(
+            view.id,
+            values,
+            undoRedoActionGroupId
+          )
+        ).data
         if (refreshFromFetch || !optimisticUpdate) {
           dispatch('forceUpdate', {
             view,
@@ -770,6 +776,8 @@ export const actions = {
       readOnly = false,
       filterGroupId = null,
       parentGroupId = null,
+      undoRedoActionGroupId = createNewUndoRedoActionGroupId(),
+      focus = true,
     }
   ) {
     const { $client, $registry, $bus } = this
@@ -833,9 +841,8 @@ export const actions = {
     if (emitEvent) {
       $bus.$emit('view-filter-created', { view, filter })
     }
-    commit('SET_FILTER_FOCUS', { view, filterId: filter.id })
+    if (focus) commit('SET_FILTER_FOCUS', { view, filterId: filter.id })
 
-    const undoRedoActionGroupId = createNewUndoRedoActionGroupId()
     if (!readOnly) {
       if (createNewFilterGroup) {
         // The group needs to be created first before we can create the filter
@@ -1009,13 +1016,16 @@ export const actions = {
    * Deletes an existing filter. A request to the server will be made first and
    * after that it will be deleted.
    */
-  async deleteFilter({ dispatch, commit }, { view, filter, readOnly = false }) {
+  async deleteFilter(
+    { dispatch, commit },
+    { view, filter, readOnly = false, undoRedoActionGroupId = null }
+  ) {
     const { $client } = this
     commit('SET_FILTER_LOADING', { filter, value: true })
 
     try {
       if (!readOnly) {
-        await FilterService($client).delete(filter.id)
+        await FilterService($client).delete(filter.id, undoRedoActionGroupId)
       }
       dispatch('forceDeleteFilter', { view, filter })
     } catch (error) {
@@ -1217,7 +1227,10 @@ export const actions = {
    * Creates a new sort and adds it to the store right away. If the API call succeeds
    * the row ID will be added, but if it fails it will be removed from the store.
    */
-  async createSort({ getters, commit }, { view, values, readOnly = false }) {
+  async createSort(
+    { getters, commit },
+    { view, values, readOnly = false, undoRedoActionGroupId = null }
+  ) {
     const { $client } = this
 
     // If the order is not provided we are going to choose the ascending order.
@@ -1236,7 +1249,11 @@ export const actions = {
     if (!readOnly) {
       await sortQueue.add(async () => {
         try {
-          const { data } = await SortService($client).create(view.id, values)
+          const { data } = await SortService($client).create(
+            view.id,
+            values,
+            undoRedoActionGroupId
+          )
           commit('FINALIZE_SORT', {
             view,
             oldId: sort.id,
@@ -1264,7 +1281,10 @@ export const actions = {
    * Updates the sort values in the store right away. If the API call fails the
    * changes will be undone.
    */
-  async updateSort({ dispatch, commit }, { sort, values, readOnly = false }) {
+  async updateSort(
+    { dispatch, commit },
+    { sort, values, readOnly = false, undoRedoActionGroupId = null }
+  ) {
     const { $client } = this
     commit('SET_SORT_LOADING', { sort, value: true })
 
@@ -1286,7 +1306,11 @@ export const actions = {
 
     await sortQueue.add(async () => {
       try {
-        await SortService($client).update(sort.id, values)
+        await SortService($client).update(
+          sort.id,
+          values,
+          undoRedoActionGroupId
+        )
         commit('SET_SORT_LOADING', { sort, value: false })
       } catch (error) {
         dispatch('forceUpdateSort', { sort, values: oldValues })
@@ -1384,7 +1408,10 @@ export const actions = {
    * Creates a new groupBy and adds it to the store right away. If the API call succeeds
    * the row ID will be added, but if it fails it will be removed from the store.
    */
-  async createGroupBy({ getters, commit }, { view, values, readOnly = false }) {
+  async createGroupBy(
+    { getters, commit },
+    { view, values, readOnly = false, undoRedoActionGroupId = null }
+  ) {
     const { $client } = this
 
     // If the order is not provided we are going to choose the ascending order.
@@ -1407,7 +1434,11 @@ export const actions = {
     if (!readOnly) {
       await groupByQueue.add(async () => {
         try {
-          const { data } = await GroupByService($client).create(view.id, values)
+          const { data } = await GroupByService($client).create(
+            view.id,
+            values,
+            undoRedoActionGroupId
+          )
           commit('FINALIZE_GROUP_BY', {
             view,
             oldId: groupBy.id,
@@ -1437,7 +1468,7 @@ export const actions = {
    */
   async updateGroupBy(
     { dispatch, commit },
-    { groupBy, values, readOnly = false }
+    { groupBy, values, readOnly = false, undoRedoActionGroupId = null }
   ) {
     const { $client } = this
     commit('SET_GROUP_BY_LOADING', { groupBy, value: true })
@@ -1460,7 +1491,11 @@ export const actions = {
 
     await groupByQueue.add(async () => {
       try {
-        await GroupByService($client).update(groupBy.id, values)
+        await GroupByService($client).update(
+          groupBy.id,
+          values,
+          undoRedoActionGroupId
+        )
         commit('SET_GROUP_BY_LOADING', { groupBy, value: false })
       } catch (error) {
         dispatch('forceUpdateGroupBy', { groupBy, values: oldValues })

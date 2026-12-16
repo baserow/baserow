@@ -37,7 +37,11 @@
       :key="suggestion.id"
       type="button"
       class="assistant__suggestion"
-      @click="$emit('prompt', suggestion.prompt)"
+      @click="
+        suggestion.action
+          ? $emit('apply', suggestion.action)
+          : $emit('prompt', suggestion.prompt)
+      "
     >
       <div class="assistant__suggestion-icon-wrapper">
         <div class="assistant__suggestion-icon">
@@ -63,7 +67,7 @@ import image from '@baserow_enterprise/assets/images/kuma.svg?url'
 
 export default {
   name: 'AssistantWelcomeMessage',
-  emits: ['prompt'],
+  emits: ['prompt', 'apply'],
   props: {
     prompts: { type: Array, default: null },
     name: {
@@ -84,12 +88,16 @@ export default {
     },
     suggestions() {
       if (this.prompts) {
-        return this.prompts.map((prompt) => ({
-          id: prompt,
-          icon: 'iconoir-sparks',
-          title: prompt,
-          prompt,
-        }))
+        return this.prompts.map((item) => {
+          const prompt = item.label || item
+          return {
+            id: prompt,
+            icon: item.apply ? 'iconoir-check' : 'iconoir-sparks',
+            title: prompt,
+            prompt,
+            action: item.apply ? item : null,
+          }
+        })
       }
       let type = this.uiContext.applicationType || null
       if (this.uiContext.table) {

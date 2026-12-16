@@ -31,7 +31,13 @@
         class="kuma-inline-prompt__working kuma-inline-prompt__working--compact"
       >
         <ChatTyping />
-        {{ $t('kumaInlinePrompt.chatWorking') }}
+        {{
+          $t(
+            applying
+              ? 'kumaInlinePrompt.applying'
+              : 'kumaInlinePrompt.chatWorking'
+          )
+        }}
       </div>
       <div
         v-else-if="state === 'done'"
@@ -110,13 +116,18 @@
           >
             <button
               v-for="suggestion in suggestions"
-              :key="suggestion"
+              :key="suggestion.label || suggestion"
               type="button"
               class="kuma-inline-prompt__suggestion"
               @click="pickSuggestion(suggestion)"
             >
-              <span>{{ suggestion }}</span>
-              <i class="iconoir-arrow-right" aria-hidden="true"></i>
+              <span>{{ suggestion.label || suggestion }}</span>
+              <i
+                :class="
+                  suggestion.apply ? 'iconoir-check' : 'iconoir-arrow-right'
+                "
+                aria-hidden="true"
+              ></i>
             </button>
           </div>
           <div
@@ -139,7 +150,11 @@
           <p class="kuma-inline-prompt__request">{{ prompt }}</p>
           <div role="status" class="kuma-inline-prompt__working">
             <ChatTyping />
-            {{ workingLabel || $t('kumaInlinePrompt.working') }}
+            {{
+              applying
+                ? $t('kumaInlinePrompt.applying')
+                : workingLabel || $t('kumaInlinePrompt.working')
+            }}
           </div>
         </template>
 
@@ -252,6 +267,7 @@ const t = (key) => app.$i18n.t(key)
 // idle → open → working → done, or back to open with an error.
 const state = ref('idle')
 const prompt = ref('')
+const applying = ref(false)
 const errorMessage = ref('')
 const summary = ref('')
 const undoGroup = ref(null)
@@ -389,6 +405,7 @@ function openPrompt() {
 
 function closePrompt() {
   revision++
+  applying.value = false
   prompt.value = ''
   if (state.value !== 'idle') emit('dismissed')
   if (sidebar.value) target.value = null
@@ -419,6 +436,7 @@ function handoff() {
       ),
       undo: () => (canUndoDraft.value ? undoDraft() : undo()),
       submit,
+      pickSuggestion,
       label: computed(() =>
         [props.title, props.label].filter(Boolean).join(' · ')
       ),
@@ -436,6 +454,7 @@ function handoff() {
 }
 
 function pickSuggestion(suggestion) {
+  if (suggestion.apply) return submit(suggestion.label, suggestion.apply)
   if (props.action) return submit(suggestion)
   prompt.value = suggestion
   focusTextarea()
@@ -453,7 +472,7 @@ function undoDraft() {
   undoState.value = null
 }
 
-async function submit(text = prompt.value) {
+async function submit(text = prompt.value, apply = null) {
   if (state.value !== 'open' || props.blockedMessage || !text.trim()) {
     return
   }
@@ -463,20 +482,23 @@ async function submit(text = prompt.value) {
     return
   }
   pendingMessage.value = message
-  if (!prompt.value.trim()) prompt.value = message
+  if (!apply && !prompt.value.trim()) prompt.value = message
   const current = revision
   const parameters = cloneDeep(props.parameters)
 
+  applying.value = !!apply
   state.value = 'working'
   errorMessage.value = ''
   try {
-    const result = await AssistantService(app.$client).runAction(
-      props.action,
-      message,
-      turns.value.length
-        ? { ...parameters, previous_turns: turns.value.slice(-4) }
-        : parameters
-    )
+    const result = apply
+      ? await apply()
+      : await AssistantService(app.$client).runAction(
+          props.action,
+          message,
+          turns.value.length
+            ? { ...parameters, previous_turns: turns.value.slice(-4) }
+            : parameters
+        )
     if (current !== revision) return
     if (result.result?.draft && !isEqual(parameters, props.parameters)) {
       state.value = 'open'
@@ -513,6 +535,8 @@ async function submit(text = prompt.value) {
     }
     errorMessage.value = error.handler.getMessage(props.errorName).message
     error.handler.handled()
+  } finally {
+    if (current === revision) applying.value = false
   }
 }
 

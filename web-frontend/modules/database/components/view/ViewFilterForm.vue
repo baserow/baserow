@@ -105,7 +105,11 @@
 
 <script>
 import { computed } from 'vue'
-import { viewConditionSuggestions } from '@baserow/modules/database/utils/fieldSuggestions'
+import {
+  canSwitchFilterOperator,
+  viewConditionSuggestions,
+  undoableViewSuggestion,
+} from '@baserow/modules/database/utils/fieldSuggestions'
 import EditorPrompt from '@baserow/modules/core/components/EditorPrompt'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { ulid } from 'ulid'
@@ -163,28 +167,77 @@ export default {
   },
   computed: {
     suggestions() {
+      const { view, fields, filterTypes, $t, $store } = this
       const examples = viewConditionSuggestions(
-        this.fields,
-        this.view.filters,
-        this.filterTypes,
-        this.$t
+        fields,
+        view.filters,
+        filterTypes,
+        $t
+      ).map(({ label, field, values }) =>
+        undoableViewSuggestion(
+          label,
+          $t('viewEditor.filterAdded', { field: field.name }),
+          async (undoRedoActionGroupId) => {
+            const { filter } = await $store.dispatch('view/createFilter', {
+              view,
+              field,
+              values: { ...values },
+              emitEvent: false,
+              focus: false,
+              undoRedoActionGroupId,
+            })
+            return { changed_filter_ids: [filter.id] }
+          }
+        )
       )
-      if (this.view.filters.length > 1) {
+      const workspaceId = this.database.workspace.id
+      if (
+        canSwitchFilterOperator(view) &&
+        this.$hasPermission('database.table.view.update', view, workspaceId)
+      ) {
+        const operator = view.filter_type === 'OR' ? 'AND' : 'OR'
         examples.unshift(
-          this.$t(
-            this.view.filter_type === 'OR'
-              ? 'fieldSuggestions.matchAll'
-              : 'fieldSuggestions.matchAny'
+          undoableViewSuggestion(
+            $t(
+              operator === 'AND'
+                ? 'fieldSuggestions.matchAll'
+                : 'fieldSuggestions.matchAny'
+            ),
+            $t('viewEditor.operatorChanged', { operator }),
+            (undoRedoActionGroupId) =>
+              $store.dispatch('view/update', {
+                view,
+                values: { filter_type: operator },
+                undoRedoActionGroupId,
+              })
           )
         )
-      } else if (this.view.filters.length === 1) {
-        const field = this.fields.find(
-          (field) => field.id === this.view.filters[0].field
-        )
-        if (field)
+      } else if (view.filters.length === 1) {
+        const [filter] = view.filters
+        const field = fields.find((field) => field.id === filter.field)
+        if (
+          field &&
+          !filter.group &&
+          !filter._?.loading &&
+          this.$hasPermission(
+            'database.table.view.filter.delete',
+            filter,
+            workspaceId
+          )
+        ) {
           examples.push(
-            this.$t('fieldSuggestions.removeFilter', { field: field.name })
+            undoableViewSuggestion(
+              $t('fieldSuggestions.removeFilter', { field: field.name }),
+              $t('viewEditor.filterRemoved', { field: field.name }),
+              (undoRedoActionGroupId) =>
+                $store.dispatch('view/deleteFilter', {
+                  view,
+                  filter,
+                  undoRedoActionGroupId,
+                })
+            )
           )
+        }
       }
       return examples.slice(0, 3)
     },
