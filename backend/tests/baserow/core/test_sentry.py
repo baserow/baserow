@@ -204,9 +204,12 @@ def test_drop_expected_asyncio_disconnect_events_without_log_record():
 
 
 def _detach_failure_record(caplog, token) -> logging.LogRecord:
+    caplog.clear()
     with caplog.at_level(logging.ERROR, logger="opentelemetry.context"):
         context.detach(token)
-    return caplog.records[-1]
+    (record,) = caplog.records
+    assert record.getMessage() == "Failed to detach context" and record.exc_info
+    return record
 
 
 def _token_of_another_context():
