@@ -58,25 +58,4 @@ class Migration(migrations.Migration):
             'ALTER TABLE "integrations_localbaserowtableservicefieldmapping" DROP CONSTRAINT IF EXISTS "integrations_enabled_not_null"',
             migrations.RunSQL.noop,
         ),
-        migrations.SeparateDatabaseAndState(
-            # 3.0 ORM queries still select this physical column. New writers omit
-            # it, so retain it with a default; follow-up #7205 drops it later.
-            database_operations=[
-                migrations.AlterField(
-                    model_name="localbaserowtableservicefilter",
-                    name="value_is_formula",
-                    field=models.BooleanField(
-                        default=False,
-                        db_default=False,
-                        help_text="Indicates whether the value is a formula or not.",
-                    ),
-                ),
-            ],
-            state_operations=[
-                migrations.RemoveField(
-                    model_name="localbaserowtableservicefilter",
-                    name="value_is_formula",
-                ),
-            ],
-        ),
     ]

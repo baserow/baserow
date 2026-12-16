@@ -598,12 +598,6 @@ class LocalBaserowTableServiceFilterableMixin:
             if service_filters is None:
                 return
 
-            # Older undo records include the obsolete ORM flag. Formula mode is
-            # authoritative; do not forward that flag to the model constructor.
-            service_filters = [
-                {key: value for key, value in item.items() if key != "value_is_formula"}
-                for item in service_filters
-            ]
             replace_filters(
                 service.service_filters.all(),
                 service_filters,

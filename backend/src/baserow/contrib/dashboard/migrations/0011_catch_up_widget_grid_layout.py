@@ -1,6 +1,6 @@
 from importlib import import_module
 
-from django.db import migrations, models
+from django.db import migrations
 
 
 class Migration(migrations.Migration):
@@ -14,22 +14,5 @@ class Migration(migrations.Migration):
                 "baserow.contrib.dashboard.migrations.0005_populate_widget_grid_layout"
             ).populate_widget_grid_layout,
             migrations.RunPython.noop,
-        ),
-        migrations.SeparateDatabaseAndState(
-            # Keep the physical column for overlapping 3.0 backends. New writers
-            # omit it, so their widgets must also appear initialized to 3.0.
-            # TODO ZDM: drop the retained column after this release is deployed.
-            database_operations=[
-                migrations.AlterField(
-                    model_name="widget",
-                    name="grid_layout_initialized",
-                    field=models.BooleanField(default=True, db_default=True),
-                ),
-            ],
-            state_operations=[
-                migrations.RemoveField(
-                    model_name="widget", name="grid_layout_initialized"
-                ),
-            ],
         ),
     ]

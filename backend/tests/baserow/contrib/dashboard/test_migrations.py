@@ -273,7 +273,7 @@ def test_grid_cleanup_catches_late_legacy_widgets(migrator, data_fixture):
         (0, 12, 6, 9, False),
     ]
 
-    # The next backend omits the marker; 3.0 can still read it as initialized.
+    # New writes still mark widgets initialized for overlapping 3.0 readers.
     modern = Widget.objects.create(
         dashboard_id=dashboard.pk, content_type_id=other_type.pk, order=5
     )
