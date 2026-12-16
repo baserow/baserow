@@ -50,7 +50,7 @@
               <a
                 class="api-token__key-copy"
                 :title="$t('apiToken.copyToClipboard')"
-                @click=";[copyTokenToClipboard(), $refs.copied.show()]"
+                @click="copyTokenToClipboard"
               >
                 <i class="iconoir-copy"></i>
                 <Copied ref="copied"></Copied>
@@ -283,8 +283,17 @@ export default {
         this.permissionsLoading = false
       }
     },
-    copyTokenToClipboard() {
-      copyToClipboard(this.token.key)
+    async copyTokenToClipboard() {
+      try {
+        await copyToClipboard(this.token.key)
+      } catch {
+        this.$store.dispatch('toast/error', {
+          title: this.$t('apiToken.copyFailedTitle'),
+          message: this.$t('copied.linkFailedMessage'),
+        })
+        return
+      }
+      this.$refs.copied?.show()
     },
     enableRename() {
       this.$refs.context.hide()

@@ -1,6 +1,9 @@
 import { registerTrustedImageUrlsFromMarkdown } from '@baserow/modules/core/editor/trustedImageUrls'
 
-export { copyToClipboard } from '@baserow/modules/core/utils/clipboard'
+export {
+  copyToClipboard,
+  setRichClipboard,
+} from '@baserow/modules/core/utils/clipboard'
 
 export const LOCAL_STORAGE_CLIPBOARD_KEY = 'baserow.clipboardData'
 
@@ -82,29 +85,4 @@ export const getRichClipboard = async (event) => {
 
   const jsonRawData = getStoredRichClipboardData(textRawData)
   return { textRawData: textRawData.trim(), jsonRawData }
-}
-
-/**
- * Writes with the older copy command, for browsers without the clipboard API or pages
- * where it is refused.
- * Values should be an object with mime types as key and clipboard content for this type
- * as value. This allow add the same data with multiple representation to the clipboard.
- * We can have a row saved as tsv string or as json string. Values must be strings.
- * @param {object} values object of mime types -> clipboard content.
- * @returns {boolean} Whether the browser ran the copy command.
- */
-export const setRichClipboard = (values) => {
-  const listener = (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    Object.entries(values).forEach(([type, content]) => {
-      e.clipboardData.setData(type, content)
-    })
-  }
-  document.addEventListener('copy', listener)
-  try {
-    return document.execCommand('copy')
-  } finally {
-    document.removeEventListener('copy', listener)
-  }
 }

@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 
 import { TestApp } from '@baserow/test/helpers/testApp'
 import InvitationLinksTable from '@baserow/modules/core/components/settings/invitationLinks/InvitationLinksTable'
+import Copied from '@baserow/modules/core/components/Copied'
 import ConfirmModal from '@baserow/modules/core/components/modals/ConfirmModal'
 import CrudTableSearch from '@baserow/modules/core/components/crudTable/CrudTableSearch'
 import InvitationLinkDeleteModal from '@baserow/modules/core/components/invitation/InvitationLinkDeleteModal'
@@ -178,17 +179,34 @@ describe('InvitationLinksTable', () => {
     expect(names()).toEqual(['Gamma', 'Beta', 'Alpha'])
   })
 
-  test('copies the full URL of a link', async () => {
-    const wrapper = await mountTable([workspaceLink])
-    copyToClipboard.mockClear()
+  test.each([
+    { outcome: 'copied', refusal: null, shown: 1, toasts: [] },
+    {
+      outcome: 'refused by the browser',
+      refusal: new DOMException('denied', 'NotAllowedError'),
+      shown: 0,
+      toasts: [{ type: 'error', title: 'copied.linkFailedTitle' }],
+    },
+  ])(
+    'copies the full URL of a link: $outcome',
+    async ({ refusal, shown, toasts }) => {
+      vi.spyOn(Copied.methods, 'show')
+      const wrapper = await mountTable([workspaceLink])
+      copyToClipboard.mockClear()
+      if (refusal) copyToClipboard.mockRejectedValueOnce(refusal)
 
-    await wrapper
-      .find('.invitation-link-actions-field__action')
-      .trigger('click')
+      await wrapper
+        .find('.invitation-link-actions-field__action')
+        .trigger('click')
+      await flushPromises()
 
-    expect(copyToClipboard).toHaveBeenCalledTimes(1)
-    expect(copyToClipboard.mock.calls[0][0]).toMatch(/\/invite\/everyone$/)
-  })
+      expect(copyToClipboard).toHaveBeenCalledExactlyOnceWith(
+        expect.stringMatching(/\/invite\/everyone$/)
+      )
+      expect(Copied.methods.show).toHaveBeenCalledTimes(shown)
+      expect(testApp.store.state.toast.items).toMatchObject(toasts)
+    }
+  )
 
   test('changes the role of a link, after a confirmation for admin', async () => {
     mockServer.mock
