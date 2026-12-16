@@ -228,6 +228,35 @@ describe('ApplicationBuilderFormulaInput', () => {
     }
   )
 
+  test.each(['pointer', 'keyboard'])(
+    'Back keeps the explorer open when activated by %s',
+    async (activation) => {
+      await mountSourceEditor()
+      const body = testApp.body
+      const why = body.get('.node-explorer__restrictions button')
+      await why.trigger('click')
+      const back = body.get('.node-explorer-restrictions__back')
+
+      // Browsers can flush Vue's update between the button and body listeners.
+      // Synthetic events run both synchronously, so reproduce the unmount here.
+      back.element.addEventListener('click', () => back.element.remove(), {
+        once: true,
+      })
+      if (activation === 'pointer') {
+        await back.trigger('mousedown')
+        await back.trigger('mouseup')
+      }
+      await back.trigger('click', { detail: activation === 'pointer' ? 1 : 0 })
+      await nextTick()
+      expect(document.activeElement).toBe(why.element)
+
+      await body.trigger('mousedown')
+      await body.trigger('mouseup')
+      await body.trigger('click')
+      expect(body.find('.formula-input-explorer-context').exists()).toBe(false)
+    }
+  )
+
   test('keeps focus in the teleported explorer and handles Escape before a parent modal', async () => {
     const { wrapper } = await mountSourceEditor()
     const body = testApp.body
