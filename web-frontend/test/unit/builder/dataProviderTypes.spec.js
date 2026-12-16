@@ -8,6 +8,7 @@ import FormContainerElement from '@baserow/modules/builder/components/elements/c
 import FormContainerElementForm from '@baserow/modules/builder/components/elements/components/forms/general/FormContainerElementForm.vue'
 import ApplicationBuilderFormulaInput from '@baserow/modules/builder/components/ApplicationBuilderFormulaInput.vue'
 import FormulaInputField from '@baserow/modules/core/components/formula/FormulaInputField.vue'
+import { getSamplePreview } from '@baserow/modules/core/utils/samplePreview'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { DATA_SCOPES } from '@baserow/modules/builder/constants'
 import { isFormulaValid } from '@baserow/modules/core/formula'
@@ -130,6 +131,96 @@ describe('Builder data provider types', () => {
       .getRegistry()
       .get('builderDataProvider', 'data_source_context')
     expect(provider.getNodes({ builder, page })).toMatchSnapshot()
+  })
+
+  const actionPreview = (sample, type = 'csv_file_reader') => {
+    const action = {
+      id: 2,
+      element_id: 3,
+      event: 'click',
+      order: 2,
+      type: 'notification',
+    }
+    const previous = {
+      ...action,
+      id: 1,
+      order: 1,
+      type,
+      service: {
+        type,
+        sample_data: sample,
+        schema: { type: 'array', items: { properties: {} } },
+      },
+    }
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'previous_action')
+    const context = {
+      page: { workflowActions: [previous, action] },
+      element: { id: 3 },
+      workflowAction: action,
+    }
+    return (...path) => provider.getSampleValue(context, ['1', ...path])
+  }
+
+  test('does not rescan a sanitized import or traverse an entire action result', () => {
+    let reads = 0
+    const results = new Proxy(
+      Array(10000).fill({ Email: 'Example', Active: false, Amount: 0 }),
+      {
+        get(target, key) {
+          if (/^\d+$/.test(String(key))) reads++
+          return target[key]
+        },
+      }
+    )
+    const sample = actionPreview({ data: { results } })
+    expect(sample('*', 'Email')).toBeUndefined()
+    expect(reads).toBe(0)
+    expect(sample()).toBeUndefined()
+    expect(reads).toBeLessThan(100)
+    const firstRead = reads
+    expect(sample('0', 'Email')).toBeUndefined()
+    expect(sample('1', 'Amount')).toBeUndefined()
+    expect(reads).toBe(firstRead)
+  })
+
+  test('keeps failure bodies out of previous action examples', () => {
+    const failed = actionPreview({
+      status: 500,
+      data: { results: [{ Email: 'Failed' }] },
+    })
+    expect(failed('0', 'Email')).toBeUndefined()
+    const http = actionPreview(
+      { data: { status_code: 403, body: 'Forbidden' } },
+      'http_request'
+    )
+    expect(http('body')).toBeUndefined()
+    const success = actionPreview(
+      { data: { status_code: 200, body: null } },
+      'http_request'
+    )
+    expect(success('body')).toBeNull()
+    expect(success('missing')).toBeUndefined()
+  })
+
+  test('uses the action test total and distinguishes empty lists from untested actions', () => {
+    const sample = actionPreview({
+      data: {
+        results: [{ Email: 'alice@example.com' }],
+        total_count: 70,
+        has_next_page: true,
+      },
+    })
+    expect(getSamplePreview(sample())).toMatchObject({
+      kind: 'items',
+      count: 70,
+    })
+    expect(sample('0', 'Email')).toBe('alice@example.com')
+    expect(sample('1', 'Email')).toBeUndefined()
+    expect(actionPreview({ data: { results: null } })()).toBeUndefined()
+    const empty = actionPreview({ data: { results: [], has_next_page: false } })
+    expect(getSamplePreview(empty())).toMatchObject({ kind: 'items', count: 0 })
   })
 
   test('previous action provider resolves list workflow action results', () => {
@@ -1063,6 +1154,129 @@ describe('Builder data provider types', () => {
       expect(formDataNodeOf(formulaInput)).toBeUndefined()
     }
     editor.unmount()
+  })
+
+  const nestedRepeat = () => {
+    const outer = {
+      id: 1,
+      type: 'repeat',
+      page_id: 1,
+      data_source_id: 8,
+      _: {
+        content: [
+          { Lines: [] },
+          { Lines: [{ name: 'First', note: null }, { name: 'Second' }] },
+        ],
+      },
+    }
+    const inner = {
+      id: 2,
+      type: 'repeat',
+      page_id: 1,
+      data_source_id: null,
+      schema_property: 'field_1',
+    }
+    const outerInput = {
+      id: 3,
+      type: 'input_text',
+      page_id: 1,
+      _: { elementNamespacePath: [1] },
+    }
+    const innerInput = {
+      ...outerInput,
+      id: 4,
+      _: { elementNamespacePath: [1, 2] },
+    }
+    const element = {
+      id: 5,
+      type: 'heading',
+      page_id: 1,
+      _: { elementNamespacePath: [1, 2] },
+    }
+    const page = {
+      id: 1,
+      dataSources: [
+        {
+          id: 8,
+          type: 'local_baserow_list_rows',
+          schema: {
+            type: 'array',
+            items: {
+              properties: {
+                field_1: {
+                  title: 'Lines',
+                  type: 'array',
+                  items: {
+                    properties: {
+                      name: { type: 'string' },
+                      note: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+      contents: { 8: { results: [{ Lines: [{ name: 'Unfiltered' }] }] } },
+      elementMap: {
+        1: outer,
+        2: inner,
+        3: outerInput,
+        4: innerInput,
+        5: element,
+      },
+      parentMap: { 2: 1, 3: 1, 4: 2, 5: 2 },
+      formData: {
+        3: [{ value: 'Other parent' }, { value: 'Parent' }],
+        4: [[], [{ value: false }, { value: 0 }]],
+      },
+    }
+    return {
+      page,
+      builder: { pages: [page, { id: 2, shared: true }] },
+      element,
+      recordIndexPath: [1],
+    }
+  }
+
+  test('previews the sibling input at the requested row and the ancestor input at its own depth', () => {
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'form_data')
+    const context = nestedRepeat()
+    expect(provider.getSampleValue(context, ['3'])).toBe('Parent')
+    expect(provider.getSampleValue(context, ['4'])).toBe(false)
+    context.recordIndexPath = [1, 1]
+    expect(provider.getSampleValue(context, ['3'])).toBe('Parent')
+    expect(provider.getSampleValue(context, ['4'])).toBe(0)
+    context.element = context.page.elementMap[3]
+    expect(provider.getSampleValue(context, ['4'])).toBeUndefined()
+  })
+
+  test('previews the displayed current record, defaulting each unspecified repeat index', () => {
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'current_record')
+    const context = nestedRepeat()
+    const sample = (...path) => provider.getSampleValue(context, path)
+    expect(sample('name')).toBe('First')
+    expect(sample('__idx__')).toBe(0)
+    expect(sample('note')).toBeNull()
+    context.recordIndexPath = [1, 1]
+    expect(sample('name')).toBe('Second')
+    expect(sample('note')).toBeUndefined()
+    expect(sample('__idx__')).toBe(1)
+    // The element store, unlike the page source, follows the displayed order after filtering and sorting.
+    context.page.elementMap[1]._.content.reverse()
+    expect(sample('name')).toBeUndefined()
+    expect(sample('__idx__')).toBeUndefined()
+    delete context.recordIndexPath
+    expect(sample('name')).toBe('First')
+    expect(sample('__idx__')).toBe(0)
+    context.page.elementMap[1]._.content = []
+    expect(sample('name')).toBeUndefined()
+    expect(sample('__idx__')).toBeUndefined()
   })
 
   test('current record dispatch preserves nested row indexes', () => {

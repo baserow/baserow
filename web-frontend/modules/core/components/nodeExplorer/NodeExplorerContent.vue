@@ -20,7 +20,7 @@
       <span
         class="node-explorer-content__name"
         :class="{
-          'node-explorer-content__name--with-value': valuePreview || node.hint,
+          'node-explorer-content__name--with-value': valuePreview || hint,
         }"
         >{{ node.name }}</span
       >
@@ -33,12 +33,12 @@
         :style="{
           '--node-explorer-content-value-length': valuePreviewLength,
         }"
-        :title="valuePreview.text"
-        >{{ valuePreview.text }}</span
+        :title="previewText"
+        >{{ previewText }}</span
       >
-      <span v-else-if="node.hint" class="node-explorer-content__hint">
+      <span v-else-if="hint" class="node-explorer-content__hint">
         <i class="iconoir-warning-triangle" />
-        {{ node.hint }}
+        {{ hint }}
       </span>
       <span v-if="isSelected" class="node-explorer-content__selected-icon">
         <i class="iconoir-check-circle" />
@@ -184,7 +184,16 @@ export default {
      * the room it needs and leaves the rest of the row to the name.
      */
     valuePreviewLength() {
-      return Math.min((this.valuePreview?.text.length || 0) + 1, 40)
+      return Math.min(this.previewText.length + 1, 40)
+    },
+    hint() {
+      return this.node.hint || (this.getValue && this.node.missingSampleHint)
+    },
+    previewText() {
+      const value = this.valuePreview?.text || ''
+      return this.node.sampleLabel
+        ? `${this.node.sampleLabel} · ${value}`
+        : value
     },
     hasChildren() {
       const children = this.node.nodes

@@ -184,6 +184,140 @@ describe('ApplicationBuilderFormulaInput', () => {
     expect(wrapper.emitted('input')).toBeUndefined()
   })
 
+  test('previews a single input without reading a password or changing the expression', async () => {
+    const input = {
+      id: 1,
+      page_id: 1,
+      type: 'input_text',
+      label: { formula: "'Name'" },
+      _: { elementNamespacePath: [] },
+    }
+    const password = {
+      ...input,
+      id: 2,
+      input_type: 'password',
+      label: { formula: "'Password'" },
+    }
+    const element = { id: 3, type: 'button', _: { elementNamespacePath: [] } }
+    let passwordReads = 0
+    const page = reactive({
+      id: 1,
+      _: {},
+      orderedElements: [input, password, element],
+      elementMap: { 1: input, 2: password, 3: element },
+      formData: {
+        1: { value: 'Ada' },
+        2: {
+          get value() {
+            passwordReads++
+            return 'secret-sentinel'
+          },
+        },
+      },
+    })
+    const wrapper = await mountExplorer(
+      { builder: { pages: [page] }, page, element },
+      ['form_data']
+    )
+    await wrapper.get('.formula-input-field__editor').trigger('click')
+    await flushPromises()
+    expect(preview('form_data.1').text()).toBe('Ada')
+    expect(preview('form_data.2').exists()).toBe(false)
+    expect(passwordReads).toBe(0)
+    expect(testApp.body.html()).not.toContain('secret-sentinel')
+
+    await testApp.store.dispatch('formData/setFormData', {
+      page,
+      uniqueElementId: '1',
+      payload: { value: null },
+    })
+    await nextTick()
+    expect(preview('form_data.1').text()).toBe('dataExplorerNode.emptyValue')
+    await testApp.store.dispatch('formData/removeFormData', {
+      page,
+      uniqueElementId: '1',
+    })
+    await nextTick()
+    expect(preview('form_data.1').exists()).toBe(false)
+    expect(wrapper.emitted('input')).toBeUndefined()
+    await row('form_data.2').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('input').at(-1)[0].formula).toBe(
+      "get('form_data.2')"
+    )
+    expect(passwordReads).toBe(0)
+  })
+
+  test('labels previous action test examples and keeps their fields selectable without a sample', async () => {
+    const action = {
+      id: 2,
+      element_id: 3,
+      event: 'click',
+      order: 2,
+      type: 'notification',
+    }
+    const previous = {
+      ...action,
+      id: 1,
+      order: 1,
+      type: 'create_row',
+      service: {
+        type: 'local_baserow_create_row',
+        schema: {
+          type: 'object',
+          properties: {
+            field_1: { title: 'Name', type: 'string' },
+            field_2: { title: 'Active', type: 'boolean' },
+            field_3: { title: 'Amount', type: 'number' },
+          },
+        },
+      },
+    }
+    const page = reactive({ id: 1, _: {}, workflowActions: [previous, action] })
+    const wrapper = await mountExplorer(
+      {
+        builder: { pages: [page] },
+        page,
+        element: { id: 3 },
+        workflowAction: action,
+      },
+      ['previous_action']
+    )
+    await wrapper.get('.formula-input-field__editor').trigger('click')
+    await flushPromises()
+    const heading = 'previous_action.1'
+    const hint = () => row(heading).find('.node-explorer-content__hint')
+    expect(hint().text()).toBe('dataProviderType.requiresTesting')
+    await row(heading).trigger('click')
+    expect(preview(heading + '.field_1').exists()).toBe(false)
+    const search = testApp.body.get('.select__search-input').element
+    search.focus()
+    const service = page.workflowActions[0].service
+    service.sample_data = { data: { Name: 'Alice', Active: false, Amount: 0 } }
+    await nextTick()
+    expect(hint().exists()).toBe(false)
+    expect(preview(heading).text()).toContain('dataProviderType.testExample')
+    expect(preview(heading).text()).toContain('dataExplorerNode.fieldCount - 3')
+    expect(preview(heading + '.field_1').text()).toBe('Alice')
+    expect(preview(heading + '.field_2').text()).toBe('false')
+    expect(preview(heading + '.field_3').text()).toBe('0')
+    expect(document.activeElement).toBe(search)
+    service.sample_data.data.Name = 'Example'
+    await nextTick()
+    expect(hint().text()).toBe('dataProviderType.requiresTesting')
+    expect(preview(heading + '.field_2').exists()).toBe(false)
+    service.sample_data = { _error: 'Failure', data: { Name: 'Error body' } }
+    await nextTick()
+    expect(hint().text()).toBe('dataProviderType.requiresTesting')
+    expect(preview(heading + '.field_1').exists()).toBe(false)
+    expect(wrapper.emitted('input')).toBeUndefined()
+    await row(heading + '.field_1').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('input').at(-1)[0].formula).toBe(
+      "get('previous_action.1.field_1')"
+    )
+  })
+
   test('emits the value with the picked format right away', async () => {
     const wrapper = await mountInput({ formula: "'Name'", mode: 'simple' })
 
