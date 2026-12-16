@@ -4,11 +4,11 @@
       <div
         v-if="loading"
         class="context--loading"
-        :class="{ 'node-explorer__refresh': hasLoaded }"
+        :class="{ 'node-explorer__refresh': showTree }"
       >
         <div class="loading" />
       </div>
-      <template v-if="hasLoaded">
+      <template v-if="showTree">
         <Tabs
           v-if="filteredNodesHierarchy.length > 1"
           :selected-index="activeTabIndex"
@@ -135,6 +135,12 @@ export default {
     }
   },
   computed: {
+    showTree() {
+      return (
+        !this.loading ||
+        (this.hasLoaded && this.filteredNodesHierarchy.length > 0)
+      )
+    },
     filteredNodesHierarchy() {
       if (this.mode === 'simple') {
         return this.nodesHierarchy.filter(
