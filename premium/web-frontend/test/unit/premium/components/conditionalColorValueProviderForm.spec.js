@@ -6,7 +6,8 @@ import { afterEach } from 'vitest'
 let nextFilterUuid = 100
 const mockUuid = () => nextFilterUuid++
 
-vi.mock('@baserow/modules/core/utils/string', () => ({
+vi.mock('@baserow/modules/core/utils/string', async (importOriginal) => ({
+  ...(await importOriginal()),
   uuid: () => mockUuid(),
 }))
 
@@ -31,6 +32,7 @@ describe('ConditionalColorValueProviderForm', () => {
   const viewId = 3
   const testView = { id: viewId, type: 'grid', table_id: 2 }
   const basePropsData = {
+    saveOptions: vi.fn(),
     database,
     table,
     fields,
@@ -60,10 +62,19 @@ describe('ConditionalColorValueProviderForm', () => {
         view: testView,
         options: { colors: [fallback] },
       },
+      global: {
+        stubs: {
+          EditorPrompt: {
+            name: 'EditorPrompt',
+            props: ['parameters', 'suggestions', 'saveResult'],
+            template: '<div />',
+          },
+        },
+      },
     })
     const prompt = wrapper.getComponent({ name: 'EditorPrompt' })
-    expect(prompt.vm.$attrs.parameters).toEqual({ view_id: viewId })
-    const [suggestion] = prompt.vm.$attrs.suggestions
+    expect(prompt.props('parameters')).toEqual({ view_id: viewId })
+    const [suggestion] = prompt.props('suggestions')
     const { color_rule: direct } = suggestion.apply().result
     expect(direct.filters).toEqual([
       expect.objectContaining({
@@ -84,9 +95,15 @@ describe('ConditionalColorValueProviderForm', () => {
         { id: 'condition', field: 10, type: 'contains', value: 'urgent' },
       ],
     }
-    prompt.vm.$emit('completed', { color_rule: rule })
-    expect(wrapper.emitted('update')).toEqual([[{ colors: [rule, fallback] }]])
-    await wrapper.setProps({ options: wrapper.emitted('update')[0][0] })
+    const saved = await prompt.props('saveResult')({ color_rule: rule })
+    const options = { colors: [rule, fallback] }
+    expect(saved.changed).toBe(true)
+    expect(saved.actionGroupId).toBeTruthy()
+    expect(basePropsData.saveOptions).toHaveBeenCalledWith(
+      options,
+      saved.actionGroupId
+    )
+    await wrapper.setProps({ options })
     const colors = wrapper.findAll(
       '.conditional-color-value-provider-form__color'
     )

@@ -226,6 +226,8 @@ const props = defineProps({
   /** Shown while Kuma works on the request. */
   workingLabel: { type: String, default: '' },
   suggestions: { type: Array, default: () => [] },
+  // An editor can persist a prepared result and return the final action response.
+  saveResult: { type: Function, default: null },
   /** Why the request can't be sent yet. Disables the submit button. */
   blockedMessage: { type: String, default: '' },
   /**
@@ -460,7 +462,7 @@ async function submit(text = prompt.value, apply = null) {
   state.value = 'working'
   errorMessage.value = ''
   try {
-    const result = apply
+    let result = apply
       ? await apply()
       : await AssistantService(app.$client).runAction(
           props.action,
@@ -470,6 +472,10 @@ async function submit(text = prompt.value, apply = null) {
             : parameters
         )
     if (current !== revision) return
+    if (props.saveResult) {
+      result = await props.saveResult(result.result)
+      if (current !== revision) return
+    }
     emit('completed', result.result || {})
     undoGroup.value = result.changed ? result.actionGroupId : null
     if (prompt.value.trim() === message || !sidebar.value) prompt.value = ''
