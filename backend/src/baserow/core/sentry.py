@@ -93,8 +93,11 @@ def drop_abandoned_span_context_detach_events(
 ) -> dict[str, Any] | None:
     """
     Sentry before_send hook that drops OpenTelemetry's "Failed to detach context"
-    error when the token was created in another Context. Known cause: a span left
-    open by a client disconnect and garbage collected during a later request.
+    error when the token was created in another Context. It matches that symptom,
+    not its cause, so it also drops it for an attach/detach pair of our own split
+    across Contexts, e.g. by `sync_to_async`; the log line still shows it. Known
+    cause: a span left open by a client disconnect and garbage collected during a
+    later request.
     """
 
     log_record = hint.get("log_record")
