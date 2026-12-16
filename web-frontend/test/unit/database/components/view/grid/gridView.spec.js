@@ -243,7 +243,10 @@ describe('GridView component', () => {
       window.dispatchEvent(
         new MouseEvent('mousemove', { clientX: x, clientY: y, buttons })
       )
-    const release = () => window.dispatchEvent(new MouseEvent('mouseup'))
+    const release = (button = 0) =>
+      window.dispatchEvent(new MouseEvent('mouseup', { button }))
+    const pressPage = (button) =>
+      window.dispatchEvent(new MouseEvent('mousedown', { button }))
 
     const mountDragging = (Component, props) => {
       const dispatch = vi.fn().mockResolvedValue()
@@ -313,6 +316,24 @@ describe('GridView component', () => {
       release()
       await flushPromises()
       expect(calls('updateSingleFieldOptionOrder')).toHaveLength(1)
+
+      dragging.start(fields[0], press())
+      move(350, 0)
+      pressPage(0)
+      release()
+      await flushPromises()
+      expect(calls('updateSingleFieldOptionOrder')).toHaveLength(1)
+
+      dragging.start(fields[0], press())
+      move(350, 0)
+      pressPage(1)
+      release(1)
+      dragging.start(fields[1], { ...press(), button: 1 })
+      await flushPromises()
+      expect(calls('updateSingleFieldOptionOrder')).toHaveLength(1)
+      release()
+      await flushPromises()
+      expect(calls('updateSingleFieldOptionOrder')).toHaveLength(2)
       wrapper.unmount()
     })
 
@@ -365,7 +386,7 @@ describe('GridView component', () => {
 
       dragging.start(rows[0], press())
       move(0, 150)
-      window.dispatchEvent(new MouseEvent('mousedown', { button: 0 }))
+      pressPage(0)
       release()
       await flushPromises()
       expect(calls('moveRow')).toHaveLength(1)
