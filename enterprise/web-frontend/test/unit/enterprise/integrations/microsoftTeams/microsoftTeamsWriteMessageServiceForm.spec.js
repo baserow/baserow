@@ -375,20 +375,22 @@ describe('Microsoft Teams write message service form', () => {
     expect(wrapper.vm.values.destination_label).toBe('Bob')
   })
 
-  test('opens legacy picked IDs in raw mode and converts them through the shared toggle', async () => {
+  test('reopens a manual chat ID in formula mode even outside the chat list', async () => {
     testApp.mock.onGet(/chats\/$/).reply(200, [])
     const wrapper = await mountForm({
       destination_type: 'chat',
       chat_id: { formula: "'chat-1'", mode: 'simple' },
     })
 
-    expect(wrapper.vm.values.chat_id).toEqual(rawId('chat-1'))
-    await toggle(wrapper, 'chat_id')
-    expect(wrapper.vm.values.chat_id).toEqual({
-      formula: "'chat-1'",
-      mode: 'simple',
-    })
+    const chat = destination(wrapper, 'chat_id')
+    expect(chat.findComponent(FormulaInputField).props('value')).toBe(
+      "'chat-1'"
+    )
+    expect(chat.find('.formula-input-field__editor').exists()).toBe(true)
+    expect(testApp.mock.history.get).toHaveLength(0)
     expect(wrapper.text()).toContain('microsoftTeamsForm.pickFromList')
+    await toggle(wrapper, 'chat_id')
+    expect(wrapper.vm.values.chat_id).toEqual(rawId('chat-1'))
   })
 
   test('keeps a formula until switching back to the picker is confirmed', async () => {

@@ -443,17 +443,12 @@ export default {
     },
   },
   created() {
-    // Older pickers stored IDs as simple string literals. Preserve their value
-    // while showing them in the shared raw input. Subsequent mode changes are
-    // stored on the formula itself, including an empty formula-mode field.
+    // New destinations arrive as empty simple formulas. A non-empty literal
+    // can be a manually entered ID, so keep its saved editor mode.
     for (const field of ['team_id', 'channel_id', 'chat_id']) {
       const value = this.values[field]
-      const id = literalFromFormula(value)
-      if (
-        value?.mode !== 'advanced' &&
-        (isFormulaEmpty(value) || id !== null)
-      ) {
-        this.values[field] = { ...value, ...formulaForId(id) }
+      if (value?.mode !== 'advanced' && isFormulaEmpty(value)) {
+        this.values[field] = { ...value, ...formulaForId('') }
       }
     }
     // Each list loads for what it needs, and again when that changes: an
