@@ -4,8 +4,8 @@
     class="form-view__file"
     :class="{
       'form-view__file--dragging': dragging,
-      'form-view__file--uploading': uploading,
-      'form-view__file--error': !isImage,
+      'form-view__file--uploading': uploading && !dragging,
+      'form-view__file--error': !isImage && !dragging && !uploading,
     }"
   >
     <slot></slot>
@@ -50,22 +50,19 @@ export default {
           this.dragging = true
         },
         leave: () => {
-          this[name].dragging = false
+          this.dragging = false
         },
         progress: (event) => {
           const percentage = Math.round((event.loaded * 100) / event.total)
-          this.dragging = false
           this.uploading = true
           this.percentage = percentage
         },
         done: (file) => {
-          this.dragging = false
           this.uploading = false
           this.percentage = 0
           this.$emit('uploaded', file)
         },
         error: (error) => {
-          this.dragging = false
           this.uploading = false
           this.percentage = 0
           notifyIf(error)
