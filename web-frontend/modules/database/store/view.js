@@ -1151,7 +1151,7 @@ export const actions = {
    */
   async updateDecoration(
     { dispatch, commit },
-    { decoration, values, readOnly = false }
+    { decoration, values, readOnly = false, undoRedoActionGroupId = null }
   ) {
     const { $client } = this
     commit('SET_DECORATION_LOADING', { decoration, value: true })
@@ -1169,7 +1169,11 @@ export const actions = {
 
     try {
       if (!readOnly) {
-        await DecorationService($client).update(decoration.id, values)
+        await DecorationService($client).update(
+          decoration.id,
+          values,
+          undoRedoActionGroupId
+        )
       }
       commit('SET_DECORATION_LOADING', { decoration, value: false })
     } catch (error) {

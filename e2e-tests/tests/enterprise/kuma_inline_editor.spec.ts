@@ -1,4 +1,8 @@
 import { createField } from "../../fixtures/database/field";
+import {
+  createViewDecoration,
+  getDefaultGridView,
+} from "../../fixtures/database/view";
 import { createProjectsTable } from "../../fixtures/kumaEditor";
 import { baserowConfig } from "../../playwright.config";
 import { expect, test } from "../baserowTest";
@@ -108,4 +112,49 @@ test("filter shortcuts apply real options and switch AND to OR without a model",
   await done.getByRole("button", { name: "Undo" }).click();
   await expect(operator).toHaveText("And");
   expect(modelRequests).toEqual([]);
+});
+
+test("Undo removes the suggested row color and keeps the fallback", async ({
+  workspacePage,
+  page,
+  goto,
+}) => {
+  const { user, workspace } = workspacePage;
+  const table = await createProjectsTable(workspace);
+  const view = await getDefaultGridView(user, table);
+  await createViewDecoration(user, view, {
+    type: "background_color",
+    value_provider_type: "conditional_color",
+    value_provider_conf: {
+      colors: [
+        {
+          id: "fallback",
+          color: "red",
+          operator: "AND",
+          filters: [],
+          filter_groups: [],
+        },
+      ],
+    },
+  });
+  await goto(
+    `${baserowConfig.PUBLIC_WEB_FRONTEND_URL}/database/${table.database.id}/table/${table.id}`,
+    { waitUntil: "hydration" }
+  );
+  await page.locator(".header__filter-icon.iconoir-palette").first().click();
+  await page
+    .getByRole("button", { name: "Ask Kuma to add a row color rule" })
+    .click();
+  await page
+    .getByRole("button", { name: /when Name (is empty|has a value)/ })
+    .click();
+  const colors = page.locator(".conditional-color-value-provider-form__color");
+  await expect(colors).toHaveCount(2);
+  await expect(colors.first()).toContainText("Name");
+  await page
+    .locator(".kuma-inline-prompt__done")
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(colors).toHaveCount(1);
+  await expect(colors.locator(".background-color--red")).toBeVisible();
 });

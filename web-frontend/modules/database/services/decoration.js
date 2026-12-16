@@ -1,3 +1,5 @@
+import { getUndoRedoActionRequestConfig } from '@baserow/modules/database/utils/action'
+
 export default (client) => {
   return {
     fetchAll(viewId) {
@@ -9,10 +11,11 @@ export default (client) => {
     get(viewDecorationId) {
       return client.get(`/database/views/decoration/${viewDecorationId}/`)
     },
-    update(viewDecorationId, values) {
+    update(viewDecorationId, values, undoRedoActionGroupId = null) {
       return client.patch(
         `/database/views/decoration/${viewDecorationId}/`,
-        values
+        values,
+        getUndoRedoActionRequestConfig({ undoRedoActionGroupId })
       )
     },
     delete(viewDecorationId) {
