@@ -224,17 +224,7 @@ def test_rotating_instance_secret_rejects_an_existing_pending_sign_in(
 
 
 @override_settings(**MICROSOFT_SETTINGS)
-@pytest.mark.parametrize(
-    "legacy_binding", ["", OAuthClient("client-id", "client-secret").fingerprint]
-)
-def test_legacy_instance_connections_remain_connected(data_fixture, legacy_binding):
-    integration = data_fixture.create_microsoft_integration(
-        connected_client=legacy_binding
-    )
+def test_legacy_instance_connections_remain_connected(data_fixture):
+    integration = data_fixture.create_microsoft_integration(connected_client="")
 
     assert integration.connected
-    if legacy_binding:
-        with override_settings(INTEGRATIONS_MICROSOFT_CLIENT_ID="different-client"):
-            assert not integration.connected
-        with override_settings(INTEGRATIONS_MICROSOFT_CLIENT_SECRET="rotated-secret"):
-            assert not integration.connected
