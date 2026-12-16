@@ -17,7 +17,11 @@ from pydantic_ai import (
     WebSearchTool,
 )
 from pydantic_ai.capabilities import WebSearch
-from pydantic_ai.exceptions import ApprovalRequired, ModelHTTPError
+from pydantic_ai.exceptions import (
+    ApprovalRequired,
+    ModelEmptyResponseError,
+    ModelHTTPError,
+)
 from pydantic_ai.messages import (
     AgentStreamEvent,
     FunctionToolCallEvent,
@@ -990,15 +994,17 @@ class AgentResponder:
     def _failure_error_code(self, error: BaseException | None) -> str:
         """
         :param error: What ended the reply, if anything was raised.
-        :return: The provider's failure when it names one, a rejected request
-            for its other errors, an empty reply when the model finished without
-            an answer, else a plain failure.
+        :return: An empty reply when the model or the provider sent no answer,
+            the provider's failure when it names one, a rejected request for its
+            other errors, else a plain failure.
         """
 
-        if error is None:
-            if self._result is None:
-                return ChatRunErrorCode.FAILED
+        if isinstance(error, ModelEmptyResponseError) or (
+            error is None and self._result is not None
+        ):
             return AGENT_EMPTY_REPLY
+        if error is None:
+            return ChatRunErrorCode.FAILED
         if failure := self._model_type.get_provider_failure(error):
             return failure
         if find_provider_error(error) is not None:

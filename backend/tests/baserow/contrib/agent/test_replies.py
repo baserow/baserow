@@ -860,7 +860,7 @@ def test_empty_groq_stream_logs_the_original_error_in_debug_mode(
 
     run_reply(reply_run)
 
-    assert reply_state(reply_run.context["reply_id"]) == ("failed", "failed", "")
+    assert reply_state(reply_run.context["reply_id"]) == ("failed", "empty_reply", "")
     assert len(logs) == 1
     assert (
         "ModelEmptyResponseError: Streamed response ended without content or tool calls"
