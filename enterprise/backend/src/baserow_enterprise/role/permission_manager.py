@@ -114,7 +114,6 @@ class RolePermissionManagerType(PermissionManagerType):
         Checks the permissions for each check.
         """
 
-        from baserow.core.identities.operations import AssociateIdentityOperationType
         from baserow.core.integrations.operations import (
             AssociateIntegrationOperationType,
         )
@@ -124,11 +123,7 @@ class RolePermissionManagerType(PermissionManagerType):
         checks = [
             check
             for check in checks
-            if check.operation_name
-            not in {
-                AssociateIdentityOperationType.type,
-                AssociateIntegrationOperationType.type,
-            }
+            if check.operation_name != AssociateIntegrationOperationType.type
         ]
         if workspace is None or not self.is_enabled(workspace):
             return {}
@@ -499,10 +494,7 @@ class RolePermissionManagerType(PermissionManagerType):
         operation.
         """
 
-        if operation_name in {
-            "identity.associate",
-            "application.integration.associate",
-        }:
+        if operation_name == "application.integration.associate":
             return None
         if workspace is None or not self.is_enabled(workspace):
             return
@@ -544,10 +536,7 @@ class RolePermissionManagerType(PermissionManagerType):
             enabled for any of the workspaces.
         """
 
-        if operation_name in {
-            "identity.associate",
-            "application.integration.associate",
-        }:
+        if operation_name == "application.integration.associate":
             return None
         enabled_workspaces = [
             workspace for workspace in workspaces if self.is_enabled(workspace)

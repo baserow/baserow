@@ -237,6 +237,18 @@ describe('builder realtime integration events', () => {
     dispatch: vi.fn(),
   })
 
+  test('a redacted event cannot move a shared integration', () => {
+    const store = buildAppStore()
+    store.getters['workspace/getAll'] = [application.workspace]
+    store.getters['application/getSharedApplication'] = () => application
+    store.getters['integration/getIntegrations'] = () => [{ id: 5 }]
+    getHandlers().integration_updated(
+      { store },
+      { integration: { id: 5, can_associate: false } }
+    )
+    expect(store.dispatch).not.toHaveBeenCalled()
+  })
+
   test('integration_created dispatches forceCreate', () => {
     const handlers = getHandlers()
     const store = buildAppStore()

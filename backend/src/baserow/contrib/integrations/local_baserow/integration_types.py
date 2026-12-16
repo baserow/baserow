@@ -140,10 +140,12 @@ class LocalBaserowIntegrationType(IntegrationType):
                 # An unavailable subject must not silently grant the editor's authority.
                 values.pop("authorized_subject_id", None)
                 values.pop("authorized_subject_type", None)
-            else:
-                subject_type = subject_type_registry.get_by_model(user)
-                values["authorized_subject_type"] = subject_type.type
-                values["authorized_subject_id"] = user.id
+                return super().prepare_values(
+                    values, user, application=application, instance=instance
+                )
+            subject_type = subject_type_registry.get_by_model(user)
+            values["authorized_subject_type"] = subject_type.type
+            values["authorized_subject_id"] = user.id
         elif subject_id is None or subject_type_name is None:
             raise serializers.ValidationError(
                 "authorized_subject_id and authorized_subject_type must be provided together."
@@ -170,18 +172,6 @@ class LocalBaserowIntegrationType(IntegrationType):
             ) == (subject_type_name, subject_id)
             if is_identity(subject) and not is_current_binding:
                 IdentityService().check_can_bind(user, workspace)
-                from baserow.core.handler import CoreHandler
-                from baserow.core.identities.handler import IdentityHandler
-                from baserow.core.identities.operations import (
-                    AssociateIdentityOperationType,
-                )
-
-                CoreHandler().check_permissions(
-                    user,
-                    AssociateIdentityOperationType.type,
-                    workspace=workspace,
-                    context=IdentityHandler.get_workspace_user(subject),
-                )
 
         return super().prepare_values(
             values, user, application=application, instance=instance
@@ -273,7 +263,7 @@ class LocalBaserowIntegrationType(IntegrationType):
             subject_type, subject_id, include_trash=True
         )
         return is_identity(subject) and not IdentityService().can_copy_binding(
-            workspace, import_export_config, identity=subject
+            workspace, import_export_config
         )
 
     def import_serialized(

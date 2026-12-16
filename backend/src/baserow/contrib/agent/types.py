@@ -40,7 +40,6 @@ class AgentRunAsResolution:
     subject_id: int | None
     subject: Subject | None = None
     name: str | None = None
-    can_associate: bool | None = None
 
 
 class AgentToolConfiguration(TypedDict):

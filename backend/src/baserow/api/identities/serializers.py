@@ -3,7 +3,6 @@ from copy import deepcopy
 from rest_framework import serializers
 
 from baserow.api.mixins import UnknownFieldRaisesExceptionSerializerMixin
-from baserow.api.usage_permissions.serializers import UsagePermissionsField
 from baserow.api.validators import no_url_validation
 from baserow.core.identities.handler import IdentityHandler
 from baserow.core.identities.registries import identity_extension_type_registry
@@ -11,9 +10,6 @@ from baserow.core.models import User
 
 
 class IdentitySerializer(serializers.ModelSerializer):
-    usage_permissions = UsagePermissionsField(
-        source="identity_usage_permissions.subjects", read_only=True
-    )
     user_type = serializers.CharField(source="profile.user_type", read_only=True)
     workspace_id = serializers.SerializerMethodField()
     name = serializers.CharField(source="first_name", read_only=True)
@@ -45,7 +41,6 @@ class IdentitySerializer(serializers.ModelSerializer):
             "role_uid",
             "last_active",
             "created_on",
-            "usage_permissions",
         )
 
 
@@ -65,7 +60,6 @@ class IdentityListSerializer(IdentitySerializer):
 class IdentityRequestSerializer(
     UnknownFieldRaisesExceptionSerializerMixin, serializers.Serializer
 ):
-    usage_permissions = UsagePermissionsField()
     name = serializers.CharField(max_length=150, validators=[no_url_validation])
     role_uid = serializers.CharField(max_length=32, required=False)
 

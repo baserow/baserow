@@ -7,7 +7,7 @@
           : $t('integrationCreateEditModal.editTitle')
       }}
     </h2>
-    <div>
+    <div v-if="actualIntegrationType">
       <Alert v-if="actualIntegrationType.warning" type="warning">
         <template #title>{{
           $t('integrationCreateEditModal.warningTitle')
@@ -21,6 +21,11 @@
         :default-values="create ? getDefaultIntegrationValues() : integration"
         :integration-type="actualIntegrationType"
         :service-types="serviceTypes"
+        :hidden-form-fields="
+          create && actualIntegrationType.createsItself
+            ? ['usage_permissions']
+            : []
+        "
         @submitted="submit"
         @created="createdBySelf"
         @type-values-changed="typeValues = $event"
@@ -39,6 +44,9 @@
         </Button>
       </div>
     </div>
+    <p v-else class="integration-settings__description">
+      {{ $t('integrationDropdown.restricted') }}
+    </p>
   </Modal>
 </template>
 
@@ -101,7 +109,10 @@ export default {
       if (this.create) {
         return this.integrationType
       }
-      return this.$registry.get('integration', this.integration.type)
+      return this.integration?.can_associate === false ||
+        !this.integration?.type
+        ? null
+        : this.$registry.get('integration', this.integration.type)
     },
     /**
      * Whether the form creates the integration, instead of the create button,
@@ -131,7 +142,7 @@ export default {
       this.hideError()
       this.typeValues = null
       await this.$nextTick()
-      this.initialValues = this.$refs.form.getFormValues()
+      this.initialValues = this.$refs.form?.getFormValues() ?? null
       this.typeValues = this.initialValues
     },
     getDefaultIntegrationValues() {

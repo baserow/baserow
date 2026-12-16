@@ -41,8 +41,20 @@ describe('CreateUserSourceForm integration default', () => {
       id: 1,
       type: 'builder',
       integrations: [
-        { id: 11, application_id: 1, type: 'local_baserow', name: 'Tables' },
-        { id: 12, application_id: 1, type: 'smtp', name: 'Email' },
+        {
+          id: 11,
+          application_id: 1,
+          type: 'local_baserow',
+          name: 'Tables',
+          can_associate: true,
+        },
+        {
+          id: 12,
+          application_id: 1,
+          type: 'smtp',
+          name: 'Email',
+          can_associate: true,
+        },
       ],
       user_sources: [],
     }

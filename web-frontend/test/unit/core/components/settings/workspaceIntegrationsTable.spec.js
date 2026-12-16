@@ -374,53 +374,63 @@ describe('WorkspaceIntegrationsTable', () => {
     expect(show).toHaveBeenCalled()
   })
 
-  test('deletes an integration once the deletion is confirmed', async () => {
-    testApp.mock
-      .onGet(`application/${SHARED_ID}/integrations/`)
-      .replyOnce(200, [smtpIntegration()])
-      .onDelete('integration/11/')
-      .replyOnce(204)
-    const show = vi.fn()
-    const hide = vi.fn()
+  test.each([
+    [smtpIntegration(), 'Mail server'],
+    [{ id: 11, can_associate: false }, 'integrationDropdown.restricted'],
+    [
+      smtpIntegration({ can_associate: false, name: 'Hidden canary' }),
+      'integrationDropdown.restricted',
+    ],
+  ])(
+    'deletes an integration with a permission-safe confirmation label: %s',
+    async (integration, name) => {
+      testApp.mock
+        .onGet(`application/${SHARED_ID}/integrations/`)
+        .replyOnce(200, [integration])
+        .onDelete('integration/11/')
+        .replyOnce(204)
+      const show = vi.fn()
+      const hide = vi.fn()
 
-    const wrapper = await mountTable({
-      global: {
-        mocks: {
-          $t: (key, params) => (params?.name ? `${key} ${params.name}` : key),
-        },
-        stubs: {
-          Context: contextStub,
-          ConfirmModal: {
-            name: 'ConfirmModal',
-            props: ['message'],
-            emits: ['confirm'],
-            template: '<div class="confirm-modal">{{ message }}</div>',
-            methods: { show, hide },
+      const wrapper = await mountTable({
+        global: {
+          mocks: {
+            $t: (key, params) => (params?.name ? `${key} ${params.name}` : key),
+          },
+          stubs: {
+            Context: contextStub,
+            ConfirmModal: {
+              name: 'ConfirmModal',
+              props: ['message'],
+              emits: ['confirm'],
+              template: '<div class="confirm-modal">{{ message }}</div>',
+              methods: { show, hide },
+            },
           },
         },
-      },
-    })
-    await wrapper.find('.workspace-integrations-table__more').trigger('click')
-    await flushPromises()
-    await wrapper
-      .findAll('.context__menu-item-link')
-      .find((link) => link.text() === 'workspaceIntegrations.delete')
-      .trigger('click')
-    await flushPromises()
+      })
+      await wrapper.find('.workspace-integrations-table__more').trigger('click')
+      await flushPromises()
+      await wrapper
+        .findAll('.context__menu-item-link')
+        .find((link) => link.text() === 'workspaceIntegrations.delete')
+        .trigger('click')
+      await flushPromises()
 
-    // Nothing is deleted before the confirmation.
-    expect(show).toHaveBeenCalled()
-    expect(testApp.mock.history.delete).toHaveLength(0)
-    expect(wrapper.find('.confirm-modal').text()).toBe(
-      'workspaceIntegrations.deleteMessage Mail server'
-    )
+      // Nothing is deleted before the confirmation.
+      expect(show).toHaveBeenCalled()
+      expect(testApp.mock.history.delete).toHaveLength(0)
+      expect(wrapper.find('.confirm-modal').text()).toBe(
+        `workspaceIntegrations.deleteMessage ${name}`
+      )
 
-    wrapper.findComponent({ name: 'ConfirmModal' }).vm.$emit('confirm')
-    await flushPromises()
+      wrapper.findComponent({ name: 'ConfirmModal' }).vm.$emit('confirm')
+      await flushPromises()
 
-    expect(testApp.mock.history.delete).toHaveLength(1)
-    expect(store.getters['integration/getIntegrations'](shared())).toEqual([])
-    expect(hide).toHaveBeenCalled()
-    expect(rowNames(wrapper)).toEqual([])
-  })
+      expect(testApp.mock.history.delete).toHaveLength(1)
+      expect(store.getters['integration/getIntegrations'](shared())).toEqual([])
+      expect(hide).toHaveBeenCalled()
+      expect(rowNames(wrapper)).toEqual([])
+    }
+  )
 })

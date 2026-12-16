@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
+from baserow.core.cache import local_cache
 from baserow.core.mixins import (
     FractionOrderableMixin,
     HierarchicalModelMixin,
@@ -65,6 +66,15 @@ class Integration(
 
     class Meta:
         ordering = ("order", "id")
+
+    @staticmethod
+    def usage_cache_key(integration_id: int) -> str:
+        return f"usage_integration_{integration_id}"
+
+    def save(self, *args, **kwargs):
+        # A subtype save can change the authorization subject or owning application.
+        super().save(*args, **kwargs)
+        local_cache.delete(self.usage_cache_key(self.pk))
 
     def get_parent(self):
         return self.application

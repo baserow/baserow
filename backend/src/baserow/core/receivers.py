@@ -40,4 +40,3 @@ def invalidate_settings_cache_on_save(sender, **kwargs):
 def invalidate_usage_membership_data(sender, instance, **kwargs):
     """Keep request-local permission inputs fresh after membership changes."""
     local_cache.delete(f"usage_role_{instance.user_id}_{instance.workspace_id}")
-    local_cache.delete(f"identity_usage_workspace_{instance.user_id}")

@@ -81,11 +81,12 @@ describe('Builder IntegrationSettings', () => {
     permissions,
     show = () => {},
     workspaceIntegrations = [],
+    integrations = [smtpIntegration],
     inModal = false,
   }) => {
     testApp.mock
       .onGet(`application/${BUILDER_ID}/integrations/`)
-      .replyOnce(200, [smtpIntegration])
+      .replyOnce(200, integrations)
     testApp.mock
       .onGet(`application/${BUILDER_ID}/workspace-integrations/`)
       .replyOnce(200, {
@@ -150,6 +151,36 @@ describe('Builder IntegrationSettings', () => {
       expect(
         wrapper.findComponent({ name: 'PromoteIntegrationModal' }).exists()
       ).toBe(offered)
+    }
+  )
+
+  test.each([
+    { id: 11, can_associate: false },
+    {
+      ...smtpIntegration,
+      can_associate: false,
+      name: 'Hidden canary',
+      host: 'hidden.example.com',
+    },
+  ])(
+    'renders restricted application and workspace rows without metadata: %s',
+    async (integration) => {
+      const wrapper = await mountSettings({
+        permissions: ['workspace.create_integration'],
+        integrations: [integration],
+        workspaceIntegrations: [{ id: 21, can_associate: false }],
+      })
+      expect(wrapper.text()).toContain('integrationDropdown.restricted')
+      expect(wrapper.text()).not.toContain('Hidden canary')
+      expect(wrapper.html()).not.toContain('hidden.example.com')
+      expect(wrapper.html()).not.toContain('smtp.example.com')
+      await openMenu(wrapper)
+      expect(menuItem(wrapper, 'workspaceIntegrations.edit')).toBeUndefined()
+      expect(menuItem(wrapper, 'promoteIntegration.action')).toBeUndefined()
+      expect(menuItem(wrapper, 'workspaceIntegrations.delete')).toBeDefined()
+      expect(
+        wrapper.findComponent({ name: 'IntegrationCreateEditModal' }).exists()
+      ).toBe(false)
     }
   )
 

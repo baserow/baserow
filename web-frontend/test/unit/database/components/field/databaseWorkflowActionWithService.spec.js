@@ -121,6 +121,7 @@ describe('DatabaseWorkflowActionWithService', () => {
         application_id: OWN_DATABASE_ID,
         type: 'google',
         name: 'Google account',
+        can_associate: true,
         order: '1',
       },
     })

@@ -36,10 +36,3 @@ class CreateScopedIdentityOperationType(IdentityOperationType):
     """
 
     type = "identity.create_scoped"
-
-
-class AssociateIdentityOperationType(OperationType):
-    """Delegation eligibility only; callers must separately check identity.bind access."""
-
-    type = "identity.associate"
-    context_scope_name = "workspace_user"

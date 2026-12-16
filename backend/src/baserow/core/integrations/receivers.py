@@ -1,9 +1,11 @@
 from typing import Any
 
 from django.contrib.auth.models import AbstractUser
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from baserow.core.integrations.models import Integration
+from baserow.core.cache import local_cache
+from baserow.core.integrations.models import Integration, IntegrationUsagePermissions
 from baserow.core.integrations.signals import (
     integration_changed,
     integration_created,
@@ -65,3 +67,14 @@ def notify_integration_changed(
         before_id=kwargs.get("before_id"),
         previous_application=kwargs.get("previous_application"),
     )
+
+
+@receiver(post_save, sender=IntegrationUsagePermissions)
+@receiver(post_delete, sender=IntegrationUsagePermissions)
+def invalidate_integration_policy(sender, instance, **kwargs):
+    local_cache.delete(Integration.usage_cache_key(instance.integration_id))
+
+
+@receiver(post_delete, sender=Integration)
+def invalidate_integration_binding(sender, instance, **kwargs):
+    local_cache.delete(Integration.usage_cache_key(instance.pk))

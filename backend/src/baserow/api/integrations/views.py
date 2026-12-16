@@ -110,9 +110,7 @@ class IntegrationsView(APIView):
         integrations = IntegrationService().get_integrations(request.user, application)
 
         data = [
-            integration_type_registry.get_serializer(
-                integration, IntegrationSerializer
-            ).data
+            IntegrationSerializer.for_user(request.user, integration).data
             for integration in integrations
         ]
 
@@ -174,10 +172,7 @@ class IntegrationsView(APIView):
             request.user, integration_type, application, before=before, **data
         )
 
-        serializer = integration_type_registry.get_serializer(
-            integration, IntegrationSerializer
-        )
-        return Response(serializer.data)
+        return Response(IntegrationSerializer.for_user(request.user, integration).data)
 
 
 class WorkspaceIntegrationsView(APIView):
@@ -230,7 +225,8 @@ class WorkspaceIntegrationsView(APIView):
                     "shared_application": shared_application,
                     "integration_types": integration_types,
                     "integrations": integrations,
-                }
+                },
+                context={"user": request.user},
             ).data
         )
 
@@ -318,10 +314,9 @@ class IntegrationView(APIView):
             request.user, integration, **data
         )
 
-        serializer = integration_type_registry.get_serializer(
-            integration_updated, IntegrationSerializer
+        return Response(
+            IntegrationSerializer.for_user(request.user, integration_updated).data
         )
-        return Response(serializer.data)
 
     @extend_schema(
         parameters=[
@@ -427,7 +422,6 @@ class MoveIntegrationView(APIView):
             request.user, integration, before
         )
 
-        serializer = integration_type_registry.get_serializer(
-            moved_integration, IntegrationSerializer
+        return Response(
+            IntegrationSerializer.for_user(request.user, moved_integration).data
         )
-        return Response(serializer.data)

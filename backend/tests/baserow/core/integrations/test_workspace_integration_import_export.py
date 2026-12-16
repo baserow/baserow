@@ -375,18 +375,14 @@ def test_agent_trigger_exports_its_referenced_integration(data_fixture):
 @pytest.mark.parametrize(
     "copy_kind", ["builder", "automation", "dashboard", "page", "workflow", "node"]
 )
-@pytest.mark.parametrize("restricted_resource", ["identity", "integration"])
 @pytest.mark.parametrize("allowed", [False, True])
 def test_copy_checks_shared_integration_association_policy(
-    data_fixture, copy_kind, restricted_resource, allowed
+    data_fixture, copy_kind, allowed
 ):
     """New copied consumers require delegation; the original stays configured."""
     from baserow.contrib.automation.nodes.service import AutomationNodeService
     from baserow.contrib.automation.workflows.service import AutomationWorkflowService
     from baserow.contrib.builder.pages.service import PageService
-    from baserow.core.identities.usage_permissions import (
-        IdentityUsagePermissionsHandler,
-    )
     from baserow.core.integrations.usage_permissions import (
         IntegrationUsagePermissionsHandler,
     )
@@ -399,11 +395,7 @@ def test_copy_checks_shared_integration_association_policy(
         application=data_fixture.create_shared_application(workspace=workspace),
         authorized_identity=identity,
     )
-    policy_handler, owner = (
-        (IdentityUsagePermissionsHandler, identity)
-        if restricted_resource == "identity"
-        else (IntegrationUsagePermissionsHandler, integration)
-    )
+    policy_handler, owner = (IntegrationUsagePermissionsHandler, integration)
     policy_handler.set(
         owner,
         [
@@ -554,190 +546,3 @@ def test_duplicating_an_element_checks_shared_integration_policy(data_fixture, a
     )
     service.refresh_from_db()
     assert service.integration_id == integration.id
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("copy_kind", ["page", "element", "workflow", "node"])
-@pytest.mark.parametrize("as_admin", [False, True])
-def test_same_application_copy_checks_own_integration_identity_policy(
-    data_fixture, copy_kind, as_admin
-):
-    """Copied consumers require identity delegation; existing consumers retain it."""
-    from baserow.contrib.automation.nodes.service import AutomationNodeService
-    from baserow.contrib.automation.workflows.service import AutomationWorkflowService
-    from baserow.contrib.builder.elements.service import ElementService
-    from baserow.contrib.builder.pages.service import PageService
-    from baserow.core.identities.usage_permissions import (
-        IdentityUsagePermissionsHandler,
-    )
-
-    admin = data_fixture.create_user()
-    member = data_fixture.create_user()
-    delegate = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=admin, members=[member, delegate])
-    actor = admin if as_admin else member
-    application = (
-        data_fixture.create_builder_application(workspace=workspace)
-        if copy_kind in {"page", "element"}
-        else data_fixture.create_automation_application(workspace=workspace)
-    )
-    identity = data_fixture.create_identity(workspace=workspace)
-    IdentityUsagePermissionsHandler.set(
-        identity, [{"subject_type": "auth.User", "subject_id": delegate.id}]
-    )
-    integration = data_fixture.create_local_baserow_integration(
-        application=application, authorized_identity=identity
-    )
-    if copy_kind in {"page", "element"}:
-        page = data_fixture.create_builder_page(builder=application)
-        if copy_kind == "page":
-            original = data_fixture.create_builder_local_baserow_list_rows_data_source(
-                page=page, integration=integration
-            ).service
-            copied_page = PageService().duplicate_page(actor, page)
-            copied = DataSource.objects.get(page=copied_page).service
-        else:
-            button = data_fixture.create_builder_button_element(page=page)
-            original = data_fixture.create_local_baserow_upsert_row_service(
-                integration=integration
-            )
-            data_fixture.create_local_baserow_create_row_workflow_action(
-                element=button, service=original, event="click"
-            )
-            copied = (
-                ElementService()
-                .duplicate_element(actor, button)["workflow_actions"][0]
-                .service
-            )
-    else:
-        workflow = data_fixture.create_automation_workflow(automation=application)
-        node = data_fixture.create_automation_node(
-            workflow=workflow,
-            type="local_baserow_list_rows",
-            reference_node_id=workflow.get_trigger().id,
-            service_kwargs={"integration": integration},
-        )
-        original = node.service
-        if copy_kind == "node":
-            copied = AutomationNodeService().duplicate_node(actor, node.id).service
-        else:
-            copied_workflow = AutomationWorkflowService().duplicate_workflow(
-                actor, workflow
-            )
-            copied = next(
-                node.service
-                for node in AutomationNodeHandler().get_nodes(workflow=copied_workflow)
-                if node.get_type().type == "local_baserow_list_rows"
-            )
-    assert copied.integration_id == (integration.id if as_admin else None)
-    original.refresh_from_db()
-    assert original.integration_id == integration.id
-
-
-@pytest.mark.django_db
-def test_retained_mapping_filters_only_scoped_own_references_and_preserves_remaps(
-    data_fixture, mocker
-):
-    """Own scope is explicit; mapped copies and actorless snapshots retain semantics."""
-    from baserow.core.identities.usage_permissions import (
-        IdentityUsagePermissionsHandler,
-    )
-    from baserow.core.integrations.handler import IntegrationHandler
-    from baserow.core.utils import MirrorDict
-
-    admin = data_fixture.create_user()
-    member = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=admin, members=[member])
-    owner = data_fixture.create_builder_application(workspace=workspace)
-    other = data_fixture.create_builder_application(workspace=workspace)
-    shared = data_fixture.create_shared_application(workspace=workspace)
-    identity = data_fixture.create_identity(workspace=workspace)
-    IdentityUsagePermissionsHandler.set(
-        identity, [{"subject_type": "auth.User", "subject_id": admin.id}]
-    )
-    own, mapped, unrelated, workspace_integration = [
-        data_fixture.create_local_baserow_integration(
-            application=application, authorized_identity=identity
-        )
-        for application in (owner, owner, other, shared)
-    ]
-    mapping = MirrorDict()
-    mapping[mapped.id] = 99999999
-    from baserow.core.usage_permissions.permission_manager import (
-        UsagePermissionsPermissionManagerType,
-    )
-
-    evaluate = mocker.spy(
-        UsagePermissionsPermissionManagerType, "check_multiple_permissions"
-    )
-    IntegrationHandler().prepare_integration_id_mapping(
-        {"integrations": mapping},
-        workspace.id,
-        ImportExportConfig(
-            include_permission_data=True, is_duplicate=True, copied_by=member
-        ),
-        application_id=owner.id,
-    )
-    assert mapping[own.id] is None
-    assert mapping[workspace_integration.id] is None
-    assert mapping[mapped.id] == 99999999
-    assert mapping[unrelated.id] == unrelated.id
-    assert {
-        check.context.id
-        for call in evaluate.call_args_list
-        for check in call.args[1]
-        if check.operation_name == "application.integration.associate"
-    } == {
-        own.id,
-        workspace_integration.id,
-    }
-    snapshot_mapping = MirrorDict()
-    IntegrationHandler().prepare_integration_id_mapping(
-        {"integrations": snapshot_mapping},
-        workspace.id,
-        ImportExportConfig(include_permission_data=True, is_duplicate=True),
-        application_id=owner.id,
-    )
-    assert dict(snapshot_mapping) == {}
-    assert snapshot_mapping[own.id] == own.id
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("count", [1, 20])
-def test_own_reference_filter_batches_distinct_identity_checks(
-    data_fixture, django_assert_num_queries, count
-):
-    """Filtering copied own references loads policies and memberships in bulk."""
-    from baserow.core.cache import local_cache
-    from baserow.core.identities.usage_permissions import (
-        IdentityUsagePermissionsHandler,
-    )
-    from baserow.core.integrations.handler import IntegrationHandler
-    from baserow.core.utils import MirrorDict
-
-    admin = data_fixture.create_user()
-    member = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=admin, members=[member])
-    application = data_fixture.create_builder_application(workspace=workspace)
-    integrations = []
-    for _ in range(count):
-        identity = data_fixture.create_identity(workspace=workspace)
-        IdentityUsagePermissionsHandler.set(
-            identity, [{"subject_type": "auth.User", "subject_id": admin.id}]
-        )
-        integrations.append(
-            data_fixture.create_local_baserow_integration(
-                application=application, authorized_identity=identity
-            )
-        )
-    mapping = MirrorDict()
-    with local_cache.context(), django_assert_num_queries(10):
-        IntegrationHandler().prepare_integration_id_mapping(
-            {"integrations": mapping},
-            workspace.id,
-            ImportExportConfig(
-                include_permission_data=True, is_duplicate=True, copied_by=member
-            ),
-            application_id=application.id,
-        )
-    assert all(mapping[integration.id] is None for integration in integrations)

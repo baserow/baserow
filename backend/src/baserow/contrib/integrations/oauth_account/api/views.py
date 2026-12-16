@@ -37,7 +37,6 @@ from baserow.core.exceptions import (
     ApplicationOperationNotSupported,
 )
 from baserow.core.integrations.exceptions import IntegrationDoesNotExist
-from baserow.core.integrations.registries import integration_type_registry
 
 from .errors import (
     ERROR_OAUTH_ACCOUNT_MISMATCH,
@@ -88,12 +87,6 @@ EXCEPTIONS = {
     AccountMismatch: ERROR_OAUTH_ACCOUNT_MISMATCH,
     ServiceTypeNotAllowed: ERROR_OAUTH_SERVICE_TYPE_NOT_ALLOWED,
 }
-
-
-def _serialize(integration) -> dict:
-    return integration_type_registry.get_serializer(
-        integration, IntegrationSerializer
-    ).data
 
 
 class OAuthAccountConfigView(APIView):
@@ -230,7 +223,9 @@ class OAuthAccountCompleteView(APIView):
         return Response(
             {
                 "created": completed.created,
-                "integration": _serialize(completed.integration),
+                "integration": IntegrationSerializer.for_user(
+                    request.user, completed.integration
+                ).data,
             }
         )
 
@@ -263,4 +258,4 @@ class OAuthAccountDisconnectView(APIView):
             get_oauth_account_integration_type(integration_type, request.user),
             integration_id,
         )
-        return Response(_serialize(integration))
+        return Response(IntegrationSerializer.for_user(request.user, integration).data)

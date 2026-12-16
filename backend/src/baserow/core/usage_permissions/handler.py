@@ -1,9 +1,12 @@
 """Shared storage access, validation and evaluation of delegation policies."""
 
+from functools import partial
+
 from django.db.models import Model, QuerySet
 
 from rest_framework import serializers
 
+from baserow.core.cache import local_cache
 from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.models import Workspace
 from baserow.core.registries import SubjectType, subject_type_registry
@@ -30,6 +33,44 @@ class UsagePermissions:
     """Evaluate delegation policies; owner-specific subclasses configure storage."""
 
     policy_model: type[UsagePermissionsPolicy]
+
+    @staticmethod
+    def get_roles(actors, workspace: Workspace) -> dict[tuple[int, int], str | None]:
+        """Resolve direct roles in one query on the first request-local miss."""
+        roles = None
+
+        def load(actor_id):
+            nonlocal roles
+            if roles is None:
+                roles = subject_type_registry.get("auth.User").get_workspace_role_uids(
+                    list(actors), workspace
+                )
+            return roles.get(actor_id)
+
+        return {
+            (actor.id, workspace.id): local_cache.get(
+                f"usage_role_{actor.id}_{workspace.id}", partial(load, actor.id)
+            )
+            for actor in actors
+        }
+
+    @classmethod
+    def get_team_members(
+        cls, policies: list[UsagePolicy]
+    ) -> dict[tuple[int, int], set[int]]:
+        """Resolve team grants in bulk, keeping each team's owning workspace."""
+        entries = [
+            entry
+            for policy in policies
+            for entry in policy or []
+            if entry["subject_type"] == "baserow_enterprise.Team"
+        ]
+        teams = list(cls.subjects(entries, with_cache=True).values())
+        if not teams:
+            return {}
+        team_type = subject_type_registry.get("baserow_enterprise.Team")
+        members = team_type.get_user_ids_included_in_subjects(teams)
+        return {(team.workspace_id, team.id): members[team.id] for team in teams}
 
     @staticmethod
     def list_subjects(

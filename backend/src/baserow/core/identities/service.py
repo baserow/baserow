@@ -2,12 +2,10 @@ from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
 from baserow.core.exceptions import PermissionDenied
-from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.exceptions import IdentityRoleDoesNotExist
 from baserow.core.identities.handler import IdentityHandler
 from baserow.core.identities.operations import (
-    AssociateIdentityOperationType,
     BindIdentityOperationType,
     CreateIdentityOperationType,
     CreateScopedIdentityOperationType,
@@ -22,12 +20,8 @@ from baserow.core.identities.signals import (
     identity_updated,
 )
 from baserow.core.identities.types import UpdatedIdentity
-from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.models import User, Workspace
 from baserow.core.registries import ImportExportConfig
-from baserow.core.types import PermissionCheck
-from baserow.core.usage_permissions.handler import UsagePermissions
-from baserow.core.user.identity import is_identity
 
 
 class IdentityService:
@@ -51,23 +45,7 @@ class IdentityService:
             workspace=workspace,
             context=workspace,
         )
-        queryset = IdentityHandler().get_queryset(
-            workspace, for_selection=for_selection
-        )
-        if for_selection and feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
-            checks = [
-                PermissionCheck(user, AssociateIdentityOperationType.type, membership)
-                for membership in IdentityUsagePermissionsHandler._get_memberships(
-                    queryset.values("id")
-                )
-            ]
-            decisions = CoreHandler().check_multiple_permissions(
-                checks, workspace=workspace
-            )
-            queryset = queryset.filter(
-                id__in=[check.context.user_id for check in checks if decisions[check]]
-            )
-        return queryset
+        return IdentityHandler().get_queryset(workspace, for_selection=for_selection)
 
     @transaction.atomic
     def create_identity(
@@ -89,7 +67,6 @@ class IdentityService:
             workspace=workspace,
             context=workspace,
         )
-        UsagePermissions.validate(values.get("usage_permissions"), workspace)
         values.setdefault(
             "role_uid", identity_extension_type_registry.get_default_role_uid(workspace)
         )
@@ -145,12 +122,6 @@ class IdentityService:
         )
         # A membership lock can't serialize team edits when the team set is empty.
         identity = IdentityHandler().get_identity(identity.id, for_update=True)
-        if "usage_permissions" in values:
-            UsagePermissions.validate(
-                values["usage_permissions"],
-                workspace,
-                previous_policy=IdentityUsagePermissionsHandler.get(identity),
-            )
         # A license change can hide the stored role; resubmitting it must keep it.
         if (
             "role_uid" in values
@@ -161,7 +132,6 @@ class IdentityService:
         ):
             raise IdentityRoleDoesNotExist()
         original_values = {
-            "usage_permissions": IdentityUsagePermissionsHandler.get(identity),
             "name": identity.first_name,
             "role_uid": IdentityHandler.get_role_uid(identity),
         }
@@ -172,7 +142,6 @@ class IdentityService:
             identity.id, IdentityHandler().get_queryset(workspace)
         )
         new_values = {
-            "usage_permissions": IdentityUsagePermissionsHandler.get(identity),
             "name": identity.first_name,
             "role_uid": IdentityHandler.get_role_uid(identity),
         }
@@ -335,10 +304,7 @@ class IdentityService:
         scoper.scope_to_applications(identity, applications, user, roles)
 
     def can_copy_binding(
-        self,
-        workspace: Workspace,
-        import_export_config: ImportExportConfig,
-        identity: User | None = None,
+        self, workspace: Workspace, import_export_config: ImportExportConfig
     ) -> bool:
         """
         Checks whether a duplicate or a restored snapshot keeps the identity its
@@ -351,22 +317,6 @@ class IdentityService:
         """
 
         binder = import_export_config.copied_by or import_export_config.restored_by
-        return (
-            binder is not None
-            and self.check_can_bind(
-                binder, workspace, raise_permission_exceptions=False
-            )
-            and (
-                identity is None
-                or (
-                    is_identity(identity)
-                    and CoreHandler().check_permissions(
-                        binder,
-                        AssociateIdentityOperationType.type,
-                        workspace=workspace,
-                        context=IdentityHandler.get_workspace_user(identity),
-                        raise_permission_exceptions=False,
-                    )
-                )
-            )
+        return binder is not None and self.check_can_bind(
+            binder, workspace, raise_permission_exceptions=False
         )

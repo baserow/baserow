@@ -9,7 +9,6 @@ from baserow.api.integrations.errors import ERROR_INTEGRATION_DOES_NOT_EXIST
 from baserow.api.integrations.serializers import IntegrationSerializer
 from baserow.api.schemas import get_error_schema
 from baserow.core.integrations.exceptions import IntegrationDoesNotExist
-from baserow.core.integrations.registries import integration_type_registry
 
 from .. import oauth
 from ..actions import (
@@ -58,14 +57,6 @@ EXCEPTIONS = {
 }
 
 
-def _respond(integration) -> Response:
-    return Response(
-        integration_type_registry.get_serializer(
-            integration, IntegrationSerializer
-        ).data
-    )
-
-
 class MCPServerRefreshToolsView(APIView):
     @extend_schema(
         parameters=[INTEGRATION_ID_PARAMETER],
@@ -91,7 +82,8 @@ class MCPServerRefreshToolsView(APIView):
     @map_exceptions(EXCEPTIONS)
     def post(self, request, integration_id: int):
         # No transaction around the view: the server may take a while to answer.
-        return _respond(MCPServerService().refresh_tools(request.user, integration_id))
+        integration = MCPServerService().refresh_tools(request.user, integration_id)
+        return Response(IntegrationSerializer.for_user(request.user, integration).data)
 
 
 class MCPServerToolsView(APIView):
@@ -113,11 +105,10 @@ class MCPServerToolsView(APIView):
     @map_exceptions(EXCEPTIONS)
     @validate_body(MCPToolsUpdateSerializer, return_validated=True)
     def patch(self, request, integration_id: int, data: dict):
-        return _respond(
-            UpdateMCPServerToolsActionType.do(
-                request.user, integration_id, data["tools"]
-            )
+        integration = UpdateMCPServerToolsActionType.do(
+            request.user, integration_id, data["tools"]
         )
+        return Response(IntegrationSerializer.for_user(request.user, integration).data)
 
 
 class MCPServerOAuthStartView(APIView):
@@ -159,9 +150,10 @@ class MCPServerOAuthDisconnectView(APIView):
     )
     @map_exceptions(EXCEPTIONS)
     def post(self, request, integration_id: int):
-        return _respond(
-            DisconnectMCPServerAccountActionType.do(request.user, integration_id)
+        integration = DisconnectMCPServerAccountActionType.do(
+            request.user, integration_id
         )
+        return Response(IntegrationSerializer.for_user(request.user, integration).data)
 
 
 class MCPServerOAuthCompleteView(APIView):
@@ -185,11 +177,10 @@ class MCPServerOAuthCompleteView(APIView):
     @map_exceptions(EXCEPTIONS)
     @validate_body(MCPServerOAuthCompleteSerializer)
     def post(self, request, data: dict):
-        return _respond(
-            ConnectMCPServerAccountActionType.do(
-                request.user, data["state"], data["code"]
-            )
+        integration = ConnectMCPServerAccountActionType.do(
+            request.user, data["state"], data["code"]
         )
+        return Response(IntegrationSerializer.for_user(request.user, integration).data)
 
 
 class MCPClientMetadataView(APIView):

@@ -15,7 +15,6 @@ from baserow.core.db import specific_iterator
 from baserow.core.exceptions import ApplicationOperationNotSupported
 from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
-from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.integrations.exceptions import (
     IntegrationCannotMoveToApplication,
     IntegrationDoesNotExist,
@@ -128,7 +127,6 @@ class IntegrationHandler:
         id_mapping: Dict[str, Any],
         workspace_id: int | None,
         import_export_config: ImportExportConfig,
-        application_id: int | None = None,
     ) -> None:
         """Filter retained integration references for the copying or restoring actor.
 
@@ -139,7 +137,6 @@ class IntegrationHandler:
         :param id_mapping: Import mappings, updated in place.
         :param workspace_id: The workspace containing shared integrations.
         :param import_export_config: Copy mode and the copying or restoring actor.
-        :param application_id: The owning application for copies within that application.
         """
         has_mapping = "integrations" in id_mapping
         integrations = id_mapping.setdefault("integrations", {})
@@ -151,16 +148,11 @@ class IntegrationHandler:
             actor = None
         if has_mapping and actor is None:
             return
-        scope = Q(application__sharedapplication__isnull=False)
-        if actor is not None and application_id is not None:
-            scope |= Q(application_id=application_id)
-        candidates = self.get_integrations(
-            base_queryset=Integration.objects_and_trash.filter(
-                scope, application__workspace_id=workspace_id
-            ),
-            specific=actor is not None,
-            with_cache=actor is not None,
-        )
+        # The permission manager loads authoritative subtypes and policies in bulk.
+        candidates = Integration.objects_and_trash.filter(
+            application__sharedapplication__isnull=False,
+            application__workspace_id=workspace_id,
+        ).only("id")
         candidates = [
             integration
             for integration in candidates
@@ -454,23 +446,27 @@ class IntegrationHandler:
             return queryset
 
     @staticmethod
-    def _load_usage_data(integrations: list[Integration]) -> None:
-        """Preload subjects, policies and delegate data once for a response list."""
-        references = set()
+    def get_usage_subjects(
+        integrations: Iterable[Integration], *, include_trash: bool = True
+    ) -> dict:
+        """Resolve the typed subjects of a batch of specific integrations."""
+        references = {}
         for integration in integrations:
             fields = integration.get_type().usage_subject_fields
             if fields is not None:
-                type_name, subject_id = (
-                    getattr(integration, field) for field in fields
-                )
-                if type_name and subject_id is not None:
-                    references.add((type_name, subject_id))
-        if references:
-            subjects = CoreHandler().get_subjects(references, include_trash=True)
-            CoreHandler().get_subjects(references)
-            IdentityUsagePermissionsHandler.prepare_subjects(
-                [subject for subject in subjects.values() if subject is not None]
-            )
+                reference = tuple(getattr(integration, field) for field in fields)
+                if reference[0] and reference[1] is not None:
+                    references[integration.id] = reference
+        subjects = CoreHandler.get_subjects(
+            references.values(), include_trash=include_trash
+        )
+        return {key: subjects[reference] for key, reference in references.items()}
+
+    @classmethod
+    def _load_usage_data(cls, integrations: list[Integration]) -> None:
+        """Preload active and display subjects and delegate names for a response."""
+        cls.get_usage_subjects(integrations)
+        cls.get_usage_subjects(integrations, include_trash=False)
         policies = [integration.usage_permissions for integration in integrations]
         UsagePermissions.subjects(
             [entry for policy in policies if policy for entry in policy],

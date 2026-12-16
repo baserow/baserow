@@ -166,6 +166,11 @@
   }
 }
 
+.invite-input__item--exclusive {
+  background-color: $palette-neutral-50;
+  border-bottom: 1px solid $palette-neutral-200;
+}
+
 .invite-input__item--disabled {
   cursor: default;
 

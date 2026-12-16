@@ -1,11 +1,13 @@
 import pytest
 from rest_framework.exceptions import ValidationError
 
+from baserow.core.integrations.service import IntegrationService
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.usage_permissions.handler import UsagePermissions
-from baserow.core.usage_permissions.permission_manager import (
-    UsagePermissionsPermissionManagerType,
-)
+
+
+def association_allowed(owner, user):
+    return IntegrationService.can_associate(user, owner)
 
 
 @pytest.mark.django_db
@@ -17,28 +19,20 @@ def test_team_usage_tracks_live_membership(enterprise_data_fixture, enable_enter
     team = fixture.create_team(workspace=workspace)
     policy = [{"subject_type": "baserow_enterprise.Team", "subject_id": team.id}]
     UsagePermissions.validate(policy, workspace)
-    assert UsagePermissionsPermissionManagerType._allows_policy(
-        policy, admin, workspace
+    owner = fixture.create_smtp_integration(
+        application=fixture.create_shared_application(workspace=workspace),
+        usage_permissions=policy,
     )
-    assert not UsagePermissionsPermissionManagerType._allows_policy(
-        policy, member, workspace
-    )
+    assert association_allowed(owner, admin)
+    assert not association_allowed(owner, member)
     membership = fixture.create_subject(team=team, subject=member)
-    assert UsagePermissionsPermissionManagerType._allows_policy(
-        policy, member, workspace
-    )
+    assert association_allowed(owner, member)
     membership.delete()
-    assert not UsagePermissionsPermissionManagerType._allows_policy(
-        policy, member, workspace
-    )
+    assert not association_allowed(owner, member)
     fixture.create_subject(team=team, subject=member)
-    assert UsagePermissionsPermissionManagerType._allows_policy(
-        policy, member, workspace
-    )
+    assert association_allowed(owner, member)
     TrashHandler.trash(admin, workspace, None, team)
-    assert not UsagePermissionsPermissionManagerType._allows_policy(
-        policy, member, workspace
-    )
+    assert not association_allowed(owner, member)
     with pytest.raises(ValidationError):
         UsagePermissions.validate(policy, workspace)
 
@@ -56,16 +50,12 @@ def test_usage_rejects_teams_from_another_workspace(enterprise_data_fixture):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("resource", ["identity", "integration"])
 def test_metadata_updates_preserve_deleted_team_restrictions(
-    enterprise_data_fixture, enable_enterprise, api_client, resource
+    enterprise_data_fixture, enable_enterprise, api_client
 ):
     """A deleted team remains an explicit restriction, while new references validate."""
     from django.urls import reverse
 
-    from baserow.core.identities.usage_permissions import (
-        IdentityUsagePermissionsHandler,
-    )
     from baserow.core.integrations.usage_permissions import (
         IntegrationUsagePermissionsHandler,
     )
@@ -76,16 +66,11 @@ def test_metadata_updates_preserve_deleted_team_restrictions(
     workspace = fixture.create_workspace(user=admin, members=[member])
     team = fixture.create_team(workspace=workspace)
     policy = [{"subject_type": "baserow_enterprise.Team", "subject_id": team.id}]
-    if resource == "identity":
-        owner = fixture.create_identity(workspace=workspace)
-        handler = IdentityUsagePermissionsHandler
-        url = reverse("api:identities:item", kwargs={"identity_id": owner.id})
-    else:
-        owner = fixture.create_smtp_integration(
-            application=fixture.create_shared_application(workspace=workspace)
-        )
-        handler = IntegrationUsagePermissionsHandler
-        url = reverse("api:integrations:item", kwargs={"integration_id": owner.id})
+    owner = fixture.create_smtp_integration(
+        application=fixture.create_shared_application(workspace=workspace)
+    )
+    handler = IntegrationUsagePermissionsHandler
+    url = reverse("api:integrations:item", kwargs={"integration_id": owner.id})
     handler.set(owner, policy)
     team.delete()
     response = api_client.patch(
@@ -100,12 +85,8 @@ def test_metadata_updates_preserve_deleted_team_restrictions(
     ]
     owner.refresh_from_db()
     assert handler.get(owner) == policy
-    assert not UsagePermissionsPermissionManagerType._allows_policy(
-        policy, member, workspace
-    )
-    assert UsagePermissionsPermissionManagerType._allows_policy(
-        policy, admin, workspace
-    )
+    assert not association_allowed(owner, member)
+    assert association_allowed(owner, admin)
     with pytest.raises(ValidationError):
         UsagePermissions.validate(policy, workspace)
     outside_team = fixture.create_team()

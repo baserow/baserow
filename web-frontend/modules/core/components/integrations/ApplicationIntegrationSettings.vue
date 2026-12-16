@@ -132,15 +132,25 @@
     <WorkspaceIntegrationContext
       v-if="focusedIntegration"
       ref="context"
-      can-update
+      :can-update="
+        focusedIntegration.can_associate !== false && !!focusedIntegration.type
+      "
       can-delete
-      :can-promote="canPromote"
+      :can-promote="
+        canPromote &&
+        focusedIntegration.can_associate !== false &&
+        !!focusedIntegration.type
+      "
       @edit="$refs.editModal.show()"
       @promote="showPromoteModal(focusedIntegration)"
       @delete="deleteIntegration(focusedIntegration)"
     />
     <IntegrationCreateEditModal
-      v-if="focusedIntegration"
+      v-if="
+        focusedIntegration &&
+        focusedIntegration.can_associate !== false &&
+        focusedIntegration.type
+      "
       ref="editModal"
       :application="application"
       :integration="focusedIntegration"

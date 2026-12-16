@@ -7,9 +7,7 @@ from django.test.utils import CaptureQueriesContext
 import pytest
 
 from baserow.core.cache import local_cache
-from baserow.core.usage_permissions.permission_manager import (
-    UsagePermissionsPermissionManagerType,
-)
+from baserow.core.integrations.service import IntegrationService
 from baserow_enterprise.role.handler import RoleAssignmentHandler
 from baserow_enterprise.role.models import Role
 from baserow_enterprise.teams.exceptions import (
@@ -428,13 +426,9 @@ def test_an_identity_joins_a_team_by_id_and_never_by_email(data_fixture):
 @pytest.mark.django_db
 @pytest.mark.parametrize("count", [1, 20])
 @pytest.mark.parametrize("distinct_teams", [False, True])
-def test_usage_policies_batch_team_data(
-    enterprise_data_fixture, django_assert_num_queries, count, distinct_teams
-):
+def test_usage_policies_batch_team_data(enterprise_data_fixture, count, distinct_teams):
     """Repeated and distinct team policies use one team and one membership query."""
     from baserow.api.usage_permissions.serializers import UsagePermissionsField
-    from baserow.core.registries import subject_type_registry
-    from baserow.core.usage_permissions.handler import UsagePermissions
 
     admin = enterprise_data_fixture.create_user()
     member = enterprise_data_fixture.create_user()
@@ -455,19 +449,22 @@ def test_usage_policies_batch_team_data(
         for i in range(count)
     ]
     field = UsagePermissionsField(read_only=True)
-    with local_cache.context(), django_assert_num_queries(3):
-        UsagePermissions.subjects(
-            [entry for policy in policies for entry in policy], with_cache=True
+    shared = enterprise_data_fixture.create_shared_application(workspace=workspace)
+    integrations = [
+        enterprise_data_fixture.create_smtp_integration(
+            application=shared, usage_permissions=policy
         )
-        teams_type = subject_type_registry.get("baserow_enterprise.Team")
-        teams_type.get_user_ids_included_in_subjects(teams)
+        for policy in policies
+    ]
+    with local_cache.context(), CaptureQueriesContext(connection) as captured:
         assert all(
-            UsagePermissionsPermissionManagerType._allows_policy(
-                policy, member, workspace, with_cache=True
-            )
-            for policy in policies
+            IntegrationService.get_association_permissions(
+                member, integrations
+            ).values()
         )
         payloads = [field.to_representation(policy) for policy in policies]
+    for table in ("baserow_enterprise_team", "baserow_enterprise_teamsubject"):
+        assert sum(f'FROM "{table}"' in query["sql"] for query in captured) == 1
     assert [payload[0]["subject_name"] for payload in payloads] == [
         teams[i % len(teams)].name for i in range(count)
     ]
@@ -491,26 +488,25 @@ def test_usage_team_data_refreshes_after_mutations(
     membership = enterprise_data_fixture.create_subject(team=team, subject=member)
     enterprise_data_fixture.create_subject(team=team, subject=identity)
     policy = [{"subject_type": "baserow_enterprise.Team", "subject_id": team.id}]
+    shared = enterprise_data_fixture.create_shared_application(workspace=workspace)
+    integration = enterprise_data_fixture.create_smtp_integration(
+        application=shared, usage_permissions=policy
+    )
+
+    def allowed(actor):
+        return IntegrationService.get_association_permissions(actor, [integration])[
+            integration.id
+        ]
+
     with local_cache.context():
-        assert UsagePermissionsPermissionManagerType._allows_policy(
-            policy, member, workspace, with_cache=True
-        )
-        assert not UsagePermissionsPermissionManagerType._allows_policy(
-            policy, identity, workspace, with_cache=True
-        )
+        assert allowed(member)
+        assert not allowed(identity)
         membership.delete()
-        assert not UsagePermissionsPermissionManagerType._allows_policy(
-            policy, member, workspace, with_cache=True
-        )
-        assert not UsagePermissionsPermissionManagerType._allows_policy(
-            policy, member, workspace
-        )
+        assert not allowed(member)
         TeamHandler().bulk_create_subjects(
             team, [{"subject_id": member.id, "subject_type": "auth.User"}]
         )
-        assert UsagePermissionsPermissionManagerType._allows_policy(
-            policy, member, workspace, with_cache=True
-        )
+        assert allowed(member)
         team.name = "Updated team"
         team.save()
         assert (
@@ -521,19 +517,13 @@ def test_usage_team_data_refreshes_after_mutations(
         )
         team.workspace = other_workspace
         team.save()
-        assert not UsagePermissionsPermissionManagerType._allows_policy(
-            policy, member, workspace, with_cache=True
-        )
+        assert not allowed(member)
         team.workspace = workspace
         team.trashed = True
         team.save()
-        assert not UsagePermissionsPermissionManagerType._allows_policy(
-            policy, member, workspace, with_cache=True
-        )
+        assert not allowed(member)
         # Direct workspace admins keep their bypass even for an unavailable team.
-        assert UsagePermissionsPermissionManagerType._allows_policy(
-            policy, admin, workspace, with_cache=True
-        )
+        assert allowed(admin)
 
 
 @pytest.mark.django_db

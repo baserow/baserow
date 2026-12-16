@@ -352,7 +352,6 @@ class AutomationNodeHandler:
             id_mapping,
             source_node.workflow.automation.workspace_id,
             import_export_config,
-            application_id=source_node.workflow.automation_id,
         )
 
         duplicated_node = self.import_node(

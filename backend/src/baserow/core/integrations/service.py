@@ -95,14 +95,13 @@ class IntegrationService:
         ):
             return None
 
-        integrations = [
-            integration
-            for integration in self._with_usage_permissions(
-                user, list(self.handler.get_usable_integrations(application))
-            )
-            if integration.get_type().type == integration_type
-            and integration.can_associate
+        candidates = [
+            item
+            for item in self.handler.get_usable_integrations(application)
+            if item.get_type().type == integration_type
         ]
+        permissions = self.get_association_permissions(user, candidates)
+        integrations = [item for item in candidates if permissions[item.id]]
         if not integrations:
             return None
         own = [
@@ -185,16 +184,34 @@ class IntegrationService:
             context=integration,
         )
 
+    @classmethod
+    def can_associate(cls, user: AbstractUser | None, integration: Integration) -> bool:
+        """Check the viewer's eligibility or restrict shared events to public details."""
+        if user is None:
+            return cls.is_unrestricted(integration)
+        return cls.get_association_permissions(user, [integration])[integration.id]
+
     @staticmethod
-    def _with_usage_permissions(
+    def is_unrestricted(integration: Integration) -> bool:
+        """Shared events can include details only when no recipient needs a grant."""
+        if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            return True
+        current = IntegrationUsagePermissionsHandler.get_integrations(
+            [integration.id]
+        ).get(integration.id)
+        return current is not None and not current.usage_permissions
+
+    @staticmethod
+    def get_association_permissions(
         user: AbstractUser, integrations: List[Integration]
-    ) -> List[Integration]:
-        """Add response eligibility only to freshly read instances, never domain caches."""
+    ) -> dict[int, bool]:
+        """Resolve eligibility for one response without retaining actor decisions."""
+        permissions = {}
         by_workspace = {}
         for integration in integrations:
             workspace = integration.application.workspace
             if workspace is None or not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
-                integration.can_associate = True
+                permissions[integration.id] = True
             else:
                 by_workspace.setdefault(workspace.id, (workspace, []))[1].append(
                     integration
@@ -208,8 +225,8 @@ class IntegrationService:
                 checks, workspace=workspace
             )
             for check in checks:
-                check.context.can_associate = decisions[check]
-        return integrations
+                permissions[check.context.id] = decisions[check]
+        return permissions
 
     def get_integration(self, user: AbstractUser, integration_id: int) -> Integration:
         """
@@ -230,7 +247,8 @@ class IntegrationService:
             context=integration,
         )
 
-        return self._with_usage_permissions(user, [integration])[0]
+        self.get_association_permissions(user, [integration])
+        return integration
 
     def get_integrations(
         self, user: AbstractUser, application: Application
@@ -263,16 +281,17 @@ class IntegrationService:
             workspace=application.workspace,
         )
 
-        return self._with_usage_permissions(
-            user,
-            list(
-                self.handler.get_integrations(
-                    application=application,
-                    base_queryset=user_integrations,
-                    with_cache=True,
-                )
-            ),
+        integrations = list(
+            self.handler.get_integrations(
+                application=application,
+                base_queryset=user_integrations,
+                with_cache=True,
+            )
         )
+
+        # Prime the request-local inputs once for all serializer checks.
+        self.get_association_permissions(user, integrations)
+        return integrations
 
     def check_can_use_workspace_integrations(
         self,
@@ -390,20 +409,15 @@ class IntegrationService:
         if shared_application is None:
             return None, integration_types, []
 
-        return (
-            shared_application,
-            integration_types,
-            self._with_usage_permissions(
-                user,
-                [
-                    integration
-                    for integration in self.handler.get_integrations(
-                        application=shared_application, with_cache=True
-                    )
-                    if integration.get_type().type in integration_types
-                ],
-            ),
-        )
+        integrations = [
+            integration
+            for integration in self.handler.get_integrations(
+                application=shared_application, with_cache=True
+            )
+            if integration.get_type().type in integration_types
+        ]
+        self.get_association_permissions(user, integrations)
+        return shared_application, integration_types, integrations
 
     def create_integration(
         self,
@@ -461,9 +475,6 @@ class IntegrationService:
                 integration_type, application, before=before, **prepared_values
             )
 
-        new_integration = self._with_usage_permissions(
-            user, [self.handler.get_integration(new_integration.id, with_cache=True)]
-        )[0]
         integration_created.send(
             self,
             integration=new_integration,
@@ -612,10 +623,7 @@ class IntegrationService:
             previous_application=previous_application,
         )
 
-        response = self._with_usage_permissions(
-            user, [self.handler.get_integration(integration.id, with_cache=True)]
-        )[0]
-        return UpdatedIntegration(response, original_values, new_values)
+        return UpdatedIntegration(integration, original_values, new_values)
 
     def delete_integration(self, user: AbstractUser, integration: IntegrationForUpdate):
         """
@@ -692,9 +700,7 @@ class IntegrationService:
 
         integration_moved.send(self, integration=integration, before=before, user=user)
 
-        return self._with_usage_permissions(
-            user, [self.handler.get_integration(integration.id, with_cache=True)]
-        )[0]
+        return integration
 
     def recalculate_full_orders(self, user: AbstractUser, application: Application):
         """

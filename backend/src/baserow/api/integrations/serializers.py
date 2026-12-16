@@ -11,6 +11,7 @@ from baserow.api.polymorphic import PolymorphicSerializer
 from baserow.api.usage_permissions.serializers import UsagePermissionsField
 from baserow.core.integrations.models import Integration
 from baserow.core.integrations.registries import integration_type_registry
+from baserow.core.integrations.service import IntegrationService
 
 
 class IntegrationSerializer(serializers.ModelSerializer):
@@ -21,11 +22,17 @@ class IntegrationSerializer(serializers.ModelSerializer):
     usage_permissions = UsagePermissionsField(read_only=True)
     can_associate = serializers.BooleanField(read_only=True)
 
+    @classmethod
+    def for_user(cls, user, integration: Integration):
+        """Serialize one typed integration with the caller's association decision."""
+        return integration_type_registry.get_serializer(
+            integration, cls, context={"user": user}
+        )
+
     def to_representation(self, instance: Integration) -> dict:
-        """Minimize response objects whose prepared association decision denies access."""
-        if getattr(instance, "can_associate", None) is False:
+        if not IntegrationService.can_associate(self.context.get("user"), instance):
             return {"id": instance.id, "can_associate": False}
-        return super().to_representation(instance)
+        return {**super().to_representation(instance), "can_associate": True}
 
     type = serializers.SerializerMethodField(help_text="The type of the integration.")
 
