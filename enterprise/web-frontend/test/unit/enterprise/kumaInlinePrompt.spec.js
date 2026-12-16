@@ -99,6 +99,33 @@ describe('KumaInlinePrompt', () => {
     expect(wrapper.find('textarea').element.value).toBe('A date field')
   })
 
+  test('applies a checked suggestion without sending a prompt and guards Undo', async () => {
+    mocks.dispatch = vi.fn()
+    const apply = vi.fn().mockResolvedValue({
+      summary: 'Switched to OR.',
+      changed: true,
+      actionGroupId: 'switch',
+    })
+    const wrapper = await mount({
+      suggestions: [{ label: 'Switch AND → OR', apply }],
+    })
+    await wrapper.find('.kuma-inline-prompt__link').trigger('click')
+    await wrapper
+      .get('.kuma-inline-prompt__suggestion .iconoir-check')
+      .trigger('click')
+    await flushPromises()
+    expect(apply).toHaveBeenCalledOnce()
+    expect(mocks.runAction).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="status"]').text()).toContain('Switched to OR.')
+    await wrapper
+      .get('.kuma-inline-prompt__done-actions button')
+      .trigger('click')
+    expect(mocks.dispatch).toHaveBeenCalledWith('undoRedo/undo', {
+      showLoadingToast: true,
+      expectedActionGroupId: 'switch',
+    })
+  })
+
   test('submits the chosen suggestion', async () => {
     mocks.runAction.mockResolvedValue({ changed: false, summary: 'Updated.' })
     const wrapper = await mount({

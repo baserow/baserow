@@ -1,5 +1,36 @@
 import sample from 'lodash/sample'
 import sampleSize from 'lodash/sampleSize'
+import { prepareMultiStepDateValue } from '@baserow/modules/database/utils/date'
+import { createNewUndoRedoActionGroupId } from '@baserow/modules/database/utils/action'
+import { createFiltersTree } from '@baserow/modules/database/utils/view'
+
+export function undoableViewSuggestion(label, summary, execute) {
+  return {
+    label,
+    async apply() {
+      const actionGroupId = createNewUndoRedoActionGroupId()
+      const result = await execute(actionGroupId)
+      return { summary, result, changed: true, actionGroupId }
+    },
+  }
+}
+
+export function canSwitchFilterOperator(view) {
+  if (view.filters_disabled || view.filters.length < 2) return false
+  const root = createFiltersTree(
+    view.filter_type,
+    view.filters,
+    view.filter_groups
+  )
+  const groups = root.children.filter((group) => group.hasFilters())
+  return root.filters.length + groups.length > 1
+}
+
+const relativeDates = {
+  thisWeek: 'this_week',
+  thisMonth: 'this_month',
+  today: 'today',
+}
 
 function filterSuggestions(fields, filters, filterTypes, t) {
   const used = new Set(filters.map(({ field }) => field))
@@ -8,25 +39,38 @@ function filterSuggestions(fields, filters, filterTypes, t) {
   for (const field of fields) {
     if (field.trashed || used.has(field.id)) continue
     const choices = []
-    const add = (operator, key, values = {}) => {
+    const add = (operator, key, value = '', display = value) => {
       const type = filterTypes[operator]
       if (type && !type.isDeprecated() && type.fieldIsCompatible(field)) {
-        choices.push(
-          t('fieldSuggestions.' + key, { field: field.name, ...values })
-        )
+        if (operator === 'date_is') {
+          value = prepareMultiStepDateValue(
+            '',
+            type.getDefaultTimezone(field),
+            relativeDates[key]
+          )
+        }
+        choices.push({
+          label: t('fieldSuggestions.' + key, {
+            field: field.name,
+            ...(display !== '' ? { value: display } : {}),
+          }),
+          field,
+          values: { field: field.id, type: operator, value: String(value) },
+        })
       }
     }
     const options = field.select_options?.filter(({ value }) => value?.trim())
     for (const option of sampleSize(options, 1)) {
-      add('single_select_equal', 'isOption', { value: option.value })
-      add('multiple_select_has', 'hasOption', { value: option.value })
+      add('single_select_equal', 'isOption', option.id, option.value)
+      add('multiple_select_has', 'hasOption', option.id, option.value)
     }
     if (field.type === 'text' && field.text_default?.trim()) {
-      add('equal', 'isOption', { value: field.text_default })
+      add('equal', 'isOption', field.text_default)
     }
-    add('date_is', sample(['thisWeek', 'thisMonth', 'today']))
-    add('boolean', sample(['checked', 'unchecked']))
-    add('higher_than', 'over', { value: sample([0, 10, 100]) })
+    add('date_is', sample(Object.keys(relativeDates)))
+    const checked = sample([true, false])
+    add('boolean', checked ? 'checked' : 'unchecked', checked, '')
+    add('higher_than', 'over', sample([0, 10, 100]))
     if (choices.length) {
       examples.push(sample(choices))
     } else {
@@ -39,7 +83,6 @@ function filterSuggestions(fields, filters, filterTypes, t) {
 }
 
 export function viewConditionSuggestions(fields, filters, filterTypes, t) {
-  // The scoped view action accepts fewer field types than the manual filter editor.
   const supported = fields.filter((field) => {
     if (['single_select', 'multiple_select'].includes(field.type)) {
       return field.select_options?.some(({ value }) => value?.trim())
