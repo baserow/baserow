@@ -176,6 +176,41 @@ describe('KumaInlinePrompt', () => {
     expect(wrapper.find('.kuma-inline-prompt__done').exists()).toBe(false)
   })
 
+  test('waits for the editor to save a prepared result and undoes that save', async () => {
+    mocks.dispatch = vi.fn()
+    const result = { color_rule: { id: 'new' } }
+    mocks.runAction.mockResolvedValue({
+      changed: false,
+      summary: 'Prepared a color rule.',
+      actionGroupId: 'generation',
+      result,
+    })
+    const save = Promise.withResolvers()
+    const saveResult = vi.fn(() => save.promise)
+    const wrapper = await mount({ saveResult })
+    await openAndType(wrapper, 'highlight urgent rows')
+    await submitButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(saveResult).toHaveBeenCalledWith(result)
+    expect(wrapper.find('.kuma-inline-prompt__done').exists()).toBe(false)
+    save.resolve({
+      changed: true,
+      actionGroupId: 'save',
+      summary: 'Added a color rule.',
+    })
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toContain(
+      'Added a color rule.'
+    )
+    await wrapper
+      .get('.kuma-inline-prompt__done-actions button')
+      .trigger('click')
+    expect(mocks.dispatch).toHaveBeenCalledWith('undoRedo/undo', {
+      showLoadingToast: true,
+      expectedActionGroupId: 'save',
+    })
+  })
+
   test('offers no undo when nothing changed', async () => {
     mocks.runAction.mockResolvedValue({
       changed: false,
