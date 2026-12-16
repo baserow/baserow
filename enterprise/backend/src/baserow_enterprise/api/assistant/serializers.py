@@ -564,6 +564,19 @@ class RuntimeFormulaActionParameters(serializers.Serializer):
     )
 
 
+class AgentInstructionsDraftSerializer(serializers.Serializer):
+    instructions = serializers.CharField(
+        max_length=100000, allow_blank=True, trim_whitespace=False
+    )
+
+
+class AgentInstructionsActionParameters(serializers.Serializer):
+    workspace_id = serializers.IntegerField(min_value=1)
+    previous_turns = DraftTurnSerializer(many=True, max_length=4, required=False)
+    agent_name = serializers.CharField(max_length=255, allow_blank=True)
+    draft = AgentInstructionsDraftSerializer()
+
+
 class ViewActionParameters(serializers.Serializer):
     view_id = serializers.IntegerField(min_value=1)
     previous_turns = DraftTurnSerializer(many=True, max_length=4, required=False)
@@ -577,6 +590,7 @@ ACTION_PARAMETERS = {
     "update_service_filters": ServiceFiltersRequestSerializer,
     "draft_service_filters": DraftServiceFiltersRequestSerializer,
     "generate_runtime_formula": RuntimeFormulaActionParameters,
+    "generate_agent_instructions": AgentInstructionsActionParameters,
 }
 
 

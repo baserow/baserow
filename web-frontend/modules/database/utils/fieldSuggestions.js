@@ -175,3 +175,41 @@ export function viewOrderingSuggestions(
   }
   return sampleSize(examples, 3)
 }
+
+export function viewSuggestions(
+  table,
+  fields,
+  viewTypes,
+  workspaceId,
+  filterTypes,
+  t
+) {
+  const available = (type) =>
+    viewTypes[type] &&
+    !viewTypes[type].isDeactivated(workspaceId) &&
+    viewTypes[type].isCompatibleWithDataSync(table.data_sync)
+  const examples = []
+  const visible = fields.filter((field) => !field.trashed)
+  for (const [view, fieldType] of [
+    ['kanban', 'single_select'],
+    ['calendar', 'date'],
+    ['gallery', 'file'],
+  ]) {
+    const field = sample(visible.filter((field) => field.type === fieldType))
+    if (field && available(view))
+      examples.push(t('fieldSuggestions.' + view, { field: field.name }))
+  }
+  if (available('form'))
+    examples.push(t('fieldSuggestions.form', { table: table.name }))
+  if (available('grid')) {
+    const condition = sample(
+      viewConditionSuggestions(visible, [], filterTypes, t)
+    )
+    examples.push(
+      condition
+        ? t('fieldSuggestions.filteredGrid', { condition: condition.label })
+        : t('fieldSuggestions.grid', { table: table.name })
+    )
+  }
+  return sampleSize(examples, 3)
+}

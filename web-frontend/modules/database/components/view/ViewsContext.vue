@@ -76,12 +76,48 @@
           :view-type="viewType"
           @created="selectedView"
         ></CreateViewLink>
+        <template
+          v-if="
+            creationPrompt &&
+            $hasPermission(
+              'database.table.create_view',
+              table,
+              database.workspace.id
+            )
+          "
+        >
+          <button
+            type="button"
+            class="select__footer-create-link"
+            aria-haspopup="dialog"
+            @keydown.enter.stop
+            @click="$refs.promptModal.show()"
+          >
+            <i class="select__footer-create-icon iconoir-sparks"></i>
+            {{ $t('creationForm.kuma') }}
+            <i class="select__footer-create-link-icon iconoir-plus"></i>
+          </button>
+          <Modal ref="promptModal" small>
+            <h2 class="box__title">{{ $t('createViewModal.withKuma') }}</h2>
+            <component
+              :is="creationPrompt"
+              :key="table.id"
+              kind="view"
+              :workspace="promptWorkspace"
+              :table="table"
+              :fields="fields"
+              @dismissed="$refs.promptModal?.hide()"
+              @handoff="openCreationChat"
+            />
+          </Modal>
+        </template>
       </div>
     </div>
   </Context>
 </template>
 
 <script>
+import { useEditorPrompt } from '@baserow/modules/core/composables/useEditorPrompt'
 import { mapState } from 'vuex'
 
 import { notifyIf } from '@baserow/modules/core/utils/error'
@@ -107,6 +143,7 @@ export default {
       type: Object,
       required: true,
     },
+    fields: { type: Array, required: true },
     views: {
       type: Array,
       required: true,
@@ -122,6 +159,13 @@ export default {
     },
   },
   emits: ['selected-view'],
+  setup(props) {
+    const { component, workspace } = useEditorPrompt(
+      () => props.database.workspace.id,
+      'view'
+    )
+    return { creationPrompt: component, promptWorkspace: workspace }
+  },
   data() {
     return {
       query: '',
@@ -154,6 +198,10 @@ export default {
     },
   },
   methods: {
+    openCreationChat() {
+      this.$refs.promptModal.hide()
+      this.hide()
+    },
     shown() {
       if (this.firstShow) {
         this.$nextTick(() => {
