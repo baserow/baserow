@@ -182,6 +182,95 @@ def test_verify_with_code_code_cannot_be_reused(data_fixture):
 
 
 @pytest.mark.django_db
+def test_verify_accepts_code_from_previous_time_step(data_fixture):
+    user = data_fixture.create_user()
+    with freeze_time("2020-02-01 00:00"):
+        provider = data_fixture.configure_totp(user)
+    totp = pyotp.TOTP(provider.secret)
+
+    with freeze_time("2020-02-01 00:05:29"):
+        code = totp.now()
+
+    with freeze_time("2020-02-01 00:05:44"):
+        assert TOTPAuthProviderType().verify(email=user.email, code=code)
+
+
+@pytest.mark.django_db
+def test_verify_rejects_previous_code_after_grace_period(data_fixture):
+    user = data_fixture.create_user()
+    with freeze_time("2020-02-01 00:00"):
+        provider = data_fixture.configure_totp(user)
+    totp = pyotp.TOTP(provider.secret)
+
+    with freeze_time("2020-02-01 00:05:29"):
+        code = totp.now()
+
+    with freeze_time("2020-02-01 00:05:46"):
+        with pytest.raises(VerificationFailed):
+            TOTPAuthProviderType().verify(email=user.email, code=code)
+
+
+@pytest.mark.django_db
+def test_verify_rejects_code_from_next_time_step(data_fixture):
+    user = data_fixture.create_user()
+    with freeze_time("2020-02-01 00:00"):
+        provider = data_fixture.configure_totp(user)
+    totp = pyotp.TOTP(provider.secret)
+
+    with freeze_time("2020-02-01 00:05:31"):
+        code = totp.now()
+
+    with freeze_time("2020-02-01 00:05:29"):
+        with pytest.raises(VerificationFailed):
+            TOTPAuthProviderType().verify(email=user.email, code=code)
+
+
+@pytest.mark.django_db
+def test_verify_rejects_code_two_time_steps_old(data_fixture):
+    user = data_fixture.create_user()
+    with freeze_time("2020-02-01 00:00"):
+        provider = data_fixture.configure_totp(user)
+    totp = pyotp.TOTP(provider.secret)
+
+    with freeze_time("2020-02-01 00:05:29"):
+        code = totp.now()
+
+    with freeze_time("2020-02-01 00:06:01"):
+        with pytest.raises(VerificationFailed):
+            TOTPAuthProviderType().verify(email=user.email, code=code)
+
+
+@pytest.mark.django_db
+def test_verify_rejects_replay_of_code_still_in_window(data_fixture):
+    user = data_fixture.create_user()
+    with freeze_time("2020-02-01 00:00"):
+        provider = data_fixture.configure_totp(user)
+    totp = pyotp.TOTP(provider.secret)
+
+    with freeze_time("2020-02-01 00:05:29"):
+        previous_code = totp.now()
+        assert TOTPAuthProviderType().verify(email=user.email, code=previous_code)
+
+    with freeze_time("2020-02-01 00:05:31"):
+        assert TOTPAuthProviderType().verify(email=user.email, code=totp.now())
+        with pytest.raises(VerificationFailed):
+            TOTPAuthProviderType().verify(email=user.email, code=previous_code)
+
+
+@pytest.mark.django_db
+def test_totp_configure_accepts_code_from_previous_time_step(data_fixture):
+    user = data_fixture.create_user()
+    with freeze_time("2020-02-01 00:00:29"):
+        provider = data_fixture.configure_base_totp(user)
+        code = pyotp.TOTP(provider.secret).now()
+
+    with freeze_time("2020-02-01 00:00:44"):
+        provider = TOTPAuthProviderType().configure(user, provider, code=code)
+
+    assert provider.enabled is True
+
+
+@pytest.mark.django_db
 def test_verify_with_backup_code(data_fixture):
     user = data_fixture.create_user()
     provider = data_fixture.configure_totp(user)

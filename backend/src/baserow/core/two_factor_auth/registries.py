@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 from base64 import b64encode
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
+from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -30,6 +31,24 @@ from baserow.core.two_factor_auth.models import (
     TwoFactorAuthProviderModel,
     TwoFactorAuthRecoveryCode,
 )
+
+if TYPE_CHECKING:
+    import pyotp
+
+TOTP_STEP = timedelta(seconds=30)
+TOTP_EXPIRED_CODE_GRACE = timedelta(seconds=15)
+TOTP_USED_CODE_RETENTION = TOTP_STEP + TOTP_EXPIRED_CODE_GRACE
+
+
+def is_totp_code_valid(totp: "pyotp.TOTP", code: str, now: datetime) -> bool:
+    """
+    Accepts the current code, and the previous one for a short grace period so a
+    code typed just as it rolls over still works.
+    """
+
+    return totp.verify(code, for_time=now) or totp.verify(
+        code, for_time=now - TOTP_EXPIRED_CODE_GRACE
+    )
 
 
 class TwoFactorAuthProviderType(
@@ -127,7 +146,7 @@ class TOTPAuthProviderType(TwoFactorAuthProviderType):
             code = kwargs.get("code")
             totp = pyotp.TOTP(provider.secret)
 
-            if totp.verify(code):
+            if is_totp_code_valid(totp, code, now):
                 provider.enabled = True
                 provider.provisioning_url = ""
                 provider.provisioning_qr_code = ""
@@ -233,8 +252,10 @@ class TOTPAuthProviderType(TwoFactorAuthProviderType):
             user=provider.user, code=hashed_code
         ).exists()
 
-        if not code_already_used and totp.verify(code):
-            TOTPUsedCode.objects.filter(user=provider.user).delete()
+        if not code_already_used and is_totp_code_valid(totp, code, current_ts):
+            TOTPUsedCode.objects.filter(
+                user=provider.user, used_at__lt=current_ts - TOTP_USED_CODE_RETENTION
+            ).delete()
             TOTPUsedCode.objects.create(
                 user=provider.user,
                 used_at=current_ts,
