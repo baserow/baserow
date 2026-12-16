@@ -27,7 +27,7 @@
           :label="view.name"
           :workspace-id="database.workspace?.id ?? database.workspace_id"
           :parameters="{ view_id: view.id }"
-          @completed="applyColorRule"
+          :save-result="saveColorRule"
         />
         <div
           class="conditional-color-value-provider-form__prompt"
@@ -136,6 +136,7 @@
 
 <script>
 import sample from 'lodash/sample'
+import { createNewUndoRedoActionGroupId } from '@baserow/modules/database/utils/action'
 import { uuid } from '@baserow/modules/core/utils/string'
 import { viewConditionSuggestions } from '@baserow/modules/database/utils/fieldSuggestions'
 import EditorPrompt from '@baserow/modules/core/components/EditorPrompt'
@@ -150,6 +151,7 @@ export default {
   emits: ['update'],
   components: { EditorPrompt, ViewFieldConditionsForm, ColorSelectContext },
   props: {
+    saveOptions: { type: Function, required: true },
     database: {
       type: Object,
       required: true,
@@ -202,7 +204,6 @@ export default {
         return {
           label: this.$t('fieldSuggestions.' + key, { condition: label }),
           apply: () => ({
-            summary: this.$t('viewEditor.colorAdded'),
             result: {
               color_rule: {
                 id: uuid(),
@@ -218,9 +219,20 @@ export default {
     },
   },
   methods: {
-    applyColorRule({ color_rule: rule }) {
+    async saveColorRule(result) {
+      const rule = result.color_rule
+      const actionGroupId = createNewUndoRedoActionGroupId()
+      await this.saveOptions(
+        { colors: [rule, ...(this.options.colors || [])] },
+        actionGroupId
+      )
       this.highlightedColorId = rule.id
-      this.$emit('update', { colors: [rule, ...(this.options.colors || [])] })
+      return {
+        result,
+        changed: true,
+        actionGroupId,
+        summary: this.$t('viewEditor.colorAdded'),
+      }
     },
     orderColor(colorIds) {
       const newColors = colorIds.map((colorId) =>
