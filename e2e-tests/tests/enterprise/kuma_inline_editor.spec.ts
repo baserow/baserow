@@ -158,3 +158,40 @@ test("Undo removes the suggested row color and keeps the fallback", async ({
   await expect(colors).toHaveCount(1);
   await expect(colors.locator(".background-color--red")).toBeVisible();
 });
+
+for (const [menu, trigger, example] of [
+  ["view-sorts", "Ask Kuma to sort rows", "Sort by Name in ascending order"],
+  ["view-group-by", "Ask Kuma to group rows", "Group rows by Name"],
+]) {
+  test(`the ${menu} menu offers local examples and hands its request to chat`, async ({
+    workspacePage,
+    page,
+    goto,
+  }) => {
+    const table = await createProjectsTable(workspacePage.workspace);
+    await goto(
+      `${baserowConfig.PUBLIC_WEB_FRONTEND_URL}/database/${table.database.id}/table/${table.id}`,
+      { waitUntil: "hydration" }
+    );
+    await page.locator(`[data-highlight="${menu}"] a`).first().click();
+    const kuma = page.getByRole("button", { name: trigger });
+    await expect(kuma).toBeVisible();
+    const rightInset = await kuma.evaluate((button) => {
+      const footer = button.closest(".context__footer")!;
+      return (
+        footer.getBoundingClientRect().right -
+        parseFloat(getComputedStyle(footer).paddingRight) -
+        button.getBoundingClientRect().right
+      );
+    });
+    expect(Math.abs(rightInset)).toBeLessThan(1);
+    await kuma.click();
+    const composer = page.locator(".kuma-inline-prompt__card");
+    await expect(composer.getByRole("button", { name: example })).toBeVisible();
+    await composer.getByRole("textbox").fill(example);
+    await composer.getByRole("button", { name: "Chat about this" }).click();
+    await expect(
+      page.locator(".layout__col-3 .assistant__input-textarea")
+    ).toHaveValue(example);
+  });
+}
