@@ -1,7 +1,10 @@
 <template>
   <div>
     <div>
-      <div class="conditional-color-value-provider-form__colors-header">
+      <div
+        class="conditional-color-value-provider-form__colors-header"
+        data-editor-prompt-host
+      >
         <div class="conditional-color-value-provider-form__colors-header-title">
           {{ $t('conditionalColorValueProviderForm.title') }}
         </div>
@@ -12,6 +15,24 @@
         >
           {{ $t('conditionalColorValueProviderForm.addColor') }}
         </ButtonText>
+        <EditorPrompt
+          v-if="!readOnly"
+          :key="view.id"
+          action="add_row_color"
+          :link-label="$t('viewEditor.colorsTooltip')"
+          :title="$t('viewEditor.colors')"
+          :placeholder="$t('viewEditor.colorsPlaceholder')"
+          :submit-label="$t('conditionalColorValueProviderForm.addColorRule')"
+          :suggestions="suggestions"
+          :label="view.name"
+          :workspace-id="database.workspace?.id ?? database.workspace_id"
+          :parameters="{ view_id: view.id }"
+          @completed="applyColorRule"
+        />
+        <div
+          class="conditional-color-value-provider-form__prompt"
+          data-editor-prompt-outlet
+        ></div>
       </div>
       <div>
         <div
@@ -24,6 +45,9 @@
             marginTop: -5,
           }"
           class="conditional-color-value-provider-form__color"
+          :class="{
+            'filters__change-highlight': color.id === highlightedColorId,
+          }"
         >
           <div class="conditional-color-value-provider-form__color-header">
             <div
@@ -111,6 +135,10 @@
 </template>
 
 <script>
+import sample from 'lodash/sample'
+import { viewConditionSuggestions } from '@baserow/modules/database/utils/fieldSuggestions'
+import EditorPrompt from '@baserow/modules/core/components/EditorPrompt'
+
 import ViewFieldConditionsForm from '@baserow/modules/database/components/view/ViewFieldConditionsForm'
 import ColorSelectContext from '@baserow/modules/core/components/ColorSelectContext'
 import { ConditionalColorValueProviderType } from '@baserow_premium/decoratorValueProviders'
@@ -119,7 +147,7 @@ import { createFiltersTree } from '@baserow/modules/database/utils/view'
 export default {
   name: 'ConditionalColorValueProvider',
   emits: ['update'],
-  components: { ViewFieldConditionsForm, ColorSelectContext },
+  components: { EditorPrompt, ViewFieldConditionsForm, ColorSelectContext },
   props: {
     database: {
       type: Object,
@@ -146,7 +174,38 @@ export default {
       required: true,
     },
   },
+  data() {
+    return { highlightedColorId: null }
+  },
+  computed: {
+    suggestions() {
+      const filterTypes = this.$registry.getAll('viewFilter')
+      const used = (this.options.colors || []).flatMap(
+        (color) => color.filters || []
+      )
+      const fresh = viewConditionSuggestions(
+        this.fields,
+        used,
+        filterTypes,
+        this.$t
+      )
+      const conditions = fresh.length
+        ? fresh
+        : viewConditionSuggestions(this.fields, [], filterTypes, this.$t)
+      return conditions.map((condition) =>
+        this.$t(
+          'fieldSuggestions.' +
+            sample(['colorGreen', 'colorOrange', 'colorBlue']),
+          { condition }
+        )
+      )
+    },
+  },
   methods: {
+    applyColorRule({ color_rule: rule }) {
+      this.highlightedColorId = rule.id
+      this.$emit('update', { colors: [rule, ...(this.options.colors || [])] })
+    },
     orderColor(colorIds) {
       const newColors = colorIds.map((colorId) =>
         this.options.colors.find(({ id }) => id === colorId)

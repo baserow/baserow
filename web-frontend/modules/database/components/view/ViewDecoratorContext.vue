@@ -1,5 +1,9 @@
 <template>
-  <Context ref="context" max-height-if-outside-viewport>
+  <Context
+    ref="context"
+    :horizontal-viewport-margin="8"
+    max-height-if-outside-viewport
+  >
     <ViewDecoratorList
       v-if="activeDecorations.length === 0"
       :database="database"

@@ -30,7 +30,8 @@ vi.mock('vuex', async (importOriginal) => ({
   }),
 }))
 
-vi.mock('@baserow_enterprise/utils/assistant', () => ({
+vi.mock('@baserow_enterprise/utils/assistant', async (importOriginal) => ({
+  ...(await importOriginal()),
   isAssistantAvailable: () => mocks.available,
 }))
 
@@ -98,9 +99,27 @@ describe('KumaInlinePrompt', () => {
     expect(wrapper.find('textarea').element.value).toBe('A date field')
   })
 
+  test('submits the chosen suggestion', async () => {
+    mocks.runAction.mockResolvedValue({ changed: false, summary: 'Updated.' })
+    const wrapper = await mount({
+      suggestions: ['A date field'],
+    })
+    await wrapper.find('.kuma-inline-prompt__link').trigger('click')
+
+    const suggestions = wrapper.findAll('.kuma-inline-prompt__suggestion')
+    expect(suggestions.map((s) => s.text())).toEqual(['A date field'])
+    await suggestions[0].trigger('click')
+    expect(mocks.runAction).toHaveBeenCalledWith(
+      'create_field',
+      'A date field',
+      { table_id: 3 }
+    )
+  })
+
   test('sends the request and shows the summary', async () => {
     mocks.runAction.mockResolvedValue({
       changed: true,
+      actionGroupId: 'reply-group',
       summary: 'Added a Due date field.',
     })
     const wrapper = await mount()
@@ -124,6 +143,7 @@ describe('KumaInlinePrompt', () => {
     mocks.dispatch = vi.fn()
     mocks.runAction.mockResolvedValue({
       changed: true,
+      actionGroupId: 'reply-group',
       summary: 'Added a field.',
     })
     const wrapper = await mount()
@@ -137,6 +157,7 @@ describe('KumaInlinePrompt', () => {
 
     expect(mocks.dispatch).toHaveBeenCalledWith('undoRedo/undo', {
       showLoadingToast: true,
+      expectedActionGroupId: 'reply-group',
     })
     expect(wrapper.find('.kuma-inline-prompt__done').exists()).toBe(false)
   })
@@ -159,6 +180,7 @@ describe('KumaInlinePrompt', () => {
   test('the host can dismiss the summary', async () => {
     mocks.runAction.mockResolvedValue({
       changed: true,
+      actionGroupId: 'reply-group',
       summary: 'Added a field.',
     })
     const wrapper = await mount()

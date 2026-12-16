@@ -52,6 +52,37 @@ describe('ConditionalColorValueProviderForm', () => {
 
   afterEach(() => testApp.afterEach())
 
+  test('adds a generated color above the existing fallback', async () => {
+    const fallback = { id: 'old', operator: 'AND', color: 'blue', filters: [] }
+    const wrapper = await testApp.mount(ConditionalColorValueProviderForm, {
+      propsData: {
+        ...basePropsData,
+        view: testView,
+        options: { colors: [fallback] },
+      },
+    })
+    const prompt = wrapper.getComponent({ name: 'EditorPrompt' })
+    expect(prompt.vm.$attrs.parameters).toEqual({ view_id: viewId })
+    expect(prompt.vm.$attrs.suggestions).toHaveLength(1)
+    const rule = {
+      id: 'new',
+      color: 'red',
+      filters: [
+        { id: 'condition', field: 10, type: 'contains', value: 'urgent' },
+      ],
+    }
+    prompt.vm.$emit('completed', { color_rule: rule })
+    expect(wrapper.emitted('update')).toEqual([[{ colors: [rule, fallback] }]])
+    await wrapper.setProps({ options: wrapper.emitted('update')[0][0] })
+    const colors = wrapper.findAll(
+      '.conditional-color-value-provider-form__color'
+    )
+    expect(colors[0].classes()).toContain('filters__change-highlight')
+    expect(colors[1].classes()).not.toContain('filters__change-highlight')
+    await wrapper.setProps({ readOnly: true })
+    expect(wrapper.findComponent({ name: 'EditorPrompt' }).exists()).toBe(false)
+  })
+
   test('can add a condition', async () => {
     const app = testApp.getApp()
     const view = app.$store.getters['view/get'](viewId)

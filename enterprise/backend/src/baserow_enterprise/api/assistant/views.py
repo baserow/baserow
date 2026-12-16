@@ -30,6 +30,8 @@ from baserow.api.sessions import (
     set_untrusted_client_session_id_from_request_or_raise_if_invalid,
 )
 from baserow.config.db_routers import set_db_alias
+from baserow.contrib.database.api.views.errors import ERROR_VIEW_DOES_NOT_EXIST
+from baserow.contrib.database.views.exceptions import ViewDoesNotExist
 from baserow.contrib.integrations.local_baserow.service_filters.exceptions import (
     ServiceFilterTargetDoesNotExist,
     ServiceFilterTargetNotSupported,
@@ -54,6 +56,7 @@ from baserow_enterprise.assistant.exceptions import (
     AssistantConfiguredModelNotAvailableError,
     AssistantModelDisabledError,
     AssistantModelNotSupportedError,
+    EditorGenerationFailed,
     ServiceFilterGenerationFailed,
 )
 from baserow_enterprise.assistant.handler import AssistantHandler
@@ -73,6 +76,7 @@ from baserow_enterprise.assistant.types import UIContext
 from .errors import (
     ERROR_ASSISTANT_CHAT_DOES_NOT_EXIST,
     ERROR_ASSISTANT_CONFIGURED_MODEL_NOT_AVAILABLE,
+    ERROR_ASSISTANT_EDITOR_GENERATION_FAILED,
     ERROR_ASSISTANT_MODEL_DISABLED,
     ERROR_ASSISTANT_MODEL_NOT_SUPPORTED,
     ERROR_ASSISTANT_SERVICE_FILTER_GENERATION_FAILED,
@@ -482,10 +486,15 @@ class AssistantActionsView(APIView):
                     "ERROR_ASSISTANT_CONFIGURED_MODEL_NOT_AVAILABLE",
                     "ERROR_ASSISTANT_SERVICE_FILTER_TARGET_NOT_SUPPORTED",
                     "ERROR_ASSISTANT_SERVICE_FILTER_GENERATION_FAILED",
+                    "ERROR_ASSISTANT_EDITOR_GENERATION_FAILED",
                 ]
             ),
             404: get_error_schema(
-                ["ERROR_ASSISTANT_SERVICE_FILTER_TARGET_DOES_NOT_EXIST"]
+                [
+                    "ERROR_ASSISTANT_SERVICE_FILTER_TARGET_DOES_NOT_EXIST",
+                    "ERROR_VIEW_DOES_NOT_EXIST",
+                    "ERROR_GROUP_DOES_NOT_EXIST",
+                ]
             ),
         },
     )
@@ -504,6 +513,9 @@ class AssistantActionsView(APIView):
             ServiceFilterTargetNotSupported: (
                 ERROR_ASSISTANT_SERVICE_FILTER_TARGET_NOT_SUPPORTED
             ),
+            WorkspaceDoesNotExist: ERROR_GROUP_DOES_NOT_EXIST,
+            EditorGenerationFailed: ERROR_ASSISTANT_EDITOR_GENERATION_FAILED,
+            ViewDoesNotExist: ERROR_VIEW_DOES_NOT_EXIST,
             ServiceFilterGenerationFailed: (
                 ERROR_ASSISTANT_SERVICE_FILTER_GENERATION_FAILED
             ),
@@ -515,7 +527,7 @@ class AssistantActionsView(APIView):
 
         :param request: The authenticated API request.
         :param data: The validated target and prompt.
-        :return: Whether the filters changed, and a summary of the change.
+        :return: The action result, whether it changed anything and a summary.
         """
 
         # Same as the chat: never resolve the model from a lagging replica.
@@ -533,8 +545,7 @@ class AssistantActionsView(APIView):
         model_profile = resolve_assistant_model(workspace=workspace)
         check_lm_ready_or_raise(model_profile=model_profile)
 
-        # Like the chat, let the realtime update reach the requesting tab too, so
-        # every open editor of the data source or node picks up the new filters.
+        # Let realtime updates reach the requesting editor too.
         request.user.web_socket_id = None
 
         result = run_assistant_action(

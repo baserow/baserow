@@ -1,6 +1,7 @@
 <template>
   <button
     v-if="tag === 'button'"
+    :type="buttonType"
     class="button-icon"
     :class="classes"
     :disabled="disabled"
@@ -25,6 +26,7 @@
 <script>
 export default {
   props: {
+    buttonType: { type: String, default: null },
     /**
      * The HTML tag to use for the button. Available tags are: a, button.
      */

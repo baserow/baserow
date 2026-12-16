@@ -262,3 +262,69 @@
   align-items: center;
   gap: 4px;
 }
+
+.kuma-inline-prompt__working--compact {
+  min-height: 28px;
+  margin: 0;
+  padding: 2px 6px;
+  color: $palette-cyan-900;
+}
+
+.layout__col-3:has(.assistant--editor) {
+  z-index: $z-index-modal + 1;
+}
+
+[data-editor-prompt-host] > .kuma-inline-prompt__card {
+  margin-top: 8px;
+}
+
+.kuma-inline-prompt__link--icon {
+  margin-inline-start: auto;
+  border: 0;
+  background: transparent;
+
+  &:hover {
+    background: $palette-neutral-100;
+  }
+}
+
+[data-editor-prompt-host] {
+  .kuma-inline-prompt__card {
+    border-color: $palette-neutral-300;
+    box-shadow: none;
+  }
+
+  .kuma-inline-prompt__suggestions {
+    display: grid;
+    padding: 4px 8px;
+  }
+
+  .kuma-inline-prompt__suggestion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 28px;
+    padding: 4px 8px;
+    border: 0;
+    background: transparent;
+    text-align: start;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    line-height: 18px;
+    color: $palette-neutral-1000;
+    cursor: pointer;
+
+    @include rounded($rounded);
+
+    i {
+      color: $palette-neutral-700;
+    }
+
+    &:hover,
+    &:focus-visible {
+      background-color: $palette-neutral-100;
+      color: $palette-neutral-1200;
+    }
+  }
+}

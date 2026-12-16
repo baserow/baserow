@@ -78,6 +78,13 @@ def get_undo_request_serializer() -> Type[serializers.Serializer]:
     return UndoRedoRequestSerializer
 
 
+class UndoQuerySerializer(serializers.Serializer):
+    expected_group_id = serializers.UUIDField(
+        required=False,
+        help_text="Only undo when the latest action in the requested scopes belongs to this group.",
+    )
+
+
 @extend_schema_field(OpenApiTypes.STR)
 class UndoRedoResultCodeField(serializers.Field):
     # Please keep code values in sync with
