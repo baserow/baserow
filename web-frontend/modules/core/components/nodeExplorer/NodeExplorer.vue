@@ -1,10 +1,14 @@
 <template>
   <div class="node-explorer">
-    <div ref="wrapper">
-      <div v-if="loading" class="context--loading">
+    <div ref="wrapper" :aria-busy="loading">
+      <div
+        v-if="loading"
+        class="context--loading"
+        :class="{ 'node-explorer__refresh': hasLoaded }"
+      >
         <div class="loading" />
       </div>
-      <template v-else>
+      <template v-if="hasLoaded">
         <Tabs
           v-if="filteredNodesHierarchy.length > 1"
           :selected-index="activeTabIndex"
@@ -117,6 +121,8 @@ export default {
   emits: ['node-selected', 'node-toggled', 'node-unselected', 'example-click'],
   data() {
     return {
+      // Keep the mounted tree and its navigation state during a refresh.
+      hasLoaded: !this.loading,
       activeTabIndex: 0,
       search: null,
       debounceSearch: null,
@@ -157,6 +163,11 @@ export default {
     },
   },
   watch: {
+    loading(value) {
+      if (!value) {
+        this.hasLoaded = true
+      }
+    },
     mode(newMode, oldMode) {
       if (newMode !== oldMode) {
         this.activeTabIndex = 0

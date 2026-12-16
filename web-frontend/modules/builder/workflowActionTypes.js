@@ -456,6 +456,11 @@ export class CoreSMTPEmailWorkflowActionType extends WorkflowActionServiceType {
 }
 
 export class CoreCSVFileReaderWorkflowActionType extends WorkflowActionServiceType {
+  // The column schema comes from the rows read by a successful test.
+  get requiresTestForSchema() {
+    return true
+  }
+
   static getType() {
     return 'csv_file_reader'
   }

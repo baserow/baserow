@@ -8,7 +8,8 @@
   >
     <div
       class="node-explorer-content__content"
-      :data-node-path="path"
+      :data-node-path="node.hintOnly ? undefined : path"
+      :aria-disabled="node.hintOnly"
       @click="handleClick(node)"
       @mouseenter="onNodeHover"
       @mouseleave="onNodeLeave"
@@ -131,7 +132,9 @@ export default {
       return Math.min(this.previewText.length + 1, 40)
     },
     hint() {
-      return this.node.hint || (this.getValue && this.node.missingSampleHint)
+      return (
+        this.node.hint || (this.getValue && this.node.getMissingSampleHint?.())
+      )
     },
     previewText() {
       const value = this.valuePreview?.text || ''
@@ -153,7 +156,12 @@ export default {
       return this.nodeSelected === this.path
     },
     valuePreview() {
-      if (!this.getValue || this.depth === 0 || !this.path) {
+      if (
+        this.node.hintOnly ||
+        !this.getValue ||
+        this.depth === 0 ||
+        !this.path
+      ) {
         return null
       }
       const preview = getSamplePreview(this.getValue(this.path))
@@ -219,7 +227,7 @@ export default {
       )
     },
     handleClick(node, isNode) {
-      if (this.depth < 1) {
+      if (node.hintOnly || this.depth < 1) {
         // We don't want to click on first level
         return
       }

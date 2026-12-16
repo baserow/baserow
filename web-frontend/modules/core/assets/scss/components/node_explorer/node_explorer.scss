@@ -5,6 +5,7 @@
   min-height: 0;
 
   > div {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -16,6 +17,14 @@
     white-space: initial;
     line-height: 20px;
   }
+}
+
+.node-explorer__refresh {
+  @include absolute(0, 0, 0, 0);
+
+  z-index: 1;
+  background-color: rgba($palette-neutral-100, 0.75);
+  align-items: center;
 }
 
 .node-explorer__content--empty {

@@ -132,83 +132,134 @@ export default {
     }
   },
   computed: {
-    // Flatten only open branches. Keep values out of the list so scrolling
-    // and sample updates never have to rebuild the tree.
+    // Flatten open branches, keeping values out of the layout. Searching an
+    // array opens all its indexes, which share the same matching descendants.
     tree() {
-      const rows = []
-      let height = 0
+      const tree = { rows: [], height: 0 }
       const { openNodes, debouncedSearch, indexCounts } = this
-
-      const visit = (node, path, searchPath, depth) => {
-        if (debouncedSearch && !openNodes.has(searchPath)) {
-          return
+      const branches = new Map()
+      // Preserve individually expanded index batches. Only their ancestors
+      // need a custom layout instead of the default shared branch.
+      const expanded = new Set()
+      if (debouncedSearch) {
+        for (const path of indexCounts.keys()) {
+          for (
+            let i = path.indexOf('.');
+            i !== -1;
+            i = path.indexOf('.', i + 1)
+          ) {
+            expanded.add(path.slice(0, i))
+          }
         }
+      }
+
+      const visit = (list, node, path, searchPath, depth, isIndex = false) => {
+        if (debouncedSearch && !openNodes.has(searchPath)) return
         const isOpen =
           depth === 0 || openNodes.has(path) || openNodes.has(searchPath)
-        rows.push({ key: path, node, path, depth, isOpen, top: height })
-        height += ROW_HEIGHT
-        if (!isOpen || !node.nodes?.length) {
-          return
-        }
+        const row = { key: path, node, path, depth, isOpen, top: list.height }
+        list.rows.push(row)
+        list.height += ROW_HEIGHT
+        if (!isOpen || !node.nodes?.length) return
 
         if (node.type !== 'array') {
+          const share =
+            isIndex && debouncedSearch && (list !== tree || !expanded.has(path))
+          if (share && branches.has(searchPath)) {
+            row.branch = branches.get(searchPath)
+            list.height += row.branch.height
+            return
+          }
+          const children = share ? { rows: [], height: 0 } : list
           for (const child of node.nodes) {
             const key = child.identifier || child.name
-            visit(child, `${path}.${key}`, `${searchPath}.${key}`, depth + 1)
+            visit(
+              children,
+              child,
+              share ? key : `${path}.${key}`,
+              `${searchPath}.${key}`,
+              depth + 1
+            )
+          }
+          if (share) {
+            branches.set(searchPath, children)
+            row.branch = children
+            list.height += children.height
           }
           return
         }
 
-        // All and individual indexes share a single searchable schema.
-        const count = indexCounts.get(path) ?? 3
+        const count = list === tree ? (indexCounts.get(path) ?? 3) : 3
         const indexedPath = `${searchPath}.__any__`
-        const all = {
-          nodes: node.nodes,
-          identifier: '*',
-          name: `[${this.$t('common.all')}]`,
-        }
-        visit(all, `${path}.*`, indexedPath, depth + 1)
-        for (let i = 0; i < count; i++) {
+        for (let i = -1; i < count; i++) {
+          const identifier = i === -1 ? '*' : String(i)
           const index = {
             nodes: node.nodes,
-            identifier: String(i),
-            name: String(i),
-            type: node.node_type,
+            identifier,
+            name: i === -1 ? `[${this.$t('common.all')}]` : identifier,
+            type: i === -1 ? undefined : node.node_type,
           }
-          visit(index, `${path}.${i}`, indexedPath, depth + 1)
+          visit(
+            list,
+            index,
+            `${path}.${identifier}`,
+            indexedPath,
+            depth + 1,
+            true
+          )
         }
-        rows.push({
+        list.rows.push({
           key: `more:${path}`,
           path,
           count,
           more: count + 10 - (count % 10),
           depth: depth + 1,
-          top: height,
+          top: list.height,
         })
-        height += ROW_HEIGHT
+        list.height += ROW_HEIGHT
       }
 
       for (const root of this.hierarchyNode.nodes || []) {
         const path = root.identifier || root.name
-        const before = rows.length
-        visit(root, path, path, 0)
-        if (rows.length !== before) {
-          height += GROUP_GAP
-        }
+        const before = tree.height
+        visit(tree, root, path, path, 0)
+        if (tree.height !== before) tree.height += GROUP_GAP
       }
-      return { rows, height }
+      return tree
     },
     windowed() {
-      return this.hierarchyNode.type === 'data' && this.tree.rows.length > 100
+      return (
+        this.hierarchyNode.type === 'data' &&
+        this.tree.height > 100 * ROW_HEIGHT
+      )
     },
     visibleRows() {
-      const { rows } = this.tree
-      if (!this.windowed) {
-        return rows
+      const start = this.windowed ? this.scrollTop - OVERSCAN * ROW_HEIGHT : 0
+      const end = this.windowed
+        ? this.scrollTop + this.dimensions.height + OVERSCAN * ROW_HEIGHT
+        : Infinity
+      const visible = []
+      // A branch stores relative paths and offsets. Skip whole ranges before
+      // constructing concrete paths for just the indexes in the viewport.
+      const collect = (rows, prefix = '', offset = 0) => {
+        const first = _.sortedIndexBy(rows, { top: start - offset }, 'top')
+        for (let i = Math.max(0, first - 1); i < rows.length; i++) {
+          const row = rows[i]
+          const top = offset + row.top
+          if (top >= end) break
+          const path = prefix + row.path
+          if (top >= start) {
+            visible.push(
+              prefix ? { ...row, key: prefix + row.key, path, top } : row
+            )
+          }
+          if (row.branch && top + ROW_HEIGHT + row.branch.height > start) {
+            collect(row.branch.rows, path + '.', top + ROW_HEIGHT)
+          }
+        }
       }
-      const first = _.sortedIndexBy(rows, { top: this.scrollTop }, 'top')
-      const count = Math.ceil(this.dimensions.height / ROW_HEIGHT)
-      return rows.slice(Math.max(first - OVERSCAN, 0), first + count + OVERSCAN)
+      collect(this.tree.rows)
+      return visible
     },
     contentStyle() {
       return {

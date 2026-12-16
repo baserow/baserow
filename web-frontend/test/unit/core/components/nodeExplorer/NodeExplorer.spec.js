@@ -229,6 +229,58 @@ describe('NodeExplorer', () => {
     expect(visiblePaths(wrapper).length).toBeLessThan(80)
   })
 
+  test('searches nested arrays once per schema and can reach the last index', async () => {
+    let reads = 0
+    let node = {
+      name: 'Buyer',
+      get identifier() {
+        reads++
+        return 'buyer'
+      },
+    }
+    for (let i = 0; i < 6; i++) {
+      node = {
+        name: 'Orders',
+        type: 'array',
+        node_type: 'object',
+        nodes: [node],
+      }
+    }
+    const wrapper = await mountExplorer({
+      nodesHierarchy: [
+        {
+          name: 'Data',
+          type: 'data',
+          nodes: [{ name: 'Sources', nodes: [node] }],
+        },
+      ],
+    })
+    vi.useFakeTimers()
+    await search(wrapper, 'Buyer')
+    expect(reads).toBeLessThan(50)
+    const first = 'Sources' + '.Orders.*'.repeat(6) + '.buyer'
+    const last = 'Sources' + '.Orders.2'.repeat(6) + '.buyer'
+    expect(visiblePaths(wrapper)).toContain(first)
+    // Expanding a batch inside a shared branch only changes that index.
+    await wrapper
+      .get('.node-explorer-content__array-node-more')
+      .trigger('click')
+    expect(visiblePaths(wrapper)).toContain(first.replace('*.buyer', '9.buyer'))
+    const viewport = wrapper.get('.node-explorer-tab__scrollable')
+    const content = viewport.get('.node-explorer__content')
+    viewport.element.scrollTop =
+      parseInt(content.element.style.height) - 7 * 24 - 8
+    await viewport.trigger('scroll')
+    expect(visiblePaths(wrapper).at(-1)).toBe(last)
+    expect(reads).toBeLessThan(50)
+    await wrapper.get(`[data-node-path="${last}"]`).trigger('click')
+    expect(wrapper.emitted('node-selected').at(-1)[0].path).toBe(last)
+
+    await wrapper.setProps({ revealNode: { type: 'data', path: last } })
+    await settle()
+    expect(scrolledPath()).toBe(last)
+  })
+
   test('matches field names in order after 300 ms, ignoring sample values and identifiers', async () => {
     const getValue = vi.fn(() => 'Alice')
     const wrapper = await mountExplorer({

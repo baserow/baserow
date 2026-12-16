@@ -32,10 +32,11 @@ describe('ApplicationBuilderFormulaInput', () => {
 
   const formulaInput = (wrapper) => wrapper.findComponent(FormulaInputField)
 
-  const mountExplorer = (context, dataProvidersAllowed) =>
+  const mountExplorer = (context, dataProvidersAllowed, formula = '') =>
     testApp.mount(ApplicationBuilderFormulaInput, {
-      props: { value: { formula: '', mode: 'simple' }, dataProvidersAllowed },
+      props: { value: { formula, mode: 'simple' }, dataProvidersAllowed },
       global: {
+        stubs: { Teleport: false },
         provide: { applicationContext: context, elementPage: context.page },
       },
     })
@@ -127,6 +128,38 @@ describe('ApplicationBuilderFormulaInput', () => {
     )
   })
 
+  test('retains expanded indexes, scroll and search focus while the source reloads', async () => {
+    const { wrapper, page } = await mountCustomers({ results: [] })
+    await wrapper.get('.formula-input-field__editor').trigger('click')
+    await flushPromises()
+    await row('data_source.8').trigger('click')
+    for (let i = 0; i < 3; i++) {
+      await testApp.body
+        .get('.node-explorer-content__array-node-more')
+        .trigger('click')
+    }
+    await row('data_source.8.20').trigger('click')
+    const viewport = () => testApp.body.get('.node-explorer-tab__scrollable')
+    viewport().element.scrollTop = 320
+    await viewport().trigger('scroll')
+    const search = testApp.body.get('.select__search-input').element
+    await testApp.body.get('.select__search-input').trigger('mousedown')
+    search.focus()
+    await nextTick()
+
+    page._.dataSourceContentLoading = true
+    await nextTick()
+    expect(document.activeElement).toBe(search)
+    page.contents[8] = { results: Array(21).fill({ Name: 'Alice' }) }
+    page._.dataSourceContentLoading = false
+    await nextTick()
+
+    expect(document.activeElement).toBe(search)
+    expect(viewport().element.scrollTop).toBe(320)
+    expect(preview('data_source.8.20.field_1').text()).toBe('Alice')
+    expect(wrapper.emitted('input')).toBeUndefined()
+  })
+
   test('follows simulated parameters and a change of editor page', async () => {
     const page = reactive({
       id: 1,
@@ -189,7 +222,7 @@ describe('ApplicationBuilderFormulaInput', () => {
       id: 1,
       page_id: 1,
       type: 'input_text',
-      label: { formula: "'Name'" },
+      label: { formula: "get('form_data.2')" },
       _: { elementNamespacePath: [] },
     }
     const password = {
@@ -217,12 +250,17 @@ describe('ApplicationBuilderFormulaInput', () => {
     })
     const wrapper = await mountExplorer(
       { builder: { pages: [page] }, page, element },
-      ['form_data']
+      ['form_data'],
+      "get('form_data.1')"
     )
     await wrapper.get('.formula-input-field__editor').trigger('click')
     await flushPromises()
+    expect(row('form_data.2').text()).toContain('Password')
     expect(preview('form_data.1').text()).toBe('Ada')
     expect(preview('form_data.2').exists()).toBe(false)
+    expect(wrapper.get('.get-formula-component__leaf').text()).toBe(
+      'elementType.inputText'
+    )
     expect(passwordReads).toBe(0)
     expect(testApp.body.html()).not.toContain('secret-sentinel')
 
@@ -243,9 +281,55 @@ describe('ApplicationBuilderFormulaInput', () => {
     await row('form_data.2').trigger('click')
     await flushPromises()
     expect(wrapper.emitted('input').at(-1)[0].formula).toBe(
-      "get('form_data.2')"
+      "concat(get('form_data.2'), get('form_data.1'))"
     )
     expect(passwordReads).toBe(0)
+  })
+
+  test('offers an untested CSV action as a hint without a selectable path or preview', async () => {
+    const action = {
+      id: 2,
+      element_id: 3,
+      event: 'click',
+      order: 2,
+      type: 'notification',
+    }
+    let reads = 0
+    const previous = {
+      ...action,
+      id: 1,
+      order: 1,
+      type: 'csv_file_reader',
+      service: {
+        type: 'csv_file_reader',
+        schema: null,
+        get sample_data() {
+          reads++
+          return null
+        },
+      },
+    }
+    const page = reactive({ id: 1, _: {}, workflowActions: [previous, action] })
+    const wrapper = await mountExplorer(
+      {
+        builder: { pages: [page] },
+        page,
+        element: { id: 3 },
+        workflowAction: action,
+      },
+      ['previous_action']
+    )
+    await wrapper.get('.formula-input-field__editor').trigger('click')
+    await flushPromises()
+    const hint = testApp.body.get('.node-explorer-content__hint')
+    expect(hint.text()).toBe('dataProviderType.requiresTesting')
+    expect(testApp.body.text()).toContain('serviceType.coreCSVFileReader')
+    expect(
+      testApp.body.find('[data-node-path="previous_action.1"]').exists()
+    ).toBe(false)
+    await hint.trigger('click')
+    expect(wrapper.emitted('input')).toBeUndefined()
+    expect(reads).toBe(0)
   })
 
   test('labels previous action test examples and keeps their fields selectable without a sample', async () => {
@@ -306,6 +390,14 @@ describe('ApplicationBuilderFormulaInput', () => {
     await nextTick()
     expect(hint().text()).toBe('dataProviderType.requiresTesting')
     expect(preview(heading + '.field_2').exists()).toBe(false)
+    // Exhausting the inspection budget does not mean this action was untested.
+    const emptyFields = Array.from({ length: 63 }, (_, i) => [i, null])
+    service.sample_data = {
+      data: { ...Object.fromEntries(emptyFields), Name: 'Alice' },
+    }
+    await nextTick()
+    expect(hint().exists()).toBe(false)
+    expect(preview(heading + '.field_1').text()).toBe('Alice')
     service.sample_data = { _error: 'Failure', data: { Name: 'Error body' } }
     await nextTick()
     expect(hint().text()).toBe('dataProviderType.requiresTesting')
