@@ -1,6 +1,45 @@
 import sample from 'lodash/sample'
 import sampleSize from 'lodash/sampleSize'
 
+export function pickSuggestionTable(applications, selectedId, canUseTable) {
+  const tables = applications
+    .filter((app) => app.type === 'database' && !app.trashed)
+    .flatMap((app) => app.tables || [])
+    .filter((table) => !table.trashed && canUseTable(table))
+  return tables.find((table) => table.id === selectedId) || sample(tables)
+}
+
+export function applicationSuggestions(kind, table, fields, filterTypes, t) {
+  const candidates = fields.filter((field) => {
+    if (field.trashed) return false
+    if (['single_select', 'multiple_select'].includes(field.type)) {
+      return field.select_options?.some(({ value }) => value?.trim())
+    }
+    return ['boolean', 'date', 'text'].includes(field.type)
+  })
+  const [condition] = filterSuggestions(candidates, [], filterTypes, t)
+  const group =
+    kind === 'dashboard' &&
+    sample(candidates.filter((field) => field.type === 'single_select'))
+  const examples = []
+  if (condition) {
+    examples.push(
+      t(`fieldSuggestions.${kind}Condition`, { table: table.name, condition })
+    )
+  }
+  if (group) {
+    examples.push(
+      t('fieldSuggestions.dashboardGroup', {
+        table: table.name,
+        field: group.name,
+      })
+    )
+  } else {
+    examples.push(t(`fieldSuggestions.${kind}Table`, { table: table.name }))
+  }
+  return examples
+}
+
 export function filterSuggestions(
   fields,
   filters,

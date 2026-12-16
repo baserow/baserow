@@ -1,5 +1,14 @@
 {
   "fieldSuggestions": {
+    "builderTable": "Build a searchable directory for {table}",
+    "builderCondition": "Build a page showing rows in {table} where {condition}",
+    "dashboardTable": "Show the total number of rows in {table}",
+    "dashboardGroup": "Chart the number of rows in {table} by {field}",
+    "dashboardCondition": "Count rows in {table} where {condition}",
+    "automationTable": "Log new rows from {table} in a separate table",
+    "automationCondition": "Every morning, email me the rows in {table} where {condition}",
+    "agentTable": "Prepare a weekly summary of changes in {table}",
+    "agentCondition": "Help me review rows in {table} where {condition}",
     "kanban": "Group cards by {field} in a Kanban view",
     "calendar": "Show {field} on a calendar",
     "gallery": "Use {field} as gallery covers",
