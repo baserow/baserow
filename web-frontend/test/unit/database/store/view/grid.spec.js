@@ -4890,7 +4890,7 @@ describe('Grid view store', () => {
     expect(store.state.grid.count).toBe(3)
   })
 
-  test('createNewRowInGroup saves a row in a link row group filtered by the linked row name and takes the name from the server', async () => {
+  const seedLinkGroupWithHeldCreate = () => {
     const fields = [
       { id: 1, type: 'text', primary: true, _: { type: { type: 'text' } } },
       {
@@ -4912,10 +4912,17 @@ describe('Grid view store', () => {
       },
     ]
     store.replaceState({ ...store.state, grid })
-    let finishCreate
+    let release
     mockServer.mock
       .onPost('/database/rows/table/1/batch/')
-      .reply(() => new Promise((resolve) => (finishCreate = resolve)))
+      .reply(() => new Promise((resolve) => (release = resolve)))
+    const finishCreate = (reply) => release(reply)
+    return { fields, groupBys, link, finishCreate }
+  }
+
+  test('createNewRowInGroup saves a row in a link row group filtered by the linked row name and takes the name from the server', async () => {
+    const { fields, groupBys, link, finishCreate } =
+      seedLinkGroupWithHeldCreate()
 
     const creating = store.dispatch('grid/createNewRowInGroup', {
       view: {
@@ -4943,6 +4950,56 @@ describe('Grid view store', () => {
 
     expect(row.field_2).toEqual(renamed)
     expect(row._.matchFilters).toBe(false)
+  })
+
+  test('createNewRowInGroup keeps a link cell edited while the new row in the link group saves', async () => {
+    const { fields, groupBys, link, finishCreate } =
+      seedLinkGroupWithHeldCreate()
+    const edited = [{ id: 8, value: 'Beta launch' }]
+    mockServer.mock
+      .onPatch('/database/rows/table/1/batch/')
+      .reply(200, { items: [{ id: 11, field_2: edited }], metadata: {} })
+    const view = {
+      id: 1,
+      filters: [],
+      filter_groups: [],
+      filter_type: 'AND',
+      sortings: [],
+      group_bys: groupBys,
+    }
+    const table = { id: 1 }
+    const path = { field_2: [7] }
+    const creating = store.dispatch('grid/createNewRowInGroup', {
+      view,
+      table,
+      fields,
+      path,
+    })
+    await flushPromises()
+    const [row] = store.state.grid.groupBy.sectionRows[groupPathKey(2, [7])]
+    store.dispatch('grid/updateRowValue', {
+      table,
+      view,
+      fields,
+      row,
+      field: fields[1],
+      value: edited,
+      oldValue: link,
+    })
+    await flushPromises()
+    let valueWhenSaved
+    store.subscribe((mutation) => {
+      if (mutation.type === 'grid/FINALIZE_ROWS_IN_BUFFER') {
+        valueWhenSaved = store.getters['grid/getRow'](11).field_2
+      }
+    })
+
+    finishCreate([200, { items: [{ id: 11, field_2: link }], metadata: {} }])
+    await creating
+    await flushPromises()
+
+    expect(valueWhenSaved).toEqual(edited)
+    expect(store.getters['grid/getRow'](11).field_2).toEqual(edited)
   })
 
   test('moveRow into a link sub-group added in the page keeps the row with both link names', async () => {
