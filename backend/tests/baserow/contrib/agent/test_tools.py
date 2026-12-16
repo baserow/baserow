@@ -477,6 +477,15 @@ def test_listed_rows_too_long_for_the_model_are_cut_to_the_first_ones(workspace_
     assert json_length(result) <= TOOL_MAX_RESULT_CHARACTERS
     assert listed.metadata == {"facts": {"count": len(result["results"])}}
 
+    read = [row["id"] for row in result["results"]]
+    while rest := call_tool(
+        agent_tool_type_registry.get("list_table_rows"),
+        workspace_data.ctx,
+        {"table_id": workspace_data.table.id, "after_id": read[-1]},
+    ).return_value["results"]:
+        read += [row["id"] for row in rest]
+    assert read == list(model.objects.order_by("id").values_list("id", flat=True))
+
 
 @pytest.mark.django_db
 def test_tool_errors_are_answered_to_the_model(workspace_data, data_fixture):
