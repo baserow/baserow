@@ -1,6 +1,6 @@
 <template>
   <Context ref="context" class="sortings" max-height-if-outside-viewport>
-    <div class="sortings__content">
+    <div data-editor-prompt-host class="sortings__content">
       <div
         v-if="view.sortings.length === 0"
         v-auto-overflow-scroll
@@ -34,6 +34,7 @@
           class="sortings__item"
           :class="{
             'sortings__item--loading': sort._.loading,
+            'filters__change-highlight': highlightedRuleIds.includes(sort.id),
           }"
           :set="field = getField(sort.field)"
         >
@@ -91,11 +92,16 @@
           {{ contextWarning }}
         </div>
       </div>
-      <div
-        v-if="availableFields.length > 0 && !disableSort"
-        class="context__footer"
+      <ViewOrderingFooter
+        :view="view"
+        :workspace-id="database.workspace?.id"
+        :fields="fields"
+        :editable="!readOnly && !disableSort"
+        :show-controls="canAddSort"
+        @highlight="highlightedRuleIds = $event"
       >
         <ButtonText
+          v-if="canAddSort"
           ref="addDropdownToggle"
           icon="iconoir-plus"
           @click="$refs.addDropdown.toggle($refs.addDropdownToggle.$el)"
@@ -118,12 +124,13 @@
             ></DropdownItem>
           </Dropdown>
         </div>
-      </div>
+      </ViewOrderingFooter>
     </div>
   </Context>
 </template>
 
 <script>
+import ViewOrderingFooter from '@baserow/modules/database/components/view/ViewOrderingFooter'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import context from '@baserow/modules/core/mixins/context'
 import ViewSortOrder from '@baserow/modules/database/components/view/ViewSortOrder'
@@ -131,7 +138,7 @@ import { DEFAULT_SORT_TYPE_KEY } from '@baserow/modules/database/constants'
 
 export default {
   name: 'ViewSortContext',
-  components: { ViewSortOrder },
+  components: { ViewOrderingFooter, ViewSortOrder },
   mixins: [context],
   props: {
     database: {
@@ -161,7 +168,13 @@ export default {
     },
   },
   emits: ['changed'],
+  data() {
+    return { highlightedRuleIds: [] }
+  },
   computed: {
+    canAddSort() {
+      return this.availableFields.length > 0 && !this.disableSort
+    },
     availableFields() {
       return this.fields.filter((f) => this.isFieldAvailable(f))
     },

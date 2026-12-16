@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import {
   canSwitchFilterOperator,
   viewConditionSuggestions,
+  viewOrderingSuggestions,
 } from '@baserow/modules/database/utils/fieldSuggestions'
 
 const t = (key, values) => [key, ...Object.values(values || {})].join(' ')
@@ -87,4 +88,30 @@ test('only offers an operator change between multiple active top-level condition
   expect(canSwitchFilterOperator({ ...view, filters_disabled: true })).toBe(
     false
   )
+})
+
+test('offers type-aware sorts and groupings within the remaining levels', () => {
+  const scoped = fields.slice(1, 3)
+  expect(
+    viewOrderingSuggestions(scoped, [], t, { grouping: false }).sort()
+  ).toEqual([
+    'fieldSuggestions.sortHighest Score',
+    'fieldSuggestions.sortNewest Deadline',
+  ])
+  expect(
+    viewOrderingSuggestions(scoped, [{ field: 2 }], t, {
+      grouping: true,
+      canCreateField: true,
+    }).sort()
+  ).toEqual([
+    'fieldSuggestions.groupField Deadline',
+    'fieldSuggestions.groupMonth Deadline',
+    'fieldSuggestions.reverseGroup Score',
+  ])
+  expect(
+    viewOrderingSuggestions(scoped, [{ field: 2 }], t, {
+      grouping: true,
+      atLimit: true,
+    })
+  ).toEqual(['fieldSuggestions.reverseGroup Score'])
 })
