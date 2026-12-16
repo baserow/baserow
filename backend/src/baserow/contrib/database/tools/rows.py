@@ -100,23 +100,28 @@ def list_table_rows(
     search: Annotated[
         str | None, Field(description="Optional search term to filter rows.")
     ] = None,
-    page: Annotated[int, Field(description="Page number (1-based).")] = 1,
+    after_id: Annotated[
+        int | None,
+        Field(description="To read the next rows, the ID of the last row received."),
+    ] = None,
     size: Annotated[int, Field(description="Maximum number of rows to return.")] = 100,
 ) -> dict[str, Any]:
     """
-    List rows from a table with optional search and pagination. Returns rows with
-    user-facing field names as keys.
+    List rows from a table in ID order, with optional search. Returns rows with
+    user-facing field names as keys and the count of all matching rows. To read
+    more, call again with after_id set to the ID of the last row received.
     """
 
     table = get_table(ctx, table_id, ListRowsDatabaseTableOperationType.type)
-    page = max(1, page)
     size = max(1, min(size, settings.ROW_PAGE_SIZE_LIMIT))
     model = table.get_model()
-    queryset = model.objects.all().enhance_by_fields().order_by("order", "id")
+    queryset = model.objects.all().enhance_by_fields()
     if search:
         queryset = queryset.search_all_fields(search)
 
-    rows = list(queryset[(page - 1) * size : page * size])
+    # IDs don't shift when rows are added, moved or deleted between calls.
+    following = queryset if after_id is None else queryset.filter(id__gt=after_id)
+    rows = list(following.order_by("id")[:size])
     return {
         "count": queryset.count(),
         "results": list(

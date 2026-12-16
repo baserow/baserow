@@ -115,12 +115,17 @@ def test_call_tool_list_rows_pagination(data_fixture):
         async def inner():
             async with client_session(mcp._mcp_server) as client:
                 page1 = await client.call_tool(
-                    "list_table_rows", {"table_id": table.id, "page": 1, "size": 1}
-                )
-                page2 = await client.call_tool(
-                    "list_table_rows", {"table_id": table.id, "page": 2, "size": 1}
+                    "list_table_rows", {"table_id": table.id, "size": 1}
                 )
                 d1 = json.loads(page1.content[0].text)
+                page2 = await client.call_tool(
+                    "list_table_rows",
+                    {
+                        "table_id": table.id,
+                        "after_id": d1["results"][0]["id"],
+                        "size": 1,
+                    },
+                )
                 d2 = json.loads(page2.content[0].text)
                 assert d1["count"] == 2
                 assert len(d1["results"]) == 1
