@@ -6,7 +6,7 @@
         type="button"
         class="node-explorer-restrictions__back"
         :aria-label="$t('action.back')"
-        @click="$emit('back')"
+        @click.stop="$emit('back')"
       >
         <i class="iconoir-nav-arrow-left" aria-hidden="true" />
       </button>
