@@ -638,11 +638,6 @@ describe('workspace integrations in the integration store', () => {
     testApp.mock.history.get.filter((request) => request.url === url)
 
   test('revocation preserves only the configured integration reference in the store', async () => {
-    await store.dispatch('application/forceCreate', { ...SHARED_APPLICATION })
-    await store.dispatch('integration/forceCreate', {
-      application: get(SHARED_APPLICATION.id),
-      integration: localBaserow(['Old']),
-    })
     testApp.mock.onGet(WORKSPACE_INTEGRATIONS_URL).reply(200, {
       ...workspaceIntegrations(
         [{ id: 2, can_associate: false }],

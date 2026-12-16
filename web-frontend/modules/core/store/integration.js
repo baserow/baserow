@@ -22,14 +22,7 @@ const reconcileIntegrations = (existing = [], incoming) => {
   )
   return incoming.map((values) => {
     const integration = byId.get(values.id)
-    if (!integration) return values
-    if (values.can_associate === false) {
-      // Remove details that the current viewer may no longer see.
-      for (const key of Object.keys(integration)) {
-        if (!(key in values)) delete integration[key]
-      }
-    }
-    return Object.assign(integration, values)
+    return integration ? Object.assign(integration, values) : values
   })
 }
 
