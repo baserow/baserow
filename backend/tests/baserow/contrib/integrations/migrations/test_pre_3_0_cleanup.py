@@ -7,7 +7,7 @@ import pytest
 def test_mapping_null_remains_disabled(migrator, data_fixture, teardown_table_metadata):
     """Disable NULL mappings, keep configured ones, and enforce NOT NULL."""
     old = migrator.migrate(
-        [("integrations", "0050_googlegmailsendemailservice_googleintegration")]
+        [("integrations", "0051_microsoftintegration_client_id_and_more")]
     )
     service = data_fixture.create_local_baserow_upsert_row_service()
     field = data_fixture.create_text_field()
@@ -20,7 +20,7 @@ def test_mapping_null_remains_disabled(migrator, data_fixture, teardown_table_me
         Mapping(service_id=service.pk, field_id=field.pk, enabled=None)
         for _ in range(1001)
     ])
-    new = migrator.migrate([("integrations", "0051_normalize_mapping_enabled")])
+    new = migrator.migrate([("integrations", "0052_normalize_mapping_enabled")])
     Mapping = new.apps.get_model("integrations", "LocalBaserowTableServiceFieldMapping")
     assert list(
         Mapping._base_manager.filter(pk__in=[r.pk for r in rows])
@@ -32,7 +32,7 @@ def test_mapping_null_remains_disabled(migrator, data_fixture, teardown_table_me
     with pytest.raises(IntegrityError), transaction.atomic():
         Mapping._base_manager.filter(pk=rows[0].pk).update(enabled=None)
     reversed_state = migrator.migrate(
-        [("integrations", "0050_googlegmailsendemailservice_googleintegration")]
+        [("integrations", "0051_microsoftintegration_client_id_and_more")]
     )
     Mapping = reversed_state.apps.get_model("integrations", "LocalBaserowTableServiceFieldMapping")
     assert Mapping._meta.get_field("enabled").null is True
