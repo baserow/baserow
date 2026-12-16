@@ -40,3 +40,16 @@
   min-height: 0;
   overflow: hidden auto;
 }
+
+.node-explorer__content--windowed {
+  position: relative;
+
+  > * {
+    position: absolute;
+    left: 0;
+  }
+
+  > .node-explorer-content {
+    right: 0;
+  }
+}

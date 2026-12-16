@@ -1,6 +1,5 @@
 <template>
   <div
-    v-if="shouldShow"
     class="node-explorer-content"
     :class="{
       [`node-explorer-content--level-${depth}`]: true,
@@ -60,57 +59,6 @@
         @mouseleave="onTooltipLeave"
       />
     </div>
-    <div v-if="hasChildren && isOpen" class="node-explorer-content__children">
-      <template v-if="node.type !== 'array'">
-        <NodeExplorerContent
-          v-for="child in node.nodes"
-          :key="child.name"
-          :node="child"
-          :depth="depth + 1"
-          :open-nodes="openNodes"
-          :path="
-            path
-              ? `${path}.${child.identifier || child.name}`
-              : child.identifier || child.name
-          "
-          :search-path="`${searchPath ? searchPath + '.' : ''}${
-            child.identifier || child.name
-          }`"
-          :node-selected="nodeSelected"
-          :allow-node-selection="allowNodeSelection"
-          :get-value="getValue"
-          :search="search"
-          @click="$emit('click', $event)"
-          @toggle="$emit('toggle', $event)"
-          @example-click="$emit('example-click', $event)"
-        />
-      </template>
-      <div v-else>
-        <NodeExplorerContent
-          v-for="subNode in arrayNodes"
-          :key="subNode.identifier"
-          :node="subNode"
-          :depth="depth + 1"
-          :open-nodes="openNodes"
-          :node-selected="nodeSelected"
-          :search="search"
-          :path="`${path}.${subNode.identifier}`"
-          :allow-node-selection="allowNodeSelection"
-          :get-value="getValue"
-          :search-path="`${searchPath}.__any__`"
-          @click="$emit('click', $event)"
-          @toggle="$emit('toggle', $event)"
-          @example-click="$emit('example-click', $event)"
-        />
-        <button
-          v-tooltip="$t('dataExplorerNode.showMore')"
-          class="node-explorer-content__array-node-more"
-          @click="count += nextIncrement"
-        >
-          {{ `[ ${count}...${nextCount - 1} ]` }}
-        </button>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -128,18 +76,14 @@ export default {
       type: Object,
       required: true,
     },
-    openNodes: {
-      type: Set,
-      required: true,
+    isOpen: {
+      type: Boolean,
+      default: false,
     },
     path: {
       type: [String, null],
       required: false,
       default: null,
-    },
-    searchPath: {
-      type: String,
-      required: true,
     },
     nodeSelected: {
       type: String,
@@ -176,7 +120,7 @@ export default {
   },
   emits: ['click', 'toggle', 'example-click'],
   data() {
-    return { count: 3, tooltipTimer: null, tooltipHideTimer: null }
+    return { tooltipTimer: null, tooltipHideTimer: null }
   },
   computed: {
     /**
@@ -194,24 +138,6 @@ export default {
       return (
         (this.node.type === 'function' || this.node.type === 'operator') &&
         Boolean(this.node.examples?.length || this.node.description)
-      )
-    },
-    sortedNodes() {
-      if (this.hasChildren) {
-        return [...this.node.nodes].sort((a, b) => a.order - b.order)
-      } else {
-        return []
-      }
-    },
-    isOpen() {
-      return (
-        // It's open if we are the first level
-        this.depth === 0 ||
-        // if it's in open node
-        this.openNodes.has(this.path) ||
-        // or if the search path is in openNodes
-        // The search path is the version with `__any__` instead of array indexes
-        this.openNodes.has(this.searchPath)
       )
     },
     isSelected() {
@@ -249,36 +175,6 @@ export default {
         default:
           return { text: preview.text, muted: false }
       }
-    },
-    shouldShow() {
-      if (!this.search) return true
-      return this.openNodes.has(this.searchPath)
-    },
-    nextCount() {
-      return this.count + 10 - ((this.count + 10) % 10)
-    },
-    nextIncrement() {
-      return this.nextCount - this.count
-    },
-    arrayNodes() {
-      if (this.node.type === 'array') {
-        // In case of array node, we generate the nodes on demand
-        const head = {
-          nodes: this.node.nodes,
-          identifier: '*',
-          name: `[${this.$t('common.all')}]`,
-        }
-        return [
-          head,
-          ...[...Array(this.count).keys()].map((index) => ({
-            nodes: this.node.nodes,
-            identifier: `${index}`,
-            name: `${index}`,
-            type: this.node.node_type,
-          })),
-        ]
-      }
-      return []
     },
   },
   beforeUnmount() {

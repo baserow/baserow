@@ -118,6 +118,117 @@ describe('NodeExplorer', () => {
     await vi.advanceTimersByTimeAsync(300)
   }
 
+  function largeForm(getValue) {
+    return {
+      name: 'Data',
+      type: 'data',
+      getValue,
+      nodes: [
+        {
+          name: 'Form',
+          nodes: Array.from({ length: 500 }, (_, i) => ({
+            name: 'Name',
+            identifier: `field_${i}`,
+            type: 'string',
+          })),
+        },
+      ],
+    }
+  }
+
+  test('only reads and renders nearby fields when scrolling a large form', async () => {
+    const getValue = vi.fn((path) => `Sample for ${path}`)
+    const wrapper = await mountExplorer({
+      nodesHierarchy: [largeForm(getValue)],
+      nodeSelected: 'Form.field_250',
+    })
+    expect(visiblePaths(wrapper)).toContain('Form.field_0')
+    expect(visiblePaths(wrapper).length).toBeLessThan(80)
+    expect(getValue).not.toHaveBeenCalledWith('Form.field_250')
+
+    const viewport = wrapper.get('.node-explorer-tab__scrollable')
+    viewport.element.scrollTop = 6000
+    await viewport.trigger('scroll')
+    expect(visiblePaths(wrapper)).not.toContain('Form.field_0')
+    const row = wrapper.get('[data-node-path="Form.field_250"]')
+    expect(row.get('.node-explorer-content__value').text()).toBe(
+      'Sample for Form.field_250'
+    )
+    expect(row.find('.node-explorer-content__selected-icon').exists()).toBe(
+      true
+    )
+    await row.trigger('click')
+    expect(wrapper.emitted('node-selected').at(-1)).toEqual([
+      expect.objectContaining({ path: 'Form.field_250' }),
+    ])
+  })
+
+  test('reveals an offscreen field after switching back to a large data tab', async () => {
+    const wrapper = await mountExplorer({
+      nodesHierarchy: [largeForm(), nodesHierarchy[1]],
+      revealNode: { type: 'function', name: 'concat' },
+    })
+    expect(scrolledPath()).toBe('Text.concat')
+    const path = 'Form.field_498'
+
+    await wrapper.setProps({ revealNode: { type: 'data', path } })
+    await settle()
+
+    expect(scrolledPath()).toBe(path)
+    expect(
+      wrapper.get('.node-explorer-tab__scrollable').element.scrollTop
+    ).toBeGreaterThan(0)
+    expect(wrapper.get(`[data-node-path="${path}"]`).classes()).toContain(
+      'node-explorer-content__content--revealed'
+    )
+  })
+
+  test('retains expanded indexes across scrolling and starts a broad search at the first match', async () => {
+    const sources = Array.from({ length: 120 }, (_, i) => ({
+      name: 'Orders',
+      identifier: String(i),
+      type: 'array',
+      node_type: 'object',
+      nodes: [{ name: 'Buyer name', identifier: 'buyer' }],
+    }))
+    const wrapper = await mountExplorer({
+      nodesHierarchy: [
+        {
+          name: 'Data',
+          type: 'data',
+          nodes: [{ name: 'Sources', nodes: sources }],
+        },
+      ],
+    })
+    vi.useFakeTimers()
+    await wrapper.get('[data-node-path="Sources.0"]').trigger('click')
+    await wrapper
+      .get('.node-explorer-content__array-node-more')
+      .trigger('click')
+    await wrapper.get('[data-node-path="Sources.0.9"]').trigger('click')
+
+    const viewport = wrapper.get('.node-explorer-tab__scrollable')
+    viewport.element.scrollTop = 2100
+    await viewport.trigger('scroll')
+    expect(visiblePaths(wrapper)).not.toContain('Sources.0.9.buyer')
+    viewport.element.scrollTop = 0
+    await viewport.trigger('scroll')
+    expect(visiblePaths(wrapper)).toContain('Sources.0.9.buyer')
+
+    viewport.element.scrollTop = 2100
+    await viewport.trigger('scroll')
+    await search(wrapper, 'Buyer')
+    expect(visiblePaths(wrapper).slice(0, 6)).toEqual([
+      'Sources',
+      'Sources.0',
+      'Sources.0.*',
+      'Sources.0.*.buyer',
+      'Sources.0.0',
+      'Sources.0.0.buyer',
+    ])
+    expect(visiblePaths(wrapper).length).toBeLessThan(80)
+  })
+
   test('matches field names in order after 300 ms, ignoring sample values and identifiers', async () => {
     const getValue = vi.fn(() => 'Alice')
     const wrapper = await mountExplorer({

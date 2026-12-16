@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 import { nextTick } from 'vue'
 import { TestApp } from '@baserow/test/helpers/testApp'
+import NodeExplorer from '@baserow/modules/core/components/nodeExplorer/NodeExplorer.vue'
 import NodeExplorerContent from '@baserow/modules/core/components/nodeExplorer/NodeExplorerContent.vue'
 
 // Tooltip examples are normally read-only tiptap editors, which are not
@@ -49,8 +50,6 @@ describe('NodeExplorerContent help tooltip', () => {
         node,
         depth: 1,
         path: node.name,
-        searchPath: node.name,
-        openNodes: new Set(),
         ...props,
       },
       global: {
@@ -197,11 +196,18 @@ describe('NodeExplorerContent help tooltip', () => {
       identifier: null,
       nodes: [child],
     }
-    const wrapper = await mountContent(category, {
-      depth: 0,
-      path: null,
-      searchPath: '',
+    const wrapper = await testApp.mount(NodeExplorer, {
+      props: {
+        nodesHierarchy: [
+          { name: 'Functions', type: 'function', nodes: [category] },
+        ],
+      },
+      global: {
+        provide: { nodesHierarchy: [] },
+        stubs: { FormulaInputField: FormulaInputFieldStub },
+      },
     })
+    vi.useFakeTimers()
 
     // Row 0 is the category itself, row 1 its child function.
     await hoverRow(wrapper, 1)
@@ -243,8 +249,6 @@ describe('NodeExplorerContent sample values', () => {
         node,
         depth: 2,
         path: `previous_node.1.${node.identifier}`,
-        searchPath: `previous_node.1.${node.identifier}`,
-        openNodes: new Set(),
         getValue: (path) => values[path],
         ...props,
       },
@@ -313,12 +317,19 @@ describe('NodeExplorerContent sample values', () => {
       type: 'object',
       nodes: [dataNode('name'), dataNode('unknown')],
     })
-    const wrapper = await mountContent(parent, {
-      depth: 1,
-      path: 'previous_node.1',
-      searchPath: 'previous_node.1',
-      openNodes: new Set(['previous_node.1']),
+    const wrapper = await testApp.mount(NodeExplorer, {
+      props: {
+        nodesHierarchy: [
+          {
+            name: 'Data',
+            type: 'data',
+            nodes: [{ name: 'previous_node', nodes: [parent] }],
+            getValue: (path) => values[path],
+          },
+        ],
+      },
     })
+    await wrapper.get('[data-node-path="previous_node.1"]').trigger('click')
 
     expect(
       wrapper.findAll('.node-explorer-content__value').map((el) => el.text())
