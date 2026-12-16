@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Closing the expanded row no longer fails when the table has a formula that shows a single file, and an empty single file formula shows nothing in the expanded row.",
+    "issue_origin": "github",
+    "issue_number": 7219,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-16"
+}
