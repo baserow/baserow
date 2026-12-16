@@ -68,6 +68,7 @@
         :name="user.first_name"
         :ui-context="uiContext"
         :prompts="editorTarget?.suggestions"
+        @apply="editorTarget.pickSuggestion($event)"
         @prompt="$refs.message.setCurrentMessage($event)"
       />
     </div>

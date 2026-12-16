@@ -63,7 +63,20 @@ describe('ConditionalColorValueProviderForm', () => {
     })
     const prompt = wrapper.getComponent({ name: 'EditorPrompt' })
     expect(prompt.vm.$attrs.parameters).toEqual({ view_id: viewId })
-    expect(prompt.vm.$attrs.suggestions).toHaveLength(1)
+    const [suggestion] = prompt.vm.$attrs.suggestions
+    const { color_rule: direct } = suggestion.apply().result
+    expect(direct.filters).toEqual([
+      expect.objectContaining({
+        field: 10,
+        type: expect.stringMatching(/^(not_)?empty$/),
+        value: '',
+      }),
+    ])
+    expect(suggestion.label).toBe(
+      'fieldSuggestions.color' +
+        direct.color[0].toUpperCase() +
+        direct.color.slice(1)
+    )
     const rule = {
       id: 'new',
       color: 'red',

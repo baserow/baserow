@@ -97,8 +97,9 @@ export default (client) => {
       }
       return client.get(`/database/views/${viewId}/`, config)
     },
-    update(viewId, values) {
-      return client.patch(`/database/views/${viewId}/`, values)
+    update(viewId, values, undoRedoActionGroupId = null) {
+      const config = getUndoRedoActionRequestConfig({ undoRedoActionGroupId })
+      return client.patch(`/database/views/${viewId}/`, values, config)
     },
     duplicate(viewId) {
       return client.post(`/database/views/${viewId}/duplicate/`)

@@ -1,7 +1,7 @@
 {
   "fieldSuggestions": {
-    "matchAll": "Require all current filters to match",
-    "matchAny": "Show rows matching any current filter",
+    "matchAll": "Switch OR → AND · Match all filters",
+    "matchAny": "Switch AND → OR · Match any filter",
     "removeFilter": "Remove the filter on {field}",
     "isOption": "{field} is {value}",
     "hasOption": "{field} includes {value}",
@@ -18,6 +18,10 @@
     "colorBlue": "Blue when {condition}"
   },
   "viewEditor": {
+    "filterAdded": "Added filter on {field}.",
+    "filterRemoved": "Removed filter on {field}.",
+    "operatorChanged": "Switched to {operator}.",
+    "colorAdded": "Added a color rule.",
     "filters": "View filters",
     "filtersPlaceholder": "Describe the rows you want to see…",
     "filtersTooltip": "Ask Kuma to set view filters",

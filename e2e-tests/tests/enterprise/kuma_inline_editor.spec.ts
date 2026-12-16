@@ -1,3 +1,4 @@
+import { createField } from "../../fixtures/database/field";
 import { createProjectsTable } from "../../fixtures/kumaEditor";
 import { baserowConfig } from "../../playwright.config";
 import { expect, test } from "../baserowTest";
@@ -48,4 +49,58 @@ test("a view filter draft follows its editor into chat", async ({
   await expect(sidebar.getByText("Filtered by name.")).toBeVisible();
   await expect(status).toBeHidden();
   await expect(sidebar.getByText("Undo", { exact: true })).toBeVisible();
+});
+
+test("filter shortcuts apply real options and switch AND to OR without a model", async ({
+  workspacePage,
+  page,
+  goto,
+}) => {
+  const table = await createProjectsTable(workspacePage.workspace);
+  await createField(
+    workspacePage.user,
+    "Stage",
+    "single_select",
+    {
+      select_options: [{ value: "Ready", color: "blue" }],
+    },
+    table
+  );
+  await goto(
+    `${baserowConfig.PUBLIC_WEB_FRONTEND_URL}/database/${table.database.id}/table/${table.id}`,
+    { waitUntil: "hydration" }
+  );
+  const modelRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/assistant/actions/"))
+      modelRequests.push(request.url());
+  });
+  await page.locator('[data-highlight="view-filters"] a').first().click();
+  const open = page.getByRole("button", {
+    name: "Ask Kuma to set view filters",
+  });
+  const inline = page.locator(".kuma-inline-prompt__card");
+  await open.click();
+  await inline.getByRole("button", { name: "Stage is Ready" }).click();
+  await expect(
+    page.locator(".filters__condition-item--highlighted")
+  ).toContainText("Ready");
+  await open.click();
+  await inline
+    .getByRole("button", { name: /Name (has a value|is empty)/ })
+    .click();
+  await expect(page.locator(".kuma-inline-prompt__done")).toContainText(
+    "Added filter on Name"
+  );
+  await open.click();
+  await inline
+    .getByRole("button", { name: "Switch AND → OR · Match any filter" })
+    .click();
+  const done = page.locator(".kuma-inline-prompt__done");
+  await expect(done).toContainText("Switched to OR");
+  const operator = page.locator(".filters__operator .dropdown__selected");
+  await expect(operator).toHaveText("Or");
+  await done.getByRole("button", { name: "Undo" }).click();
+  await expect(operator).toHaveText("And");
+  expect(modelRequests).toEqual([]);
 });
