@@ -165,8 +165,10 @@
             <Dropdown
               v-if="pickersAvailable && !hasDynamicTeam"
               :value="pickedTeamId ? value : null"
-              :disabled="disabled || readOnly || !pickedTeamId"
-              :loading="channels.loading"
+              :disabled="disabled || readOnly || !pickedTeamId || teams.loading"
+              :loading="
+                channels.loading || (Boolean(pickedTeamId) && teams.loading)
+              "
               :placeholder="
                 $t(
                   pickedTeamId
@@ -458,7 +460,9 @@ export default {
     this.teams = watchRemoteList(
       this,
       () =>
-        this.isChannel && this.pickable('team_id')
+        // The channel picker also needs the team name for its saved label.
+        this.isChannel &&
+        (this.pickable('team_id') || this.pickable('channel_id'))
           ? { integrationId: this.values.integration_id }
           : null,
       ({ integrationId }, signal) =>

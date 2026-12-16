@@ -183,6 +183,33 @@ describe('Microsoft Teams write message service form', () => {
     expect(destination(wrapper, 'channel_id').text()).toContain(
       'microsoftTeamsForm.useFormula'
     )
+    expect(wrapper.vm.teams.items).toEqual([{ id: 't1', name: 'Marketing' }])
+  })
+
+  test('a fixed team formula waits for the team name before picking a channel', async () => {
+    let resolveTeams
+    testApp.mock.onGet(/teams\/$/).reply(
+      () =>
+        new Promise((resolve) => {
+          resolveTeams = resolve
+        })
+    )
+    testApp.mock
+      .onGet(/channels\/$/)
+      .reply(200, [{ id: 'c1', name: 'General' }])
+    const wrapper = await mountForm({
+      team_id: { formula: "'t1'", mode: 'simple' },
+    })
+    const channel = destination(wrapper, 'channel_id').findComponent({
+      name: 'Dropdown',
+    })
+    expect(channel.props('disabled')).toBe(true)
+    resolveTeams([200, [{ id: 't1', name: 'Marketing' }]])
+    await flushPromises()
+
+    expect(channel.props('disabled')).toBe(false)
+    pick(wrapper, 'channel_id', 'c1')
+    expect(wrapper.vm.values.destination_label).toBe('General · Marketing')
   })
 
   test('a team mode round trip preserves both IDs and the destination label', async () => {
