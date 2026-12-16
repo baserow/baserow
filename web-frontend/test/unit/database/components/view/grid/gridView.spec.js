@@ -362,6 +362,13 @@ describe('GridView component', () => {
       release()
       await flushPromises()
       expect(calls('moveRow')).toHaveLength(1)
+
+      dragging.start(rows[0], press())
+      move(0, 150)
+      window.dispatchEvent(new MouseEvent('mousedown', { button: 0 }))
+      release()
+      await flushPromises()
+      expect(calls('moveRow')).toHaveLength(1)
       wrapper.unmount()
     })
   })
@@ -550,6 +557,7 @@ describe('GridView component', () => {
       }
 
       await GridViewRowDragging.methods.up.call(dragContext, {
+        button: 0,
         preventDefault: vi.fn(),
       })
 
@@ -579,6 +587,7 @@ describe('GridView component', () => {
       }
 
       await GridViewRowDragging.methods.up.call(dragContext, {
+        button: 0,
         preventDefault: vi.fn(),
       })
 
