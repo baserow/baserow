@@ -29,8 +29,9 @@ export default (client) => {
         values
       )
     },
-    delete(viewFilterId) {
-      return client.delete(`/database/views/filter/${viewFilterId}/`)
+    delete(viewFilterId, undoRedoActionGroupId = null) {
+      const config = getUndoRedoActionRequestConfig({ undoRedoActionGroupId })
+      return client.delete(`/database/views/filter/${viewFilterId}/`, config)
     },
     deleteGroup(viewFilterGroupId) {
       return client.delete(`/database/views/filter-group/${viewFilterGroupId}/`)

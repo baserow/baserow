@@ -37,7 +37,13 @@
         class="kuma-inline-prompt__working kuma-inline-prompt__working--compact"
       >
         <ChatTyping />
-        {{ $t('kumaInlinePrompt.chatWorking') }}
+        {{
+          $t(
+            applying
+              ? 'kumaInlinePrompt.applying'
+              : 'kumaInlinePrompt.chatWorking'
+          )
+        }}
       </div>
       <div
         v-else-if="state === 'done'"
@@ -106,19 +112,17 @@
           >
             <button
               v-for="suggestion in suggestions"
-              :key="suggestion.key || suggestion"
+              :key="suggestion.key || suggestion.label || suggestion"
               type="button"
               class="kuma-inline-prompt__suggestion"
-              @click="
-                suggestion.prompt
-                  ? useSuggestion(suggestion)
-                  : submit(suggestion)
-              "
+              @click="pickSuggestion(suggestion)"
             >
               <span>{{ suggestion.label || suggestion }}</span>
               <i
-                v-if="!suggestion.label"
-                class="iconoir-arrow-right"
+                v-if="!suggestion.prompt"
+                :class="
+                  suggestion.apply ? 'iconoir-check' : 'iconoir-arrow-right'
+                "
                 aria-hidden="true"
               ></i>
             </button>
@@ -146,7 +150,11 @@
             <span v-else class="kuma-inline-prompt__dots" aria-hidden="true">
               <span></span><span></span><span></span>
             </span>
-            {{ workingLabel || $t('kumaInlinePrompt.working') }}
+            {{
+              applying
+                ? $t('kumaInlinePrompt.applying')
+                : workingLabel || $t('kumaInlinePrompt.working')
+            }}
           </div>
         </template>
 
@@ -246,6 +254,7 @@ const t = (key) => app.$i18n.t(key)
 // idle → open → working → done, or back to open with an error.
 const state = ref('idle')
 const prompt = ref('')
+const applying = ref(false)
 const errorMessage = ref('')
 const summary = ref('')
 const undoGroup = ref(null)
@@ -365,6 +374,7 @@ function openPrompt() {
 
 function closePrompt() {
   revision++
+  applying.value = false
   if (props.canChat) prompt.value = ''
   if (sidebar.value) target.value = null
   turns.value = []
@@ -389,6 +399,7 @@ function handoff() {
     canUndo: computed(() => state.value === 'open' && !!undoGroup.value),
     undo,
     submit,
+    pickSuggestion,
     label: computed(() =>
       [props.title, props.label].filter(Boolean).join(' · ')
     ),
@@ -406,31 +417,36 @@ function handleEnter(event) {
   submit()
 }
 
-function useSuggestion(suggestion) {
+function pickSuggestion(suggestion) {
+  if (suggestion.apply) return submit(suggestion.label, suggestion.apply)
+  if (!suggestion.prompt) return submit(suggestion)
   prompt.value = suggestion.prompt
   focusTextarea()
 }
 
-async function submit(text = prompt.value) {
+async function submit(text = prompt.value, apply = null) {
   if (state.value !== 'open' || props.blockedMessage || !text.trim()) {
     return
   }
   const message = text.trim()
   pendingMessage.value = message
-  if (!prompt.value.trim()) prompt.value = message
+  if (!apply && !prompt.value.trim()) prompt.value = message
   const current = revision
   const parameters = props.parameters
 
+  applying.value = !!apply
   state.value = 'working'
   errorMessage.value = ''
   try {
-    const result = await AssistantService(app.$client).runAction(
-      props.action,
-      message,
-      turns.value.length
-        ? { ...parameters, previous_turns: turns.value.slice(-4) }
-        : parameters
-    )
+    const result = apply
+      ? await apply()
+      : await AssistantService(app.$client).runAction(
+          props.action,
+          message,
+          turns.value.length
+            ? { ...parameters, previous_turns: turns.value.slice(-4) }
+            : parameters
+        )
     if (current !== revision) return
     emit('completed', result.result || {})
     undoGroup.value = result.changed ? result.actionGroupId : null
@@ -450,6 +466,8 @@ async function submit(text = prompt.value) {
     }
     errorMessage.value = error.handler.getMessage(props.errorName).message
     error.handler.handled()
+  } finally {
+    if (current === revision) applying.value = false
   }
 }
 

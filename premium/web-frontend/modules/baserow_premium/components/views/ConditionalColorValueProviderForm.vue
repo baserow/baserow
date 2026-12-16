@@ -136,6 +136,7 @@
 
 <script>
 import sample from 'lodash/sample'
+import { uuid } from '@baserow/modules/core/utils/string'
 import { viewConditionSuggestions } from '@baserow/modules/database/utils/fieldSuggestions'
 import EditorPrompt from '@baserow/modules/core/components/EditorPrompt'
 
@@ -192,13 +193,28 @@ export default {
       const conditions = fresh.length
         ? fresh
         : viewConditionSuggestions(this.fields, [], filterTypes, this.$t)
-      return conditions.map((condition) =>
-        this.$t(
-          'fieldSuggestions.' +
-            sample(['colorGreen', 'colorOrange', 'colorBlue']),
-          { condition }
-        )
-      )
+      return conditions.map(({ label, values }) => {
+        const [color, key] = sample([
+          ['green', 'colorGreen'],
+          ['orange', 'colorOrange'],
+          ['blue', 'colorBlue'],
+        ])
+        return {
+          label: this.$t('fieldSuggestions.' + key, { condition: label }),
+          apply: () => ({
+            summary: this.$t('viewEditor.colorAdded'),
+            result: {
+              color_rule: {
+                id: uuid(),
+                color,
+                operator: 'AND',
+                filter_groups: [],
+                filters: [{ ...values, id: uuid(), group: null }],
+              },
+            },
+          }),
+        }
+      })
     },
   },
   methods: {

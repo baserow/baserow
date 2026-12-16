@@ -1246,6 +1246,7 @@
     "description": "{error} Open the builder's snapshots modal for details."
   },
   "kumaInlinePrompt": {
+    "applying": "Applying…",
     "send": "Send",
     "chatAboutThis": "Chat about this",
     "chatWorking": "Kuma is working…",
