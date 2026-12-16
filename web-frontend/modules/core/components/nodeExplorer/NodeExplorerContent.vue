@@ -11,7 +11,7 @@
       class="node-explorer-content__content"
       :data-node-path="path"
       @click="handleClick(node)"
-      @mouseenter="onNodeHover($event, node)"
+      @mouseenter="onNodeHover"
       @mouseleave="onNodeLeave"
     >
       <span v-if="depth > 0" class="node-explorer-content__icon">
@@ -51,6 +51,7 @@
         {{ $t('dataExplorerNode.selectNode') }}
       </span>
       <NodeHelpTooltip
+        v-if="hasHelp"
         ref="nodeHelpTooltip"
         :node="node"
         clickable-examples
@@ -189,6 +190,12 @@ export default {
       const children = this.node.nodes
       return children && children.length > 0
     },
+    hasHelp() {
+      return (
+        (this.node.type === 'function' || this.node.type === 'operator') &&
+        Boolean(this.node.examples?.length || this.node.description)
+      )
+    },
     sortedNodes() {
       if (this.hasChildren) {
         return [...this.node.nodes].sort((a, b) => a.order - b.order)
@@ -325,30 +332,28 @@ export default {
       }
       return node.icon
     },
-    onNodeHover($event, node) {
+    onNodeHover($event) {
+      if (!this.hasHelp) {
+        return
+      }
       if (this.tooltipTimer) {
         clearTimeout(this.tooltipTimer)
       }
       this.cancelTooltipHide()
-
-      if (
-        (node.type === 'function' || node.type === 'operator') &&
-        (node.examples?.length || node.description)
-      ) {
-        this.tooltipTimer = setTimeout(() => {
-          if (this.$refs.nodeHelpTooltip) {
-            this.$refs.nodeHelpTooltip.show(
-              $event.target,
-              'bottom',
-              'right',
-              5,
-              10
-            )
-          }
-        }, 300)
-      }
+      this.tooltipTimer = setTimeout(() => {
+        this.$refs.nodeHelpTooltip?.show(
+          $event.target,
+          'bottom',
+          'right',
+          5,
+          10
+        )
+      }, 300)
     },
     onNodeLeave() {
+      if (!this.hasHelp) {
+        return
+      }
       if (this.tooltipTimer) {
         clearTimeout(this.tooltipTimer)
         this.tooltipTimer = null

@@ -104,14 +104,18 @@ describe('NodeExplorerContent help tooltip', () => {
     ).toBe(true)
   })
 
-  test('shows a description-only tooltip for a node without examples', async () => {
-    const wrapper = await mountContent(functionNode({ examples: null }))
+  test('shows a description-only tooltip for an operator without examples', async () => {
+    const wrapper = await mountContent({
+      name: 'less_than',
+      type: 'operator',
+      description: 'Compares two values.',
+    })
 
     await hoverRow(wrapper)
 
     expect(tooltipVisible(wrapper)).toBe(true)
     expect(wrapper.find('.node-help-tooltip__description').text()).toBe(
-      'Converts a string to uppercase.'
+      'Compares two values.'
     )
     expect(wrapper.find('.node-help-tooltip__examples').exists()).toBe(false)
   })
@@ -252,6 +256,11 @@ describe('NodeExplorerContent sample values', () => {
   }
 
   const valueOf = (wrapper) => wrapper.find('.node-explorer-content__value')
+
+  test('omits the help tooltip for data rows', async () => {
+    const wrapper = await mountContent(dataNode('name'))
+    expect(wrapper.find('.node-help-tooltip-context').exists()).toBe(false)
+  })
 
   test('shows the value next to the name', async () => {
     const wrapper = await mountContent(dataNode('name'))

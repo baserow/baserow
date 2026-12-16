@@ -172,7 +172,7 @@ export default {
       }
       clearTimeout(this.debounceSearch)
       this.debounceSearch = setTimeout(() => {
-        this.debouncedSearch = newSearch ? newSearch.trim().toLowerCase() : null
+        this.debouncedSearch = newSearch?.trim().toLowerCase() || null
       }, 300)
     },
     matchingPaths(value) {
@@ -222,51 +222,25 @@ export default {
       )
     },
     /**
-     * Returns a Set of leaf nodes path that match the search term (and their parents).
-     * @param {Array} nodes Nodes tree.
-     * @param {String} parentPath Path of the current nodes.
-     * @returns A Set of path of nodes that match the search term
+     * Collect matching paths and their parents in one Set per search.
      */
-    matchesSearch(nodes, search, parentPath = []) {
-      return (nodes || []).reduce((acc, subNode) => {
-        // Use identifier if available, otherwise use name
-        const nodeKey = subNode.identifier || subNode.name
-        let subNodePath = [...parentPath, nodeKey]
-
-        // Check if this node's name matches the search
-        const nodeNameSanitised = subNode.name.trim().toLowerCase()
-        const nodeMatches = nodeNameSanitised.includes(search)
-
-        if (subNode.nodes) {
-          // It's not a leaf
-          if (subNode.type === 'array') {
-            // For array we have a special case. We need to match any intermediate value
-            // Can be either `*` or an integer. We use the `__any__` placeholder to
-            // achieve that.
-            subNodePath = [...parentPath, nodeKey, '__any__']
-          }
-
-          // If this node matches, add it and its parents
-          if (nodeMatches) {
-            const pathsToAdd = this.getPathAndParents(subNodePath.join('.'))
-            acc = new Set([...acc, ...pathsToAdd])
-          }
-
-          // Also search in child nodes
-          const subSubNodes = this.matchesSearch(
-            subNode.nodes,
-            search,
-            subNodePath
-          )
-          acc = new Set([...acc, ...subSubNodes])
-        } else if (nodeMatches) {
-          // It's a leaf and the name matches the search
-          // We also add the parents of the node
-          const pathsToAdd = this.getPathAndParents(subNodePath.join('.'))
-          acc = new Set([...acc, ...pathsToAdd])
+    matchesSearch(nodes, search, parentPath = [], matches = new Set()) {
+      for (const node of nodes || []) {
+        const path = [...parentPath, node.identifier || node.name]
+        if (node.nodes && node.type === 'array') {
+          // A schema match applies to both [All] and individual indexes.
+          path.push('__any__')
         }
-        return acc
-      }, new Set())
+        if (node.name.trim().toLowerCase().includes(search)) {
+          for (const key of this.getPathAndParents(path.join('.'))) {
+            matches.add(key)
+          }
+        }
+        if (node.nodes?.length) {
+          this.matchesSearch(node.nodes, search, path, matches)
+        }
+      }
+      return matches
     },
     /**
      * Toggles a node state

@@ -62,7 +62,7 @@ const nodesHierarchy = [
   },
 ]
 
-describe('NodeExplorer reveal', () => {
+describe('NodeExplorer', () => {
   let testApp = null
   let scrollIntoView = null
 
@@ -75,6 +75,7 @@ describe('NodeExplorer reveal', () => {
   })
 
   afterEach(async () => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
     delete Element.prototype.scrollIntoView
     await testApp.afterEach()
@@ -105,6 +106,169 @@ describe('NodeExplorer reveal', () => {
   function scrolledPath() {
     return scrollIntoView.mock.contexts.at(-1)?.dataset.nodePath
   }
+
+  function visiblePaths(wrapper) {
+    return wrapper
+      .findAll('[data-node-path]')
+      .map((row) => row.attributes('data-node-path'))
+  }
+
+  async function search(wrapper, query) {
+    await wrapper.get('.select__search-input').setValue(query)
+    await vi.advanceTimersByTimeAsync(300)
+  }
+
+  test('matches field names in order after 300 ms, ignoring sample values and identifiers', async () => {
+    const getValue = vi.fn(() => 'Alice')
+    const wrapper = await mountExplorer({
+      nodesHierarchy: [
+        {
+          name: 'Data',
+          type: 'data',
+          getValue,
+          nodes: [
+            {
+              name: 'Form',
+              nodes: [
+                { name: 'Name', identifier: 'field_5' },
+                { name: 'Last name', identifier: 'field_2' },
+                { name: 'Name', identifier: 'field_1' },
+                { name: 'Address', identifier: 'field_6' },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    vi.useFakeTimers()
+    getValue.mockClear()
+
+    await wrapper.get('.select__search-input').setValue('  NaME ')
+    await vi.advanceTimersByTimeAsync(299)
+    expect(visiblePaths(wrapper)).toContain('Form.field_6')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(visiblePaths(wrapper)).toEqual([
+      'Form',
+      'Form.field_5',
+      'Form.field_2',
+      'Form.field_1',
+    ])
+
+    await search(wrapper, 'last name')
+    expect(visiblePaths(wrapper)).toEqual(['Form', 'Form.field_2'])
+    await search(wrapper, 'Alice')
+    expect(visiblePaths(wrapper)).toEqual([])
+    await search(wrapper, 'field_2')
+    expect(visiblePaths(wrapper)).toEqual([])
+    expect(getValue).not.toHaveBeenCalled()
+  })
+
+  test('allows expanding branches after clearing a search with whitespace', async () => {
+    const wrapper = await mountExplorer()
+    vi.useFakeTimers()
+
+    await search(wrapper, 'Name')
+    await search(wrapper, '   ')
+    expect(visiblePaths(wrapper)).toEqual([
+      'data_source',
+      'data_source.projects',
+    ])
+
+    await wrapper
+      .get('[data-node-path="data_source.projects"]')
+      .trigger('click')
+    expect(visiblePaths(wrapper)).toContain('data_source.projects.field_1')
+  })
+
+  test('matches an array or its fields across all indexes without leaking previous matches', async () => {
+    const wrapper = await mountExplorer({
+      nodesHierarchy: [
+        {
+          name: 'Data',
+          type: 'data',
+          nodes: [
+            {
+              name: 'Sources',
+              nodes: [
+                {
+                  name: 'Orders',
+                  identifier: '5',
+                  type: 'array',
+                  node_type: 'object',
+                  nodes: [
+                    { name: 'Buyer name', identifier: '1' },
+                    { name: 'Buyer email', identifier: '2' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    vi.useFakeTimers()
+
+    await search(wrapper, 'buyer')
+    expect(visiblePaths(wrapper)).toEqual([
+      'Sources',
+      'Sources.5',
+      'Sources.5.*',
+      'Sources.5.*.1',
+      'Sources.5.*.2',
+      'Sources.5.0',
+      'Sources.5.0.1',
+      'Sources.5.0.2',
+      'Sources.5.1',
+      'Sources.5.1.1',
+      'Sources.5.1.2',
+      'Sources.5.2',
+      'Sources.5.2.1',
+      'Sources.5.2.2',
+    ])
+    await search(wrapper, 'email')
+    expect(visiblePaths(wrapper)).toContain('Sources.5.0.2')
+    expect(visiblePaths(wrapper)).not.toContain('Sources.5.0.1')
+    await search(wrapper, 'orders')
+    expect(visiblePaths(wrapper)).toEqual([
+      'Sources',
+      'Sources.5',
+      'Sources.5.*',
+      'Sources.5.0',
+      'Sources.5.1',
+      'Sources.5.2',
+    ])
+    await search(wrapper, 'absent')
+    expect(visiblePaths(wrapper)).toEqual([])
+  })
+
+  test('cancels a pending search when switching tabs or resetting results', async () => {
+    const wrapper = await mountExplorer()
+    vi.useFakeTimers()
+    const tabs = wrapper.findAll('.tabs__item')
+
+    await wrapper.get('.select__search-input').setValue('Name')
+    await tabs[1].trigger('click')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(visiblePaths(wrapper)).toEqual(['Text', 'Text.concat', 'Text.upper'])
+    await search(wrapper, 'CON')
+    expect(visiblePaths(wrapper)).toEqual(['Text', 'Text.concat'])
+
+    await tabs[2].trigger('click')
+    await search(wrapper, 'less')
+    expect(visiblePaths(wrapper)).toEqual([
+      'Comparison',
+      'Comparison.less_than',
+    ])
+    await search(wrapper, 'absent')
+    expect(wrapper.text()).toContain('nodeExplorer.noResults')
+    await wrapper.get('.select__search-input').setValue('pending')
+    await wrapper.get('.node-explorer__content--empty a').trigger('click')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(visiblePaths(wrapper)).toEqual([
+      'Comparison',
+      'Comparison.less_than',
+    ])
+  })
 
   test.each(['simple', 'advanced'])(
     'selects a field across all rows with the value picker in %s mode',
@@ -215,8 +379,8 @@ describe('NodeExplorer reveal', () => {
     const wrapper = await mountExplorer({
       revealNode: { type: 'function', name: 'concat' },
     })
-    wrapper.vm.search = 'upp'
-    await settle()
+    vi.useFakeTimers()
+    await wrapper.get('.select__search-input').setValue('upp')
     const unselectedCount = wrapper.emitted('node-unselected').length
 
     await wrapper.setProps({
@@ -224,7 +388,9 @@ describe('NodeExplorer reveal', () => {
     })
     await settle()
 
-    expect(wrapper.vm.search).toBe(null)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.get('.select__search-input').element.value).toBe('')
+    expect(visiblePaths(wrapper)).toContain('data_source.projects.field_1')
     expect(wrapper.emitted('node-unselected')).toHaveLength(unselectedCount)
   })
 
