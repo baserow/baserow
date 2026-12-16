@@ -1,3 +1,4 @@
+import { createField } from "../../fixtures/database/field";
 import { createProjectsTable } from "../../fixtures/kumaEditor";
 import { baserowConfig } from "../../playwright.config";
 import { expect, test } from "../baserowTest";
@@ -50,6 +51,60 @@ test("a view filter draft follows its editor into chat", async ({
   await expect(sidebar.getByText("Undo", { exact: true })).toBeVisible();
 });
 
+test("filter shortcuts apply real options and switch AND to OR without a model", async ({
+  workspacePage,
+  page,
+  goto,
+}) => {
+  const table = await createProjectsTable(workspacePage.workspace);
+  await createField(
+    workspacePage.user,
+    "Stage",
+    "single_select",
+    {
+      select_options: [{ value: "Ready", color: "blue" }],
+    },
+    table
+  );
+  await goto(
+    `${baserowConfig.PUBLIC_WEB_FRONTEND_URL}/database/${table.database.id}/table/${table.id}`,
+    { waitUntil: "hydration" }
+  );
+  const modelRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/assistant/actions/"))
+      modelRequests.push(request.url());
+  });
+  await page.locator('[data-highlight="view-filters"] a').first().click();
+  const open = page.getByRole("button", {
+    name: "Ask Kuma to set view filters",
+  });
+  const inline = page.locator(".kuma-inline-prompt__card");
+  await open.click();
+  await inline.getByRole("button", { name: "Stage is Ready" }).click();
+  await expect(
+    page.locator(".filters__condition-item--highlighted")
+  ).toContainText("Ready");
+  await open.click();
+  await inline
+    .getByRole("button", { name: /Name (has a value|is empty)/ })
+    .click();
+  await expect(page.locator(".kuma-inline-prompt__done")).toContainText(
+    "Added filter on Name"
+  );
+  await open.click();
+  await inline
+    .getByRole("button", { name: "Switch AND → OR · Match any filter" })
+    .click();
+  const done = page.locator(".kuma-inline-prompt__done");
+  await expect(done).toContainText("Switched to OR");
+  const operator = page.locator(".filters__operator .dropdown__selected");
+  await expect(operator).toHaveText("Or");
+  await done.getByRole("button", { name: "Undo" }).click();
+  await expect(operator).toHaveText("And");
+  expect(modelRequests).toEqual([]);
+});
+
 for (const [menu, trigger, example] of [
   ["view-sorts", "Ask Kuma to sort rows", "Sort by Name in ascending order"],
   ["view-group-by", "Ask Kuma to group rows", "Group rows by Name"],
@@ -78,7 +133,17 @@ for (const [menu, trigger, example] of [
     expect(Math.abs(rightInset)).toBeLessThan(1);
     await kuma.click();
     const composer = page.locator(".kuma-inline-prompt__card");
-    await expect(composer.getByRole("button", { name: example })).toBeVisible();
+    const shortcut = composer.getByRole("button", { name: example });
+    await shortcut.click();
+    const highlighted = page.locator(".filters__change-highlight");
+    await expect(highlighted).toContainText("Name");
+    await page
+      .locator(".kuma-inline-prompt__done")
+      .getByRole("button", { name: "Undo" })
+      .click();
+    await expect(highlighted).toHaveCount(0);
+    await kuma.click();
+    await expect(shortcut).toBeVisible();
     await composer.getByRole("textbox").fill(example);
     await composer.getByRole("button", { name: "Chat about this" }).click();
     await expect(

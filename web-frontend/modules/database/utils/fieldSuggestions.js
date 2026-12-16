@@ -1,12 +1,48 @@
 import sample from 'lodash/sample'
 import sampleSize from 'lodash/sampleSize'
+import { prepareMultiStepDateValue } from '@baserow/modules/database/utils/date'
+import { createNewUndoRedoActionGroupId } from '@baserow/modules/database/utils/action'
+import { createFiltersTree } from '@baserow/modules/database/utils/view'
+
+export function undoableViewSuggestion(label, summary, execute) {
+  return {
+    label,
+    async apply() {
+      const actionGroupId = createNewUndoRedoActionGroupId()
+      const result = await execute(actionGroupId)
+      return { summary, result, changed: true, actionGroupId }
+    },
+  }
+}
+
+export function canSwitchFilterOperator(view) {
+  if (view.filters_disabled || view.filters.length < 2) return false
+  const root = createFiltersTree(
+    view.filter_type,
+    view.filters,
+    view.filter_groups
+  )
+  const groups = root.children.filter((group) => group.hasFilters())
+  return root.filters.length + groups.length > 1
+}
+
+const relativeDates = {
+  thisWeek: 'this_week',
+  thisMonth: 'this_month',
+  today: 'today',
+}
 
 export function filterSuggestions(
   fields,
   filters,
   filterTypes,
   t,
-  { hasUserSource = false, pageParameters = [], clarification = [] } = {}
+  {
+    asCondition = false,
+    hasUserSource = false,
+    pageParameters = [],
+    clarification = [],
+  } = {}
 ) {
   const used = new Set(filters.map(({ field }) => field))
   const examples = []
@@ -20,24 +56,47 @@ export function filterSuggestions(
     )
       continue
     const choices = []
-    const add = (operator, key, values = {}) => {
+    const add = (operator, key, values = {}, value = values.value ?? '') => {
       const type = filterTypes[operator]
       if (type && !type.isDeprecated() && type.fieldIsCompatible(field)) {
-        choices.push(
-          t('fieldSuggestions.' + key, { field: field.name, ...values })
-        )
+        const label = t('fieldSuggestions.' + key, {
+          field: field.name,
+          ...values,
+        })
+        if (!asCondition) {
+          choices.push(label)
+          return
+        }
+        if (operator === 'date_is') {
+          value = prepareMultiStepDateValue(
+            '',
+            type.getDefaultTimezone(field),
+            relativeDates[key]
+          )
+        }
+        choices.push({
+          label,
+          field,
+          values: { field: field.id, type: operator, value: String(value) },
+        })
       }
     }
     const options = field.select_options?.filter(({ value }) => value?.trim())
     for (const option of sampleSize(options, clarification.length ? 3 : 1)) {
-      add('single_select_equal', 'isOption', { value: option.value })
-      add('multiple_select_has', 'hasOption', { value: option.value })
+      add('single_select_equal', 'isOption', { value: option.value }, option.id)
+      add(
+        'multiple_select_has',
+        'hasOption',
+        { value: option.value },
+        option.id
+      )
     }
     if (field.type === 'text' && field.text_default?.trim()) {
       add('equal', 'isOption', { value: field.text_default })
     }
-    add('date_is', sample(['thisWeek', 'thisMonth', 'today']))
-    add('boolean', sample(['checked', 'unchecked']))
+    add('date_is', sample(Object.keys(relativeDates)))
+    const checked = sample([true, false])
+    add('boolean', checked ? 'checked' : 'unchecked', {}, checked)
     add('has_file_type', sample(['hasImage', 'hasDocument']))
     if (field.type === 'rating') {
       add('higher_than_or_equal', 'atLeast', {
@@ -67,7 +126,6 @@ export function filterSuggestions(
 }
 
 export function viewConditionSuggestions(fields, filters, filterTypes, t) {
-  // The scoped view action accepts fewer field types than the manual filter editor.
   const supported = fields.filter((field) => {
     if (['single_select', 'multiple_select'].includes(field.type)) {
       return field.select_options?.some(({ value }) => value?.trim())
@@ -79,38 +137,41 @@ export function viewConditionSuggestions(fields, filters, filterTypes, t) {
     }
     return ['text', 'number', 'boolean', 'date'].includes(field.type)
   })
-  return filterSuggestions(supported, filters, filterTypes, t)
+  return filterSuggestions(supported, filters, filterTypes, t, {
+    asCondition: true,
+  })
 }
 
 export function viewOrderingSuggestions(
   fields,
   rules,
   t,
-  { grouping, atLimit, canCreateField }
+  { grouping, atLimit, canCreateField, canUpdate }
 ) {
   const examples = []
-  for (const field of fields.filter((field) => !field.trashed)) {
+  for (const field of fields) {
+    if (field.trashed) continue
     const rule = rules.find((rule) => rule.field === field.id)
+    if (rule ? rule._?.loading || !canUpdate(rule) : atLimit) continue
+    const type = field.formula_type || field.type
+    const isDate = ['date', 'created_on', 'last_modified'].includes(type)
+    const numeric = ['number', 'rating'].includes(type)
+    let key = 'sortAscending'
+    let order = 'ASC'
     if (rule) {
-      examples.push(
-        t(
-          grouping
-            ? 'fieldSuggestions.reverseGroup'
-            : 'fieldSuggestions.reverseSort',
-          { field: field.name }
-        )
-      )
-    } else if (!atLimit) {
-      const type = field.formula_type || field.type
-      const isDate = ['date', 'created_on', 'last_modified'].includes(type)
-      let key = 'sortAscending'
-      if (grouping) key = 'groupField'
-      else if (isDate) key = 'sortNewest'
-      else if (['number', 'rating'].includes(type)) key = 'sortHighest'
-      examples.push(t('fieldSuggestions.' + key, { field: field.name }))
-      if (grouping && isDate && canCreateField)
+      key = grouping ? 'reverseGroup' : 'reverseSort'
+      order = rule.order === 'ASC' ? 'DESC' : 'ASC'
+    } else if (grouping) {
+      key = 'groupField'
+      if (isDate && canCreateField) {
         examples.push(t('fieldSuggestions.groupMonth', { field: field.name }))
+      }
+    } else if (isDate || numeric) {
+      key = isDate ? 'sortNewest' : 'sortHighest'
+      order = 'DESC'
     }
+    const label = t('fieldSuggestions.' + key, { field: field.name })
+    examples.push({ label, field, rule, order })
   }
   return sampleSize(examples, 3)
 }
