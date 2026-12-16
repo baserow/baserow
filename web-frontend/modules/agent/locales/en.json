@@ -1,5 +1,10 @@
 {
   "agent": {
+    "clarifySteps": "Break the instructions into clear steps",
+    "askWhenUncertain": "Ask for clarification when information is missing",
+    "defineOutput": "Specify what the final response should include",
+    "writeInstructions": "Write agent instructions",
+    "instructionRequest": "Describe the task or a change to the instructions",
     "createApplication": "Create agent",
     "configuration": "Configuration",
     "groupEssentials": "Essentials",

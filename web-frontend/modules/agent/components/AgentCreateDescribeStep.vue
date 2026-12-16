@@ -10,19 +10,31 @@
     />
   </FormGroup>
   <FormGroup
+    data-editor-prompt-host
     class="margin-top-2"
     :label="$t('agent.setupWhatShouldItDo')"
     small-label
     required
   >
+    <template #after-label>
+      <AgentInstructionsPrompt
+        :name="modelValue.name"
+        :workspace-id="workspace.id"
+        :instructions="modelValue.instructions"
+        @update:instructions="update({ instructions: $event })"
+        @opened="promptOpen = true"
+        @dismissed="promptOpen = false"
+      />
+    </template>
     <FormTextarea
+      class="agent-create__instructions"
       :model-value="modelValue.instructions"
       :placeholder="$t('agent.setupInstructionsPlaceholder')"
       :rows="5"
       @update:model-value="update({ instructions: $event })"
     />
   </FormGroup>
-  <div class="agent-create__suggestions">
+  <div v-if="!promptOpen" class="agent-create__suggestions">
     <button
       v-for="suggestion in SETUP_SUGGESTIONS"
       :key="suggestion.labelKey"
@@ -37,6 +49,7 @@
 </template>
 
 <script setup>
+import AgentInstructionsPrompt from '@baserow/modules/agent/components/AgentInstructionsPrompt'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useStore } from 'vuex'
@@ -55,6 +68,7 @@ const emit = defineEmits(['update:modelValue'])
 const { t } = useI18n()
 const store = useStore()
 const { $registry } = useNuxtApp()
+const promptOpen = ref(false)
 const nameInput = ref(null)
 const offeredActionTypes = computed(() =>
   setupActionTypes($registry, props.workspace).map((type) => type.getType())

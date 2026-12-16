@@ -2,7 +2,9 @@
 
 import json
 
-from pydantic_ai import ModelRetry
+from django.utils.translation import gettext as _
+
+from pydantic_ai import Agent, ModelRetry, TextOutput
 from pydantic_ai.exceptions import AgentRunError
 
 from baserow.contrib.database.views.handler import ViewHandler
@@ -15,6 +17,22 @@ from baserow_enterprise.assistant.service_filters import run_service_filter_requ
 from .exceptions import EditorGenerationFailed
 from .runtime_formula_draft import generate_runtime_formula
 from .view_conditions import run_view_action
+from .view_utils import editor_result, generate
+
+
+def _instructions(text: str) -> str:
+    if not text.strip() or len(text) > 100000:
+        raise ModelRetry("Return between 1 and 100000 characters of instructions.")
+    return text.strip()
+
+
+instructions_agent = Agent(
+    name="draft_agent_instructions",
+    output_type=TextOutput(_instructions),
+    instructions="Write the agent's instructions in the user's language. Revise the "
+    "current draft as requested, preserving its other requirements. Return only "
+    "the instructions. Do not execute them or promise access to tools or data.",
+)
 
 
 def get_action_workspace(action, parameters):
@@ -22,7 +40,7 @@ def get_action_workspace(action, parameters):
     if action in ("draft_service_filters", "update_service_filters"):
         target_type = get_target_type(parameters["kind"])
         return target_type.get_workspace(target_type.get_owner(parameters["id"]))
-    if action == "generate_runtime_formula":
+    if action in ("generate_runtime_formula", "generate_agent_instructions"):
         return CoreHandler().get_workspace(parameters["workspace_id"])
     if "view_id" in parameters:
         return ViewHandler().get_view(parameters["view_id"]).table.database.workspace
@@ -52,8 +70,13 @@ def run_assistant_action(action, ctx, prompt, parameters, model_profile):
         if draft is not None:
             output["draft"] = result.as_editor_draft(draft)
         return {"changed": result.changed, "summary": result.summary, "result": output}
-    if action == "generate_runtime_formula":
+    if action in ("generate_runtime_formula", "generate_agent_instructions"):
         try:
+            if action == "generate_agent_instructions":
+                text = generate(instructions_agent, model_profile, prompt, **parameters)
+                return editor_result(
+                    _("Updated the instructions."), draft={"instructions": text}
+                )
             return generate_runtime_formula(prompt, parameters, model_profile)
         except (AgentRunError, ModelRetry, TimeoutError) as exc:
             raise EditorGenerationFailed() from exc

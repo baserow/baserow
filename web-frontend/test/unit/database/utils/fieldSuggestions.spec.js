@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   filterSuggestions,
+  viewSuggestions,
   viewConditionSuggestions,
   viewOrderingSuggestions,
 } from '@baserow/modules/database/utils/fieldSuggestions'
@@ -114,4 +115,20 @@ test('offers type-aware sorts and groupings within the remaining levels', () => 
       atLimit: true,
     })
   ).toEqual(['fieldSuggestions.reverseGroup Score'])
+})
+
+test('suggests available view types only when their required fields exist', () => {
+  const available = {
+    isDeactivated: () => false,
+    isCompatibleWithDataSync: () => true,
+  }
+  const viewTypes = {
+    kanban: available,
+    gallery: available,
+    calendar: { ...available, isDeactivated: () => true },
+    form: { ...available, isCompatibleWithDataSync: () => false },
+  }
+  expect(
+    viewSuggestions({ name: 'Projects' }, fields, viewTypes, 3, types, t)
+  ).toEqual(['fieldSuggestions.kanban Stage'])
 })

@@ -1,5 +1,19 @@
 {
   "fieldSuggestions": {
+    "kanban": "Group cards by {field} in a Kanban view",
+    "calendar": "Show {field} on a calendar",
+    "gallery": "Use {field} as gallery covers",
+    "form": "Create an intake form for {table}",
+    "grid": "Create a grid for {table}",
+    "filteredGrid": "Create a grid where {condition}",
+    "taskTable": "Track tasks with an owner, deadline and status",
+    "contactTable": "Track contacts with their email and company",
+    "expenseTable": "Track expenses by date, category and amount",
+    "linkedTable": "Log follow-ups linked to {table}",
+    "templateDatabase": "Build a database for {name}",
+    "projectTracker": "Track client projects, tasks and deadlines",
+    "eventPlanning": "Plan events with venues, guests and bookings",
+    "bookCatalog": "Catalog books, authors and genres",
     "hasImage": "{field} includes an image",
     "hasDocument": "{field} includes a document",
     "atLeast": "{field} is {value} or more",
@@ -539,7 +553,6 @@
   "createTableModal": {
     "title": "Create new table",
     "defaultName": "Table",
-    "importLabel": "Would you like to import existing data?",
     "newTable": "Start with a new table"
   },
   "createTable": {
@@ -663,6 +676,7 @@
     "document": "document"
   },
   "createViewModal": {
+    "withKuma": "Create a view with Kuma AI",
     "createNew": "Create new {view}",
     "add": "Add {view}"
   },
@@ -954,8 +968,6 @@
     "emptyCount": "(Empty)"
   },
   "databaseForm": {
-    "importLabel": "Would you like to import existing data?",
-    "emptyLabel": "Start from scratch",
     "airtableLabel": "Import from Airtable"
   },
   "importFromAirtable": {

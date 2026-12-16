@@ -104,6 +104,12 @@ describe('AgentCreateModal', () => {
     await new Promise((resolve) => setTimeout(resolve))
   }
 
+  test('offers the manual setup directly without an assistant plugin', async () => {
+    const wrapper = await open()
+    expect(wrapper.find('.choice-items').exists()).toBe(false)
+    expect(textarea(wrapper).exists()).toBe(true)
+  })
+
   test('continues once named, and a suggestion fills the setup', async () => {
     const wrapper = await open()
     const input = nameInput(wrapper).element

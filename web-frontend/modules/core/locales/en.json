@@ -1,4 +1,8 @@
 {
+  "creationForm": {
+    "manual": "Start from scratch",
+    "kuma": "With Kuma AI"
+  },
   "applicationSnapshotPermissions": {
     "description": "Includes the permissions set on the {applicationTypeName}."
   },

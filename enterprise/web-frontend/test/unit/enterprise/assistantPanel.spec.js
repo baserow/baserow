@@ -73,6 +73,27 @@ describe('AssistantPanel', () => {
     expect(document.activeElement.className).toBe('assistant__input-textarea')
   })
 
+  test('only submits a creation request in its original workspace', async () => {
+    await mountWithRunningChat()
+    const previous = store.getters['assistant/currentChatId']
+    const prompt = {
+      workspaceId: otherWorkspace.id,
+      send: true,
+      draft: 'Create a dashboard',
+    }
+    await store.dispatch('assistant/setPendingPrompt', prompt)
+    await flushPromises()
+    expect(service.sendMessage).not.toHaveBeenCalled()
+    await store.dispatch('assistant/setPendingPrompt', {
+      ...prompt,
+      workspaceId: workspace.id,
+    })
+    await flushPromises()
+    expect(service.sendMessage).toHaveBeenCalledOnce()
+    expect(service.sendMessage.mock.calls[0][0]).not.toBe(previous)
+    expect(service.sendMessage.mock.calls[0][1]).toBe(prompt.draft)
+  })
+
   test('opens a filter draft in a fresh chat and sends its context only on submit', async () => {
     const { wrapper } = await mountWithRunningChat()
     const previous = store.getters['assistant/currentChatId']

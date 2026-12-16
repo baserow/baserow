@@ -1,7 +1,20 @@
 <template>
-  <Modal ref="modal" small :can-close="!loading" @show="reset">
+  <Modal
+    ref="modal"
+    class="agent-create__modal"
+    small
+    :can-close="!loading"
+    @show="reset"
+  >
     <h2 class="box__title">{{ $t(TITLES[step]) }}</h2>
-    <form @submit.self.prevent="next">
+    <CreationForm
+      v-if="step === STEP.DESCRIBE"
+      v-model="creationMethod"
+      kind="agent"
+      :workspace="workspace"
+      @close="hide()"
+    />
+    <form v-if="!creationMethod" @submit.self.prevent="next">
       <Error :error="error" />
       <AgentCreateDescribeStep
         v-if="step === STEP.DESCRIBE"
@@ -73,6 +86,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useStore } from 'vuex'
+import CreationForm from '@baserow/modules/core/components/application/CreationForm'
 import Modal from '@baserow/modules/core/components/Modal'
 import ButtonText from '@baserow/modules/core/components/ButtonText'
 import AgentCreateDescribeStep from '@baserow/modules/agent/components/AgentCreateDescribeStep'
@@ -112,6 +126,7 @@ const { t } = useI18n()
 const { $client, $registry, $hasPermission, $posthog } = useNuxtApp()
 
 const modal = ref(null)
+const creationMethod = ref('')
 const step = ref(STEP.DESCRIBE)
 const loading = ref(false)
 const error = reactive({ visible: false, title: '', message: '' })
@@ -173,6 +188,7 @@ function showStep(value) {
 }
 
 function reset() {
+  creationMethod.value = ''
   showStep(STEP.DESCRIBE)
   loading.value = false
   error.visible = false

@@ -113,7 +113,7 @@
               :key="suggestion"
               type="button"
               class="kuma-inline-prompt__suggestion"
-              @click="submit(suggestion)"
+              @click="pickSuggestion(suggestion)"
             >
               <span>{{ suggestion }}</span>
               <i class="iconoir-arrow-right" aria-hidden="true"></i>
@@ -219,7 +219,9 @@ const props = defineProps({
    * `update_service_filters`. It resolves `{ changed, summary }`: whether Kuma
    * changed something, which can then be undone, and what it did.
    */
-  action: { type: String, required: true },
+  action: { type: String, default: null },
+  /** Show the composer immediately when the host already offers a creation choice. */
+  standalone: Boolean,
   /** The action's parameters, e.g. what it is about. */
   parameters: { type: Object, default: () => ({}) },
   /** The name of the error messages to show, see `getMessage`. */
@@ -234,7 +236,14 @@ const props = defineProps({
   label: { type: String, default: '' },
 })
 
-const emit = defineEmits(['active', 'chat', 'completed', 'opened', 'dismissed'])
+const emit = defineEmits([
+  'active',
+  'chat',
+  'completed',
+  'opened',
+  'dismissed',
+  'submit',
+])
 
 const app = useNuxtApp()
 const store = useStore()
@@ -288,7 +297,10 @@ const child = {
   getTeleportedElement: () =>
     sidebar.value || (!target.value && props.chatOpen) ? panel.value : null,
 }
-onMounted(() => register?.(child))
+onMounted(() => {
+  register?.(child)
+  if (props.standalone) openPrompt()
+})
 onBeforeUnmount(() => {
   closePrompt()
   unregister?.(child)
@@ -355,7 +367,13 @@ const submitButtonLabel = computed(() => {
 
 async function focusTextarea() {
   await nextTick()
-  textarea.value?.$el?.focus()
+  const input = textarea.value?.$el
+  input?.focus()
+  if (props.standalone || inlineHost.value) {
+    input
+      ?.closest('.kuma-inline-prompt__card')
+      ?.scrollIntoView?.({ block: 'nearest' })
+  }
 }
 
 function openPrompt() {
@@ -417,6 +435,12 @@ function handoff() {
   }
 }
 
+function pickSuggestion(suggestion) {
+  if (props.action) return submit(suggestion)
+  prompt.value = suggestion
+  focusTextarea()
+}
+
 function handleEnter(event) {
   if (event.isComposing || event.keyCode === 229) return
   event.preventDefault()
@@ -434,6 +458,10 @@ async function submit(text = prompt.value) {
     return
   }
   const message = text.trim()
+  if (!props.action) {
+    emit('submit', message)
+    return
+  }
   pendingMessage.value = message
   if (!prompt.value.trim()) prompt.value = message
   const current = revision

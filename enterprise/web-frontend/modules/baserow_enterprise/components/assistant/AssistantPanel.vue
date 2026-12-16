@@ -344,8 +344,9 @@ export default {
       const workspace = this.workspace
       await this.setPendingPrompt(null)
       if (this.workspace.id !== workspace.id) return
-      if (typeof prompt === 'object') {
-        if (prompt.workspaceId !== workspace.id) return
+      if (typeof prompt === 'object' && prompt.workspaceId !== workspace.id)
+        return
+      if (typeof prompt === 'object' && !prompt.send) {
         await this.createChat({
           serviceFilter: prompt.serviceFilter,
           suggestions: prompt.suggestions,
@@ -355,8 +356,9 @@ export default {
         return
       }
       await this.clearChat()
-      this.$refs.message.focus()
-      await this.sendOrReturnText(prompt, workspace)
+      if (this.workspace.id !== workspace.id) return
+      this.$refs.message?.focus()
+      await this.sendOrReturnText(prompt.draft ?? prompt, workspace)
     },
 
     async handleSendMessage(text) {
