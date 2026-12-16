@@ -3,7 +3,8 @@
 from typing import get_type_hints
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 import pytest
 from asgiref.sync import async_to_sync
@@ -12,6 +13,7 @@ from mcp.shared.memory import (
 )
 from pydantic import TypeAdapter, ValidationError
 
+from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.tools import rows
 from baserow.core.mcp import BaserowMCPServer, current_key
 from baserow.core.tools import ToolContext
@@ -80,3 +82,24 @@ def test_row_tools_refuse_empty_lists(function, arguments):
     annotation = get_type_hints(function, include_extras=True)[name]
     with pytest.raises(ValidationError):
         TypeAdapter(annotation).validate_python(arguments[name])
+
+
+@pytest.mark.django_db
+def test_list_table_rows_queries_do_not_grow_with_rows(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    select = data_fixture.create_single_select_field(table=table)
+    option = data_fixture.create_select_option(field=select)
+    ctx = ToolContext(user=user, workspace=table.database.workspace)
+
+    def count_queries(rows_count):
+        RowHandler().create_rows(user, table, [{select.db_column: option.id}])
+        rows.list_table_rows(ctx, table.id)
+        with CaptureQueriesContext(connection) as captured:
+            listed = rows.list_table_rows(ctx, table.id)
+        assert len(listed["results"]) == rows_count
+        return len(captured.captured_queries)
+
+    one_row = count_queries(1)
+    RowHandler().create_rows(user, table, [{select.db_column: option.id}])
+    assert count_queries(3) == one_row
