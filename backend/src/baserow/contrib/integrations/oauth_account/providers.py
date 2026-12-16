@@ -76,6 +76,12 @@ class OAuthClient:
             f"{self.client_id}\0{self.client_secret}".encode()
         ).hexdigest()
 
+    @property
+    def connection_fingerprint(self) -> str:
+        """Bind stored tokens to the client ID so secret rotation keeps them usable."""
+
+        return hashlib.sha256(self.client_id.encode()).hexdigest()
+
 
 @dataclass
 class TokenSet:

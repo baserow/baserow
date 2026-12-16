@@ -44,12 +44,14 @@ class GoogleIntegration(OAuthAccountIntegrationMixin, Integration):
 
     @property
     def connected(self):
-        """Require both stored credentials and an unchanged OAuth client fingerprint."""
+        """Require stored credentials bound to the currently configured client."""
         from .providers import GoogleOAuthProvider
 
         client = GoogleOAuthProvider().get_client(self)
         return bool(
-            super().connected and client and self.connected_client == client.fingerprint
+            super().connected
+            and client
+            and self.connected_client == client.connection_fingerprint
         )
 
     @classmethod
