@@ -60,12 +60,19 @@ const props = defineProps({
   },
 })
 
-const { applicationContext } = useApplicationContext(props)
+const { applicationContext: inheritedContext } = useApplicationContext(props)
 
-const { getRestrictions, getPathRestriction, isProviderAllowed } =
-  useDataRestrictions(applicationContext, props)
+const {
+  applicationContext,
+  getRestrictions,
+  getPathRestriction,
+  isProviderAllowed,
+} = useDataRestrictions(inheritedContext, props)
 
-const elementPage = inject('elementPage')
+const elementPage = inject('elementPage', null)
+const ownerPage = computed(
+  () => applicationContext.value.page || unref(elementPage)
+)
 
 const emit = defineEmits(['input', 'update:modelValue'])
 
@@ -179,11 +186,11 @@ const formulaStr = computed(() => {
 })
 
 const dataSourceLoading = computed(() => {
-  return $store.getters['dataSource/getLoading'](elementPage)
+  return $store.getters['dataSource/getLoading'](ownerPage.value)
 })
 
 const dataSourceContentLoading = computed(() => {
-  return $store.getters['dataSourceContent/getLoading'](elementPage)
+  return $store.getters['dataSourceContent/getLoading'](ownerPage.value)
 })
 
 /**

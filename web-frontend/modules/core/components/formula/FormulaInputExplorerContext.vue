@@ -249,7 +249,7 @@ export default {
     modeToggleEnabled() {
       return (
         !this.explaining &&
-        this.view !== 'search' &&
+        (!this.getRestrictions || this.view !== 'search') &&
         this.enabledModes.includes('simple') &&
         this.enabledModes.includes('advanced')
       )

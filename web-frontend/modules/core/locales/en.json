@@ -1571,7 +1571,7 @@
     "unavailableCount": "{count} item can’t be used here | {count} items can’t be used here",
     "seeWhy": "See why",
     "unavailable": "Can’t be used here",
-    "noDataAvailable": "No data is available for this formula."
+    "noDataAvailable": "No data is available for this expression."
   },
   "dataExplorer": {
     "noMatchingNodesText": "No matching results were found.",

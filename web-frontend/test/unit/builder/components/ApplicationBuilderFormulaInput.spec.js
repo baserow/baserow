@@ -151,6 +151,7 @@ describe('ApplicationBuilderFormulaInput', () => {
   async function openEditor({
     page,
     currentPage = page,
+    editingDataSourceName,
     context,
     providers,
     formula = '',
@@ -172,6 +173,7 @@ describe('ApplicationBuilderFormulaInput', () => {
         provide: {
           applicationContext: { builder, page, ...context },
           currentPage,
+          editingDataSourceName,
           elementPage: page,
         },
       },
@@ -192,6 +194,59 @@ describe('ApplicationBuilderFormulaInput', () => {
     }
     return panel
   }
+
+  test.each([undefined, { id: 8, name: 'Orders' }])(
+    'keeps the page of a source modal that inherits a shared element (%s)',
+    async (dataSource) => {
+      const page = editorPage(1, [], {
+        query_params: [{ type: 'text', name: 'city' }],
+        parameters: { city: 'Paris' },
+      })
+      const shared = editorPage(2, [element(3, 'button')], { shared: true })
+      await openEditor({
+        page,
+        editingDataSourceName: 'Orders',
+        context: {
+          element: shared.elementMap[3],
+          builder: { pages: [page, shared] },
+          dataSource,
+        },
+        providers: ['page_parameter'],
+      })
+      expect(preview('page_parameter.city').text()).toBe('Paris')
+    }
+  )
+
+  test('tracks the selected element when it moves into a header and back', async () => {
+    const page = editorPage(1, [
+      element(1, 'input_text', 'Address'),
+      element(3, 'heading'),
+    ])
+    const target = page.elementMap[3]
+    const shared = editorPage(2, [element(4, 'header')], { shared: true })
+    const wrapper = await openEditor({
+      page,
+      context: { element: target, builder: { pages: [page, shared] } },
+      providers: ['form_data'],
+      formula: "get('form_data.1')",
+    })
+    expect(row('form_data.1').text()).toContain('Address')
+
+    target.page_id = shared.id
+    await nextTick()
+    expect(testApp.body.find('[data-node-path="form_data.1"]').exists()).toBe(
+      false
+    )
+    expect(testApp.body.get('.formula-input-error-context').text()).toContain(
+      'dataRestrictions.inputShared'
+    )
+
+    target.page_id = page.id
+    await nextTick()
+    expect(row('form_data.1').text()).toContain('Address')
+    expect(wrapper.find('.formula-input-field--error').exists()).toBe(false)
+    expect(wrapper.emitted('input')).toBeUndefined()
+  })
 
   test.each([
     ['header', 'heading', 'form_data.1', 'inputShared'],
@@ -459,6 +514,14 @@ describe('ApplicationBuilderFormulaInput', () => {
         'dataRestrictions.recordUnbound'
       )
       await panel.get('.node-explorer-restrictions__back').trigger('click')
+      page.elementMap[2].schema_property = 'deleted'
+      await nextTick()
+      expect(body.get('.formula-input-error-context').text()).toContain(
+        'dataRestrictions.recordUnbound'
+      )
+      expect(body.get('.node-explorer__restrictions').text()).toContain(
+        'nodeExplorer.unavailableCount - 1'
+      )
       page.elementMap[2].schema_property = 'lines'
       await nextTick()
       expect(row('current_record.sku').text()).toContain('SKU')
@@ -607,14 +670,24 @@ describe('ApplicationBuilderFormulaInput', () => {
       await mountSourceEditor()
       const body = testApp.body
       const why = body.get('.node-explorer__restrictions button')
+      await why.trigger('mousedown')
+      await why.trigger('mouseup')
       await why.trigger('click')
       const back = body.get('.node-explorer-restrictions__back')
 
       // Browsers can flush Vue's update between the button and body listeners.
       // Synthetic events run both synchronously, so reproduce the unmount here.
-      back.element.addEventListener('click', () => back.element.remove(), {
-        once: true,
-      })
+      back.element.addEventListener(
+        'click',
+        (event) => {
+          // happy-dom recomputes the path from the live DOM on every call.
+          // Keep the original dispatch path as browsers do.
+          const path = event.composedPath()
+          event.composedPath = () => path
+          back.element.remove()
+        },
+        { once: true }
+      )
       if (activation === 'pointer') {
         await back.trigger('mousedown')
         await back.trigger('mouseup')
@@ -622,6 +695,12 @@ describe('ApplicationBuilderFormulaInput', () => {
       await back.trigger('click', { detail: activation === 'pointer' ? 1 : 0 })
       await nextTick()
       expect(document.activeElement).toBe(why.element)
+
+      // A keyboard click has no mousedown to replace Back's detached target.
+      await why.trigger('keydown', { key: 'Enter' })
+      await why.trigger('click', { detail: 0 })
+      await why.trigger('keyup', { key: 'Enter' })
+      expect(body.find('.node-explorer-restrictions').exists()).toBe(true)
 
       await body.trigger('mousedown')
       await body.trigger('mouseup')
@@ -961,6 +1040,37 @@ describe('ApplicationBuilderFormulaInput', () => {
       'serviceType.localBaserowDeleteRow'
     )
     expect(readSample).not.toHaveBeenCalled()
+    expect(wrapper.emitted('input')).toBeUndefined()
+  })
+
+  test('qualifies reorder advice for a workflow whose published response is unknown', async () => {
+    const target = element(3, 'button')
+    const page = editorPage(1, [target], {
+      workflowActions: [
+        rowAction(1, 'update_row'),
+        rowAction(2, 'create_row'),
+        action(3, 'start_workflow', {
+          service: { type: 'start_workflow', workflow_id: 7 },
+        }),
+      ],
+    })
+    const wrapper = await openEditor({
+      page,
+      context: { element: target, workflowAction: page.workflowActions[0] },
+      providers: ['previous_action'],
+      formula: "get('previous_action.3.body')",
+    })
+    expect(testApp.body.get('.formula-input-error-context').text()).toContain(
+      'dataRestrictions.workflowOrder'
+    )
+    const panel = await seeWhy(3)
+    expect(
+      panel.findAll('[tabindex="0"]').map((tag) => tag.attributes('aria-label'))
+    ).toEqual([
+      'dataRestrictions.actionSelf',
+      'dataRestrictions.actionOrder',
+      'dataRestrictions.workflowOrder',
+    ])
     expect(wrapper.emitted('input')).toBeUndefined()
   })
 

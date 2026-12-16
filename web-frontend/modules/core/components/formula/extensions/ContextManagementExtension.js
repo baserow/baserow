@@ -1,6 +1,6 @@
 import { Extension } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
-import { onClickOutside, isElement } from '@baserow/modules/core/utils/dom'
+import { onClickOutside } from '@baserow/modules/core/utils/dom'
 
 const contextManagementPluginKey = new PluginKey('contextManagement')
 
@@ -77,15 +77,17 @@ export const ContextManagementExtension = Extension.create({
           if (rootEl) {
             this.storage.clickOutsideEventCancel = onClickOutside(
               rootEl,
-              (target, _event) => {
-                const contextEl = this.options.getContextEl()
+              (_target, event) => {
+                // A keyboard click may unmount its target before the body
+                // listener runs. Its original path still includes the menu.
                 if (
                   !editor.isDestroyed &&
-                  (!contextEl || !isElement(contextEl, target))
+                  !event.composedPath().includes(this.options.getContextEl())
                 ) {
                   editor.commands.hideContext()
                 }
-              }
+              },
+              { ignoreElements: () => [this.options.getContextEl()] }
             )
           }
 

@@ -712,6 +712,18 @@ export class CurrentRecordDataProviderType extends DataProviderType {
     return service.getResultValue(source, result, [...rowPath, ...path])
   }
 
+  // The source can still exist after a nested list property was removed or
+  // changed type. The property picker deliberately stops at its parent.
+  getRecordSchema(dataSource, schemaProperties) {
+    let schema = this.getDataSourceSchema(dataSource)
+    if (!schema) return null
+    for (const property of schemaProperties) {
+      schema = extractSubSchema(schema, [property])
+      if (schema?.type !== 'array') return null
+    }
+    return schema
+  }
+
   getDataSchema(applicationContext) {
     const { builder, page, element, dataScope } = applicationContext
 
@@ -722,13 +734,7 @@ export class CurrentRecordDataProviderType extends DataProviderType {
       dataScope
     )
 
-    if (dataSource === null) {
-      return null
-    }
-
-    // Extract the subSchema corresponding to the schemaProperties path.
-    const schema = this.getDataSourceSchema(dataSource)
-    const subSchema = extractSubSchema(schema, schemaProperties)
+    const subSchema = this.getRecordSchema(dataSource, schemaProperties)
 
     if (subSchema === null) {
       return null
@@ -768,8 +774,7 @@ export class CurrentRecordDataProviderType extends DataProviderType {
       // If we have at least an ancestor with a schema property,
       // we'll find the title using this property.
       if (schemaProperties.length > 0) {
-        const schema = this.getDataSourceSchema(dataSource)
-        const schemaField = extractSubSchema(schema, schemaProperties)
+        const schemaField = this.getRecordSchema(dataSource, schemaProperties)
 
         if (schemaField === null) {
           // The dataSource has probably changed and the schemaProperties are
@@ -991,10 +996,9 @@ export class FormDataProviderType extends DataProviderType {
     const elementType = this.app.$registry.get('element', element.type)
     const namespace = this.app.$store.getters['element/getElementNamespacePath']
     const inputPath = namespace(element)
-    const targetPath = namespace(applicationContext.element)
     if (
       !elementType.isFormElement ||
-      !inputPath.every((id, i) => targetPath[i] === id)
+      this.getInaccessibleRepeat(applicationContext.element, element)
     ) {
       return undefined
     }

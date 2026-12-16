@@ -42,6 +42,7 @@
     "actionSelf": "An action can’t use its own result.",
     "actionOrderTag": "Runs later",
     "actionOrder": "Move this action above “{target}” to use its result here.",
+    "workflowOrder": "This action only returns data if the published workflow’s trigger has “Wait for workflow response” enabled. If it does, move this action above “{target}”.",
     "actionEventTag": "Different event",
     "actionEvent": "This action runs on “{event}”. Actions can only read results from the same event.",
     "actionNoOutputTag": "No output",

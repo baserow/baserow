@@ -10,9 +10,9 @@ import {
 /**
  * The editor needs the same explanation in two places. Chips and validation
  * look up just their path. Only an open explorer asks for the complete list.
- * Neither call needs a schema, a sample or a request.
+ * Only a collection binding needs its schema. Neither call reads samples.
  */
-export function useDataRestrictions(applicationContext, props) {
+export function useDataRestrictions(inheritedContext, props) {
   const { $store, $registry, $i18n } = useNuxtApp()
   const currentPage = inject('currentPage', null)
   const filterForm = inject('serviceFilterForm', null)
@@ -23,21 +23,34 @@ export function useDataRestrictions(applicationContext, props) {
   const recordType = CurrentRecordDataProviderType.getType()
   const actionType = PreviousActionDataProviderType.getType()
   const activePage = computed(
-    () => unref(currentPage) || applicationContext.value.page
+    () => unref(currentPage) || inheritedContext.value.page
   )
   const pages = computed(() => {
     const shared = $store.getters['page/getSharedPage'](
-      applicationContext.value.builder
+      inheritedContext.value.builder
     )
     return [...new Set([shared, activePage.value].filter(Boolean))]
   })
 
-  const sourceName = computed(
-    () => unref(editingName) || applicationContext.value.dataSource?.name
-  )
   // A new source has no id yet, and its modal can inherit an element.
   const inDataSource = computed(
-    () => !!(editingName || applicationContext.value.dataSource)
+    () => !!(editingName || inheritedContext.value.dataSource)
+  )
+
+  // The side panel stays mounted when the selected element moves between
+  // the active page and its header or footer. A source modal owns its page.
+  const applicationContext = computed(() => {
+    const context = inheritedContext.value
+    const ownerId = context.element?.page_id
+    if (inDataSource.value || !ownerId || ownerId === context.page?.id) {
+      return context
+    }
+    const page = pages.value.find(({ id }) => id === ownerId)
+    return page ? { ...context, page } : context
+  })
+
+  const sourceName = computed(
+    () => unref(editingName) || applicationContext.value.dataSource?.name
   )
   const inOptionSuffix = computed(
     () => applicationContext.value.expressionLocation === 'optionSuffix'
@@ -117,15 +130,8 @@ export function useDataRestrictions(applicationContext, props) {
     }
   }
 
-  // A locked input's label can itself read private data. Use a simple text
-  // literal or the localized type, never evaluate a dynamic expression here.
-  function inputName(input) {
-    const { formula, mode } = input.label || input.placeholder || {}
-    const literal = formula?.trim().match(/^(['"])((?:\\.|(?!\1)[^\\])*)\1$/s)
-    const name =
-      mode === 'raw' ? formula : literal?.[2].replace(/\\(['"\\])/g, '$1')
-    return name?.trim() || $registry.get('element', input.type).name
-  }
+  const inputName = (input) =>
+    $registry.get('builderDataProvider', formType).getInputName(input)
 
   function inputRestriction(input) {
     if (!input || !$registry.get('element', input.type).isFormElement) return
@@ -239,15 +245,20 @@ export function useDataRestrictions(applicationContext, props) {
 
   const recordBinding = computed(() => {
     const { builder, element, page, dataScope } = applicationContext.value
-    if (inDataSource.value || !element?.type) return []
-    return $registry
-      .get('builderDataProvider', recordType)
-      .getDataSourceAndSchemaPath(builder, page, element, dataScope)
+    if (inDataSource.value || !element?.type) return {}
+    const provider = $registry.get('builderDataProvider', recordType)
+    const [source, path, collection] = provider.getDataSourceAndSchemaPath(
+      builder,
+      page,
+      element,
+      dataScope
+    )
+    return { collection, schema: provider.getRecordSchema(source, path) }
   })
 
   function recordRestriction() {
-    const [source, , collection] = recordBinding.value
-    if (source) return
+    const { schema, collection } = recordBinding.value
+    if (schema) return
     const name = $i18n.t('currentRecordDataProviderType.chipSourceName')
     return {
       ...restriction(
@@ -333,13 +344,17 @@ export function useDataRestrictions(applicationContext, props) {
       })
     }
     if (candidate.index > current.index) {
+      // A workflow's draft cannot tell us whether its published trigger waits
+      // for a response. Reordering alone might not make a result available.
+      const startsWorkflow = candidate.action.type === 'start_workflow'
+      const target = actionName.value
       return restriction(actionType, id, type.label, {
-        reason: 'actionOrder',
+        reason: startsWorkflow ? 'workflowOrder' : 'actionOrder',
         targetId: current.action.id,
         tag: $i18n.t('dataRestrictions.actionOrderTag'),
-        explanation: $i18n.t('dataRestrictions.actionOrder', {
-          target: actionName.value,
-        }),
+        explanation: startsWorkflow
+          ? $i18n.t('dataRestrictions.workflowOrder', { target })
+          : $i18n.t('dataRestrictions.actionOrder', { target }),
       })
     }
   }
@@ -434,5 +449,10 @@ export function useDataRestrictions(applicationContext, props) {
     }
   }
 
-  return { getRestrictions, getPathRestriction, isProviderAllowed }
+  return {
+    applicationContext,
+    getRestrictions,
+    getPathRestriction,
+    isProviderAllowed,
+  }
 }

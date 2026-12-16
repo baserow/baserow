@@ -142,6 +142,16 @@
   @include rounded($rounded);
 }
 
+.node-explorer__restrictions .button-text,
+.node-explorer-restrictions__back,
+.node-explorer-restrictions__toggle,
+.node-explorer-restrictions__tag {
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+    outline-offset: 1px;
+  }
+}
+
 .node-explorer-restrictions__item {
   padding: 3px 0 3px 22px;
   color: $palette-neutral-800;
