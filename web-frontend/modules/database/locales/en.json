@@ -25,6 +25,8 @@
     "colorBlue": "Blue when {condition}"
   },
   "viewEditor": {
+    "sortsUpdated": "Updated sorting by {field}.",
+    "groupsUpdated": "Updated grouping by {field}.",
     "sorts": "View sorts",
     "sortsPlaceholder": "How should these rows be sorted?",
     "sortsTooltip": "Ask Kuma to sort rows",

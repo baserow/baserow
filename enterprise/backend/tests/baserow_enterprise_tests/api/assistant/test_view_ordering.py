@@ -83,7 +83,7 @@ def test_ordering_with_new_field_is_one_undoable_change(
         response.wsgi_request.user,
         [TableActionScopeType.value(table.id), ViewActionScopeType.value(view.id)],
         "ordering",
-        expected_group_id=group_id,
+        until_group_id=group_id,
     )
     assert undone and all(not action.error for action in undone)
     assert not table.field_set.filter(pk=new_field.pk).exists()
