@@ -135,7 +135,7 @@ class HumanMessage(BaseModel):
 
 
 class AiMessageChunk(BaseModel):
-    type: Literal["ai/message"] = "ai/message"
+    type: Literal["ai/message"] = AssistantMessageType.AI_MESSAGE.value
     content: str = Field(description="The content of the AI message chunk")
     sources: Optional[list[str]] = Field(
         default=None,

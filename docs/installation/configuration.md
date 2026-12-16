@@ -183,13 +183,39 @@ Baserow can throttle the number of concurrent requests a single user (or, option
 | REDIS\_URL            | Alternatively to setting the individual REDIS\_ parameters above instead you can provide one standard redis connection string in the format of: redis://:\[password\]@\[redishost\]:\[redisport\] |                                                                                                                                                                                       |
 
 ### Celery Configuration
-| Name                                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                                         | Defaults                                                                                                                              |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| BASEROW\_CELERY\_BEAT\_STARTUP\_DELAY      | The number of seconds the celery beat worker sleeps before starting up.                                                                                                                                                                                                                                                                                                                                                                             | 15                                                                                                                                    |
-| BASEROW\_CELERY\_BEAT\_DEBUG\_LEVEL        | The logging level for the celery beat service.                                                                                                                                                                                                                                                                                                                                                                                                      | INFO                                                                                                                                  |
-| BASEROW\_AMOUNT\_OF\_WORKERS               | The number of concurrent celery worker processes used to process asynchronous tasks. If not set will default to the number of available cores. Each celery process uses memory, to reduce Baserow's memory footprint consider setting and reducing this variable. The export worker also runs AI assistant replies, one per process, so with 1 a reply waits for running exports and replies. Raise it if several people use the assistant at once. | 1 for the All-in-one, Heroku and Cloudron images. Defaults to empty and hence the number of available cores in the standalone images. |
-| BASEROW\_RUN\_MINIMAL                      | When BASEROW\_AMOUNT\_OF\_WORKERS is 1 and this is set to a non empty value Baserow will not run the export-worker but instead run both the celery export and normal tasks on the normal celery worker. Set this to lower the memory usage of Baserow in expense of performance. AI assistant replies then also run on that worker, so other background tasks, including real-time updates, wait while a reply is generated.                        |                                                                                                                                       |
-| BASEROW\_MAX\_HEALTHY\_CELERY\_QUEUE\_SIZE | Used as maximum values in the `/api/_health/celery-queue/?queue=celery&queue=export` endpoint. If the number of tasks in the queue exceeds this value, then the health check fails.                                                                                                                                                                                                                                                                 | 10                                                                                                                                    |
+
+| Name | Description | Default |
+| ---- | ----------- | ------- |
+| BASEROW_CELERY_BEAT_STARTUP_DELAY | Seconds celery beat waits before starting. | 15 |
+| BASEROW_CELERY_BEAT_DEBUG_LEVEL | Log level for celery beat. | INFO |
+| BASEROW_AMOUNT_OF_WORKERS | Concurrent task slots **per worker**. Each slot is a child process on prefork or a thread on threads. | 1 on all-in-one, Heroku, Render and Cloudron. Standalone images use the available CPU count. |
+| BASEROW_CELERY_POOL | Pool for the Docker `celery-worker` and `celery-exportworker` commands. Set to `threads` to opt in to Baserow's threaded pool. | prefork |
+| BASEROW_RUN_MINIMAL | A nonempty value combines both workers only when `BASEROW_AMOUNT_OF_WORKERS=1`, regardless of pool. Higher concurrency starts separate workers. Keep both settings consistent across worker services. | Unset in standalone images |
+| BASEROW_MAX_HEALTHY_CELERY_QUEUE_SIZE | `/api/_health/celery-queue/?queue=celery&queue=export` returns 503 when any requested queue reaches this many waiting tasks. | 10 |
+
+#### Threaded workers
+
+Set `BASEROW_CELERY_POOL=threads` on individual worker containers to mix
+threaded and prefork workers in one deployment. Leave minimal mode unset
+when configuring the workers independently. With `BASEROW_AMOUNT_OF_WORKERS=3`
+and both workers on threads, each worker runs three task slots in its own
+process, for six slots in total, even in minimal mode.
+
+For raw Celery commands, use
+`-P custom` with `CELERY_CUSTOM_WORKER_POOL=baserow.config.celery:ThreadsPool`.
+After deployment, use `celery -A baserow inspect active_queues` to verify that
+each queue has a consumer. In combined mode, the export service skips its
+health check, so verify that `celery-worker` consumes `export` and `chat_run`.
+Check pool types with `celery -A baserow inspect stats`.
+
+Size concurrency against PostgreSQL and Redis connection limits. Each busy thread
+can open a connection per database alias it uses. On Heroku and Render, set
+`BASEROW_AMOUNT_OF_GUNICORN_WORKERS` explicitly to tune web concurrency independently.
+Threaded tasks that exceed a hard time limit can still occupy a slot while waiting
+on external I/O. A worker can respond to a ping while every slot is blocked.
+Monitor queue wait and task completions alongside worker health. Use prefork
+for tasks that require forced termination.
+[Time-limit behavior](../decisions/018-celery-threads-and-task-time-limits.md)
 
 ### Webhook Configuration
 | Name                                                   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Defaults   |
