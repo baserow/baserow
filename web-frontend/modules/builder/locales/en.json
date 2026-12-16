@@ -33,6 +33,16 @@
     "errorWorkflowActionDispatch": "The \"{name}\" action failed: ",
     "errorDataSourceDispatch": "Failed to load \"{name}\" data: "
   },
+  "dataRestrictions": {
+    "source": "In the data source “{name}”",
+    "sourceFilter": "In the filter of “{name}”",
+    "sourceSelfTag": "Self-reference",
+    "sourceSelf": "A data source can’t use its own results.",
+    "sourceSharedTag": "Page only",
+    "sourceShared": "Shared data sources run on every page and can’t use data sources from a specific page.",
+    "sourceOrderTag": "Loads later",
+    "sourceOrder": "This data source loads after “{target}”. Move it above “{target}” to use its results here."
+  },
   "dataProviderType": {
     "dataSource": "Data records",
     "dataSourceContext": "Available options",

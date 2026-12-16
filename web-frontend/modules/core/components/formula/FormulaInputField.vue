@@ -6,6 +6,8 @@
         ref="formulaEditorSurface"
         class="formula-input-field__editor"
         @click="handleEditorClick"
+        @keydown.tab.exact="onEditorTab"
+        @keyup.esc="onExplorerEscape"
       >
         <EditorContent
           :id="forInput"
@@ -74,6 +76,7 @@
       ref="formulaInputExplorerContext"
       :node-selected="nodeSelected"
       :reveal-node="revealNode"
+      :get-restrictions="getRestrictions"
       :loading="loading"
       :mode="activeMode"
       :has-value="Boolean(value && value.length)"
@@ -82,6 +85,7 @@
       :enabled-modes="enabledModes"
       :format="format"
       :format-options="formatOptions"
+      @keyup.esc="onExplorerEscape"
       @node-selected="handleNodeSelected"
       @node-unselected="unSelectNode"
       @example-click="handleExampleSelected"
@@ -246,6 +250,8 @@ export default {
     return {
       nodesHierarchy: computed(() => this.nodesHierarchy),
       getMissingNodeName: (pathParts) => this.getMissingNodeName?.(pathParts),
+      getPathRestriction: (pathParts) =>
+        this.validationContext.getPathRestriction?.(pathParts),
     }
   },
   inject: {
@@ -293,6 +299,10 @@ export default {
     getMissingNodeName: {
       type: Function,
       required: false,
+      default: null,
+    },
+    getRestrictions: {
+      type: Function,
       default: null,
     },
     allowNodeSelection: {
@@ -605,6 +615,8 @@ export default {
     isFocused(newValue) {
       if (!newValue) {
         this.revealNode = null
+      } else if (this.validationContext.getPathRestriction) {
+        this.revalidateFormula()
       }
     },
     // The `input` event only fires for valid formulas, so parents that must
@@ -752,6 +764,7 @@ export default {
       this.isEditorInitialized = true
 
       this.editor.on('data-node-clicked', this.dataNodeClicked)
+      this.editor.on('data-restriction-changed', this.revalidateFormula)
       this.editor.on('formula-node-clicked', this.formulaNodeClicked)
     },
     recreateEditor(formula = null) {
@@ -910,6 +923,21 @@ export default {
         return
       }
       this.editor.commands.insertFormulaFragment(fragment)
+    },
+    onEditorTab(event) {
+      if (this.$refs.formulaInputExplorerContext?.focusSearch()) {
+        event.preventDefault()
+      }
+    },
+    onExplorerEscape(event) {
+      const explorer = this.$refs.formulaInputExplorerContext
+      if (!explorer) return
+      // The enclosing modal also listens on keyup.
+      event.stopPropagation()
+      if (!explorer.back()) {
+        this.editor.view.focus()
+        this.editor.commands.hideContext()
+      }
     },
     onContextMouseDown() {
       this.editor?.commands.handleContextMouseDown()

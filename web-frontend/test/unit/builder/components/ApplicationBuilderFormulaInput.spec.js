@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { nextTick, reactive } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
@@ -12,6 +13,7 @@ describe('ApplicationBuilderFormulaInput', () => {
   })
 
   afterEach(async () => {
+    vi.useRealTimers()
     await testApp.afterEach()
   })
 
@@ -66,6 +68,232 @@ describe('ApplicationBuilderFormulaInput', () => {
     const wrapper = await mountExplorer({ builder, page }, ['data_source'])
     return { wrapper, page }
   }
+
+  const mountSourceEditor = async ({ shared = false, formula = '' } = {}) => {
+    const source = (id, name) => ({
+      id,
+      name,
+      type: 'local_baserow_get_row',
+      schema: {
+        type: 'object',
+        properties: { field_1: { type: 'string', title: 'Amount' } },
+      },
+    })
+    const page = reactive({
+      id: 1,
+      _: {},
+      dataSources: [
+        source(8, 'Customers'),
+        source(9, 'Order lines'),
+        source(10, 'Invoices'),
+      ],
+      contents: { 8: { Amount: 0 } },
+    })
+    const sharedPage = reactive({
+      id: 2,
+      shared: true,
+      _: {},
+      dataSources: [source(11, 'Settings')],
+      contents: {},
+    })
+    const builder = {
+      pages: [
+        page,
+        sharedPage,
+        { id: 3, dataSources: [source(12, 'Other page')] },
+      ],
+    }
+    const owner = shared ? sharedPage : page
+    const dataSource = shared ? sharedPage.dataSources[0] : page.dataSources[1]
+    const wrapper = await testApp.mount(ApplicationBuilderFormulaInput, {
+      props: {
+        value: { formula, mode: 'simple', format: 'markdown' },
+        allowedFormats: ['plain', 'markdown'],
+        dataProvidersAllowed: ['data_source'],
+      },
+      global: {
+        stubs: { Teleport: false },
+        provide: {
+          applicationContext: { builder, page: owner, dataSource },
+          currentPage: page,
+          elementPage: owner,
+          serviceFilterForm: {},
+        },
+      },
+    })
+    await wrapper.get('.formula-input-field__editor').trigger('click')
+    await flushPromises()
+    return { wrapper, page }
+  }
+
+  test('explains unavailable sources separately and restores the expanded tree', async () => {
+    const { wrapper } = await mountSourceEditor()
+    const body = testApp.body
+    await row('data_source.8').trigger('click')
+    expect(preview('data_source.8.field_1').text()).toBe('0')
+    expect(body.get('.node-explorer__restrictions').text()).toContain(
+      'nodeExplorer.unavailableCount - 2'
+    )
+    const viewport = body.get('.node-explorer-tab__scrollable').element
+    viewport.scrollTop = 42
+    const why = body.get('.node-explorer__restrictions button')
+    await why.trigger('click')
+    const panel = body.get('.node-explorer-restrictions')
+    expect(panel.text()).toContain('dataRestrictions.sourceFilter')
+    expect(panel.text()).toContain('Order lines')
+    expect(panel.text()).not.toContain('Invoices')
+    const groups = panel.findAll('[aria-expanded]')
+    expect(groups.map((group) => group.attributes('aria-expanded'))).toEqual([
+      'true',
+      'false',
+    ])
+    await groups[1].trigger('click')
+    expect(panel.text()).toContain('Invoices')
+    const tags = panel.findAll('[tabindex="0"]')
+    expect(tags.map((tag) => tag.attributes('aria-label'))).toEqual([
+      'dataRestrictions.sourceSelf',
+      'dataRestrictions.sourceOrder',
+    ])
+    await panel.get('.node-explorer-restrictions__item').trigger('click')
+    expect(wrapper.emitted('input')).toBeUndefined()
+    expect(body.text()).not.toContain(
+      'formulaInputExplorerContext.useAdvancedInput'
+    )
+    expect(body.get('.formula-input-explorer-context__format').exists()).toBe(
+      true
+    )
+    await panel.get('.node-explorer-restrictions__back').trigger('click')
+    await nextTick()
+    expect(document.activeElement).toBe(
+      body.get('.node-explorer__restrictions button').element
+    )
+    expect(body.get('.node-explorer-tab__scrollable').element.scrollTop).toBe(
+      42
+    )
+    expect(preview('data_source.8.field_1').text()).toBe('0')
+    expect(body.text()).toContain(
+      'formulaInputExplorerContext.useAdvancedInput'
+    )
+  })
+
+  test.each([false, true])(
+    'searches only source names and separates locked matches (shared owner: %s)',
+    async (shared) => {
+      const { wrapper, page } = await mountSourceEditor({ shared })
+      const body = testApp.body
+      const input = body.get('.select__search-input')
+      vi.useFakeTimers()
+      const search = async (term) => {
+        await input.setValue(term)
+        await vi.advanceTimersByTimeAsync(300)
+      }
+      const matches = () => body.find('.node-explorer-tab__unavailable')
+      await search('  INV ')
+      expect(body.text()).toContain('nodeExplorer.noUsableResults')
+      expect(matches().text()).toContain('Invoices')
+      expect(matches().text()).toContain('dataProviderType.dataSource')
+      expect(matches().text()).toContain(
+        shared
+          ? 'dataRestrictions.sourceShared'
+          : 'dataRestrictions.sourceOrder'
+      )
+      expect(body.text()).not.toContain(
+        'formulaInputExplorerContext.useAdvancedInput'
+      )
+      expect(body.get('.formula-input-explorer-context__format').exists()).toBe(
+        true
+      )
+      await matches().get('li').trigger('click')
+      expect(wrapper.emitted('input')).toBeUndefined()
+      await search('Amount')
+      expect(matches().exists()).toBe(false)
+      if (shared) {
+        expect(body.text()).toContain('nodeExplorer.noResults')
+        await body
+          .get('.node-explorer__content--empty .button')
+          .trigger('click')
+        expect(input.element.value).toBe('')
+        expect(body.get('.node-explorer__restrictions').text()).toContain(
+          'nodeExplorer.unavailableCount - 4'
+        )
+      } else {
+        expect(row('data_source.8.field_1').text()).toContain('Amount')
+        page.dataSources[0].name = 'Invoice customers'
+        await search('inv')
+        expect(body.text()).not.toContain('nodeExplorer.noUsableResults')
+        expect(row('data_source.8').text()).toContain('Invoice customers')
+        expect(matches().text()).toContain('Invoices')
+      }
+      expect(wrapper.emitted('input')).toBeUndefined()
+    }
+  )
+
+  test('keeps focus in the teleported explorer and handles Escape before a parent modal', async () => {
+    const { wrapper } = await mountSourceEditor()
+    const body = testApp.body
+    const editor = wrapper.get('.ProseMirror')
+    editor.element.focus()
+    const search = body.get('.select__search-input')
+    search.element.focus()
+    await nextTick()
+    expect(document.activeElement).toBe(search.element)
+    const why = body.get('.node-explorer__restrictions button')
+    await why.trigger('click')
+    const tag = body.get('.node-explorer-restrictions__tag')
+    tag.element.focus()
+    expect(body.get('.tooltip__content').text()).toBe(
+      'dataRestrictions.sourceSelf'
+    )
+    const escape = async (target) => {
+      await target.trigger('keydown', { key: 'Escape' })
+      await target.trigger('keyup', { key: 'Escape' })
+      await nextTick()
+    }
+    const modal = vi.fn()
+    window.addEventListener('keyup', modal)
+    try {
+      await escape(tag)
+      expect(body.find('.node-explorer-restrictions').exists()).toBe(false)
+      expect(document.activeElement).toBe(why.element)
+      await escape(why)
+      expect(body.find('.formula-input-explorer-context').exists()).toBe(false)
+      expect(modal).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('keyup', modal)
+    }
+  })
+
+  test('diagnoses a saved source path and clears the error after a move without saving', async () => {
+    const { wrapper, page } = await mountSourceEditor({
+      formula: "get('data_source.10.field_1')",
+    })
+    const body = testApp.body
+    const chip = () => wrapper.get('.get-formula-component')
+    expect(body.get('.formula-input-error-context').text()).toContain(
+      'dataRestrictions.sourceOrder'
+    )
+    expect(chip().text()).toContain('Invoices')
+    page.dataSources[2].name = 'Renamed'
+    await nextTick()
+    expect(chip().text()).toContain('Renamed')
+    await testApp.store.dispatch('dataSource/forceMove', {
+      page,
+      dataSourceId: 10,
+      beforeDataSourceId: 9,
+    })
+    await nextTick()
+    expect(wrapper.find('.formula-input-field--error').exists()).toBe(false)
+    expect(chip().classes()).not.toContain('get-formula-component--error')
+    expect(row('data_source.10').text()).toContain('Renamed')
+    expect(body.get('.node-explorer__restrictions').text()).toContain(
+      'nodeExplorer.unavailableCount - 1'
+    )
+    page.dataSources.splice(1, 1)
+    await nextTick()
+    expect(chip().classes()).toContain('get-formula-component--error')
+    expect(chip().text()).toContain('data_source_10')
+    expect(wrapper.emitted('input')).toBeUndefined()
+  })
 
   test('previews loaded fields on demand and inserts the reference', async () => {
     let reads = 0

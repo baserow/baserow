@@ -53,3 +53,114 @@
     right: 0;
   }
 }
+
+.node-explorer__restrictions {
+  border-top: 1px solid $palette-neutral-200;
+  padding: 8px 16px;
+  color: $palette-neutral-900;
+  font-size: 12px;
+  flex-shrink: 0;
+
+  @include flex-align-items(6px);
+
+  .button-text {
+    margin-left: auto;
+  }
+}
+
+.node-explorer-restrictions {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.node-explorer-restrictions__header {
+  padding: 12px;
+  border-bottom: 1px solid $palette-neutral-200;
+
+  @include flex-align-items(8px);
+}
+
+.node-explorer-restrictions__location {
+  color: $palette-neutral-900;
+  font-size: 12px;
+}
+
+.node-explorer-restrictions__groups {
+  padding: 6px 12px 12px;
+  overflow: hidden auto;
+}
+
+.node-explorer-restrictions__heading {
+  justify-content: space-between;
+
+  @include flex-align-items(8px);
+}
+
+.node-explorer-restrictions__back,
+.node-explorer-restrictions__toggle {
+  border: none;
+  background: none;
+  padding: 6px 4px;
+  cursor: pointer;
+  color: $palette-neutral-1200;
+  font-size: inherit;
+  font-weight: 500;
+  text-align: left;
+
+  @include flex-align-items(6px);
+  @include rounded($rounded);
+
+  &:hover {
+    background-color: $palette-neutral-100;
+  }
+}
+
+.node-explorer-restrictions__back i {
+  font-size: 16px;
+}
+
+.node-explorer-restrictions__tag {
+  background-color: $palette-neutral-100;
+  color: $palette-neutral-1000;
+  cursor: help;
+  padding: 0 6px;
+  font-size: 11px;
+
+  @include rounded($rounded);
+}
+
+.node-explorer-restrictions__item {
+  padding: 3px 0 3px 22px;
+  color: $palette-neutral-800;
+
+  @include flex-align-items(6px);
+}
+
+.node-explorer-tab__unavailable {
+  border-top: 1px solid $palette-neutral-200;
+  padding: 12px 16px;
+  color: $palette-neutral-900;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  li {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  i {
+    margin-top: 3px;
+  }
+}

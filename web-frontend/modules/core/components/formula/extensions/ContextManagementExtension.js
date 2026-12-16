@@ -127,8 +127,13 @@ export const ContextManagementExtension = Extension.create({
               }
               return false
             },
-            blur: (_view, _event) => {
-              if (this.storage.ignoreNextBlur) {
+            blur: (_view, event) => {
+              // Tab and programmatic focus can enter the teleported explorer
+              // without a preceding mousedown.
+              if (
+                this.storage.ignoreNextBlur ||
+                this.options.getContextEl()?.contains(event.relatedTarget)
+              ) {
                 this.storage.ignoreNextBlur = false
                 return false
               }

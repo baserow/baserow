@@ -8,16 +8,47 @@
     :hide-on-click-outside="false"
   >
     <NodeExplorer
+      v-show="!explaining"
+      ref="explorer"
       :node-selected="nodeSelected"
       :reveal-node="revealNode"
       :mode="mode"
-      :nodes-hierarchy="nodesHierarchy"
+      :nodes-hierarchy="explorerHierarchy"
       :allow-node-selection="allowNodeSelection"
       :loading="loading"
+      @view-change="view = $event"
       @node-selected="$emit('node-selected', $event)"
       @node-unselected="$emit('node-unselected')"
       @example-click="$emit('example-click', $event)"
     />
+    <NodeExplorerRestrictions
+      v-if="explaining"
+      :items="restrictions.items"
+      :location="restrictions.location"
+      @back="back"
+    />
+    <div
+      v-if="!loading && view === 'data' && restrictedCount"
+      v-show="!explaining"
+      class="node-explorer__restrictions"
+    >
+      <i class="iconoir-lock" aria-hidden="true" />
+      {{
+        $t(
+          'nodeExplorer.unavailableCount',
+          { count: restrictedCount },
+          restrictedCount
+        )
+      }}
+      <ButtonText
+        ref="seeWhy"
+        size="small"
+        button-type="button"
+        @click="explaining = true"
+      >
+        {{ $t('nodeExplorer.seeWhy') }}
+      </ButtonText>
+    </div>
     <div v-if="showFooter" class="formula-input-explorer-context__footer">
       <ButtonText
         v-if="modeToggleEnabled"
@@ -65,6 +96,7 @@
 
 <script>
 import context from '@baserow/modules/core/mixins/context'
+import NodeExplorerRestrictions from '@baserow/modules/core/components/nodeExplorer/NodeExplorerRestrictions'
 import NodeExplorer from '@baserow/modules/core/components/nodeExplorer/NodeExplorer'
 import FormulaInputModeChangeModal from '@baserow/modules/core/components/formula/FormulaInputModeChangeModal'
 import {
@@ -76,6 +108,7 @@ export default {
   name: 'FormulaInputExplorerContext',
   components: {
     NodeExplorer,
+    NodeExplorerRestrictions,
     FormulaInputModeChangeModal,
   },
   mixins: [context],
@@ -92,6 +125,10 @@ export default {
     revealNode: {
       type: Object,
       required: false,
+      default: null,
+    },
+    getRestrictions: {
+      type: Function,
       default: null,
     },
     nodesHierarchy: {
@@ -165,12 +202,45 @@ export default {
   ],
   data() {
     return {
-      searchQuery: '',
-      tabs: [],
-      isModalVisible: false,
+      view: null,
+      explaining: false,
     }
   },
   computed: {
+    restrictions() {
+      return this.getRestrictions?.()
+    },
+    restrictedCount() {
+      return this.restrictions?.items.length || 0
+    },
+    explorerHierarchy() {
+      if (!this.restrictedCount) return this.nodesHierarchy
+      const data = this.nodesHierarchy.find((node) => node.type === 'data')
+      const restrictedItems = this.restrictions.items
+      if (!data) {
+        return [
+          {
+            name: this.$t('runtimeFormulaTypes.formulaTypeData'),
+            type: 'data',
+            nodes: [],
+            restrictedItems,
+          },
+          ...this.nodesHierarchy,
+        ]
+      }
+
+      // Keep the tree mounted so expanded array indexes and scroll survive
+      // the round trip, but stop resolving examples while it's hidden.
+      return this.nodesHierarchy.map((node) =>
+        node === data
+          ? {
+              ...data,
+              restrictedItems,
+              getValue: this.explaining ? null : data.getValue,
+            }
+          : node
+      )
+    },
     /**
      * The footer button switches between the simple and advanced modes, so it
      * is only shown when both are enabled. An input restricted to one mode
@@ -178,6 +248,8 @@ export default {
      */
     modeToggleEnabled() {
       return (
+        !this.explaining &&
+        this.view !== 'search' &&
         this.enabledModes.includes('simple') &&
         this.enabledModes.includes('advanced')
       )
@@ -202,17 +274,9 @@ export default {
     },
   },
   watch: {
-    mode() {
-      this.$nextTick(() => {
-        this.activeTabIndex = 0
-      })
+    restrictedCount(count) {
+      if (!count) this.explaining = false
     },
-    activeTabIndex() {
-      this.searchQuery = ''
-    },
-  },
-  created() {
-    this.tabs = this.nodes
   },
   methods: {
     show(
@@ -233,27 +297,16 @@ export default {
     hide() {
       this.$refs.context.hide()
     },
-    getTabTitle(tabName) {
-      const titleMap = {
-        Functions: this.$t('formulaInputExplorerContext.functions'),
-        Operators: this.$t('formulaInputExplorerContext.operators'),
-      }
-      return titleMap[tabName] || tabName
+    focusSearch() {
+      return !this.explaining && this.$refs.explorer?.focusSearch()
     },
-
-    getFilteredItems(items, tabName) {
-      if (!items || !this.searchQuery) {
-        return items || []
-      }
-
-      return items.filter(
-        (item) =>
-          item.name.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
-          (item.description &&
-            item.description
-              .toLowerCase()
-              .includes(this.searchQuery.toLowerCase()))
+    back() {
+      if (!this.explaining) return false
+      this.explaining = false
+      this.$nextTick(() =>
+        this.$refs.seeWhy?.$el.focus({ preventScroll: true })
       )
+      return true
     },
     toggleMode() {
       if (this.mode === 'advanced') {

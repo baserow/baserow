@@ -7,10 +7,12 @@
     :format="localFormat"
     :loading="dataExplorerLoading"
     :nodes-hierarchy="nodesHierarchy"
+    :get-restrictions="getRestrictions"
     :get-missing-node-name="getMissingNodeName"
     :context-position="isInSidePanel ? 'left' : 'bottom'"
     :validation-context="{
       dataProviderRegistry: dataProviders,
+      getPathRestriction,
       applicationContext,
     }"
     @input="updatedFormulaStr"
@@ -31,6 +33,7 @@ import {
   getDataNodesFromDataProvider,
   getSampleValueFromDataProviders,
 } from '@baserow/modules/core/utils/dataProviders'
+import { useDataRestrictions } from '@baserow/modules/builder/composables/useDataRestrictions'
 import { useApplicationContext } from '@baserow/modules/builder/composables/useApplicationContext'
 import { BASEROW_FORMULA_FORMAT_PLAIN } from '@baserow/modules/core/formula/constants'
 
@@ -58,6 +61,9 @@ const props = defineProps({
 })
 
 const { applicationContext } = useApplicationContext(props)
+
+const { getRestrictions, getPathRestriction } =
+  useDataRestrictions(applicationContext)
 
 const elementPage = inject('elementPage')
 

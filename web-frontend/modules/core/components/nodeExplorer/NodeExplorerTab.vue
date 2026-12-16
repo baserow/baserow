@@ -2,6 +2,7 @@
   <div class="node-explorer-tab">
     <SelectSearch
       v-if="!hierarchyNode.empty"
+      ref="search"
       :value="modelValue"
       :placeholder="$t('action.search')"
       @input="$emit('update:modelValue', $event)"
@@ -12,7 +13,13 @@
       class="node-explorer-tab__scrollable"
       @scroll="scrollTop = $event.target.scrollTop"
     >
-      <div v-if="emptyResults" class="node-explorer__content--empty">
+      <div
+        v-if="emptyResults && restrictedMatches.length"
+        class="node-explorer__content--empty"
+      >
+        {{ $t('nodeExplorer.noUsableResults', { query: debouncedSearch }) }}
+      </div>
+      <div v-else-if="emptyResults" class="node-explorer__content--empty">
         <span>{{ $t('nodeExplorer.noResults') }}</span>
         <Button
           size="small"
@@ -24,10 +31,15 @@
         </Button>
       </div>
       <div
-        v-else-if="hierarchyNode.empty"
+        v-else-if="
+          hierarchyNode.empty ||
+          (hierarchyNode.restrictedItems && !hierarchyNode.nodes.length)
+        "
         class="node-explorer__content--empty"
       >
-        <span>{{ hierarchyNode.emptyText }}</span>
+        <span>{{
+          hierarchyNode.emptyText || $t('nodeExplorer.noDataAvailable')
+        }}</span>
       </div>
       <div
         v-else
@@ -61,6 +73,21 @@
             @example-click="$emit('example-click', $event)"
           />
         </template>
+      </div>
+      <div
+        v-if="restrictedMatches.length"
+        class="node-explorer-tab__unavailable"
+      >
+        <strong>{{ $t('nodeExplorer.unavailableMatches') }}</strong>
+        <ul>
+          <li v-for="item in restrictedMatches" :key="item.key">
+            <i class="iconoir-lock" aria-hidden="true" />
+            <div>
+              <strong>{{ item.name }}</strong> · {{ item.providerName }}
+              <div>{{ item.explanation }}</div>
+            </div>
+          </li>
+        </ul>
       </div>
     </div>
   </div>
@@ -132,6 +159,12 @@ export default {
     }
   },
   computed: {
+    restrictedMatches() {
+      if (!this.debouncedSearch) return []
+      return (this.hierarchyNode.restrictedItems || []).filter((item) =>
+        item.name.toLowerCase().includes(this.debouncedSearch)
+      )
+    },
     // Flatten only open branches. Keep values out of the list so scrolling
     // and sample updates never have to rebuild the tree.
     tree() {
@@ -228,6 +261,11 @@ export default {
     this.dimensions.targetElement = this.$refs.viewport
   },
   methods: {
+    focusSearch() {
+      if (!this.$refs.search) return false
+      this.$refs.search.focus()
+      return true
+    },
     // Mount the requested row (or its closest available parent) before
     // NodeExplorer scrolls it into view and starts the highlight animation.
     scrollToOffscreenPath(paths) {

@@ -114,7 +114,13 @@ export default {
         ['none', 'all', 'array', 'object', 'value'].includes(value),
     },
   },
-  emits: ['node-selected', 'node-toggled', 'node-unselected', 'example-click'],
+  emits: [
+    'view-change',
+    'node-selected',
+    'node-toggled',
+    'node-unselected',
+    'example-click',
+  ],
   data() {
     return {
       activeTabIndex: 0,
@@ -137,6 +143,11 @@ export default {
       }
       return this.nodesHierarchy
     },
+    view() {
+      return this.search?.trim()
+        ? 'search'
+        : this.filteredNodesHierarchy[this.activeTabIndex]?.type
+    },
     isSearching() {
       return Boolean(this.debouncedSearch)
     },
@@ -157,6 +168,12 @@ export default {
     },
   },
   watch: {
+    view: {
+      immediate: true,
+      handler(view) {
+        this.$emit('view-change', view)
+      },
+    },
     mode(newMode, oldMode) {
       if (newMode !== oldMode) {
         this.activeTabIndex = 0
@@ -201,7 +218,17 @@ export default {
   mounted() {
     this.onShow()
   },
+  beforeUnmount() {
+    clearTimeout(this.debounceSearch)
+  },
   methods: {
+    activeTab() {
+      // Only the active tab is mounted. A ref inside v-for is an array.
+      return Array.isArray(this.$refs.tab) ? this.$refs.tab[0] : this.$refs.tab
+    },
+    focusSearch() {
+      return this.activeTab()?.focusSearch()
+    },
     resetSearch(newTabIndex) {
       this.search = null
       this.debouncedSearch = null
@@ -348,11 +375,7 @@ export default {
      */
     scrollToPath(path, retries = 10) {
       const paths = this.getPathAndParents(path).reverse()
-      // Only the active tab is mounted. A ref inside v-for is an array.
-      const tab = Array.isArray(this.$refs.tab)
-        ? this.$refs.tab[0]
-        : this.$refs.tab
-      if (tab?.scrollToOffscreenPath(paths)) {
+      if (this.activeTab()?.scrollToOffscreenPath(paths)) {
         this.$nextTick(() => this.scrollToPath(path, retries))
         return
       }
