@@ -1190,10 +1190,11 @@ export class PreviousActionDataProviderType extends DataProviderType {
     if (!action?.service) {
       return undefined
     }
-    const { serviceType } = this.app.$registry.get(
+    const { serviceType, returnsData } = this.app.$registry.get(
       'workflowAction',
       action.type
     )
+    if (returnsData === false) return undefined
     const isList = serviceType.returnsList(action.service)
     const sample = serviceType.getSampleData(action.service)
     if (
@@ -1216,6 +1217,7 @@ export class PreviousActionDataProviderType extends DataProviderType {
         'workflowAction',
         workflowAction.type
       )
+      if (actionType.returnsData === false) return null
       return actionType.getDataSchema(workflowAction)
     }
     return null

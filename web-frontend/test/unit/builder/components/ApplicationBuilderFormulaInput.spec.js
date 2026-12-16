@@ -167,6 +167,7 @@ describe('ApplicationBuilderFormulaInput', () => {
         dataProvidersAllowed: providers,
       },
       global: {
+        stubs: { Teleport: false },
         provide: {
           applicationContext: { builder, page, ...context },
           currentPage,
@@ -874,6 +875,180 @@ describe('ApplicationBuilderFormulaInput', () => {
       "get('form_data.2')"
     )
     expect(passwordReads).toBe(0)
+  })
+
+  const action = (id, type, options = {}) => ({
+    id,
+    element_id: 3,
+    type,
+    order: id,
+    event: 'click',
+    ...options,
+  })
+
+  const rowAction = (id, type, options = {}) =>
+    action(id, type, {
+      service: {
+        type: `local_baserow_${type}`,
+        schema: {
+          type: 'object',
+          properties: { field_1: { title: 'Name', type: 'string' } },
+        },
+      },
+      ...options,
+    })
+
+  test('hides Delete row results even when the service has a table schema', async () => {
+    const target = element(3, 'button')
+    const deletion = rowAction(1, 'delete_row')
+    const readSample = vi.fn(() => ({ data: { Name: 'Deleted' } }))
+    Object.defineProperty(deletion.service, 'sample_data', { get: readSample })
+    const page = editorPage(1, [target], {
+      workflowActions: [deletion, rowAction(2, 'update_row')],
+    })
+    const wrapper = await openEditor({
+      page,
+      context: { element: target, workflowAction: page.workflowActions[1] },
+      providers: ['previous_action'],
+      formula: "get('previous_action.1.field_1')",
+    })
+    const body = testApp.body
+    expect(body.find('[data-node-path="previous_action.1"]').exists()).toBe(
+      false
+    )
+    expect(body.get('.formula-input-error-context').text()).toContain(
+      'dataRestrictions.actionNoOutput'
+    )
+    expect(wrapper.get('.get-formula-component').text()).toContain(
+      'serviceType.localBaserowDeleteRow'
+    )
+    expect(readSample).not.toHaveBeenCalled()
+    expect(wrapper.emitted('input')).toBeUndefined()
+  })
+
+  test('diagnoses later actions and clears the error after a move without saving', async () => {
+    const target = element(3, 'button')
+    const page = editorPage(1, [target], {
+      workflowActions: [
+        rowAction(1, 'create_row'),
+        rowAction(2, 'update_row'),
+        rowAction(3, 'create_row'),
+        rowAction(4, 'create_row'),
+        rowAction(5, 'create_row', { element_id: 4 }),
+      ],
+    })
+    const wrapper = await openEditor({
+      page,
+      context: { element: target, workflowAction: page.workflowActions[1] },
+      providers: ['previous_action'],
+      formula: "get('previous_action.3.field_1')",
+    })
+    const body = testApp.body
+    expect(body.get('.formula-input-error-context').text()).toContain(
+      'dataRestrictions.actionOrder'
+    )
+    expect(row('previous_action.1').text()).toContain(
+      'dataProviderType.requiresTesting'
+    )
+    const panel = await seeWhy(3)
+    expect(panel.get('.node-explorer-restrictions__location').text()).toBe(
+      'dataRestrictions.action'
+    )
+    expect(
+      panel.findAll('[tabindex="0"]').map((tag) => tag.attributes('aria-label'))
+    ).toEqual(['dataRestrictions.actionSelf', 'dataRestrictions.actionOrder'])
+    expect(
+      panel
+        .findAll('.node-explorer-restrictions__item')
+        .map((item) => item.text())
+    ).toEqual([
+      'serviceType.localBaserowUpdateRow',
+      'serviceType.localBaserowCreateRow',
+      'serviceType.localBaserowCreateRow',
+    ])
+    await panel.get('.node-explorer-restrictions__back').trigger('click')
+    await testApp.store.dispatch('builderWorkflowAction/forceOrder', {
+      page,
+      elementId: target.id,
+      order: [1, 3, 2, 4],
+    })
+    await nextTick()
+    expect(wrapper.find('.formula-input-field--error').exists()).toBe(false)
+    expect(wrapper.get('.get-formula-component').classes()).not.toContain(
+      'get-formula-component--error'
+    )
+    expect(row('previous_action.3').text()).toContain(
+      'dataProviderType.requiresTesting'
+    )
+    expect(body.get('.node-explorer__restrictions').text()).toContain(
+      'nodeExplorer.unavailableCount - 2'
+    )
+    expect(wrapper.emitted('input')).toBeUndefined()
+  })
+
+  test('names other table events and never suggests reordering actions without output', async ({
+    onTestFinished,
+  }) => {
+    const target = element(3, 'table')
+    target.fields = ['Pay', 'Ship', 'Cancel'].map((name) => ({
+      type: 'button',
+      uid: name.toLowerCase(),
+      name,
+    }))
+    const page = editorPage(1, [target], {
+      workflowActions: [
+        rowAction(1, 'create_row', { event: 'ship_click' }),
+        rowAction(2, 'update_row', { event: 'pay_click' }),
+        rowAction(3, 'create_row', { event: 'ship_click' }),
+        rowAction(4, 'create_row', { event: 'cancel_click' }),
+        action(5, 'notification', { event: 'pay_click' }),
+        action(6, 'open_page', { event: 'pay_click' }),
+        action(7, 'logout', { event: 'pay_click' }),
+        action(8, 'refresh_data_source', { event: 'pay_click' }),
+      ],
+    })
+    // Keep event labels visible in the test translations.
+    const { $i18n } = testApp.nuxtApp
+    const translate = $i18n.t
+    const translation = vi
+      .spyOn($i18n, 't')
+      .mockImplementation((key, args) =>
+        key === 'dataRestrictions.actionEvent'
+          ? args.event
+          : translate(key, args)
+      )
+    onTestFinished(() => translation.mockRestore())
+    const wrapper = await openEditor({
+      page,
+      context: { element: target, workflowAction: page.workflowActions[1] },
+      providers: ['previous_action'],
+      formula: "get('previous_action.3.field_1')",
+    })
+    const body = testApp.body
+    expect(body.get('.formula-input-error-context').text()).toContain(
+      'eventTypes.clickLabel - Ship'
+    )
+    expect(body.find('[data-node-path]').exists()).toBe(false)
+    const panel = await seeWhy(8)
+    expect(
+      panel.findAll('[tabindex="0"]').map((tag) => tag.attributes('aria-label'))
+    ).toEqual([
+      'eventTypes.clickLabel - Ship',
+      'dataRestrictions.actionSelf',
+      'eventTypes.clickLabel - Cancel',
+      'dataRestrictions.actionNoOutput',
+    ])
+    await panel.get('.node-explorer-restrictions__back').trigger('click')
+    await flushPromises()
+    const search = body.get('.select__search-input')
+    search.element.focus()
+    vi.useFakeTimers()
+    await search.setValue('openPage')
+    await vi.advanceTimersByTimeAsync(300)
+    const matches = body.get('.node-explorer-tab__unavailable')
+    expect(matches.text()).toContain('workflowActionTypes.openPageLabel')
+    expect(matches.text()).toContain('dataRestrictions.actionNoOutput')
+    expect(wrapper.emitted('input')).toBeUndefined()
   })
 
   test('labels previous action test examples and keeps their fields selectable without a sample', async () => {

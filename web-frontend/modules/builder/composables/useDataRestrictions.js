@@ -4,6 +4,7 @@ import {
   DataSourceDataProviderType,
   FormDataProviderType,
   PageParameterDataProviderType,
+  PreviousActionDataProviderType,
 } from '@baserow/modules/builder/dataProviderTypes'
 
 /**
@@ -20,6 +21,7 @@ export function useDataRestrictions(applicationContext, props) {
   const formType = FormDataProviderType.getType()
   const parameterType = PageParameterDataProviderType.getType()
   const recordType = CurrentRecordDataProviderType.getType()
+  const actionType = PreviousActionDataProviderType.getType()
   const activePage = computed(
     () => unref(currentPage) || applicationContext.value.page
   )
@@ -268,6 +270,80 @@ export function useDataRestrictions(applicationContext, props) {
     }
   }
 
+  const actions = computed(() => {
+    const { page, element, workflowAction } = applicationContext.value
+    if (
+      inDataSource.value ||
+      !workflowAction?.id ||
+      !element ||
+      !props.dataProvidersAllowed.includes(actionType)
+    ) {
+      return new Map()
+    }
+    const sorted = $store.getters[
+      'builderWorkflowAction/getElementWorkflowActions'
+    ](page, element.id)
+    return new Map(
+      sorted.map((action, index) => [String(action.id), { action, index }])
+    )
+  })
+
+  const currentAction = computed(() =>
+    actions.value.get(String(applicationContext.value.workflowAction?.id))
+  )
+  const actionName = computed(
+    () => $registry.get('workflowAction', currentAction.value.action.type).label
+  )
+
+  // Table fields and menu items can each define a separate click event.
+  const eventNames = computed(() => {
+    const { element } = applicationContext.value
+    const events = $registry.get('element', element.type).getEvents(element)
+    return new Map(events.map(({ name, label }) => [name, label]))
+  })
+
+  function actionRestriction(id) {
+    const candidate = actions.value.get(id)
+    const current = currentAction.value
+    if (!candidate || !current) return
+    const type = $registry.get('workflowAction', candidate.action.type)
+    const { event } = candidate.action
+    if (event !== current.action.event) {
+      return restriction(actionType, id, type.label, {
+        reason: 'actionEvent',
+        targetId: event,
+        tag: $i18n.t('dataRestrictions.actionEventTag'),
+        explanation: $i18n.t('dataRestrictions.actionEvent', {
+          event: eventNames.value.get(event) || event,
+        }),
+      })
+    }
+    if (type.returnsData === false) {
+      return restriction(actionType, id, type.label, {
+        reason: 'actionNoOutput',
+        tag: $i18n.t('dataRestrictions.actionNoOutputTag'),
+        explanation: $i18n.t('dataRestrictions.actionNoOutput'),
+      })
+    }
+    if (candidate === current) {
+      return restriction(actionType, id, type.label, {
+        reason: 'actionSelf',
+        tag: $i18n.t('dataRestrictions.actionSelfTag'),
+        explanation: $i18n.t('dataRestrictions.actionSelf'),
+      })
+    }
+    if (candidate.index > current.index) {
+      return restriction(actionType, id, type.label, {
+        reason: 'actionOrder',
+        targetId: current.action.id,
+        tag: $i18n.t('dataRestrictions.actionOrderTag'),
+        explanation: $i18n.t('dataRestrictions.actionOrder', {
+          target: actionName.value,
+        }),
+      })
+    }
+  }
+
   function isProviderAllowed(type) {
     if (type === formType && (inDataSource.value || inOptionSuffix.value))
       return false
@@ -300,6 +376,12 @@ export function useDataRestrictions(applicationContext, props) {
         : $i18n.t('dataRestrictions.source', { name })
       for (const id of sources.value.keys()) {
         const item = sourceRestriction(id)
+        if (item) items.push(item)
+      }
+    } else if (currentAction.value) {
+      location = $i18n.t('dataRestrictions.action', { name: actionName.value })
+      for (const id of actions.value.keys()) {
+        const item = actionRestriction(id)
         if (item) items.push(item)
       }
     } else {
@@ -339,6 +421,7 @@ export function useDataRestrictions(applicationContext, props) {
     if (path.length < 2 || path.some((part) => !part)) return
     const [provider, id] = path
     if (provider === sourceType) return sourceRestriction(id)
+    if (provider === actionType) return actionRestriction(id)
     if (provider === recordType) return recordRestriction()
     if (provider === parameterType && path.length === 2)
       return parameterRestriction(id)
