@@ -133,7 +133,17 @@ for (const [menu, trigger, example] of [
     expect(Math.abs(rightInset)).toBeLessThan(1);
     await kuma.click();
     const composer = page.locator(".kuma-inline-prompt__card");
-    await expect(composer.getByRole("button", { name: example })).toBeVisible();
+    const shortcut = composer.getByRole("button", { name: example });
+    await shortcut.click();
+    const highlighted = page.locator(".filters__change-highlight");
+    await expect(highlighted).toContainText("Name");
+    await page
+      .locator(".kuma-inline-prompt__done")
+      .getByRole("button", { name: "Undo" })
+      .click();
+    await expect(highlighted).toHaveCount(0);
+    await kuma.click();
+    await expect(shortcut).toBeVisible();
     await composer.getByRole("textbox").fill(example);
     await composer.getByRole("button", { name: "Chat about this" }).click();
     await expect(

@@ -32,9 +32,14 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useStore } from 'vuex'
+import { DEFAULT_SORT_TYPE_KEY } from '@baserow/modules/database/constants'
 import EditorPrompt from '@baserow/modules/core/components/EditorPrompt'
 import { useEditorPrompt } from '@baserow/modules/core/composables/useEditorPrompt'
-import { viewOrderingSuggestions } from '@baserow/modules/database/utils/fieldSuggestions'
+import {
+  undoableViewSuggestion,
+  viewOrderingSuggestions,
+} from '@baserow/modules/database/utils/fieldSuggestions'
 
 const props = defineProps({
   workspaceId: { type: Number, default: null },
@@ -45,7 +50,8 @@ const props = defineProps({
   editable: Boolean,
   showControls: Boolean,
 })
-defineEmits(['highlight'])
+const emit = defineEmits(['highlight', 'changed'])
+const store = useStore()
 const { t } = useI18n()
 const { $registry, $hasPermission } = useNuxtApp()
 const { component } = useEditorPrompt(() => props.workspaceId)
@@ -59,25 +65,72 @@ const showPrompt = computed(
       props.workspaceId
     )
 )
-const suggestions = computed(() =>
-  viewOrderingSuggestions(
+const suggestions = computed(() => {
+  const { grouping, view, workspaceId } = props
+  const rules = grouping ? view.group_bys : view.sortings
+  const operation = grouping ? 'group_by' : 'sort'
+  const canCreate = $hasPermission(
+    'database.table.view.create_' + operation,
+    view,
+    workspaceId
+  )
+  return viewOrderingSuggestions(
     props.fields.filter((field) => {
       const fieldType = $registry.get('field', field.type)
-      return props.grouping
+      return grouping
         ? fieldType.getCanGroupByInView(field)
         : fieldType.getCanSortInView(field)
     }),
-    props.grouping ? props.view.group_bys : props.view.sortings,
+    rules,
     t,
     {
-      grouping: props.grouping,
-      atLimit: props.atLimit,
+      grouping,
+      atLimit: props.atLimit || !canCreate,
+      canUpdate: (rule) =>
+        $hasPermission(
+          `database.table.view.${operation}.update`,
+          rule,
+          workspaceId
+        ),
       canCreateField: $hasPermission(
         'database.table.create_field',
-        props.view.table,
-        props.workspaceId
+        view.table,
+        workspaceId
       ),
     }
-  )
-)
+  ).map((example) => {
+    if (typeof example === 'string') return example
+    const summary = t(
+      grouping ? 'viewEditor.groupsUpdated' : 'viewEditor.sortsUpdated',
+      { field: example.field.name }
+    )
+    return undoableViewSuggestion(example.label, summary, (groupId) =>
+      applyOrdering(example, groupId)
+    )
+  })
+})
+
+async function applyOrdering({ field, rule, order }, undoRedoActionGroupId) {
+  const { grouping, view } = props
+  const key = grouping ? 'groupBy' : 'sort'
+  if (rule) {
+    await store.dispatch(grouping ? 'view/updateGroupBy' : 'view/updateSort', {
+      [key]: rule,
+      values: { order },
+      undoRedoActionGroupId,
+    })
+  } else {
+    const created = await store.dispatch(
+      grouping ? 'view/createGroupBy' : 'view/createSort',
+      {
+        view,
+        values: { field: field.id, order, type: DEFAULT_SORT_TYPE_KEY },
+        undoRedoActionGroupId,
+      }
+    )
+    rule = created[key]
+  }
+  emit('changed')
+  return { changed_rule_ids: [rule.id] }
+}
 </script>

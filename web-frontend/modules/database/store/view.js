@@ -1227,7 +1227,10 @@ export const actions = {
    * Creates a new sort and adds it to the store right away. If the API call succeeds
    * the row ID will be added, but if it fails it will be removed from the store.
    */
-  async createSort({ getters, commit }, { view, values, readOnly = false }) {
+  async createSort(
+    { getters, commit },
+    { view, values, readOnly = false, undoRedoActionGroupId = null }
+  ) {
     const { $client } = this
 
     // If the order is not provided we are going to choose the ascending order.
@@ -1246,7 +1249,11 @@ export const actions = {
     if (!readOnly) {
       await sortQueue.add(async () => {
         try {
-          const { data } = await SortService($client).create(view.id, values)
+          const { data } = await SortService($client).create(
+            view.id,
+            values,
+            undoRedoActionGroupId
+          )
           commit('FINALIZE_SORT', {
             view,
             oldId: sort.id,
@@ -1274,7 +1281,10 @@ export const actions = {
    * Updates the sort values in the store right away. If the API call fails the
    * changes will be undone.
    */
-  async updateSort({ dispatch, commit }, { sort, values, readOnly = false }) {
+  async updateSort(
+    { dispatch, commit },
+    { sort, values, readOnly = false, undoRedoActionGroupId = null }
+  ) {
     const { $client } = this
     commit('SET_SORT_LOADING', { sort, value: true })
 
@@ -1296,7 +1306,11 @@ export const actions = {
 
     await sortQueue.add(async () => {
       try {
-        await SortService($client).update(sort.id, values)
+        await SortService($client).update(
+          sort.id,
+          values,
+          undoRedoActionGroupId
+        )
         commit('SET_SORT_LOADING', { sort, value: false })
       } catch (error) {
         dispatch('forceUpdateSort', { sort, values: oldValues })
@@ -1394,7 +1408,10 @@ export const actions = {
    * Creates a new groupBy and adds it to the store right away. If the API call succeeds
    * the row ID will be added, but if it fails it will be removed from the store.
    */
-  async createGroupBy({ getters, commit }, { view, values, readOnly = false }) {
+  async createGroupBy(
+    { getters, commit },
+    { view, values, readOnly = false, undoRedoActionGroupId = null }
+  ) {
     const { $client } = this
 
     // If the order is not provided we are going to choose the ascending order.
@@ -1417,7 +1434,11 @@ export const actions = {
     if (!readOnly) {
       await groupByQueue.add(async () => {
         try {
-          const { data } = await GroupByService($client).create(view.id, values)
+          const { data } = await GroupByService($client).create(
+            view.id,
+            values,
+            undoRedoActionGroupId
+          )
           commit('FINALIZE_GROUP_BY', {
             view,
             oldId: groupBy.id,
@@ -1447,7 +1468,7 @@ export const actions = {
    */
   async updateGroupBy(
     { dispatch, commit },
-    { groupBy, values, readOnly = false }
+    { groupBy, values, readOnly = false, undoRedoActionGroupId = null }
   ) {
     const { $client } = this
     commit('SET_GROUP_BY_LOADING', { groupBy, value: true })
@@ -1470,7 +1491,11 @@ export const actions = {
 
     await groupByQueue.add(async () => {
       try {
-        await GroupByService($client).update(groupBy.id, values)
+        await GroupByService($client).update(
+          groupBy.id,
+          values,
+          undoRedoActionGroupId
+        )
         commit('SET_GROUP_BY_LOADING', { groupBy, value: false })
       } catch (error) {
         dispatch('forceUpdateGroupBy', { groupBy, values: oldValues })

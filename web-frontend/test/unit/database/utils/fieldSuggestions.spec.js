@@ -90,28 +90,61 @@ test('only offers an operator change between multiple active top-level condition
   )
 })
 
-test('offers type-aware sorts and groupings within the remaining levels', () => {
+test('sorts numbers and dates descending and text ascending', () => {
+  const sorts = viewOrderingSuggestions(fields.slice(1), [], t, {
+    grouping: false,
+  })
+  expect(sorts).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        label: 'fieldSuggestions.sortHighest Score',
+        order: 'DESC',
+      }),
+      expect.objectContaining({
+        label: 'fieldSuggestions.sortNewest Deadline',
+        order: 'DESC',
+      }),
+      expect.objectContaining({
+        label: 'fieldSuggestions.sortAscending Slug',
+        order: 'ASC',
+      }),
+    ])
+  )
+})
+
+test('reverses an existing group at the limit and leaves formula creation to Kuma', () => {
+  const rule = { field: 2, order: 'ASC' }
+  const options = {
+    grouping: true,
+    canCreateField: true,
+    canUpdate: () => true,
+  }
   const scoped = fields.slice(1, 3)
+  const reverse = {
+    label: 'fieldSuggestions.reverseGroup Score',
+    field: fields[1],
+    rule,
+    order: 'DESC',
+  }
+  const examples = viewOrderingSuggestions(scoped, [rule], t, options)
+  expect(examples).toEqual(
+    expect.arrayContaining([
+      reverse,
+      expect.objectContaining({
+        label: 'fieldSuggestions.groupField Deadline',
+        order: 'ASC',
+      }),
+      'fieldSuggestions.groupMonth Deadline',
+    ])
+  )
   expect(
-    viewOrderingSuggestions(scoped, [], t, { grouping: false }).sort()
-  ).toEqual([
-    'fieldSuggestions.sortHighest Score',
-    'fieldSuggestions.sortNewest Deadline',
-  ])
+    viewOrderingSuggestions(scoped, [rule], t, { ...options, atLimit: true })
+  ).toEqual([reverse])
   expect(
-    viewOrderingSuggestions(scoped, [{ field: 2 }], t, {
-      grouping: true,
-      canCreateField: true,
-    }).sort()
-  ).toEqual([
-    'fieldSuggestions.groupField Deadline',
-    'fieldSuggestions.groupMonth Deadline',
-    'fieldSuggestions.reverseGroup Score',
-  ])
-  expect(
-    viewOrderingSuggestions(scoped, [{ field: 2 }], t, {
-      grouping: true,
+    viewOrderingSuggestions(scoped, [rule], t, {
+      ...options,
       atLimit: true,
+      canUpdate: () => false,
     })
-  ).toEqual(['fieldSuggestions.reverseGroup Score'])
+  ).toEqual([])
 })
