@@ -80,6 +80,7 @@ import {
   CoreStartWorkflowWorkflowActionType,
   AIAgentWorkflowActionType,
   LocalBaserowCreateRowsWorkflowActionType,
+  GoogleGmailSendEmailWorkflowActionType,
   SlackWriteMessageWorkflowActionType,
 } from '@baserow/modules/builder/workflowActionTypes'
 import {
@@ -142,6 +143,10 @@ export default async function register(nuxtApp) {
   $registry.registerNamespace('queryParamType')
   $registry.registerNamespace('pageAction')
   $registry.registerNamespace('collectionField')
+  $registry.register(
+    'workflowAction',
+    new GoogleGmailSendEmailWorkflowActionType(context)
+  )
   $registry.register('application', new BuilderApplicationType(context))
   $registry.register('errorPage', new PublicSiteErrorPageType(context))
   $registry.register('element', new HeadingElementType(context))

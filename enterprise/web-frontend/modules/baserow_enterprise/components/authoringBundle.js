@@ -13,3 +13,5 @@ export { default as serviceTypesCoreCodeServiceForm } from '@baserow_enterprise/
 export { default as serviceTypesCoreXLSFileReaderServiceForm } from '@baserow_enterprise/integrations/core/components/services/CoreXLSFileReaderServiceForm.vue'
 
 export { default as serviceTypesLocalBaserowSemanticSearchServiceForm } from '@baserow_enterprise/integrations/localBaserow/components/services/LocalBaserowSemanticSearchServiceForm'
+
+export { default as serviceTypesMicrosoftTeamsWriteMessageServiceForm } from '@baserow_enterprise/integrations/microsoftTeams/components/services/MicrosoftTeamsWriteMessageServiceForm'

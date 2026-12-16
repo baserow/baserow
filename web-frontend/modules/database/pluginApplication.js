@@ -351,6 +351,7 @@ import {
   LocalBaserowDeleteRowWorkflowActionType,
   CoreHTTPRequestWorkflowActionType,
   CoreSMTPEmailWorkflowActionType,
+  GoogleGmailSendEmailWorkflowActionType,
   SlackWriteMessageWorkflowActionType,
   CoreStartWorkflowWorkflowActionType,
 } from '@baserow/modules/database/workflowActionTypes'
@@ -382,6 +383,10 @@ export default async function register(nuxtApp) {
   $registry.registerNamespace('configureDataSync')
 
   $registry.registerNamespace('copyViewConfigurationOption')
+  $registry.register(
+    'databaseWorkflowActionType',
+    new GoogleGmailSendEmailWorkflowActionType(context)
+  )
   $registry.register('plugin', new DatabasePlugin(context))
   $registry.register('admin', new DatabaseViewsAdminType(context))
   $registry.register('view', new GridViewType(context))

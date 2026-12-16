@@ -1,7 +1,13 @@
+import { lazyComponent } from '@baserow/modules/core/utils/lazyComponent'
 import { OAuthAccountIntegrationType } from '@baserow/modules/integrations/oauthAccount/integrationTypes'
 import googleImage from '@baserow/modules/integrations/google/assets/images/google.svg?url'
 import { FF_GOOGLE_INTEGRATION } from '@baserow/modules/core/plugins/featureFlags'
-import GoogleForm from '@baserow/modules/integrations/google/components/GoogleForm'
+
+const GoogleForm = lazyComponent(() =>
+  import('@baserow/modules/integrations/components/authoringBundle').then(
+    (bundle) => bundle.integrationTypesGoogleForm
+  )
+)
 
 export class GoogleIntegrationType extends OAuthAccountIntegrationType {
   static getType() {

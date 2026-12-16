@@ -1,9 +1,15 @@
+import { lazyComponent } from '@baserow/modules/core/utils/lazyComponent'
 import {
   ServiceType,
   WorkflowActionServiceTypeMixin,
 } from '@baserow/modules/core/serviceTypes'
 import gmailImage from '@baserow/modules/integrations/google/assets/images/gmail.svg?url'
-import GoogleGmailSendEmailServiceForm from '@baserow/modules/integrations/google/components/GoogleGmailSendEmailServiceForm'
+
+const GoogleGmailSendEmailServiceForm = lazyComponent(() =>
+  import('@baserow/modules/integrations/components/authoringBundle').then(
+    (bundle) => bundle.serviceTypesGoogleGmailSendEmailServiceForm
+  )
+)
 
 export class GoogleGmailSendEmailServiceType extends WorkflowActionServiceTypeMixin(
   ServiceType

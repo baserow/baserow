@@ -33,6 +33,7 @@ import {
   CoreStartWorkflowActionNodeType,
   CoreManualTriggerNodeType,
   AIAgentActionNodeType,
+  GoogleGmailSendEmailActionNodeType,
   SlackWriteMessageActionNodeType,
 } from '@baserow/modules/automation/nodeTypes'
 import {
@@ -73,6 +74,7 @@ export default async function register(nuxtApp) {
   $registry.registerNamespace('node')
   $registry.registerNamespace('automationNodeRecipe')
   $registry.registerNamespace('editorSidePanel')
+  $registry.register('node', new GoogleGmailSendEmailActionNodeType(context))
   $registry.register(
     'automationDataProvider',
     new PreviousNodeDataProviderType(context)

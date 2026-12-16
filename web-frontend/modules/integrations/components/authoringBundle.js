@@ -32,3 +32,11 @@ export { default as serviceTypesCoreWaitServiceForm } from '@baserow/modules/int
 export { default as serviceTypesCoreHTTPDataSourceServiceForm } from '@baserow/modules/integrations/core/components/services/CoreHTTPDataSourceServiceForm'
 
 export { default as integrationTypesHTTPAuthForm } from '@baserow/modules/integrations/core/components/integrations/HTTPAuthForm'
+
+export { default as serviceTypesGoogleGmailSendEmailServiceForm } from '@baserow/modules/integrations/google/components/GoogleGmailSendEmailServiceForm'
+
+export { default as integrationTypesGoogleForm } from '@baserow/modules/integrations/google/components/GoogleForm'
+
+export { default as integrationTypesMicrosoftIntegrationForm } from '@baserow/modules/integrations/microsoft/components/MicrosoftIntegrationForm'
+
+export { default as integrationTypesOAuthAccountForm } from '@baserow/modules/integrations/oauthAccount/components/OAuthAccountForm'

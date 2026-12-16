@@ -1,3 +1,4 @@
+import { MicrosoftTeamsWriteMessageServiceType } from '@baserow_enterprise/integrations/microsoftTeams/serviceTypes'
 import {
   LocalBaserowRowCommentPostedTriggerServiceType,
   LocalBaserowSemanticSearchServiceType,
@@ -40,6 +41,7 @@ import {
 } from '@baserow_enterprise/integrations/core/serviceTypes'
 import {
   CoreCodeWorkflowActionType,
+  MicrosoftTeamsWriteMessageWorkflowActionType,
   CoreXLSFileReaderWorkflowActionType,
 } from '@baserow_enterprise/builder/workflowActionTypes'
 
@@ -73,6 +75,14 @@ export default async function register(nuxtApp) {
     new WriteFieldValuesPermissionManagerType(context)
   )
   $registry.register('userSource', new LocalBaserowUserSourceType(context))
+  $registry.register(
+    'service',
+    new MicrosoftTeamsWriteMessageServiceType(context)
+  )
+  $registry.register(
+    'workflowAction',
+    new MicrosoftTeamsWriteMessageWorkflowActionType(context)
+  )
   $registry.register('service', new CoreXLSFileReaderServiceType(context))
   $registry.register(
     'workflowAction',

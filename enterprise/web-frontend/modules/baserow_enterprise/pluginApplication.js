@@ -30,6 +30,7 @@ import {
   SSOPaidFeature,
   SupportPaidFeature,
   SemanticSearchPaidFeature,
+  MicrosoftTeamsPaidFeature,
   XLSFileReaderPaidFeature,
 } from '@baserow_enterprise/paidFeatures'
 import { LocalBaserowSemanticSearchToolPresentationType } from '@baserow_enterprise/agentToolPresentationTypes'
@@ -194,6 +195,7 @@ export default async function register(nuxtApp) {
   $registry.register('paidFeature', new BuilderGraphElementPaidFeature(context))
   $registry.register('paidFeature', new BuilderHTMLElementPaidFeature(context))
   $registry.register('paidFeature', new CodeRunnerPaidFeature(context))
+  $registry.register('paidFeature', new MicrosoftTeamsPaidFeature(context))
   $registry.register('paidFeature', new XLSFileReaderPaidFeature(context))
   $registry.register('paidFeature', new SemanticSearchPaidFeature(context))
   $registry.register('paidFeature', new DataScannerPaidFeature(context))

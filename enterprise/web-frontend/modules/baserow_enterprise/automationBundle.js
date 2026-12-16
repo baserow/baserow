@@ -1,6 +1,7 @@
 import {
   LocalBaserowRowCommentPostedTriggerNodeType,
   CoreCodeActionNodeType,
+  MicrosoftTeamsWriteMessageActionNodeType,
   CoreXLSFileReaderActionNodeType,
   LocalBaserowSemanticSearchActionNodeType,
 } from '@baserow_enterprise/automation/nodeTypes'
@@ -21,5 +22,9 @@ export default async function register(nuxtApp) {
   if ($config.public.baserowEnterpriseCodeRunnerDefaultType) {
     $registry.register('node', new CoreCodeActionNodeType(context))
   }
+  $registry.register(
+    'node',
+    new MicrosoftTeamsWriteMessageActionNodeType(context)
+  )
   $registry.register('node', new CoreXLSFileReaderActionNodeType(context))
 }

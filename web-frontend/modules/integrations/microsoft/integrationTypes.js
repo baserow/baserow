@@ -1,7 +1,13 @@
+import { lazyComponent } from '@baserow/modules/core/utils/lazyComponent'
 import { OAuthAccountIntegrationType } from '@baserow/modules/integrations/oauthAccount/integrationTypes'
 import microsoftImage from '@baserow/modules/integrations/microsoft/assets/images/microsoft.svg?url'
-import MicrosoftIntegrationForm from '@baserow/modules/integrations/microsoft/components/MicrosoftIntegrationForm'
 import { FF_MICROSOFT_INTEGRATION } from '@baserow/modules/core/plugins/featureFlags'
+
+const MicrosoftIntegrationForm = lazyComponent(() =>
+  import('@baserow/modules/integrations/components/authoringBundle').then(
+    (bundle) => bundle.integrationTypesMicrosoftIntegrationForm
+  )
+)
 
 /**
  * A Microsoft account, connected by signing in with Microsoft. Services act as
