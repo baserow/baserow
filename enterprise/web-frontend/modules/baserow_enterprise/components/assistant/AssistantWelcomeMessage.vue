@@ -32,9 +32,10 @@
           : $t('assistantWelcomeMessage.subtitle')
       }}
     </p>
-    <a
+    <button
       v-for="suggestion in suggestions"
       :key="suggestion.id"
+      type="button"
       class="assistant__suggestion"
       @click="$emit('prompt', suggestion.prompt)"
     >
@@ -45,11 +46,14 @@
       </div>
       <div class="assistant__suggestion-text">
         <div class="assistant__suggestion-title">{{ suggestion.title }}</div>
-        <div class="assistant__suggestion-description">
+        <div
+          v-if="suggestion.prompt !== suggestion.title"
+          class="assistant__suggestion-description"
+        >
           {{ suggestion.prompt }}
         </div>
       </div>
-    </a>
+    </button>
   </div>
 </template>
 
@@ -61,6 +65,7 @@ export default {
   name: 'AssistantWelcomeMessage',
   emits: ['prompt'],
   props: {
+    prompts: { type: Array, default: null },
     name: {
       type: String,
       default: 'there',
@@ -78,6 +83,14 @@ export default {
       return image
     },
     suggestions() {
+      if (this.prompts) {
+        return this.prompts.map((prompt) => ({
+          id: prompt,
+          icon: 'iconoir-sparks',
+          title: prompt,
+          prompt,
+        }))
+      }
       let type = this.uiContext.applicationType || null
       if (this.uiContext.table) {
         type = 'table'

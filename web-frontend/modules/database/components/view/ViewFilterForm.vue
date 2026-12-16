@@ -1,5 +1,5 @@
 <template>
-  <div class="filters__content">
+  <div data-editor-prompt-host class="filters__content">
     <div
       v-if="view.filters.length === 0"
       v-auto-overflow-scroll
@@ -43,7 +43,7 @@
         :read-only="readOnly"
       />
     </ViewFieldConditionsForm>
-    <div v-if="!disableFilter" class="context__footer">
+    <div v-if="!disableFilter" class="context__footer filters__footer">
       <ButtonText icon="iconoir-plus" @click.prevent="addFilter()">
         {{ $t('viewFilterContext.addFilter') }}</ButtonText
       >
@@ -63,13 +63,36 @@
         {{ $t('viewFilterContext.copyFromView') }}</ButtonText
       >
 
-      <div v-if="view.filters.length > 0" class="margin-left-auto">
+      <div class="filters__footer-end">
         <SwitchInput
+          v-if="view.filters.length > 0"
           small
           :value="view.filters_disabled"
           @input="updateView(view, { filters_disabled: $event })"
           >{{ $t('viewFilterContext.disableAllFilters') }}</SwitchInput
         >
+        <EditorPrompt
+          v-if="
+            !readOnly &&
+            !isPublicView &&
+            $hasPermission(
+              'database.table.view.create_filter',
+              view,
+              database.workspace.id
+            )
+          "
+          :key="view.id"
+          :label="view.name"
+          action="edit_view_filters"
+          :link-label="$t('viewEditor.filtersTooltip')"
+          :title="$t('viewEditor.filters')"
+          :placeholder="$t('viewEditor.filtersPlaceholder')"
+          :suggestions="suggestions"
+          :workspace-id="database.workspace.id"
+          :parameters="{ view_id: view.id }"
+          @active="$event && (highlightedFilterIds = [])"
+          @completed="filtersApplied"
+        />
       </div>
     </div>
     <CopyViewConfigurationModal
@@ -81,6 +104,9 @@
 </template>
 
 <script>
+import { computed } from 'vue'
+import { viewConditionSuggestions } from '@baserow/modules/database/utils/fieldSuggestions'
+import EditorPrompt from '@baserow/modules/core/components/EditorPrompt'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { ulid } from 'ulid'
 import ViewFieldConditionsForm from '@baserow/modules/database/components/view/ViewFieldConditionsForm'
@@ -92,10 +118,18 @@ import viewFilterTypes from '@baserow/modules/database/mixins/viewFilterTypes'
 export default {
   name: 'ViewFilterForm',
   components: {
+    EditorPrompt,
     ViewFieldConditionsForm,
     CopyViewConfigurationModal,
   },
   mixins: [viewFilterTypes],
+  provide() {
+    return {
+      highlightedViewFilters: computed(
+        () => new Set(this.highlightedFilterIds)
+      ),
+    }
+  },
   props: {
     fields: {
       type: Array,
@@ -124,7 +158,36 @@ export default {
     },
   },
   emits: ['changed'],
+  data() {
+    return { highlightedFilterIds: [] }
+  },
   computed: {
+    suggestions() {
+      const examples = viewConditionSuggestions(
+        this.fields,
+        this.view.filters,
+        this.filterTypes,
+        this.$t
+      )
+      if (this.view.filters.length > 1) {
+        examples.unshift(
+          this.$t(
+            this.view.filter_type === 'OR'
+              ? 'fieldSuggestions.matchAll'
+              : 'fieldSuggestions.matchAny'
+          )
+        )
+      } else if (this.view.filters.length === 1) {
+        const field = this.fields.find(
+          (field) => field.id === this.view.filters[0].field
+        )
+        if (field)
+          examples.push(
+            this.$t('fieldSuggestions.removeFilter', { field: field.name })
+          )
+      }
+      return examples.slice(0, 3)
+    },
     canCopyConfiguration() {
       return (
         !this.readOnly &&
@@ -153,6 +216,10 @@ export default {
   },
   methods: {
     sortableUid: ulid,
+    filtersApplied(result) {
+      this.highlightedFilterIds = result.changed_filter_ids || []
+      this.$emit('changed')
+    },
     async addFilter({ filterGroupId = null, parentGroupId = null } = {}) {
       try {
         const field = this.getFirstCompatibleField(this.fields)

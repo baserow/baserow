@@ -1,4 +1,30 @@
 {
+  "fieldSuggestions": {
+    "matchAll": "Require all current filters to match",
+    "matchAny": "Show rows matching any current filter",
+    "removeFilter": "Remove the filter on {field}",
+    "isOption": "{field} is {value}",
+    "hasOption": "{field} includes {value}",
+    "thisWeek": "{field} is this week",
+    "thisMonth": "{field} is this month",
+    "today": "{field} is today",
+    "checked": "{field} is checked",
+    "unchecked": "{field} is unchecked",
+    "over": "{field} is greater than {value}",
+    "notEmpty": "{field} has a value",
+    "empty": "{field} is empty",
+    "colorGreen": "Green when {condition}",
+    "colorOrange": "Orange when {condition}",
+    "colorBlue": "Blue when {condition}"
+  },
+  "viewEditor": {
+    "filters": "View filters",
+    "filtersPlaceholder": "Describe the rows you want to see…",
+    "filtersTooltip": "Ask Kuma to set view filters",
+    "colors": "Row colors",
+    "colorsPlaceholder": "Which rows should be highlighted?",
+    "colorsTooltip": "Ask Kuma to add a row color rule"
+  },
   "databaseSnapshotPermissions": {
     "description": "Includes the permissions set on the database, its tables and its views."
   },

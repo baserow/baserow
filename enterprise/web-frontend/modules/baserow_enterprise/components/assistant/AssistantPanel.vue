@@ -1,23 +1,29 @@
 <template>
-  <div class="assistant">
+  <div
+    ref="panel"
+    class="assistant"
+    :class="{ 'assistant--editor': editorTarget }"
+  >
     <div class="assistant__header">
       <a
-        v-if="messages.length"
+        v-if="editorTarget || messages.length"
         :title="$t('assistantPanel.back')"
         class="assistant__header-icon"
-        @click.prevent="clearChat"
+        @click.prevent="editorTarget ? (editorTarget = null) : clearChat()"
       >
         <i class="iconoir-nav-arrow-left"></i>
       </a>
       <div class="assistant__title">
         <i class="iconoir-sparks"></i>
-        <span v-if="!currentChatTitle">{{ $t('assistantPanel.title') }}</span>
+        <span v-if="editorTarget || !currentChatTitle">{{
+          $t('assistantPanel.title')
+        }}</span>
         <span v-else>{{ currentChatTitle }}</span>
       </div>
       <div class="assistant__header-actions">
         <AssistantChatHistoryContext
           ref="chatHistory"
-          :current-chat-id="currentChatId"
+          :current-chat-id="editorTarget ? null : currentChatId"
           :chats="chats"
           :loading="isLoadingChats"
           @select-chat="selectAndCloseChat($event)"
@@ -40,25 +46,56 @@
     </div>
     <div ref="scrollContainer" class="assistant__content">
       <AssistantMessageList
-        v-if="currentChatId"
-        :messages="messages"
-        :running="isAssistantRunning"
-      ></AssistantMessageList>
+        v-if="showThread"
+        :key="editorTarget?.id || currentChatId"
+        :messages="editorTarget?.messages ?? messages"
+        :running="editorTarget?.busy ?? isAssistantRunning"
+      >
+        <template v-if="editorTarget?.canUndo" #last-reply-actions>
+          <ButtonText
+            button-type="button"
+            type="secondary"
+            size="small"
+            icon="iconoir-undo"
+            @click="editorTarget.undo()"
+          >
+            {{ $t('kumaInlinePrompt.undo') }}
+          </ButtonText>
+        </template>
+      </AssistantMessageList>
       <AssistantWelcomeMessage
         v-else
         :name="user.first_name"
         :ui-context="uiContext"
+        :prompts="editorTarget?.suggestions"
         @prompt="$refs.message.setCurrentMessage($event)"
-      ></AssistantWelcomeMessage>
+      />
     </div>
     <div class="assistant__footer">
+      <p
+        v-if="editorTarget?.error || editorTarget?.blocked"
+        role="status"
+        class="kuma-inline-prompt__notice"
+      >
+        {{ editorTarget.error || editorTarget.blocked }}
+      </p>
       <AssistantInputMessage
         ref="message"
+        v-model="composerMessage"
+        :context-label="editorTarget?.label"
+        :maxlength="editorTarget ? 2000 : undefined"
+        :disabled="Boolean(editorTarget?.busy || editorTarget?.blocked)"
         :ui-context="uiContext"
-        :is-running="isAssistantRunning"
-        :is-cancelling="isAssistantCancelling"
-        :running-message="assistantRunningMessage"
-        @send-message="handleSendMessage"
+        :is-running="editorTarget?.busy ?? isAssistantRunning"
+        :is-cancelling="!editorTarget && isAssistantCancelling"
+        :running-message="
+          editorTarget
+            ? $t('kumaInlinePrompt.working')
+            : assistantRunningMessage
+        "
+        @send-message="
+          editorTarget ? editorTarget.submit($event) : handleSendMessage($event)
+        "
         @cancel-message="handleCancelMessage"
       ></AssistantInputMessage>
     </div>
@@ -96,9 +133,22 @@ export default {
     },
   },
   setup() {
-    return { now: provideNow(1000) }
+    const { target, panel } = useNuxtApp().$kumaEditor
+    return { now: provideNow(1000), editorTarget: target, editorPanel: panel }
+  },
+  data() {
+    return { chatInput: '' }
   },
   computed: {
+    composerMessage: {
+      get() {
+        return this.editorTarget?.prompt ?? this.chatInput
+      },
+      set(value) {
+        if (this.editorTarget) this.editorTarget.prompt = value
+        else this.chatInput = value
+      },
+    },
     ...mapGetters({
       user: 'auth/getUserObject',
       messages: 'assistant/messages',
@@ -110,6 +160,10 @@ export default {
       uiContext: 'assistant/uiContext',
       uiLocation: 'assistant/uiLocation',
     }),
+    showThread() {
+      if (this.editorTarget) return this.editorTarget.messages.length > 0
+      return this.currentChatId
+    },
     currentChatId() {
       return this.currentChat?.id
     },
@@ -148,8 +202,17 @@ export default {
     },
   },
   watch: {
+    editorTarget: {
+      immediate: true,
+      flush: 'post',
+      handler(editor) {
+        if (editor) this.$nextTick(() => this.$refs.message?.focus())
+      },
+    },
     workspace: {
-      async handler(newWorkspace) {
+      async handler(newWorkspace, previousWorkspace) {
+        if (previousWorkspace?.id && previousWorkspace.id !== newWorkspace.id)
+          this.editorTarget = null
         this.resetStore()
         // The selected workspace is an empty object once it goes away.
         if (newWorkspace.id === undefined) return
@@ -166,6 +229,7 @@ export default {
     pendingPrompt: {
       handler(prompt) {
         if (prompt) {
+          this.editorTarget = null
           this.sendPendingPrompt(prompt)
         }
       },
@@ -182,11 +246,12 @@ export default {
     },
     uiLocation: {
       handler(location) {
-        if (!location) return
+        if (!location || this.editorTarget) return
         const workspaceId = this.workspace.id
         const chatId = this.currentChatId
         // Loading may outlive this panel, chat, workspace or navigation event.
         const isCurrent = () =>
+          !this.editorTarget &&
           this.$store.getters['assistant/isPanelOpen'] &&
           this.workspace.id === workspaceId &&
           this.currentChatId === chatId &&
@@ -201,6 +266,7 @@ export default {
     },
   },
   mounted() {
+    this.editorPanel = this.$refs.panel
     this.setPanelOpen(true)
     const container = this.$refs.scrollContainer
     let isUserScrolling = false
@@ -234,6 +300,8 @@ export default {
   },
 
   beforeUnmount() {
+    this.editorPanel = null
+    this.editorTarget = null
     this.setPanelOpen(false)
     if (this.scrollObserver) {
       this.scrollObserver.disconnect()
@@ -269,7 +337,7 @@ export default {
 
     async handleSendMessage(text) {
       if (!text) return
-
+      this.chatInput = ''
       await this.sendOrReturnText(text, this.workspace)
     },
 
@@ -280,7 +348,8 @@ export default {
     async sendOrReturnText(text, workspace) {
       const outcome = await this.sendMessage({ message: text, workspace })
       if ([SEND_OUTCOME.BUSY, SEND_OUTCOME.LIMIT_REACHED].includes(outcome)) {
-        this.$refs.message?.setCurrentMessage(text)
+        this.chatInput = text
+        if (!this.editorTarget) this.$refs.message?.focus()
       }
     },
 
@@ -302,6 +371,7 @@ export default {
       )
     },
     async selectAndCloseChat(chat) {
+      this.editorTarget = null
       await this.selectChat(chat)
       this.$refs.chatHistory.hide()
     },
