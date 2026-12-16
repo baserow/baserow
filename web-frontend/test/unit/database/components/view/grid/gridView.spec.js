@@ -247,6 +247,12 @@ describe('GridView component', () => {
       window.dispatchEvent(new MouseEvent('mouseup', { button }))
     const pressPage = (button) =>
       window.dispatchEvent(new MouseEvent('mousedown', { button }))
+    const pressHandle = (start) => {
+      document.body.addEventListener('mousedown', start, { once: true })
+      document.body.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true })
+      )
+    }
 
     const mountDragging = (Component, props) => {
       const dispatch = vi.fn().mockResolvedValue()
@@ -304,7 +310,7 @@ describe('GridView component', () => {
 
       // Drop column A onto the right half of column B.
       dragging.start(fields[0], press())
-      dragging.start(fields[0], press())
+      pressHandle((event) => dragging.start(fields[0], event))
       move(350, 0)
       release()
       await flushPromises()
@@ -371,7 +377,7 @@ describe('GridView component', () => {
 
       // Drop row 1 below the last row, away from the auto-scroll edges.
       dragging.start(rows[0], press())
-      dragging.start(rows[0], press())
+      pressHandle((event) => dragging.start(rows[0], event))
       move(0, 150)
       release()
       await flushPromises()
@@ -390,6 +396,17 @@ describe('GridView component', () => {
       release()
       await flushPromises()
       expect(calls('moveRow')).toHaveLength(1)
+
+      dragging.start(rows[0], press())
+      move(0, 150)
+      pressPage(2)
+      release(2)
+      dragging.start(rows[1], { ...press(), button: 2 })
+      await flushPromises()
+      expect(calls('moveRow')).toHaveLength(1)
+      release()
+      await flushPromises()
+      expect(calls('moveRow')[1][1].row).toEqual(rows[0])
       wrapper.unmount()
     })
   })

@@ -104,21 +104,31 @@ describe('bufferedRowsDragAndDrop', () => {
   })
   test('a left click without moving after a lost release cancels the drag', async () => {
     const { wrapper, dispatch, press } = mountCards()
+    const sent = (action) =>
+      dispatch.mock.calls.filter(
+        ([type]) => type === `page/view/gallery/${action}`
+      )
 
-    wrapper.vm.rowDown(press, fern)
+    press.target.addEventListener('mousedown', (e) =>
+      wrapper.vm.rowDown(e, fern)
+    )
+    press.target.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, clientX: 10, clientY: 10 })
+    )
     window.dispatchEvent(
       new MouseEvent('mousemove', { clientX: 50, clientY: 50, buttons: 1 })
     )
     await vi.waitFor(() =>
       expect(wrapper.vm.dragAndDropDraggingRow).toEqual(fern)
     )
+    window.dispatchEvent(new MouseEvent('mousedown', { button: 1 }))
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 1 }))
+    expect(sent('cancelRowDrag')).toHaveLength(0)
     window.dispatchEvent(new MouseEvent('mousedown', { button: 0 }))
     window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }))
 
-    expect(dispatch).not.toHaveBeenCalledWith(
-      'page/view/gallery/stopRowDrag',
-      expect.anything()
-    )
+    expect(sent('cancelRowDrag')).toHaveLength(1)
+    expect(sent('stopRowDrag')).toHaveLength(0)
     wrapper.unmount()
   })
 })
