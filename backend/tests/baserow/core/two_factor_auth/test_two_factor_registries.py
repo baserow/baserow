@@ -302,13 +302,13 @@ def test_verify_rejects_setup_code_replayed_in_other_digit_characters(data_fixtu
     with freeze_time("2020-02-01 00:00:00"):
         provider = data_fixture.configure_base_totp(user)
         code = pyotp.TOTP(provider.secret).now()
-        TOTPAuthProviderType().configure(user, provider, code=code)
+        TOTPAuthProviderType().configure(
+            user, provider, code=code.translate(FULLWIDTH_DIGITS)
+        )
 
     with freeze_time("2020-02-01 00:00:10"):
         with pytest.raises(VerificationFailed):
-            TOTPAuthProviderType().verify(
-                email=user.email, code=code.translate(FULLWIDTH_DIGITS)
-            )
+            TOTPAuthProviderType().verify(email=user.email, code=code)
 
 
 @pytest.mark.django_db
