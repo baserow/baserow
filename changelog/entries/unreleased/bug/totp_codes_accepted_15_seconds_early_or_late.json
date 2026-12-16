@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "2FA codes still work 15 seconds after expiring",
+    "message": "2FA codes are accepted up to 15 seconds early or late",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "core",

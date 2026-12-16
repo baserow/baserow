@@ -198,7 +198,7 @@ def test_verify_accepts_code_from_previous_time_step(data_fixture):
 
 
 @pytest.mark.django_db
-def test_verify_rejects_previous_code_after_grace_period(data_fixture):
+def test_verify_rejects_previous_code_after_clock_tolerance(data_fixture):
     user = data_fixture.create_user()
     with freeze_time("2020-02-01 00:00"):
         provider = data_fixture.configure_totp(user)
@@ -213,7 +213,7 @@ def test_verify_rejects_previous_code_after_grace_period(data_fixture):
 
 
 @pytest.mark.django_db
-def test_verify_rejects_code_from_next_time_step(data_fixture):
+def test_verify_accepts_code_from_next_time_step(data_fixture):
     user = data_fixture.create_user()
     with freeze_time("2020-02-01 00:00"):
         provider = data_fixture.configure_totp(user)
@@ -222,7 +222,21 @@ def test_verify_rejects_code_from_next_time_step(data_fixture):
     with freeze_time("2020-02-01 00:05:31"):
         code = totp.now()
 
-    with freeze_time("2020-02-01 00:05:29"):
+    with freeze_time("2020-02-01 00:05:16"):
+        assert TOTPAuthProviderType().verify(email=user.email, code=code)
+
+
+@pytest.mark.django_db
+def test_verify_rejects_next_code_before_clock_tolerance(data_fixture):
+    user = data_fixture.create_user()
+    with freeze_time("2020-02-01 00:00"):
+        provider = data_fixture.configure_totp(user)
+    totp = pyotp.TOTP(provider.secret)
+
+    with freeze_time("2020-02-01 00:05:31"):
+        code = totp.now()
+
+    with freeze_time("2020-02-01 00:05:14"):
         with pytest.raises(VerificationFailed):
             TOTPAuthProviderType().verify(email=user.email, code=code)
 
@@ -251,6 +265,8 @@ def test_verify_rejects_replay_while_code_is_still_accepted(data_fixture):
 
     with freeze_time("2020-02-01 00:05:00"):
         previous_code = totp.now()
+
+    with freeze_time("2020-02-01 00:04:45"):
         assert TOTPAuthProviderType().verify(email=user.email, code=previous_code)
 
     with freeze_time("2020-02-01 00:05:44"):

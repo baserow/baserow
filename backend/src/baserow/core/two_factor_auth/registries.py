@@ -37,18 +37,19 @@ if TYPE_CHECKING:
     import pyotp
 
 TOTP_STEP = timedelta(seconds=30)
-TOTP_EXPIRED_CODE_GRACE = timedelta(seconds=15)
-TOTP_USED_CODE_RETENTION = TOTP_STEP + TOTP_EXPIRED_CODE_GRACE
+TOTP_CLOCK_TOLERANCE = timedelta(seconds=15)
+TOTP_USED_CODE_RETENTION = TOTP_STEP + 2 * TOTP_CLOCK_TOLERANCE
 
 
 def is_totp_code_valid(totp: "pyotp.TOTP", code: str, now: datetime) -> bool:
     """
-    Accepts the current code, and the previous one for a short grace period so a
-    code typed just as it rolls over still works.
+    Accepts a code valid at any moment within the clock tolerance of now, so a
+    code typed as it rolls over, or a phone clock slightly off, still works.
     """
 
-    return totp.verify(code, for_time=now) or totp.verify(
-        code, for_time=now - TOTP_EXPIRED_CODE_GRACE
+    return any(
+        totp.verify(code, for_time=now + offset)
+        for offset in (-TOTP_CLOCK_TOLERANCE, timedelta(0), TOTP_CLOCK_TOLERANCE)
     )
 
 
