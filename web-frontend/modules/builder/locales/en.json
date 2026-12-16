@@ -473,7 +473,8 @@
     "target": "Open in...",
     "targetSelf": "Same tab",
     "targetNewTab": "New tab",
-    "targetModal": "Modal"
+    "targetModal": "Modal",
+    "targetModalSamePage": "A page can't open in a modal over itself: the link opens it in the same tab."
   },
   "linkElementForm": {
     "text": "Text",

@@ -104,6 +104,11 @@
     <FormGroup
       small-label
       :label="$t('linkNavigationSelection.target')"
+      :helper-text="
+        destinationIsElementPage && hasModalOption
+          ? $t('linkNavigationSelection.targetModalSamePage')
+          : null
+      "
       class="margin-bottom-2"
       required
     >
@@ -168,12 +173,29 @@ export default {
         (this.$featureFlagIsEnabled(FF_BUILDER_PAGE_MODAL) ||
           this.values.target === 'modal')
       ) {
+        // A page can't be displayed in a modal over itself: at runtime such a
+        // link navigates instead, so the option is shown but disabled.
         options.push({
           value: 'modal',
           label: this.$t('linkNavigationSelection.targetModal'),
+          ...(this.destinationIsElementPage && {
+            disabled: true,
+            title: this.$t('linkNavigationSelection.targetModalSamePage'),
+          }),
         })
       }
       return options
+    },
+    hasModalOption() {
+      return this.linkNavigationSelectionTargetOptions.some(
+        ({ value }) => value === 'modal'
+      )
+    },
+    destinationIsElementPage() {
+      return (
+        this.values.navigation_type === 'page' &&
+        this.isElementPage(this.values.navigate_to_page_id)
+      )
     },
     pages() {
       return this.$store.getters['page/getVisiblePages'](this.builder)
@@ -205,6 +227,10 @@ export default {
         } else if (!isNaN(value)) {
           this.values.navigation_type = 'page'
           this.values.navigate_to_page_id = value
+          // Only on user input, so saved data doesn't emit a spurious change.
+          if (this.values.target === 'modal' && this.isElementPage(value)) {
+            this.values.target = 'self'
+          }
           this.updatePageParameters()
         }
       },
@@ -241,6 +267,15 @@ export default {
     this.refreshParametersInError()
   },
   methods: {
+    /**
+     * Whether the given page is the one the element is on. A shared page (the
+     * header/footer elements' page) is displayed with every page, so it never
+     * matches. False when `elementPage` isn't provided.
+     */
+    isElementPage(pageId) {
+      if (!pageId || !this.elementPage || this.elementPage.shared) return false
+      return Number(pageId) === Number(this.elementPage.id)
+    },
     getPagePathWithParams(page) {
       const shortTypes = {
         text: '*',
