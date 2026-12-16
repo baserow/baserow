@@ -102,4 +102,23 @@ describe('bufferedRowsDragAndDrop', () => {
     )
     wrapper.unmount()
   })
+  test('a left click without moving after a lost release cancels the drag', async () => {
+    const { wrapper, dispatch, press } = mountCards()
+
+    wrapper.vm.rowDown(press, fern)
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { clientX: 50, clientY: 50, buttons: 1 })
+    )
+    await vi.waitFor(() =>
+      expect(wrapper.vm.dragAndDropDraggingRow).toEqual(fern)
+    )
+    window.dispatchEvent(new MouseEvent('mousedown', { button: 0 }))
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }))
+
+    expect(dispatch).not.toHaveBeenCalledWith(
+      'page/view/gallery/stopRowDrag',
+      expect.anything()
+    )
+    wrapper.unmount()
+  })
 })
