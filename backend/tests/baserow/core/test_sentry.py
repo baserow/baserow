@@ -1,3 +1,4 @@
+import contextvars
 import json
 import logging
 import os
@@ -8,6 +9,7 @@ from unittest.mock import patch
 import pytest
 import sentry_sdk
 from asgiref.sync import async_to_sync
+from opentelemetry import context
 from sentry_sdk.envelope import Envelope
 
 from baserow.core.sentry import (
@@ -199,6 +201,42 @@ def test_drop_expected_asyncio_disconnect_events_without_log_record():
     event = {"logger": "asyncio"}
 
     assert drop_expected_asyncio_disconnect_events(event, {}) == event
+
+
+def _detach_failure_record(caplog, token) -> logging.LogRecord:
+    caplog.clear()
+    with caplog.at_level(logging.ERROR, logger="opentelemetry.context"):
+        context.detach(token)
+    (record,) = caplog.records
+    assert record.getMessage() == "Failed to detach context" and record.exc_info
+    return record
+
+
+def _token_of_another_context():
+    return contextvars.copy_context().run(context.attach, context.get_current())
+
+
+def test_before_send_drops_the_detach_of_a_context_from_another_context(caplog):
+    record = _detach_failure_record(caplog, _token_of_another_context())
+
+    assert before_send({"level": "error"}, {"log_record": record}) is None
+
+
+def test_before_send_keeps_other_context_errors(caplog):
+    token = context.attach(context.get_current())
+    context.detach(token)
+    reused_token = _detach_failure_record(caplog, token)
+    other_context = _detach_failure_record(caplog, _token_of_another_context())
+    other_var = _detach_failure_record(caplog, contextvars.ContextVar("x").set(1))
+    event = {"level": "error"}
+
+    for record in (
+        reused_token,
+        other_var,
+        logging.makeLogRecord({**vars(other_context), "msg": "Failed to attach"}),
+        logging.makeLogRecord({**vars(other_context), "name": "baserow"}),
+    ):
+        assert before_send(event, {"log_record": record}) == event
 
 
 @patch("baserow.core.sentry.logger")

@@ -88,6 +88,32 @@ def drop_expected_asyncio_disconnect_events(
     return event
 
 
+def drop_abandoned_span_context_detach_events(
+    event: dict[str, Any], hint: dict[str, Any]
+) -> dict[str, Any] | None:
+    """
+    Sentry before_send hook that drops OpenTelemetry's "Failed to detach context"
+    error when the token was created in another Context. It matches that symptom,
+    not its cause, so it also drops it for an attach/detach pair of our own split
+    across Contexts, e.g. by `sync_to_async`; the log line still shows it. Known
+    cause: a span left open by a client disconnect and garbage collected during a
+    later request.
+    """
+
+    log_record = hint.get("log_record")
+    if (
+        isinstance(log_record, logging.LogRecord)
+        and log_record.name == "opentelemetry.context"
+        and log_record.getMessage() == "Failed to detach context"
+        and log_record.exc_info is not None
+        and isinstance(log_record.exc_info[1], ValueError)
+        and str(log_record.exc_info[1]).endswith("was created in a different Context")
+    ):
+        return None
+
+    return event
+
+
 _TOKEN_IN_URL_RE = re.compile(
     r"(private-link(?:/|%(?:25)*2F))(?:[0-9a-f]|%(?:25)*[0-9a-f]{2}){64}",
     re.IGNORECASE | re.ASCII,
@@ -119,11 +145,15 @@ def redact_private_link_tokens(
 def before_send(event: dict[str, Any], hint: dict[str, Any]) -> dict[str, Any] | None:
     """
     Sentry before_send hook: drops the expected client-disconnect noise, see
-    `drop_expected_asyncio_disconnect_events`, and redacts the private link tokens
-    of the other events, see `redact_private_link_tokens`.
+    `drop_expected_asyncio_disconnect_events` and
+    `drop_abandoned_span_context_detach_events`, and redacts the private link
+    tokens of the other events, see `redact_private_link_tokens`.
     """
 
     event = drop_expected_asyncio_disconnect_events(event, hint)
+    if event is None:
+        return None
+    event = drop_abandoned_span_context_detach_events(event, hint)
     if event is None:
         return None
     return redact_private_link_tokens(event, hint)
