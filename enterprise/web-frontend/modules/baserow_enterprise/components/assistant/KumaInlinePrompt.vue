@@ -333,6 +333,28 @@ watch(
   () => (props.workspace || store.getters['workspace/getSelected'])?.id,
   closePrompt
 )
+// Adding a rule can widen the open menu behind the chat panel.
+watch([sidebar, panel], ([active, element], _, onCleanup) => {
+  if (!active || !element) return
+  const menu = inlineHost.value?.closest('.context')
+  if (!menu) return
+
+  const fit = () => {
+    const right = element.getBoundingClientRect().left - 8
+    const left = Math.max(8, right - menu.offsetWidth)
+    menu.style.translate = Math.min(0, left - menu.offsetLeft) + 'px'
+  }
+  const observer = new ResizeObserver(fit)
+  observer.observe(menu)
+  observer.observe(element)
+  window.addEventListener('resize', fit)
+  onCleanup(() => {
+    observer.disconnect()
+    window.removeEventListener('resize', fit)
+    menu.style.translate = ''
+  })
+})
+
 watch(sidebar, (open, wasOpen) => {
   if (wasOpen && !open) closePrompt()
 })

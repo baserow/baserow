@@ -81,10 +81,15 @@ test("filter shortcuts apply real options and switch AND to OR without a model",
   });
   const inline = page.locator(".kuma-inline-prompt__card");
   await open.click();
-  await inline.getByRole("button", { name: "Stage is Ready" }).click();
+  await inline.getByRole("button", { name: "Chat about this" }).click();
+  const panel = page.locator(".layout__col-3");
+  await panel.getByRole("button", { name: "Stage is Ready" }).click();
+  await expect(panel.getByText("Added filter on Stage.")).toBeVisible();
   await expect(
     page.locator(".filters__condition-item--highlighted")
   ).toContainText("Ready");
+  await open.click();
+  await expect(panel.getByText("Added filter on Stage.")).toBeHidden();
   await open.click();
   await inline
     .getByRole("button", { name: /Name (has a value|is empty)/ })
