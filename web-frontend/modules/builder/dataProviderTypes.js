@@ -2,6 +2,7 @@ import _ from 'lodash'
 import { DataProviderType } from '@baserow/modules/core/dataProviderTypes'
 import { getBrowserTimezone } from '@baserow/modules/core/utils/date'
 import { getValueAtPath } from '@baserow/modules/core/utils/object'
+import { SampleListCount } from '@baserow/modules/core/utils/samplePreview'
 
 import { defaultValueForParameterType } from '@baserow/modules/builder/utils/params'
 import {
@@ -14,6 +15,28 @@ import {
 } from '@baserow/modules/builder/enums'
 import { extractSubSchema } from '@baserow/modules/core/utils/schema'
 import { handleDispatchError } from '@baserow/modules/builder/utils/error'
+
+// Only the current page and the shared page can provide editor examples.
+function findSourceForPreview(app, { page, builder }, [sourceId, ...path]) {
+  // [All] and its children are schema only. Resolving '*' would project
+  // every row, even when only one field is visible.
+  if (path.includes('*')) {
+    return {}
+  }
+  const sharedPage = app.$store.getters['page/getSharedPage'](builder)
+  for (const owner of [page, sharedPage]) {
+    const dataSource =
+      owner &&
+      app.$store.getters['dataSource/getPageDataSourceById'](
+        owner,
+        Number(sourceId)
+      )
+    if (dataSource) {
+      return { dataSource, owner, path }
+    }
+  }
+  return {}
+}
 
 export class DataSourceDataProviderType extends DataProviderType {
   constructor(...args) {
@@ -158,6 +181,39 @@ export class DataSourceDataProviderType extends DataProviderType {
     return getValueAtPath(content, preparedPath)
   }
 
+  getSampleValue(applicationContext, sourcePath) {
+    const { dataSource, owner, path } = findSourceForPreview(
+      this.app,
+      applicationContext,
+      sourcePath
+    )
+    if (!dataSource?.type) {
+      return undefined
+    }
+    // The editor displays dispatched content, even if a more recent test
+    // returned something different. A failed dispatch stores null here.
+    const result =
+      this.app.$store.getters['dataSourceContent/getDataSourceContents'](owner)[
+        dataSource.id
+      ]
+    if (result == null) {
+      return undefined
+    }
+    const serviceType = this.app.$registry.get('service', dataSource.type)
+    const value = serviceType.getResultValue(dataSource, result, path)
+    if (
+      !path.length &&
+      Array.isArray(value) &&
+      serviceType.returnsList(dataSource)
+    ) {
+      return new SampleListCount(value.length, {
+        total: result.total_count ?? result.count,
+        hasMore: result.has_next_page,
+      })
+    }
+    return value
+  }
+
   getDataSourceContent(applicationContext, dataSource) {
     if (!dataSource?.type) {
       return null
@@ -288,6 +344,20 @@ export class DataSourceContextDataProviderType extends DataProviderType {
     return this.app.$i18n.t('dataProviderType.dataSourceContext')
   }
 
+  getSampleValue(applicationContext, sourcePath) {
+    const { dataSource, path } = findSourceForPreview(
+      this.app,
+      applicationContext,
+      sourcePath
+    )
+    if (dataSource?.context_data == null) {
+      return undefined
+    }
+    return path.length
+      ? _.get(dataSource.context_data, path)
+      : dataSource.context_data
+  }
+
   getDataChunk(applicationContext, path) {
     const [dataSourceId, ...rest] = path
 
@@ -372,6 +442,11 @@ export class PageParameterDataProviderType extends DataProviderType {
 
   get name() {
     return this.app.$i18n.t('dataProviderType.pageParameter')
+  }
+
+  getSampleValue(applicationContext, [name]) {
+    const parameters = this.getDataContent(applicationContext)
+    return parameters?.[name]
   }
 
   async init(applicationContext) {
@@ -1029,6 +1104,19 @@ export class UserDataProviderType extends DataProviderType {
 
   get name() {
     return this.app.$i18n.t('dataProviderType.user')
+  }
+
+  getSampleValue(applicationContext, path) {
+    // The preview user's stored record includes fields that aren't offered
+    // as expression data.
+    const [field] = path
+    if (
+      path.length !== 1 ||
+      !Object.hasOwn(this.getDataSchema(applicationContext).properties, field)
+    ) {
+      return undefined
+    }
+    return this.getDataContent(applicationContext)[field]
   }
 
   getDataSourceDispatchContext(applicationContext) {
