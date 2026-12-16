@@ -1,30 +1,64 @@
 import { computed, inject, unref } from 'vue'
-import { DataSourceDataProviderType } from '@baserow/modules/builder/dataProviderTypes'
+import {
+  CurrentRecordDataProviderType,
+  DataSourceDataProviderType,
+  FormDataProviderType,
+  PageParameterDataProviderType,
+} from '@baserow/modules/builder/dataProviderTypes'
 
 /**
  * The editor needs the same explanation in two places. Chips and validation
  * look up just their path. Only an open explorer asks for the complete list.
  * Neither call needs a schema, a sample or a request.
  */
-export function useDataRestrictions(applicationContext) {
+export function useDataRestrictions(applicationContext, props) {
   const { $store, $registry, $i18n } = useNuxtApp()
   const currentPage = inject('currentPage', null)
   const filterForm = inject('serviceFilterForm', null)
   const editingName = inject('editingDataSourceName', null)
   const sourceType = DataSourceDataProviderType.getType()
+  const formType = FormDataProviderType.getType()
+  const parameterType = PageParameterDataProviderType.getType()
+  const recordType = CurrentRecordDataProviderType.getType()
+  const activePage = computed(
+    () => unref(currentPage) || applicationContext.value.page
+  )
+  const pages = computed(() => {
+    const shared = $store.getters['page/getSharedPage'](
+      applicationContext.value.builder
+    )
+    return [...new Set([shared, activePage.value].filter(Boolean))]
+  })
 
   const sourceName = computed(
     () => unref(editingName) || applicationContext.value.dataSource?.name
   )
+  // A new source has no id yet, and its modal can inherit an element.
+  const inDataSource = computed(
+    () => !!(editingName || applicationContext.value.dataSource)
+  )
+  const inOptionSuffix = computed(
+    () => applicationContext.value.expressionLocation === 'optionSuffix'
+  )
+  const positions = computed(
+    () =>
+      new Map(
+        $store.getters['element/getElementsOrdered'](
+          applicationContext.value.page
+        ).map(({ id }, i) => [id, i])
+      )
+  )
+  const visibilityTargets = computed(() => {
+    const { page, element } = applicationContext.value
+    const descendants = $store.getters['element/getDescendants'](page, element)
+    return new Set([element.id, ...descendants.map(({ id }) => id)])
+  })
 
   // Order in the store reflects moves immediately, before the server replies.
   // Shared sources run first. A shared owner's page is not the active page.
   const sources = computed(() => {
-    const { builder, page } = applicationContext.value
-    const shared = $store.getters['page/getSharedPage'](builder)
-    const active = unref(currentPage) || page
     const index = new Map()
-    for (const owner of new Set([shared, active])) {
+    for (const owner of pages.value) {
       for (const source of owner?.dataSources || []) {
         index.set(String(source.id), { source, order: index.size, owner })
       }
@@ -81,10 +115,185 @@ export function useDataRestrictions(applicationContext) {
     }
   }
 
+  // A locked input's label can itself read private data. Use a simple text
+  // literal or the localized type, never evaluate a dynamic expression here.
+  function inputName(input) {
+    const { formula, mode } = input.label || input.placeholder || {}
+    const literal = formula?.trim().match(/^(['"])((?:\\.|(?!\1)[^\\])*)\1$/s)
+    const name =
+      mode === 'raw' ? formula : literal?.[2].replace(/\\(['"\\])/g, '$1')
+    return name?.trim() || $registry.get('element', input.type).name
+  }
+
+  function inputRestriction(input) {
+    if (!input || !$registry.get('element', input.type).isFormElement) return
+    if (inDataSource.value) {
+      return restriction(formType, input.id, inputName(input), {
+        reason: 'inputSource',
+        tag: $i18n.t('dataRestrictions.inputSourceTag'),
+        explanation: $i18n.t('dataRestrictions.inputSource'),
+      })
+    }
+    if (inOptionSuffix.value) {
+      return restriction(formType, input.id, inputName(input), {
+        reason: 'inputOptionSuffix',
+        tag: $i18n.t('dataRestrictions.inputOptionSuffixTag'),
+        explanation: $i18n.t('dataRestrictions.inputOptionSuffix'),
+      })
+    }
+    const { page, element, dataScope } = applicationContext.value
+    if (page.shared) {
+      return restriction(formType, input.id, inputName(input), {
+        reason: 'inputShared',
+        tag: $i18n.t('dataRestrictions.inputSharedTag'),
+        explanation: $i18n.t('dataRestrictions.inputShared'),
+      })
+    }
+    if (!element) return
+    if (input.page_id && input.page_id !== page.id) {
+      return restriction(formType, input.id, inputName(input), {
+        reason: 'sharedInput',
+        tag: $i18n.t('dataRestrictions.inputSharedTag'),
+        explanation: $i18n.t('dataRestrictions.sharedInput'),
+      })
+    }
+
+    const repeatId = $registry
+      .get('builderDataProvider', formType)
+      .getInaccessibleRepeat(element, input)
+    if (repeatId) {
+      const repeat = $store.getters['element/getElementById'](page, repeatId)
+      if (!repeat) return
+      const name = $registry.get('element', repeat.type).name
+      const suffix =
+        repeat.schema_property ||
+        sources.value.get(String(repeat.data_source_id))?.source.name
+      return restriction(formType, input.id, inputName(input), {
+        reason: 'inputRepeat',
+        targetId: repeatId,
+        tag: $i18n.t('dataRestrictions.inputRepeatTag'),
+        explanation: $i18n.t('dataRestrictions.inputRepeat', {
+          target: suffix ? `${name} - ${suffix}` : name,
+        }),
+      })
+    }
+    if (
+      applicationContext.value.expressionLocation === 'visibility' &&
+      visibilityTargets.value.has(input.id)
+    ) {
+      return restriction(formType, input.id, inputName(input), {
+        reason: 'inputVisibility',
+        tag: $i18n.t('dataRestrictions.inputVisibilityTag'),
+        explanation: $i18n.t('dataRestrictions.inputVisibility'),
+      })
+    }
+    if (
+      dataScope &&
+      !dataScope.includeTargetDescendants &&
+      element.id === input.id
+    ) {
+      return restriction(formType, input.id, inputName(input), {
+        reason: 'inputSelf',
+        tag: $i18n.t('dataRestrictions.inputSelfTag'),
+        explanation: $i18n.t('dataRestrictions.inputSelf'),
+      })
+    }
+    if (
+      dataScope?.onlyPrecedingFormData &&
+      positions.value.get(input.id) > positions.value.get(element.id)
+    ) {
+      return restriction(formType, input.id, inputName(input), {
+        reason: 'inputOrder',
+        targetId: element.id,
+        tag: $i18n.t('dataRestrictions.inputOrderTag'),
+        explanation: $i18n.t('dataRestrictions.inputOrder', {
+          target: inputName(element),
+        }),
+      })
+    }
+  }
+
+  const pageParameters = computed(() => {
+    const page = activePage.value
+    return new Set(
+      [...(page?.path_params || []), ...(page?.query_params || [])].map(
+        ({ name }) => name
+      )
+    )
+  })
+
+  function parameterRestriction(name) {
+    if (
+      applicationContext.value.page.shared &&
+      pageParameters.value.has(name)
+    ) {
+      return restriction(parameterType, name, name, {
+        reason: 'parameterShared',
+        tag: $i18n.t('dataRestrictions.parameterSharedTag'),
+        explanation: $i18n.t('dataRestrictions.parameterShared'),
+      })
+    }
+  }
+
+  const recordBinding = computed(() => {
+    const { builder, element, page, dataScope } = applicationContext.value
+    if (inDataSource.value || !element?.type) return []
+    return $registry
+      .get('builderDataProvider', recordType)
+      .getDataSourceAndSchemaPath(builder, page, element, dataScope)
+  })
+
+  function recordRestriction() {
+    const [source, , collection] = recordBinding.value
+    if (source) return
+    const name = $i18n.t('currentRecordDataProviderType.chipSourceName')
+    return {
+      ...restriction(
+        recordType,
+        recordType,
+        name,
+        collection
+          ? {
+              reason: 'recordUnbound',
+              tag: $i18n.t('dataRestrictions.recordUnboundTag'),
+              explanation: $i18n.t('dataRestrictions.recordUnbound'),
+            }
+          : {
+              reason: 'recordOutside',
+              tag: $i18n.t('dataRestrictions.recordOutsideTag'),
+              explanation: $i18n.t('dataRestrictions.recordOutside'),
+            }
+      ),
+      nameIndex: 0,
+    }
+  }
+
+  function isProviderAllowed(type) {
+    if (type === formType && (inDataSource.value || inOptionSuffix.value))
+      return false
+    return !(
+      applicationContext.value.page?.shared &&
+      [formType, parameterType].includes(type)
+    )
+  }
+
+  function elementLocation() {
+    const { element, page } = applicationContext.value
+    if (!element?.type) return
+    if (page.shared) {
+      const root = $store.getters['element/getAncestors'](page, element, {
+        includeSelf: true,
+      })[0]
+      if (root.type === 'header') return $i18n.t('dataRestrictions.header')
+      if (root.type === 'footer') return $i18n.t('dataRestrictions.footer')
+    }
+    return $i18n.t('dataRestrictions.element', { name: inputName(element) })
+  }
+
   function getRestrictions() {
     const items = []
     let location
-    if (applicationContext.value.dataSource?.id) {
+    if (inDataSource.value) {
       const name = sourceName.value
       location = filterForm
         ? $i18n.t('dataRestrictions.sourceFilter', { name })
@@ -93,6 +302,35 @@ export function useDataRestrictions(applicationContext) {
         const item = sourceRestriction(id)
         if (item) items.push(item)
       }
+    } else {
+      location = elementLocation()
+    }
+    if (!isProviderAllowed(formType) || applicationContext.value.element) {
+      for (const page of pages.value) {
+        for (const element of $store.getters['element/getElementsOrdered'](
+          page
+        ) || []) {
+          const item = inputRestriction(element)
+          if (item) items.push(item)
+        }
+      }
+    }
+    if (!isProviderAllowed(parameterType)) {
+      for (const name of pageParameters.value) {
+        items.push(parameterRestriction(name))
+      }
+    }
+    if (props.dataProvidersAllowed.includes(recordType) || inDataSource.value) {
+      const item = recordRestriction()
+      if (
+        item &&
+        pages.value.some((page) =>
+          $store.getters['element/getElementsOrdered'](page)?.some(
+            ({ type }) => type === 'repeat' || type === 'table'
+          )
+        )
+      )
+        items.push(item)
     }
     return { items, location }
   }
@@ -101,7 +339,17 @@ export function useDataRestrictions(applicationContext) {
     if (path.length < 2 || path.some((part) => !part)) return
     const [provider, id] = path
     if (provider === sourceType) return sourceRestriction(id)
+    if (provider === recordType) return recordRestriction()
+    if (provider === parameterType && path.length === 2)
+      return parameterRestriction(id)
+    if (provider === formType) {
+      const input = $store.getters['element/getElementByIdInPages'](
+        pages.value.filter((page) => page.elementMap),
+        id
+      )
+      return inputRestriction(input)
+    }
   }
 
-  return { getRestrictions, getPathRestriction }
+  return { getRestrictions, getPathRestriction, isProviderAllowed }
 }

@@ -619,7 +619,10 @@ export class CurrentRecordDataProviderType extends DataProviderType {
     element,
     dataScope = DATA_SCOPES.EXCLUDE_TARGET_SUBTREE
   ) {
-    const pages = [page, this.app.$store.getters['page/getSharedPage'](builder)]
+    const pages = [
+      page,
+      this.app.$store.getters['page/getSharedPage'](builder),
+    ].filter(Boolean)
 
     const elementType = this.app.$registry.get('element', element.type)
 
@@ -643,12 +646,30 @@ export class CurrentRecordDataProviderType extends DataProviderType {
       'dataSource/getPagesDataSourceById'
     ](pages, dataSourceId)
 
+    // A blank property on an inner collection must not silently expose the
+    // outer row. While choosing a property, the parent schema is intentional.
+    const selectingProperty = (ancestor) =>
+      ancestor.id === element.id && !dataScope.includeTargetSchemaProperties
+    if (
+      !dataSource?.type ||
+      collectionAncestors
+        .slice(1)
+        .some(
+          (ancestor) =>
+            !selectingProperty(ancestor) && !ancestor.schema_property
+        ) ||
+      (!selectingProperty(firstCollectionElement) &&
+        !firstCollectionElement.schema_property &&
+        !this.app.$registry
+          .get('service', dataSource.type)
+          .returnsList(dataSource))
+    ) {
+      return [null, null, firstCollectionElement]
+    }
+
     const schemaProperties = collectionAncestors
       .filter(
-        (ancestor) =>
-          ancestor.schema_property &&
-          (dataScope.includeTargetSchemaProperties ||
-            ancestor.id !== element.id)
+        (ancestor) => ancestor.schema_property && !selectingProperty(ancestor)
       )
       .map(({ schema_property: schemaProperty }) => schemaProperty)
 
@@ -788,6 +809,16 @@ export class CurrentRecordDataProviderType extends DataProviderType {
 
 export class FormDataProviderType extends DataProviderType {
   /**
+   * The editor compares complete namespace segments: Repeat 1 isn't an
+   * ancestor of Repeat 10. Keep runtime value lookup and dispatch unchanged.
+   */
+  getInaccessibleRepeat(target, input) {
+    const namespace = this.app.$store.getters['element/getElementNamespacePath']
+    const targetPath = namespace(target)
+    return namespace(input).find((id, i) => targetPath[i] !== id)
+  }
+
+  /**
    * Validates that a form input is available to the formula's element: it must
    * be in the element's namespace path and comply with its data scope (see
    * `formElementsInNamespacePath`).
@@ -801,7 +832,11 @@ export class FormDataProviderType extends DataProviderType {
     return this.formElementsInNamespacePath(
       applicationContext,
       applicationContext.element
-    ).some((element) => String(element.id) === elementId)
+    ).some(
+      (element) =>
+        String(element.id) === elementId &&
+        !this.getInaccessibleRepeat(applicationContext.element, element)
+    )
   }
 
   static getType() {
@@ -1005,6 +1040,11 @@ export class FormDataProviderType extends DataProviderType {
     const accessibleFormElements = this.formElementsInNamespacePath(
       applicationContext,
       targetElement
+    ).filter((element) => !this.getInaccessibleRepeat(targetElement, element))
+    const positions = new Map(
+      this.app.$store.getters['element/getElementsOrdered'](page).map(
+        ({ id }, index) => [id, index + 1]
+      )
     )
     return {
       type: 'object',
@@ -1012,15 +1052,11 @@ export class FormDataProviderType extends DataProviderType {
         accessibleFormElements.map((element) => {
           const elementType = this.app.$registry.get('element', element.type)
           const name = elementType.getDisplayName(element, applicationContext)
-          const order = this.app.$store.getters['element/getElementPosition'](
-            page,
-            element
-          )
           return [
             element.id,
             {
               title: name,
-              order,
+              order: positions.get(element.id),
               ...elementType.getDataSchema(element, applicationContext),
             },
           ]

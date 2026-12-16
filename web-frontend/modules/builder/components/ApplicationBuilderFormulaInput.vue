@@ -62,8 +62,8 @@ const props = defineProps({
 
 const { applicationContext } = useApplicationContext(props)
 
-const { getRestrictions, getPathRestriction } =
-  useDataRestrictions(applicationContext)
+const { getRestrictions, getPathRestriction, isProviderAllowed } =
+  useDataRestrictions(applicationContext, props)
 
 const elementPage = inject('elementPage')
 
@@ -111,9 +111,11 @@ const isInSidePanel = computed(() => {
 })
 
 const dataProviders = computed(() => {
-  return props.dataProvidersAllowed.map((dataProviderName) =>
-    app.$registry.get('builderDataProvider', dataProviderName)
-  )
+  return props.dataProvidersAllowed
+    .filter(isProviderAllowed)
+    .map((dataProviderName) =>
+      app.$registry.get('builderDataProvider', dataProviderName)
+    )
 })
 
 // Read the current editor context only when a visible row needs an example.

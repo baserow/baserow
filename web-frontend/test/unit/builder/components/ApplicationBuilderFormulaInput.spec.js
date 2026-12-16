@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import { nextTick, reactive } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
+import { DATA_SCOPES } from '@baserow/modules/builder/constants'
 import ApplicationBuilderFormulaInput from '@baserow/modules/builder/components/ApplicationBuilderFormulaInput.vue'
 import FormulaInputField from '@baserow/modules/core/components/formula/FormulaInputField.vue'
 
@@ -125,6 +126,376 @@ describe('ApplicationBuilderFormulaInput', () => {
     await flushPromises()
     return { wrapper, page }
   }
+
+  const element = (id, type, name, namespace = []) => ({
+    id,
+    type,
+    label: name && { formula: `'${name}'` },
+    _: { elementNamespacePath: namespace },
+  })
+
+  const editorPage = (id, elements, options = {}) => {
+    for (const item of elements) item.page_id = id
+    return reactive({
+      id,
+      _: {},
+      orderedElements: elements,
+      elementMap: Object.fromEntries(elements.map((item) => [item.id, item])),
+      dataSources: [],
+      formData: {},
+      ...options,
+    })
+  }
+
+  async function openEditor({
+    page,
+    currentPage = page,
+    context,
+    providers,
+    formula = '',
+  }) {
+    const builder = {
+      pages: [
+        ...new Set([page, currentPage]),
+        ...(!page.shared ? [editorPage(98, [], { shared: true })] : []),
+        editorPage(99, [element(99, 'input_text', 'Other page')]),
+      ],
+    }
+    const wrapper = await testApp.mount(ApplicationBuilderFormulaInput, {
+      props: {
+        value: { formula, mode: 'simple' },
+        dataProvidersAllowed: providers,
+      },
+      global: {
+        provide: {
+          applicationContext: { builder, page, ...context },
+          currentPage,
+          elementPage: page,
+        },
+      },
+    })
+    await wrapper.get('.formula-input-field__editor').trigger('click')
+    await flushPromises()
+    return wrapper
+  }
+
+  async function seeWhy(count) {
+    const body = testApp.body
+    const footer = body.get('.node-explorer__restrictions')
+    expect(footer.text()).toContain(`nodeExplorer.unavailableCount - ${count}`)
+    await footer.get('button').trigger('click')
+    const panel = body.get('.node-explorer-restrictions')
+    for (const toggle of panel.findAll('[aria-expanded="false"]')) {
+      await toggle.trigger('click')
+    }
+    return panel
+  }
+
+  test.each([
+    ['header', 'heading', 'form_data.1', 'inputShared'],
+    ['footer', 'heading', 'page_parameter.city', 'parameterShared'],
+    ['header', 'button', 'page_parameter.id', 'parameterShared'],
+    ['footer', 'button', 'form_data.2', 'inputShared'],
+  ])(
+    'limits %s %s expressions to shared data',
+    async (place, type, path, reason) => {
+      const target = element(3, type)
+      const page = editorPage(
+        2,
+        [element(4, place), element(2, 'input_text', 'Shared name'), target],
+        {
+          shared: true,
+          parentMap: { 3: 4, 2: 4 },
+          formData: { 2: { value: 'Shared value' } },
+        }
+      )
+      const currentPage = editorPage(
+        1,
+        [element(1, 'input_text', 'Local name')],
+        {
+          path_params: [{ type: 'numeric', name: 'id' }],
+          query_params: [{ type: 'text', name: 'city' }],
+        }
+      )
+      const wrapper = await openEditor({
+        page,
+        currentPage,
+        context: {
+          element: target,
+          workflowAction: type === 'button' ? { event: 'click' } : undefined,
+        },
+        providers: ['form_data', 'page_parameter'],
+        formula: `get('${path}')`,
+      })
+      const body = testApp.body
+      expect(body.get('.formula-input-error-context').text()).toContain(
+        `dataRestrictions.${reason}`
+      )
+      expect(body.find('[data-node-path]').exists()).toBe(false)
+      expect(body.html()).not.toContain('Shared value')
+      const panel = await seeWhy(4)
+      expect(panel.text()).toContain(`dataRestrictions.${place}`)
+      for (const name of ['Local name', 'Shared name', 'id', 'city']) {
+        expect(panel.text()).toContain(name)
+      }
+      expect(panel.text()).not.toContain('Other page')
+      expect(wrapper.emitted('input')).toBeUndefined()
+    }
+  )
+
+  test.each([
+    [{ dataSource: { id: 8, name: 'Orders' } }, 'inputSource'],
+    [{ expressionLocation: 'optionSuffix' }, 'inputOptionSuffix'],
+  ])(
+    'prefers the expression context over shared page scope for %s',
+    async (context, reason) => {
+      const target = element(3, 'record_selector', 'Customer')
+      const page = editorPage(2, [target], { shared: true })
+      const currentPage = editorPage(1, [
+        element(1, 'input_text', 'Address'),
+        {
+          ...element(2, 'input_text'),
+          label: { formula: "get('form_data.1')" },
+        },
+      ])
+      const wrapper = await openEditor({
+        page,
+        currentPage,
+        context: { element: target, ...context },
+        providers: ['page_parameter'],
+        formula: "get('form_data.1')",
+      })
+      expect(testApp.body.get('.formula-input-error-context').text()).toContain(
+        `dataRestrictions.${reason}`
+      )
+      const panel = await seeWhy(3)
+      expect(panel.get('[tabindex="0"]').attributes('aria-label')).toBe(
+        `dataRestrictions.${reason}`
+      )
+      expect(panel.text()).toContain('Address')
+      expect(panel.text()).toContain('Customer')
+      expect(panel.text()).toContain('elementType.inputText')
+      expect(wrapper.emitted('input')).toBeUndefined()
+    }
+  )
+
+  test('distinguishes a later input from a sibling Repeat in a form label or default', async () => {
+    const target = element(3, 'input_text', 'Selected', [10, 11])
+    const page = editorPage(1, [
+      element(1, 'repeat'),
+      element(6, 'input_text', 'Sibling', [1]),
+      element(10, 'repeat'),
+      element(2, 'input_text', 'Ancestor', [10]),
+      element(11, 'repeat', undefined, [10]),
+      target,
+      element(4, 'input_text', 'Name', [10, 11]),
+      element(5, 'input_text', 'Name', [10, 11]),
+      element(12, 'repeat', undefined, [10]),
+      element(7, 'input_text', 'Outside', [10, 12]),
+    ])
+    const wrapper = await openEditor({
+      page,
+      context: { element: target, dataScope: DATA_SCOPES.PRECEDING_FORM_DATA },
+      providers: ['form_data'],
+      formula: "get('form_data.4')",
+    })
+    expect(testApp.body.get('.formula-input-error-context').text()).toContain(
+      'dataRestrictions.inputOrder'
+    )
+    expect(row('form_data.2').text()).toContain('Ancestor')
+    expect(testApp.body.find('[data-node-path="form_data.6"]').exists()).toBe(
+      false
+    )
+    const panel = await seeWhy(5)
+    expect(panel.text()).toContain('dataRestrictions.element')
+    expect(
+      panel.findAll('[tabindex="0"]').map((tag) => tag.attributes('aria-label'))
+    ).toEqual([
+      'dataRestrictions.inputRepeat',
+      'dataRestrictions.inputSelf',
+      'dataRestrictions.inputOrder',
+      'dataRestrictions.inputRepeat',
+    ])
+    expect(
+      panel
+        .findAll('.node-explorer-restrictions__item')
+        .map((item) => item.text())
+    ).toEqual(['Sibling', 'Selected', 'Name', 'Name', 'Outside'])
+    await panel.get('.node-explorer-restrictions__back').trigger('click')
+    const [later] = page.orderedElements.splice(6, 1)
+    page.orderedElements.splice(5, 0, later)
+    await nextTick()
+    expect(row('form_data.4').text()).toContain('Name')
+    expect(wrapper.find('.formula-input-field--error').exists()).toBe(false)
+    expect(wrapper.emitted('input')).toBeUndefined()
+  })
+
+  test.each([1, 2])(
+    'explains why input 2 cannot control the visibility of element %s but can be submitted',
+    async (id) => {
+      const form = element(1, 'form_container')
+      const input = element(2, 'input_text', 'Address')
+      const page = editorPage(1, [form, input], {
+        graph: { 0: 1, 1: { children: { '': [2] } }, 2: {} },
+        formData: { 2: { value: 'Brussels' } },
+      })
+      const wrapper = await openEditor({
+        page,
+        context: {
+          element: page.elementMap[id],
+          expressionLocation: 'visibility',
+          dataScope: DATA_SCOPES.EXCLUDE_TARGET_SUBTREE,
+        },
+        providers: ['form_data'],
+        formula: "get('form_data.2')",
+      })
+      expect(testApp.body.get('.formula-input-error-context').text()).toContain(
+        'dataRestrictions.inputVisibility'
+      )
+      expect(testApp.body.find('[data-node-path="form_data.2"]').exists()).toBe(
+        false
+      )
+      const panel = await seeWhy(1)
+      expect(panel.text()).toContain('Address')
+      await panel.get('.node-explorer-restrictions__back').trigger('click')
+      await wrapper.setProps({
+        applicationContextAdditions: {
+          element: form,
+          expressionLocation: undefined,
+          workflowAction: { event: 'submit' },
+          dataScope: DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
+        },
+      })
+      expect(testApp.body.find('.node-explorer__restrictions').exists()).toBe(
+        false
+      )
+      expect(wrapper.find('.formula-input-field--error').exists()).toBe(false)
+      expect(preview('form_data.2').text()).toBe('Brussels')
+      expect(wrapper.emitted('input')).toBeUndefined()
+    }
+  )
+
+  test('only explains an out-of-scope current record when this page has a Repeat or Table', async () => {
+    const target = element(3, 'heading')
+    const page = editorPage(1, [element(2, 'record_selector'), target])
+    const wrapper = await openEditor({
+      page,
+      context: { element: target },
+      providers: ['current_record'],
+      formula: "get('current_record.field_1')",
+    })
+    expect(testApp.body.find('.node-explorer__restrictions').exists()).toBe(
+      false
+    )
+    page.orderedElements.push(element(4, 'table'), element(5, 'repeat'))
+    await nextTick()
+    expect(testApp.body.get('.formula-input-error-context').text()).toContain(
+      'dataRestrictions.recordOutside'
+    )
+    const panel = await seeWhy(1)
+    expect(panel.get('.node-explorer-restrictions__item').text()).toBe(
+      'currentRecordDataProviderType.chipSourceName'
+    )
+    expect(wrapper.get('.get-formula-component').text()).toContain('field_1')
+    expect(wrapper.emitted('input')).toBeUndefined()
+  })
+
+  test.each(['table', 'repeat'])(
+    'requires the inner %s binding and accepts a bound empty list',
+    async (type) => {
+      const outer = { ...element(1, 'repeat'), data_source_id: 8 }
+      const inner = {
+        ...element(2, type),
+        data_source_id: null,
+        schema_property: '',
+      }
+      const page = editorPage(1, [outer, inner], {
+        parentMap: { 2: 1 },
+        dataSources: [
+          {
+            id: 8,
+            type: 'local_baserow_list_rows',
+            name: 'Orders',
+            schema: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  order: { type: 'string', title: 'Order' },
+                  lines: {
+                    title: 'Lines',
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: { sku: { type: 'string', title: 'SKU' } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      })
+      const wrapper = await openEditor({
+        page,
+        context: {
+          element: page.elementMap[2],
+          dataScope: DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
+        },
+        providers: ['current_record'],
+        formula: "get('current_record.sku')",
+      })
+      const body = testApp.body
+      expect(body.get('.formula-input-error-context').text()).toContain(
+        'dataRestrictions.recordUnbound'
+      )
+      expect(
+        body.find('[data-node-path="current_record.order"]').exists()
+      ).toBe(false)
+      const panel = await seeWhy(1)
+      expect(panel.get('[tabindex="0"]').attributes('aria-label')).toBe(
+        'dataRestrictions.recordUnbound'
+      )
+      await panel.get('.node-explorer-restrictions__back').trigger('click')
+      page.elementMap[2].schema_property = 'lines'
+      await nextTick()
+      expect(row('current_record.sku').text()).toContain('SKU')
+      expect(preview('current_record.sku').exists()).toBe(false)
+      expect(preview('current_record.__idx__').exists()).toBe(false)
+      expect(body.find('.node-explorer__restrictions').exists()).toBe(false)
+      expect(wrapper.find('.formula-input-field--error').exists()).toBe(false)
+      expect(wrapper.emitted('input')).toBeUndefined()
+    }
+  )
+
+  test('explains a shared-area input in a page expression without reading its dynamic label', async () => {
+    const target = element(3, 'heading')
+    const page = editorPage(1, [target])
+    const shared = editorPage(
+      2,
+      [
+        {
+          ...element(1, 'input_text'),
+          label: { formula: "get('form_data.2')" },
+        },
+        element(2, 'input_text', 'Address'),
+      ],
+      { shared: true }
+    )
+    const wrapper = await openEditor({
+      page,
+      context: { element: target, builder: { pages: [page, shared] } },
+      providers: ['form_data'],
+      formula: "get('form_data.1')",
+    })
+    expect(testApp.body.get('.formula-input-error-context').text()).toContain(
+      'dataRestrictions.sharedInput'
+    )
+    const panel = await seeWhy(2)
+    expect(panel.text()).toContain('elementType.inputText')
+    expect(panel.text()).toContain('Address')
+    expect(wrapper.emitted('input')).toBeUndefined()
+  })
 
   test('explains unavailable sources separately and restores the expanded tree', async () => {
     const { wrapper } = await mountSourceEditor()
