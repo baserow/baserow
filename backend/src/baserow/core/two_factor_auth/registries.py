@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 import string
+import unicodedata
 from abc import ABC, abstractmethod
 from base64 import b64encode
 from datetime import datetime, timedelta, timezone
@@ -49,6 +50,16 @@ def is_totp_code_valid(totp: "pyotp.TOTP", code: str, now: datetime) -> bool:
     return totp.verify(code, for_time=now) or totp.verify(
         code, for_time=now - TOTP_EXPIRED_CODE_GRACE
     )
+
+
+def hash_totp_code(code: str) -> str:
+    """
+    Hashes the code in the normalized form pyotp compares, so the same digits
+    written in other Unicode characters can't replay a used code.
+    """
+
+    normalized_code = unicodedata.normalize("NFKC", code)
+    return hashlib.sha256(normalized_code.encode("utf-8")).hexdigest()
 
 
 class TwoFactorAuthProviderType(
@@ -157,7 +168,7 @@ class TOTPAuthProviderType(TwoFactorAuthProviderType):
                 TOTPUsedCode.objects.create(
                     user=provider.user,
                     used_at=datetime.now(tz=timezone.utc),
-                    code=hashlib.sha256(code.encode("utf-8")).hexdigest(),
+                    code=hash_totp_code(code),
                 )
 
                 provider._backup_codes = backup_codes_plaintext
@@ -246,7 +257,7 @@ class TOTPAuthProviderType(TwoFactorAuthProviderType):
 
         totp = pyotp.TOTP(provider.specific.secret)
         current_ts = datetime.now(tz=timezone.utc)
-        hashed_code = hashlib.sha256(code.encode("utf-8")).hexdigest()
+        hashed_code = hash_totp_code(code)
 
         code_already_used = TOTPUsedCode.objects.filter(
             user=provider.user, code=hashed_code
