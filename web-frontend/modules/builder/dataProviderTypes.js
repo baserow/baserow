@@ -19,28 +19,11 @@ import {
 } from '@baserow/modules/builder/enums'
 import { extractSubSchema } from '@baserow/modules/core/utils/schema'
 import { handleDispatchError } from '@baserow/modules/builder/utils/error'
-
-// Only the current page and the shared page can provide editor examples.
-function findSourceForPreview(app, { page, builder }, [sourceId, ...path]) {
-  // [All] and its children are schema only. Resolving '*' would project
-  // every row, even when only one field is visible.
-  if (path.includes('*')) {
-    return {}
-  }
-  const sharedPage = app.$store.getters['page/getSharedPage'](builder)
-  for (const owner of [page, sharedPage]) {
-    const dataSource =
-      owner &&
-      app.$store.getters['dataSource/getPageDataSourceById'](
-        owner,
-        Number(sourceId)
-      )
-    if (dataSource) {
-      return { dataSource, owner, path }
-    }
-  }
-  return {}
-}
+import {
+  getExplorerActions,
+  getExplorerSource,
+  getPageSourceIndex,
+} from '@baserow/modules/builder/utils/explorerData'
 
 function getResultPreview(serviceType, service, result, path) {
   const value = serviceType.getResultValue(service, result, path)
@@ -202,12 +185,10 @@ export class DataSourceDataProviderType extends DataProviderType {
     return getValueAtPath(content, preparedPath)
   }
 
-  getSampleValue(applicationContext, sourcePath) {
-    const { dataSource, owner, path } = findSourceForPreview(
-      this.app,
-      applicationContext,
-      sourcePath
-    )
+  getSampleValue(applicationContext, [sourceId, ...path]) {
+    if (path.includes('*')) return undefined
+    const { source: dataSource, owner } =
+      getExplorerSource(this.app.$store, applicationContext, sourceId) || {}
     if (!dataSource?.type) {
       return undefined
     }
@@ -274,70 +255,40 @@ export class DataSourceDataProviderType extends DataProviderType {
   }
 
   getDataSchema(applicationContext) {
-    const pages = [
-      this.app.$store.getters['page/getSharedPage'](applicationContext.builder),
-      applicationContext.page,
-    ]
-
-    const allDataSources =
-      this.app.$store.getters['dataSource/getPagesDataSources'](pages)
-
-    // If we have a data source id in the application context we keep data sources
-    // until this one because we can't use the ones after
-    const dataSources = applicationContext.dataSource?.id
-      ? _.takeWhile(
-          allDataSources,
-          ({ id }) => id !== applicationContext.dataSource.id
-        )
-      : allDataSources
-
-    const result = Object.fromEntries(
-      dataSources
-        .map((dataSource, index) => {
-          const dsSchema = this.getDataSourceSchema(dataSource)
-          if (dsSchema) {
-            // We don't use the schema directly as it comes from the store and can't
-            // be mutated
-            return [dataSource.id, { ...dsSchema, order: index }]
-          }
-          return [dataSource.id, null]
-        })
-        .filter(([, schema]) => schema)
-    )
-
-    return { type: 'object', properties: result }
+    const { builder, page, dataSource } = applicationContext
+    const shared = this.app.$store.getters['page/getSharedPage'](builder)
+    const properties = {}
+    let order = 0
+    // A data source can only reference sources that run before it.
+    for (const owner of new Set([shared, page])) {
+      for (const { source } of getPageSourceIndex(owner).values()) {
+        if (source.id === dataSource?.id) return { type: 'object', properties }
+        const schema = this.getDataSourceSchema(source)
+        if (schema) properties[source.id] = { ...schema, order }
+        order++
+      }
+    }
+    return { type: 'object', properties }
   }
 
   getPathTitle(applicationContext, pathParts) {
     if (pathParts.length === 2) {
-      const dataSourceId = parseInt(pathParts[1])
-      const pages = [
-        applicationContext.page,
-        this.app.$store.getters['page/getSharedPage'](
-          applicationContext.builder
-        ),
-      ]
-      const dataSource = this.app.$store.getters[
-        'dataSource/getPagesDataSourceById'
-      ](pages, dataSourceId)
-
-      if (dataSource) {
-        return dataSource.name
-      }
-
-      return `data_source_${dataSourceId}`
+      const entry = getExplorerSource(
+        this.app.$store,
+        applicationContext,
+        pathParts[1]
+      )
+      return entry?.source.name ?? `data_source_${pathParts[1]}`
     }
     return super.getPathTitle(applicationContext, pathParts)
   }
 
   getSourceIcon(applicationContext, identifier) {
-    const pages = [
-      applicationContext.page,
-      this.app.$store.getters['page/getSharedPage'](applicationContext.builder),
-    ]
-    const dataSource = this.app.$store.getters[
-      'dataSource/getPagesDataSourceById'
-    ](pages, parseInt(identifier))
+    const dataSource = getExplorerSource(
+      this.app.$store,
+      applicationContext,
+      identifier
+    )?.source
     if (!dataSource?.type) {
       return null
     }
@@ -354,12 +305,10 @@ export class DataSourceContextDataProviderType extends DataProviderType {
     return this.app.$i18n.t('dataProviderType.dataSourceContext')
   }
 
-  getSampleValue(applicationContext, sourcePath) {
-    const { dataSource, path } = findSourceForPreview(
-      this.app,
-      applicationContext,
-      sourcePath
-    )
+  getSampleValue(applicationContext, [sourceId, ...path]) {
+    if (path.includes('*')) return undefined
+    const { source: dataSource } =
+      getExplorerSource(this.app.$store, applicationContext, sourceId) || {}
     if (dataSource?.context_data == null) {
       return undefined
     }
@@ -427,19 +376,12 @@ export class DataSourceContextDataProviderType extends DataProviderType {
 
   getPathTitle(applicationContext, pathParts) {
     if (pathParts.length === 2) {
-      const pages = [
-        applicationContext.page,
-        this.app.$store.getters['page/getSharedPage'](
-          applicationContext.builder
-        ),
-      ]
-      const dataSourceId = parseInt(pathParts[1])
-      return (
-        this.app.$store.getters['dataSource/getPagesDataSourceById'](
-          pages,
-          dataSourceId
-        )?.name || `data_source_context_${dataSourceId}`
+      const entry = getExplorerSource(
+        this.app.$store,
+        applicationContext,
+        pathParts[1]
       )
+      return entry?.source.name ?? `data_source_context_${pathParts[1]}`
     }
     return super.getPathTitle(applicationContext, pathParts)
   }
@@ -1139,18 +1081,15 @@ export class PreviousActionDataProviderType extends DataProviderType {
     return getValueAtPath(dispatchResult, preparedPath)
   }
 
-  getPreviousActions({ page, element, workflowAction }) {
-    if (!workflowAction) return []
-    return this.app.$store.getters[
-      'builderWorkflowAction/getElementPreviousWorkflowActions'
-    ](page, element.id, workflowAction)
+  getPreviousActions(applicationContext) {
+    return getExplorerActions(this.app.$store, applicationContext).previous
   }
 
   getNodes(applicationContext) {
     const group = super.getNodes(applicationContext)
     const nodes = new Map(group.nodes.map((node) => [node.identifier, node]))
     const hint = this.app.$i18n.t('dataProviderType.requiresTesting')
-    for (const action of this.getPreviousActions(applicationContext)) {
+    for (const action of this.getPreviousActions(applicationContext).values()) {
       const node = nodes.get(String(action.id))
       if (node) {
         // Evaluate sample availability only for a visible action with no preview.
@@ -1206,9 +1145,7 @@ export class PreviousActionDataProviderType extends DataProviderType {
 
   getSampleValue(applicationContext, [actionId, ...path]) {
     if (path.includes('*')) return undefined
-    const action = this.getPreviousActions(applicationContext).find(
-      ({ id }) => id === Number(actionId)
-    )
+    const action = this.getPreviousActions(applicationContext).get(actionId)
     const sample = this.getActionSample(action)
     if (!sample) return undefined
     const { serviceType, service, data, inconclusive } = sample
@@ -1241,7 +1178,7 @@ export class PreviousActionDataProviderType extends DataProviderType {
 
   getDataSchema(applicationContext) {
     const previousActionSchema = _.chain(
-      this.getPreviousActions(applicationContext)
+      Array.from(this.getPreviousActions(applicationContext).values())
     )
       // Retrieve the associated schema for each action
       .map((workflowAction) => [
@@ -1269,16 +1206,8 @@ export class PreviousActionDataProviderType extends DataProviderType {
 
   getPathTitle(applicationContext, pathParts) {
     if (pathParts.length === 2) {
-      const page = applicationContext?.page
-      const workflowActionId = parseInt(pathParts[1])
-
-      const action = this.app.$store.getters[
-        'builderWorkflowAction/getWorkflowActionById'
-      ](page, workflowActionId)
-
-      if (!action) {
-        return `action_${workflowActionId}`
-      }
+      const { all } = getExplorerActions(this.app.$store, applicationContext)
+      if (!all.has(pathParts[1])) return `action_${pathParts[1]}`
     }
     return super.getPathTitle(applicationContext, pathParts)
   }

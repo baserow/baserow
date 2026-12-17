@@ -281,6 +281,48 @@ describe('NodeExplorer', () => {
     expect(scrolledPath()).toBe(last)
   })
 
+  test('reaches and selects a match after a tree taller than the browser limit', async () => {
+    let orders = { name: 'Buyer' }
+    for (let i = 0; i < 10; i++) {
+      orders = {
+        name: 'Orders',
+        type: 'array',
+        node_type: 'object',
+        nodes: [orders],
+      }
+    }
+    const wrapper = await mountExplorer({
+      nodesHierarchy: [
+        {
+          name: 'Data',
+          type: 'data',
+          nodes: [
+            {
+              name: 'Sources',
+              nodes: [orders, { name: 'Buyer last', identifier: 'last' }],
+            },
+          ],
+        },
+      ],
+    })
+    vi.useFakeTimers()
+    await search(wrapper, 'Buyer')
+    const viewport = wrapper.get('.node-explorer-tab__scrollable')
+    const height = parseInt(
+      viewport.get('.node-explorer__content').element.style.height
+    )
+    expect(height).toBeLessThan(16_000_000)
+    Object.defineProperty(viewport.element, 'clientHeight', { value: 360 })
+    viewport.element.scrollTop = height - 360
+    await viewport.trigger('scroll')
+    expect(visiblePaths(wrapper).at(-1)).toBe('Sources.last')
+    await wrapper.get('[data-node-path="Sources.last"]').trigger('click')
+    expect(wrapper.emitted('node-selected').at(-1)[0].path).toBe('Sources.last')
+    viewport.element.scrollTop = 0
+    await viewport.trigger('scroll')
+    expect(visiblePaths(wrapper)[0]).toBe('Sources')
+  })
+
   test('matches field names in order after 300 ms, ignoring sample values and identifiers', async () => {
     const getValue = vi.fn(() => 'Alice')
     const wrapper = await mountExplorer({
