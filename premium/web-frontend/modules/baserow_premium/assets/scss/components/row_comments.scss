@@ -181,7 +181,7 @@
 
   white-space: nowrap;
   color: $palette-neutral-900;
-  background-color: rgba($palette-neutral-1300, 0.04);
+  background-color: with-alpha($palette-neutral-1300, 0.04);
   text-decoration: none;
   font-weight: 500;
   margin-right: 2px;
@@ -189,7 +189,7 @@
   @include rounded($rounded);
 
   &:hover {
-    background-color: rgba($palette-neutral-1300, 0.06);
+    background-color: with-alpha($palette-neutral-1300, 0.06);
     text-decoration: none;
   }
 

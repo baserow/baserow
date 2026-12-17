@@ -30,7 +30,7 @@ $tree-group-ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   &.active {
-    background-color: rgba($palette-neutral-1300, 0.04);
+    background-color: with-alpha($palette-neutral-1300, 0.04);
   }
 
   &.tree__item--loading::after {
@@ -66,11 +66,11 @@ $tree-group-ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   &:not(.tree__action--disabled):hover {
-    background-color: rgba($palette-neutral-1300, 0.04);
+    background-color: with-alpha($palette-neutral-1300, 0.04);
   }
 
   &.tree__action--highlighted {
-    background-color: rgba($palette-neutral-1300, 0.04);
+    background-color: with-alpha($palette-neutral-1300, 0.04);
   }
 
   &.tree__action--error {
@@ -224,7 +224,7 @@ $tree-group-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover,
   &.active {
-    background-color: rgba($palette-neutral-1300, 0.04);
+    background-color: with-alpha($palette-neutral-1300, 0.04);
   }
 
   &::before,
@@ -350,7 +350,7 @@ $tree-group-ease: cubic-bezier(0.22, 1, 0.36, 1);
     color: $palette-neutral-1200;
 
     .sidebar__section--workspace & {
-      background-color: rgba($palette-neutral-1300, 0.04);
+      background-color: with-alpha($palette-neutral-1300, 0.04);
     }
   }
 }

@@ -1,0 +1,6 @@
+// Emits the palette as CSS custom properties. Imported once, from default.scss.
+:root {
+  @each $name, $value in $palette {
+    --palette-#{$name}: #{$value};
+  }
+}

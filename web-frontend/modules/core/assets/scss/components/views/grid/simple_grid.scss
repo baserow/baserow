@@ -177,7 +177,7 @@
 .simple-grid__row--hover.simple-grid__row--checked {
   .simple-grid__cell,
   .grid-view__cell {
-    background-color: darken($color-primary-100, 1%);
+    background-color: hsl(from $color-primary-100 h s calc(l - 1));
   }
 }
 

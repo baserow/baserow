@@ -15,7 +15,7 @@
 }
 
 @function hex-to-url($color) {
-  $newcolor: str-replace($color, '#', '%23');
+  $newcolor: str-replace('#{palette-raw($color)}', '#', '%23');
 
   @return $newcolor;
 }

@@ -119,7 +119,7 @@
   background-color: $palette-neutral-0;
   border: solid 1px $palette-neutral-200;
   border-radius: 8px;
-  box-shadow: 0 1px 2px 0 rgba($palette-neutral-1200, 0.06);
+  box-shadow: 0 1px 2px 0 with-alpha($palette-neutral-1200, 0.06);
 
   &:hover {
     text-decoration: none;
@@ -141,7 +141,7 @@
   color: $palette-neutral-900;
   border: solid 1px $palette-neutral-200;
   border-radius: 8px;
-  box-shadow: 0 1px 2px 0 rgba($palette-neutral-1200, 0.06);
+  box-shadow: 0 1px 2px 0 with-alpha($palette-neutral-1200, 0.06);
 }
 
 .template-list__card-name {

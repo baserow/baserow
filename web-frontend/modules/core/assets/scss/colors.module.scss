@@ -2,6 +2,6 @@
 
 :export {
   @each $color, $value in colors.$colors {
-    #{unquote($color)}: $value;
+    #{unquote($color)}: colors.palette-raw($value);
   }
 }

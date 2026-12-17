@@ -1,7 +1,7 @@
 $focus-fallback-rgb:
-  #{red($palette-neutral-500)},
-  #{green($palette-neutral-500)},
-  #{blue($palette-neutral-500)};
+  #{red(palette-raw($palette-neutral-500))},
+  #{green(palette-raw($palette-neutral-500))},
+  #{blue(palette-raw($palette-neutral-500))};
 
 .grid-view__column {
   &.grid-view__column--focus-highlight,

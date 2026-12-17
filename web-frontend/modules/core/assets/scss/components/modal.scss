@@ -3,7 +3,7 @@
   inset: 0;
   overflow: auto;
   z-index: $z-index-modal;
-  background-color: rgba($color-neutral-700, 0.16);
+  background-color: with-alpha($color-neutral-700, 0.16);
   scrollbar-gutter: stable;
 }
 

@@ -35,7 +35,7 @@
   justify-content: center;
   gap: 12px;
   min-height: 240px;
-  background-color: rgba($palette-neutral-0, 0.8);
+  background-color: with-alpha($palette-neutral-0, 0.8);
 }
 
 .dashboard-widget-grid__loading-spinner {
@@ -259,8 +259,8 @@ body.dashboard-widget-grid--resizing * {
   &:has(.vgl-item--dragging) .vgl-item--placeholder {
     @include rounded($rounded-md);
 
-    background-color: rgba($palette-blue-500, 0.16);
-    box-shadow: inset 0 0 0 1px rgba($palette-blue-500, 0.65);
+    background-color: with-alpha($palette-blue-500, 0.16);
+    box-shadow: inset 0 0 0 1px with-alpha($palette-blue-500, 0.65);
     opacity: 1;
   }
 
@@ -325,7 +325,7 @@ body.dashboard-widget-grid--resizing * {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background-color: rgba($palette-neutral-900, 0.06);
+  background-color: with-alpha($palette-neutral-900, 0.06);
   pointer-events: none;
 
   &::after {

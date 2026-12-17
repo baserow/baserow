@@ -106,7 +106,7 @@
   .dashboard-text-filter-widget__dropdown
   .dropdown__selected {
   border-color: $palette-blue-500;
-  box-shadow: 0 0 0 4px rgba($palette-blue-500, 0.08);
+  box-shadow: 0 0 0 4px with-alpha($palette-blue-500, 0.08);
 }
 
 .dashboard-text-filter-widget__dropdown-wrapper:has(

@@ -42,7 +42,7 @@
   &:hover,
   &:focus-visible,
   &.menu-list__item-button--active {
-    background-color: rgba($palette-neutral-1300, 0.04);
+    background-color: with-alpha($palette-neutral-1300, 0.04);
   }
 
   &:focus-visible {

@@ -8,8 +8,8 @@
   padding: 24px;
   background: linear-gradient(
     180deg,
-    rgba($palette-cyan-50, 0.5) 0%,
-    rgba($palette-cyan-50, 0) 100%
+    with-alpha($palette-cyan-50, 0.5) 0%,
+    with-alpha($palette-cyan-50, 0) 100%
   );
 }
 

@@ -33,7 +33,7 @@
   font-size: 13px;
   line-height: 20px;
   color: $palette-neutral-1200;
-  background-color: rgba($palette-neutral-1300, 0.06);
+  background-color: with-alpha($palette-neutral-1300, 0.06);
 
   @include rounded($rounded-md);
 }

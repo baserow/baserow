@@ -247,7 +247,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: rgba($palette-neutral-1300, 0.4);
+    background-color: with-alpha($palette-neutral-1300, 0.4);
     color: $white;
     font-size: 32px;
 
@@ -255,7 +255,7 @@
   }
 
   &:hover i {
-    background-color: rgba($palette-neutral-1300, 0.2);
+    background-color: with-alpha($palette-neutral-1300, 0.2);
   }
 }
 

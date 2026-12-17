@@ -118,7 +118,7 @@
   &.ProseMirror-selectednode {
     outline: 2px solid $palette-blue-500;
     outline-offset: 2px;
-    box-shadow: 0 0 0 4px rgba($palette-blue-500, 0.2);
+    box-shadow: 0 0 0 4px with-alpha($palette-blue-500, 0.2);
     filter: brightness(0.95);
   }
   /* stylelint-enable selector-class-pattern */

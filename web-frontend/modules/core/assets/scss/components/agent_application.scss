@@ -134,7 +134,7 @@
 
   &.agent-conversations__item--selected,
   &.agent-conversations__item--renaming {
-    background: rgba($palette-neutral-1300, 0.04);
+    background: with-alpha($palette-neutral-1300, 0.04);
   }
 
   &.agent-conversations__item--renaming {
@@ -337,7 +337,7 @@
 .agent-chat--empty .agent-chat__history {
   background: radial-gradient(
     ellipse 75% 90% at 50% 0,
-    rgba($palette-purple-500, 0.08),
+    with-alpha($palette-purple-500, 0.08),
     transparent 75%
   );
 }
@@ -413,7 +413,7 @@
   margin: -48px auto 0;
   background: linear-gradient(
     to bottom,
-    rgba($palette-neutral-0, 0),
+    with-alpha($palette-neutral-0, 0),
     $palette-neutral-0 48px
   );
 }

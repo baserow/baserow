@@ -63,8 +63,8 @@
   }
 
   &.badge--neutral {
-    background: rgba($palette-neutral-1300, 6%);
-    box-shadow: inset 0 0 0 1px rgba($palette-neutral-1300, 6%);
+    background: with-alpha($palette-neutral-1300, 6%);
+    box-shadow: inset 0 0 0 1px with-alpha($palette-neutral-1300, 6%);
     color: $palette-neutral-900;
   }
 }

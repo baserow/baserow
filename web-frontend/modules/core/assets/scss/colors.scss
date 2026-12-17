@@ -1,117 +1,263 @@
+@use 'sass:map';
+@use 'sass:math';
+@use 'sass:meta';
 @use 'sass:string';
 
 $white: #fff;
 $black: #000;
 
-$palette-neutral-0: $white !default;
-$palette-neutral-25: #fafafa !default;
-$palette-neutral-50: #f7f7f7 !default;
-$palette-neutral-100: #f5f5f5 !default;
-$palette-neutral-200: #ededed !default;
-$palette-neutral-300: #e6e6e7 !default;
-$palette-neutral-400: #d7d8d9 !default;
-$palette-neutral-500: #cdcecd !default;
-$palette-neutral-600: #b5b5b7 !default;
-$palette-neutral-700: #9c9c9f !default;
-$palette-neutral-800: #838387 !default;
-$palette-neutral-900: #6a6b70 !default;
-$palette-neutral-1000: #515258 !default;
-$palette-neutral-1100: #393a40 !default;
-$palette-neutral-1200: #202128 !default;
-$palette-neutral-1300: #070810 !default;
+// The palette. Each colour is a CSS custom property, emitted on :root by palette.scss,
+// so a theme can redefine it at runtime. Components use the `$palette-*` variables
+// below, which point at those properties. The raw values live in this map.
+$palette: (
+  'neutral-0': $white,
+  'neutral-25': #fafafa,
+  'neutral-50': #f7f7f7,
+  'neutral-100': #f5f5f5,
+  'neutral-200': #ededed,
+  'neutral-300': #e6e6e7,
+  'neutral-400': #d7d8d9,
+  'neutral-500': #cdcecd,
+  'neutral-600': #b5b5b7,
+  'neutral-700': #9c9c9f,
+  'neutral-800': #838387,
+  'neutral-900': #6a6b70,
+  'neutral-1000': #515258,
+  'neutral-1100': #393a40,
+  'neutral-1200': #202128,
+  'neutral-1300': #070810,
 
-$palette-indigo-500: #4e5cfe !default;
+  'indigo-500': #4e5cfe,
 
-$palette-blue-50: #f0f4fc !default;
-$palette-blue-100: #dae4fd !default;
-$palette-blue-200: #acc8f8 !default;
-$palette-blue-300: #96baf6 !default;
-$palette-blue-400: #689ef1 !default;
-$palette-blue-500: #5190ef !default;
-$palette-blue-600: #4783db !default;
-$palette-blue-700: #3c76c7 !default;
-$palette-blue-800: #275d9f !default;
-$palette-blue-900: #1d508b !default;
-$palette-blue-1000: #124377 !default;
-$palette-blue-1100: #083663 !default;
+  'blue-50': #f0f4fc,
+  'blue-100': #dae4fd,
+  'blue-200': #acc8f8,
+  'blue-300': #96baf6,
+  'blue-400': #689ef1,
+  'blue-500': #5190ef,
+  'blue-600': #4783db,
+  'blue-700': #3c76c7,
+  'blue-800': #275d9f,
+  'blue-900': #1d508b,
+  'blue-1000': #124377,
+  'blue-1100': #083663,
 
-$palette-green-50: #ecfcf1 !default;
-$palette-green-100: #d0f6dc !default;
-$palette-green-200: #a0eeba !default;
-$palette-green-300: #71e597 !default;
-$palette-green-400: #41dd75 !default;
-$palette-green-500: #12d452 !default;
-$palette-green-600: #10bf4a !default;
-$palette-green-700: #0eaa42 !default;
-$palette-green-800: #0d9439 !default;
-$palette-green-900: #0b7f31 !default;
-$palette-green-1000: #096a29 !default;
-$palette-green-1100: #075521 !default;
+  'green-50': #ecfcf1,
+  'green-100': #d0f6dc,
+  'green-200': #a0eeba,
+  'green-300': #71e597,
+  'green-400': #41dd75,
+  'green-500': #12d452,
+  'green-600': #10bf4a,
+  'green-700': #0eaa42,
+  'green-800': #0d9439,
+  'green-900': #0b7f31,
+  'green-1000': #096a29,
+  'green-1100': #075521,
 
-$palette-red-50: #fff2f0 !default;
-$palette-red-100: #ffdeda !default;
-$palette-red-200: #ffbdb4 !default;
-$palette-red-300: #ff9c8f !default;
-$palette-red-400: #ff7b69 !default;
-$palette-red-500: #ff5a44 !default;
-$palette-red-600: #e5513d !default;
-$palette-red-700: #cc4836 !default;
-$palette-red-800: #b23f30 !default;
-$palette-red-900: #993629 !default;
-$palette-red-1000: #802d22 !default;
-$palette-red-1100: #66241b !default;
+  'red-50': #fff2f0,
+  'red-100': #ffdeda,
+  'red-200': #ffbdb4,
+  'red-300': #ff9c8f,
+  'red-400': #ff7b69,
+  'red-500': #ff5a44,
+  'red-600': #e5513d,
+  'red-700': #cc4836,
+  'red-800': #b23f30,
+  'red-900': #993629,
+  'red-1000': #802d22,
+  'red-1100': #66241b,
 
-$palette-cyan-50: #ecfbfd !default;
-$palette-cyan-100: #cff5fa !default;
-$palette-cyan-200: #a0ebf5 !default;
-$palette-cyan-300: #70e0ef !default;
-$palette-cyan-400: #41d6ea !default;
-$palette-cyan-500: #11cce5 !default;
-$palette-cyan-600: #0fb8ce !default;
-$palette-cyan-700: #0ea3b7 !default;
-$palette-cyan-800: #0c8fa0 !default;
-$palette-cyan-900: #0a7a89 !default;
-$palette-cyan-1000: #096673 !default;
-$palette-cyan-1100: #07525c !default;
+  'cyan-50': #ecfbfd,
+  'cyan-100': #cff5fa,
+  'cyan-200': #a0ebf5,
+  'cyan-300': #70e0ef,
+  'cyan-400': #41d6ea,
+  'cyan-500': #11cce5,
+  'cyan-600': #0fb8ce,
+  'cyan-700': #0ea3b7,
+  'cyan-800': #0c8fa0,
+  'cyan-900': #0a7a89,
+  'cyan-1000': #096673,
+  'cyan-1100': #07525c,
 
-$palette-yellow-50: #fffbf0 !default;
-$palette-yellow-100: #fff4da !default;
-$palette-yellow-200: #ffe9b4 !default;
-$palette-yellow-300: #ffdd8f !default;
-$palette-yellow-400: #ffd269 !default;
-$palette-yellow-500: #ffc744 !default;
-$palette-yellow-600: #e5b33d !default;
-$palette-yellow-700: #cc9f36 !default;
-$palette-yellow-800: #b28b30 !default;
-$palette-yellow-900: #997729 !default;
-$palette-yellow-1000: #806422 !default;
-$palette-yellow-1100: #66501b !default;
+  'yellow-50': #fffbf0,
+  'yellow-100': #fff4da,
+  'yellow-200': #ffe9b4,
+  'yellow-300': #ffdd8f,
+  'yellow-400': #ffd269,
+  'yellow-500': #ffc744,
+  'yellow-600': #e5b33d,
+  'yellow-700': #cc9f36,
+  'yellow-800': #b28b30,
+  'yellow-900': #997729,
+  'yellow-1000': #806422,
+  'yellow-1100': #66501b,
 
-$palette-magenta-50: #fdf3f9 !default;
-$palette-magenta-100: #f9e1ef !default;
-$palette-magenta-200: #f3c3df !default;
-$palette-magenta-300: #eea6d0 !default;
-$palette-magenta-400: #e888c0 !default;
-$palette-magenta-500: #e26ab0 !default;
-$palette-magenta-600: #cb5f9e !default;
-$palette-magenta-700: #b5558d !default;
-$palette-magenta-800: #9e4a7b !default;
-$palette-magenta-900: #88406a !default;
-$palette-magenta-1000: #713558 !default;
-$palette-magenta-1100: #5a2a46 !default;
+  'magenta-50': #fdf3f9,
+  'magenta-100': #f9e1ef,
+  'magenta-200': #f3c3df,
+  'magenta-300': #eea6d0,
+  'magenta-400': #e888c0,
+  'magenta-500': #e26ab0,
+  'magenta-600': #cb5f9e,
+  'magenta-700': #b5558d,
+  'magenta-800': #9e4a7b,
+  'magenta-900': #88406a,
+  'magenta-1000': #713558,
+  'magenta-1100': #5a2a46,
 
-$palette-purple-50: #f9f1fd !default;
-$palette-purple-100: #efdcfb !default;
-$palette-purple-200: #dfb9f7 !default;
-$palette-purple-300: #cf96f2 !default;
-$palette-purple-400: #bf73ee !default;
-$palette-purple-500: #af50ea !default;
-$palette-purple-600: #9d48d3 !default;
-$palette-purple-700: #8c40bb !default;
-$palette-purple-800: #7b38a4 !default;
-$palette-purple-900: #69308c !default;
-$palette-purple-1000: #582875 !default;
-$palette-purple-1100: #46205e !default;
+  'purple-50': #f9f1fd,
+  'purple-100': #efdcfb,
+  'purple-200': #dfb9f7,
+  'purple-300': #cf96f2,
+  'purple-400': #bf73ee,
+  'purple-500': #af50ea,
+  'purple-600': #9d48d3,
+  'purple-700': #8c40bb,
+  'purple-800': #7b38a4,
+  'purple-900': #69308c,
+  'purple-1000': #582875,
+  'purple-1100': #46205e,
+) !default;
+
+$palette-neutral-0: var(--palette-neutral-0) !default;
+$palette-neutral-25: var(--palette-neutral-25) !default;
+$palette-neutral-50: var(--palette-neutral-50) !default;
+$palette-neutral-100: var(--palette-neutral-100) !default;
+$palette-neutral-200: var(--palette-neutral-200) !default;
+$palette-neutral-300: var(--palette-neutral-300) !default;
+$palette-neutral-400: var(--palette-neutral-400) !default;
+$palette-neutral-500: var(--palette-neutral-500) !default;
+$palette-neutral-600: var(--palette-neutral-600) !default;
+$palette-neutral-700: var(--palette-neutral-700) !default;
+$palette-neutral-800: var(--palette-neutral-800) !default;
+$palette-neutral-900: var(--palette-neutral-900) !default;
+$palette-neutral-1000: var(--palette-neutral-1000) !default;
+$palette-neutral-1100: var(--palette-neutral-1100) !default;
+$palette-neutral-1200: var(--palette-neutral-1200) !default;
+$palette-neutral-1300: var(--palette-neutral-1300) !default;
+
+$palette-indigo-500: var(--palette-indigo-500) !default;
+
+$palette-blue-50: var(--palette-blue-50) !default;
+$palette-blue-100: var(--palette-blue-100) !default;
+$palette-blue-200: var(--palette-blue-200) !default;
+$palette-blue-300: var(--palette-blue-300) !default;
+$palette-blue-400: var(--palette-blue-400) !default;
+$palette-blue-500: var(--palette-blue-500) !default;
+$palette-blue-600: var(--palette-blue-600) !default;
+$palette-blue-700: var(--palette-blue-700) !default;
+$palette-blue-800: var(--palette-blue-800) !default;
+$palette-blue-900: var(--palette-blue-900) !default;
+$palette-blue-1000: var(--palette-blue-1000) !default;
+$palette-blue-1100: var(--palette-blue-1100) !default;
+
+$palette-green-50: var(--palette-green-50) !default;
+$palette-green-100: var(--palette-green-100) !default;
+$palette-green-200: var(--palette-green-200) !default;
+$palette-green-300: var(--palette-green-300) !default;
+$palette-green-400: var(--palette-green-400) !default;
+$palette-green-500: var(--palette-green-500) !default;
+$palette-green-600: var(--palette-green-600) !default;
+$palette-green-700: var(--palette-green-700) !default;
+$palette-green-800: var(--palette-green-800) !default;
+$palette-green-900: var(--palette-green-900) !default;
+$palette-green-1000: var(--palette-green-1000) !default;
+$palette-green-1100: var(--palette-green-1100) !default;
+
+$palette-red-50: var(--palette-red-50) !default;
+$palette-red-100: var(--palette-red-100) !default;
+$palette-red-200: var(--palette-red-200) !default;
+$palette-red-300: var(--palette-red-300) !default;
+$palette-red-400: var(--palette-red-400) !default;
+$palette-red-500: var(--palette-red-500) !default;
+$palette-red-600: var(--palette-red-600) !default;
+$palette-red-700: var(--palette-red-700) !default;
+$palette-red-800: var(--palette-red-800) !default;
+$palette-red-900: var(--palette-red-900) !default;
+$palette-red-1000: var(--palette-red-1000) !default;
+$palette-red-1100: var(--palette-red-1100) !default;
+
+$palette-cyan-50: var(--palette-cyan-50) !default;
+$palette-cyan-100: var(--palette-cyan-100) !default;
+$palette-cyan-200: var(--palette-cyan-200) !default;
+$palette-cyan-300: var(--palette-cyan-300) !default;
+$palette-cyan-400: var(--palette-cyan-400) !default;
+$palette-cyan-500: var(--palette-cyan-500) !default;
+$palette-cyan-600: var(--palette-cyan-600) !default;
+$palette-cyan-700: var(--palette-cyan-700) !default;
+$palette-cyan-800: var(--palette-cyan-800) !default;
+$palette-cyan-900: var(--palette-cyan-900) !default;
+$palette-cyan-1000: var(--palette-cyan-1000) !default;
+$palette-cyan-1100: var(--palette-cyan-1100) !default;
+
+$palette-yellow-50: var(--palette-yellow-50) !default;
+$palette-yellow-100: var(--palette-yellow-100) !default;
+$palette-yellow-200: var(--palette-yellow-200) !default;
+$palette-yellow-300: var(--palette-yellow-300) !default;
+$palette-yellow-400: var(--palette-yellow-400) !default;
+$palette-yellow-500: var(--palette-yellow-500) !default;
+$palette-yellow-600: var(--palette-yellow-600) !default;
+$palette-yellow-700: var(--palette-yellow-700) !default;
+$palette-yellow-800: var(--palette-yellow-800) !default;
+$palette-yellow-900: var(--palette-yellow-900) !default;
+$palette-yellow-1000: var(--palette-yellow-1000) !default;
+$palette-yellow-1100: var(--palette-yellow-1100) !default;
+
+$palette-magenta-50: var(--palette-magenta-50) !default;
+$palette-magenta-100: var(--palette-magenta-100) !default;
+$palette-magenta-200: var(--palette-magenta-200) !default;
+$palette-magenta-300: var(--palette-magenta-300) !default;
+$palette-magenta-400: var(--palette-magenta-400) !default;
+$palette-magenta-500: var(--palette-magenta-500) !default;
+$palette-magenta-600: var(--palette-magenta-600) !default;
+$palette-magenta-700: var(--palette-magenta-700) !default;
+$palette-magenta-800: var(--palette-magenta-800) !default;
+$palette-magenta-900: var(--palette-magenta-900) !default;
+$palette-magenta-1000: var(--palette-magenta-1000) !default;
+$palette-magenta-1100: var(--palette-magenta-1100) !default;
+
+$palette-purple-50: var(--palette-purple-50) !default;
+$palette-purple-100: var(--palette-purple-100) !default;
+$palette-purple-200: var(--palette-purple-200) !default;
+$palette-purple-300: var(--palette-purple-300) !default;
+$palette-purple-400: var(--palette-purple-400) !default;
+$palette-purple-500: var(--palette-purple-500) !default;
+$palette-purple-600: var(--palette-purple-600) !default;
+$palette-purple-700: var(--palette-purple-700) !default;
+$palette-purple-800: var(--palette-purple-800) !default;
+$palette-purple-900: var(--palette-purple-900) !default;
+$palette-purple-1000: var(--palette-purple-1000) !default;
+$palette-purple-1100: var(--palette-purple-1100) !default;
+
+// The raw value behind a palette variable, for the few places where Sass itself must
+// read the colour: SVG data URIs, channel functions and the export to JavaScript.
+@function palette-raw($color) {
+  @if meta.type-of($color) != 'string' {
+    @return $color;
+  }
+
+  @if string.index($color, 'var(--palette-') != 1 {
+    @return $color;
+  }
+
+  @return map.get($palette, string.slice($color, 15, -2));
+}
+
+// rgba() for any colour. Sass cannot read a CSS custom property, so for palette
+// variables the browser mixes the colour with transparent instead.
+@function with-alpha($color, $alpha) {
+  @if meta.type-of($color) == 'color' {
+    @return rgba($color, $alpha);
+  }
+
+  @if math.unit($alpha) != '%' {
+    $alpha: $alpha * 100%;
+  }
+
+  @return color-mix(in srgb, $color $alpha, transparent);
+}
 
 // Temporarily using the "old" color variable names. This is because we're still
 // figuring out which old color is going to be replaced by which new color. Having this

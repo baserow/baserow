@@ -41,7 +41,7 @@ $chat-ease: cubic-bezier(0.22, 1, 0.36, 1);
     background: linear-gradient(
       to bottom,
       $palette-neutral-0,
-      rgba($palette-neutral-0, 0)
+      with-alpha($palette-neutral-0, 0)
     );
     opacity: 0;
     transition: opacity 0.2s $chat-ease;
@@ -133,7 +133,7 @@ $chat-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .chat-message__bubble--error {
-  border-color: rgba($palette-red-600, 0.35);
+  border-color: with-alpha($palette-red-600, 0.35);
   background: $palette-red-50;
   font-weight: 500;
   color: $palette-red-800;
@@ -726,7 +726,7 @@ $chat-ease: cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 1;
   border: 1px solid $palette-neutral-500;
   background: $palette-neutral-0;
-  box-shadow: 0 1px 1px rgba($palette-neutral-1300, 0.1);
+  box-shadow: 0 1px 1px with-alpha($palette-neutral-1300, 0.1);
   transition: border-color 0.2s ease;
 
   @include rounded($rounded-md);

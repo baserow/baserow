@@ -137,7 +137,7 @@
   .service-form__refinement-chip--open.chips:hover:not(.chips--disabled) {
   border-color: transparent;
   box-shadow: 0 0 0 1.5px $palette-blue-500;
-  background: rgba($palette-blue-1000, 0.12);
+  background: with-alpha($palette-blue-1000, 0.12);
 
   .chips__icon {
     color: #4653e5;
