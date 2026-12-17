@@ -340,7 +340,7 @@
     cursor: not-allowed;
 
     i {
-      color: white;
+      color: $white;
     }
   }
 }
@@ -554,6 +554,6 @@
 }
 
 .assistant__send-button-icon-stop {
-  background-color: white;
+  background-color: $white;
   transform: scale(0.7);
 }

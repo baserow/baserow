@@ -117,7 +117,7 @@
 .row-comments__comment-text {
   font-size: 13px;
   line-height: 22px;
-  background-color: white;
+  background-color: $palette-neutral-0;
   padding: 10px 16px;
   width: fit-content;
   max-width: 100%;
@@ -148,7 +148,7 @@
   }
 
   .row-comments__comment--editing & {
-    background-color: white;
+    background-color: $palette-neutral-0;
     text-align: revert;
     border: 1px solid $color-neutral-200;
     margin-right: 20px;
@@ -239,7 +239,7 @@
     top: -16px;
     left: 50%;
     transform: translateX(-50%);
-    background: white;
+    background: $palette-neutral-0;
     padding: 8px 12px;
     border: 1px solid $color-neutral-200;
     border-radius: 80px;

@@ -103,7 +103,7 @@
 .rich-text-editor__content--comment {
   max-height: 50vh;
   overflow: auto;
-  background-color: white;
+  background-color: $palette-neutral-0;
 }
 
 .rich-text-editor__content img {
@@ -200,7 +200,7 @@ span[data-type='mention'] {
 .rich-text-editor__bubble-menu {
   @include elevation($elevation-medium);
 
-  background-color: white;
+  background-color: $palette-neutral-0;
   padding: 4px;
   gap: 2px;
   border-radius: 6px;
@@ -224,7 +224,7 @@ ul.rich-text-editor__bubble-menu {
   padding: 0;
   margin: 0;
   line-height: 16px;
-  background-color: white;
+  background-color: $palette-neutral-0;
   border-radius: inherit;
 
   & button {
@@ -281,7 +281,7 @@ ul.rich-text-editor__bubble-menu {
     margin: 4px;
     border-radius: 6px;
     border: 1px solid $palette-neutral-200;
-    background: white;
+    background: $palette-neutral-0;
 
     @include elevation($elevation-low);
   }
@@ -306,7 +306,7 @@ ul.rich-text-editor__bubble-menu {
   gap: 8px;
   border-radius: 6px;
   background-color: $palette-blue-500;
-  color: white;
+  color: $white;
   border: none;
   margin: 4px 4px 4px 0;
   font-weight: 600;
@@ -332,7 +332,7 @@ ul.rich-text-editor__bubble-menu {
   padding: 0.2rem;
   position: relative;
   border-radius: 0.5rem;
-  background: #fff;
+  background: $palette-neutral-0;
   color: rgba(0, 0, 0, 0.8);
   overflow: hidden;
   font-size: 0.9rem;

@@ -85,7 +85,7 @@
 
   height: 19px;
   width: 19px;
-  background-color: white;
+  background-color: $palette-neutral-0;
   border: 1px solid $palette-neutral-400;
   border-radius: 4px;
   display: flex;
@@ -95,7 +95,7 @@
 
   &:hover {
     background-color: $palette-neutral-900;
-    color: white;
+    color: $white;
     cursor: pointer;
   }
 }
