@@ -1,4 +1,5 @@
 import { usedBeforeHydrationScript } from './directives/preHydrationInput'
+import { themeScript } from './theme'
 
 export default {
   title: 'Baserow',
@@ -49,6 +50,7 @@ export default {
     },
   ],
   script: [
+    { key: 'theme', innerHTML: themeScript },
     { key: 'used-before-hydration', innerHTML: usedBeforeHydrationScript },
   ],
 }

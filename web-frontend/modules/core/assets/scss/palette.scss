@@ -8,3 +8,15 @@
 
   --palette-shadow: #{map.get($palette, 'neutral-1300')};
 }
+
+// Dark theme: the same properties with dark values. modules/core/theme.js sets
+// data-theme on <html> before the first paint.
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  @each $name, $value in $palette-dark {
+    --palette-#{$name}: #{$value};
+  }
+
+  --palette-shadow: #000;
+}
