@@ -1227,6 +1227,9 @@ class TriggerServiceTypeMixin(ABC):
         Stops receiving events. Called when the last listener unsubscribes.
         """
 
+    def on_activation_change(self, service: Service, active: bool) -> None:
+        """Handle a pause or resume of an already published trigger."""
+
     def arm(self, service: Service) -> None:
         """
         Makes the service receive real events from now on. Types whose services

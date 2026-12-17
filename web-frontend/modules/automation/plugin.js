@@ -12,6 +12,15 @@ import automationWorkflowNodeStore from '@baserow/modules/automation/store/autom
 import automationHistoryStore from '@baserow/modules/automation/store/automationHistory'
 import {
   GoogleGmailSendEmailActionNodeType,
+  GoogleDriveListFilesActionNodeType,
+  GoogleDriveGetFileActionNodeType,
+  GoogleDriveDownloadFileActionNodeType,
+  GoogleDriveExportFileActionNodeType,
+  GoogleDriveUploadFileActionNodeType,
+  GoogleDriveCopyFileActionNodeType,
+  GoogleDriveCreateFolderActionNodeType,
+  GoogleDriveNewFileTriggerNodeType,
+  GoogleDriveUpdatedFileTriggerNodeType,
   LocalBaserowCreateRowActionNodeType,
   LocalBaserowCreateRowsActionNodeType,
   LocalBaserowUpdateRowActionNodeType,
@@ -150,6 +159,24 @@ export default defineNuxtPlugin({
     $registry.register('node', new CoreStartWorkflowActionNodeType(context))
     $registry.register('node', new SlackWriteMessageActionNodeType(context))
     $registry.register('node', new GoogleGmailSendEmailActionNodeType(context))
+    $registry.register('node', new GoogleDriveListFilesActionNodeType(context))
+    $registry.register('node', new GoogleDriveGetFileActionNodeType(context))
+    $registry.register(
+      'node',
+      new GoogleDriveDownloadFileActionNodeType(context)
+    )
+    $registry.register('node', new GoogleDriveExportFileActionNodeType(context))
+    $registry.register('node', new GoogleDriveUploadFileActionNodeType(context))
+    $registry.register('node', new GoogleDriveCopyFileActionNodeType(context))
+    $registry.register(
+      'node',
+      new GoogleDriveCreateFolderActionNodeType(context)
+    )
+    $registry.register('node', new GoogleDriveNewFileTriggerNodeType(context))
+    $registry.register(
+      'node',
+      new GoogleDriveUpdatedFileTriggerNodeType(context)
+    )
     $registry.register('node', new LocalBaserowDeleteRowActionNodeType(context))
     $registry.register('node', new LocalBaserowGetRowActionNodeType(context))
     $registry.register('node', new LocalBaserowListRowsActionNodeType(context))

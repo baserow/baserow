@@ -19,6 +19,8 @@ from baserow.contrib.automation.workflows.signals import (
 )
 from baserow.core.db import atomic_with_retry_on_deadlock
 
+from .drive_polling import schedule_drive_polls
+
 
 @app.task(queue="automation_workflow")
 def start_workflow_celery_task(
@@ -142,6 +144,7 @@ def automation_run_stall_check():
 
 @app.on_after_finalize.connect
 def setup_periodic_automation_tasks(sender, **kwargs):
+    sender.add_periodic_task(timedelta(minutes=1), schedule_drive_polls.s())
     sender.add_periodic_task(
         timedelta(
             minutes=settings.AUTOMATION_WORKFLOW_HISTORY_CLEANUP_INTERVAL_MINUTES

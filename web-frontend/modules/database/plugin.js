@@ -389,6 +389,13 @@ import {
 import { searchTypeRegistry } from '@baserow/modules/core/search/types/registry'
 import {
   GoogleGmailSendEmailWorkflowActionType,
+  GoogleDriveListFilesWorkflowActionType,
+  GoogleDriveGetFileWorkflowActionType,
+  GoogleDriveDownloadFileWorkflowActionType,
+  GoogleDriveExportFileWorkflowActionType,
+  GoogleDriveUploadFileWorkflowActionType,
+  GoogleDriveCopyFileWorkflowActionType,
+  GoogleDriveCreateFolderWorkflowActionType,
   OpenUrlWorkflowActionType,
   LocalBaserowCreateRowWorkflowActionType,
   LocalBaserowUpdateRowWorkflowActionType,
@@ -1190,6 +1197,34 @@ export default defineNuxtPlugin({
     $registry.register(
       'databaseWorkflowActionType',
       new GoogleGmailSendEmailWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleDriveListFilesWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleDriveGetFileWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleDriveDownloadFileWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleDriveExportFileWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleDriveUploadFileWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleDriveCopyFileWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleDriveCreateFolderWorkflowActionType(context)
     )
     $registry.register(
       'databaseWorkflowActionType',

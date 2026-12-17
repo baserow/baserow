@@ -40,6 +40,13 @@ def test_every_type_is_registered():
         "smtp_email",
         "slack_write_message",
         "google_gmail_send_email",
+        "google_drive_list_files",
+        "google_drive_get_file",
+        "google_drive_download_file",
+        "google_drive_export_file",
+        "google_drive_upload_file",
+        "google_drive_copy_file",
+        "google_drive_create_folder",
         "start_workflow",
     }
 
