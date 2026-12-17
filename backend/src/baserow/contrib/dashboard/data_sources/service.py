@@ -142,6 +142,7 @@ class DashboardDataSourceService:
             raise InvalidServiceTypeDispatchSource()
 
         kwargs = service_type.with_default_integration(kwargs, user, dashboard)
+        kwargs = service_type.resolve_integration(dashboard, kwargs)
         prepared_values = service_type.prepare_values(kwargs, user)
 
         if name is None:
@@ -204,7 +205,7 @@ class DashboardDataSourceService:
         if not service_type.can_be_dispatched_as(DispatchTypes.DATA):
             raise InvalidServiceTypeDispatchSource()
 
-        if "integration_id" in kwargs:
+        if "integration_id" in kwargs or "integration" in kwargs:
             raise ServiceConfigurationNotAllowed()
 
         service = data_source.service.specific
