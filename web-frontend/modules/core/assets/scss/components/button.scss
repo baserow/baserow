@@ -64,7 +64,7 @@
   border: 1px solid $palette-neutral-400;
 
   @include button-style(
-    $white,
+    $palette-neutral-0,
     $palette-neutral-25,
     $palette-neutral-50,
     $palette-neutral-1300,
@@ -158,7 +158,7 @@
 
   @include button-style(
     $palette-neutral-25,
-    $white,
+    $palette-neutral-0,
     $palette-neutral-25,
     $palette-neutral-900,
     $palette-neutral-900

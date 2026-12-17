@@ -66,7 +66,7 @@
 
 .alert--blank {
   @include alert-style(
-    $white,
+    $palette-neutral-0,
     $palette-neutral-1100,
     $palette-neutral-1300,
     $palette-neutral-400
