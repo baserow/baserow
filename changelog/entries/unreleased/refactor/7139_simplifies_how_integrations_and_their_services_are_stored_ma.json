@@ -1,0 +1,9 @@
+{
+    "type": "refactor",
+    "message": "Simplifies how integrations and their services are stored, making them lighter and faster",
+    "issue_origin": "github",
+    "issue_number": 7139,
+    "domain": "integration",
+    "bullet_points": [],
+    "created_at": "2026-12-14"
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write Django Migration"
+  short_description: "Build safe Baserow Django migrations"
+  default_prompt: "Use $write-django-migration to create or review a safe Baserow Django schema or data migration."

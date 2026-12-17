@@ -191,6 +191,44 @@ class LockedAtomicTransaction(Atomic):
 T = TypeVar("T", bound=Model)
 
 
+def _is_proxy_of_loaded_rows(model, item) -> bool:
+    """
+    :param model: The specific model of some rows.
+    :param item: One of the loaded rows.
+    :return: Whether the specific model is a proxy of the row's concrete model,
+        so the loaded row already holds everything the specific object needs.
+    """
+
+    return (
+        model is not None
+        and model._meta.proxy
+        and model._meta.concrete_model is item._meta.concrete_model
+        and hasattr(item, "_as_proxy_instance")
+    )
+
+
+def _hook_changes_nothing(per_content_type_queryset_hook, model) -> bool:
+    """
+    :param per_content_type_queryset_hook: The hook `specific_iterator` applies to
+        the queryset of each specific model, or None.
+    :param model: The specific model.
+    :return: Whether the hook leaves the queryset as it is, so loading the rows
+        again through it would return nothing more.
+    """
+
+    if per_content_type_queryset_hook is None:
+        return True
+
+    queryset = model._base_manager.all()
+    hooked = per_content_type_queryset_hook(model, queryset)
+    return hooked is queryset or (
+        not hooked._prefetch_related_lookups
+        and not hooked.query.select_related
+        and not hooked.query.annotations
+        and str(hooked.query) == str(queryset.query)
+    )
+
+
 def specific_iterator(
     queryset_or_list: QuerySet[T] | Iterable[T],
     per_content_type_queryset_hook: Callable[[T, QuerySet[T]], QuerySet[T]]
@@ -264,15 +302,27 @@ def specific_iterator(
         resolved_queryset = queryset_or_list
 
     types_and_pks = defaultdict(list)
+    items_by_id = {}
     for item in resolved_queryset:
         content_type = ContentType.objects.get_for_id(item.content_type_id)
         types_and_pks[content_type].append(item.id)
+        items_by_id[item.id] = item
 
     # Fetch the specific objects by executing a single query for each unique content
     # type and construct a mapping containing them by id.
     specific_objects = {}
     for content_type, pks in types_and_pks.items():
         model = content_type.model_class() or base_model
+
+        if _is_proxy_of_loaded_rows(model, items_by_id[pks[0]]) and (
+            _hook_changes_nothing(per_content_type_queryset_hook, model)
+        ):
+            # A proxy model shares its table with the loaded rows: they only have
+            # to change class.
+            for pk in pks:
+                specific_objects[pk] = items_by_id[pk]._as_proxy_instance(model)
+            continue
+
         # We deliberately want to use the `_base_manager` here so it's works exactly
         # the same as the `.specific` property and so that trashed objects will still
         # be fetched.

@@ -59,11 +59,21 @@ Useful starting points:
 - Frontend builder workflow action wrappers: `web-frontend/modules/builder/workflowActionTypes.js`
 - Frontend automation node wrappers: `web-frontend/modules/automation/nodeTypes.js`
 
+## Models
+
+Make a new service a proxy of `Service` with config fields
+(`baserow.core.config_fields`), like `SlackWriteMessageService` in
+`contrib/integrations/slack/models.py`. Config fields aren't model fields: declare
+their serializer fields in the type's overrides, and read their `help_text` with
+`get_config_field`. Keep a multi-table model only when a setting needs a column: a
+foreign key, a unique, filtered or bulk-updated value, or child tables.
+Integrations keep their own model: they hold secrets in encrypted fields.
+
 ## Backend Checklist
 
 For a new or updated service type, check these areas:
 
-1. Model fields exist and support the intended configuration.
+1. Config fields (or model fields) exist and support the intended configuration.
 2. The `ServiceType` subclass exposes the right `type`, `model_class`, `dispatch_types`, `allowed_fields`, and serializer configuration.
 3. Related nested objects are handled in `after_create`, update helpers, or custom methods when needed.
 4. Context/schema methods are implemented if the service emits data for downstream nodes.
@@ -180,7 +190,7 @@ Common frontend files to inspect:
 
 1. Start from the closest existing service type with similar dispatch behavior:
    `ACTION`, `DATA`, or trigger behavior.
-2. Add or update the backend model if the service needs persisted fields.
+2. Add the backend model (see Models).
 3. Implement or extend the backend `ServiceType` subclass.
 4. Register the service in `backend/src/baserow/contrib/integrations/apps.py`.
 5. Implement the frontend service type class and form component.
@@ -199,7 +209,7 @@ Common frontend files to inspect:
 ### Creating a new integration type
 
 1. Start from the closest existing integration type with similar auth or configuration needs.
-2. Add or update the backend model if required.
+2. Add the backend model (see Models).
 3. Implement or extend the backend `IntegrationType` subclass.
 4. Register the integration in `backend/src/baserow/contrib/integrations/apps.py`.
 5. Implement the frontend integration type class and form component.

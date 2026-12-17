@@ -24,6 +24,7 @@ from baserow.contrib.integrations.slack.models import (
 from baserow.contrib.integrations.slack.service_types import (
     SlackWriteMessageServiceType,
 )
+from baserow.core.config_fields import get_config_field
 from baserow.core.integrations.registries import integration_type_registry
 from baserow.core.integrations.service import IntegrationService
 from baserow.core.services.exceptions import (
@@ -557,12 +558,12 @@ def test_slack_write_message_refusal_without_an_error_code(data_fixture):
 
 def test_slack_write_message_channel_cannot_outgrow_its_column():
     """
-    The API validates through this field, so without a limit an over-long
-    channel reaches the insert and answers 500 instead of 400.
+    The API validates through this field, so an over-long channel is refused
+    with a 400 instead of being stored past the length it declares.
     """
 
     field = SlackWriteMessageServiceType().serializer_field_overrides["channel"]
-    column = SlackWriteMessageService._meta.get_field("channel")
+    column = get_config_field(SlackWriteMessageService, "channel")
 
     assert field.max_length == column.max_length
 
