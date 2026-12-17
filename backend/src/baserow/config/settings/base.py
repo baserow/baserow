@@ -1753,6 +1753,20 @@ INTEGRATIONS_HTTP_MAX_RESPONSE_BYTES = int(
     os.getenv("BASEROW_INTEGRATIONS_HTTP_MAX_RESPONSE_BYTES") or 32 * 1024 * 1024
 )
 
+ISOLATED_RUNNER_EPHEMERAL_SOCKET = os.getenv(
+    "BASEROW_ISOLATED_RUNNER_EPHEMERAL_SOCKET", ""
+)
+ISOLATED_RUNNER_SOCKET = os.getenv("BASEROW_ISOLATED_RUNNER_SOCKET", "")
+ISOLATED_RUNNER_MODE = os.getenv("BASEROW_ISOLATED_RUNNER_MODE") or (
+    "socket" if ISOLATED_RUNNER_SOCKET else "inline"
+)
+if ISOLATED_RUNNER_MODE not in ("inline", "socket"):
+    raise ImproperlyConfigured("BASEROW_ISOLATED_RUNNER_MODE must be inline or socket.")
+if ISOLATED_RUNNER_MODE == "socket" and not ISOLATED_RUNNER_SOCKET:
+    raise ImproperlyConfigured(
+        "BASEROW_ISOLATED_RUNNER_SOCKET is required for socket mode."
+    )
+
 # Optional installation-wide Google OAuth client; secrets stay on the backend.
 GOOGLE_OAUTH_CLIENT_ID = os.getenv("BASEROW_GOOGLE_OAUTH_CLIENT_ID", "")
 GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("BASEROW_GOOGLE_OAUTH_CLIENT_SECRET", "")
@@ -2060,6 +2074,8 @@ for plugin in [*BASEROW_BUILT_IN_PLUGINS, *BASEROW_BACKEND_PLUGIN_NAMES]:
 # a warning will be shown suggesting to either lazy-load them or remove them from this
 # list if they're legitimately needed at startup.
 BASEROW_LAZY_LOADED_LIBRARIES = [
+    "googleapiclient",
+    "msgraph",
     "openai",
     "anthropic",
     "mistralai",

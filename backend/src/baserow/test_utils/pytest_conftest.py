@@ -73,6 +73,52 @@ DEFAULT_DEFERRED_CALLABLES: List[str] = [
 ]
 
 
+@pytest.fixture
+def isolated_runner_loop():
+    """Run the supervisor alongside synchronous Django and Celery callers."""
+    with asyncio.Runner(loop_factory=asyncio.new_event_loop) as runtime:
+        loop = runtime.get_loop()
+        thread = threading.Thread(target=loop.run_forever)
+        thread.start()
+        try:
+            yield loop
+        finally:
+            loop.call_soon_threadsafe(loop.stop)
+            thread.join(timeout=7)
+            assert not thread.is_alive()
+
+
+@pytest.fixture
+def isolated_runner(settings, isolated_runner_loop):
+    """Use a short private path independent of pytest's temporary directory."""
+    import time
+    from tempfile import TemporaryDirectory
+
+    from baserow.core.isolated_functions.registries import isolated_function_registry
+    from baserow_isolated_runner.server import IsolatedRunner
+
+    with TemporaryDirectory() as directory:
+        path = directory + "/isolated.sock"
+        settings.ISOLATED_RUNNER_MODE = "socket"
+        settings.ISOLATED_RUNNER_SOCKET = path
+        runner = IsolatedRunner(isolated_function_registry.get_functions())
+        serving = asyncio.run_coroutine_threadsafe(
+            runner.serve(path), isolated_runner_loop
+        )
+        try:
+            for _ in range(200):
+                if Path(path).is_socket():
+                    break
+                time.sleep(0.01)
+            else:
+                pytest.fail("Isolated runner did not start")
+            yield runner, path
+        finally:
+            isolated_runner_loop.call_soon_threadsafe(runner.stopping.set)
+            serving.result(timeout=7)
+            assert not Path(path).exists()
+
+
 # Provides a new fake instance for each class. Solve uniqueness problem sometimes.
 @pytest.fixture(scope="class", autouse=True)
 def fake():

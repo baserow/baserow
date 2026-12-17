@@ -94,6 +94,7 @@ def register_microsoft_teams_features():
     from baserow.contrib.builder.workflow_actions.registries import (
         builder_workflow_action_type_registry,
     )
+    from baserow.core.isolated_functions.registries import isolated_function_registry
     from baserow.core.services.registries import service_type_registry
     from baserow_enterprise.automation.nodes.node_types import (
         MicrosoftTeamsWriteMessageActionNodeType,
@@ -101,10 +102,16 @@ def register_microsoft_teams_features():
     from baserow_enterprise.builder.workflow_actions.workflow_action_types import (
         MicrosoftTeamsWriteMessageActionType,
     )
+    from baserow_enterprise.integrations.microsoft_teams.isolated_functions import (
+        TeamsPreparePicker,
+        TeamsPrepareSend,
+    )
     from baserow_enterprise.integrations.microsoft_teams.service_types import (
         MicrosoftTeamsWriteMessageServiceType,
     )
 
+    isolated_function_registry.register(TeamsPrepareSend())
+    isolated_function_registry.register(TeamsPreparePicker())
     service_type_registry.register(MicrosoftTeamsWriteMessageServiceType())
     builder_workflow_action_type_registry.register(
         MicrosoftTeamsWriteMessageActionType()
@@ -560,6 +567,15 @@ class BaserowEnterpriseConfig(AppConfig):
         app_auth_provider_type_registry.register(SamlAppAuthProviderType())
         app_auth_provider_type_registry.register(OpenIdConnectAppAuthProviderType())
 
+        if settings.ENTERPRISE_CODE_RUNNER_DEFAULT_TYPE:
+            from baserow.core.isolated_functions.registries import (
+                isolated_function_registry,
+            )
+            from baserow_enterprise.code_runner.isolated_functions import (
+                QuickJSFunction,
+            )
+
+            isolated_function_registry.register(QuickJSFunction())
         register_code_runner_features()
         register_xls_file_reader_features()
         register_row_comment_trigger()

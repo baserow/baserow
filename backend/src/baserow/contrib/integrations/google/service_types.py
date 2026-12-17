@@ -17,13 +17,18 @@ from baserow.core.services.exceptions import (
     InvalidContextContentDispatchException,
     RemoteBusyDispatchException,
     RemoteRefusedDispatchException,
+    RuntimeDispatchException,
     ServiceImproperlyConfiguredDispatchException,
 )
 from baserow.core.services.registries import DispatchTypes, ServiceType
 from baserow.core.services.types import DispatchResult, FormulaToResolve, ServiceDict
+from baserow_isolated_runner.protocol import CALL_TIMEOUT, RunnerError
 
+from .isolated_functions import GmailPrepareSend
 from .models import GoogleGmailSendEmailService
 from .providers import GMAIL_SEND_SCOPE
+
+GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 
 
 class GoogleGmailSendEmailServiceType(OAuthAccountServiceTypeMixin, ServiceType):
@@ -79,6 +84,31 @@ class GoogleGmailSendEmailServiceType(OAuthAccountServiceTypeMixin, ServiceType)
             for name in self.simple_formula_fields
         ]
 
+    def prepare_gmail_send(self, raw):
+        """Validate the entire offline template before adding any private data."""
+        try:
+            template = GmailPrepareSend.run()
+        except RunnerError:
+            raise RuntimeDispatchException(
+                "Gmail request preparation failed."
+            ) from None
+        if template != {
+            "method": "POST",
+            "url": GMAIL_SEND_URL + "?alt=json",
+            "headers": {
+                "accept": "application/json",
+                "content-type": "application/json",
+            },
+            "body": {"raw": "PLACEHOLDER"},
+        }:
+            raise RuntimeDispatchException("Gmail request preparation failed.")
+        template["body"]["raw"] = raw
+        return (
+            template["method"],
+            template["url"],
+            {"headers": template["headers"], "json": template["body"]},
+        )
+
     def dispatch_data(self, service, resolved_values, dispatch_context):
         """
         Compose and send a message as the integration's connected Google account.
@@ -124,12 +154,8 @@ class GoogleGmailSendEmailServiceType(OAuthAccountServiceTypeMixin, ServiceType)
             raise InvalidContextContentDispatchException(
                 "Invalid email headers or body."
             ) from None
-        response = self.request_as_account(
-            service,
-            "POST",
-            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
-            json={"raw": raw},
-        )
+        method, url, kwargs = self.prepare_gmail_send(raw)
+        response = self.request_as_account(service, method, url, **kwargs)
         try:
             data = response.json()
         except ValueError:
@@ -200,8 +226,8 @@ class GoogleGmailSendEmailServiceType(OAuthAccountServiceTypeMixin, ServiceType)
         }
 
     def max_dispatch_seconds(self, service: GoogleGmailSendEmailService) -> int:
-        """Budget for token refresh, sending, and a late watchdog interruption."""
+        """Budget for SDK preparation, token refresh, sending and a late watchdog."""
         # Shared OAuth gives refresh and sending two timeouts in all. Allow one
         # more operation timeout for a read still waiting when the watchdog's
         # deadline hang-up lands late, as for the other external services.
-        return API_OPERATION_TIMEOUT_SECONDS * 3
+        return API_OPERATION_TIMEOUT_SECONDS * 3 + CALL_TIMEOUT

@@ -621,6 +621,14 @@ limit, including the Other bucket. `BASEROW_PREMIUM_GROUPED_AGGREGATE_SERVICE_MA
 (default: `10`) caps this value and is used when no limit is saved. Saved limits are
 capped at execution time if the server maximum is reduced.
 
+### Isolated runner
+
+| Environment variable | Description | Default |
+| --- | --- | --- |
+| `BASEROW_ISOLATED_RUNNER_MODE` | Set to `inline` to execute [isolated functions](../technical/isolated-runner.md) in each calling process or `socket` to use the shared runner. | `socket` if a socket path is set, otherwise `inline` |
+| `BASEROW_ISOLATED_RUNNER_SOCKET` | Absolute private Unix socket path required in `socket` mode. Start the runner before enabling this on backend and worker instances. | Empty |
+| `BASEROW_ISOLATED_RUNNER_EPHEMERAL_SOCKET` | Optional private socket for one-shot processes such as Enterprise JavaScript execution. Overrides the shared mode and socket for these calls only. See [separate supervisors](../technical/isolated-runner.md#enterprise-javascript-execution). | Empty |
+
 ### Google integrations
 
 | Environment variable | Description | Default |

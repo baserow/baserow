@@ -13,6 +13,9 @@ class IntegrationsConfig(AppConfig):
         from baserow.contrib.integrations.google.integration_types import (
             GoogleIntegrationType,
         )
+        from baserow.contrib.integrations.google.isolated_functions import (
+            GmailPrepareSend,
+        )
         from baserow.contrib.integrations.google.service_types import (
             GoogleGmailSendEmailServiceType,
         )
@@ -29,9 +32,13 @@ class IntegrationsConfig(AppConfig):
             SlackBotIntegrationType,
         )
         from baserow.core.integrations.registries import integration_type_registry
+        from baserow.core.isolated_functions.registries import (
+            isolated_function_registry,
+        )
         from baserow.core.services.registries import service_type_registry
 
         integration_type_registry.register(GoogleIntegrationType())
+        isolated_function_registry.register(GmailPrepareSend())
         service_type_registry.register(GoogleGmailSendEmailServiceType())
         integration_type_registry.register(LocalBaserowIntegrationType())
         integration_type_registry.register(SMTPIntegrationType())

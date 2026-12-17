@@ -16,6 +16,7 @@ from baserow.api.sessions import get_untrusted_client_session_id
 from baserow.contrib.automation.nodes.registries import (
     automation_node_type_registry,
 )
+from baserow.contrib.integrations.google.isolated_functions import GmailPrepareSend
 from baserow.contrib.integrations.google.models import GoogleIntegration
 from baserow.contrib.integrations.google.providers import (
     GMAIL_SEND_SCOPE,
@@ -336,8 +337,13 @@ def test_google_export_uses_shared_privacy_policy(google, omit_client_secret):
 
 
 @pytest.mark.parametrize("body_type", ["plain", "html"])
-def test_gmail_send_mime_and_result(google, body_type):
+@pytest.mark.parametrize("mode", ["inline", "socket"])
+def test_gmail_send_mime_and_result(google, body_type, mode, request, settings):
     """Gmail's MIME envelope, formulas and returned IDs work through shared transport."""
+    settings.ISOLATED_RUNNER_MODE = mode
+    settings.ISOLATED_RUNNER_SOCKET = ""
+    if mode == "socket":
+        request.getfixturevalue("isolated_runner")
     user, app, integration = google
     kind = GoogleGmailSendEmailServiceType()
     service = ServiceHandler().create_service(
@@ -354,6 +360,8 @@ def test_gmail_send_mime_and_result(google, body_type):
         API_REQUEST, return_value=response({"id": "message", "threadId": "thread"})
     ) as request:
         result = kind.dispatch(service, FakeDispatchContext())
+    request.assert_called_once()
+    assert request.call_args.kwargs["url"].endswith("/send?alt=json")
     assert result.data == {"id": "message", "threadId": "thread"}
     assert request.call_args.kwargs["headers"]["Authorization"] == "Bearer access"
     message = BytesParser(policy=policy.default).parsebytes(
@@ -393,7 +401,7 @@ def test_gmail_error_codes(google, reason, error):
             service.get_type().dispatch(service, FakeDispatchContext())
 
 
-def test_gmail_timeout_never_retries_send(google):
+def test_gmail_timeout_never_retries_send(google, isolated_runner):
     user, app, integration = google
     service = ServiceHandler().create_service(
         GoogleGmailSendEmailServiceType(),
@@ -584,3 +592,89 @@ def test_gmail_rejects_missing_or_incompatible_integration(data_fixture, wrong_t
                 service, {"to_emails": ["to@example.com"]}, FakeDispatchContext()
             )
         request.assert_not_called()
+
+
+def test_runner_refresh_then_lost_response(google, isolated_runner):
+    """Only an explicit 401 permits another send. A timeout ends the exchange."""
+    _, _, integration = google
+    service = ServiceHandler().create_service(
+        GoogleGmailSendEmailServiceType(),
+        integration=integration,
+        to_emails="'to@example.com'",
+        subject="'Subject'",
+        body="'Body'",
+    )
+    with (
+        patch(
+            TOKEN_REQUEST,
+            return_value=response(
+                {
+                    "access_token": "renewed",
+                    "expires_in": 3600,
+                    "scope": GMAIL_SEND_SCOPE,
+                }
+            ),
+        ) as refresh,
+        patch(
+            API_REQUEST, side_effect=[response({}, 401), Timeout("private content")]
+        ) as request,
+        pytest.raises(RuntimeDispatchException) as error,
+    ):
+        service.get_type().dispatch(service, FakeDispatchContext())
+    refresh.assert_called_once()
+    assert [c.kwargs["headers"]["Authorization"] for c in request.call_args_list] == [
+        "Bearer access",
+        "Bearer renewed",
+    ]
+    assert "private content" not in str(error.value)
+    integration.refresh_from_db()
+    assert integration.access_token == "renewed"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"method": "GET"},
+        {"url": "https://example.com/"},
+        {"headers": {"Authorization": "invalid"}},
+        {"body": "{}"},
+    ],
+)
+def test_runner_rejects_modified_templates(google, isolated_runner, change):
+    """Fail before fetching credentials, with no fallback to inline delivery."""
+    _, _, integration = google
+    service = ServiceHandler().create_service(
+        GoogleGmailSendEmailServiceType(),
+        integration=integration,
+        to_emails="'to@example.com'",
+        subject="'Subject'",
+        body="'Body'",
+    )
+    template = GmailPrepareSend.run()
+    with (
+        patch.object(
+            GmailPrepareSend,
+            "run",
+            return_value=template | change,
+        ),
+        patch.object(GoogleGmailSendEmailServiceType, "request_as_account") as send,
+        pytest.raises(RuntimeDispatchException),
+    ):
+        service.get_type().dispatch(service, FakeDispatchContext())
+    send.assert_not_called()
+
+
+def test_unavailable_runner_never_falls_back(google, settings, tmp_path):
+    _, _, integration = google
+    settings.ISOLATED_RUNNER_MODE = "socket"
+    settings.ISOLATED_RUNNER_SOCKET = str(tmp_path / "absent.sock")
+    service = ServiceHandler().create_service(
+        GoogleGmailSendEmailServiceType(),
+        integration=integration,
+        to_emails="'to@example.com'",
+        subject="'Subject'",
+        body="'Body'",
+    )
+    with patch(API_REQUEST) as request, pytest.raises(RuntimeDispatchException):
+        service.get_type().dispatch(service, FakeDispatchContext())
+    request.assert_not_called()
