@@ -421,7 +421,8 @@ export class RuntimeGet extends RuntimeFormulaFunction {
         $i18n.t('runtimeGetErrors.invalidPath', { path })
       )
     }
-    const [providerName, ...rest] = _.toPath(path)
+    const parts = _.toPath(path)
+    const [providerName, ...rest] = parts
 
     // Ensure that a provider has been given to us.
     if (!providerName) {
@@ -429,6 +430,13 @@ export class RuntimeGet extends RuntimeFormulaFunction {
         this.getType(),
         $i18n.t('runtimeGetErrors.missingProvider', { path })
       )
+    }
+
+    // An editor can explain a known item even if this entire provider is
+    // excluded from the current expression. Execution has no validation context.
+    const restriction = validationContext.getPathRestriction?.(parts)
+    if (restriction) {
+      throw new InvalidFormulaArgument(this.getType(), restriction.explanation)
     }
 
     // Check if provider exists in registry

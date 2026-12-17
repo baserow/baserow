@@ -2,6 +2,7 @@
   <div class="node-explorer-tab">
     <SelectSearch
       v-if="!hierarchyNode.empty"
+      ref="search"
       :value="modelValue"
       :placeholder="$t('action.search')"
       @input="$emit('update:modelValue', $event)"
@@ -12,7 +13,13 @@
       class="node-explorer-tab__scrollable"
       @scroll="onScroll"
     >
-      <div v-if="emptyResults" class="node-explorer__content--empty">
+      <div
+        v-if="emptyResults && restrictedMatches.length"
+        class="node-explorer__content--empty"
+      >
+        {{ $t('nodeExplorer.noUsableResults', { query: debouncedSearch }) }}
+      </div>
+      <div v-else-if="emptyResults" class="node-explorer__content--empty">
         <span>{{ $t('nodeExplorer.noResults') }}</span>
         <Button
           size="small"
@@ -24,10 +31,15 @@
         </Button>
       </div>
       <div
-        v-else-if="hierarchyNode.empty"
+        v-else-if="
+          hierarchyNode.empty ||
+          (hierarchyNode.restrictedItems && !hierarchyNode.nodes.length)
+        "
         class="node-explorer__content--empty"
       >
-        <span>{{ hierarchyNode.emptyText }}</span>
+        <span>{{
+          hierarchyNode.emptyText || $t('nodeExplorer.noDataAvailable')
+        }}</span>
       </div>
       <div
         v-else
@@ -62,6 +74,30 @@
           />
         </template>
       </div>
+      <div
+        v-if="restrictedMatches.length"
+        class="node-explorer-tab__unavailable"
+      >
+        <strong>{{ $t('nodeExplorer.unavailableMatches') }}</strong>
+        <NodeExplorerRestrictionList
+          :key="debouncedSearch"
+          v-slot="{ item }"
+          :items="restrictedMatches"
+        >
+          <div>
+            <strong>{{ item.name }}</strong> · {{ item.providerName }}
+            <div>{{ item.explanation }}</div>
+            <ButtonText
+              v-if="item.action"
+              size="small"
+              button-type="button"
+              @click="runAction(item.action)"
+            >
+              {{ item.action.label }}
+            </ButtonText>
+          </div>
+        </NodeExplorerRestrictionList>
+      </div>
     </div>
   </div>
 </template>
@@ -77,6 +113,7 @@ import {
 } from '@baserow/modules/core/utils/nodeExplorerLayout'
 import { dimensionMixin } from '@baserow/modules/core/mixins/dimensions'
 import SelectSearch from '@baserow/modules/core/components/SelectSearch'
+import NodeExplorerRestrictionList from '@baserow/modules/core/components/nodeExplorer/NodeExplorerRestrictionList'
 import NodeExplorerContent from '@baserow/modules/core/components/nodeExplorer/NodeExplorerContent'
 
 const OVERSCAN = 8
@@ -86,8 +123,10 @@ export default {
   components: {
     SelectSearch,
     NodeExplorerContent,
+    NodeExplorerRestrictionList,
   },
   mixins: [dimensionMixin],
+  inject: { hideFormulaExplorer: { default: null } },
   props: {
     hierarchyNode: {
       type: Object,
@@ -137,6 +176,12 @@ export default {
     }
   },
   computed: {
+    restrictedMatches() {
+      if (!this.debouncedSearch) return []
+      return (this.hierarchyNode.restrictedItems || []).filter((item) =>
+        item.name.toLowerCase().includes(this.debouncedSearch)
+      )
+    },
     tree() {
       return buildExplorerTree({
         nodes: this.hierarchyNode.nodes,
@@ -187,6 +232,15 @@ export default {
     this.dimensions.targetElement = this.$refs.viewport
   },
   methods: {
+    runAction(action) {
+      this.hideFormulaExplorer?.()
+      action.run()
+    },
+    focusSearch() {
+      if (!this.$refs.search) return false
+      this.$refs.search.focus()
+      return true
+    },
     onScroll() {
       const viewport = this.$refs.viewport
       const top = viewport.scrollTop

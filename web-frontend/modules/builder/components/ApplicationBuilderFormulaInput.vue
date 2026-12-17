@@ -7,10 +7,12 @@
     :format="localFormat"
     :loading="dataExplorerLoading"
     :nodes-hierarchy="nodesHierarchy"
+    :get-restrictions="getRestrictions"
     :get-missing-node-name="getMissingNodeName"
     :context-position="isInSidePanel ? 'left' : 'bottom'"
     :validation-context="{
       dataProviderRegistry: dataProviders,
+      getPathRestriction,
       applicationContext,
     }"
     @input="updatedFormulaStr"
@@ -34,6 +36,7 @@ import {
   getDataNodesFromDataProvider,
   getSampleValueFromDataProviders,
 } from '@baserow/modules/core/utils/dataProviders'
+import { useDataRestrictions } from '@baserow/modules/builder/composables/useDataRestrictions'
 import { useApplicationContext } from '@baserow/modules/builder/composables/useApplicationContext'
 import { BASEROW_FORMULA_FORMAT_PLAIN } from '@baserow/modules/core/formula/constants'
 
@@ -60,9 +63,19 @@ const props = defineProps({
   },
 })
 
-const { applicationContext } = useApplicationContext(props)
+const { applicationContext: inheritedContext } = useApplicationContext(props)
 
-const elementPage = inject('elementPage')
+const {
+  applicationContext,
+  getRestrictions,
+  getPathRestriction,
+  isProviderAllowed,
+} = useDataRestrictions(inheritedContext, props)
+
+const elementPage = inject('elementPage', null)
+const ownerPage = computed(
+  () => applicationContext.value.page || unref(elementPage)
+)
 
 const emit = defineEmits(['input', 'update:modelValue'])
 
@@ -108,9 +121,11 @@ const isInSidePanel = computed(() => {
 })
 
 const dataProviders = computed(() => {
-  return props.dataProvidersAllowed.map((dataProviderName) =>
-    app.$registry.get('builderDataProvider', dataProviderName)
-  )
+  return props.dataProvidersAllowed
+    .filter(isProviderAllowed)
+    .map((dataProviderName) =>
+      app.$registry.get('builderDataProvider', dataProviderName)
+    )
 })
 
 // Read the current editor context only when a visible row needs an example.
@@ -174,11 +189,11 @@ const formulaStr = computed(() => {
 })
 
 const dataSourceLoading = computed(() => {
-  return $store.getters['dataSource/getLoading'](elementPage)
+  return $store.getters['dataSource/getLoading'](ownerPage.value)
 })
 
 const dataSourceContentLoading = computed(() => {
-  return $store.getters['dataSourceContent/getLoading'](elementPage)
+  return $store.getters['dataSourceContent/getLoading'](ownerPage.value)
 })
 
 /**

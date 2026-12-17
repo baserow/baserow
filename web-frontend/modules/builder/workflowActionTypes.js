@@ -27,7 +27,17 @@ import { SlackWriteMessageServiceType } from '@baserow/modules/integrations/slac
 import { GoogleGmailSendEmailServiceType } from '@baserow/modules/integrations/google/serviceTypes'
 import { FF_BUILDER_PAGE_MODAL } from '@baserow/modules/core/plugins/featureFlags'
 
-export class NotificationWorkflowActionType extends WorkflowActionType {
+class ClientWorkflowActionType extends WorkflowActionType {
+  get returnsData() {
+    return false
+  }
+
+  getDataSchema() {
+    return null
+  }
+}
+
+export class NotificationWorkflowActionType extends ClientWorkflowActionType {
   static getType() {
     return 'notification'
   }
@@ -73,13 +83,9 @@ export class NotificationWorkflowActionType extends WorkflowActionType {
       messageFormat: description?.format,
     })
   }
-
-  getDataSchema(applicationContext, workflowAction) {
-    return null
-  }
 }
 
-export class OpenPageWorkflowActionType extends WorkflowActionType {
+export class OpenPageWorkflowActionType extends ClientWorkflowActionType {
   static getType() {
     return 'open_page'
   }
@@ -184,13 +190,9 @@ export class OpenPageWorkflowActionType extends WorkflowActionType {
       )
     }
   }
-
-  getDataSchema(applicationContext, workflowAction) {
-    return null
-  }
 }
 
-export class LogoutWorkflowActionType extends WorkflowActionType {
+export class LogoutWorkflowActionType extends ClientWorkflowActionType {
   static getType() {
     return 'logout'
   }
@@ -220,13 +222,9 @@ export class LogoutWorkflowActionType extends WorkflowActionType {
       application: applicationContext.builder,
     })
   }
-
-  getDataSchema(applicationContext, workflowAction) {
-    return null
-  }
 }
 
-export class CloseModalWorkflowActionType extends WorkflowActionType {
+export class CloseModalWorkflowActionType extends ClientWorkflowActionType {
   static getType() {
     return 'close_modal'
   }
@@ -265,13 +263,9 @@ export class CloseModalWorkflowActionType extends WorkflowActionType {
     }
     return pageModal.close()
   }
-
-  getDataSchema(applicationContext, workflowAction) {
-    return null
-  }
 }
 
-export class RefreshDataSourceWorkflowActionType extends WorkflowActionType {
+export class RefreshDataSourceWorkflowActionType extends ClientWorkflowActionType {
   static getType() {
     return 'refresh_data_source'
   }
@@ -348,13 +342,14 @@ export class RefreshDataSourceWorkflowActionType extends WorkflowActionType {
       )
     }
   }
-
-  getDataSchema(workflowAction) {
-    return null
-  }
 }
 
 export class WorkflowActionServiceType extends WorkflowActionType {
+  // A service can return data before it has a configured schema or a sample.
+  get returnsData() {
+    return true
+  }
+
   get form() {
     return WorkflowActionWithService
   }
@@ -632,6 +627,11 @@ export class LocalBaserowUpdateRowsWorkflowActionType extends LocalBaserowWorkfl
 }
 
 export class DeleteRowWorkflowActionType extends LocalBaserowWorkflowActionServiceType {
+  // The service exposes the table schema for configuration but returns HTTP 204.
+  get returnsData() {
+    return false
+  }
+
   static getType() {
     return 'delete_row'
   }
