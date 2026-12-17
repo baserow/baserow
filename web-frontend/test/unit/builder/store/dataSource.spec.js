@@ -71,6 +71,73 @@ describe('dataSource store', () => {
     }
   )
 
+  test.each([
+    [4, 2, [1, 4, 2, 3]],
+    [2, null, [1, 3, 4, 2]],
+    [1, 4, [2, 3, 1, 4]],
+  ])(
+    'restores the original order when moving %s before %s fails',
+    async (dataSourceId, beforeDataSourceId, optimistic) => {
+      const page = { id: 42, dataSources: [1, 2, 3, 4].map((id) => ({ id })) }
+      const order = () => page.dataSources.map(({ id }) => id)
+      mock.onPatch(`builder/data-source/${dataSourceId}/move/`).replyOnce(400)
+      const move = store.dispatch('dataSource/move', {
+        page,
+        dataSourceId,
+        beforeDataSourceId,
+      })
+      expect(order()).toEqual(optimistic)
+      await expect(move).rejects.toThrow()
+      expect(order()).toEqual([1, 2, 3, 4])
+      expect(mock.history.patch).toHaveLength(1)
+      expect(mock.history.get).toHaveLength(0)
+    }
+  )
+
+  test('resyncs when the original successor disappears during a rejected move', async () => {
+    const page = {
+      id: 42,
+      _: {},
+      dataSources: [1, 2, 3, 4].map((id) => ({ id })),
+    }
+    const draft = page.dataSources[0]
+    mock.onPatch('builder/data-source/1/move/').replyOnce(() => {
+      page.dataSources.splice(0, 1)
+      return [400, {}]
+    })
+    mock.onGet('builder/page/42/data-sources/').replyOnce(
+      200,
+      [1, 3, 4].map((id) => ({ id, type: null }))
+    )
+    await expect(
+      store.dispatch('dataSource/move', {
+        page,
+        dataSourceId: 1,
+        beforeDataSourceId: 4,
+      })
+    ).rejects.toThrow()
+    expect(page.dataSources.map(({ id }) => id)).toEqual([1, 3, 4])
+    expect(page.dataSources[0]).toBe(draft)
+    expect(mock.history.get).toHaveLength(1)
+  })
+
+  test('does not move another item if the source was deleted before rejection', async () => {
+    const page = { id: 42, dataSources: [1, 2, 3, 4].map((id) => ({ id })) }
+    mock.onPatch('builder/data-source/4/move/').replyOnce(() => {
+      page.dataSources.splice(1, 1)
+      return [400, {}]
+    })
+    await expect(
+      store.dispatch('dataSource/move', {
+        page,
+        dataSourceId: 4,
+        beforeDataSourceId: 2,
+      })
+    ).rejects.toThrow()
+    expect(page.dataSources.map(({ id }) => id)).toEqual([1, 2, 3])
+    expect(mock.history.get).toHaveLength(0)
+  })
+
   test('fetch', async () => {
     const page = {
       id: 42,
