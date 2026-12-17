@@ -11,7 +11,7 @@ def test_styles_backfill_batches_resumes_and_enforces_not_null(migrator, monkeyp
     """Bound and resume backfills, enforce NOT NULL, and restore nullability on rollback."""
     from django.db.models.query import QuerySet
 
-    old = migrator.migrate([("builder", "0084_google_gmail_send_email")])
+    old = migrator.migrate([("builder", "0085_page_modal_target")])
     Field = old.apps.get_model("builder", "CollectionField")
     empty = Field.objects.bulk_create(
         [Field(order=i, type="text", styles=None) for i in range(2001)]
@@ -38,16 +38,16 @@ def test_styles_backfill_batches_resumes_and_enforces_not_null(migrator, monkeyp
     with monkeypatch.context() as patch:
         patch.setattr(QuerySet, "update", fail_second_batch)
         with pytest.raises(RuntimeError, match="Interrupted backfill"):
-            migrator.migrate([("builder", "0085_normalize_collection_styles")])
+            migrator.migrate([("builder", "0086_normalize_collection_styles")])
         assert Field.objects.filter(styles__isnull=True).count() == 1001
-        new = migrator.migrate([("builder", "0085_normalize_collection_styles")])
+        new = migrator.migrate([("builder", "0086_normalize_collection_styles")])
     assert batches == [1000, 1000, 1]
     Field = new.apps.get_model("builder", "CollectionField")
     assert Field.objects.filter(pk__in=[f.pk for f in empty], styles={}).count() == 2001
     assert Field.objects.get(pk=custom.pk).styles == {"color": "red"}
     assert Field._meta.get_field("styles").null is False
     migration = import_module(
-        "baserow.contrib.builder.migrations.0085_normalize_collection_styles"
+        "baserow.contrib.builder.migrations.0086_normalize_collection_styles"
     )
     with (
         connection.schema_editor(atomic=False) as editor,
@@ -58,7 +58,7 @@ def test_styles_backfill_batches_resumes_and_enforces_not_null(migrator, monkeyp
     assert not any(q["sql"].startswith("UPDATE") for q in queries)
     with pytest.raises(IntegrityError), transaction.atomic():
         Field.objects.filter(pk=empty[0].pk).update(styles=None)
-    reversed_state = migrator.migrate([("builder", "0084_google_gmail_send_email")])
+    reversed_state = migrator.migrate([("builder", "0085_page_modal_target")])
     Field = reversed_state.apps.get_model("builder", "CollectionField")
     assert Field._meta.get_field("styles").null is True
     assert Field.objects.get(pk=empty[0].pk).styles == {}

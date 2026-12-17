@@ -29,7 +29,7 @@ def normalize_nulls(apps, schema_editor):
 
 class Migration(migrations.Migration):
     atomic = False
-    dependencies = [("builder", "0084_google_gmail_send_email")]
+    dependencies = [("builder", "0085_page_modal_target")]
     operations = [
         # Block new NULL writes before the backfill. These short DDL operations
         # are retry-safe even if a later non-atomic batch fails before recording
