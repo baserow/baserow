@@ -887,6 +887,7 @@ class AutomationWorkflowHandler:
         :param progress: An object to track the publishing progress.
         :return: The published workflow. Its `draft_node_ids` maps the id of each
             of its nodes to the id of the draft node it was copied from.
+            Its `is_first_publish` flag excludes test clones.
         """
 
         # Make sure we are the only process to update the automation workflow
@@ -895,6 +896,12 @@ class AutomationWorkflowHandler:
         if workflow.untrusted_content:
             raise UntrustedContentCannotBePublished()
 
+        # A concurrent publisher may have finished while we waited for the lock.
+        is_first_publish = (
+            not self._get_published_workflows_queryset()
+            .filter(automation__published_from=workflow)
+            .exists()
+        )
         self.clean_up_previously_published_automations(workflow)
 
         cloned_automation, id_mapping = self._clone_workflow(
@@ -905,6 +912,7 @@ class AutomationWorkflowHandler:
         transaction.on_commit(lambda: self._invalidate_publication_caches(workflow))
 
         published_workflow = cloned_automation.workflows.first()
+        published_workflow.is_first_publish = is_first_publish
         if trigger := published_workflow.get_trigger():
             trigger_service = trigger.service.specific
             trigger_service.get_type().arm(trigger_service)

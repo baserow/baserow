@@ -337,16 +337,13 @@ class AutomationWorkflowService:
             context=workflow.automation,
         )
 
-        is_first_publish = (
-            self.handler.get_published_workflow(workflow, with_cache=False) is None
-        )
         published_workflow = self.handler.publish(workflow, progress)
 
         automation_workflow_published.send(
             self,
             user=user,
             workflow=published_workflow,
-            is_first_publish=is_first_publish,
+            is_first_publish=published_workflow.is_first_publish,
         )
 
         return published_workflow

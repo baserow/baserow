@@ -143,3 +143,30 @@ def test_disabled_workflow_is_captured_without_a_person(
     # The run it refused ended too.
     run = posthog_events.one("automation_workflow_run_finished")
     assert run.properties["status"] == "disabled"
+
+
+@pytest.mark.django_db
+def test_publish_observes_another_publication_before_lock_acquisition(
+    data_fixture, posthog_events, django_capture_on_commit_callbacks
+):
+    """Simulate another publisher winning the race for the draft lock."""
+    user = data_fixture.create_user()
+    workflow = data_fixture.create_automation_workflow(
+        user=user, trigger_type="periodic"
+    )
+    service = AutomationWorkflowService()
+    get_workflow = service.handler.get_workflow
+
+    def publish_before_lock(workflow_id, **kwargs):
+        if kwargs.get("for_update"):
+            AutomationWorkflowHandler().publish(workflow)
+        return get_workflow(workflow_id, **kwargs)
+
+    with (
+        patch.object(service.handler, "get_workflow", side_effect=publish_before_lock),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        service.publish(user, workflow)
+
+    event = posthog_events.one("automation_workflow_published")
+    assert event.properties["is_first_publish"] is False
