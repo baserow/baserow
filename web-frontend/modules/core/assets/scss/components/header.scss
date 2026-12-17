@@ -1,7 +1,7 @@
 .header {
   display: flex;
   justify-content: left;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   border-bottom: 1px solid $palette-neutral-200;
 
   &.header--space-between {

@@ -19,7 +19,7 @@
   transform: translateX(-50%);
   background-color: $palette-neutral-700;
   border-radius: 50%;
-  color: $white;
+  color: $palette-neutral-0;
   font-weight: 600;
   outline: solid 5px $palette-neutral-200;
 
@@ -32,7 +32,7 @@
 }
 
 .onboarding-user-preview__box {
-  background-color: $white;
+  background-color: $palette-neutral-0;
   overflow: hidden;
 
   @include rounded($rounded-xl);

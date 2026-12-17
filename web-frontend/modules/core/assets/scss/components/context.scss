@@ -2,7 +2,7 @@
 %context {
   position: absolute;
   z-index: $z-index-context;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   border: 1px solid $palette-neutral-400;
 
   @include elevation($elevation-medium);

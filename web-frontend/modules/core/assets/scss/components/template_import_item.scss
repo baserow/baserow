@@ -40,7 +40,7 @@
   border: solid 1px $palette-neutral-200;
   border-radius: 100%;
   color: $palette-neutral-700;
-  background-color: $white;
+  background-color: $palette-neutral-0;
 
   @include rounded($rounded-md);
   @include elevation($elevation-low);

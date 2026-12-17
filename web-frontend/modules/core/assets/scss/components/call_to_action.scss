@@ -6,7 +6,7 @@
   border: 1px dashed $color-neutral-400;
   box-sizing: border-box;
   color: $color-neutral-500;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   text-align: center;
 
   @include flex-align-items(20px);

@@ -132,7 +132,7 @@
   @include flex-align-items;
 
   &.active {
-    border-color: $white;
+    border-color: $palette-neutral-0;
   }
 }
 

@@ -2,7 +2,7 @@
 
 .api-docs {
   position: relative;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   padding: $api-docs-header-height 0 1px $api-docs-nav-width;
 
   &::after {
@@ -23,7 +23,7 @@
   display: flex;
   height: $api-docs-header-height;
   align-items: center;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   border-bottom: 2px solid $color-neutral-200;
   z-index: $api-docs-header-z-index;
   position: fixed;
@@ -69,7 +69,7 @@
 
 .api-docs__databases {
   z-index: $api-docs-databases-z-index;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   overflow-y: auto;
   width: 262px;
   box-shadow: 1px 0 4px 0 rgba($black, 0.16);

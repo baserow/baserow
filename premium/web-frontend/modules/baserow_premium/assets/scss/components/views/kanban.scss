@@ -1,6 +1,6 @@
 .kanban-view {
   overflow-x: scroll;
-  background-color: $white;
+  background-color: $palette-neutral-0;
 
   @include absolute(0);
 }
@@ -194,7 +194,7 @@
 
 .kanban-view__add-stack {
   margin: 20px;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   border: solid 1px $color-neutral-400;
   border-radius: 100%;
   color: $color-neutral-900;
@@ -216,7 +216,7 @@
   margin: 20px auto;
   width: 320px;
   border: solid 1px $color-neutral-200;
-  background-color: $white;
+  background-color: $palette-neutral-0;
 
   @include rounded($rounded-md);
 }

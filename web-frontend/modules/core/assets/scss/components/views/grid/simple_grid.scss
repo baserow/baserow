@@ -85,7 +85,7 @@
 .simple-grid__cell {
   position: relative;
   width: 150px;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   height: 33px;
   border-bottom: 1px solid $color-neutral-200;
   border-right: 1px solid $color-neutral-200;
@@ -146,7 +146,7 @@
   display: block;
   line-height: 33px;
   color: $color-neutral-900;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   padding-left: 8px;
 }
 

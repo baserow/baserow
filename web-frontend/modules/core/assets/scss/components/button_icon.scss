@@ -9,7 +9,7 @@
   gap: 8px;
   flex-shrink: 0;
   border: 1px solid $palette-neutral-400;
-  background: $white;
+  background: $palette-neutral-0;
   color: $palette-neutral-1200;
 
   @include rounded($rounded-md);

@@ -1,6 +1,6 @@
 .box,
 %box {
-  background-color: $white;
+  background-color: $palette-neutral-0;
   padding: 32px 40px;
 
   @include elevation($elevation-medium);

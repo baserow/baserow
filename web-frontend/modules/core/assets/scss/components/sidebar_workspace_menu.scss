@@ -28,7 +28,7 @@
 .sidebar-workspace-menu {
   width: max-content;
   max-width: min(264px, calc(100vw - 16px));
-  box-shadow: 0 6px 12px with-alpha($palette-neutral-1300, 0.08);
+  box-shadow: 0 6px 12px with-alpha($palette-shadow, 0.08);
 
   .context__menu-item {
     margin: 0;

@@ -190,7 +190,7 @@
   height: 36px;
   border: 1px solid $palette-neutral-400;
   padding: 0 10px;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   width: 100%;
 
   @include rounded($rounded);

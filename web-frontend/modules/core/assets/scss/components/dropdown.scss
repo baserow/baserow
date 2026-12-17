@@ -1,6 +1,6 @@
 .dropdown {
   position: relative;
-  background-color: $white;
+  background-color: $palette-neutral-0;
 
   @include elevation($elevation-low);
   @include rounded($rounded);
@@ -78,7 +78,7 @@
 
 .dropdown__items {
   border: 1px solid $palette-neutral-400;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   z-index: $z-index-dropdown-items;
 
   @include absolute(0, 0, auto, 0);

@@ -4,7 +4,7 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   overflow: hidden;
   border-left: 1px solid $palette-neutral-400;
 }
@@ -246,7 +246,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  background: $white;
+  background: $palette-neutral-0;
   border: 1px solid $palette-neutral-500;
   transition: all 0.2s;
   padding-bottom: 12px;
@@ -313,7 +313,7 @@
   height: 32px;
   border-radius: 50%;
   background: $palette-neutral-1200;
-  color: $white;
+  color: $palette-neutral-0;
   border: none;
   display: flex;
   align-items: center;
@@ -554,6 +554,6 @@
 }
 
 .assistant__send-button-icon-stop {
-  background-color: $white;
+  background-color: $palette-neutral-0;
   transform: scale(0.7);
 }

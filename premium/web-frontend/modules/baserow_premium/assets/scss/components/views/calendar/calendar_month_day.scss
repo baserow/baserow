@@ -38,7 +38,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background-color: $white;
+  background-color: $palette-neutral-0;
 }
 
 .calendar-month-day__date-label {
@@ -54,7 +54,7 @@
   justify-content: center;
   align-items: center;
   color: $color-neutral-400;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   text-decoration: none;
   visibility: hidden;
   font-size: 16px;

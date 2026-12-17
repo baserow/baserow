@@ -726,7 +726,7 @@ $chat-ease: cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 1;
   border: 1px solid $palette-neutral-500;
   background: $palette-neutral-0;
-  box-shadow: 0 1px 1px with-alpha($palette-neutral-1300, 0.1);
+  box-shadow: 0 1px 1px with-alpha($palette-shadow, 0.1);
   transition: border-color 0.2s ease;
 
   @include rounded($rounded-md);

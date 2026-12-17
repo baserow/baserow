@@ -78,7 +78,7 @@
 .form-view__sidebar-fields-item {
   position: relative;
   border: solid 1px $palette-neutral-400;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   padding: 0 30px 0 12px;
 
   @include rounded($rounded-md);

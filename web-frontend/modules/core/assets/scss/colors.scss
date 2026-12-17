@@ -138,6 +138,10 @@ $palette-neutral-1100: var(--palette-neutral-1100) !default;
 $palette-neutral-1200: var(--palette-neutral-1200) !default;
 $palette-neutral-1300: var(--palette-neutral-1300) !default;
 
+// Not a step of a ramp: the colour of every shadow. It equals neutral-1300 in the
+// light theme and stays black in dark, where neutral-1300 turns white.
+$palette-shadow: var(--palette-shadow) !default;
+
 $palette-indigo-500: var(--palette-indigo-500) !default;
 
 $palette-blue-50: var(--palette-blue-50) !default;

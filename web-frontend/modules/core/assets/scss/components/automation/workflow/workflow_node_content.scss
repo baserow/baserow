@@ -10,7 +10,7 @@
   flex-shrink: 0;
   width: 400px;
   border: 1.5px solid $palette-neutral-200;
-  background: $white;
+  background: $palette-neutral-0;
   cursor: pointer;
   background-size: 50px 57px;
 
@@ -107,7 +107,7 @@
   padding: 12px;
   justify-content: center;
   gap: 8px;
-  background: $white;
+  background: $palette-neutral-0;
   border: 1px solid $palette-neutral-200;
 
   @include elevation($elevation-low);

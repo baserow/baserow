@@ -6,7 +6,7 @@
 
 .workspace-box {
   border: 1px solid $palette-neutral-200;
-  background-color: $white;
+  background-color: $palette-neutral-0;
 
   @include rounded($rounded-lg);
   @include elevation($elevation-low);
@@ -58,7 +58,7 @@
 .workspace-box__role {
   padding: 0 8px;
   border: 1px solid $palette-neutral-200;
-  background-color: $white;
+  background-color: $palette-neutral-0;
   font-size: 11px;
   font-weight: 500;
   line-height: 18px;

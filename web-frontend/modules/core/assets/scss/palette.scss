@@ -1,6 +1,10 @@
+@use 'sass:map';
+
 // Emits the palette as CSS custom properties. Imported once, from default.scss.
 :root {
   @each $name, $value in $palette {
     --palette-#{$name}: #{$value};
   }
+
+  --palette-shadow: #{map.get($palette, 'neutral-1300')};
 }
