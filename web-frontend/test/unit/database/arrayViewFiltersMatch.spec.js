@@ -167,6 +167,11 @@ describe('Text-based array view filters', () => {
       filterValue: 'A',
       expected: false,
     },
+    {
+      cellValue: [{ value: null }],
+      filterValue: 'nul',
+      expected: true,
+    },
   ]
 
   const hasValueContainsSupportedFields = [

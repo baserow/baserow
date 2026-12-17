@@ -58,6 +58,8 @@ export default {
 
     el.userFileUploadDrop = (event) => {
       event.preventDefault()
+      el.userFileUploadDragCounter = 0
+      el.userFileUploadValue.leave()
       binding.dir.upload(el, event, binding.instance.$client)
     }
     el.addEventListener('drop', el.userFileUploadDrop)

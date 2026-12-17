@@ -6,6 +6,12 @@ const getRenderPath = (builderId, previewPath, publicPath) =>
     ? getBuilderPreviewApiPath(builderId, previewPath)
     : `builder/domains/published/${publicPath}`
 
+/**
+ * The request config that cancels a request when the given signal aborts, or no
+ * config without a signal.
+ */
+const signalConfig = (signal) => (signal ? { signal } : undefined)
+
 const PublishedBuilderService = (client) => {
   return {
     publish(domain) {
@@ -30,31 +36,34 @@ const PublishedBuilderService = (client) => {
         { skipBuilderPreviewRequestHandling: true }
       )
     },
-    fetchElements(page, builderId = null) {
+    fetchElements(page, builderId = null, signal = null) {
       return client.get(
         getRenderPath(
           builderId,
           `pages/${page.id}/elements/`,
           `page/${page.id}/elements/`
-        )
+        ),
+        signalConfig(signal)
       )
     },
-    fetchDataSources(pageId, builderId = null) {
+    fetchDataSources(pageId, builderId = null, signal = null) {
       return client.get(
         getRenderPath(
           builderId,
           `pages/${pageId}/data-sources/`,
           `page/${pageId}/data_sources/`
-        )
+        ),
+        signalConfig(signal)
       )
     },
-    fetchWorkflowActions(pageId, builderId = null) {
+    fetchWorkflowActions(pageId, builderId = null, signal = null) {
       return client.get(
         getRenderPath(
           builderId,
           `pages/${pageId}/workflow-actions/`,
           `page/${pageId}/workflow_actions/`
-        )
+        ),
+        signalConfig(signal)
       )
     },
     dispatch(
@@ -81,14 +90,15 @@ const PublishedBuilderService = (client) => {
         config
       )
     },
-    dispatchAll(pageId, params, builderId = null) {
+    dispatchAll(pageId, params, builderId = null, signal = null) {
       return client.post(
         getRenderPath(
           builderId,
           `pages/${pageId}/dispatch-data-sources/`,
           `page/${pageId}/dispatch-data-sources/`
         ),
-        { metadata: params }
+        { metadata: params },
+        signalConfig(signal)
       )
     },
   }

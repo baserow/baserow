@@ -42,3 +42,8 @@ class VerifyTOTPSerializer(serializers.Serializer):
     )
     code = serializers.CharField(required=False)
     backup_code = serializers.CharField(required=False)
+
+    def validate(self, data: dict) -> dict:
+        if not data.get("code") and not data.get("backup_code"):
+            raise serializers.ValidationError("Either code or backup_code is required.")
+        return data

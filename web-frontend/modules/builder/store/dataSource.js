@@ -415,7 +415,10 @@ const actions = {
 
     return dataSources
   },
-  async fetchPublished({ dispatch, commit, rootGetters }, { page }) {
+  async fetchPublished(
+    { dispatch, commit, rootGetters },
+    { page, signal = null }
+  ) {
     const { $registry, $i18n, $client, $config } = this
     commit('SET_LOADING', { page, value: true })
     dispatch(
@@ -427,7 +430,7 @@ const actions = {
     const previewBuilderId = rootGetters['publicBuilder/getPreviewBuilderId']
     const { data: dataSources } = await PublishedBuilderService(
       $client
-    ).fetchDataSources(page.id, previewBuilderId)
+    ).fetchDataSources(page.id, previewBuilderId, signal)
 
     commit('CLEAR_ITEMS', { page })
     await Promise.all(

@@ -1153,6 +1153,7 @@ describe('ApplicationBuilderFormulaInput', () => {
         action(6, 'open_page', { event: 'pay_click' }),
         action(7, 'logout', { event: 'pay_click' }),
         action(8, 'refresh_data_source', { event: 'pay_click' }),
+        action(9, 'close_modal', { event: 'pay_click' }),
       ],
     })
     // Keep event labels visible in the test translations.
@@ -1177,7 +1178,7 @@ describe('ApplicationBuilderFormulaInput', () => {
       'eventTypes.clickLabel - Ship'
     )
     expect(body.find('[data-node-path]').exists()).toBe(false)
-    const panel = await seeWhy(8)
+    const panel = await seeWhy(9)
     expect(
       panel.findAll('[tabindex="0"]').map((tag) => tag.attributes('aria-label'))
     ).toEqual([

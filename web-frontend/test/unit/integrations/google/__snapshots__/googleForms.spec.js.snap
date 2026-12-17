@@ -145,9 +145,9 @@ exports[`Google integration and Gmail forms > Gmail composer follows SMTP labels
 `;
 
 exports[`Google integration and Gmail forms > custom client is offered before saving without submitting an untouched secret 1`] = `
-"<div class="google-form">
+"<div class="oauth-client-form">
   <!--v-if-->
-  <div class="google-form__client-fields margin-bottom-2">
+  <div class="oauth-client-form__client-fields margin-bottom-2">
     <div data-form-error="false" class="control"><label for="v-0-0-0" class="control__label control__label--small"><span>googleIntegration.clientId</span>
         <!--v-if-->
         <!--v-if-->
@@ -201,7 +201,7 @@ exports[`Google integration and Gmail forms > custom client is offered before sa
     <div class="control__wrapper">
       <div class="control__elements">
         <div class="control__elements-wrapper">
-          <div class="google-form__redirect"><code class="google-form__redirect-uri"></code><button type="button" class="google-form__redirect-copy" title="googleIntegration.copyRedirectUri" aria-label="googleIntegration.copyRedirectUri"><i class="iconoir-copy"></i></button></div>
+          <div class="oauth-client-form__redirect"><code class="oauth-client-form__redirect-uri"></code><button type="button" class="oauth-client-form__redirect-copy" title="googleIntegration.copyRedirectUri" aria-label="googleIntegration.copyRedirectUri"><i class="iconoir-copy"></i></button></div>
         </div>
         <!--v-if-->
       </div>
@@ -222,7 +222,7 @@ exports[`Google integration and Gmail forms > custom client is offered before sa
     <div class="control__wrapper">
       <div class="control__elements">
         <div class="control__elements-wrapper">
-          <p class="google-form__hint">googleIntegration.saveFirst</p>
+          <p class="oauth-client-form__hint">googleIntegration.saveFirst</p>
         </div>
         <!--v-if-->
       </div>
@@ -233,7 +233,7 @@ exports[`Google integration and Gmail forms > custom client is offered before sa
 `;
 
 exports[`Google integration and Gmail forms > saved installation client can switch to custom after global configuration is removed 1`] = `
-"<div class="google-form">
+"<div class="oauth-client-form">
   <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-0" class="control__label control__label--small"><span>googleIntegration.signInThrough</span>
       <!--v-if-->
       <!--v-if-->
@@ -242,7 +242,7 @@ exports[`Google integration and Gmail forms > saved installation client can swit
     <div class="control__wrapper">
       <div class="control__elements">
         <div class="control__elements-wrapper">
-          <div class="google-form__apps">
+          <div class="oauth-client-form__apps">
             <div class="radio-card radio-card--selected">
               <div class="radio-card__input">
                 <div class="radio radio--active selected">

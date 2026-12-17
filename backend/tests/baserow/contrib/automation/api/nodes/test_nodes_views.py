@@ -527,18 +527,31 @@ def test_update_node_service_with_a_type_the_node_does_not_use_is_refused(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,error",
+    [
+        (
+            "get('foobar.123')",
+            "The formula provider 'foobar' used "
+            "in 'foobar.123' does not exist in this module.",
+        ),
+        ("split_part('a-b', '-', 1)", "Unsupported function 'split_part'."),
+    ],
+)
 def test_updating_node_with_invalid_formula_arguments_throws_error(
-    api_client, data_fixture
+    api_client, data_fixture, formula, error
 ):
     user, token = data_fixture.create_user_and_token()
     workflow = data_fixture.create_automation_workflow(user)
     node = data_fixture.create_local_baserow_get_row_action_node(
         user=user, workflow=workflow
     )
+    service = node.service.specific
+    row_id_before = service.row_id
     service_type = node.service.get_type()
     response = api_client.patch(
         reverse(API_URL_ITEM, kwargs={"node_id": node.id}),
-        {"service": {"type": service_type.type, "row_id": "get('foobar.123')"}},
+        {"service": {"type": service_type.type, "row_id": formula}},
         **get_api_kwargs(token),
     )
     assert response.status_code == HTTP_400_BAD_REQUEST
@@ -546,16 +559,12 @@ def test_updating_node_with_invalid_formula_arguments_throws_error(
         "error": "ERROR_REQUEST_BODY_VALIDATION",
         "detail": {
             "service": {
-                "row_id": [
-                    {
-                        "error": "The formula provider 'foobar' used "
-                        "in 'foobar.123' does not exist in this module.",
-                        "code": "invalid_formula_argument",
-                    }
-                ]
+                "row_id": [{"error": error, "code": "invalid_formula_argument"}]
             }
         },
     }
+    service.refresh_from_db()
+    assert service.row_id == row_id_before
 
 
 @pytest.mark.django_db

@@ -1,5 +1,6 @@
 import contextlib
 import functools
+import os
 import threading
 import time
 from typing import Any, Callable
@@ -7,11 +8,12 @@ from typing import Any, Callable
 from django.db import OperationalError, connections
 
 from celery import Celery, signals
-from celery.concurrency import thread
+from celery.concurrency import prefork, thread
 from celery.concurrency.base import apply_target
 from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
 from opentelemetry import metrics
+from opentelemetry.metrics import CallbackOptions, Observation
 
 from baserow.config.helpers import check_lazy_loaded_libraries
 from baserow.core.psycopg import is_query_canceled_error, is_savepoint_sql
@@ -25,7 +27,7 @@ app.Task = BaserowTelemetryTask
 
 # Like the prefork pool's timeout handler, a limit acts up to this late.
 _TIME_LIMIT_CHECK_INTERVAL = 1.0
-# A task still running this long after its hard limit holds its thread for good.
+# Report tasks still holding their slot this long after the hard limit.
 _OVERDUE_AFTER_SECONDS = 60
 
 task_time_limit_counter = metrics.get_meter("baserow.celery").create_counter(
@@ -48,6 +50,7 @@ class _TaskRun:
         self._databases = connections.all(initialized_only=False)
         self._lock = threading.Lock()
         self._running = True
+        self._overdue_at: float | None = None
         self._limits: list[tuple[float, Callable[[], None]]] = []
         self._reached_limit: SoftTimeLimitExceeded | TimeLimitExceeded | None = None
 
@@ -85,10 +88,15 @@ class _TaskRun:
             self._limits.append((started + soft_timeout, on_soft_timeout))
         if timeout:
             self._limits.append((started + timeout, on_timeout))
-            self._limits.append(
-                (started + timeout + _OVERDUE_AFTER_SECONDS, self._report_overdue)
-            )
+            self._overdue_at = started + timeout + _OVERDUE_AFTER_SECONDS
+            self._limits.append((self._overdue_at, self._report_overdue))
         self._limits.sort(key=lambda limit: limit[0])
+
+    def is_overdue(self, now: float) -> bool:
+        # Never wait for a database cancellation on the exporter thread.
+        return (
+            self._running and self._overdue_at is not None and now >= self._overdue_at
+        )
 
     def check_time_limits(self, now: float) -> None:
         """
@@ -188,10 +196,13 @@ class _TaskRun:
         with sentry_sdk.new_scope() as scope:
             scope.fingerprint = ["celery-task-overdue", self._task_name]
             scope.set_tag("task_name", self._task_name)
+            scope.set_tag("worker_pool", "threads")
             sentry_sdk.capture_message(message, level="error")
 
     def _count(self, limit: str) -> None:
-        task_time_limit_counter.add(1, {"task_name": self._task_name, "limit": limit})
+        task_time_limit_counter.add(
+            1, {"task_name": self._task_name, "limit": limit, "worker_pool": "threads"}
+        )
 
     def end(self) -> None:
         """
@@ -227,6 +238,12 @@ class _TimeLimitWatchdog:
 
     def stop(self) -> None:
         self._stopped.set()
+
+    def occupancy(self) -> tuple[int, int]:
+        """Return occupied slots and the subset still running past the grace period."""
+        with self._lock:
+            now = time.monotonic()
+            return len(self._runs), sum(run.is_overdue(now) for run in self._runs)
 
     def _watch(self) -> None:
         while not self._stopped.wait(_TIME_LIMIT_CHECK_INTERVAL):
@@ -310,6 +327,73 @@ class ThreadsPool(thread.TaskPool):
             )
         finally:
             self._watchdog.remove(run)
+
+
+_worker = None
+_prefork_busy = False
+
+
+@signals.worker_init.connect
+def remember_worker(sender, **kwargs):
+    # Celery attaches the actual pool after worker_init and before forking.
+    global _worker
+    _worker = sender
+
+
+def get_worker_pool() -> str:
+    """Identify the executing pool even when the worker was started without Docker."""
+    pool = getattr(_worker, "pool", None)
+    if isinstance(pool, ThreadsPool):
+        return "threads"
+    if isinstance(pool, prefork.TaskPool):
+        return "prefork"
+    return "unknown"
+
+
+@signals.task_prerun.connect
+def _prefork_task_started(sender, **kwargs):
+    global _prefork_busy
+    if get_worker_pool() == "prefork" and not sender.request.is_eager:
+        _prefork_busy = True
+
+
+@signals.task_postrun.connect
+def _prefork_task_finished(sender, **kwargs):
+    global _prefork_busy
+    if get_worker_pool() == "prefork" and not sender.request.is_eager:
+        _prefork_busy = False
+
+
+def _observe_worker_slots(options: CallbackOptions) -> list[Observation]:
+    pool = get_worker_pool()
+    if pool == "threads":
+        capacity = _worker.pool.limit
+        active, overdue = _worker.pool._watchdog.occupancy()
+    elif pool == "prefork":
+        # Each instrumented child owns one slot, regardless of parent concurrency.
+        capacity, active, overdue = 1, int(_prefork_busy), 0
+    else:
+        return []
+
+    counts = {
+        "available": capacity - active,
+        "running": active - overdue,
+        "overdue": overdue,
+    }
+    return [
+        Observation(
+            count, {"worker_pool": pool, "state": state, "process.pid": os.getpid()}
+        )
+        for state, count in counts.items()
+    ]
+
+
+metrics.get_meter("baserow.celery").create_observable_gauge(
+    "baserow.celery.worker.slots",
+    callbacks=[_observe_worker_slots],
+    unit="1",
+    description="Worker slots by mutually exclusive state, sampled at export.",
+)
 
 
 def clear_local(*args, **kwargs):
@@ -455,6 +539,7 @@ def recover_from_open_db_transaction(sender, **kwargs):
         scope.fingerprint = ["celery-task-open-database-transaction", sender.name]
         scope.set_tag("task_name", sender.name)
         scope.set_tag("queue", queue)
+        scope.set_tag("worker_pool", get_worker_pool())
         scope.set_context(
             "open_database_transaction",
             {
@@ -464,7 +549,9 @@ def recover_from_open_db_transaction(sender, **kwargs):
             },
         )
         sentry_sdk.capture_message(message, level="error")
-    task_open_transaction_counter.add(1, {"task_name": sender.name, "queue": queue})
+    task_open_transaction_counter.add(
+        1, {"task_name": sender.name, "queue": queue, "worker_pool": get_worker_pool()}
+    )
 
 
 signals.task_prerun.connect(clear_local)

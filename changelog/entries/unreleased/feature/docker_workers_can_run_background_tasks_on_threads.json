@@ -1,0 +1,11 @@
+{
+    "type": "feature",
+    "message": "Docker workers can run background tasks on threads",
+    "issue_origin": "github",
+    "issue_number": 6931,
+    "domain": "core",
+    "bullet_points": [
+        "Docker workers can opt in with BASEROW_CELERY_POOL=threads. Prefork remains the default."
+    ],
+    "created_at": "2026-12-14"
+}

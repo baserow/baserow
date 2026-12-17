@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "2FA codes are accepted up to 15 seconds early or late",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-16"
+}

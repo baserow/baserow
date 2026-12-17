@@ -2,13 +2,19 @@ import asyncio
 import threading
 from contextlib import suppress
 from types import SimpleNamespace
-from uuid import uuid4
+
+from django.utils import timezone
 
 import pytest
 
 from baserow.core.chat_runs import journal as journal_module
 from baserow.core.chat_runs.constants import ChatRunStopReason
 from baserow.core.chat_runs.journal import ChatRunJournal, coalesce_events
+from baserow.core.chat_runs.models import ChatRun
+
+
+def _run():
+    return ChatRun(run_type="fake", created_on=timezone.now())
 
 
 def test_coalescing_preserves_rewrites_and_product_event_order():
@@ -30,7 +36,7 @@ def test_coalescing_preserves_rewrites_and_product_event_order():
 
 @pytest.mark.asyncio
 async def test_text_rewrites_are_new_segments_and_nuls_are_removed(output_buffer):
-    journal = ChatRunJournal(SimpleNamespace(id=uuid4()))
+    journal = ChatRunJournal(_run())
     for text in ["Hel", "Hello", "Hello", "Bye\x00", "By", "By now"]:
         journal.emit_text(text)
     await journal.flush()
@@ -53,7 +59,7 @@ async def test_output_after_a_quiet_moment_is_written_at_once_then_batched(
         await release.wait()
 
     output_buffer.append.side_effect = slow_append
-    journal = ChatRunJournal(SimpleNamespace(id=uuid4()))
+    journal = ChatRunJournal(_run())
     flusher = asyncio.create_task(journal.keep_flushing())
     journal.emit_text("Hel")
     await asyncio.wait_for(appending.wait(), 1)
@@ -76,7 +82,7 @@ async def test_output_failure_drops_bounded_queue_without_stopping_or_retrying(
     output_buffer,
 ):
     output_buffer.append.side_effect = TimeoutError()
-    journal = ChatRunJournal(SimpleNamespace(id=uuid4()))
+    journal = ChatRunJournal(_run())
     journal.emit_text("answer")
     await journal.flush()
     journal.emit_text("answer continues")
@@ -94,20 +100,24 @@ async def test_output_failure_drops_bounded_queue_without_stopping_or_retrying(
 
 
 @pytest.mark.asyncio
-async def test_pending_output_limits_do_not_limit_execution(output_buffer, monkeypatch):
+async def test_pending_output_limits_do_not_limit_execution(
+    output_buffer, monkeypatch, mocker
+):
+    record = mocker.patch.object(journal_module, "record_output_unavailable")
     monkeypatch.setattr(journal_module, "MAX_PENDING_BYTES", 50)
-    journal = ChatRunJournal(SimpleNamespace(id=uuid4()))
+    journal = ChatRunJournal(_run())
     journal.emit_text("x" * 100)
     await journal.flush()
     assert journal.output_unavailable
     assert not journal.stop_requested.is_set()
     output_buffer.append.assert_not_awaited()
+    record.assert_called_once_with(journal.run, "buffer_limit")
 
 
 @pytest.mark.asyncio
 async def test_tool_thread_callback_backlog_is_bounded(output_buffer, monkeypatch):
     monkeypatch.setattr(journal_module, "MAX_PENDING_EVENTS", 3)
-    journal = ChatRunJournal(SimpleNamespace(id=uuid4()))
+    journal = ChatRunJournal(_run())
 
     def flood():
         for index in range(100):
@@ -134,7 +144,7 @@ async def test_lease_stop_polling_proceeds_while_output_append_waits(
         await asyncio.Event().wait()
 
     output_buffer.append.side_effect = stalled_append
-    journal = ChatRunJournal(SimpleNamespace(id=uuid4()))
+    journal = ChatRunJournal(_run())
     monkeypatch.setattr(
         journal,
         "_renew_lease",
@@ -156,7 +166,7 @@ async def test_lease_stop_polling_proceeds_while_output_append_waits(
 
 @pytest.mark.asyncio
 async def test_finished_publishes_committed_snapshot(output_buffer):
-    journal = ChatRunJournal(SimpleNamespace(id=uuid4()))
+    journal = ChatRunJournal(_run())
     snapshot = {"status": "completed", "message": {"id": 3}}
     await journal.publish_finished(snapshot)
     output_buffer.append.assert_awaited_once_with([("run.finished", snapshot)])
@@ -166,7 +176,7 @@ async def test_finished_publishes_committed_snapshot(output_buffer):
 async def test_overflow_marks_healthy_redis_replay_unavailable(monkeypatch):
     from baserow.core.chat_runs.buffer import ChatRunBuffer, ReplayUnavailable
 
-    run = SimpleNamespace(id=uuid4())
+    run = _run()
     journal = ChatRunJournal(run)
     journal.emit("run.started")
     journal.emit_text("prefix")
@@ -177,3 +187,30 @@ async def test_overflow_marks_healthy_redis_replay_unavailable(monkeypatch):
     with pytest.raises(ReplayUnavailable, match="unavailable"):
         await ChatRunBuffer(run.id).read()
     assert not journal.stop_requested.is_set()
+
+
+@pytest.mark.asyncio
+async def test_first_answer_requires_a_successful_nonempty_text_append(
+    output_buffer, mocker
+):
+    record = mocker.patch.object(journal_module, "record_first_token")
+    run = _run()
+    journal = ChatRunJournal(run, answer_variant="ai/message")
+    journal.emit("progress", {"text": "reading"})
+    journal.emit_text("thinking", variant="ai/reasoning")
+    journal.emit_text("", variant="ai/message")
+    await journal.flush()
+    record.assert_not_called()
+
+    journal.emit_text("Hi", variant="ai/message")
+    await journal.flush()
+    journal.emit_text("Hi again", variant="ai/message")
+    await journal.flush()
+    record.assert_called_once_with(run)
+
+    record.reset_mock()
+    output_buffer.append.side_effect = TimeoutError()
+    journal = ChatRunJournal(run)
+    journal.emit_text("never confirmed")
+    await journal.flush()
+    record.assert_not_called()

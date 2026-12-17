@@ -374,6 +374,7 @@ class BuilderConfig(AppConfig):
         from .workflow_actions.registries import builder_workflow_action_type_registry
         from .workflow_actions.workflow_action_types import (
             AIAgentWorkflowActionType,
+            CloseModalWorkflowActionType,
             CoreCSVFileReaderActionType,
             CoreHttpRequestActionType,
             CoreSMTPEmailActionType,
@@ -403,6 +404,7 @@ class BuilderConfig(AppConfig):
         )
         builder_workflow_action_type_registry.register(DeleteRowWorkflowActionType())
         builder_workflow_action_type_registry.register(LogoutWorkflowActionType())
+        builder_workflow_action_type_registry.register(CloseModalWorkflowActionType())
         builder_workflow_action_type_registry.register(
             RefreshDataSourceWorkflowActionType()
         )

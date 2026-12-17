@@ -14,6 +14,15 @@
         :shared-elements="sharedElements"
       />
     </RecursiveWrapper>
+    <ABModal :open="pageModal.state.value !== null" @close="pageModal.close()">
+      <BuilderPageModalContent
+        v-if="pageModal.state.value"
+        :key="pageModal.state.value.session.id"
+        :session="pageModal.state.value.session"
+        :page="pageModal.state.value.page"
+        :page-params-value="pageModal.state.value.pageParamsValue"
+      />
+    </ABModal>
   </div>
 </template>
 
@@ -22,6 +31,9 @@ import { computed, watch, onMounted, onBeforeUnmount, provide } from 'vue'
 import { useStore } from 'vuex'
 import { useHead, useNuxtApp } from '#app'
 import PageContent from '@baserow/modules/builder/components/page/PageContent'
+import BuilderPageModalContent from '@baserow/modules/builder/components/page/BuilderPageModalContent'
+import ABModal from '@baserow/modules/builder/components/elements/baseComponents/ABModal'
+import { useBuilderPageModal } from '@baserow/modules/builder/composables/useBuilderPageModal'
 
 import { DataProviderType } from '@baserow/modules/core/dataProviderTypes'
 import { DATA_SCOPES } from '@baserow/modules/builder/constants'
@@ -79,6 +91,23 @@ const props = defineProps({
   },
 })
 
+/**
+ * Displays other pages of the application in a modal, when a link or an action
+ * opens one with the `modal` target. The data of this page isn't refreshed when
+ * it closes: the actions following the one that opened it can do it.
+ */
+const pageModal = useBuilderPageModal({
+  builder: props.builder,
+  page: () => props.page,
+  mode: props.mode,
+})
+
+const pageModalController = {
+  open: pageModal.open,
+  close: () => pageModal.close(),
+}
+
+provide('builderPageModal', pageModalController)
 provide('workspace', props.workspace)
 provide('builder', props.builder)
 provide('currentPage', props.page)
@@ -109,6 +138,7 @@ const applicationContext = computed(() => ({
   pageParamsValue: props.params,
   mode: props.mode,
   dataScope: DATA_SCOPES.EXCLUDE_TARGET_SUBTREE,
+  pageModal: pageModalController,
 }))
 
 const dispatchContext = computed(() =>
@@ -293,6 +323,9 @@ watch(
 watch(
   () => isAuthenticated.value,
   async (newIsAuthenticated) => {
+    // The page displayed in the modal may not be visible anymore.
+    pageModal.close()
+
     // When the user login or logout, we need to refetch the elements and actions
     // as they might have changed
     await Promise.all([

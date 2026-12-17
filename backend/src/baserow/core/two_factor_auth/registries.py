@@ -1,10 +1,12 @@
 import hashlib
 import secrets
 import string
+import unicodedata
 from abc import ABC, abstractmethod
 from base64 import b64encode
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
+from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -30,6 +32,35 @@ from baserow.core.two_factor_auth.models import (
     TwoFactorAuthProviderModel,
     TwoFactorAuthRecoveryCode,
 )
+
+if TYPE_CHECKING:
+    import pyotp
+
+TOTP_STEP = timedelta(seconds=30)
+TOTP_CLOCK_TOLERANCE = timedelta(seconds=15)
+TOTP_USED_CODE_RETENTION = TOTP_STEP + 2 * TOTP_CLOCK_TOLERANCE
+
+
+def is_totp_code_valid(totp: "pyotp.TOTP", code: str, now: datetime) -> bool:
+    """
+    Accepts a code valid at any moment within the clock tolerance of now, so a
+    code typed as it rolls over, or a phone clock slightly off, still works.
+    """
+
+    return any(
+        totp.verify(code, for_time=now + offset)
+        for offset in (-TOTP_CLOCK_TOLERANCE, timedelta(0), TOTP_CLOCK_TOLERANCE)
+    )
+
+
+def hash_totp_code(code: str) -> str:
+    """
+    Hashes the code in the normalized form pyotp compares, so the same digits
+    written in other Unicode characters can't replay a used code.
+    """
+
+    normalized_code = unicodedata.normalize("NFKC", code)
+    return hashlib.sha256(normalized_code.encode("utf-8")).hexdigest()
 
 
 class TwoFactorAuthProviderType(
@@ -127,7 +158,7 @@ class TOTPAuthProviderType(TwoFactorAuthProviderType):
             code = kwargs.get("code")
             totp = pyotp.TOTP(provider.secret)
 
-            if totp.verify(code):
+            if is_totp_code_valid(totp, code, now):
                 provider.enabled = True
                 provider.provisioning_url = ""
                 provider.provisioning_qr_code = ""
@@ -138,7 +169,7 @@ class TOTPAuthProviderType(TwoFactorAuthProviderType):
                 TOTPUsedCode.objects.create(
                     user=provider.user,
                     used_at=datetime.now(tz=timezone.utc),
-                    code=hashlib.sha256(code.encode("utf-8")).hexdigest(),
+                    code=hash_totp_code(code),
                 )
 
                 provider._backup_codes = backup_codes_plaintext
@@ -227,14 +258,16 @@ class TOTPAuthProviderType(TwoFactorAuthProviderType):
 
         totp = pyotp.TOTP(provider.specific.secret)
         current_ts = datetime.now(tz=timezone.utc)
-        hashed_code = hashlib.sha256(code.encode("utf-8")).hexdigest()
+        hashed_code = hash_totp_code(code)
 
         code_already_used = TOTPUsedCode.objects.filter(
             user=provider.user, code=hashed_code
         ).exists()
 
-        if not code_already_used and totp.verify(code):
-            TOTPUsedCode.objects.filter(user=provider.user).delete()
+        if not code_already_used and is_totp_code_valid(totp, code, current_ts):
+            TOTPUsedCode.objects.filter(
+                user=provider.user, used_at__lt=current_ts - TOTP_USED_CODE_RETENTION
+            ).delete()
             TOTPUsedCode.objects.create(
                 user=provider.user,
                 used_at=current_ts,
