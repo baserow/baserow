@@ -89,6 +89,10 @@ EXCEPTIONS = {
 }
 
 
+def _serialize(user, integration) -> dict:
+    return IntegrationSerializer.for_user(user, integration).data
+
+
 class OAuthAccountConfigView(APIView):
     @extend_schema(
         parameters=[INTEGRATION_TYPE_PARAMETER],
@@ -223,9 +227,7 @@ class OAuthAccountCompleteView(APIView):
         return Response(
             {
                 "created": completed.created,
-                "integration": IntegrationSerializer.for_user(
-                    request.user, completed.integration
-                ).data,
+                "integration": _serialize(request.user, completed.integration),
             }
         )
 
@@ -258,4 +260,4 @@ class OAuthAccountDisconnectView(APIView):
             get_oauth_account_integration_type(integration_type, request.user),
             integration_id,
         )
-        return Response(IntegrationSerializer.for_user(request.user, integration).data)
+        return Response(_serialize(request.user, integration))

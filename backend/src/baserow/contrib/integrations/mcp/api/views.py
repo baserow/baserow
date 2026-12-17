@@ -57,6 +57,10 @@ EXCEPTIONS = {
 }
 
 
+def _respond(user, integration) -> Response:
+    return Response(IntegrationSerializer.for_user(user, integration).data)
+
+
 class MCPServerRefreshToolsView(APIView):
     @extend_schema(
         parameters=[INTEGRATION_ID_PARAMETER],
@@ -83,7 +87,7 @@ class MCPServerRefreshToolsView(APIView):
     def post(self, request, integration_id: int):
         # No transaction around the view: the server may take a while to answer.
         integration = MCPServerService().refresh_tools(request.user, integration_id)
-        return Response(IntegrationSerializer.for_user(request.user, integration).data)
+        return _respond(request.user, integration)
 
 
 class MCPServerToolsView(APIView):
@@ -108,7 +112,7 @@ class MCPServerToolsView(APIView):
         integration = UpdateMCPServerToolsActionType.do(
             request.user, integration_id, data["tools"]
         )
-        return Response(IntegrationSerializer.for_user(request.user, integration).data)
+        return _respond(request.user, integration)
 
 
 class MCPServerOAuthStartView(APIView):
@@ -153,7 +157,7 @@ class MCPServerOAuthDisconnectView(APIView):
         integration = DisconnectMCPServerAccountActionType.do(
             request.user, integration_id
         )
-        return Response(IntegrationSerializer.for_user(request.user, integration).data)
+        return _respond(request.user, integration)
 
 
 class MCPServerOAuthCompleteView(APIView):
@@ -180,7 +184,7 @@ class MCPServerOAuthCompleteView(APIView):
         integration = ConnectMCPServerAccountActionType.do(
             request.user, data["state"], data["code"]
         )
-        return Response(IntegrationSerializer.for_user(request.user, integration).data)
+        return _respond(request.user, integration)
 
 
 class MCPClientMetadataView(APIView):
