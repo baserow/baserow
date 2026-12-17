@@ -1,5 +1,5 @@
 ---
-name: manage-permissions
+name: Manage Baserow Permissions
 description: Create, edit, or debug Baserow permission operations and permission managers across backend and frontend, including OperationType, PermissionManagerType, PERMISSION_MANAGERS ordering, frontend permission managers, and permission tests.
 ---
 

@@ -47,25 +47,15 @@ Recent history favors short, imperative subjects, often with Conventional Commit
 
 Reusable skills live in `.agents/skills/`. Each subdirectory is a self-contained skill with a `SKILL.md` that describes when and how to apply it. Use these instead of re-deriving the same workflow from scratch.
 
-| Skill directory                   | When to use                                                                                                                                            |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `add-config-env-var`              | Adding or reviewing a backend or frontend env var and propagating it through settings, Nuxt runtime config, Docker Compose, docs, consumers, and tests |
-| `add-update-builder-element-type` | Adding or updating an Application Builder element type across backend, frontend, migrations, registration, translations, icons, and tests              |
-| `baserow-registry`                | Explaining, creating, or using backend and frontend registries and the mixins in `baserow.core.registry`                                               |
-| `builder-data-scopes`             | Choosing, implementing, or debugging Application Builder `DATA_SCOPES` for element formulas and data providers                                         |
-| `core-graph`                      | Element/Page placement in the Application Builder or AutomationNode/AutomationWorkflow edges and traversal in the Automation Builder                   |
-| `create-changelog`                | Writing a changelog entry for the current branch with `just changelog add`                                                                             |
-| `create-in-app-notification`      | Creating or updating an in-app notification: backend `NotificationType`, frontend rendering and routing, duplicate prevention                          |
-| `create-update-runtime-formula`   | Adding or updating a runtime formula in `core/formula/runtime_formula_types.py`                                                                        |
-| `create-update-service`           | Creating or updating integration and service types, including builder data sources, workflow actions, and automation nodes                             |
-| `manage-backend-layers`           | Adding or changing backend model, handler, service, undoable action, and API view layers, using the automation modules as the pattern                  |
-| `manage-permissions`              | Creating, editing, or debugging permission operations and permission managers across backend and frontend                                              |
-| `review-pr`                       | Reviewing a pull request, branch, or diff against its actual base, including follow-up rounds                                                          |
-| `runtime-formulas`                | Explaining, debugging, or extending runtime formulas: storage, validation, functions, data providers, and import/export                                |
-| `silk-profiler`                   | Investigating backend performance, slow endpoints, or N+1 queries with Django Silk data                                                                |
-| `write-backend-unit-test`         | Writing or updating backend tests for core, premium, or enterprise code                                                                                |
-| `write-e2e-test`                  | Writing, debugging, or running Playwright end-to-end tests in `e2e-tests/`                                                                             |
-| `write-frontend-unit-test`        | Writing or updating frontend unit tests for core, premium, or enterprise code                                                                          |
+| Skill directory                   | When to use                                                                                                                                                          |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `add-config-env-var`              | Adding a backend or frontend configuration env var and propagating it through settings, Nuxt runtime config, Docker Compose, docs, consumers, and tests as needed  |
+| `write-frontend-unit-test`        | Writing or fixing frontend unit tests in `web-frontend`, `premium/web-frontend`, or `enterprise/web-frontend`                                                        |
+| `create-update-service`           | Creating or updating an integration type or service type in `contrib/integrations`                                                                                   |
+| `create-in-app-notification`      | Creating or updating a Baserow in-app notification for an event, including backend and frontend registration, target routing data, and duplicate-prevention behavior |
+| `add-update-builder-element-type` | Adding or updating an Application Builder element type across backend, frontend, migrations, registration, translations, icons, and targeted tests                   |
+| `manage-backend-layers`           | Adding or changing backend model, handler, service, undoable action, and API view layers using the newer automation modules as the preferred pattern                 |
+| `review-pr`                       | Reviewing a pull request, branch, or diff against its actual base: functional verification, conventions, security, compatibility, and a severity-ranked report with ready-to-post comments |
 
 ## Security & Configuration Tips
 
