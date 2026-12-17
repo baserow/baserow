@@ -59,7 +59,7 @@
     "inputSelf": "An input can’t use its own value in this expression.",
     "inputOrderTag": "Comes later",
     "inputOrder": "Move this input above “{target}” to use its value here.",
-    "inputSourceTag": "Loads first",
+    "inputSourceTag": "Form not filled yet",
     "inputSource": "Data sources load before the form is filled in. Use this input in an action instead.",
     "inputOptionSuffixTag": "Option suffix",
     "inputOptionSuffix": "The suffix is evaluated for each option and can’t use form inputs.",
