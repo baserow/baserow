@@ -71,6 +71,7 @@ def test_workspace_integration_policy_preserves_existing_draft_dispatch(
 def test_saved_samples_remain_visible_in_source_list(
     delegated_source, api_client, data_fixture, granted
 ):
+    """Changing association rights must preserve saved samples and their schema."""
     admin, member, _, source = delegated_source
     # Save a real privileged result before applying the viewer's policy.
     DataSourceService().simulate_dispatch_data_source(

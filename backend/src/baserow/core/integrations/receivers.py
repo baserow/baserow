@@ -78,9 +78,11 @@ def notify_integration_changed(
 @receiver(post_save, sender=IntegrationUsagePermissions)
 @receiver(post_delete, sender=IntegrationUsagePermissions)
 def invalidate_integration_policy(sender, instance, **kwargs):
+    """Discard the cached integration when either access policy changes."""
     local_cache.delete(Integration.usage_cache_key(instance.integration_id))
 
 
 @receiver(post_delete, sender=Integration)
 def invalidate_integration_binding(sender, instance, **kwargs):
+    """Prevent later permission checks from reusing a deleted integration."""
     local_cache.delete(Integration.usage_cache_key(instance.pk))

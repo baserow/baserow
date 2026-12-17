@@ -2080,6 +2080,7 @@ class SubjectTypeRegistry(Registry[SubjectType], ModelRegistryMixin[Any, Subject
 
     @staticmethod
     def role_cache_key(actor_type: str, actor_id: int, workspace_id: int) -> str:
+        """Scope a cached workspace role to the actor type as well as its ID."""
         return f"workspace_role_{actor_type}_{actor_id}_{workspace_id}"
 
     def get_workspace_role_uids_by_actor(self, actors, workspace, include_trash=False):
@@ -2089,6 +2090,7 @@ class SubjectTypeRegistry(Registry[SubjectType], ModelRegistryMixin[Any, Subject
         roles = None
 
         def load(actor):
+            """Resolve all actors together on the first role cache miss."""
             nonlocal roles
             if roles is None:
                 roles = self._load_workspace_role_uids(actors, workspace)

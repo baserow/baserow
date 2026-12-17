@@ -38,6 +38,7 @@ def person(user):
 @pytest.mark.django_db
 @pytest.mark.parametrize("allowed", [True, False])
 def test_workspace_integration_association_policy(data_fixture, allowed):
+    """Use the same eligibility for selection, defaults and direct ID submissions."""
     admin = data_fixture.create_user()
     member = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=admin, members=[member])
@@ -85,6 +86,7 @@ def test_workspace_integration_association_policy(data_fixture, allowed):
 
 @pytest.mark.django_db
 def test_only_admins_can_change_usage_permissions(api_client, data_fixture):
+    """A workspace member cannot clear a shared integration's policy."""
     admin = data_fixture.create_user()
     member, token = data_fixture.create_user_and_token()
     workspace = data_fixture.create_workspace(user=admin, members=[member])
@@ -102,6 +104,7 @@ def test_only_admins_can_change_usage_permissions(api_client, data_fixture):
 
 @pytest.mark.django_db
 def test_admin_api_stores_and_clears_usage_permissions(api_client, data_fixture):
+    """An admin can restrict a shared integration and then reopen access."""
     admin, token = data_fixture.create_user_and_token()
     member = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=admin, members=[member])
@@ -162,6 +165,7 @@ def test_admin_api_stores_and_clears_usage_permissions(api_client, data_fixture)
 def test_subject_options_are_admin_only_paginated_and_workspace_scoped(
     api_client, data_fixture
 ):
+    """The unscoped picker lists only workspace members for administrators."""
     admin, token = data_fixture.create_user_and_token(first_name="Admin")
     member, member_token = data_fixture.create_user_and_token(first_name="Member")
     workspace = data_fixture.create_workspace(user=admin, members=[member])
@@ -252,6 +256,7 @@ def test_owner_creation_rolls_back_if_dedicated_policy_cannot_be_saved(
 
 @pytest.mark.django_db
 def test_shared_policy_manager_invalidates_cached_owner_configuration(data_fixture):
+    """Reusing an owner must reflect policy creation, replacement and removal."""
     from baserow.core.integrations.models import IntegrationUsagePermissions
 
     member = data_fixture.create_user()
@@ -1079,6 +1084,7 @@ def test_association_checks_and_filters_require_membership(data_fixture, setting
 
 @pytest.mark.django_db
 def test_association_operations_reject_foreign_workspace_contexts(data_fixture):
+    """Even an admin of both workspaces must check the owning workspace."""
     from baserow.core.handler import CoreHandler
     from baserow.core.types import PermissionCheck
 

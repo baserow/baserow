@@ -338,8 +338,7 @@ class UserSubjectType(SubjectType):
     def get_usage_delegate_members(
         self, subject_ids: set[int], workspace: Workspace, actors: set[Subject]
     ) -> dict[int, set[int]]:
-        # The role check already verifies workspace membership. Only matching
-        # actors can receive a direct grant, and identities represent no users.
+        """Match direct grants to human actors. Membership is checked separately."""
         users = [
             actor
             for actor in actors

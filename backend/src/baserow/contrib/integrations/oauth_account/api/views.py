@@ -90,6 +90,7 @@ EXCEPTIONS = {
 
 
 def _serialize(user, integration) -> dict:
+    """Serialize the OAuth integration with the requesting user's access rights."""
     return IntegrationSerializer.for_user(user, integration).data
 
 

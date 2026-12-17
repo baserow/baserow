@@ -19,6 +19,7 @@ class IntegrationAssociationMixin:
     """Check access once, before either serializer can expose the integration type."""
 
     def to_representation(self, instance: Integration) -> dict:
+        """Keep only the reference and eligibility flag when access is denied."""
         user = self.context.get("user")
         if not IntegrationService.can_associate(user, instance):
             return {"id": instance.id, "can_associate": False}

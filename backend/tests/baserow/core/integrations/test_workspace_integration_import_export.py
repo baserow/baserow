@@ -53,6 +53,7 @@ def _data_source_integration_id(builder_id):
 def test_publishing_a_builder_copies_its_workspace_integrations(
     data_fixture, restricted
 ):
+    """Published builders retain a working copy even for restricted integrations."""
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
     integration = _workspace_integration(data_fixture, workspace, user)

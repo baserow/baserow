@@ -24,6 +24,7 @@ class IntegrationUsagePermissionsHandler(UsagePermissions):
         rows = None
 
         def load(integration_id):
+            """Load the batch on the first miss and reuse it for later misses."""
             nonlocal rows
             if rows is None:
                 rows = {

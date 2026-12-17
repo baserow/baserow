@@ -20,7 +20,7 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
     type = "usage_permissions"
 
     def actor_is_supported(self, actor):
-        # Actors outside the membership check must be denied even for open policies.
+        """Include every actor so open policies cannot bypass membership checks."""
         return True
 
     @staticmethod
@@ -187,4 +187,5 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
         return queryset, association
 
     def get_permissions_object(self, actor, workspace=None):
+        """Leave per-integration access flags to the integration serializer."""
         return None

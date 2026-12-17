@@ -12,6 +12,7 @@ def association_allowed(owner, user):
 
 @pytest.mark.django_db
 def test_team_usage_tracks_live_membership(enterprise_data_fixture, enable_enterprise):
+    """Membership changes and team deletion take effect on the next check."""
     fixture = enterprise_data_fixture
     admin = fixture.create_user()
     member = fixture.create_user()
@@ -135,6 +136,7 @@ def test_handler_bulk_subject_cache_keeps_typed_id_collisions_separate(
 def test_association_eligibility_preserves_app_only_consumer_access(
     enterprise_data_fixture, enable_enterprise, synced_roles
 ):
+    """A shared integration grant preserves the scope of the application role."""
     from baserow.core.exceptions import PermissionException
     from baserow.core.handler import CoreHandler
     from baserow.core.integrations.models import Integration
@@ -166,6 +168,7 @@ def test_association_eligibility_preserves_app_only_consumer_access(
     )
 
     def visible_ids():
+        """List shared integrations eligible for association by this actor."""
         return list(
             CoreHandler()
             .filter_queryset(

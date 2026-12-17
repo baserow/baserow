@@ -280,6 +280,10 @@ export default {
     }
   },
   computed: {
+    /**
+     * Keep a restricted selection visible even if the API omits it from the
+     * list.
+     */
     selectableIntegrations() {
       const available = this.integrations.filter(
         (item) => item.can_associate || item.id === this.currentValue

@@ -69,10 +69,11 @@ class Integration(
 
     @staticmethod
     def usage_cache_key(integration_id: int) -> str:
+        """Identify the cached integration shared by all actors in this request."""
         return f"usage_integration_{integration_id}"
 
     def save(self, *args, **kwargs):
-        # A subtype save can change the authorization subject or owning application.
+        """Invalidate cached access data after binding or application changes."""
         super().save(*args, **kwargs)
         local_cache.delete(self.usage_cache_key(self.pk))
 

@@ -58,6 +58,7 @@ EXCEPTIONS = {
 
 
 def _respond(user, integration) -> Response:
+    """Return the MCP integration as visible to the requesting user."""
     return Response(IntegrationSerializer.for_user(user, integration).data)
 
 

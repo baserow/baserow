@@ -109,6 +109,7 @@ export default {
     }
   },
   computed: {
+    /** Represent unrestricted use as an exclusive picker option. */
     everyoneOption() {
       return {
         key: 'everyone',
@@ -121,6 +122,7 @@ export default {
         color: 'neutral',
       }
     },
+    /** Group search results by the subject types enabled in this workspace. */
     subjectsByType() {
       const byType = Object.fromEntries(
         this.subjectTypes.map((type) => [type.type, []])
@@ -139,6 +141,10 @@ export default {
         ? policy.map(this.subjectOption)
         : [this.everyoneOption]
     },
+    /**
+     * Offer the two access levels that can be assigned to individual
+     * delegates.
+     */
     roles() {
       return [
         {
@@ -160,14 +166,18 @@ export default {
         ? this.roles.filter((role) => role.uid === 'edit')
         : this.roles
     },
+    /**
+     * Recover the workspace default from the two policies, including older
+     * use-only restrictions.
+     */
     workspaceRole() {
       const { usage_permissions: users, edit_permissions: editors } =
         this.modelValue
       if (!editors?.length) return users?.length ? 'existingEditors' : 'edit'
       return users?.length ? 'none' : 'use'
     },
+    /** Show each subject once, giving edit access priority over use access. */
     delegates() {
-      // A subject can appear in both saved policies. Show the higher level once.
       const items = new Map()
       const { edit_permissions: editors, usage_permissions: users } =
         this.modelValue
@@ -190,6 +200,10 @@ export default {
           )
         : {}
     },
+    /**
+     * Show the workspace default and stop the sole editor from removing
+     * themselves.
+     */
     accessItems() {
       const roles = [
         ...this.roles,
@@ -264,6 +278,7 @@ export default {
         usage_permissions: [me],
       })
     },
+    /** Apply the selected role to all new subjects in a single policy update. */
     addSubjects(options, roleUid) {
       const entries = options.map((option) => ({
         roleUid,
@@ -275,6 +290,7 @@ export default {
       }))
       this.saveAccess([...this.delegates, ...entries])
     },
+    /** Update the workspace default separately from individual grants. */
     updateRole(item, roleUid) {
       if (item.key === this.everyoneOption.key) {
         this.saveAccess(this.delegates, roleUid)

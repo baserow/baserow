@@ -98,6 +98,7 @@ export default {
         ? { integration_id: this.defaultValues.id }
         : { application_id: this.application.id }
     },
+    /** Shared integrations also require workspace-level management access. */
     canManageUsagePermissions() {
       return (
         this.permissionFields.length > 0 &&
