@@ -38,6 +38,7 @@ Only edit the English locale files; other languages come from Weblate. Keep tran
 ## Commits and pull requests
 
 Branch from `develop` and use Conventional Commit prefixes (`fix:`, `feat:`, `chore:`). Add a changelog entry with `just changelog add` when the change is user-facing. Note schema or env changes in the PR, and add screenshots for UI work.
+
 ## Memory
 
 `MEMORY.md` next to this file is optional, local and ignored by git, so it is missing on fresh clones and in worktrees. If it exists, read it before starting work, and record new decisions in it.
