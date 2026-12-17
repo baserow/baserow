@@ -1,0 +1,42 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Google Docs > configures append_text with its own consent 1`] = `
+[
+  "action.search",
+  "googleDocs.document_id",
+  "googleDocs.tab_id",
+  "googleDocs.text",
+]
+`;
+
+exports[`Google Docs > configures create_document with its own consent 1`] = `
+[
+  "action.search",
+  "googleDocs.title",
+]
+`;
+
+exports[`Google Docs > configures create_from_template with its own consent 1`] = `
+[
+  "action.search",
+  "googleDocs.template_id",
+  "googleDocs.title",
+  "googleDocs.variables",
+]
+`;
+
+exports[`Google Docs > configures read_document with its own consent 1`] = `
+[
+  "googleDocs.document_id",
+]
+`;
+
+exports[`Google Docs > configures replace_text with its own consent 1`] = `
+[
+  "action.search",
+  "googleDocs.document_id",
+  "googleDocs.tab_id",
+  "googleDocs.search_text",
+  "googleDocs.replacement",
+]
+`;

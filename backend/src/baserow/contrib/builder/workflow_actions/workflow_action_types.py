@@ -44,6 +44,12 @@ from baserow.contrib.integrations.core.service_types import (
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
 )
+from baserow.contrib.integrations.google.docs_service_types import (
+    GoogleDocsAppendTextServiceType,
+    GoogleDocsCreateDocumentServiceType,
+    GoogleDocsCreateFromTemplateServiceType,
+    GoogleDocsReplaceTextServiceType,
+)
 from baserow.contrib.integrations.google.drive_service_types import (
     GoogleDriveCopyFileServiceType,
     GoogleDriveCreateFolderServiceType,
@@ -87,6 +93,10 @@ from baserow.core.services.types import DispatchResult
 from baserow.core.workflow_actions.models import WorkflowAction
 
 from .models import (
+    GoogleDocsAppendTextWorkflowAction,
+    GoogleDocsCreateDocumentWorkflowAction,
+    GoogleDocsCreateFromTemplateWorkflowAction,
+    GoogleDocsReplaceTextWorkflowAction,
     GoogleDriveCopyFileWorkflowAction,
     GoogleDriveCreateFolderWorkflowAction,
     GoogleDriveDownloadFileWorkflowAction,
@@ -781,3 +791,36 @@ class GoogleDriveCreateFolderWorkflowActionType(BuilderWorkflowServiceActionType
                 GoogleDriveCreateFolderServiceType.model_class, integration=None
             )
         }
+
+
+class GoogleDocsWorkflowActionType(BuilderWorkflowServiceActionType):
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                self.service_class.model_class, integration=None
+            )
+        }
+
+
+class GoogleDocsCreateDocumentWorkflowActionType(GoogleDocsWorkflowActionType):
+    service_class = GoogleDocsCreateDocumentServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsCreateDocumentWorkflowAction
+
+
+class GoogleDocsAppendTextWorkflowActionType(GoogleDocsWorkflowActionType):
+    service_class = GoogleDocsAppendTextServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsAppendTextWorkflowAction
+
+
+class GoogleDocsReplaceTextWorkflowActionType(GoogleDocsWorkflowActionType):
+    service_class = GoogleDocsReplaceTextServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsReplaceTextWorkflowAction
+
+
+class GoogleDocsCreateFromTemplateWorkflowActionType(GoogleDocsWorkflowActionType):
+    service_class = GoogleDocsCreateFromTemplateServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsCreateFromTemplateWorkflowAction

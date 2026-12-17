@@ -47,6 +47,10 @@ def test_every_type_is_registered():
         "google_drive_upload_file",
         "google_drive_copy_file",
         "google_drive_create_folder",
+        "google_docs_create_document",
+        "google_docs_append_text",
+        "google_docs_replace_text",
+        "google_docs_create_from_template",
         "start_workflow",
     }
 

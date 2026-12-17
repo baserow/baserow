@@ -272,6 +272,10 @@ class DatabaseConfig(AppConfig):
             CoreHTTPRequestWorkflowActionType,
             CoreSMTPEmailWorkflowActionType,
             CoreStartWorkflowWorkflowActionType,
+            GoogleDocsAppendTextWorkflowActionType,
+            GoogleDocsCreateDocumentWorkflowActionType,
+            GoogleDocsCreateFromTemplateWorkflowActionType,
+            GoogleDocsReplaceTextWorkflowActionType,
             GoogleDriveCopyFileWorkflowActionType,
             GoogleDriveCreateFolderWorkflowActionType,
             GoogleDriveDownloadFileWorkflowActionType,
@@ -308,6 +312,18 @@ class DatabaseConfig(AppConfig):
         )
         database_workflow_action_type_registry.register(
             GoogleGmailSendEmailWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleDocsCreateDocumentWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleDocsAppendTextWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleDocsReplaceTextWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleDocsCreateFromTemplateWorkflowActionType()
         )
         database_workflow_action_type_registry.register(
             GoogleDriveListFilesWorkflowActionType()

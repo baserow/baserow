@@ -62,6 +62,13 @@ class GoogleOAuthProvider(OAuthProvider):
             "prompt": "consent",
         }
 
+    def missing_scopes(self, granted, required):
+        """Editing documents already permits reading them."""
+        docs = "https://www.googleapis.com/auth/documents"
+        if docs in granted:
+            granted = [*granted, docs + ".readonly"]
+        return super().missing_scopes(granted, required)
+
     def normalize_scope(self, scope: str) -> str:
         """Match Google's expanded email grant to the OIDC alias we request."""
         return (

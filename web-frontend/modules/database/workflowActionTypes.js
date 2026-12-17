@@ -1113,3 +1113,59 @@ export class GoogleDriveCreateFolderWorkflowActionType extends DriveWorkflowActi
     return 'google_drive_create_folder'
   }
 }
+
+class GoogleDocsWorkflowActionType extends DatabaseExternalWorkflowActionType {
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  getOrder() {
+    return 65
+  }
+  get icon() {
+    return this.serviceType.icon
+  }
+  get name() {
+    return this.serviceType.name
+  }
+  get serviceType() {
+    return this.app.$registry.get('service', this.getType())
+  }
+  get needsIntegration() {
+    return true
+  }
+  get baselineDataSchema() {
+    return {
+      type: 'object',
+      properties: Object.fromEntries(
+        ['document_id', 'file_id', 'title', 'url'].map((key) => [
+          key,
+          { type: 'string', title: this.app.$i18n.t('googleDocs.' + key) },
+        ])
+      ),
+    }
+  }
+}
+
+export class GoogleDocsCreateDocumentWorkflowActionType extends GoogleDocsWorkflowActionType {
+  static getType() {
+    return 'google_docs_create_document'
+  }
+}
+
+export class GoogleDocsAppendTextWorkflowActionType extends GoogleDocsWorkflowActionType {
+  static getType() {
+    return 'google_docs_append_text'
+  }
+}
+
+export class GoogleDocsReplaceTextWorkflowActionType extends GoogleDocsWorkflowActionType {
+  static getType() {
+    return 'google_docs_replace_text'
+  }
+}
+
+export class GoogleDocsCreateFromTemplateWorkflowActionType extends GoogleDocsWorkflowActionType {
+  static getType() {
+    return 'google_docs_create_from_template'
+  }
+}

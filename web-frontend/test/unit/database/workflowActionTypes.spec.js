@@ -31,6 +31,10 @@ describe('databaseWorkflowActionType registry', () => {
   test('every type is registered', () => {
     const types = testApp._app.$registry.getAll('databaseWorkflowActionType')
     expect(Object.keys(types).sort()).toEqual([
+      'google_docs_append_text',
+      'google_docs_create_document',
+      'google_docs_create_from_template',
+      'google_docs_replace_text',
       'google_drive_copy_file',
       'google_drive_create_folder',
       'google_drive_download_file',
@@ -63,6 +67,10 @@ describe('databaseWorkflowActionType registry', () => {
       'local_baserow_delete_row',
       'slack_write_message',
       'google_gmail_send_email',
+      'google_docs_create_document',
+      'google_docs_append_text',
+      'google_docs_replace_text',
+      'google_docs_create_from_template',
       'google_drive_list_files',
       'google_drive_get_file',
       'google_drive_download_file',

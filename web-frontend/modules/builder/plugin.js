@@ -114,6 +114,10 @@ import {
   GoogleDriveUploadFileWorkflowActionType,
   GoogleDriveCopyFileWorkflowActionType,
   GoogleDriveCreateFolderWorkflowActionType,
+  GoogleDocsCreateDocumentWorkflowActionType,
+  GoogleDocsAppendTextWorkflowActionType,
+  GoogleDocsReplaceTextWorkflowActionType,
+  GoogleDocsCreateFromTemplateWorkflowActionType,
   CreateRowWorkflowActionType,
   NotificationWorkflowActionType,
   OpenPageWorkflowActionType,
@@ -440,6 +444,22 @@ export default defineNuxtPlugin({
     $registry.register(
       'workflowAction',
       new GoogleDriveCreateFolderWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleDocsCreateDocumentWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleDocsAppendTextWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleDocsReplaceTextWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleDocsCreateFromTemplateWorkflowActionType(context)
     )
 
     $registry.register(

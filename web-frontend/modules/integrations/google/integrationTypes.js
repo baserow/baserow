@@ -10,6 +10,12 @@ export class GoogleIntegrationType extends OAuthAccountIntegrationType {
   isEnabled() {
     return this.app.$featureFlagIsEnabled(FF_GOOGLE_INTEGRATION)
   }
+  getMissingScopes(integration, service) {
+    const docs = 'https://www.googleapis.com/auth/documents'
+    const scopes = [...(integration?.scopes || [])]
+    if (scopes.includes(docs)) scopes.push(docs + '.readonly')
+    return super.getMissingScopes({ ...integration, scopes }, service)
+  }
   get providerName() {
     return 'Google'
   }

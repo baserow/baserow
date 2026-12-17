@@ -38,6 +38,8 @@ from baserow.contrib.automation.nodes.models import (
     CoreSMTPEmailActionNode,
     CoreStartWorkflowActionNode,
     CoreWaitActionNode,
+    GoogleDocsDocumentCreatedTriggerNode,
+    GoogleDocsDocumentUpdatedTriggerNode,
     GoogleDriveCopyFileActionNode,
     GoogleDriveCreateFolderActionNode,
     GoogleDriveDownloadFileActionNode,
@@ -85,6 +87,15 @@ from baserow.contrib.integrations.core.service_types import (
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
     CoreWaitServiceType,
+)
+from baserow.contrib.integrations.google.docs_service_types import (
+    GoogleDocsAppendTextServiceType,
+    GoogleDocsCreateDocumentServiceType,
+    GoogleDocsCreateFromTemplateServiceType,
+    GoogleDocsDocumentCreatedTriggerServiceType,
+    GoogleDocsDocumentUpdatedTriggerServiceType,
+    GoogleDocsReadDocumentServiceType,
+    GoogleDocsReplaceTextServiceType,
 )
 from baserow.contrib.integrations.google.drive_service_types import (
     GoogleDriveCopyFileServiceType,
@@ -134,6 +145,14 @@ from baserow.core.services.models import Service
 from baserow.core.services.registries import service_type_registry
 from baserow.core.services.types import DispatchResult
 from baserow.core.utils import exception_capturer
+
+from .models import (
+    GoogleDocsAppendTextActionNode,
+    GoogleDocsCreateDocumentActionNode,
+    GoogleDocsCreateFromTemplateActionNode,
+    GoogleDocsReadDocumentActionNode,
+    GoogleDocsReplaceTextActionNode,
+)
 
 
 class AutomationActionNodeType(AutomationNodeType):
@@ -1195,3 +1214,59 @@ class GoogleDriveUpdatedFileTriggerNodeType(AutomationTriggerNodeType):
     model_class = GoogleDriveUpdatedFileTriggerNode
     service_type = GoogleDriveUpdatedFileServiceType.type
     display_name = _("Google Drive updated file")
+
+
+class GoogleDocsActionNodeType(AutomationActionNodeType):
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                self.service_class.model_class, integration=None
+            )
+        }
+
+
+class GoogleDocsCreateDocumentActionNodeType(GoogleDocsActionNodeType):
+    service_class = GoogleDocsCreateDocumentServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsCreateDocumentActionNode
+    display_name = _("Google Docs create document")
+
+
+class GoogleDocsReadDocumentActionNodeType(GoogleDocsActionNodeType):
+    service_class = GoogleDocsReadDocumentServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsReadDocumentActionNode
+    display_name = _("Google Docs read document")
+
+
+class GoogleDocsAppendTextActionNodeType(GoogleDocsActionNodeType):
+    service_class = GoogleDocsAppendTextServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsAppendTextActionNode
+    display_name = _("Google Docs append text")
+
+
+class GoogleDocsReplaceTextActionNodeType(GoogleDocsActionNodeType):
+    service_class = GoogleDocsReplaceTextServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsReplaceTextActionNode
+    display_name = _("Google Docs replace text")
+
+
+class GoogleDocsCreateFromTemplateActionNodeType(GoogleDocsActionNodeType):
+    service_class = GoogleDocsCreateFromTemplateServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsCreateFromTemplateActionNode
+    display_name = _("Google Docs create from template")
+
+
+class GoogleDocsDocumentCreatedTriggerNodeType(AutomationTriggerNodeType):
+    type = service_type = GoogleDocsDocumentCreatedTriggerServiceType.type
+    model_class = GoogleDocsDocumentCreatedTriggerNode
+    display_name = _("Google document created")
+
+
+class GoogleDocsDocumentUpdatedTriggerNodeType(AutomationTriggerNodeType):
+    type = service_type = GoogleDocsDocumentUpdatedTriggerServiceType.type
+    model_class = GoogleDocsDocumentUpdatedTriggerNode
+    display_name = _("Google document updated")
