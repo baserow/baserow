@@ -1,3 +1,5 @@
+from django.db import transaction
+
 from opentelemetry import metrics
 
 from baserow.contrib.automation.history.models import AutomationNodeHistory
@@ -24,11 +26,16 @@ def record_node_dispatched(
     for the attempts that failed or are retried, which send no signal.
     """
 
-    automation_node_dispatch_counter.add(
-        1,
-        {
-            "node_type": node.get_type().type,
-            "status": node_history.status,
-            "is_test_run": node_history.workflow_history.is_test_run,
-        },
-    )
+    def record():
+        automation_node_dispatch_counter.add(
+            1,
+            {
+                "node_type": node.get_type().type,
+                "status": node_history.status,
+                "is_test_run": node_history.workflow_history.is_test_run,
+            },
+        )
+
+    # A deadlock can roll the attempt back, and a broken counter must never
+    # interrupt dispatch or prevent the next task from being scheduled.
+    transaction.on_commit(record, robust=True)

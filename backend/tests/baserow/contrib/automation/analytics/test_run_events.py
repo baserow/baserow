@@ -431,3 +431,29 @@ def test_run_and_node_metrics_carry_no_ids(
             "is_test_run": False,
         },
     )
+
+
+@pytest.mark.django_db
+def test_node_metric_failure_does_not_interrupt_dispatch(
+    data_fixture, django_capture_on_commit_callbacks
+):
+    """A failed counter must leave subsequent commit callbacks free to run."""
+    _, published, history = create_published_run(data_fixture)
+    node = action_of(published)
+    attempt = add_node_row(history, node, HistoryStatusChoices.SUCCESS)
+    completed = []
+
+    with (
+        patch(
+            "baserow.contrib.automation.nodes.telemetry."
+            "automation_node_dispatch_counter.add",
+            side_effect=RuntimeError("Counter unavailable"),
+        ) as add,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        AutomationNodeHandler()._after_node_dispatch(node, attempt)
+        transaction.on_commit(lambda: completed.append(True))
+        add.assert_not_called()
+
+    add.assert_called_once()
+    assert completed == [True]
