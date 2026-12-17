@@ -17,6 +17,9 @@
     @update:mode="updateMode"
     @update:format="updateFormat"
   >
+    <template v-if="$slots['mode-toggle']" #mode-toggle="slotProps">
+      <slot name="mode-toggle" v-bind="slotProps"></slot>
+    </template>
     <template v-if="$slots['raw-input']" #raw-input="slotProps">
       <slot name="raw-input" v-bind="slotProps"></slot>
     </template>

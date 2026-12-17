@@ -128,6 +128,12 @@ class LogoutWorkflowAction(BuilderWorkflowAction):
     pass
 
 
+class CloseModalWorkflowAction(BuilderWorkflowAction):
+    """Closes the modal the page of the triggering element is displayed in."""
+
+    pass
+
+
 class RefreshDataSourceWorkflowAction(BuilderWorkflowAction):
     data_source = models.ForeignKey(
         "builder.DataSource",

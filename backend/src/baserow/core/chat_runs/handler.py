@@ -6,14 +6,16 @@ from uuid import UUID
 
 from django.contrib.auth.models import AbstractUser
 from django.db import DEFAULT_DB_ALIAS, IntegrityError, connection, transaction
-from django.db.models import Q
+from django.db.models import Count, Min, Q
 from django.utils import timezone
 
 from asgiref.sync import async_to_sync
 from loguru import logger
 
 from baserow.core.models import Workspace
+from baserow.core.telemetry.utils import otel_is_enabled
 
+from . import telemetry
 from .constants import (
     LEASE_DURATION,
     NOT_STARTED_AFTER,
@@ -30,13 +32,16 @@ from .exceptions import ChatRunAlreadyActive, ChatRunDoesNotExist, ChatRunLimitR
 from .models import ACTIVE_CHAT_RUN_STATUSES, ChatRun, ChatRunStatus
 from .push import notify_run_on_commit
 from .registries import ChatRunType, chat_run_type_registry
-from .telemetry import record_run_claimed, record_run_finished
 
 
 @dataclass(frozen=True)
 class LeaseRenewal:
     alive: bool
     cancel_requested: bool
+
+
+def _expired_lease_filter(now: datetime) -> Q:
+    return Q(status=ChatRunStatus.RUNNING, lease_expires_at__lt=now)
 
 
 class ChatRunHandler:
@@ -119,6 +124,10 @@ class ChatRunHandler:
                 if active_id:
                     raise ChatRunAlreadyActive(active_id) from None
                 run.save(force_insert=True, using=DEFAULT_DB_ALIAS)
+            transaction.on_commit(
+                lambda: telemetry.record_run_accepted(run_type),
+                robust=True,
+            )
         return run
 
     def start_run(
@@ -235,7 +244,7 @@ class ChatRunHandler:
         ):
             return None
         run = self.get_run(run_id)
-        record_run_claimed(run)
+        transaction.on_commit(lambda: telemetry.record_run_claimed(run), robust=True)
         notify_run_on_commit(run)
         return run
 
@@ -357,7 +366,7 @@ class ChatRunHandler:
             run = self.get_run(run_id)
             notify_run_on_commit(run)
             transaction.on_commit(
-                lambda: record_run_finished(run.run_type, str(status), error_code),
+                lambda: telemetry.record_run_finished(run),
                 robust=True,
             )
         return run
@@ -400,17 +409,31 @@ class ChatRunHandler:
         notify_run_on_commit(run)
         transaction.on_commit(lambda: self._publish_terminal(run), robust=True)
         transaction.on_commit(
-            lambda: record_run_finished(run.run_type, str(status), error_code),
+            lambda: telemetry.record_run_finished(run, without_worker=True),
             robust=True,
         )
+
+    def record_backlog(self) -> None:
+        """Sample active runs before the sweep removes expired work."""
+        if not otel_is_enabled():
+            return
+
+        now = timezone.now()
+        queued = Q(status=ChatRunStatus.QUEUED)
+        counts = self.runs.filter(status__in=ACTIVE_CHAT_RUN_STATUSES).aggregate(
+            oldest=Min("created_on", filter=queued),
+            waiting=Count("pk", filter=queued),
+            expired=Count("pk", filter=_expired_lease_filter(now)),
+        )
+        telemetry.record_backlog(now, **counts)
 
     def finalize_lost_runs(self) -> int:
         """Called by ``sweep_chat_runs`` to end runs with expired worker leases."""
 
         now = timezone.now()
-        run_ids = self.runs.filter(
-            status=ChatRunStatus.RUNNING, lease_expires_at__lt=now
-        ).values_list("id", flat=True)[:SWEEP_BATCH_SIZE]
+        run_ids = self.runs.filter(_expired_lease_filter(now)).values_list(
+            "id", flat=True
+        )[:SWEEP_BATCH_SIZE]
         ended = 0
         for run_id in run_ids:
             try:
@@ -446,9 +469,7 @@ class ChatRunHandler:
         with transaction.atomic():
             run = (
                 self.runs.select_for_update()
-                .filter(
-                    id=run_id, status=ChatRunStatus.RUNNING, lease_expires_at__lt=now
-                )
+                .filter(_expired_lease_filter(now), id=run_id)
                 .first()
             )
             if run is None:

@@ -8,8 +8,8 @@ from rest_framework.exceptions import ValidationError
 from baserow.core.exceptions import InstanceTypeDoesNotExist
 from baserow.core.formula.field import BASEROW_FORMULA_VERSION_INITIAL
 from baserow.core.formula.parser.exceptions import (
+    BaserowFormulaException,
     BaserowFormulaSyntaxError,
-    InvalidNumberOfArguments,
 )
 from baserow.core.formula.parser.formula_validation_visitor import (
     BaserowFormulaValidationVisitor,
@@ -194,11 +194,7 @@ class FormulaSerializerField(serializers.JSONField):
                         else context["application_type"]().data_provider_type_registry
                     ),
                 ).visit(tree)
-            except (
-                BaserowFormulaSyntaxError,
-                InvalidNumberOfArguments,
-                InstanceTypeDoesNotExist,
-            ) as exc:
+            except (BaserowFormulaException, InstanceTypeDoesNotExist) as exc:
                 raise ValidationError(
                     exc.args[0],
                     code="invalid_formula_argument",

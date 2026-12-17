@@ -25,6 +25,7 @@ import { pathParametersInError } from '@baserow/modules/builder/utils/params'
 import { handleDispatchError } from '@baserow/modules/builder/utils/error'
 import { SlackWriteMessageServiceType } from '@baserow/modules/integrations/slack/serviceTypes'
 import { GoogleGmailSendEmailServiceType } from '@baserow/modules/integrations/google/serviceTypes'
+import { FF_BUILDER_PAGE_MODAL } from '@baserow/modules/core/plugins/featureFlags'
 
 export class NotificationWorkflowActionType extends WorkflowActionType {
   static getType() {
@@ -132,11 +133,18 @@ export class OpenPageWorkflowActionType extends WorkflowActionType {
     return super.getErrorMessage(workflowAction, applicationContext)
   }
 
+  /**
+   * Navigates to the page or URL. With the `modal` target, displays the page in a
+   * modal instead and resolves only once it closes, so the following actions run
+   * on this page after the visitor is done with the modal.
+   */
   execute({
     workflowAction,
-    applicationContext: { builder, mode },
+    applicationContext,
     resolveFormula,
+    setDispatching,
   }) {
+    const { builder, mode, pageModal } = applicationContext
     const url = resolveElementUrl(
       workflowAction,
       builder,
@@ -147,6 +155,14 @@ export class OpenPageWorkflowActionType extends WorkflowActionType {
 
     if (mode === 'editing' || !url) {
       return
+    }
+
+    if (
+      workflowAction.target === 'modal' &&
+      workflowAction.navigation_type === 'page' &&
+      pageModal
+    ) {
+      return pageModal.open(url, { onShown: () => setDispatching?.(false) })
     }
 
     if (url === this.app.$router.currentRoute.value?.fullPath) {
@@ -203,6 +219,51 @@ export class LogoutWorkflowActionType extends WorkflowActionType {
     return this.app.$store.dispatch('userSourceUser/logoff', {
       application: applicationContext.builder,
     })
+  }
+
+  getDataSchema(applicationContext, workflowAction) {
+    return null
+  }
+}
+
+export class CloseModalWorkflowActionType extends WorkflowActionType {
+  static getType() {
+    return 'close_modal'
+  }
+
+  getOrder() {
+    return 22
+  }
+
+  get icon() {
+    return 'iconoir-xmark'
+  }
+
+  get form() {
+    return null
+  }
+
+  get label() {
+    return this.app.$i18n.t('workflowActionTypes.closeModalLabel')
+  }
+
+  get description() {
+    return this.app.$i18n.t('workflowActionTypes.closeModalDescription')
+  }
+
+  isEnabled() {
+    return this.app.$featureFlagIsEnabled(FF_BUILDER_PAGE_MODAL)
+  }
+
+  /**
+   * Closes the modal the page is displayed in. Does nothing when the page isn't
+   * displayed in a modal, e.g. when it's opened directly.
+   */
+  execute({ applicationContext: { mode, pageModal, inPageModal } }) {
+    if (mode === 'editing' || !inPageModal || !pageModal) {
+      return
+    }
+    return pageModal.close()
   }
 
   getDataSchema(applicationContext, workflowAction) {

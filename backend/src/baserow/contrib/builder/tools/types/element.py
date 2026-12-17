@@ -913,8 +913,12 @@ class ElementItemCreate(BaseModel):
         default=None,
         description="(link) Page parameter mappings.",
     )
-    link_target: Literal["self", "blank"] | None = Field(
-        default=None, description="(link) Navigation target."
+    link_target: Literal["self", "blank", "modal"] | None = Field(
+        default=None,
+        description=(
+            "(link) Navigation target. `modal` opens the page content in a "
+            "modal and only works when navigating to a page."
+        ),
     )
 
     # -- Image fields -------------------------------------------------------
@@ -1763,8 +1767,12 @@ class ElementUpdate(BaseModel):
         default=None,
         description="(link) Custom URL. Can be a formula: see the tool description.",
     )
-    link_target: Literal["self", "blank"] | None = Field(
-        default=None, description="(link) Navigation target."
+    link_target: Literal["self", "blank", "modal"] | None = Field(
+        default=None,
+        description=(
+            "(link) Navigation target. `modal` opens the page content in a "
+            "modal and only works when navigating to a page."
+        ),
     )
     link_page_parameters: list[ParameterMapping] | None = Field(
         default=None,

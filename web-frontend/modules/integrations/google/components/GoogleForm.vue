@@ -1,5 +1,5 @@
 <template>
-  <div class="google-form">
+  <div class="oauth-client-form">
     <FormGroup
       v-if="context.configured || values.client_mode === 'default'"
       :label="$t('googleIntegration.signInThrough')"
@@ -7,7 +7,7 @@
       required
       class="margin-bottom-2"
     >
-      <div class="google-form__apps">
+      <div class="oauth-client-form__apps">
         <RadioCard
           value="default"
           :model-value="values.client_mode"
@@ -27,7 +27,7 @@
       </div>
     </FormGroup>
     <template v-if="values.client_mode === 'custom'">
-      <div class="google-form__client-fields margin-bottom-2">
+      <div class="oauth-client-form__client-fields margin-bottom-2">
         <FormGroup
           :label="$t('googleIntegration.clientId')"
           small-label
@@ -66,13 +66,13 @@
         :helper-text="$t('googleIntegration.redirectUriHelp')"
         class="margin-bottom-2"
       >
-        <div class="google-form__redirect">
-          <code class="google-form__redirect-uri">{{
+        <div class="oauth-client-form__redirect">
+          <code class="oauth-client-form__redirect-uri">{{
             context.redirect_uri
           }}</code>
           <button
             type="button"
-            class="google-form__redirect-copy"
+            class="oauth-client-form__redirect-copy"
             :title="$t('googleIntegration.copyRedirectUri')"
             :aria-label="$t('googleIntegration.copyRedirectUri')"
             @click="copyRedirectUri"
@@ -98,10 +98,10 @@
         :application="application"
         @created="emit('created', $event)"
       />
-      <p v-else-if="!savedIntegration" class="google-form__hint">
+      <p v-else-if="!savedIntegration" class="oauth-client-form__hint">
         {{ $t('googleIntegration.saveFirst') }}
       </p>
-      <p v-else class="google-form__hint">
+      <p v-else class="oauth-client-form__hint">
         {{ $t('googleIntegration.saveChanges') }}
       </p>
     </FormGroup>

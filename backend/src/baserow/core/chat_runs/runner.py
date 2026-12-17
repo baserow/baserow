@@ -37,7 +37,7 @@ async def run_chat_run(run: ChatRun, run_type: ChatRunType) -> None:
     to save the outcome, then publish completion only after its commit.
     """
 
-    journal = ChatRunJournal(run)
+    journal = ChatRunJournal(run, answer_variant=run_type.answer_variant)
     journal.emit(ChatRunEventKind.RUN_STARTED, flush_now=True)
     background = [
         asyncio.create_task(journal.keep_flushing()),

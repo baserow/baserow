@@ -1,5 +1,6 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { DataProviderType } from '@baserow/modules/core/dataProviderTypes'
+import { CloseModalWorkflowActionType } from '@baserow/modules/builder/workflowActionTypes'
 
 describe('Builder workflow action types', () => {
   let testApp = null
@@ -25,6 +26,7 @@ describe('Builder workflow action types', () => {
       'notification',
       'open_page',
       'logout',
+      'close_modal',
       'refresh_data_source',
       'create_row',
       'local_baserow_create_rows',
@@ -39,6 +41,7 @@ describe('Builder workflow action types', () => {
       'csv_file_reader',
       'xls_file_reader',
       'slack_write_message',
+      'microsoft_teams_write_message',
       'google_gmail_send_email',
     ])
   })
@@ -452,5 +455,108 @@ describe('Builder workflow action types', () => {
     })
     // A plain description has no format to pass on.
     expect(toast.messageFormat).toBeUndefined()
+  })
+
+  describe('opening a page in a modal', () => {
+    const builder = {
+      id: 1,
+      pages: [
+        {
+          id: 2,
+          shared: false,
+          order: 1,
+          path: '/rows/:id',
+          path_params: [{ name: 'id', type: 'numeric' }],
+          query_params: [],
+        },
+      ],
+    }
+    const workflowAction = {
+      navigation_type: 'page',
+      navigate_to_page_id: 2,
+      page_parameters: [{ name: 'id', value: { formula: '12' } }],
+      query_parameters: [],
+      target: 'modal',
+    }
+    const resolveFormula = ({ formula }) => formula
+    const openPage = () => {
+      const type = testApp.getRegistry().get('workflowAction', 'open_page')
+      const push = vi.spyOn(type.app.$router, 'push').mockResolvedValue()
+      return { type, push }
+    }
+
+    test('opens the page in the modal instead of navigating', async () => {
+      const pageModal = { open: vi.fn(), close: vi.fn() }
+      const { type, push } = openPage()
+
+      await type.execute({
+        workflowAction,
+        applicationContext: { builder, mode: 'public', pageModal },
+        resolveFormula,
+      })
+
+      expect(pageModal.open).toHaveBeenCalledWith('/rows/12', {
+        onShown: expect.any(Function),
+      })
+      expect(push).not.toHaveBeenCalled()
+    })
+
+    test('navigates to a custom URL even with the modal target', async () => {
+      const pageModal = { open: vi.fn(), close: vi.fn() }
+      const { type, push } = openPage()
+
+      await type.execute({
+        workflowAction: {
+          ...workflowAction,
+          navigation_type: 'custom',
+          navigate_to_url: { formula: '/rows/12' },
+        },
+        applicationContext: { builder, mode: 'public', pageModal },
+        resolveFormula,
+      })
+
+      expect(pageModal.open).not.toHaveBeenCalled()
+      expect(push).toHaveBeenCalledWith('/rows/12')
+    })
+
+    test('closes the modal the page is displayed in', () => {
+      const pageModal = { open: vi.fn(), close: vi.fn() }
+
+      testApp
+        .getRegistry()
+        .get('workflowAction', 'close_modal')
+        .execute({
+          applicationContext: { mode: 'public', pageModal, inPageModal: true },
+        })
+
+      expect(pageModal.close).toHaveBeenCalled()
+    })
+
+    test.each([true, false])(
+      'offers the close modal action only with the feature flag: %s',
+      (flagEnabled) => {
+        const featureFlagIsEnabled = vi.fn().mockReturnValue(flagEnabled)
+        const type = new CloseModalWorkflowActionType({
+          app: { $featureFlagIsEnabled: featureFlagIsEnabled },
+        })
+
+        expect(type.isEnabled()).toBe(flagEnabled)
+        expect(featureFlagIsEnabled).toHaveBeenCalledWith('builder-page-modal')
+      }
+    )
+
+    test.each([
+      ['outside a modal', { mode: 'public' }],
+      ['in the editor', { mode: 'editing', inPageModal: true }],
+    ])('does not close the modal %s', (_, context) => {
+      const pageModal = { open: vi.fn(), close: vi.fn() }
+
+      testApp
+        .getRegistry()
+        .get('workflowAction', 'close_modal')
+        .execute({ applicationContext: { ...context, pageModal } })
+
+      expect(pageModal.close).not.toHaveBeenCalled()
+    })
   })
 })
