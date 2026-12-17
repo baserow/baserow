@@ -302,6 +302,50 @@ class DatabaseConfig(AppConfig):
         database_workflow_action_type_registry.register(
             GoogleGmailSendEmailWorkflowActionType()
         )
+        from baserow.contrib.database.workflow_actions.workflow_action_types import (
+            GoogleSheetsAppendRowsWorkflowActionType,
+            GoogleSheetsBatchUpdateValuesWorkflowActionType,
+            GoogleSheetsClearRangeWorkflowActionType,
+            GoogleSheetsCreateSpreadsheetWorkflowActionType,
+            GoogleSheetsCreateWorksheetWorkflowActionType,
+            GoogleSheetsDeleteRowsWorkflowActionType,
+            GoogleSheetsDeleteWorksheetWorkflowActionType,
+            GoogleSheetsInsertRowsWorkflowActionType,
+            GoogleSheetsRenameWorksheetWorkflowActionType,
+            GoogleSheetsUpdateRangeWorkflowActionType,
+        )
+
+        database_workflow_action_type_registry.register(
+            GoogleSheetsCreateSpreadsheetWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleSheetsCreateWorksheetWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleSheetsRenameWorksheetWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleSheetsDeleteWorksheetWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleSheetsAppendRowsWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleSheetsUpdateRangeWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleSheetsBatchUpdateValuesWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleSheetsClearRangeWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleSheetsInsertRowsWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleSheetsDeleteRowsWorkflowActionType()
+        )
+
         database_workflow_action_type_registry.register(
             CoreStartWorkflowWorkflowActionType()
         )

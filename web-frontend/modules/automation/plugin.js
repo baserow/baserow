@@ -1,16 +1,19 @@
-import { defineNuxtPlugin } from '#app'
 import {
-  GeneralAutomationSettingsType,
-  IntegrationsAutomationSettingsType,
-} from '@baserow/modules/automation/automationSettingTypes'
-
-import { AutomationApplicationType } from '@baserow/modules/automation/applicationTypes'
-import { AutomationWorkflowLastViewedItemType } from '@baserow/modules/automation/lastViewedItemTypes'
-import automationApplicationStore from '@baserow/modules/automation/store/automationApplication'
-import automationWorkflowStore from '@baserow/modules/automation/store/automationWorkflow'
-import automationWorkflowNodeStore from '@baserow/modules/automation/store/automationWorkflowNode'
-import automationHistoryStore from '@baserow/modules/automation/store/automationHistory'
-import {
+  GoogleSheetsCreateSpreadsheetActionNodeType,
+  GoogleSheetsGetSpreadsheetActionNodeType,
+  GoogleSheetsListWorksheetsActionNodeType,
+  GoogleSheetsCreateWorksheetActionNodeType,
+  GoogleSheetsRenameWorksheetActionNodeType,
+  GoogleSheetsDeleteWorksheetActionNodeType,
+  GoogleSheetsReadRangeActionNodeType,
+  GoogleSheetsListRowsActionNodeType,
+  GoogleSheetsFindRowsActionNodeType,
+  GoogleSheetsAppendRowsActionNodeType,
+  GoogleSheetsUpdateRangeActionNodeType,
+  GoogleSheetsBatchUpdateValuesActionNodeType,
+  GoogleSheetsClearRangeActionNodeType,
+  GoogleSheetsInsertRowsActionNodeType,
+  GoogleSheetsDeleteRowsActionNodeType,
   GoogleGmailSendEmailActionNodeType,
   LocalBaserowCreateRowActionNodeType,
   LocalBaserowCreateRowsActionNodeType,
@@ -40,6 +43,18 @@ import {
   AIAgentActionNodeType,
   SlackWriteMessageActionNodeType,
 } from '@baserow/modules/automation/nodeTypes'
+import { defineNuxtPlugin } from '#app'
+import {
+  GeneralAutomationSettingsType,
+  IntegrationsAutomationSettingsType,
+} from '@baserow/modules/automation/automationSettingTypes'
+
+import { AutomationApplicationType } from '@baserow/modules/automation/applicationTypes'
+import { AutomationWorkflowLastViewedItemType } from '@baserow/modules/automation/lastViewedItemTypes'
+import automationApplicationStore from '@baserow/modules/automation/store/automationApplication'
+import automationWorkflowStore from '@baserow/modules/automation/store/automationWorkflow'
+import automationWorkflowNodeStore from '@baserow/modules/automation/store/automationWorkflowNode'
+import automationHistoryStore from '@baserow/modules/automation/store/automationHistory'
 import {
   ForLoopNodeRecipeType,
   WhileLoopNodeRecipeType,
@@ -150,6 +165,57 @@ export default defineNuxtPlugin({
     $registry.register('node', new CoreStartWorkflowActionNodeType(context))
     $registry.register('node', new SlackWriteMessageActionNodeType(context))
     $registry.register('node', new GoogleGmailSendEmailActionNodeType(context))
+    $registry.register(
+      'node',
+      new GoogleSheetsCreateSpreadsheetActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleSheetsGetSpreadsheetActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleSheetsListWorksheetsActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleSheetsCreateWorksheetActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleSheetsRenameWorksheetActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleSheetsDeleteWorksheetActionNodeType(context)
+    )
+    $registry.register('node', new GoogleSheetsReadRangeActionNodeType(context))
+    $registry.register('node', new GoogleSheetsListRowsActionNodeType(context))
+    $registry.register('node', new GoogleSheetsFindRowsActionNodeType(context))
+    $registry.register(
+      'node',
+      new GoogleSheetsAppendRowsActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleSheetsUpdateRangeActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleSheetsBatchUpdateValuesActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleSheetsClearRangeActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleSheetsInsertRowsActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleSheetsDeleteRowsActionNodeType(context)
+    )
     $registry.register('node', new LocalBaserowDeleteRowActionNodeType(context))
     $registry.register('node', new LocalBaserowGetRowActionNodeType(context))
     $registry.register('node', new LocalBaserowListRowsActionNodeType(context))
