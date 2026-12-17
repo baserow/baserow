@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { AgentApplicationType } from '@baserow/modules/agent/applicationTypes'
@@ -224,6 +224,8 @@ describe('Agent template preview', () => {
       'agent.agentSettings',
     ]) {
       await openSection(wrapper, section)
+      await flushPromises()
+      await vi.dynamicImportSettled()
       await flushPromises()
       await wrapper.get('.agent-configuration__header-button').trigger('click')
     }
