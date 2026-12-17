@@ -472,7 +472,9 @@
     "paramsInErrorButton": "Update parameters",
     "target": "Open in...",
     "targetSelf": "Same tab",
-    "targetNewTab": "New tab"
+    "targetNewTab": "New tab",
+    "targetModal": "Modal",
+    "targetModalSamePage": "A page can't open in a modal over itself: the link opens it in the same tab."
   },
   "linkElementForm": {
     "text": "Text",
@@ -912,6 +914,8 @@
     "openPageDescription": "Navigate the user to another page or URL.",
     "logoutLabel": "Logout",
     "logoutDescription": "Log the current user out.",
+    "closeModalLabel": "Close modal",
+    "closeModalDescription": "Close the modal this page is opened in.",
     "refreshDataSourceLabel": "Refresh data source",
     "refreshDataSourceDescription": "Reload a data source and update the elements that use it.",
     "httpRequest": "Send HTTP request",

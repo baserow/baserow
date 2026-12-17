@@ -17,6 +17,7 @@ from baserow.contrib.builder.elements.element_types import NavigationElementMana
 from baserow.contrib.builder.formula_importer import import_formula
 from baserow.contrib.builder.workflow_actions.models import (
     AIAgentWorkflowAction,
+    CloseModalWorkflowAction,
     CoreCSVFileReaderWorkflowAction,
     CoreHTTPRequestWorkflowAction,
     CoreSMTPEmailWorkflowAction,
@@ -230,6 +231,21 @@ class OpenPageWorkflowActionType(BuilderWorkflowActionType):
 class LogoutWorkflowActionType(BuilderWorkflowActionType):
     type = "logout"
     model_class = LogoutWorkflowAction
+
+    class SerializedDict(BuilderWorkflowActionDict): ...
+
+    def get_pytest_params(self, pytest_data_fixture) -> Dict[str, Any]:
+        return {}
+
+
+class CloseModalWorkflowActionType(BuilderWorkflowActionType):
+    """
+    Closes the modal a page has been opened in. It only runs in the browser and
+    does nothing when the page isn't displayed in a modal.
+    """
+
+    type = "close_modal"
+    model_class = CloseModalWorkflowAction
 
     class SerializedDict(BuilderWorkflowActionDict): ...
 

@@ -104,6 +104,8 @@ export class DataSourceDataProviderType extends DataProviderType {
         ),
         dataSources,
         mode: applicationContext.mode,
+        // Lets the page modal cancel the request when it's closed meanwhile.
+        signal: applicationContext.signal,
       }
     )
 

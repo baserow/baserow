@@ -531,12 +531,15 @@ const actions = {
 
     return elements
   },
-  async fetchPublished({ dispatch, commit, rootGetters }, { builder, page }) {
+  async fetchPublished(
+    { dispatch, commit, rootGetters },
+    { builder, page, signal = null }
+  ) {
     const { $client } = this
     const previewBuilderId = rootGetters['publicBuilder/getPreviewBuilderId']
     const { data: elements } = await PublicBuilderService(
       $client
-    ).fetchElements(page, previewBuilderId)
+    ).fetchElements(page, previewBuilderId, signal)
 
     commit('SET_ITEMS', { builder, page, elements })
 

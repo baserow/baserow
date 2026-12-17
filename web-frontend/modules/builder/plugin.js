@@ -113,6 +113,7 @@ import {
   UpdateRowWorkflowActionType,
   LocalBaserowUpdateRowsWorkflowActionType,
   LogoutWorkflowActionType,
+  CloseModalWorkflowActionType,
   RefreshDataSourceWorkflowActionType,
   DeleteRowWorkflowActionType,
   CoreCSVFileReaderWorkflowActionType,
@@ -352,6 +353,10 @@ export default defineNuxtPlugin({
       new OpenPageWorkflowActionType(context)
     )
     $registry.register('workflowAction', new LogoutWorkflowActionType(context))
+    $registry.register(
+      'workflowAction',
+      new CloseModalWorkflowActionType(context)
+    )
     $registry.register(
       'workflowAction',
       new RefreshDataSourceWorkflowActionType(context)
