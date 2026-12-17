@@ -87,6 +87,12 @@ describe('IntegrationCreateEditModal', () => {
     })
   })
 
+  async function showAccountForm(wrapper) {
+    wrapper.vm.show()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+  }
+
   test('a type whose form creates the integration hides the create button', async () => {
     const unregister = registerTestOAuthType(testApp)
     const application = { id: 1, workspace: { id: 1 }, integrations: [] }
@@ -105,9 +111,7 @@ describe('IntegrationCreateEditModal', () => {
       },
     })
 
-    wrapper.vm.show()
-    await wrapper.vm.$nextTick()
-    await wrapper.vm.$nextTick()
+    await showAccountForm(wrapper)
 
     const buttons = document.body.querySelectorAll('.actions--right button')
     expect([...buttons].map((b) => b.textContent.trim())).not.toContain(
@@ -149,9 +153,7 @@ describe('IntegrationCreateEditModal', () => {
         },
       })
 
-      wrapper.vm.show()
-      await wrapper.vm.$nextTick()
-      await wrapper.vm.$nextTick()
+      await showAccountForm(wrapper)
 
       const form = wrapper.findComponent(OAuthAccountForm)
       expect(form.props('integrationType').getType()).toBe(
@@ -186,8 +188,7 @@ describe('IntegrationCreateEditModal', () => {
         },
       })
 
-      wrapper.vm.show()
-      await flushPromises()
+      await showAccountForm(wrapper)
 
       const buttons = document.body.querySelectorAll('.actions--right button')
       expect(
