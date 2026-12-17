@@ -524,18 +524,9 @@ class AutomationNodeHandler:
             ).update(status=HistoryStatusChoices.ERROR, message=error, completed_on=now)
             == 1
         )
-        node_history.workflow_history.completed_on = now
-        node_history.workflow_history.message = error
-        node_history.workflow_history.status = HistoryStatusChoices.ERROR
-        node_history.workflow_history.save()
-        if ended_the_run:
-            AutomationHistoryHandler().notify_run_finished(
-                node_history.workflow_history
-            )
-        if node_history.workflow_history.simulate_until_node_id is None:
-            AutomationHistoryHandler().ensure_default_response(
-                node_history.workflow_history
-            )
+        workflow_history = node_history.workflow_history
+        if workflow_history.simulate_until_node_id is None:
+            AutomationHistoryHandler().ensure_default_response(workflow_history)
 
         node_history.completed_on = now
         node_history.message = error
@@ -548,6 +539,12 @@ class AutomationNodeHandler:
             result=result,
             iteration_path=iteration_path,
         )
+
+        if ended_the_run:
+            workflow_history.completed_on = now
+            workflow_history.message = error
+            workflow_history.status = HistoryStatusChoices.ERROR
+            AutomationHistoryHandler().notify_run_finished(workflow_history)
 
     def _retry_countdown(self, attempt: int) -> int:
         """

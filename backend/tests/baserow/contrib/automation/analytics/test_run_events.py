@@ -234,6 +234,11 @@ def test_run_failed_after_a_sweep_ended_it_is_not_captured_again(
         )
         AutomationNodeHandler()._handle_workflow_error(node_history, "", "Boom")
 
+    history.refresh_from_db()
+    assert history.status == HistoryStatusChoices.CANCELLED
+    assert history.message == "Cancelled."
+    node_history.refresh_from_db()
+    assert node_history.status == HistoryStatusChoices.ERROR
     assert posthog_events.one(RUN_FINISHED).properties["status"] == "cancelled"
 
 
