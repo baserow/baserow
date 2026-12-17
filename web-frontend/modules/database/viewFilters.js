@@ -23,6 +23,7 @@ import {
   DateFilterOperators,
 } from '@baserow/modules/database/utils/date'
 import { isInteger } from '@baserow/modules/core/utils/string'
+import { genericHasValueContainsFilter } from '@baserow/modules/database/utils/fieldFilters'
 import ViewFilterTypeFileTypeDropdown from '@baserow/modules/database/components/view/ViewFilterTypeFileTypeDropdown'
 import ViewFilterTypeCollaborators from '@baserow/modules/database/components/view/ViewFilterTypeCollaborators'
 import {
@@ -2817,16 +2818,8 @@ export class LinkRowContainsFilterType extends ViewFilterType {
   }
 
   matches(rowValue, filterValue, field, fieldType) {
-    if (filterValue === '') {
-      return true
-    }
-
-    if (rowValue == null) {
-      return false
-    }
-
-    return rowValue.some(
-      ({ value }) => value.search(new RegExp(filterValue, 'i')) !== -1
+    return (
+      filterValue === '' || genericHasValueContainsFilter(rowValue, filterValue)
     )
   }
 }
@@ -2854,16 +2847,9 @@ export class LinkRowNotContainsFilterType extends ViewFilterType {
   }
 
   matches(rowValue, filterValue, field, fieldType) {
-    if (filterValue === '') {
-      return true
-    }
-
-    if (rowValue == null) {
-      return true
-    }
-
-    return !rowValue.some(
-      ({ value }) => value.search(new RegExp(filterValue, 'i')) !== -1
+    return (
+      filterValue === '' ||
+      !genericHasValueContainsFilter(rowValue, filterValue)
     )
   }
 }

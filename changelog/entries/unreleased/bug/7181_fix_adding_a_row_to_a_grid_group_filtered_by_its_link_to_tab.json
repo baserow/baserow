@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix adding a row to a grid group filtered by its link to table field failing and not saving the row",
+    "issue_origin": "github",
+    "issue_number": 7181,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}
