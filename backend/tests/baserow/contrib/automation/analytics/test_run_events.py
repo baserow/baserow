@@ -457,3 +457,25 @@ def test_node_metric_failure_does_not_interrupt_dispatch(
 
     add.assert_called_once()
     assert completed == [True]
+
+
+@override_settings(AUTOMATION_WORKFLOW_TIMEOUT_HOURS=1)
+@pytest.mark.django_db(transaction=True)
+def test_timeout_reports_the_waiting_node_that_failed(data_fixture, posthog_events):
+    """The cleanup task runs in autocommit, so on_commit executes immediately."""
+    with transaction.atomic():
+        workflow = data_fixture.create_automation_workflow(trigger_type="periodic")
+        data_fixture.create_core_wait_action_node(workflow=workflow)
+        published = AutomationWorkflowHandler().publish(workflow)
+        history = data_fixture.create_automation_workflow_history(
+            workflow=published,
+            original_workflow=workflow,
+            started_on=NOW - timedelta(hours=2),
+        )
+    add_node_row(history, action_of(published), HistoryStatusChoices.WAITING)
+
+    with freeze_time(NOW):
+        AutomationWorkflowHandler().mark_failure_for_timed_out_history()
+
+    event = posthog_events.one(RUN_FINISHED)
+    assert event.properties["failed_node_type"] == "wait"

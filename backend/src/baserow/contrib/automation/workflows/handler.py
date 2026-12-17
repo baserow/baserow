@@ -1281,16 +1281,6 @@ class AutomationWorkflowHandler:
             completed_on=now,
         )
 
-        # Only the runs this call ended: one that ended on its own in the
-        # meantime was counted then.
-        history_handler = AutomationHistoryHandler()
-        for history in AutomationWorkflowHistory.objects.filter(
-            id__in=workflow_history_ids,
-            completed_on=now,
-            message__in=(error, cancelled_error),
-        ).select_related("workflow", "original_workflow__automation"):
-            history_handler.notify_run_finished(history)
-
         # A waiting node belongs to a run that is still going, so it times out
         # with it; its resume task finds the run resolved and leaves it alone.
         AutomationNodeHistory.objects.filter(
@@ -1301,6 +1291,16 @@ class AutomationWorkflowHandler:
             message=error,
             completed_on=now,
         )
+
+        # Only the runs this call ended: one that ended on its own in the
+        # meantime was counted then.
+        history_handler = AutomationHistoryHandler()
+        for history in AutomationWorkflowHistory.objects.filter(
+            id__in=workflow_history_ids,
+            completed_on=now,
+            message__in=(error, cancelled_error),
+        ).select_related("workflow", "original_workflow__automation"):
+            history_handler.notify_run_finished(history)
 
     def _get_stall_candidates(
         self, now: datetime, threshold: datetime
