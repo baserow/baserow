@@ -1,5 +1,70 @@
 # Changelog
 
+## Released 3.0.2
+
+### New features
+* [Integration] Send Microsoft Teams messages to channels and chats from Application Builder buttons and automations, as a connected Microsoft account. [#6588](https://github.com/baserow/baserow/issues/6588)
+* [Integration] Adds Gmail email actions to automations, applications and database buttons [#6589](https://github.com/baserow/baserow/issues/6589)
+* [Builder] Adds a duration input element to the application builder [#5325](https://github.com/baserow/baserow/issues/5325)
+* [Core] The MCP server settings now warn that key based endpoint URLs are deprecated and will be removed in a future release; connect MCP clients with OAuth instead.
+* [Core] Docker workers can run background tasks on threads [#6931](https://github.com/baserow/baserow/issues/6931)
+  * Docker workers can opt in with BASEROW_CELERY_POOL=threads. Prefork remains the default.
+* [Core] Edit an integration straight from its connection dropdown
+* [Builder] Make the application builder HTML element available on the Advanced plan, not only on Enterprise
+
+### Bug fixes
+* [Database] Fix emptying the trash failing on tables and single select fields [#7117](https://github.com/baserow/baserow/issues/7117)
+* [Database] Fix submitting a shared form that the browser translated while it loaded [#7121](https://github.com/baserow/baserow/issues/7121)
+* [Core] Fix error pages being reported as errors when the browser blocks the analytics script [#7127](https://github.com/baserow/baserow/issues/7127)
+* [Core] Fix trash purge runs failing when a new run starts while the previous one is still running [#7140](https://github.com/baserow/baserow/issues/7140)
+* [Database] Fix picking a date in an empty date and time cell filling in the wrong current time [#7145](https://github.com/baserow/baserow/issues/7145)
+* [Database] Fix grid column and row drags repeating the last move and throwing errors after switching tables [#7151](https://github.com/baserow/baserow/issues/7151)
+* [Database] Fix copying a database token or an invite link showing Copied! when the browser refused the copy [#7168](https://github.com/baserow/baserow/issues/7168)
+* [Core] Real-time connections no longer close when a row is opened after a field type change [#7170](https://github.com/baserow/baserow/issues/7170)
+* [Database] Fix the error shown when leaving the page while a field is still saving, and keep the page and a button field's action edits in line with the save. [#7172](https://github.com/baserow/baserow/issues/7172)
+* [Core] Fix a failed tracing context detach after a client disconnect being reported as an error [#7175](https://github.com/baserow/baserow/issues/7175)
+* [Database] Fix the form view's cover image and logo areas staying on "Drop here" after dragging a file over them and away, or dropping a file that is not an image [#7177](https://github.com/baserow/baserow/issues/7177)
+* [Database] Fix adding a row to a grid group filtered by its link to table field failing and not saving the row [#7181](https://github.com/baserow/baserow/issues/7181)
+* [Builder] Saving a builder or automation formula that calls an unknown function is now refused with a validation error naming the function instead of a server error [#7194](https://github.com/baserow/baserow/issues/7194)
+* [Database] Fix clicking a table in the database API docs menu while the page is still loading throwing an error [#7196](https://github.com/baserow/baserow/issues/7196)
+* [Core] MCP server no longer reports an error when an MCP client hangs up while sending a request, on both the /mcp and the older SSE message endpoint [#7198](https://github.com/baserow/baserow/issues/7198)
+* [Database] Fix copying cells in a shared grid view shown in a frame on another website [#7123](https://github.com/baserow/baserow/issues/7123)
+* [Database] Fix gallery views throwing an error on every click after a card release was lost [#7129](https://github.com/baserow/baserow/issues/7129)
+* [Core] Fixed the MCP server settings failing to show endpoints when one of them belongs to a workspace you left.
+* [Core] Fix memory of finished AI assistant chats not being released
+* [Database] Fix memory of the periodic field update not being released
+* [Database] Fix the search index update failing with a deadlock when the same cells are edited while it runs [#7125](https://github.com/baserow/baserow/issues/7125)
+* [Core] Fixes an error when signing in with SSO through a provider that does not exist or does not support OAuth2
+* [Core] Fixes the all-in-one image build after Redis replaced its package signing key
+* [Core] Fixes the code action failing in the all-in-one image
+* [Builder] Fixes the HTTP request data source sending several requests when tested, saved or when a page loads
+* [Database] Generating AI field values now needs the same rights as editing the cell by hand. [#7105](https://github.com/baserow/baserow/issues/7105)
+* [Builder] Harden the workflow action services returned by published applications. Existing applications must be re-published for the change to fully take effect.
+* [Automation] Keep formulas that read a field from a list rows node pointing at the right field when an automation is imported or installed from a template
+* [Database] Limit how long a PostgreSQL data sync waits for its source and how many rows it writes from it [#7103](https://github.com/baserow/baserow/issues/7103)
+* [Database] Listing a table's fields no longer runs extra queries for each link row field whose linked table has a formula or lookup primary field.
+* [Database] split_part returns empty text instead of failing when its position is NaN, below 1 or too large, for example after a division by zero.
+* [Database] Stop queued public view exports after the view's password or link is changed
+* [Core] 2FA codes are accepted up to 15 seconds early or late
+* [Builder] Updating menu items with sub-links through the API without giving their uid no longer fails with a server error. [#7024](https://github.com/baserow/baserow/issues/7024)
+
+### Refactors
+* [Database] Improve memory usage of database export, import, duplicate and snapshots
+* [Database] Improve memory usage of file import
+* [Core] Improve memory usage of image uploads, uploads by URL, AI field files and the calendar feed
+* [Database] Improve memory usage of the Airtable import
+* [Database] Record when a database token was last used
+* [Database] Reduce peak memory usage in various jobs
+* [Database] Show clearer progress while a data sync is running [#3796](https://github.com/baserow/baserow/issues/3796)
+* [Database] Sync large data sync tables in batches to use much less memory [#3382](https://github.com/baserow/baserow/issues/3382)
+
+### Breaking API changes
+* [Core] AI provider URLs set by a workspace or an AI integration (the OpenAI base URL and the Ollama host) can only point to public addresses, unless `BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS` is `true`.
+  * Self-hosted: after upgrading, a workspace AI provider or an AI integration whose Ollama host or OpenAI compatible base URL points to a private or local address (e.g. `http://ollama:11434`) stops working. Add that server in Admin tools → AI providers instead, or set `BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS=true`, which also allows private addresses for HTTP requests and MCP servers.
+  * Providers that an instance admin adds in Admin tools → AI providers, and the `BASEROW_OLLAMA_HOST` and `BASEROW_OPENAI_BASE_URL` environment variables, can point to any address.
+  * Connections to an AI provider URL set by a workspace or an AI integration are made directly, not through `HTTP_PROXY`/`HTTPS_PROXY`. A provider that an instance admin adds, or `BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS=true`, keeps the proxy.
+
+
 ## Released 3.0.1
 
 ### New features
