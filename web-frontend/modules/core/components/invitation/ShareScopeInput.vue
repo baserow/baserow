@@ -10,6 +10,12 @@
     :placeholder="placeholder"
     :no-results-text="noResultsText"
     :disabled="disabled"
+    :selection-only="selectionOnly"
+    :empty-selection-option="emptySelectionOption"
+    :model-value="modelValue"
+    :loading="loading"
+    @update:model-value="$emit('update:modelValue', $event)"
+    @search="$emit('search', $event)"
     @add="(selection, roleUid) => $emit('add', selection, roleUid)"
   >
     <template #submit-label="{ count, role }">
@@ -24,6 +30,7 @@
         $t('shareScope.inviteEmailDescription', { role, type: scopeTypeName })
       }}
     </template>
+    <template #results-footer><slot name="results-footer" /></template>
     <slot></slot>
   </InviteInput>
 </template>
@@ -47,6 +54,11 @@ export default {
   name: 'ShareScopeInput',
   components: { InviteInput },
   props: {
+    selectionOnly: { type: Boolean, default: false },
+    emptySelectionOption: { type: Object, default: null },
+    modelValue: { type: Array, default: undefined },
+    loading: { type: Boolean, default: false },
+    search: { type: String, default: '' },
     workspace: {
       type: Object,
       required: true,
@@ -112,7 +124,7 @@ export default {
       default: false,
     },
   },
-  emits: ['add'],
+  emits: ['add', 'search', 'update:modelValue'],
   computed: {
     subjectTypes() {
       return Object.keys(this.subjects).map((type) =>
@@ -120,7 +132,7 @@ export default {
       )
     },
     placeholder() {
-      if (this.emailDisabledReason) {
+      if (this.selectionOnly || this.emailDisabledReason) {
         return this.$t('shareScope.searchSubjectsPlaceholder', {
           subjects: this.formatTabNames('unit'),
         })
@@ -130,7 +142,7 @@ export default {
       })
     },
     noResultsText() {
-      if (this.emailDisabledReason) {
+      if (this.selectionOnly || this.emailDisabledReason) {
         return this.$t('shareScope.noSubjectResults', {
           subjects: this.formatTabNames('disjunction'),
         })
@@ -142,14 +154,23 @@ export default {
     tabs() {
       return this.subjectTypes.map((subjectType) => ({
         value: subjectType.type,
-        label: subjectType.getTabDisplayName(),
+        label: this.selectionOnly
+          ? subjectType.getPluralTypeDisplayName()
+          : subjectType.getTabDisplayName(),
       }))
     },
     options() {
       const subjects = this.subjectTypes.flatMap((subjectType) =>
-        this.subjects[subjectType.type].map((subject) =>
-          subjectType.getInviteOption(subject)
-        )
+        this.subjects[subjectType.type].map((subject) => {
+          const option = subjectType.getInviteOption(subject)
+          if (!this.selectionOnly) return option
+          // The server can match email addresses omitted from the response.
+          return {
+            ...option,
+            subtitle: subjectType.getBadge(subject),
+            search: `${option.search} ${this.search}`,
+          }
+        })
       )
       const assigned = this.$t('shareScope.alreadyAssigned', {
         type: this.scopeTypeName,
@@ -158,6 +179,7 @@ export default {
         type: this.scopeTypeName,
       })
       return [
+        ...(this.emptySelectionOption ? [this.emptySelectionOption] : []),
         ...subjects.map((option) => {
           const roleUid = this.assignedRoles[option.key]
           if (roleUid) {
@@ -199,7 +221,8 @@ export default {
   methods: {
     getRoleName(roleUid) {
       return (
-        this.workspace._.roles.find(({ uid }) => uid === roleUid)?.name ??
+        this.roles.find(({ uid }) => uid === roleUid)?.name ??
+        this.workspace._?.roles?.find(({ uid }) => uid === roleUid)?.name ??
         roleUid
       )
     },
@@ -210,9 +233,7 @@ export default {
     formatTabNames(type) {
       const locale = this.$i18n.locale
       return new Intl.ListFormat(locale, { type }).format(
-        this.subjectTypes.map((subjectType) =>
-          subjectType.getTabDisplayName().toLocaleLowerCase(locale)
-        )
+        this.tabs.map(({ label }) => label.toLocaleLowerCase(locale))
       )
     },
     focus() {

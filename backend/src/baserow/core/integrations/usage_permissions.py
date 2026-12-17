@@ -16,7 +16,7 @@ class IntegrationUsagePermissionsHandler(UsagePermissions):
         """Resolve current bindings and policies in bulk on the first cache miss.
 
         Only the input rows are shared across checks. The permission manager
-        evaluates each actor using their current roles and team memberships.
+        evaluates each actor using their current roles and delegate memberships.
         """
         from baserow.core.integrations.handler import IntegrationHandler
 

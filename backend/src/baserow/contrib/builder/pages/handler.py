@@ -448,6 +448,7 @@ class PageHandler:
             id_mapping,
             builder.workspace_id,
             import_export_config,
+            application_id=builder.id,
         )
 
         new_page_clone = self.import_page(

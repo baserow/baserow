@@ -85,6 +85,11 @@ class Integration(
         return IntegrationUsagePermissions.objects.get_for(self)
 
     @property
+    def edit_permissions(self) -> UsagePolicy:
+        """Additional restrictions on existing integration management rights."""
+        return IntegrationEditPermissions.objects.get_for(self)
+
+    @property
     def context_data(self):
         from baserow.core.integrations.registries import integration_type_registry
 
@@ -122,7 +127,7 @@ class Integration(
 
 
 class IntegrationUsagePermissions(UsagePermissionsPolicy):
-    """A workspace integration's explicit delegates; absence allows everyone."""
+    """An integration's explicit delegates; absence allows everyone."""
 
     owner_field_name = "integration"
 
@@ -130,4 +135,16 @@ class IntegrationUsagePermissions(UsagePermissionsPolicy):
         Integration,
         on_delete=models.CASCADE,
         related_name="usage_permissions_policy",
+    )
+
+
+class IntegrationEditPermissions(UsagePermissionsPolicy):
+    """Restrict editing to selected delegates who already have update rights."""
+
+    owner_field_name = "integration"
+
+    integration = models.OneToOneField(
+        Integration,
+        on_delete=models.CASCADE,
+        related_name="edit_permissions_policy",
     )

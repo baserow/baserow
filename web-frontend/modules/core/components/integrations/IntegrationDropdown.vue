@@ -37,7 +37,14 @@
         "
         :image="integrationType?.image"
       >
-        <template v-if="allowEditing && integrationItem.can_associate" #options>
+        <template
+          v-if="
+            allowEditing &&
+            integrationItem.can_associate &&
+            integrationItem.can_edit !== false
+          "
+          #options
+        >
           <button
             v-tooltip="$t('integrationDropdown.editIntegration')"
             type="button"
@@ -316,8 +323,10 @@ export default {
     editedIntegration() {
       return (
         this.applicationIntegrations.find(
-          ({ id, can_associate }) =>
-            id === this.editedIntegrationId && can_associate
+          ({ id, can_associate, can_edit }) =>
+            id === this.editedIntegrationId &&
+            can_associate &&
+            can_edit !== false
         ) || null
       )
     },

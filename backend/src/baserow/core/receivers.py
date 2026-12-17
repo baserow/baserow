@@ -39,4 +39,11 @@ def invalidate_settings_cache_on_save(sender, **kwargs):
 @receiver(post_delete, sender=WorkspaceUser, dispatch_uid="usage_workspace_user_delete")
 def invalidate_usage_membership_data(sender, instance, **kwargs):
     """Keep request-local permission inputs fresh after membership changes."""
-    local_cache.delete(f"usage_role_{instance.user_id}_{instance.workspace_id}")
+    from baserow.core.registries import subject_type_registry
+    from baserow.core.subjects import UserSubjectType
+
+    local_cache.delete(
+        subject_type_registry.role_cache_key(
+            UserSubjectType.type, instance.user_id, instance.workspace_id
+        )
+    )

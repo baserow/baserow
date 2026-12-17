@@ -73,7 +73,7 @@ import error from '@baserow/modules/core/mixins/error'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import ScopeInheritedAccess from '@baserow_enterprise/components/invitation/ScopeInheritedAccess'
 import ScopeNoAccessModal from '@baserow_enterprise/components/invitation/ScopeNoAccessModal'
-import ShareScopeInput from '@baserow_enterprise/components/invitation/ShareScopeInput'
+import ShareScopeInput from '@baserow/modules/core/components/invitation/ShareScopeInput'
 import RoleAssignmentsService from '@baserow_enterprise/services/roleAssignments'
 import { filterRoles } from '@baserow_enterprise/utils/roles'
 

@@ -53,6 +53,7 @@
           >
             <td>
               <button
+                v-if="canEdit(integration)"
                 type="button"
                 class="workspace-integrations-table__more"
                 :aria-label="$t('workspaceIntegrations.actions')"
@@ -130,27 +131,17 @@
       </i18n-t>
     </div>
     <WorkspaceIntegrationContext
-      v-if="focusedIntegration"
+      v-if="focusedIntegration && canEdit(focusedIntegration)"
       ref="context"
-      :can-update="
-        focusedIntegration.can_associate !== false && !!focusedIntegration.type
-      "
+      can-update
       can-delete
-      :can-promote="
-        canPromote &&
-        focusedIntegration.can_associate !== false &&
-        !!focusedIntegration.type
-      "
+      :can-promote="canPromote"
       @edit="$refs.editModal.show()"
       @promote="showPromoteModal(focusedIntegration)"
       @delete="deleteIntegration(focusedIntegration)"
     />
     <IntegrationCreateEditModal
-      v-if="
-        focusedIntegration &&
-        focusedIntegration.can_associate !== false &&
-        focusedIntegration.type
-      "
+      v-if="focusedIntegration && canEdit(focusedIntegration)"
       ref="editModal"
       :application="application"
       :integration="focusedIntegration"
@@ -272,8 +263,16 @@ export default {
     openWorkspaceSettings() {
       this.$refs.workspaceSettings.show('integrations')
     },
+    canEdit(integration) {
+      return (
+        integration.can_edit !== false &&
+        integration.can_associate !== false &&
+        !!integration.type
+      )
+    },
     openContext(integration, event) {
       event.preventDefault()
+      if (!this.canEdit(integration)) return
       const target = event.currentTarget
       this.focusedIntegrationId = integration.id
       this.$nextTick(() => this.$refs.context.show(target, 'bottom', 'left', 4))

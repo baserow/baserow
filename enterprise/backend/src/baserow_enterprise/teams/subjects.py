@@ -90,6 +90,14 @@ class TeamSubjectType(SubjectType):
     def get_serializer(self, model_instance, **kwargs):
         return SubjectTeamSerializer(model_instance, **kwargs)
 
+    def are_valid_usage_delegates(
+        self, subjects: List[Team], workspace: Workspace
+    ) -> List[bool]:
+        """Check already loaded teams without querying their workspace again."""
+        return [
+            not team.trashed and team.workspace_id == workspace.id for team in subjects
+        ]
+
     def get_user_ids_included_in_subjects(
         self, subjects: List[Team]
     ) -> dict[int, set[int]]:

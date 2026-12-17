@@ -23,7 +23,7 @@ from baserow.core.integrations.exceptions import (
     IntegrationNotUsable,
     IntegrationTypeNotAllowed,
 )
-from baserow.core.integrations.models import Integration
+from baserow.core.integrations.models import Integration, IntegrationEditPermissions
 from baserow.core.integrations.registries import (
     IntegrationType,
     integration_type_registry,
@@ -79,7 +79,9 @@ class IntegrationHandler:
             return integrations[0]
 
         queryset = queryset.select_related(
-            "application__workspace", "usage_permissions_policy"
+            "application__workspace",
+            "usage_permissions_policy",
+            "edit_permissions_policy",
         )
 
         try:
@@ -90,7 +92,9 @@ class IntegrationHandler:
                 integration = (
                     gen_integration.get_type()
                     .get_queryset()
-                    .select_related("usage_permissions_policy")
+                    .select_related(
+                        "usage_permissions_policy", "edit_permissions_policy"
+                    )
                     .get(id=integration_id)
                 )
                 integration.application = gen_integration.application
@@ -127,6 +131,7 @@ class IntegrationHandler:
         id_mapping: Dict[str, Any],
         workspace_id: int | None,
         import_export_config: ImportExportConfig,
+        application_id: int | None = None,
     ) -> None:
         """Filter retained integration references for the copying or restoring actor.
 
@@ -137,6 +142,7 @@ class IntegrationHandler:
         :param id_mapping: Import mappings, updated in place.
         :param workspace_id: The workspace containing shared integrations.
         :param import_export_config: Copy mode and the copying or restoring actor.
+        :param application_id: The owning application for copies within that application.
         """
         has_mapping = "integrations" in id_mapping
         integrations = id_mapping.setdefault("integrations", {})
@@ -148,10 +154,12 @@ class IntegrationHandler:
             actor = None
         if has_mapping and actor is None:
             return
+        scope = Q(application__sharedapplication__isnull=False)
+        if actor is not None and application_id is not None:
+            scope |= Q(application_id=application_id)
         # The permission manager loads authoritative subtypes and policies in bulk.
         candidates = Integration.objects_and_trash.filter(
-            application__sharedapplication__isnull=False,
-            application__workspace_id=workspace_id,
+            scope, application__workspace_id=workspace_id
         ).only("id")
         candidates = [
             integration
@@ -294,6 +302,17 @@ class IntegrationHandler:
 
         return local_cache.get(f"application_{application.id}_workspace_id", resolve)
 
+    def get_update_operation(self, integration: Integration) -> str:
+        """Use the same edit operation for association checks and API responses."""
+        from baserow.core.integrations.operations import (
+            UpdateIntegrationOperationType,
+            UpdateWorkspaceIntegrationOperationType,
+        )
+
+        if self.is_shared_application(integration.application):
+            return UpdateWorkspaceIntegrationOperationType.type
+        return UpdateIntegrationOperationType.type
+
     def is_shared_application(self, application: Application) -> bool:
         """
         Returns whether the application is the shared application of its workspace,
@@ -428,11 +447,13 @@ class IntegrationHandler:
             def per_content_type_queryset_hook(model, queryset):
                 integration_type = integration_type_registry.get_by_model(model)
                 return integration_type.enhance_queryset(queryset).select_related(
-                    "usage_permissions_policy"
+                    "usage_permissions_policy", "edit_permissions_policy"
                 )
 
             queryset = queryset.select_related(
-                "application__workspace", "usage_permissions_policy"
+                "application__workspace",
+                "usage_permissions_policy",
+                "edit_permissions_policy",
             )
 
             integrations = specific_iterator(
@@ -467,7 +488,11 @@ class IntegrationHandler:
         """Preload active and display subjects and delegate names for a response."""
         cls.get_usage_subjects(integrations)
         cls.get_usage_subjects(integrations, include_trash=False)
-        policies = [integration.usage_permissions for integration in integrations]
+        policies = [
+            policy
+            for item in integrations
+            for policy in (item.usage_permissions, item.edit_permissions)
+        ]
         UsagePermissions.subjects(
             [entry for policy in policies if policy for entry in policy],
             with_cache=True,
@@ -568,12 +593,21 @@ class IntegrationHandler:
             application=application, order=order, **allowed_values
         )
         integration.save()
-        if "usage_permissions" in kwargs:
-            IntegrationUsagePermissionsHandler.set(
-                integration, kwargs["usage_permissions"]
-            )
+        self._save_permissions(integration, kwargs)
 
         return integration
+
+    @staticmethod
+    def _save_permissions(integration: Integration, values: dict) -> None:
+        """Apply only the policies explicitly supplied by a create, update or copy."""
+        if "edit_permissions" in values:
+            IntegrationEditPermissions.objects.set_for(
+                integration, values["edit_permissions"]
+            )
+        if "usage_permissions" in values:
+            IntegrationUsagePermissionsHandler.set(
+                integration, values["usage_permissions"]
+            )
 
     def delete_integration(self, integration: Integration):
         """
@@ -629,10 +663,7 @@ class IntegrationHandler:
             setattr(integration, key, value)
 
         integration.save()
-        if "usage_permissions" in kwargs:
-            IntegrationUsagePermissionsHandler.set(
-                integration, kwargs["usage_permissions"]
-            )
+        self._save_permissions(integration, kwargs)
 
         return integration
 
@@ -738,13 +769,26 @@ class IntegrationHandler:
         storage: Optional[Storage] = None,
         cache: Optional[Dict] = None,
     ):
-        return integration.get_type().export_serialized(
+        """Carry delegate IDs only for internal copies and snapshots."""
+        serialized = integration.get_type().export_serialized(
             integration,
             import_export_config,
             files_zip=files_zip,
             storage=storage,
             cache=cache,
         )
+
+        if import_export_config and import_export_config.keeps_unmapped_references:
+            policies = {}
+            for field in ("usage_permissions", "edit_permissions"):
+                if policy := getattr(integration, field):
+                    policies[field] = policy
+            if policies:
+                serialized["permissions"] = {
+                    "workspace_id": integration.application.workspace_id,
+                    **policies,
+                }
+        return serialized
 
     @staticmethod
     def register_exported_integration(integration_id: int | None) -> None:
@@ -917,6 +961,8 @@ class IntegrationHandler:
             )
             return None
 
+        serialized_integration = serialized_integration.copy()
+        permissions = serialized_integration.pop("permissions", None)
         integration = integration_type.import_serialized(
             application,
             serialized_integration,
@@ -926,6 +972,22 @@ class IntegrationHandler:
             storage=storage,
             cache=cache,
         )
+
+        # A stored snapshot has no workspace until it is restored.
+        if (
+            permissions
+            and import_export_config
+            and import_export_config.keeps_unmapped_references
+            and (
+                application.workspace_id is None
+                or permissions["workspace_id"] == application.workspace_id
+                or (
+                    permissions["workspace_id"] is None
+                    and import_export_config.restored_by
+                )
+            )
+        ):
+            self._save_permissions(integration, permissions)
 
         id_mapping["integrations"][serialized_integration["id"]] = integration.id
         # Each application of an import that uses a workspace integration carries

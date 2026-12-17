@@ -2,7 +2,7 @@ import abc
 import dataclasses
 import json
 from collections import defaultdict
-from functools import cached_property
+from functools import cached_property, partial
 from typing import (
     IO,
     TYPE_CHECKING,
@@ -25,6 +25,7 @@ from rest_framework.serializers import Serializer
 
 from baserow.contrib.database.constants import IMPORT_SERIALIZED_IMPORTING
 from baserow.core.auth_provider.registries import AuthenticationProviderTypeRegistry
+from baserow.core.cache import local_cache
 from baserow.core.exceptions import SubjectTypeNotExist
 from baserow.core.storage import ExportZipFile
 from baserow.core.utils import ChildProgressBuilder
@@ -2020,6 +2021,31 @@ class SubjectType(abc.ABC, Instance, ModelInstanceMixin):
 
         pass
 
+    def get_usage_delegate_members(
+        self, subject_ids: set[int], workspace: "Workspace", actors: set[Subject]
+    ) -> dict[int, set[int]]:
+        """Resolve users represented by grants of this type in the given workspace.
+
+        Direct grants can use the actors being checked instead of loading every
+        delegate in a policy. Other types resolve their subjects in bulk.
+        """
+        from baserow.core.handler import CoreHandler
+
+        resolved = CoreHandler.get_subjects(
+            [(self.type, subject_id) for subject_id in subject_ids], with_cache=True
+        )
+        subjects = [subject for subject in resolved.values() if subject is not None]
+        if not subjects:
+            return {}
+        valid = self.are_valid_usage_delegates(subjects, workspace)
+        return self.get_user_ids_included_in_subjects(
+            [
+                subject
+                for subject, allowed in zip(subjects, valid, strict=True)
+                if allowed
+            ]
+        )
+
     def get_user_ids_included_in_subjects(
         self, subjects: List[Subject]
     ) -> dict[int, set[int]]:
@@ -2051,6 +2077,56 @@ class SubjectTypeRegistry(Registry[SubjectType], ModelRegistryMixin[Any, Subject
 
     name = "subject"
     does_not_exist_exception_class = SubjectTypeNotExist
+
+    @staticmethod
+    def role_cache_key(actor_type: str, actor_id: int, workspace_id: int) -> str:
+        return f"workspace_role_{actor_type}_{actor_id}_{workspace_id}"
+
+    def get_workspace_role_uids_by_actor(self, actors, workspace, include_trash=False):
+        """Share live membership inputs between role checks and delegation checks."""
+        if include_trash:
+            return self._load_workspace_role_uids(actors, workspace, include_trash=True)
+        roles = None
+
+        def load(actor):
+            nonlocal roles
+            if roles is None:
+                roles = self._load_workspace_role_uids(actors, workspace)
+            return roles.get(actor)
+
+        return {
+            actor: local_cache.get(
+                self.role_cache_key(
+                    self.get_by_model(actor).type, actor.id, workspace.id
+                ),
+                partial(load, actor),
+            )
+            for actor in actors
+        }
+
+    def _load_workspace_role_uids(
+        self, actors, workspace: "Workspace", include_trash: bool = False
+    ):
+        """Return workspace role UIDs while batching actors by subject type."""
+
+        actors_by_subject_type = defaultdict(list)
+        for actor in actors:
+            actors_by_subject_type[self.get_by_model(actor)].append(actor)
+
+        role_uids_by_actor = {}
+        for subject_type, subjects in actors_by_subject_type.items():
+            role_uids_by_subject_id = subject_type.get_workspace_role_uids(
+                subjects, workspace, include_trash=include_trash
+            )
+            if role_uids_by_subject_id is not None:
+                role_uids_by_actor.update(
+                    {
+                        subject: role_uids_by_subject_id[subject.id]
+                        for subject in subjects
+                        if subject.id in role_uids_by_subject_id
+                    }
+                )
+        return role_uids_by_actor
 
     def get_by_content_type(self, content_type: "ContentType") -> SubjectType:
         """

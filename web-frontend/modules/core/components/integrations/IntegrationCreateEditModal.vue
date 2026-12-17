@@ -23,7 +23,7 @@
         :service-types="serviceTypes"
         :hidden-form-fields="
           create && actualIntegrationType.createsItself
-            ? ['usage_permissions']
+            ? ['usage_permissions', 'edit_permissions']
             : []
         "
         @submitted="submit"
@@ -109,7 +109,8 @@ export default {
       if (this.create) {
         return this.integrationType
       }
-      return this.integration?.can_associate === false ||
+      return this.integration?.can_edit === false ||
+        this.integration?.can_associate === false ||
         !this.integration?.type
         ? null
         : this.$registry.get('integration', this.integration.type)
@@ -192,6 +193,10 @@ export default {
         this.hide()
       } catch (error) {
         this.handleError(error, 'integration', {
+          ERROR_INTEGRATION_EDITOR_SELF_EXCLUSION: new ResponseErrorMessage(
+            this.$t('usagePermissions.selfExclusionTitle'),
+            this.$t('usagePermissions.selfExclusionMessage')
+          ),
           ERROR_INTEGRATION_CREDENTIAL_REQUIRED: new ResponseErrorMessage(
             this.$t('integrationCreateEditModal.credentialRequiredTitle'),
             this.$t('integrationCreateEditModal.credentialRequiredMessage')

@@ -53,7 +53,11 @@ from .ai_provider.models import (
 )
 from .chat_runs.models import ChatRun
 from .identities.models import IdentityUsagePermissions
-from .integrations.models import Integration, IntegrationUsagePermissions
+from .integrations.models import (
+    Integration,
+    IntegrationEditPermissions,
+    IntegrationUsagePermissions,
+)
 from .last_viewed.models import UserLastViewedItem
 from .managers import NoTrashManager
 from .mixins import (
@@ -90,6 +94,7 @@ __all__ = [
     "Integration",
     "IdentityUsagePermissions",
     "IntegrationUsagePermissions",
+    "IntegrationEditPermissions",
     "Service",
     "Notification",
     "BlacklistedToken",

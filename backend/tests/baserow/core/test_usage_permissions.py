@@ -476,6 +476,43 @@ def test_integration_read_preloads_association_inputs_for_serialization(
     ]
 
 
+@pytest.mark.parametrize("polymorphic", [False, True])
+@pytest.mark.parametrize("allowed", [False, True])
+@pytest.mark.django_db
+def test_association_check_precedes_integration_type_resolution(
+    data_fixture, mocker, polymorphic, allowed
+):
+    """Both paths check once and only resolve the type for permitted responses."""
+    from baserow.api.integrations.serializers import (
+        IntegrationSerializer,
+        PolymorphicIntegrationSerializer,
+    )
+
+    user = data_fixture.create_user()
+    integration = data_fixture.create_smtp_integration()
+    serializer_class = (
+        PolymorphicIntegrationSerializer if polymorphic else IntegrationSerializer
+    )
+    serializer = serializer_class(integration, context={"user": user})
+    check = mocker.patch.object(
+        IntegrationService, "can_associate", return_value=allowed
+    )
+    resolve = mocker.spy(
+        serializer, "get_type_from_instance" if polymorphic else "get_type"
+    )
+
+    payload = serializer.data
+
+    check.assert_called_once_with(user, integration)
+    if allowed:
+        resolve.assert_called_once()
+        assert payload["type"] == integration.get_type().type
+        assert payload["can_associate"] is True
+    else:
+        resolve.assert_not_called()
+        assert payload == {"id": integration.id, "can_associate": False}
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("count", [1, 20])
 def test_local_baserow_authorization_serialization_batches_distinct_identities(
@@ -908,7 +945,7 @@ def test_delegate_validation_ignores_primed_subject_cache(data_fixture, change):
 
 @pytest.mark.django_db
 def test_handlers_preload_policy_subjects_for_serialization(
-    data_fixture, django_assert_num_queries
+    data_fixture, django_assert_num_queries, mocker
 ):
     """Names use preloaded subjects without extra queries or changes to stored policies."""
     from baserow.api.integrations.serializers import IntegrationSerializer
@@ -923,12 +960,17 @@ def test_handlers_preload_policy_subjects_for_serialization(
     serializer = IntegrationSerializer
     policy = [person(delegate)]
     handler.set(owner, policy)
+    check = mocker.spy(IntegrationService, "get_association_permissions")
     response = IntegrationService().get_integration(admin, owner.id)
+    check.assert_not_called()
     context = {"user": admin}
     expected = [{**person(delegate), "subject_name": "Delegate"}]
+    output = serializer(response, context=context)
     with django_assert_num_queries(0):
-        payload = serializer(response, context=context).data
-    assert payload["usage_permissions"] == expected
+        field = output.fields["usage_permissions"]
+        assert field.to_representation(response.usage_permissions) == expected
+    assert output.data["usage_permissions"] == expected
+    check.assert_called_once_with(admin, [response])
     assert handler.get(response) == policy
     assert policy == [person(delegate)]
     assert (
@@ -985,6 +1027,54 @@ def test_association_operations_batch_mixed_actors_without_cache_n_plus_one(
         assert all(decisions[check] is (check.actor == allowed) for check in checks)
         counts.append(len(captured))
     assert counts[1] == counts[2]
+
+
+@pytest.mark.django_db
+def test_association_checks_and_filters_require_membership(data_fixture, settings):
+    """Open policies still require membership, including across workspace lists."""
+    from django.contrib.auth.models import AnonymousUser
+
+    from baserow.core.handler import CoreHandler
+    from baserow.core.integrations.models import Integration
+    from baserow.core.integrations.operations import AssociateIntegrationOperationType
+
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    outsider = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    other = data_fixture.create_workspace(user=admin)
+    shared = data_fixture.create_shared_application(workspace=workspace)
+    allowed = data_fixture.create_smtp_integration(application=shared)
+    restricted = data_fixture.create_smtp_integration(
+        application=shared, usage_permissions=[person(admin)]
+    )
+    foreign = data_fixture.create_smtp_integration(
+        application=data_fixture.create_shared_application(workspace=other)
+    )
+    handler = CoreHandler()
+    operation = AssociateIntegrationOperationType.type
+    local = Integration.objects.filter(application=shared)
+    for actor in (outsider, AnonymousUser()):
+        assert not association_allowed(allowed, actor)
+        assert not handler.filter_queryset(actor, operation, local, workspace).exists()
+
+    assert association_allowed(allowed, member)
+    assert not association_allowed(restricted, member)
+    assert not association_allowed(foreign, member)
+    assert list(
+        handler.filter_queryset(member, operation, local, workspace).values_list(
+            "id", flat=True
+        )
+    ) == [allowed.id]
+    visible = handler.filter_queryset_for_workspaces(
+        member, operation, Integration.objects.all(), [workspace, other]
+    )
+    assert list(visible.values_list("id", flat=True)) == [allowed.id]
+
+    settings.FEATURE_FLAGS = []
+    assert association_allowed(restricted, member)
+    assert not association_allowed(restricted, outsider)
+    assert not handler.filter_queryset(member, operation, local).exists()
 
 
 @pytest.mark.django_db
@@ -1056,3 +1146,174 @@ def test_serialization_refreshes_changed_integration_inputs(
         assert IntegrationSerializer(snapshot).data == denied
         IntegrationUsagePermissionsHandler.set(integration, None)
         assert IntegrationService.can_associate(member, snapshot)
+
+
+@pytest.mark.django_db
+def test_local_editors_keep_access_and_cannot_lock_themselves_out(
+    api_client, data_fixture
+):
+    """Policies restrict ordinary editors without letting delegates grant themselves rights."""
+    admin = data_fixture.create_user()
+    editor, token = data_fixture.create_user_and_token()
+    delegate, other_token = data_fixture.create_user_and_token()
+    excluded = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(
+        user=admin, members=[editor, delegate, excluded]
+    )
+    app = data_fixture.create_builder_application(workspace=workspace)
+    item = data_fixture.create_smtp_integration(application=app)
+    url = reverse("api:integrations:item", kwargs={"integration_id": item.id})
+    subjects = reverse(
+        "api:workspaces:usage_permissions_subjects",
+        kwargs={"workspace_id": workspace.id},
+    )
+    auth = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+    assert (
+        api_client.get(subjects, {"application_id": app.id}, **auth).status_code == 200
+    )
+    assert (
+        api_client.get(
+            subjects,
+            {"application_id": data_fixture.create_builder_application().id},
+            **auth,
+        ).status_code
+        == 401
+    )
+    result = api_client.patch(
+        url,
+        {"usage_permissions": [person(delegate)], "edit_permissions": [person(editor)]},
+        format="json",
+        **auth,
+    )
+    assert result.status_code == 200, result.json()
+    assert result.json()["can_edit"] and result.json()["can_associate"]
+    assert result.json()["edit_permissions"][0]["subject_id"] == editor.id
+    assert (
+        api_client.get(subjects, {"integration_id": item.id}, **auth).status_code == 200
+    )
+    for actor, use, edit in [
+        (editor, True, True),
+        (admin, True, True),
+        (delegate, True, False),
+        (excluded, False, False),
+    ]:
+        assert association_allowed(item, actor) is use
+        assert IntegrationService.can_edit(actor, item) is edit
+    for values in [
+        {"name": "New"},
+        {"edit_permissions": None},
+        {"usage_permissions": None},
+    ]:
+        assert (
+            api_client.patch(
+                url, values, format="json", HTTP_AUTHORIZATION=f"JWT {other_token}"
+            ).status_code
+            == 401
+        )
+    assert (
+        api_client.get(
+            subjects,
+            {"integration_id": item.id},
+            HTTP_AUTHORIZATION=f"JWT {other_token}",
+        ).status_code
+        == 401
+    )
+    with pytest.raises(PermissionException):
+        IntegrationService().delete_integration(delegate, item)
+    with pytest.raises(PermissionException):
+        IntegrationService().move_integration(delegate, item)
+    result = api_client.patch(
+        url,
+        {"edit_permissions": [person(delegate)], "usage_permissions": None},
+        format="json",
+        **auth,
+    )
+    assert result.status_code == 400
+    assert result.json()["error"] == "ERROR_INTEGRATION_EDITOR_SELF_EXCLUSION"
+    item.refresh_from_db()
+    assert item.edit_permissions == [person(editor)]
+    assert item.usage_permissions == [person(delegate)]
+    result = api_client.patch(url, {"edit_permissions": []}, format="json", **auth)
+    assert result.status_code == 200
+    assert result.json()["edit_permissions"] is None
+    assert association_allowed(item, excluded)
+
+
+@pytest.mark.django_db
+def test_local_policy_creation_and_admin_override(data_fixture):
+    """An admin may name other editors and still manage a restricted integration."""
+    from baserow.core.integrations.exceptions import IntegrationEditorSelfExclusion
+
+    admin = data_fixture.create_user()
+    editor = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[editor])
+    app = data_fixture.create_builder_application(workspace=workspace)
+    service = IntegrationService()
+    integration_type = integration_type_registry.get("local_baserow")
+    with pytest.raises(IntegrationEditorSelfExclusion):
+        service.create_integration(
+            editor,
+            integration_type,
+            app,
+            name="Invalid",
+            edit_permissions=[person(admin)],
+        )
+    assert not app.integrations.exists()
+    item = service.create_integration(
+        admin,
+        integration_type,
+        app,
+        name="Valid",
+        edit_permissions=[person(editor)],
+        usage_permissions=[person(editor)],
+    )
+    assert service.can_edit(admin, item)
+    assert association_allowed(item, admin)
+    service.update_integration(admin, item, edit_permissions=[person(admin)])
+    assert not service.can_edit(editor, item)
+    assert association_allowed(item, editor)
+
+
+@pytest.mark.django_db
+def test_local_edit_permissions_are_batched(data_fixture, django_assert_num_queries):
+    """Both policies and effective rights must already be loaded for a list."""
+    from baserow.api.integrations.serializers import PolymorphicIntegrationSerializer
+    from baserow.core.cache import local_cache
+
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    app = data_fixture.create_builder_application(workspace=workspace)
+    for _ in range(10):
+        data_fixture.create_smtp_integration(
+            application=app,
+            usage_permissions=[person(admin)],
+            edit_permissions=[person(member)],
+        )
+    with local_cache.context():
+        items = IntegrationService().get_integrations(member, app)
+        with django_assert_num_queries(0):
+            payload = PolymorphicIntegrationSerializer(
+                items, many=True, context={"user": member}
+            ).data
+        assert len(payload) == 10
+        assert all(item["can_edit"] and item["can_associate"] for item in payload)
+
+
+@pytest.mark.django_db
+def test_restoring_an_integration_requires_edit_access(data_fixture):
+    """Trashing an integration must not discard its edit policy."""
+    from baserow.core.trash.handler import TrashHandler
+
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    app = data_fixture.create_builder_application(workspace=workspace)
+    item = data_fixture.create_smtp_integration(
+        application=app, edit_permissions=[person(admin)]
+    )
+    IntegrationService().delete_integration(admin, item)
+    with pytest.raises(PermissionException):
+        TrashHandler.restore_item(member, "integration", item.id)
+    TrashHandler.restore_item(admin, "integration", item.id)
+    assert not IntegrationService.can_edit(member, item)

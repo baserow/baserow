@@ -6,6 +6,7 @@ from baserow.core.exceptions import CannotCalculateIntermediateOrder, Permission
 from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.integrations.exceptions import (
+    IntegrationEditorSelfExclusion,
     IntegrationNotInSameApplication,
 )
 from baserow.core.integrations.handler import IntegrationHandler
@@ -38,12 +39,11 @@ from baserow.core.integrations.types import IntegrationForUpdate, UpdatedIntegra
 from baserow.core.integrations.usage_permissions import (
     IntegrationUsagePermissionsHandler,
 )
-from baserow.core.models import Application, SharedApplication, Workspace
+from baserow.core.models import Application, SharedApplication, User, Workspace
 from baserow.core.registries import application_type_registry
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.types import PermissionCheck
 from baserow.core.usage_permissions.handler import UsagePermissions
-from baserow.core.usage_permissions.types import UsagePolicy
 from baserow.core.utils import extract_undo_redo_values
 
 
@@ -51,31 +51,49 @@ class IntegrationService:
     def __init__(self):
         self.handler = IntegrationHandler()
 
-    def _validate_usage_permissions(
-        self,
+    @staticmethod
+    def _validate_permissions(
         user: AbstractUser,
         application: Application,
-        policy: UsagePolicy,
-        previous_policy: UsagePolicy = None,
+        values: dict,
+        integration: Integration | None = None,
     ) -> None:
-        """Only workspace administrators may restrict workspace integrations."""
-        from rest_framework import serializers
-
-        if not self.handler.is_shared_application(application):
-            if policy is None:
-                return
-            raise serializers.ValidationError(
-                {
-                    "usage_permissions": "Only workspace integrations have a usage policy."
-                }
-            )
-        CoreHandler().check_permissions(
-            user,
-            CreateIntegrationWorkspaceOperationType.type,
-            workspace=application.workspace,
-            context=application.workspace,
+        """Validate both policies and prevent an editor from locking themselves out."""
+        from baserow.core.usage_permissions.permission_manager import (
+            UsagePermissionsPermissionManagerType,
         )
-        UsagePermissions.validate(policy, application.workspace, previous_policy)
+
+        workspace = application.workspace
+        for field in ("usage_permissions", "edit_permissions"):
+            if field not in values:
+                continue
+            policy = values[field]
+            UsagePermissions.validate(
+                policy, workspace, getattr(integration, field, None), field_name=field
+            )
+            if (
+                field == "edit_permissions"
+                and policy
+                and not UsagePermissionsPermissionManagerType.allows_edit_policy(
+                    user, workspace, policy
+                )
+            ):
+                raise IntegrationEditorSelfExclusion()
+
+    @staticmethod
+    def can_edit(user: AbstractUser, integration: Integration) -> bool:
+        """Return the effective edit right for the current viewer."""
+        application = integration.application
+        workspace = application.workspace
+        if workspace is None or not isinstance(user, User):
+            return False
+        return CoreHandler().check_permissions(
+            user,
+            IntegrationHandler().get_update_operation(integration),
+            workspace=workspace,
+            context=integration,
+            raise_permission_exceptions=False,
+        )
 
     def get_default_integration(
         self, user: AbstractUser, application: Application, integration_type: str | None
@@ -199,7 +217,11 @@ class IntegrationService:
         current = IntegrationUsagePermissionsHandler.get_integrations(
             [integration.id]
         ).get(integration.id)
-        return current is not None and not current.usage_permissions
+        return (
+            current is not None
+            and not current.usage_permissions
+            and not current.edit_permissions
+        )
 
     @staticmethod
     def get_association_permissions(
@@ -247,7 +269,6 @@ class IntegrationService:
             context=integration,
         )
 
-        self.get_association_permissions(user, [integration])
         return integration
 
     def get_integrations(
@@ -451,10 +472,7 @@ class IntegrationService:
             context=context,
         )
 
-        if "usage_permissions" in kwargs:
-            self._validate_usage_permissions(
-                user, application, kwargs["usage_permissions"]
-            )
+        self._validate_permissions(user, application, kwargs)
         prepared_values = integration_type.prepare_values(
             kwargs, user, application=application
         )
@@ -569,19 +587,9 @@ class IntegrationService:
                 context=context,
             )
 
-        if "usage_permissions" in kwargs:
-            self._validate_usage_permissions(
-                user,
-                target_application or integration.application,
-                kwargs["usage_permissions"],
-                previous_policy=(
-                    IntegrationUsagePermissionsHandler.policy_model.objects.filter(
-                        integration_id=integration.id
-                    )
-                    .values_list("subjects", flat=True)
-                    .first()
-                ),
-            )
+        self._validate_permissions(
+            user, target_application or integration.application, kwargs, integration
+        )
 
         integration_type = integration.get_type()
 

@@ -1,12 +1,11 @@
 """Shared storage access, validation and evaluation of delegation policies."""
 
-from functools import partial
+from collections import defaultdict
 
 from django.db.models import Model, QuerySet
 
 from rest_framework import serializers
 
-from baserow.core.cache import local_cache
 from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.models import Workspace
 from baserow.core.registries import SubjectType, subject_type_registry
@@ -35,48 +34,38 @@ class UsagePermissions:
     policy_model: type[UsagePermissionsPolicy]
 
     @staticmethod
-    def get_roles(actors, workspace: Workspace) -> dict[tuple[int, int], str | None]:
-        """Resolve direct roles in one query on the first request-local miss."""
-        roles = None
+    def get_roles(actors, workspace: Workspace) -> dict[tuple[Model, int], str | None]:
+        """Resolve workspace roles for all actors in one batch."""
+        roles = subject_type_registry.get_workspace_role_uids_by_actor(
+            actors, workspace
+        )
+        return {(actor, workspace.id): role for actor, role in roles.items()}
 
-        def load(actor_id):
-            nonlocal roles
-            if roles is None:
-                roles = subject_type_registry.get("auth.User").get_workspace_role_uids(
-                    list(actors), workspace
-                )
-            return roles.get(actor_id)
+    @staticmethod
+    def get_delegate_members(
+        policies: list[UsagePolicy], workspace: Workspace, actors
+    ) -> dict[tuple[int, str, int], set[int]]:
+        """Resolve distinct delegates once per type, preserving their workspace scope."""
+        ids_by_type = defaultdict(set)
+        for policy in policies:
+            for entry in policy or []:
+                ids_by_type[entry["subject_type"]].add(entry["subject_id"])
 
-        return {
-            (actor.id, workspace.id): local_cache.get(
-                f"usage_role_{actor.id}_{workspace.id}", partial(load, actor.id)
-            )
-            for actor in actors
-        }
-
-    @classmethod
-    def get_team_members(
-        cls, policies: list[UsagePolicy]
-    ) -> dict[tuple[int, int], set[int]]:
-        """Resolve team grants in bulk, keeping each team's owning workspace."""
-        entries = [
-            entry
-            for policy in policies
-            for entry in policy or []
-            if entry["subject_type"] == "baserow_enterprise.Team"
-        ]
-        teams = list(cls.subjects(entries, with_cache=True).values())
-        if not teams:
-            return {}
-        team_type = subject_type_registry.get("baserow_enterprise.Team")
-        members = team_type.get_user_ids_included_in_subjects(teams)
-        return {(team.workspace_id, team.id): members[team.id] for team in teams}
+        members = {}
+        for subject_type in get_usage_subject_types():
+            ids = ids_by_type.get(subject_type.type)
+            if not ids:
+                continue
+            included = subject_type.get_usage_delegate_members(ids, workspace, actors)
+            for subject_id, user_ids in included.items():
+                members[workspace.id, subject_type.type, subject_id] = user_ids
+        return members
 
     @staticmethod
     def list_subjects(
         workspace: Workspace, search: str = ""
     ) -> QuerySet[Model, UsageSubject]:
-        """Build a searchable queryset of eligible workspace people and teams.
+        """Build a searchable queryset of eligible workspace delegates.
 
         Identity accounts are excluded. Results remain lazy and are ordered by
         display name, subject type and ID for deterministic pagination.
@@ -151,16 +140,19 @@ class UsagePermissions:
         policy: UsagePolicy,
         workspace: Workspace,
         previous_policy: UsagePolicy = None,
+        *,
+        field_name: str = "usage_permissions",
     ) -> None:
         """Validate delegate references against their authoritative workspace.
 
         An absent or empty policy allows everyone. Explicit policies may contain
-        only existing people or teams from this workspace, excluding identities.
+        only eligible delegates from this workspace, excluding identities.
         Existing references may remain when a delegate is no longer available.
 
         :param policy: The proposed delegate references.
         :param workspace: The workspace whose members may be selected.
         :param previous_policy: Stored references retained by an update, if any.
+        :param field_name: The request field to associate validation errors with.
         :raises serializers.ValidationError: If any reference is ineligible.
         """
         previous = {
@@ -192,7 +184,5 @@ class UsagePermissions:
             )
         if not valid:
             raise serializers.ValidationError(
-                {
-                    "usage_permissions": "Select existing people or teams in this workspace."
-                }
+                {field_name: "Select eligible delegates from this workspace."}
             )

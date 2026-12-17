@@ -50,3 +50,7 @@ class IntegrationNotInWorkspace(IntegrationNotUsable):
 
 class IntegrationTypeNotAllowed(IntegrationNotUsable):
     """Raised when an integration isn't of a type the referencing object accepts."""
+
+
+class IntegrationEditorSelfExclusion(Exception):
+    """The proposed policy would revoke the editor's own access."""

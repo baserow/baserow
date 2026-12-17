@@ -62,9 +62,17 @@ Permission checks are an ordered chain. Each backend permission manager can:
 
 If every manager passes through, the permission is denied by default.
 
-The order in `PERMISSION_MANAGERS` is part of the behavior. Place narrower or
-more specific managers before broad fallback managers such as `basic` when they
-must be able to allow or deny first.
+In `PERMISSION_MANAGERS`, the first explicit decision wins for each check.
+Place a manager that owns an operation after prerequisites such as workspace
+membership and before broad managers such as `role` and `basic`. Verify that
+earlier managers cannot grant it prematurely. Decide both allowed and denied
+cases for that operation and leave unrelated checks undecided. This avoids
+adding operation exclusions to downstream managers.
+
+Queryset filters accumulate unless explicitly stopped. For a final decision,
+return `(filtered_queryset, True)` even when every row is allowed. A custom
+`filter_queryset_for_workspaces` should stop per workspace. Test individual
+checks and list results for members and outsiders with and without RBAC.
 
 ## Backend Workflow
 

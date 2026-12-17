@@ -5,7 +5,11 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from baserow.core.cache import local_cache
-from baserow.core.integrations.models import Integration, IntegrationUsagePermissions
+from baserow.core.integrations.models import (
+    Integration,
+    IntegrationEditPermissions,
+    IntegrationUsagePermissions,
+)
 from baserow.core.integrations.signals import (
     integration_changed,
     integration_created,
@@ -69,6 +73,8 @@ def notify_integration_changed(
     )
 
 
+@receiver(post_save, sender=IntegrationEditPermissions)
+@receiver(post_delete, sender=IntegrationEditPermissions)
 @receiver(post_save, sender=IntegrationUsagePermissions)
 @receiver(post_delete, sender=IntegrationUsagePermissions)
 def invalidate_integration_policy(sender, instance, **kwargs):

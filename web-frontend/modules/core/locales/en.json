@@ -2234,14 +2234,40 @@
     "emptyTitle": "No invitation links yet",
     "emptyDescription": "Invitation links you can manage show up here. Create a link to the workspace from the invite button on the Members page, to a builder, table or view from its share dialog, or to a team from its members."
   },
+  "shareScope": {
+    "searchPlaceholder": "Search {subjects}, or type an email",
+    "searchSubjectsPlaceholder": "Search {subjects}",
+    "add": "Add",
+    "addAs": "Add {count} as {role}",
+    "inviteEmailDescription": "Gets {role} role on this {type} only - no workspace role",
+    "alreadyInvited": "An invitation is already pending on this {type}.\nYou can change its role in the list below instead of inviting again.",
+    "alreadyAssigned": "Already has a role on this {type}.\nYou can change it in the list below.",
+    "alreadyAdmin": "Admin of the {level}: already has full access to this {type}.\nTo restrict them, lower their {level} role first.",
+    "roleHere": "{role} here",
+    "adminHint": "Admin",
+    "noResults": "No {subjects} match. Type a full email address to invite someone new.",
+    "noSubjectResults": "No {subjects} match."
+  },
   "usagePermissions": {
     "sectionTitle": "Usage permission",
+    "onlyMe": "Only me",
+    "access": "Who has access?",
+    "integration": "integration",
+    "canEdit": "Can edit",
+    "canUse": "Can use",
+    "noAccess": "No access",
+    "existingEditors": "Existing editors only",
+    "selectToRestrict": "Selecting someone limits access to you, the people you select and workspace admins.",
+    "accessDescription": "Editors can also use this integration and manage access. Workspace admins always have access. Workspace and application roles still apply.",
+    "selfExclusionTitle": "You must keep edit access",
+    "selfExclusionMessage": "Include yourself in the selection or allow everyone with edit access.",
     "title": "Who can use it?",
-    "description": "Choose who can associate this integration with an application or service. Existing associations and access to their data are unaffected. Workspace administrators always have access.",
+    "description": "Workspace admins and anyone who can edit this integration can always use it. Existing associations and access to their data are unaffected.",
     "everyone": "Everyone in the workspace",
     "everyoneDescription": "All current and future workspace members.",
-    "search": "Search people and teams",
-    "loadError": "Unable to load people and teams.",
+    "search": "Search by name or email",
+    "loadError": "Unable to load available options.",
+    "unavailable": "Unavailable ({id})",
     "loadMore": "Load more"
   }
 }

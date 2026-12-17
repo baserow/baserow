@@ -136,6 +136,9 @@ def test_association_eligibility_preserves_app_only_consumer_access(
     enterprise_data_fixture, enable_enterprise, synced_roles
 ):
     from baserow.core.exceptions import PermissionException
+    from baserow.core.handler import CoreHandler
+    from baserow.core.integrations.models import Integration
+    from baserow.core.integrations.operations import AssociateIntegrationOperationType
     from baserow.core.integrations.service import IntegrationService
     from baserow.core.integrations.usage_permissions import (
         IntegrationUsagePermissionsHandler,
@@ -156,8 +159,25 @@ def test_association_eligibility_preserves_app_only_consumer_access(
         actor, workspace, role=Role.objects.get(uid="NO_ROLE_LOW_PRIORITY")
     )
     roles.assign_role(
-        actor, workspace, role=Role.objects.get(uid="BUILDER"), scope=consumer
+        actor,
+        workspace,
+        role=Role.objects.get(uid="BUILDER"),
+        scope=consumer.application_ptr,
     )
+
+    def visible_ids():
+        return list(
+            CoreHandler()
+            .filter_queryset(
+                actor,
+                AssociateIntegrationOperationType.type,
+                Integration.objects.filter(application=shared),
+                workspace,
+            )
+            .values_list("id", flat=True)
+        )
+
+    assert visible_ids() == [integration.id]
     service = IntegrationService()
     service.check_can_use_integration(actor, integration, consumer)
     with pytest.raises(PermissionException):
@@ -167,3 +187,70 @@ def test_association_eligibility_preserves_app_only_consumer_access(
     )
     with pytest.raises(PermissionException):
         service.check_can_use_integration(actor, integration, consumer)
+    assert visible_ids() == []
+    other = fixture.create_smtp_integration(application=shared)
+    assert visible_ids() == [other.id]
+
+
+@pytest.mark.django_db
+def test_editor_can_keep_access_through_a_team(
+    enterprise_data_fixture, enable_enterprise
+):
+    """An indirect grant counts for self-exclusion and follows membership changes."""
+    from baserow.core.integrations.exceptions import IntegrationEditorSelfExclusion
+
+    fixture = enterprise_data_fixture
+    admin = fixture.create_user()
+    member = fixture.create_user()
+    workspace = fixture.create_workspace(user=admin, members=[member])
+    team = fixture.create_team(workspace=workspace)
+    app = fixture.create_builder_application(workspace=workspace)
+    item = fixture.create_smtp_integration(
+        application=app,
+        usage_permissions=[{"subject_type": "auth.User", "subject_id": admin.id}],
+    )
+    policy = [{"subject_type": "baserow_enterprise.Team", "subject_id": team.id}]
+    service = IntegrationService()
+    with pytest.raises(IntegrationEditorSelfExclusion):
+        service.update_integration(member, item, edit_permissions=policy)
+    membership = fixture.create_subject(team=team, subject=member)
+    service.update_integration(member, item, edit_permissions=policy)
+    assert service.can_edit(member, item)
+    assert association_allowed(item, member)
+    membership.delete()
+    assert not service.can_edit(member, item)
+    assert not association_allowed(item, member)
+
+
+@pytest.mark.django_db
+def test_explicit_editor_still_requires_role_access(
+    enterprise_data_fixture, enable_enterprise, synced_roles
+):
+    """A policy entry cannot grant a missing application role."""
+    from baserow_enterprise.role.handler import RoleAssignmentHandler
+    from baserow_enterprise.role.models import Role
+
+    fixture = enterprise_data_fixture
+    admin = fixture.create_user()
+    member = fixture.create_user()
+    workspace = fixture.create_workspace(user=admin, members=[member])
+    app = fixture.create_builder_application(workspace=workspace)
+    item = fixture.create_smtp_integration(
+        application=app,
+        usage_permissions=[{"subject_type": "auth.User", "subject_id": admin.id}],
+        edit_permissions=[{"subject_type": "auth.User", "subject_id": member.id}],
+    )
+    roles = RoleAssignmentHandler()
+    roles.assign_role(
+        member, workspace, role=Role.objects.get(uid="NO_ROLE_LOW_PRIORITY")
+    )
+    assert not IntegrationService.can_edit(member, item)
+    assert not association_allowed(item, member)
+    roles.assign_role(
+        member,
+        workspace,
+        role=Role.objects.get(uid="BUILDER"),
+        scope=app.application_ptr,
+    )
+    assert IntegrationService.can_edit(member, item)
+    assert association_allowed(item, member)

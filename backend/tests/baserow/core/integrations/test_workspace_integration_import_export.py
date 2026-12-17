@@ -509,7 +509,8 @@ def test_snapshot_storage_preserves_references_but_restore_checks_current_policy
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("allowed", [False, True])
-def test_duplicating_an_element_checks_shared_integration_policy(data_fixture, allowed):
+@pytest.mark.parametrize("local", [False, True])
+def test_duplicating_an_element_checks_integration_policy(data_fixture, allowed, local):
     """Element action imports enforce delegation even with an explicit ID mapping."""
     from baserow.contrib.builder.elements.service import ElementService
     from baserow.core.integrations.usage_permissions import (
@@ -521,6 +522,12 @@ def test_duplicating_an_element_checks_shared_integration_policy(data_fixture, a
     workspace = data_fixture.create_workspace(user=admin, members=[member])
     integration = _workspace_integration(data_fixture, workspace, admin)
     builder = data_fixture.create_builder_application(workspace=workspace)
+    if local:
+        integration = data_fixture.create_local_baserow_integration(
+            application=builder,
+            user=admin,
+            edit_permissions=[{"subject_type": "auth.User", "subject_id": admin.id}],
+        )
     page = data_fixture.create_builder_page(builder=builder)
     button = data_fixture.create_builder_button_element(page=page)
     service = data_fixture.create_local_baserow_upsert_row_service(
@@ -546,3 +553,33 @@ def test_duplicating_an_element_checks_shared_integration_policy(data_fixture, a
     )
     service.refresh_from_db()
     assert service.integration_id == integration.id
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("snapshot_copy", [False, True])
+def test_internal_application_copies_keep_local_permissions(
+    data_fixture, snapshot_copy
+):
+    """Local ACLs survive a duplicate and a round trip through snapshot storage."""
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    app = data_fixture.create_builder_application(workspace=workspace)
+    policy = [{"subject_type": "auth.User", "subject_id": admin.id}]
+    data_fixture.create_smtp_integration(
+        application=app, usage_permissions=policy, edit_permissions=policy
+    )
+    if snapshot_copy:
+        snapshot = data_fixture.create_snapshot(
+            snapshot_from_application=app, name="snap", created_by=admin
+        )
+        SnapshotHandler().perform_create(snapshot, Progress(total=100))
+        snapshot.refresh_from_db()
+        copy = SnapshotHandler().perform_restore(
+            snapshot, Progress(total=100), restored_by=admin
+        )
+    else:
+        copy = CoreHandler().duplicate_application(admin, app)
+    item = copy.integrations.get()
+    assert item.usage_permissions == policy
+    assert item.edit_permissions == policy

@@ -154,6 +154,17 @@ describe('Builder IntegrationSettings', () => {
     }
   )
 
+  test('a delegate can see the integration without management actions', async () => {
+    const wrapper = await mountSettings({
+      permissions: ['workspace.create_integration'],
+      integrations: [
+        { ...smtpIntegration, can_associate: true, can_edit: false },
+      ],
+    })
+    expect(wrapper.text()).toContain(smtpIntegration.name)
+    expect(menuButtons(wrapper)).toHaveLength(0)
+  })
+
   test.each([
     { id: 11, can_associate: false },
     {
@@ -174,10 +185,7 @@ describe('Builder IntegrationSettings', () => {
       expect(wrapper.text()).not.toContain('Hidden canary')
       expect(wrapper.html()).not.toContain('hidden.example.com')
       expect(wrapper.html()).not.toContain('smtp.example.com')
-      await openMenu(wrapper)
-      expect(menuItem(wrapper, 'workspaceIntegrations.edit')).toBeUndefined()
-      expect(menuItem(wrapper, 'promoteIntegration.action')).toBeUndefined()
-      expect(menuItem(wrapper, 'workspaceIntegrations.delete')).toBeDefined()
+      expect(menuButtons(wrapper)).toHaveLength(0)
       expect(
         wrapper.findComponent({ name: 'IntegrationCreateEditModal' }).exists()
       ).toBe(false)

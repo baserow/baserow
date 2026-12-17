@@ -50,6 +50,11 @@ export class SubjectType extends Registerable {
     return true
   }
 
+  /** Matches the backend subject type's can_be_usage_delegate capability. */
+  get canBeUsageDelegate() {
+    return false
+  }
+
   /**
    * Whether a subject of this type can be a member of a team. It must match the
    * `SUPPORTED_SUBJECT_TYPES` of the enterprise team handler in the backend.
@@ -194,6 +199,10 @@ export class UserSubjectType extends SubjectType {
 
   get iconClass() {
     return 'iconoir-user'
+  }
+
+  get canBeUsageDelegate() {
+    return true
   }
 
   get canJoinTeam() {

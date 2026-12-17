@@ -326,6 +326,7 @@ export default {
     },
     canUpdate(integration) {
       return (
+        integration.can_edit !== false &&
         integration.can_associate !== false &&
         !!integration.type &&
         this.$hasPermission(
@@ -336,10 +337,13 @@ export default {
       )
     },
     canDelete(integration) {
-      return this.$hasPermission(
-        'workspace.integration.delete',
-        integration,
-        this.workspace.id
+      return (
+        integration.can_edit !== false &&
+        this.$hasPermission(
+          'workspace.integration.delete',
+          integration,
+          this.workspace.id
+        )
       )
     },
     canManage(integration) {

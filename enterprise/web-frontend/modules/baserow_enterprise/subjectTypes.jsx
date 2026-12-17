@@ -21,6 +21,10 @@ export class TeamSubjectType extends SubjectType {
     return 'baserow-icon-team'
   }
 
+  get canBeUsageDelegate() {
+    return true
+  }
+
   get holdsRolesDirectly() {
     return false
   }

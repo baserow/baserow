@@ -173,6 +173,11 @@
           >
             {{ option.disabledHint }}
           </span>
+          <i
+            v-else-if="addOnSelect"
+            class="iconoir-plus"
+            aria-hidden="true"
+          ></i>
           <Checkbox
             v-else
             :checked="isSelected(option)"
@@ -237,7 +242,9 @@ export function extractEmails(text) {
  * The parent decides what is disabled and
  * why, so the input needs to know nothing about members, identities or invitations.
  *
- * With `selectionOnly`, `modelValue` controls the selected options and updates
+ * With `selectionOnly` and roles, picking a subject emits `add` immediately
+ * with the chosen role. The parent displays those grants in its access list.
+ * Without roles, `selectionOnly` uses `modelValue` for the selection and updates
  * immediately, without a submit button or new email picks. Search changes are
  * emitted for callers loading remote options. An `exclusive` option replaces
  * other picks, and picking a normal option removes any exclusive one.
@@ -334,6 +341,10 @@ export default {
     }
   },
   computed: {
+    // A role picker adds each selection directly to the access list.
+    addOnSelect() {
+      return this.selectionOnly && this.roles.length > 0
+    },
     invitationBatchLimit() {
       const limit = Number(this.$config.public.baserowInvitationBatchLimit)
       return Number.isInteger(limit) && limit > 0 ? limit : 5
@@ -497,7 +508,7 @@ export default {
     selected: {
       deep: true,
       handler(value) {
-        if (!this.selectionOnly) return
+        if (!this.selectionOnly || this.addOnSelect) return
         if (!value.length && this.emptySelectionOption) {
           this.selected = [this.emptySelectionOption]
           return
@@ -646,6 +657,12 @@ export default {
     },
     toggle(option) {
       if (option.disabledReason) {
+        return
+      }
+      if (this.addOnSelect) {
+        this.$emit('add', [option], this.roleUid)
+        this.query = ''
+        this.close()
         return
       }
       if (this.isSelected(option)) {

@@ -22,6 +22,7 @@ from baserow.api.integrations.errors import (
     ERROR_INTEGRATION_CANNOT_MOVE_TO_APPLICATION,
     ERROR_INTEGRATION_CREDENTIAL_REQUIRED,
     ERROR_INTEGRATION_DOES_NOT_EXIST,
+    ERROR_INTEGRATION_EDITOR_SELF_EXCLUSION,
     ERROR_INTEGRATION_NOT_IN_SAME_APPLICATION,
 )
 from baserow.api.integrations.serializers import (
@@ -53,6 +54,7 @@ from baserow.core.integrations.exceptions import (
     IntegrationCannotMoveToApplication,
     IntegrationCredentialRequired,
     IntegrationDoesNotExist,
+    IntegrationEditorSelfExclusion,
     IntegrationNotInSameApplication,
 )
 from baserow.core.integrations.handler import IntegrationHandler
@@ -142,6 +144,7 @@ class IntegrationsView(APIView):
             400: get_error_schema(
                 [
                     "ERROR_REQUEST_BODY_VALIDATION",
+                    "ERROR_INTEGRATION_EDITOR_SELF_EXCLUSION",
                 ]
             ),
             404: get_error_schema(["ERROR_APPLICATION_DOES_NOT_EXIST"]),
@@ -152,6 +155,7 @@ class IntegrationsView(APIView):
         {
             ApplicationDoesNotExist: ERROR_APPLICATION_DOES_NOT_EXIST,
             ApplicationOperationNotSupported: ERROR_APPLICATION_OPERATION_NOT_SUPPORTED,
+            IntegrationEditorSelfExclusion: ERROR_INTEGRATION_EDITOR_SELF_EXCLUSION,
         }
     )
     @validate_body_custom_fields(
@@ -266,6 +270,7 @@ class IntegrationView(APIView):
             400: get_error_schema(
                 [
                     "ERROR_REQUEST_BODY_VALIDATION",
+                    "ERROR_INTEGRATION_EDITOR_SELF_EXCLUSION",
                     "ERROR_INTEGRATION_CREDENTIAL_REQUIRED",
                     "ERROR_INTEGRATION_CANNOT_MOVE_TO_APPLICATION",
                     "ERROR_APPLICATION_OPERATION_NOT_SUPPORTED",
@@ -289,6 +294,7 @@ class IntegrationView(APIView):
                 ERROR_INTEGRATION_CANNOT_MOVE_TO_APPLICATION
             ),
             ApplicationOperationNotSupported: ERROR_APPLICATION_OPERATION_NOT_SUPPORTED,
+            IntegrationEditorSelfExclusion: ERROR_INTEGRATION_EDITOR_SELF_EXCLUSION,
         }
     )
     @require_request_data_type(dict)

@@ -1,6 +1,7 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import IntegrationCreateEditModal from '@baserow/modules/core/components/integrations/IntegrationCreateEditModal'
 import { flushPromises } from '@vue/test-utils'
+import UsagePermissionsForm from '@baserow/modules/core/components/settings/UsagePermissionsForm'
 import IntegrationEditForm from '@baserow/modules/core/components/integrations/IntegrationEditForm'
 import OAuthAccountForm from '@baserow/modules/integrations/oauthAccount/components/OAuthAccountForm'
 import {
@@ -19,6 +20,93 @@ describe('IntegrationCreateEditModal', () => {
 
   afterEach(async () => {
     await testApp.afterEach()
+  })
+
+  test('one picker controls use and edit access without allowing self-exclusion', async () => {
+    const application = {
+      id: 8,
+      workspace: { id: 2, permissions: 'MEMBER' },
+      integrations: [],
+    }
+    testApp.store.state.auth.user = { id: 1, first_name: 'Ada' }
+    const integration = {
+      id: 4,
+      name: 'Local',
+      type: 'local_baserow',
+      can_edit: true,
+      usage_permissions: null,
+    }
+    application.integrations = [integration]
+    testApp.mock
+      .onGet('/workspaces/2/usage-permissions-subjects/')
+      .reply(200, {
+        count: 1,
+        results: [
+          { subject_type: 'auth.User', subject_id: 2, subject_name: 'Lin' },
+        ],
+      })
+    const wrapper = await testApp.mount(IntegrationCreateEditModal, {
+      props: { application, integration },
+    })
+    wrapper.vm.show()
+    await flushPromises()
+    const form = wrapper.findComponent(IntegrationEditForm)
+    const fields = form.findAllComponents(UsagePermissionsForm)
+    expect(fields).toHaveLength(1)
+    expect(wrapper.findAll('.invite-input__input')).toHaveLength(1)
+    expect(fields[0].props('scope')).toEqual({ integration_id: 4 })
+    await fields[0]
+      .findAll('button')
+      .find((button) => button.text() === 'usagePermissions.onlyMe')
+      .trigger('click')
+    expect(form.vm.values.edit_permissions).toEqual([
+      { subject_type: 'auth.User', subject_id: 1, subject_name: 'Ada' },
+    ])
+    expect(form.vm.values.usage_permissions).toEqual(
+      form.vm.values.edit_permissions
+    )
+    const field = fields[0]
+    const list = field.findComponent({ name: 'ScopeAccessList' })
+    expect(
+      list.props('items').map((item) => [item.name, item.roleUid])
+    ).toEqual([
+      ['usagePermissions.everyone', 'none'],
+      ['Ada', 'edit'],
+    ])
+    await field.find('.invite-input__input').trigger('focus')
+    await field.find('.invite-input__item').trigger('click')
+    await flushPromises()
+    expect(form.vm.values.usage_permissions).toEqual([
+      { subject_type: 'auth.User', subject_id: 1, subject_name: 'Ada' },
+      { subject_type: 'auth.User', subject_id: 2, subject_name: 'Lin' },
+    ])
+    expect(list.props('items').map((item) => item.roleUid)).toEqual([
+      'none',
+      'edit',
+      'use',
+    ])
+    expect(list.props('items')[1].disabled).toBe(true)
+    const roleSelector = list.findAllComponents({
+      name: 'ScopeRoleSelector',
+    })[2]
+    await roleSelector.find('a').trigger('click')
+    await flushPromises()
+    const edit = roleSelector
+      .findAll('.context__menu-item-link')
+      .find((link) => link.text().includes('usagePermissions.canEdit'))
+    await edit.trigger('click')
+    await flushPromises()
+    expect(
+      form.vm.values.edit_permissions.map((entry) => entry.subject_id)
+    ).toEqual([1, 2])
+    expect(list.props('items')[1].disabled).toBe(false)
+    list.vm.$emit('role-updated', list.props('items')[1], 'use')
+    await flushPromises()
+    form.vm.touch()
+    await flushPromises()
+    expect(form.vm.getFirstErrorMessage('edit_permissions')).toBe(
+      'usagePermissions.selfExclusionTitle'
+    )
   })
 
   test('only sends values changed from the initial form values on update', async () => {
@@ -117,7 +205,7 @@ describe('IntegrationCreateEditModal', () => {
 
     expect(
       wrapper.findComponent(IntegrationEditForm).props('hiddenFormFields')
-    ).toEqual(['usage_permissions'])
+    ).toEqual(['usage_permissions', 'edit_permissions'])
     const buttons = document.body.querySelectorAll('.actions--right button')
     expect([...buttons].map((b) => b.textContent.trim())).not.toContain(
       'action.create'

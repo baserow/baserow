@@ -1902,7 +1902,6 @@ BASEROW_IMPORT_EXPORT_TABLE_ROWS_COUNT_LIMIT = int(
 
 PERMISSION_MANAGERS = [
     "workspace_role_availability",
-    "usage_permissions",
     "view_ownership",
     "core",
     "setting_operation",
@@ -1914,6 +1913,8 @@ PERMISSION_MANAGERS = [
     "element_visibility",
     "allow_public_builder",
     "member",
+    # Association decisions require membership and must be final before RBAC.
+    "usage_permissions",
     "token",
     "agent_participation",
     "write_field_values",

@@ -9,31 +9,32 @@ from baserow.api.applications.serializers import (
 )
 from baserow.api.polymorphic import PolymorphicSerializer
 from baserow.api.usage_permissions.serializers import UsagePermissionsField
+from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.integrations.models import Integration
 from baserow.core.integrations.registries import integration_type_registry
 from baserow.core.integrations.service import IntegrationService
 
 
-class IntegrationSerializer(serializers.ModelSerializer):
-    """
-    Basic integration serializer mostly for returned values.
-    """
-
-    usage_permissions = UsagePermissionsField(read_only=True)
-    can_associate = serializers.BooleanField(read_only=True)
-
-    @classmethod
-    def for_user(cls, user, integration: Integration):
-        """Serialize one typed integration with the caller's association decision."""
-        return integration_type_registry.get_serializer(
-            integration, cls, context={"user": user}
-        )
+class IntegrationAssociationMixin:
+    """Check access once, before either serializer can expose the integration type."""
 
     def to_representation(self, instance: Integration) -> dict:
-        if not IntegrationService.can_associate(self.context.get("user"), instance):
+        user = self.context.get("user")
+        if not IntegrationService.can_associate(user, instance):
             return {"id": instance.id, "can_associate": False}
-        return {**super().to_representation(instance), "can_associate": True}
+        data = {**super().to_representation(instance), "can_associate": True}
+        if user is not None and feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            data["can_edit"] = IntegrationService.can_edit(user, instance)
+        return data
 
+
+class IntegrationFieldsSerializer(serializers.ModelSerializer):
+    """Fields shared by the direct and polymorphic integration responses."""
+
+    edit_permissions = UsagePermissionsField(read_only=True)
+    can_edit = serializers.BooleanField(read_only=True, required=False)
+    usage_permissions = UsagePermissionsField(read_only=True)
+    can_associate = serializers.BooleanField(read_only=True)
     type = serializers.SerializerMethodField(help_text="The type of the integration.")
 
     @extend_schema_field(OpenApiTypes.STR)
@@ -48,6 +49,8 @@ class IntegrationSerializer(serializers.ModelSerializer):
             "type",
             "name",
             "order",
+            "edit_permissions",
+            "can_edit",
             "usage_permissions",
             "can_associate",
         )
@@ -60,20 +63,25 @@ class IntegrationSerializer(serializers.ModelSerializer):
         }
 
 
-class PolymorphicIntegrationSerializer(PolymorphicSerializer):
+class IntegrationSerializer(IntegrationAssociationMixin, IntegrationFieldsSerializer):
+    @classmethod
+    def for_user(cls, user, integration: Integration):
+        """Serialize one typed integration with the caller's association decision."""
+        return integration_type_registry.get_serializer(
+            integration, cls, context={"user": user}
+        )
+
+
+class PolymorphicIntegrationSerializer(
+    IntegrationAssociationMixin, PolymorphicSerializer
+):
     """
     Polymorphic serializer for the integrations.
     """
 
-    base_class = IntegrationSerializer
+    base_class = IntegrationFieldsSerializer
     registry = integration_type_registry
     request = False
-
-    def to_representation(self, instance: Integration) -> dict:
-        data = super().to_representation(instance)
-        if data.get("can_associate") is False:
-            return {"id": data["id"], "can_associate": False}
-        return data
 
 
 class CreateIntegrationSerializer(serializers.ModelSerializer):
@@ -87,6 +95,7 @@ class CreateIntegrationSerializer(serializers.ModelSerializer):
         required=True,
         help_text="The type of the integration.",
     )
+    edit_permissions = UsagePermissionsField()
     usage_permissions = UsagePermissionsField()
     before_id = serializers.IntegerField(
         required=False,
@@ -96,10 +105,11 @@ class CreateIntegrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Integration
-        fields = ("before_id", "type", "name", "usage_permissions")
+        fields = ("before_id", "type", "name", "usage_permissions", "edit_permissions")
 
 
 class UpdateIntegrationSerializer(serializers.ModelSerializer):
+    edit_permissions = UsagePermissionsField()
     usage_permissions = UsagePermissionsField()
     application_id = serializers.IntegerField(
         required=False,
@@ -110,7 +120,7 @@ class UpdateIntegrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Integration
-        fields = ("name", "application_id", "usage_permissions")
+        fields = ("name", "application_id", "usage_permissions", "edit_permissions")
         extra_kwargs = {
             "name": {"required": False},
         }

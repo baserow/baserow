@@ -335,6 +335,19 @@ class UserSubjectType(SubjectType):
 
         return SubjectUserSerializer(model_instance, **kwargs)
 
+    def get_usage_delegate_members(
+        self, subject_ids: set[int], workspace: Workspace, actors: set[Subject]
+    ) -> dict[int, set[int]]:
+        # The role check already verifies workspace membership. Only matching
+        # actors can receive a direct grant, and identities represent no users.
+        users = [
+            actor
+            for actor in actors
+            if isinstance(actor, User) and actor.id in subject_ids
+        ]
+        load_user_types(users)
+        return self.get_user_ids_included_in_subjects(users)
+
     def get_users_included_in_subject(
         self, subject: AbstractUser
     ) -> List[AbstractUser]:

@@ -4,13 +4,14 @@ export default (client) => ({
    * @param {number} workspaceId
    * @param {number} page One-based page number.
    * @param {string} search
+   * @param {Object} scope Application or integration being configured.
    * @returns {Promise<import('axios').AxiosResponse>}
    */
-  fetchSubjects(workspaceId, page, search) {
+  fetchSubjects(workspaceId, page, search, scope = {}) {
     return client.get(
       `/workspaces/${workspaceId}/usage-permissions-subjects/`,
       {
-        params: { page, search, size: 50 },
+        params: { ...scope, page, search, size: 50 },
       }
     )
   },

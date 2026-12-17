@@ -14,6 +14,10 @@ describe('TeamSubjectType', () => {
     },
   })
 
+  test('offers teams as usage delegates', () => {
+    expect(subjectType.canBeUsageDelegate).toBe(true)
+  })
+
   test('resolves a team id', () => {
     expect(subjectType.getId({ id: 1 })).toBe(1)
   })
