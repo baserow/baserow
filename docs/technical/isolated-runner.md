@@ -70,7 +70,7 @@ and negotiates `baserow-runner/1` through ALPN before sending any inputs.
 Restart clients and supervisors after rotating certificates. A TLS proxy
 must pass the connection through to the supervisor. For Docker Compose,
 mount the client files at the configured paths inside every calling service.
-The single-host Unix overlay below is unnecessary for remote clients.
+Remote clients can leave the local Compose profile disabled.
 
 To distribute calls, use a comma-separated list such as
 `tls://runner-a.internal:9000,tls://runner-b.internal:9000`. Each client
@@ -117,24 +117,32 @@ Discovery uses the base settings and inherits absolute Python source paths,
 `BASEROW_ENTERPRISE_CODE_RUNNER_DEFAULT_TYPE`. Restart the
 supervisor after changing function registrations.
 
-For single-host Docker Compose, use backend images built from the same revision
-with the runner installed. Pre-create an empty host directory owned by the
-container user (default UID 9999) with mode 0700. Set
-`BASEROW_ISOLATED_RUNNER_DIR` to its absolute host path. The optional overlay sets
-the socket path for the backend and main Celery worker, mounts the directory
-read-only in those clients and runs the supervisor without network access.
+### Docker Compose on one host
 
-```bash
-docker compose -f docker-compose.yml -f docker-compose.isolated-runner.yml up -d
+Both `docker-compose.yml` and `docker-compose.no-caddy.yml` include the optional
+`isolated-runner` profile. Use backend images built from the same revision.
+Compose starts the supervisor without network access. The supervisor writes
+its socket to a named volume mounted read-only in Django and Celery containers.
+
+The profile starts the service. Operators choose which endpoint callers use.
+For local execution through the supervisor, add both lines to `.env` and run
+`docker compose up -d`. Append `isolated-runner` to any existing profile list.
+
+```dotenv
+COMPOSE_PROFILES=isolated-runner
+BASEROW_ISOLATED_RUNNER_URL=unix:///run/baserow-isolated-runner/runner.sock
 ```
 
-Mount the same directory and set the socket path for any additional dispatch
-workers on the same machine. Unix sockets cannot span hosts through network
-filesystems. To stop using the shared runner, set the shared URL to
-`inline://`, clear the dedicated URL and socket, and restart callers before
-stopping the supervisor. Send SIGTERM or
-SIGINT to drain current calls, reap children and unlink the socket. A lock
-prevents two supervisors from claiming the same socket after a crash.
+Alternatively, set the URL and run `docker compose --profile isolated-runner up -d`.
+Check the socket from the backend container with
+`docker compose exec backend python -m baserow_isolated_runner.server --check /run/baserow-isolated-runner/runner.sock`.
+
+To switch back, set the shared URL to `inline://`, clear any dedicated endpoint,
+and recreate the callers before stopping the supervisor. Use
+`docker compose --profile isolated-runner stop isolated-runner` and remove the
+profile from `COMPOSE_PROFILES`. SIGTERM and SIGINT drain calls, reap workers
+and unlink the socket. A lock prevents two supervisors from claiming the
+same socket.
 
 ## Enterprise JavaScript execution
 

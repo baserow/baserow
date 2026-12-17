@@ -623,6 +623,12 @@ capped at execution time if the server maximum is reduced.
 
 ### Isolated runner
 
+The [Docker Compose profile](../technical/isolated-runner.md#docker-compose-on-one-host)
+`isolated-runner` starts the optional container. It leaves client routing unchanged.
+Set `BASEROW_ISOLATED_RUNNER_URL=unix:///run/baserow-isolated-runner/runner.sock`
+and recreate the backend and Celery containers to use it. Set the URL to
+`inline://` to run locally while the supervisor remains available.
+
 | Environment variable | Description | Default |
 | --- | --- | --- |
 | `BASEROW_ISOLATED_RUNNER_URL` | Shared [runner endpoint](../technical/isolated-runner.md#run-on-a-separate-host). Use `inline://`, `unix:///absolute/path` or `tls://host:port`. A comma-separated list of TLS URLs rotates calls across runners. Overrides the shared mode and socket settings. | Empty |

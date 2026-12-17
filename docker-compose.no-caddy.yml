@@ -338,6 +338,32 @@ x-backend-variables:
   BASEROW_SEMANTIC_SEARCH_MAX_RESULTS:
 
 services:
+  # Enable the profile and set the client URL together as shown in .env.example.
+  isolated-runner:
+    image: baserow/backend:3.0.1
+    profiles: ["isolated-runner"]
+    entrypoint: ["python", "-m", "baserow_isolated_runner.server"]
+    command: ["/run/baserow-isolated-runner/runner.sock"]
+    environment:
+      BASEROW_OSS_ONLY:
+      FEATURE_FLAGS:
+      BASEROW_ENTERPRISE_CODE_RUNNER_DEFAULT_TYPE:
+      BASEROW_ENTERPRISE_CODE_RUNNER_WASMTIME_EXECUTABLE:
+      BASEROW_ENTERPRISE_CODE_RUNNER_QUICKJS_WASM_PATH:
+      BASEROW_ENTERPRISE_CODE_RUNNER_TIMEOUT_SECONDS:
+      BASEROW_ENTERPRISE_CODE_RUNNER_MEMORY_LIMIT_BYTES:
+      BASEROW_ENTERPRISE_CODE_RUNNER_FUEL_LIMIT:
+    init: true
+    network_mode: none
+    restart: unless-stopped
+    volumes:
+      - isolated_runner:/run/baserow-isolated-runner
+    healthcheck:
+      test: ["CMD", "python", "-m", "baserow_isolated_runner.server", "--check", "/run/baserow-isolated-runner/runner.sock"]
+      interval: 5s
+      timeout: 2s
+      retries: 5
+
   backend:
     image: baserow/backend:3.0.1
     restart: unless-stopped
@@ -346,10 +372,16 @@ services:
     environment:
       <<: *backend-variables
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_started
+      redis:
+        condition: service_started
+      isolated-runner:
+        condition: service_healthy
+        required: false
     volumes:
       - media:/baserow/media
+      - isolated_runner:/run/baserow-isolated-runner:ro
     networks:
       local:
 
@@ -440,9 +472,14 @@ services:
           "/baserow/backend/docker/docker-entrypoint.sh celery-worker-healthcheck",
         ]
     depends_on:
-      - backend
+      backend:
+        condition: service_started
+      isolated-runner:
+        condition: service_healthy
+        required: false
     volumes:
       - media:/baserow/media
+      - isolated_runner:/run/baserow-isolated-runner:ro
     networks:
       local:
 
@@ -466,6 +503,7 @@ services:
       - backend
     volumes:
       - media:/baserow/media
+      - isolated_runner:/run/baserow-isolated-runner:ro
     networks:
       local:
 
@@ -481,6 +519,7 @@ services:
       - backend
     volumes:
       - media:/baserow/media
+      - isolated_runner:/run/baserow-isolated-runner:ro
     networks:
       local:
 
@@ -577,6 +616,7 @@ services:
       local:
 
 volumes:
+  isolated_runner:
   pgdata:
   media:
   mox_data:
