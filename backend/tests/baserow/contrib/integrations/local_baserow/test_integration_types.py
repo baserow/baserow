@@ -624,3 +624,54 @@ def test_legacy_agent_import_is_rejected_without_reauthorizing(data_fixture):
             {"import_workspace_id": application.workspace_id},
         )
     assert not application.integrations.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("count", [1, 20])
+def test_application_copy_batches_identity_permissions(data_fixture, count):
+    """The copy checks every distinct identity in a single membership/policy query."""
+    from baserow.core.identities.models import IdentityUsagePermissions
+    from baserow.core.identities.usage_permissions import (
+        IdentityUsagePermissionsHandler,
+    )
+
+    admin = data_fixture.create_user()
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    application = data_fixture.create_builder_application(workspace=workspace)
+    expected = {}
+    original = {}
+    for index in range(count):
+        identity = data_fixture.create_identity(workspace=workspace)
+        delegate = member if index % 2 else admin
+        IdentityUsagePermissionsHandler.set(
+            identity, [{"subject_type": "auth.User", "subject_id": delegate.id}]
+        )
+        name = f"Integration {index}"
+        data_fixture.create_local_baserow_integration(
+            application=application, name=name, authorized_identity=identity
+        )
+        original[name] = identity.id
+        expected[name] = identity.id if delegate == member else member.id
+
+    with local_cache.context(), CaptureQueriesContext(connection) as queries:
+        copy = CoreHandler().duplicate_application(member, application)
+
+    assert (
+        len(
+            [
+                query
+                for query in queries
+                if IdentityUsagePermissions._meta.db_table in query["sql"]
+            ]
+        )
+        == 1
+    )
+    assert {
+        item.name: item.specific.authorized_subject_id
+        for item in copy.integrations.all()
+    } == expected
+    assert {
+        item.name: item.specific.authorized_subject_id
+        for item in application.integrations.all()
+    } == original

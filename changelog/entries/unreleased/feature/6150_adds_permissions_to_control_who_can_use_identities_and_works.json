@@ -1,6 +1,6 @@
 {
     "type": "feature",
-    "message": "Adds permissions to control who can use or edit integrations",
+    "message": "Adds permissions to control who can use identities and who can use or edit integrations",
     "issue_origin": "github",
     "issue_number": 6150,
     "domain": "core",

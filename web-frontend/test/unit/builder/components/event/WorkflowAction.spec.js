@@ -277,53 +277,45 @@ describe('WorkflowAction integration lifecycle', () => {
       })
       expect(warning()).toBe(false)
 
-      handlers.integration_deleted(
-        { store },
-        { integration_id: 5, application_id: owner.id }
-      )
+      let responseIntegrations = []
+      testApp.mock
+        .onGet(`application/${owner.id}/integrations/`)
+        .reply(() => [200, responseIntegrations])
+      const context = { store, app: { $hasPermission: () => true } }
+      const event = { integration_id: integration.id, application_id: owner.id }
+
+      await handlers.integration_deleted(context, event)
       await nextTick()
       expect(warning()).toBe(true)
 
-      handlers.integration_created({ store }, { integration })
+      responseIntegrations = [integration]
+      await handlers.integration_created(context, event)
       await nextTick()
       expect(warning()).toBe(false)
 
-      handlers.integration_updated(
-        { store },
-        { integration: { ...integration, authorized_subject: null } }
-      )
+      responseIntegrations = [{ ...integration, authorized_subject: null }]
+      await handlers.integration_updated(context, event)
       await nextTick()
       expect(warning()).toBe(true)
 
-      handlers.integration_updated(
-        { store },
-        {
-          integration: {
-            ...integration,
-            authorized_subject: { id: 1, type: 'auth.User' },
-          },
-        }
-      )
+      responseIntegrations = [integration]
+      await handlers.integration_updated(context, event)
       await nextTick()
       expect(warning()).toBe(false)
 
       if (shared) {
-        // It now belongs to another app, so this builder must stop using it.
-        handlers.integration_updated(
-          { store },
-          {
-            integration: { ...integration, application_id: 300 },
-          }
-        )
+        // A move removes it from the previous owner's REST response.
+        responseIntegrations = []
+        await handlers.integration_updated(context, {
+          ...event,
+          application_id: 300,
+          previous_application_id: owner.id,
+        })
         await nextTick()
         expect(warning()).toBe(true)
 
-        handlers.integration_updated(
-          { store },
-          {
-            integration: { ...integration, application_id: owner.id },
-          }
-        )
+        responseIntegrations = [integration]
+        await handlers.integration_updated(context, event)
         await nextTick()
         expect(warning()).toBe(false)
       }

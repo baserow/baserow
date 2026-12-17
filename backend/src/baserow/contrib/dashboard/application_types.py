@@ -20,6 +20,7 @@ from baserow.contrib.integrations.local_baserow.integration_types import (
 from baserow.core.deferred_callbacks import deferred_callback_context
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.registries import integration_type_registry
+from baserow.core.integrations.service import IntegrationService
 from baserow.core.models import Application, Workspace
 from baserow.core.registries import ApplicationType, ImportExportConfig
 from baserow.core.storage import ExportZipFile
@@ -104,7 +105,7 @@ class DashboardApplicationType(ApplicationType):
         be imported via the `import_serialized`.
         """
 
-        self.cache = {}
+        cache = {}
 
         serialized_integrations = [
             IntegrationHandler().export_integration(
@@ -112,7 +113,7 @@ class DashboardApplicationType(ApplicationType):
                 import_export_config=import_export_config,
                 files_zip=files_zip,
                 storage=storage,
-                cache=self.cache,
+                cache=cache,
             )
             for i in IntegrationHandler().get_integrations(dashboard)
         ]
@@ -125,7 +126,7 @@ class DashboardApplicationType(ApplicationType):
                 import_export_config=import_export_config,
                 files_zip=files_zip,
                 storage=storage,
-                cache=self.cache,
+                cache=cache,
             )
             for widget in widgets
         ]
@@ -138,7 +139,7 @@ class DashboardApplicationType(ApplicationType):
                 import_export_config=import_export_config,
                 files_zip=files_zip,
                 storage=storage,
-                cache=self.cache,
+                cache=cache,
             )
             for data_source in data_sources
         ]
@@ -175,7 +176,7 @@ class DashboardApplicationType(ApplicationType):
         Imports a dashboard application exported by the `export_serialized` method.
         """
 
-        self.cache = {}
+        import_cache = {}
         serialized_integrations = serialized_values.pop("integrations")
         serialized_data_sources = serialized_values.pop("data_sources")
         serialized_widgets = serialized_values.pop("widgets")
@@ -208,12 +209,17 @@ class DashboardApplicationType(ApplicationType):
             application.description = description
             application.save()
 
+        import_cache["copy_binding_permissions"] = (
+            IntegrationService.get_copy_binding_permissions(
+                application.workspace, serialized_integrations, import_export_config
+            )
+        )
         for serialized_integration in serialized_integrations:
             IntegrationHandler().import_integration(
                 application,
                 serialized_integration,
                 id_mapping,
-                cache=self.cache,
+                cache=import_cache,
                 files_zip=files_zip,
                 storage=storage,
                 import_export_config=import_export_config,
@@ -227,7 +233,7 @@ class DashboardApplicationType(ApplicationType):
                 id_mapping,
                 files_zip,
                 storage,
-                self.cache,
+                import_cache,
                 import_export_config=import_export_config,
             )
             data_source_progress.increment()
@@ -240,7 +246,7 @@ class DashboardApplicationType(ApplicationType):
                 id_mapping,
                 files_zip,
                 storage,
-                self.cache,
+                import_cache,
             )
             imported_widgets.append(imported_widget)
             widgets_progress.increment()

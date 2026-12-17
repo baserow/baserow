@@ -1,4 +1,5 @@
 from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
+from baserow.core.identities.operations import AssociateIdentityOperationType
 from baserow.core.integrations.operations import (
     AssociateIntegrationOperationType,
     DeleteIntegrationOperationType,
@@ -50,6 +51,8 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
             for entry in policy
         )
 
+    association_operations = {AssociateIntegrationOperationType.type, AssociateIdentityOperationType.type}
+
     edit_operations = {
         UpdateIntegrationOperationType.type,
         DeleteIntegrationOperationType.type,
@@ -74,6 +77,50 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
             ),
         )
 
+    def _check_identities(self, checks, integrations, workspace, enabled):
+        """Check both direct identity associations and bindings used by integrations.
+
+        A binding can belong to a different workspace. Resolve its membership and
+        delegates there before checking the integration's own access policy.
+        """
+        from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
+        from baserow.core.integrations.handler import IntegrationHandler
+        from baserow.core.user.identity import is_identity
+
+        subjects = IntegrationHandler.get_usage_subjects(
+            [integrations[c.context.id] for c in checks if c.operation_name == AssociateIntegrationOperationType.type and c.context.id in integrations]
+        )
+        identities = {}
+        for check in checks:
+            if check.operation_name == AssociateIdentityOperationType.type:
+                identities[check] = check.context.user_id
+            elif check.operation_name == AssociateIntegrationOperationType.type:
+                subject = subjects.get(check.context.id)
+                if is_identity(subject):
+                    identities[check] = subject.id
+
+        memberships = IdentityUsagePermissionsHandler.get_memberships(identities.values())
+        actors = {check.actor for check in identities if isinstance(check.actor,User)}
+        role_uids = {}
+        delegate_members = {}
+        if enabled:
+            policies = [IdentityUsagePermissionsHandler.get(row.user) for rows in memberships.values() for row in rows]
+            if any(policies):
+                for owner in {row.workspace for rows in memberships.values() for row in rows}:
+                    role_uids.update(UsagePermissions.get_roles(actors,owner))
+                    delegate_members.update(UsagePermissions.get_delegate_members(policies,owner,actors))
+
+        decisions = {}
+        for check,identity_id in identities.items():
+            rows = memberships[identity_id]
+            valid = check.actor in actors and len(rows) == 1 and is_identity(rows[0].user)
+            if valid and check.operation_name == AssociateIdentityOperationType.type:
+                valid = check.context.workspace_id == rows[0].workspace_id == workspace.id
+            if valid and enabled:
+                valid = self._allows_policy(IdentityUsagePermissionsHandler.get(rows[0].user),check.actor,rows[0].workspace,role_uids=role_uids,delegate_members=delegate_members)
+            decisions[check] = valid
+        return decisions
+
     def check_multiple_permissions(self, checks, workspace=None, include_trash=False):
         """Restrict edits before RBAC and allow association for effective editors."""
         from baserow.core.exceptions import PermissionDenied
@@ -88,7 +135,7 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
         supported = [
             check
             for check in checks
-            if check.operation_name == AssociateIntegrationOperationType.type
+            if check.operation_name in self.association_operations
             or (enabled and check.operation_name in self.edit_operations)
         ]
         if not supported:
@@ -96,7 +143,7 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
         if workspace is None:
             return {check: PermissionDenied(check.actor) for check in supported}
         integrations = IntegrationUsagePermissionsHandler.get_integrations(
-            check.context.id for check in supported
+            check.context.id for check in supported if check.operation_name != AssociateIdentityOperationType.type
         )
         policies = [
             policy
@@ -112,9 +159,13 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
                 policies, workspace, actors
             )
 
+        identity_decisions = self._check_identities(supported, integrations, workspace, enabled)
         result = {}
         editor_checks = {}
         for check in supported:
+            if check.operation_name == AssociateIdentityOperationType.type or not identity_decisions.get(check, True):
+                result[check] = True if identity_decisions[check] else PermissionDenied(check.actor)
+                continue
             integration = integrations.get(check.context.id)
             if (
                 check.actor not in actors
@@ -164,7 +215,7 @@ class UsagePermissionsPermissionManagerType(PermissionManagerType):
         """Stop for association checks, but let role managers further restrict edits."""
         from baserow.core.types import PermissionCheck
 
-        association = operation_name == AssociateIntegrationOperationType.type
+        association = operation_name in self.association_operations
         if not association and (
             operation_name not in self.edit_operations
             or not feature_flag_is_enabled(FF_USAGE_PERMISSIONS)

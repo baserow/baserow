@@ -40,7 +40,7 @@ from baserow.core.integrations.usage_permissions import (
     IntegrationUsagePermissionsHandler,
 )
 from baserow.core.models import Application, SharedApplication, User, Workspace
-from baserow.core.registries import application_type_registry
+from baserow.core.registries import ImportExportConfig, application_type_registry
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.types import PermissionCheck
 from baserow.core.usage_permissions.handler import UsagePermissions
@@ -94,6 +94,44 @@ class IntegrationService:
             context=integration,
             raise_permission_exceptions=False,
         )
+
+    @staticmethod
+    def get_copy_binding_permissions(
+        workspace: Workspace | None,
+        serialized_integrations: list[dict],
+        import_export_config: ImportExportConfig | None,
+    ) -> dict[tuple[str, int], bool]:
+        """Check typed authorization references once per application copy or restore."""
+        from baserow.core.identities.service import IdentityService
+        from baserow.core.user.identity import is_identity
+
+        if (
+            workspace is None
+            or not import_export_config
+            or not import_export_config.is_duplicate
+        ):
+            return {}
+        references = set()
+        for item in serialized_integrations:
+            fields = integration_type_registry.get(item["type"]).usage_subject_fields
+            if fields and all(item.get(field) for field in fields):
+                references.add(tuple(item[field] for field in fields))
+        subjects = CoreHandler.get_subjects(references, include_trash=True)
+        identities = {
+            subject.id for subject in subjects.values() if is_identity(subject)
+        }
+        allowed = set()
+        if identities and IdentityService().can_copy_binding(
+            workspace, import_export_config
+        ):
+            actor = import_export_config.copied_by or import_export_config.restored_by
+            allowed = IdentityService.get_associable_identity_ids(
+                actor, workspace, identities
+            )
+        return {
+            reference: not is_identity(subject) or subject.id in allowed
+            for reference, subject in subjects.items()
+        }
 
     def get_default_integration(
         self, user: AbstractUser, application: Application, integration_type: str | None
@@ -212,16 +250,23 @@ class IntegrationService:
     @staticmethod
     def is_unrestricted(integration: Integration) -> bool:
         """Shared events can include details only when no recipient needs a grant."""
+        from baserow.core.identities.usage_permissions import (
+            IdentityUsagePermissionsHandler,
+        )
+        from baserow.core.user.identity import is_identity
+
         if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
             return True
         current = IntegrationUsagePermissionsHandler.get_integrations(
             [integration.id]
         ).get(integration.id)
-        return (
-            current is not None
-            and not current.usage_permissions
-            and not current.edit_permissions
-        )
+        if current is None or current.usage_permissions or current.edit_permissions:
+            return False
+        subject = IntegrationHandler.get_usage_subjects([current]).get(integration.id)
+        if not is_identity(subject):
+            return True
+        rows = IdentityUsagePermissionsHandler.get_memberships([subject.id])[subject.id]
+        return len(rows) == 1 and not IdentityUsagePermissionsHandler.get(rows[0].user)
 
     @staticmethod
     def get_association_permissions(

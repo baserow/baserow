@@ -145,6 +145,7 @@ class WorkspaceIdentitiesView(APIView, SearchableViewMixin, SortableViewMixin):
             queryset = queryset.order_by(*queryset.query.order_by, "id")
         paginator = PageNumberPagination(limit_page_size=200)
         page = paginator.paginate_queryset(queryset, request, view=self)
+        page = IdentityHandler().get_identities(base_queryset=page)
         serialized_identities = (
             identity_extension_type_registry.annotate_serialized_identities(
                 workspace, page, IdentitySerializer(page, many=True).data, request.user
@@ -204,7 +205,7 @@ class IdentityView(APIView):
         },
     )
     @transaction.atomic
-    @validate_body(UpdateIdentityRequestSerializer)
+    @validate_body(UpdateIdentityRequestSerializer, return_validated=True)
     @map_exceptions(
         {
             IdentityDoesNotExist: ERROR_IDENTITY_DOES_NOT_EXIST,
