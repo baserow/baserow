@@ -102,6 +102,25 @@ def test_a_member_previewing_a_private_dashboard_is_not_a_public_view(
 
 
 @pytest.mark.django_db
+def test_wrong_password_on_a_private_dashboard_is_not_a_public_auth_failure(
+    api_client, data_fixture, posthog_events
+):
+    user, token = data_fixture.create_user_and_token()
+    dashboard, _, _ = create_shared_dashboard(data_fixture, user, public=False)
+    protect_with_password(dashboard)
+
+    response = api_client.post(
+        public_auth_url(dashboard.slug),
+        {"password": "wrong-password"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_401_UNAUTHORIZED
+    assert posthog_events.named("public_dashboard_auth_failed") == []
+
+
+@pytest.mark.django_db
 def test_password_protected_views_and_failed_logins(
     api_client, data_fixture, posthog_events
 ):

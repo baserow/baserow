@@ -205,7 +205,8 @@ class PublicDashboardAuthView(APIView):
         )
 
         if not dashboard.check_public_password(data["password"]):
-            public_dashboard_auth_failed.send_robust(self, dashboard=dashboard)
+            if dashboard.public:
+                public_dashboard_auth_failed.send_robust(self, dashboard=dashboard)
             raise AuthenticationFailed()
 
         access_token = handler.encode_public_access_token(dashboard)
