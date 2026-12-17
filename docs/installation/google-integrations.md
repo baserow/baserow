@@ -1,19 +1,19 @@
 # Google integration setup
 
-Google integrations connect accounts for Gmail actions. They use Baserow's
+Google integrations connect accounts for Drive and Gmail. They use Baserow's
 [shared OAuth account integration](oauth-account-integrations.md), including sign-in,
 reconnection, token refresh, permissions, and the lifecycle of copied connections.
 Calendar actions, attachments, replies and sender aliases are not supported.
 
 ## Enable the feature
 
-Google integrations and Gmail actions are disabled by default. Add
+Google integrations and their services are disabled by default. Add
 `google-integration` to `FEATURE_FLAGS` on the backend, workers and frontend,
 then restart them. Preserve any other enabled flags. `FEATURE_FLAGS=*` also
-includes Google/Gmail, so remove the wildcard to disable this feature.
+includes Google services, so remove the wildcard to disable this feature.
 
-Turning the flag off hides Google/Gmail from creation menus and prevents account
-creation, OAuth sign-in and sending through existing integrations. Saved
+Turning the flag off hides Google services from creation menus and prevents account
+creation, OAuth sign-in and Drive or Gmail requests through existing integrations. Saved
 integrations and workflows remain stored for when the flag is enabled again.
 
 ## Before you start
@@ -28,7 +28,7 @@ You will create an **OAuth client ID** and a **client secret**. Baserow uses the
 credentials to request permission from the account that signs in. You do not need
 to create an API key or a service account for this integration.
 
-## Create a Google Cloud project and enable Gmail
+## Create a Google Cloud project and enable APIs
 
 1. Open the [Google Cloud console](https://console.cloud.google.com/).
    Start from the console rather than the optional Google Cloud free-trial signup.
@@ -36,8 +36,9 @@ to create an API key or a service account for this integration.
 3. Enter a name such as `Baserow Gmail Test`, then create the project.
 4. Select that project in the project selector. Keep it selected for the following
    configuration steps.
-5. Open **APIs & Services → Library**, search for **Gmail API**, open it and click
-   **Enable**. If the page offers **Manage**, it is already enabled.
+5. Open **APIs & Services → Library**, enable **Google Drive API** for Drive services
+   or **Gmail API** for Gmail actions. Enable both if needed. If the page offers
+   **Manage**, the API is already enabled.
 
 ## Configure the consent screen and test users
 
@@ -49,10 +50,11 @@ to create an API key or a service account for this integration.
    Keep the application in **Testing** rather than publishing it for general use.
 4. Under **Audience → Test users**, add the Google account you will sign in with
    from Baserow. This may differ from the account that owns the Cloud project.
-5. Under **Data Access → Add or remove scopes**, add:
+5. Under **Data Access → Add or remove scopes**, include the following scopes.
    - `openid`
    - `https://www.googleapis.com/auth/userinfo.email`
-   - `https://www.googleapis.com/auth/gmail.send`
+   - `https://www.googleapis.com/auth/gmail.send` for Gmail actions
+   - The Drive scopes below for the operations you use
 6. Save the configuration. Do not add Calendar or mailbox-reading scopes for the
    Gmail send action.
 
@@ -155,6 +157,91 @@ disconnecting, and how published and other copies retain their connection.
 
 Gmail permission is requested incrementally. Declining it leaves Gmail sending
 unavailable until it is granted. No sign-in starts during public action execution.
+
+## Google Drive
+
+Use the Google integration in the application or automation that will run the
+service. Select the connection in the editor and grant the requested permission.
+The account must have access to each file and destination. Use the same OAuth
+client when you grant additional permissions. Publish again after reconnecting.
+
+| Operation | Incremental scope |
+| --- | --- |
+| List or search, get metadata, new and updated file triggers | `https://www.googleapis.com/auth/drive.metadata.readonly` |
+| Download or export PDF | `https://www.googleapis.com/auth/drive.readonly` |
+| Upload, copy or create a folder | `https://www.googleapis.com/auth/drive.file` |
+
+The per-file write grant works with files and folders authorized for this OAuth
+app, including files the app created. Pasting an ID alone doesn't authorize an
+existing file. The two read scopes are restricted. Review Google's
+[Drive scope and verification requirements](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
+before offering these services to external users.
+
+### Files and folders
+
+Builder data sources and the Dashboard data source API support the four reads.
+Dashboard widgets that require a specific aggregation cannot display arbitrary
+Drive files. Builder workflow actions, Automation actions and database service
+buttons support reads and writes. Keep the IDs and filters of private data
+sources under the editor's control. Public inputs used in a file ID formula can
+let a visitor select other files accessible to the connected account.
+
+- List files by name prefix, exact MIME type, and direct parent folder ID.
+  For folders use `application/vnd.google-apps.folder`. Leave the shared drive ID
+  empty for the personal corpus, or enter one shared drive ID to search that
+  drive. The folder filter is independent of the drive ID. Paging starts at the
+  beginning or an optional Drive page token. Each dispatch reads up to five
+  pages of 100 files and returns up to 100 records (50 by default).
+- Get metadata by file ID. Use the returned `id`, `name`, `mimeType`,
+  `webViewLink` (when available), timestamps and `parents` in later formulas.
+- Download binary files or export supported Workspace files as PDF. The
+  `content` value is Base64 and `contentType` describes those bytes. The
+  metadata still describes the original Drive file.
+- Upload a single Baserow file value. A URL alone is insufficient. Supply a
+  name to override the file name. Copy takes a source file ID and an optional
+  new name. Create folder requires a name. For a shared drive destination,
+  specify a parent folder there or use the shared drive ID for its root.
+- Uploads and downloads are limited to 5 MB each. JSON responses are limited
+  to 2 MB. A smaller installation HTTP response limit takes precedence.
+  After a write times out, check Drive before manually retrying or configuring
+  workflow retries. The first request may have succeeded.
+
+### New and updated file triggers
+
+Run migrations, Celery beat and workers consuming the `export` and
+`automation_workflow` queues. No public webhook or channel renewal is needed.
+Choose **New file** or **Updated file**, set optional folder, shared drive and
+MIME filters, then test and publish. Samples and on-demand runs use a recent
+matching file and leave the published cursor alone. A full test runs subsequent
+actions and can modify real data.
+
+The first successful poll after publication or resume takes a
+[Drive change-feed baseline](https://developers.google.com/workspace/drive/api/guides/manage-changes).
+It sends no historical events. Changes before this check can be missed. Keep
+the worker clock synchronized. Beat checks once per minute, scheduling up to
+100 due subscriptions. Each reads one page of up to 25 changes. Allow a minute
+or two between polls and longer under load, after quota errors or during catch-up.
+
+- **New file** requires a creation timestamp after the baseline and fires once
+  per matching file ID. Sharing an older file won't qualify. A file created
+  after the baseline can first match when later shared or moved into the folder.
+- **Updated file** requires a modification timestamp later than both creation
+  and the baseline. A file version is delivered at most once per subscription.
+  A move or permission change can surface a new version of an already modified
+  file. Multiple edits can collapse into one snapshot.
+- Matching uses current parents and MIME type. Moves out of scope, removals,
+  trashed files and changes without accessible file metadata are skipped.
+  This feed cannot reconstruct every edit or prove when a file became visible.
+
+The worker checkpoints after the page is accepted. A failed page retries with
+backoff and honors quota delays. Accepted file versions are recorded with their
+workflow histories, so replay skips those versions. Delivery means the workflow
+start was recorded. Check run history for execution errors and the export worker
+logs for subscription errors. A failed downstream action does not rewind Drive.
+Pausing discards the cursor. Disabling, replacing or deleting the workflow
+retires its subscription. Disconnecting or replacing the originating sign-in
+stops polling even though published actions have their own connection copy.
+After changing the sign-in or permissions, reconnect and republish.
 
 ## Hosted OAuth verification
 

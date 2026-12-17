@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Adds Google Drive file actions and automation triggers for new and updated files",
+    "issue_origin": "github",
+    "issue_number": 7222,
+    "domain": "integration",
+    "bullet_points": [],
+    "created_at": "2026-12-17"
+}
