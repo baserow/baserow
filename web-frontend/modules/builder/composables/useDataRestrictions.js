@@ -1,5 +1,10 @@
 import { computed, inject, unref } from 'vue'
 import {
+  getExplorerActions,
+  getPageSourceIndex,
+} from '@baserow/modules/builder/utils/explorerData'
+import { getFormInputRestriction } from '@baserow/modules/builder/utils/formInputScope'
+import {
   CurrentRecordDataProviderType,
   DataSourceDataProviderType,
   FormDataProviderType,
@@ -56,31 +61,17 @@ export function useDataRestrictions(inheritedContext, props) {
   const inOptionSuffix = computed(
     () => applicationContext.value.expressionLocation === 'optionSuffix'
   )
-  const positions = computed(
-    () =>
-      new Map(
-        $store.getters['element/getElementsOrdered'](
-          applicationContext.value.page
-        ).map(({ id }, i) => [id, i])
-      )
-  )
-  const visibilityTargets = computed(() => {
-    const { page, element } = applicationContext.value
-    const descendants = $store.getters['element/getDescendants'](page, element)
-    return new Set([element.id, ...descendants.map(({ id }) => id)])
-  })
 
-  // Order in the store reflects moves immediately, before the server replies.
-  // Shared sources run first. A shared owner's page is not the active page.
-  const sources = computed(() => {
-    const index = new Map()
-    for (const owner of pages.value) {
-      for (const source of owner?.dataSources || []) {
-        index.set(String(source.id), { source, order: index.size, owner })
-      }
+  // Shared sources run first. Within a page use the same live order as
+  // the schema and sample lookup, including while a move is pending.
+  const sourceIndexes = computed(() => pages.value.map(getPageSourceIndex))
+
+  function findSource(id) {
+    for (const index of sourceIndexes.value) {
+      const match = index.get(id)
+      if (match) return match
     }
-    return index
-  })
+  }
 
   function restriction(
     provider,
@@ -101,8 +92,8 @@ export function useDataRestrictions(inheritedContext, props) {
   function sourceRestriction(id, showOrder) {
     const { dataSource, page } = applicationContext.value
     if (!dataSource?.id) return
-    const candidate = sources.value.get(id)
-    const current = sources.value.get(String(dataSource.id))
+    const candidate = findSource(id)
+    const current = findSource(String(dataSource.id))
     if (!candidate || !current) return
 
     if (candidate === current) {
@@ -119,7 +110,10 @@ export function useDataRestrictions(inheritedContext, props) {
         explanation: $i18n.t('dataRestrictions.sourceShared'),
       })
     }
-    if (candidate.order > current.order) {
+    if (
+      candidate.owner.id === current.owner.id &&
+      candidate.order > current.order
+    ) {
       const item = restriction(sourceType, id, candidate.source.name, {
         reason: 'sourceOrder',
         targetId: dataSource.id,
@@ -157,76 +151,33 @@ export function useDataRestrictions(inheritedContext, props) {
         explanation: $i18n.t('dataRestrictions.inputOptionSuffix'),
       })
     }
-    const { page, element, dataScope } = applicationContext.value
-    if (page.shared) {
-      return restriction(formType, input.id, inputName(input), {
-        reason: 'inputShared',
-        tag: $i18n.t('dataRestrictions.inputSharedTag'),
-        explanation: $i18n.t('dataRestrictions.inputShared'),
-      })
-    }
-    if (!element) return
-    if (input.page_id && input.page_id !== page.id) {
-      return restriction(formType, input.id, inputName(input), {
-        reason: 'sharedInput',
-        tag: $i18n.t('dataRestrictions.inputSharedTag'),
-        explanation: $i18n.t('dataRestrictions.sharedInput'),
-      })
-    }
-
-    const repeatId = $registry
-      .get('builderDataProvider', formType)
-      .getInaccessibleRepeat(element, input)
-    if (repeatId) {
-      const repeat = $store.getters['element/getElementById'](page, repeatId)
+    const decision = getFormInputRestriction(
+      $store,
+      applicationContext.value,
+      input
+    )
+    if (!decision) return
+    const { reason, targetId } = decision
+    const { page, element } = applicationContext.value
+    const params = {}
+    if (reason === 'inputRepeat') {
+      const repeat = $store.getters['element/getElementById'](page, targetId)
       if (!repeat) return
       const name = $registry.get('element', repeat.type).name
       const suffix =
         repeat.schema_property ||
-        sources.value.get(String(repeat.data_source_id))?.source.name
-      return restriction(formType, input.id, inputName(input), {
-        reason: 'inputRepeat',
-        targetId: repeatId,
-        tag: $i18n.t('dataRestrictions.inputRepeatTag'),
-        explanation: $i18n.t('dataRestrictions.inputRepeat', {
-          target: suffix ? `${name} - ${suffix}` : name,
-        }),
-      })
+        findSource(String(repeat.data_source_id))?.source.name
+      params.target = suffix ? `${name} - ${suffix}` : name
+    } else if (reason === 'inputOrder') {
+      params.target = inputName(element)
     }
-    if (
-      applicationContext.value.expressionLocation === 'visibility' &&
-      visibilityTargets.value.has(input.id)
-    ) {
-      return restriction(formType, input.id, inputName(input), {
-        reason: 'inputVisibility',
-        tag: $i18n.t('dataRestrictions.inputVisibilityTag'),
-        explanation: $i18n.t('dataRestrictions.inputVisibility'),
-      })
-    }
-    if (
-      dataScope &&
-      !dataScope.includeTargetDescendants &&
-      element.id === input.id
-    ) {
-      return restriction(formType, input.id, inputName(input), {
-        reason: 'inputSelf',
-        tag: $i18n.t('dataRestrictions.inputSelfTag'),
-        explanation: $i18n.t('dataRestrictions.inputSelf'),
-      })
-    }
-    if (
-      dataScope?.onlyPrecedingFormData &&
-      positions.value.get(input.id) > positions.value.get(element.id)
-    ) {
-      return restriction(formType, input.id, inputName(input), {
-        reason: 'inputOrder',
-        targetId: element.id,
-        tag: $i18n.t('dataRestrictions.inputOrderTag'),
-        explanation: $i18n.t('dataRestrictions.inputOrder', {
-          target: inputName(element),
-        }),
-      })
-    }
+    const tag = reason === 'sharedInput' ? 'inputShared' : reason
+    return restriction(formType, input.id, inputName(input), {
+      reason,
+      targetId,
+      tag: $i18n.t(`dataRestrictions.${tag}Tag`),
+      explanation: $i18n.t(`dataRestrictions.${reason}`, params),
+    })
   }
 
   const pageParameters = computed(() => {
@@ -290,7 +241,7 @@ export function useDataRestrictions(inheritedContext, props) {
   }
 
   const actions = computed(() => {
-    const { page, element, workflowAction } = applicationContext.value
+    const { element, workflowAction } = applicationContext.value
     if (
       inDataSource.value ||
       !workflowAction?.id ||
@@ -299,12 +250,7 @@ export function useDataRestrictions(inheritedContext, props) {
     ) {
       return new Map()
     }
-    const sorted = $store.getters[
-      'builderWorkflowAction/getElementWorkflowActions'
-    ](page, element.id)
-    return new Map(
-      sorted.map((action, index) => [String(action.id), { action, index }])
-    )
+    return getExplorerActions($store, applicationContext.value).all
   })
 
   const currentAction = computed(() =>
@@ -397,9 +343,11 @@ export function useDataRestrictions(inheritedContext, props) {
       location = filterForm
         ? $i18n.t('dataRestrictions.sourceFilter', { name })
         : $i18n.t('dataRestrictions.source', { name })
-      for (const id of sources.value.keys()) {
-        const item = sourceRestriction(id, showDataSourceOrder)
-        if (item) items.push(item)
+      for (const index of sourceIndexes.value) {
+        for (const id of index.keys()) {
+          const item = sourceRestriction(id, showDataSourceOrder)
+          if (item) items.push(item)
+        }
       }
     } else if (currentAction.value) {
       location = $i18n.t('dataRestrictions.action', { name: actionName.value })

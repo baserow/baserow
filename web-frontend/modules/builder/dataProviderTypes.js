@@ -8,6 +8,7 @@ import {
   isPlaceholderSampleData,
 } from '@baserow/modules/core/utils/samplePreview'
 
+import { getFormInputRestriction } from '@baserow/modules/builder/utils/formInputScope'
 import { defaultValueForParameterType } from '@baserow/modules/builder/utils/params'
 import {
   DATA_SCOPES,
@@ -757,34 +758,18 @@ export class CurrentRecordDataProviderType extends DataProviderType {
 }
 
 export class FormDataProviderType extends DataProviderType {
-  /**
-   * The editor compares complete namespace segments: Repeat 1 isn't an
-   * ancestor of Repeat 10. Keep runtime value lookup and dispatch unchanged.
-   */
-  getInaccessibleRepeat(target, input) {
-    const namespace = this.app.$store.getters['element/getElementNamespacePath']
-    const targetPath = namespace(target)
-    return namespace(input).find((id, i) => targetPath[i] !== id)
-  }
-
-  /**
-   * Validates that a form input is available to the formula's element: it must
-   * be in the element's namespace path and comply with its data scope (see
-   * `formElementsInNamespacePath`).
-   */
   isValid(pathParts, applicationContext) {
     if (!applicationContext?.element) {
       return super.isValid(pathParts)
     }
-
-    const [elementId] = pathParts
-    return this.formElementsInNamespacePath(
-      applicationContext,
-      applicationContext.element
-    ).some(
-      (element) =>
-        String(element.id) === elementId &&
-        !this.getInaccessibleRepeat(applicationContext.element, element)
+    const input = this.app.$store.getters['element/getElementById'](
+      applicationContext.page,
+      pathParts[0]
+    )
+    return (
+      !!input &&
+      this.app.$registry.get('element', input.type).isFormElement &&
+      !getFormInputRestriction(this.app.$store, applicationContext, input)
     )
   }
 
@@ -832,6 +817,9 @@ export class FormDataProviderType extends DataProviderType {
   }
 
   /**
+   * Runtime evaluation and dispatch keep the historical namespace prefix
+   * comparison for published applications. Editor paths use getFormInputRestriction.
+   *
    * Responsible for filtering down an array of page elements to only those that
    * are form elements, and are in the same 'element namespace path' as one another.
    * For example:
@@ -868,7 +856,7 @@ export class FormDataProviderType extends DataProviderType {
    * @param {Object} targetElement - The target element object.
    * @returns {Array} The filtered array of form elements in the same namespace as the target.
    */
-  formElementsInNamespacePath(applicationContext, targetElement) {
+  getRuntimeFormElements(applicationContext, targetElement) {
     const { page, dataScope = DATA_SCOPES.INCLUDE_TARGET_ELEMENT } =
       applicationContext
 
@@ -942,7 +930,7 @@ export class FormDataProviderType extends DataProviderType {
     const inputPath = namespace(element)
     if (
       !elementType.isFormElement ||
-      this.getInaccessibleRepeat(applicationContext.element, element)
+      getFormInputRestriction(this.app.$store, applicationContext, element)
     ) {
       return undefined
     }
@@ -966,7 +954,7 @@ export class FormDataProviderType extends DataProviderType {
       applicationContext.page
     )
 
-    const accessibleFormElements = this.formElementsInNamespacePath(
+    const accessibleFormElements = this.getRuntimeFormElements(
       applicationContext,
       targetElement
     )
@@ -994,33 +982,25 @@ export class FormDataProviderType extends DataProviderType {
   }
 
   getDataSchema(applicationContext) {
-    const { page, element: targetElement } = applicationContext
-    const accessibleFormElements = this.formElementsInNamespacePath(
-      applicationContext,
-      targetElement
-    ).filter((element) => !this.getInaccessibleRepeat(targetElement, element))
-    const positions = new Map(
-      this.app.$store.getters['element/getElementsOrdered'](page).map(
-        ({ id }, index) => [id, index + 1]
-      )
+    const { $store, $registry } = this.app
+    const elements = $store.getters['element/getElementsOrdered'](
+      applicationContext.page
     )
-    return {
-      type: 'object',
-      properties: Object.fromEntries(
-        accessibleFormElements.map((element) => {
-          const elementType = this.app.$registry.get('element', element.type)
-          const name = this.getInputName(element)
-          return [
-            element.id,
-            {
-              title: name,
-              order: positions.get(element.id),
-              ...elementType.getDataSchema(element, applicationContext),
-            },
-          ]
-        })
-      ),
-    }
+    const properties = {}
+    elements.forEach((element, index) => {
+      const type = $registry.get('element', element.type)
+      if (
+        !type.isFormElement ||
+        getFormInputRestriction($store, applicationContext, element)
+      )
+        return
+      properties[element.id] = {
+        title: this.getInputName(element),
+        order: index + 1,
+        ...type.getDataSchema(element, applicationContext),
+      }
+    })
+    return { type: 'object', properties }
   }
 
   getPathTitle(applicationContext, pathParts) {

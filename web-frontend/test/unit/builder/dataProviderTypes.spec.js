@@ -681,6 +681,7 @@ describe('Builder data provider types', () => {
     expect(provider.isValid(['4'], context)).toBe(false)
 
     context.element = context.page.elementMap[3]
+    expect(provider.getSampleValue(context, ['4'])).toBeUndefined()
     expect(provider.getDataSchema(context).properties).toEqual({})
     expect(provider.isValid(['4'], context)).toBe(false)
     expect(provider.getDataChunk(context, ['4'])).toBeNull()
@@ -1240,6 +1241,22 @@ describe('Builder data provider types', () => {
       recordIndexPath: [1],
     }
   }
+
+  test('the editor excludes Repeat 1 from Repeat 10 without changing runtime data', () => {
+    const provider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'form_data')
+    const context = nestedRepeat()
+    const { page, element } = context
+    page.elementMap[10] = { ...page.elementMap[1], id: 10 }
+    page.parentMap[element.id] = 10
+    element._.elementNamespacePath = [10]
+    page.orderedElements = Object.values(page.elementMap)
+    expect(formDataSchemaKeys(provider, context)).toEqual([])
+    expect(provider.isValid(['3'], context)).toBe(false)
+    expect(provider.getSampleValue(context, ['3'])).toBeUndefined()
+    expect(provider.getDataChunk(context, ['3'])).toBe('Parent')
+  })
 
   test('previews the sibling input at the requested row and the ancestor input at its own depth', () => {
     const provider = testApp
