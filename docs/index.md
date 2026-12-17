@@ -71,6 +71,8 @@ Baserow by following one the guides below:
   and how instance and workspace settings combine.
 * [Setup AI-assistant](installation/ai-assistant.md): A quick guide on how to setup the
   AI-assistant.
+* [Google integration setup](installation/google-integrations.md): Create a Google
+  Cloud project and OAuth web client, connect an account, and test sending Gmail.
 
 ## Baserow Tutorials
 
@@ -143,6 +145,7 @@ Everything related to contributing and developing for Baserow.
   and when to add your own.
 * [Metrics and Logs](./development/metrics-and-logs.md): How to work with metrics and logs
   to aid with monitoring Baserow as a developer.
+* [Product Analytics](./development/product-analytics.md): How to send PostHog events and what they may contain
 * [Backend Tests](development/running-tests.md): A guide on how to run python tests for the backend.
 
 ## Plugins

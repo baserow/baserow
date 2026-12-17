@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix emptying the trash failing on tables and single select fields",
+    "issue_origin": "github",
+    "issue_number": 7117,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-10"
+}

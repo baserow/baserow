@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix copying a database token or an invite link showing Copied! when the browser refused the copy",
+    "issue_origin": "github",
+    "issue_number": 7168,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}

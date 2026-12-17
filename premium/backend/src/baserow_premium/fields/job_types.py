@@ -12,7 +12,11 @@ from django.db.models import Exists, OuterRef, QuerySet
 from loguru import logger
 from rest_framework import serializers
 
-from baserow.api.errors import ERROR_GROUP_DOES_NOT_EXIST, ERROR_USER_NOT_IN_GROUP
+from baserow.api.errors import (
+    ERROR_GROUP_DOES_NOT_EXIST,
+    ERROR_PERMISSION_DENIED,
+    ERROR_USER_NOT_IN_GROUP,
+)
 from baserow.api.generative_ai.errors import ERROR_MODEL_DOES_NOT_BELONG_TO_TYPE
 from baserow.config.db_routers import set_db_alias
 from baserow.contrib.database.api.fields.errors import ERROR_FIELD_DOES_NOT_EXIST
@@ -30,7 +34,11 @@ from baserow.core.ai_provider.resolution import (
     clear_ai_provider_state_cache,
     get_ai_provider_state,
 )
-from baserow.core.exceptions import UserNotInWorkspace, WorkspaceDoesNotExist
+from baserow.core.exceptions import (
+    PermissionException,
+    UserNotInWorkspace,
+    WorkspaceDoesNotExist,
+)
 from baserow.core.generative_ai.exceptions import (
     GenerativeAIPromptError,
     ModelDoesNotBelongToType,
@@ -48,7 +56,10 @@ from baserow.core.jobs.exceptions import MaxJobCountExceeded
 from baserow.core.jobs.models import JobQuerySet
 from baserow.core.jobs.registries import JobType
 from baserow.core.utils import ChildProgressBuilder
-from baserow_premium.api.fields.errors import ERROR_AI_FIELD_PROMPT_INVALID
+from baserow_premium.api.fields.errors import (
+    ERROR_AI_FIELD_PROMPT_INVALID,
+    ERROR_AI_FIELD_READ_ONLY,
+)
 from baserow_premium.api.fields.serializers import GenerateAIValuesJobPluginDataField
 
 from .constants import (
@@ -59,6 +70,7 @@ from .exceptions import (
     AIFieldEmptyPromptError,
     AIFieldPromptInvalidError,
     AIFieldProviderError,
+    AIFieldReadOnlyError,
 )
 from .handler import AIFieldHandler
 from .models import AIField, AIFieldScheduledUpdate, GenerateAIValuesJob
@@ -89,6 +101,7 @@ class GenerateAIValuesJobType(JobType):
         ViewDoesNotExist: ERROR_VIEW_DOES_NOT_EXIST,
         FieldDoesNotExist: ERROR_FIELD_DOES_NOT_EXIST,
         AIFieldPromptInvalidError: ERROR_AI_FIELD_PROMPT_INVALID,
+        AIFieldReadOnlyError: ERROR_AI_FIELD_READ_ONLY,
         ModelDoesNotBelongToType: ERROR_MODEL_DOES_NOT_BELONG_TO_TYPE,
     }
     job_exceptions_map = {
@@ -97,6 +110,9 @@ class GenerateAIValuesJobType(JobType):
         AIUsageLimitExceeded: "{e}",
         # The rows that failed were already reported to the user with this error.
         AIFieldProviderError: "{e}",
+        PermissionException: ERROR_PERMISSION_DENIED[2],
+        AIFieldReadOnlyError: ERROR_AI_FIELD_READ_ONLY[2],
+        ViewDoesNotExist: ERROR_VIEW_DOES_NOT_EXIST[2],
     }
     request_serializer_field_names = [
         "field_id",
@@ -169,22 +185,6 @@ class GenerateAIValuesJobType(JobType):
         # We want to commit a row at a time to provide faster feedback to the user.
         return _empty_transaction_context()
 
-    def _get_view_queryset(self, user, view_id: int, table_id: int):
-        """
-        Returns the queryset for the given view as the given user.
-
-        :param user: The user for whom the view queryset should be fetched.
-        :param view_id: The id of the view.
-        :param table_id: The id of the table the view belongs to.
-        :return: The queryset for the view.
-        :raises ViewDoesNotExist: If the view does not exist or the user has no access
-            to it.
-        """
-
-        handler = ViewHandler()
-        view = handler.get_view_as_user(user, view_id, table_id=table_id)
-        return handler.get_queryset(user, view)
-
     def _filter_empty_values(
         self, queryset: QuerySet[GeneratedTableModel], ai_field: AIField
     ) -> QuerySet[GeneratedTableModel]:
@@ -235,6 +235,13 @@ class GenerateAIValuesJobType(JobType):
             "field_id": ai_field.id,
         }
 
+        view = None
+        if unsaved_job.mode == GenerateAIValuesJob.MODES.VIEW:
+            view = ViewHandler().get_view_as_user(
+                user, view_id, table_id=ai_field.table.id
+            )
+        AIFieldHandler.check_can_generate_values(user, ai_field, model=model, view=view)
+
         AIFieldHandler.get_valid_model_type_or_raise(ai_field)
 
         # Validate here rather than in the API views so every entry point
@@ -257,8 +264,6 @@ class GenerateAIValuesJobType(JobType):
                 )
             prepared_values["row_ids"] = req_row_ids
         elif unsaved_job.mode == GenerateAIValuesJob.MODES.VIEW:
-            # Ensure the view exists in the table
-            ViewHandler().get_view_as_user(user, view_id, table_id=ai_field.table.id)
             prepared_values["view_id"] = view_id
 
         prepared_values["only_empty"] = values.get("only_empty", False)
@@ -296,8 +301,13 @@ class GenerateAIValuesJobType(JobType):
             context=ai_field.table,
         )
 
+        view = None
         if job.mode == GenerateAIValuesJob.MODES.VIEW:
-            rows = self._get_view_queryset(user, job.view_id, table.id)
+            view = ViewHandler().get_view_as_user(user, job.view_id, table_id=table.id)
+        AIFieldHandler.check_can_generate_values(user, ai_field, model=model, view=view)
+
+        if job.mode == GenerateAIValuesJob.MODES.VIEW:
+            rows = ViewHandler().get_queryset(user, view)
         elif job.mode == GenerateAIValuesJob.MODES.TABLE:
             rows = model.objects.all()
         elif job.mode == GenerateAIValuesJob.MODES.AUTO_UPDATE:
@@ -378,6 +388,7 @@ class GenerateAIValuesJobType(JobType):
                     row.id,
                     value_update.result,
                     model=model,
+                    view=view,
                 )
                 if not field_accepts_results:
                     generator.stop_scheduling_rows()
@@ -545,12 +556,17 @@ class AIValueGenerator:
     def raise_if_error(self):
         """
         Checks if there was any error during the processing of rows with the AI model,
-        and raises GenerativeAIPromptError exception, or the AIUsageLimitExceeded,
-        which is one too, when a row was refused.
+        and raises GenerativeAIPromptError exception, or the first refusal: the
+        AIUsageLimitExceeded of a row, or the PermissionException,
+        AIFieldReadOnlyError or ViewDoesNotExist that stopped writing a row's value.
 
         This should be called at the end of processing, to inform the caller that
         there was an error.
 
+        :raises AIUsageLimitExceeded: When a row was refused by a plugin.
+        :raises PermissionException: When the user may no longer write the values.
+        :raises AIFieldReadOnlyError: When the field became read only.
+        :raises ViewDoesNotExist: When the view was trashed or became inaccessible.
         :raises AIFieldProviderError: When the provider was at fault for every error.
         :raises GenerativeAIPromptError: When any other error occurred.
         """
@@ -657,6 +673,14 @@ class AIValueGenerator:
         if self.on_progress:
             try:
                 self.on_progress(result)
+            except (
+                PermissionException,
+                AIFieldReadOnlyError,
+                ViewDoesNotExist,
+            ) as exc:
+                if self.refusal is None:
+                    self.refusal = exc
+                self.handle_error(str(exc))
             except Exception as exc:
                 self.handle_error(str(exc))
 

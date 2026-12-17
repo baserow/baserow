@@ -20,14 +20,24 @@ from baserow.contrib.database.api.constants import (
     EXCLUDE_COUNT_API_PARAM,
     LIMIT_LINKED_ITEMS_API_PARAM,
 )
+from baserow.contrib.database.api.formula.serializers import (
+    get_formula_select_options,
+)
 from baserow.contrib.database.api.rows.serializers import (
     RowSerializer,
     get_row_serializer_class,
 )
-from baserow.contrib.database.api.views.serializers import serialize_group_by_metadata
+from baserow.contrib.database.api.views.serializers import (
+    PublicViewInfoSerializer,
+    serialize_group_by_metadata,
+)
 from baserow.contrib.database.fields.field_sortings import serialize_sorts_to_string
-from baserow.contrib.database.fields.models import Field
-from baserow.contrib.database.fields.registries import field_type_registry
+from baserow.contrib.database.fields.handler import FieldHandler
+from baserow.contrib.database.fields.models import Field, LinkRowField
+from baserow.contrib.database.fields.registries import (
+    exclude_field_options_not_allowed_in_public_views,
+    field_type_registry,
+)
 from baserow.contrib.database.rows.registries import row_metadata_registry
 from baserow.contrib.database.table.models import GeneratedTableModel
 from baserow.contrib.database.views.filters import AdHocFilters
@@ -57,6 +67,41 @@ def get_public_view_authorization_token(request: Request) -> Optional[str]:
     except (AttributeError, ValueError):
         return None
     return token
+
+
+def serialize_public_view_info(view: View) -> Dict[str, Any]:
+    """
+    Serializes the view and its visible fields, in the view's order, as a visitor of
+    the publicly shared view sees them. The workspace collaborators are read only
+    when a field, or the primary field a link points to, can represent them.
+
+    :param view: The publicly shared view.
+    :return: The `PublicViewInfoSerializer` data.
+    """
+
+    view_specific = view.specific
+    view_type = view_type_registry.get_by_model(view_specific)
+    field_options = exclude_field_options_not_allowed_in_public_views(
+        view_type.get_visible_field_options_in_order(view_specific)
+    )
+    ordered_field_ids = list(field_options.values_list("field_id", flat=True))
+    fields = FieldHandler().get_specific_fields_for_serialization(
+        Field.objects.filter(id__in=ordered_field_ids)
+        .select_related("content_type")
+        .prefetch_related("select_options", "field_constraints")
+    )
+    position = {field_id: index for index, field_id in enumerate(ordered_field_ids)}
+    fields.sort(key=lambda field: position[field.id])
+    for field in fields:
+        field.table = view.table
+        if isinstance(field, LinkRowField):
+            field.link_row_table.database = view.table.database
+
+    return PublicViewInfoSerializer(
+        view=view,
+        fields=fields,
+        context={"formula_select_options": get_formula_select_options(fields)},
+    ).data
 
 
 def get_hidden_field_ids_for_view_user(

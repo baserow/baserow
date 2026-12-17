@@ -6,8 +6,10 @@ from itertools import chain
 from typing import (
     TYPE_CHECKING,
     Any,
+    Collection,
     Dict,
     Iterable,
+    Iterator,
     List,
     Optional,
     Set,
@@ -1031,6 +1033,45 @@ class RowHandler:
                 check_linked_tables=check_linked_tables,
             )
 
+    def check_can_update_row_values(
+        self,
+        user: AbstractUser,
+        table: Table,
+        rows_values: List[Dict[str, Any]],
+        model: Optional[Type[GeneratedTableModel]] = None,
+        view: Optional["View"] = None,
+        row_ids: Optional[List[int]] = None,
+    ) -> Type[GeneratedTableModel]:
+        """
+        Checks that the user may write the given values in the table's rows, like
+        when updating a row by hand.
+
+        :param user: The user on whose behalf the values are written.
+        :param table: The table of the rows.
+        :param rows_values: The values to write, keyed by field.
+        :param model: The table model, if it has already been generated.
+        :param view: The view the rows are updated through, if any.
+        :param row_ids: The ids of the updated rows, if known.
+        :raises PermissionDenied: If the user may not write the values.
+        :return: The table model.
+        """
+
+        self._check_permissions_with_view_fallback(
+            UpdateDatabaseRowOperationType.type,
+            UpdateViewRowOperationType.type,
+            user,
+            table,
+            view,
+            row_ids,
+        )
+
+        if model is None:
+            model = table.get_model()
+
+        self._raise_if_values_contain_hidden_fields(user, view, rows_values)
+        self._check_write_fields_values_permissions(user, model, rows_values)
+        return model
+
     def update_row(
         self,
         user: AbstractUser,
@@ -1064,20 +1105,9 @@ class RowHandler:
         :return: The updated row instance.
         """
 
-        self._check_permissions_with_view_fallback(
-            UpdateDatabaseRowOperationType.type,
-            UpdateViewRowOperationType.type,
-            user,
-            table,
-            view,
-            [row.id],
+        model = self.check_can_update_row_values(
+            user, table, [values], model=model, view=view, row_ids=[row.id]
         )
-
-        if model is None:
-            model = table.get_model()
-
-        self._raise_if_values_contain_hidden_fields(user, view, [values])
-        self._check_write_fields_values_permissions(user, model, [values])
         if check_linked_tables:
             self.check_can_read_linked_tables(user, model, [values], view=view)
 
@@ -1707,202 +1737,68 @@ class RowHandler:
 
         return m2m_objects, (row_column, value_column)
 
-    def validate_rows(
+    def _iterate_import_batches(
         self,
-        table: Table,
-        rows: List[Dict[str, Any]],
-        progress: Optional[Progress] = None,
-    ) -> Dict[str, Dict[str, Any]]:
+        data: Iterable[List[Any]],
+        fields: List["Field"],
+        unwritable_field_ids: Set[int],
+        error_report: RowErrorReport,
+    ) -> Iterator[Tuple[int, List[int], List[Dict[str, Any]]]]:
         """
-        Validates rows by batch and generates an error report.
+        Iterates over the rows to import in batches, so that only one batch of rows
+        is in memory at a time. The rows that have an error are left out.
 
-        :param user: The user of whose behalf the rows are created.
-        :param table: The table for which the rows should be created.
-        :param rows: List of rows values for rows that need to be created.
-        :param progress: Give a progress instance to track the progress of the import.
-        :return: The error report.
-        """
-
-        from baserow.api.exceptions import RequestBodyValidationException
-        from baserow.api.utils import validate_data
-        from baserow.contrib.database.api.rows.serializers import (
-            get_row_serializer_class,
-        )
-
-        if not rows:
-            return {}
-
-        if progress:
-            progress.increment(state=ROW_IMPORT_VALIDATION)
-
-        model = table.get_model()
-        # Use serializer to validate incoming data
-        validation_serializer = get_row_serializer_class(model)
-        report = {}
-        for count, chunk in enumerate(grouper(BATCH_SIZE, rows)):
-            row_start_index = count * BATCH_SIZE
-            try:
-                validate_data(validation_serializer, list(chunk), many=True)
-            except RequestBodyValidationException as e:
-                for index, err in enumerate(e.detail["detail"]):
-                    report[row_start_index + index] = err
-
-            if progress:
-                progress.increment(len(chunk))
-
-        return report
-
-    def force_create_rows_by_batch(
-        self,
-        user: AbstractUser,
-        table: Table,
-        rows_values: List[Dict[str, Any]],
-        progress: Optional[Progress] = None,
-        model: Optional[Type[GeneratedTableModel]] = None,
-        signal_params: Optional[Dict] = None,
-        skip_search_update: bool = True,
-    ) -> Tuple[List[GeneratedTableModel], Dict[str, Dict[str, Any]]]:
-        """
-        Creates rows by batch and generates an error report instead of failing on first
-        error.
-
-        :param user: The user of whose behalf the rows are created.
-        :param table: The table for which the rows should be created.
-        :param rows_values: List of rows values for rows that need to be created.
-        :param progress: Give a progress instance to track the progress of the import.
-        :param model: Optional model to prevent recomputing table model.
-        :param signal_params: Additional parameters that are added to the signal.
-        :param skip_search_update: When True, skip search updates. The caller is
-            responsible for managing search updates.
-        :return: The created rows and the error report.
+        :param data: The positional values of the rows to import.
+        :param fields: The fields that the positional values belong to.
+        :param unwritable_field_ids: The ids of the fields whose values are left out.
+        :param error_report: The report the rows with too many values are added to,
+            and that tells which rows already failed.
+        :return: Per batch the number of rows in the data, and the indexes in the
+            data and the values by field name of the rows without an error.
         """
 
-        if not rows_values:
-            return [], {}
+        field_names = [
+            (position, f"field_{field.id}")
+            for position, field in enumerate(fields)
+            if field.id not in unwritable_field_ids
+        ]
 
-        if progress:
-            progress.increment(state=ROW_IMPORT_CREATION)
+        for batch_number, batch in enumerate(grouper(BATCH_SIZE, data)):
+            indexes = []
+            rows_values = []
+            for index, row in enumerate(batch, batch_number * BATCH_SIZE):
+                if error_report.has_error(index):
+                    continue
 
-        if model is None:
-            model = table.get_model()
+                if len(row) > len(fields):
+                    error_report.add_error(
+                        index,
+                        {"non_field_errors": ["Too many values in this line."]},
+                    )
+                    continue
 
-        report = {}
-        all_created_rows = []
-        for count, chunk in enumerate(grouper(BATCH_SIZE, rows_values)):
-            row_start_index = count * BATCH_SIZE
-            (
-                created_rows,
-                creation_report,
-                field_ids,
-                cascade_update,
-            ) = self.force_create_rows(
-                user=user,
-                table=table,
-                model=model,
-                rows_values=chunk,
-                generate_error_report=True,
-                send_realtime_update=False,
-                send_webhook_events=False,
-                skip_search_update=skip_search_update,
-                signal_params=signal_params,
-            )
-
-            for valid_index, field_errors in creation_report.items():
-                report[int(valid_index) + row_start_index] = prepare_field_errors(
-                    field_errors
+                indexes.append(index)
+                # Incomplete rows are filled with empty values.
+                rows_values.append(
+                    {
+                        name: row[position] if position < len(row) else None
+                        for position, name in field_names
+                    }
                 )
 
-            if progress:
-                progress.increment(len(chunk))
-
-            all_created_rows += created_rows
-
-        return all_created_rows, report
-
-    def force_update_rows_by_batch(
-        self,
-        user: AbstractUser,
-        table: Table,
-        rows_values: List[Dict[str, Any]],
-        progress: Progress,
-        model: Optional[Type[GeneratedTableModel]] = None,
-        signal_params: Optional[Dict] = None,
-        skip_search_update: bool = True,
-    ) -> Tuple[List[Dict[str, Any] | None], Dict[str, Dict[str, Any]]]:
-        """
-        Updates rows by batch and generates an error report instead of failing on first
-        error. If bulk update fails, falls back to individual row updates.
-
-        :param user: The user of whose behalf the rows are updated.
-        :param table: The table for which the rows should be updated.
-        :param rows_values: List of rows values for rows that need to be updated.
-        :param progress: Give a progress instance to track the progress of the import.
-        :param model: Optional model to prevent recomputing table model.
-        :param signal_params: Additional parameters that are added to the signal.
-        :param skip_search_update: When True, skip search updates. The caller is
-            responsible for managing search updates.
-        :return: The updated rows and the error report.
-        """
-
-        if not rows_values:
-            return [], {}
-
-        if signal_params is None:
-            signal_params = {}
-
-        if progress:
-            progress.increment(state=ROW_IMPORT_CREATION)
-
-        if model is None:
-            model = table.get_model()
-
-        report = {}
-        all_updated_rows = []
-        for count, chunk in enumerate(grouper(BATCH_SIZE, rows_values)):
-            row_start_index = count * BATCH_SIZE
-
-            try:
-                with transaction.atomic():
-                    result = self.force_update_rows(
-                        user=user,
-                        table=table,
-                        model=model,
-                        rows_values=chunk,
-                        send_realtime_update=False,
-                        send_webhook_events=False,
-                        generate_error_report=True,
-                        skip_search_update=skip_search_update,
-                        signal_params=signal_params,
-                    )
-                    report.update(result.errors)
-                    all_updated_rows.extend(result.updated_rows)
-            except Exception as exc:
-                if is_unique_violation_error(exc):
-                    for index, _ in enumerate(chunk):
-                        report[row_start_index + index] = {
-                            "non_field_errors": [
-                                "Row was not updated due to conflicts or constraints"
-                            ]
-                        }
-                else:
-                    raise exc
-
-            if progress:
-                progress.increment(len(chunk))
-
-        return all_updated_rows, report
+            yield len(batch), indexes, rows_values
 
     @baserow_trace(tracer)
     def import_rows(
         self,
         user: AbstractUser,
         table: Table,
-        data: list[list[Any]],
+        data: Collection[list[Any]],
         configuration: FileImportConfiguration | None = None,
         validate: bool = True,
         progress: Optional[Progress] = None,
         send_realtime_update: bool = True,
-    ) -> Tuple[List[GeneratedTableModel], Dict[str, Dict[str, Any]]]:
+    ) -> Tuple[List[int], Dict[str, Dict[str, Any]]]:
         """
         Creates new rows for a given table if the user belongs to the related
         workspace. It also calls the rows_created passing the
@@ -1913,17 +1809,24 @@ class RowHandler:
 
         :param user: The user of whose behalf the rows are created.
         :param table: The table for which the rows should be created.
-        :param data: List of rows values for rows that need to be created.
+        :param data: The rows values for rows that need to be created. It's iterated
+            over multiple times in batches, so it doesn't have to be in memory.
         :param configuration: Optional import configuration dict.
         :param validate: If True the data are validated before the import.
         :param progress: Give a progress instance to track the progress of the
             import.
         :param send_realtime_update: The parameter passed to the rows_created
             signal indicating if a realtime update should be send.
-        :return: The created row instances and the error report.
+        :return: The ids of the created rows and the error report.
         :raises FieldNotInTable: If a configured skipped field is missing, or an
             upsert field is absent from the import schema or cannot be written.
         """
+
+        from baserow.api.exceptions import RequestBodyValidationException
+        from baserow.api.utils import validate_data
+        from baserow.contrib.database.api.rows.serializers import (
+            get_row_serializer_class,
+        )
 
         workspace = table.database.workspace
         CoreHandler().check_permissions(
@@ -1937,7 +1840,7 @@ class RowHandler:
 
         model = table.get_model()
 
-        error_report = RowErrorReport(data)
+        error_report = RowErrorReport()
         upsert_field_ids = configuration.get("upsert_fields") or []
         update_handler = UpsertRowsMappingHandler(
             table=table,
@@ -1974,109 +1877,81 @@ class RowHandler:
                 "An upsert field is missing from the import schema or not writable."
             )
 
-        for index, row in enumerate(data):
-            # Check row length
-            if len(row) > len(fields):
-                error_report.add_error(
-                    index,
-                    {"non_field_errors": ["Too many values in this line."]},
-                )
-            else:
-                new_row = list(row)
-                # Fill incomplete rows with empty values
-                new_row.extend([None] * (len(fields) - len(row)))
-
-                # Reshape data by field as expected by the import
-                error_report.update_row(
-                    index,
-                    {
-                        f"field_{fields[index].id}": value
-                        for index, value in enumerate(new_row)
-                        if fields[index].id not in initially_unwritable_field_ids
-                    },
-                )
+        def iterate_batches():
+            # Rows that got an error in an earlier iteration are left out.
+            return self._iterate_import_batches(
+                data, fields, initially_unwritable_field_ids, error_report
+            )
 
         # Rows matched by an upsert don't write their skipped fields.
         skipped_field_names = {field.db_column for field in skipped_fields}
         update_map = update_handler.process_map
-        valid_rows, original_row_index_mapping = (
-            error_report.get_valid_rows_and_mapping()
-        )
-        self.check_can_read_linked_tables(
-            user,
-            model,
-            [
-                {k: v for k, v in row.items() if k not in skipped_field_names}
-                if update_map.get(original_row_index_mapping[index])
-                else row
-                for index, row in enumerate(valid_rows)
-            ],
-        )
+        row_count = len(data)
+        has_rows_to_update = False
 
         # STEP 1: pre-validate data with serializer
-        if validate:
-            (
-                valid_rows,
-                original_row_index_mapping,
-            ) = error_report.get_valid_rows_and_mapping()
+        validation_serializer = get_row_serializer_class(model) if validate else None
+        validation_sub_progress = (
+            progress.create_child(50, row_count) if progress and validate else None
+        )
+        if validation_sub_progress and row_count:
+            validation_sub_progress.increment(state=ROW_IMPORT_VALIDATION)
 
-            validation_sub_progress = (
-                progress.create_child(50, len(valid_rows)) if progress else None
+        for batch_size, indexes, rows_values in iterate_batches():
+            self.check_can_read_linked_tables(
+                user,
+                model,
+                [
+                    {k: v for k, v in row.items() if k not in skipped_field_names}
+                    if update_map.get(index)
+                    else row
+                    for index, row in zip(indexes, rows_values)
+                ],
             )
 
-            validation_report = self.validate_rows(
-                table, valid_rows, progress=validation_sub_progress
-            )
+            if validate and rows_values:
+                try:
+                    validate_data(validation_serializer, rows_values, many=True)
+                except RequestBodyValidationException as e:
+                    for position, error in enumerate(e.detail["detail"]):
+                        error_report.add_error(indexes[position], error)
 
-            for index, error in validation_report.items():
-                error_report.add_error(original_row_index_mapping[int(index)], error)
+            if update_map and not has_rows_to_update:
+                has_rows_to_update = any(
+                    update_map.get(index) and not error_report.has_error(index)
+                    for index in indexes
+                )
 
-        (
-            valid_rows,
-            original_row_index_mapping,
-        ) = error_report.get_valid_rows_and_mapping()
+            if validation_sub_progress:
+                validation_sub_progress.increment(batch_size)
 
         # STEP 2: create rows in DB
+        changed_rows = row_count - error_report.error_count
         creation_sub_progress = (
-            progress.create_child(50 if validate else 100, len(valid_rows))
+            progress.create_child(50 if validate else 100, changed_rows)
             if progress
             else None
         )
+        if creation_sub_progress and changed_rows:
+            creation_sub_progress.increment(state=ROW_IMPORT_CREATION)
 
         # Make sure to exclude fields that cannot be written by the user.
-        # NOTE: all rows contain the same fields, so we can just check the first one
+        # NOTE: all rows contain the same fields, so only one row has to be checked.
         unwritable_fields = self._check_write_fields_values_permissions(
-            user, model, valid_rows[:1], raise_if_not_permitted=False
+            user,
+            model,
+            [
+                {
+                    f"field_{field.id}": None
+                    for field in fields
+                    if field.id not in initially_unwritable_field_ids
+                }
+            ],
+            raise_if_not_permitted=False,
         )
         unwritable_field_names = set(f.db_column for f in unwritable_fields)
-        valid_rows = [
-            {k: v for k, v in row.items() if k not in unwritable_field_names}
-            for row in valid_rows
-        ]
 
-        # split rows to insert and update lists. If there's no upsert field selected,
-        # this will not populate rows_values_to_update.
-        rows_values_to_create = []
-        rows_values_to_update = []
-        if update_map:
-            for current_idx, import_idx in original_row_index_mapping.items():
-                row = valid_rows[current_idx]
-                if update_idx := update_map.get(import_idx):
-                    # For upsert operations, filter out skipped fields that were
-                    # explicitly marked to be ignored during import. This ensures
-                    # that existing values in those fields are preserved in the
-                    # database rather than being overwritten.
-                    filtered_row = {
-                        k: v for k, v in row.items() if k not in skipped_field_names
-                    }
-                    filtered_row["id"] = update_idx
-                    rows_values_to_update.append(filtered_row)
-                else:
-                    rows_values_to_create.append(row)
-        else:
-            rows_values_to_create = valid_rows
-
-        if rows_values_to_update:
+        if has_rows_to_update:
             CoreHandler().check_permissions(
                 user,
                 UpdateDatabaseRowOperationType.type,
@@ -2084,43 +1959,103 @@ class RowHandler:
                 context=table,
             )
 
-        changed_rows = len(rows_values_to_create) + len(rows_values_to_update)
         full_field_search_update = self._should_use_full_field_search_update_for_import(
             changed_rows, model
         )
 
-        created_rows, creation_report = self.force_create_rows_by_batch(
-            user,
-            table,
-            rows_values_to_create,
-            progress=creation_sub_progress,
-            model=model,
-            skip_search_update=full_field_search_update,
-        )
+        # Only the ids are kept, because the created rows of a large import would
+        # otherwise all stay in memory.
+        created_row_ids = []
+        for _, indexes, rows_values in iterate_batches():
+            create_indexes = []
+            rows_values_to_create = []
+            for index, row in zip(indexes, rows_values):
+                # If there's no upsert field selected, then every row is created.
+                if not update_map.get(index):
+                    create_indexes.append(index)
+                    rows_values_to_create.append(
+                        {
+                            k: v
+                            for k, v in row.items()
+                            if k not in unwritable_field_names
+                        }
+                    )
 
-        if rows_values_to_update:
-            updated_rows, updated_report = self.force_update_rows_by_batch(
-                user,
-                table,
-                rows_values_to_update,
-                progress=creation_sub_progress,
+            if not rows_values_to_create:
+                continue
+
+            created = self.force_create_rows(
+                user=user,
+                table=table,
                 model=model,
+                rows_values=rows_values_to_create,
+                generate_error_report=True,
+                send_realtime_update=False,
+                send_webhook_events=False,
                 skip_search_update=full_field_search_update,
             )
-
-        # Add errors to global report
-        for index, error in creation_report.items():
-            error_report.add_error(
-                original_row_index_mapping[int(index)],
-                error,
-            )
-
-        if rows_values_to_update:
-            for index, error in updated_report.items():
+            for position, field_errors in created.errors.items():
                 error_report.add_error(
-                    original_row_index_mapping[int(index)],
-                    error,
+                    create_indexes[int(position)], prepare_field_errors(field_errors)
                 )
+            created_row_ids.extend(row.id for row in created.created_rows)
+
+            if creation_sub_progress:
+                creation_sub_progress.increment(len(create_indexes))
+
+        # The matched rows are updated after all the other rows have been created.
+        update_batches = iterate_batches() if has_rows_to_update else []
+        for _, indexes, rows_values in update_batches:
+            update_indexes = []
+            rows_values_to_update = []
+            for index, row in zip(indexes, rows_values):
+                if update_row_id := update_map.get(index):
+                    # For upsert operations, filter out skipped fields that were
+                    # explicitly marked to be ignored during import. This ensures
+                    # that existing values in those fields are preserved in the
+                    # database rather than being overwritten.
+                    filtered_row = {
+                        k: v
+                        for k, v in row.items()
+                        if k not in unwritable_field_names
+                        and k not in skipped_field_names
+                    }
+                    filtered_row["id"] = update_row_id
+                    update_indexes.append(index)
+                    rows_values_to_update.append(filtered_row)
+
+            if not rows_values_to_update:
+                continue
+
+            try:
+                with transaction.atomic():
+                    update_errors = self.force_update_rows(
+                        user=user,
+                        table=table,
+                        model=model,
+                        rows_values=rows_values_to_update,
+                        send_realtime_update=False,
+                        send_webhook_events=False,
+                        generate_error_report=True,
+                        skip_search_update=full_field_search_update,
+                    ).errors
+            except Exception as exc:
+                if not is_unique_violation_error(exc):
+                    raise
+                update_errors = {
+                    position: {
+                        "non_field_errors": [
+                            "Row was not updated due to conflicts or constraints"
+                        ]
+                    }
+                    for position in range(len(update_indexes))
+                }
+
+            for position, error in update_errors.items():
+                error_report.add_error(update_indexes[int(position)], error)
+
+            if creation_sub_progress:
+                creation_sub_progress.increment(len(update_indexes))
 
         if send_realtime_update:
             # Just send a single table_updated here as realtime update instead
@@ -2130,7 +2065,7 @@ class RowHandler:
         if full_field_search_update and changed_rows > 0:
             SearchHandler.schedule_update_search_data(table)
 
-        return created_rows, error_report.to_dict()
+        return created_row_ids, error_report.to_dict()
 
     def get_import_fields(
         self,

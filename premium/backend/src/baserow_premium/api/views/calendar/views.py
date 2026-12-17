@@ -77,7 +77,7 @@ from baserow_premium.api.views.calendar.serializers import (
     ListCalendarRowsQueryParamsSerializer,
     get_calendar_view_example_response_serializer,
 )
-from baserow_premium.ical_utils import build_calendar
+from baserow_premium.ical_utils import generate_calendar
 from baserow_premium.license.features import PREMIUM
 from baserow_premium.license.handler import LicenseHandler
 from baserow_premium.views.actions import RotateCalendarIcalSlugActionType
@@ -525,9 +525,8 @@ class ICalView(APIView):
         if not view.ical_public:
             raise ViewDoesNotExist()
         qs = view_handler.get_queryset(request.user, view)
-        cal = build_calendar(qs, view, limit=settings.BASEROW_ICAL_VIEW_MAX_EVENTS)
         return HttpResponse(
-            cal.to_ical(),
+            generate_calendar(qs, view, limit=settings.BASEROW_ICAL_VIEW_MAX_EVENTS),
             content_type="text/calendar",
             headers={"Cache-Control": "max-age=1800"},
         )

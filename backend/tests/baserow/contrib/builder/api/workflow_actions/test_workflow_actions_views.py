@@ -495,12 +495,29 @@ def test_patch_workflow_actions(api_client, data_fixture, element_type):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "formula,error",
+    [
+        (
+            "get('foobar.123')",
+            "The formula provider 'foobar' used "
+            "in 'foobar.123' does not exist in this module.",
+        ),
+        ("concat('Hi', isblank('x'))", "Unsupported function 'isblank'."),
+        (
+            "concat('a', field_by_id(1))",
+            "It is no longer possible to reference a field by it's ID in the Baserow"
+            "formula language.",
+        ),
+    ],
+)
 def test_updating_workflow_actions_with_invalid_formula_arguments_throws_error(
-    api_client, data_fixture
+    api_client, data_fixture, formula, error
 ):
     user, token = data_fixture.create_user_and_token()
     page = data_fixture.create_builder_page(user=user)
     workflow_action = data_fixture.create_notification_workflow_action(page=page)
+    description_before = workflow_action.description
 
     url = reverse(
         "api:builder:workflow_action:item",
@@ -508,7 +525,7 @@ def test_updating_workflow_actions_with_invalid_formula_arguments_throws_error(
     )
     response = api_client.patch(
         url,
-        {"description": "get('foobar.123')"},
+        {"description": formula},
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",
     )
@@ -517,15 +534,11 @@ def test_updating_workflow_actions_with_invalid_formula_arguments_throws_error(
     assert response.json() == {
         "error": "ERROR_REQUEST_BODY_VALIDATION",
         "detail": {
-            "description": [
-                {
-                    "error": "The formula provider 'foobar' used "
-                    "in 'foobar.123' does not exist in this module.",
-                    "code": "invalid_formula_argument",
-                }
-            ]
+            "description": [{"error": error, "code": "invalid_formula_argument"}]
         },
     }
+    workflow_action.refresh_from_db()
+    assert workflow_action.description == description_before
 
 
 class PublicTestWorkflowActionType(NotificationWorkflowActionType):

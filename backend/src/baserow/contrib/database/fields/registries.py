@@ -2374,6 +2374,14 @@ class FieldType(
 
         return False
 
+    def get_nested_serialized_fields(self, field: Field) -> List[Field]:
+        """
+        Returns the other fields that are serialized inside this field, so that
+        callers serializing many fields can compute values for them in one batch.
+        """
+
+        return []
+
     def can_represent_select_options(self, field):
         """Indicates whether the field can be used to represent select options."""
 

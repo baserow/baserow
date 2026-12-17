@@ -722,7 +722,7 @@ SPECTACULAR_SETTINGS = {
         "name": "MIT",
         "url": "https://github.com/baserow/baserow/blob/develop/LICENSE",
     },
-    "VERSION": "3.0.1",
+    "VERSION": "3.0.2",
     "SERVE_INCLUDE_SCHEMA": False,
     "REDOC_DIST": f"./{sidecar_version}",
     "TAGS": [
@@ -920,7 +920,8 @@ if AWS_STORAGE_ENABLED:
             ),
             Setting("AWS_DEFAULT_ACL", default="public-read"),
             Setting("AWS_QUERYSTRING_AUTH", parser=str_to_bool),
-            Setting("AWS_S3_MAX_MEMORY_SIZE", parser=int),
+            # A larger file is read into a temporary file instead of into memory.
+            Setting("AWS_S3_MAX_MEMORY_SIZE", parser=int, default=10 * 1024 * 1024),
             Setting("AWS_QUERYSTRING_EXPIRE", parser=int),
             "AWS_S3_URL_PROTOCOL",
             "AWS_S3_REGION_NAME",
@@ -962,7 +963,8 @@ if GOOGLE_STORAGE_ENABLED:
             "GZIP_CONTENT_TYPES",
             Setting("GS_DEFAULT_ACL", default="publicRead"),
             Setting("GS_QUERYSTRING_AUTH", parser=str_to_bool),
-            Setting("GS_MAX_MEMORY_SIZE", parser=int),
+            # A larger file is read into a temporary file instead of into memory.
+            Setting("GS_MAX_MEMORY_SIZE", parser=int, default=10 * 1024 * 1024),
             Setting("GS_BLOB_CHUNK_SIZE", parser=int),
             Setting("GS_OBJECT_PARAMETERS", parser=json.loads),
             "GS_CUSTOM_ENDPOINT",
@@ -1751,6 +1753,10 @@ INTEGRATIONS_HTTP_MAX_RESPONSE_BYTES = int(
     os.getenv("BASEROW_INTEGRATIONS_HTTP_MAX_RESPONSE_BYTES") or 32 * 1024 * 1024
 )
 
+# Optional installation-wide Google OAuth client; secrets stay on the backend.
+GOOGLE_OAUTH_CLIENT_ID = os.getenv("BASEROW_GOOGLE_OAUTH_CLIENT_ID", "")
+GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("BASEROW_GOOGLE_OAUTH_CLIENT_SECRET", "")
+
 # Where the Slack service posts. Only an environment with no way to reach
 # slack.com, the e2e stack for one, points it somewhere else.
 INTEGRATIONS_SLACK_API_URL = (
@@ -2284,6 +2290,8 @@ BASEROW_MAX_HEALTHY_CELERY_QUEUE_SIZE = int(
     os.getenv("BASEROW_MAX_HEALTHY_CELERY_QUEUE_SIZE", "") or 10
 )
 
+# Development/debugging only. Keep enabled in normal operation: disabling it can break
+# features that rely on shared request-local state, beyond changing query performance.
 BASEROW_USE_LOCAL_CACHE = str_to_bool(os.getenv("BASEROW_USE_LOCAL_CACHE", "true"))
 
 BASEROW_EMBEDDINGS_API_URL = os.getenv("BASEROW_EMBEDDINGS_API_URL", "")

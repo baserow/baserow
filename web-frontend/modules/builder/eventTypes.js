@@ -40,6 +40,12 @@ export class Event {
     const currentDispatchId = uuid()
 
     for (let i = 0; i < workflowActions.length; i += 1) {
+      // The page modal displaying the page was closed or replaced meanwhile, e.g.
+      // while an action waited for the server: the remaining actions are about a
+      // page the visitor left. The main page's controller is always active.
+      if (applicationContext.pageModal?.active === false) {
+        break
+      }
       const workflowActionContext = {}
       const workflowAction = workflowActions[i]
       const workflowActionType = this.app.$registry.get(
@@ -92,11 +98,14 @@ export class Event {
         }
       }
 
-      this.app.$store.dispatch('builderWorkflowAction/setDispatching', {
-        workflowAction,
-        dispatchedById,
-        isDispatching: true,
-      })
+      const setDispatching = (isDispatching) =>
+        this.app.$store.dispatch('builderWorkflowAction/setDispatching', {
+          workflowAction,
+          dispatchedById: isDispatching ? dispatchedById : null,
+          isDispatching,
+        })
+
+      setDispatching(true)
       try {
         additionalContext[workflowAction.id] = await workflowActionType.execute(
           {
@@ -110,6 +119,9 @@ export class Event {
               currentDispatchId,
             },
             resolveFormula: localResolveFormula,
+            // Lets an action that waits for the visitor, like a page opened in
+            // a modal, stop showing its element as busy meanwhile.
+            setDispatching,
           }
         )
       } catch (e) {
@@ -121,11 +133,7 @@ export class Event {
           })
         )
       } finally {
-        this.app.$store.dispatch('builderWorkflowAction/setDispatching', {
-          workflowAction,
-          dispatchedById: null,
-          isDispatching: false,
-        })
+        setDispatching(false)
       }
     }
   }

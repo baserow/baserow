@@ -486,16 +486,20 @@ class PublicBuilderWorkflowActionsView(APIView):
                     page_id
                 ),
                 default=lambda: self._get_public_page_workflow_actions(
-                    request.user_source_user, page_id
+                    request.user_source_user, request.user_source_user, page_id
                 ),
                 timeout=BUILDER_PUBLIC_RECORDS_CACHE_TTL_SECONDS,
             )
         else:
-            data = self._get_public_page_workflow_actions(request.user, page_id)
+            data = self._get_public_page_workflow_actions(
+                request.user, request.user_source_user, page_id
+            )
 
         return Response(data)
 
-    def _get_public_page_workflow_actions(self, user: AbstractUser, page_id: int):
+    def _get_public_page_workflow_actions(
+        self, user: AbstractUser, user_source_user: UserSourceUser, page_id: int
+    ):
         """
         Returns a list of serialized workflow actions that belong to the given page id.
 
@@ -503,13 +507,14 @@ class PublicBuilderWorkflowActionsView(APIView):
         being previewed.
 
         :param user: the user requesting the actions.
+        :param user_source_user: the user source user we want the data for.
         :param page_id: the page id.
         :return: a list of serialized workflow actions.
         """
 
         page = PageHandler().get_page(page_id)
-        workflow_actions = BuilderWorkflowActionService().get_workflow_actions(
-            user, page
+        workflow_actions = BuilderWorkflowActionService().get_public_workflow_actions(
+            user, page, user_source_user
         )
 
         return [

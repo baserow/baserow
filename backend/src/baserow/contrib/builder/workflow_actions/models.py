@@ -79,6 +79,17 @@ class BuilderWorkflowAction(
         default_event_types = [e.value for e in EventTypes]
         return event and event not in default_event_types
 
+    @classmethod
+    def get_event_type(cls, event: str) -> str:
+        """
+        :return: The kind of event, without the uid that a dynamic event, like a
+            click on a table button (`{uid}_click`), starts with.
+        """
+
+        if cls.is_dynamic_event(event):
+            return event.rsplit("_", 1)[-1]
+        return event
+
     @staticmethod
     def get_type_registry() -> ModelRegistryMixin:
         from baserow.contrib.builder.workflow_actions.registries import (
@@ -114,6 +125,12 @@ class OpenPageWorkflowAction(BuilderWorkflowAction, NavigationElementMixin):
 
 
 class LogoutWorkflowAction(BuilderWorkflowAction):
+    pass
+
+
+class CloseModalWorkflowAction(BuilderWorkflowAction):
+    """Closes the modal the page of the triggering element is displayed in."""
+
     pass
 
 
@@ -168,3 +185,6 @@ class AIAgentWorkflowAction(BuilderWorkflowServiceAction): ...
 
 
 class SlackWriteMessageWorkflowAction(BuilderWorkflowServiceAction): ...
+
+
+class GoogleGmailSendEmailWorkflowAction(BuilderWorkflowServiceAction): ...

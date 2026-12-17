@@ -24,6 +24,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { useStore } from 'vuex'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
 import { copyToClipboard } from '@baserow/modules/core/utils/clipboard'
 
@@ -33,16 +34,25 @@ const props = defineProps({
 })
 defineEmits(['delete-link'])
 
-const { $router } = useNuxtApp()
+const store = useStore()
+const { $router, $i18n } = useNuxtApp()
 const config = useRuntimeConfig()
 const copied = ref(null)
 
-function copy() {
+async function copy() {
   const path = $router.resolve({
     name: 'invitation-link',
     params: { slug: props.row.slug },
   }).href
-  copyToClipboard(config.public.publicWebFrontendUrl + path)
+  try {
+    await copyToClipboard(config.public.publicWebFrontendUrl + path)
+  } catch {
+    store.dispatch('toast/error', {
+      title: $i18n.t('copied.linkFailedTitle'),
+      message: $i18n.t('copied.linkFailedMessage'),
+    })
+    return
+  }
   copied.value?.show()
 }
 </script>

@@ -201,6 +201,7 @@ class BuilderConfig(AppConfig):
             ChoiceElementType,
             ColumnElementType,
             DateTimePickerElementType,
+            DurationInputElementType,
             FooterElementType,
             FormContainerElementType,
             HeaderElementType,
@@ -237,6 +238,7 @@ class BuilderConfig(AppConfig):
         element_type_registry.register(CheckboxElementType())
         element_type_registry.register(IFrameElementType())
         element_type_registry.register(DateTimePickerElementType())
+        element_type_registry.register(DurationInputElementType())
         element_type_registry.register(HeaderElementType())
         element_type_registry.register(FooterElementType())
         element_type_registry.register(MenuElementType())
@@ -372,12 +374,14 @@ class BuilderConfig(AppConfig):
         from .workflow_actions.registries import builder_workflow_action_type_registry
         from .workflow_actions.workflow_action_types import (
             AIAgentWorkflowActionType,
+            CloseModalWorkflowActionType,
             CoreCSVFileReaderActionType,
             CoreHttpRequestActionType,
             CoreSMTPEmailActionType,
             CoreStartWorkflowActionType,
             CreateRowWorkflowActionType,
             DeleteRowWorkflowActionType,
+            GoogleGmailSendEmailWorkflowActionType,
             LocalBaserowCreateRowsWorkflowActionType,
             LocalBaserowUpdateRowsWorkflowActionType,
             LogoutWorkflowActionType,
@@ -400,6 +404,7 @@ class BuilderConfig(AppConfig):
         )
         builder_workflow_action_type_registry.register(DeleteRowWorkflowActionType())
         builder_workflow_action_type_registry.register(LogoutWorkflowActionType())
+        builder_workflow_action_type_registry.register(CloseModalWorkflowActionType())
         builder_workflow_action_type_registry.register(
             RefreshDataSourceWorkflowActionType()
         )
@@ -410,6 +415,9 @@ class BuilderConfig(AppConfig):
         builder_workflow_action_type_registry.register(AIAgentWorkflowActionType())
         builder_workflow_action_type_registry.register(
             SlackWriteMessageWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleGmailSendEmailWorkflowActionType()
         )
 
         from .elements.collection_field_types import (
@@ -431,19 +439,29 @@ class BuilderConfig(AppConfig):
         collection_field_type_registry.register(ButtonCollectionFieldType())
         collection_field_type_registry.register(ImageCollectionFieldType())
 
-        from .domains.receivers import connect_to_domain_pre_delete_signal
+        from .domains.receivers import (
+            connect_to_domain_analytics_signals,
+            connect_to_domain_pre_delete_signal,
+        )
 
         connect_to_domain_pre_delete_signal()
+        connect_to_domain_analytics_signals()
 
-        from .data_sources.receivers import connect_to_data_source_pre_delete_signal
+        from .data_sources.receivers import (
+            connect_to_data_source_pre_delete_signal,
+            connect_to_data_source_signals,
+        )
 
         connect_to_data_source_pre_delete_signal()
+        connect_to_data_source_signals()
 
         from baserow.contrib.builder.workflow_actions.receivers import (
             connect_to_builder_workflow_action_pre_delete_signal,
+            connect_to_builder_workflow_action_signals,
         )
 
         connect_to_builder_workflow_action_pre_delete_signal()
+        connect_to_builder_workflow_action_signals()
 
         # The signals must always be imported last because they use the registries
         # which need to be filled first.

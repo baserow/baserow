@@ -19,12 +19,12 @@
         <Alert
           type="warning"
           class="margin-bottom-2"
-          data-test="mcp-endpoint-config-only"
+          data-test="mcp-endpoint-deprecated"
         >
           <template #title>{{
-            $t('mcpEndpointSettings.configOnlyTitle')
+            $t('mcpEndpointSettings.deprecatedTitle')
           }}</template>
-          {{ $t('mcpEndpointSettings.configOnlyMessage') }}
+          {{ $t('mcpEndpointSettings.deprecatedMessage') }}
         </Alert>
         <div class="align-right">
           <a class="button button--primary" @click.prevent="page = 'create'">

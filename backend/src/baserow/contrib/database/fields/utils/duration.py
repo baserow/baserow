@@ -1,7 +1,7 @@
 import re
 import typing
 from datetime import timedelta
-from typing import List, Optional, Union
+from typing import List, Optional
 
 from django.core.exceptions import ValidationError
 from django.db.models import (
@@ -25,29 +25,16 @@ from baserow.core.duration import (
     H_M_S_S,
     H_M_S_SS,
     H_M_S_SSS,
+    duration_value_to_timedelta,
     format_value_with_duration_format,
-    parse_duration_value,
+    parse_duration_value,  # noqa: F401
     postgres_interval_to_seconds,  # noqa: F401
 )
+from baserow.core.duration import DURATION_FORMATS as CORE_DURATION_FORMATS
 from baserow.core.psycopg import is_psycopg3
 
 if typing.TYPE_CHECKING:
     from baserow.contrib.database.fields.models import DurationField
-
-
-def rround(value: float, ndigits: int = 0) -> int:
-    """
-    Rounds a float to the specified number of decimal places. Python round will round
-    0.5 to 0, but we want it to round to 1. See
-    https://docs.python.org/3/library/functions.html#round for more info.
-
-    :param value: the value to round
-    :param ndigits: the number of digits to round to
-    """
-
-    digit_value = 10**ndigits
-    # note: for values below 0 we need to round down
-    return int(value * digit_value + (0.5 if value >= 0 else -0.5)) / digit_value
 
 
 # for `sql_interval_to_text_format` values see
@@ -61,8 +48,7 @@ def rround(value: float, ndigits: int = 0) -> int:
 # second+mseconds
 DURATION_FORMATS = {
     H_M: {
-        "name": "hours:minutes",
-        "round_func": lambda value: rround(value / 60) * 60,
+        **CORE_DURATION_FORMATS[H_M],
         "sql_round_func": "(EXTRACT(EPOCH FROM p_in::INTERVAL) / 60)::int * 60",
         "format_func": lambda d, h, m, s: "%d:%02d" % (d * 24 + h, m),
         "sql_interval_to_text_format": "FMHH24:MI",
@@ -75,8 +61,7 @@ DURATION_FORMATS = {
         ),
     },
     H_M_S: {
-        "name": "hours:minutes:seconds",
-        "round_func": lambda value: rround(value, 0),
+        **CORE_DURATION_FORMATS[H_M_S],
         "sql_round_func": "EXTRACT(EPOCH FROM p_in::INTERVAL)::int",
         "format_func": lambda d, h, m, s: "%d:%02d:%02d" % (d * 24 + h, m, s),
         "sql_interval_to_text_format": "FMHH24:MI:SS",
@@ -89,8 +74,7 @@ DURATION_FORMATS = {
         ),
     },
     H_M_S_S: {
-        "name": "hours:minutes:seconds:deciseconds",
-        "round_func": lambda value: rround(value, 1),
+        **CORE_DURATION_FORMATS[H_M_S_S],
         "sql_round_func": "ROUND(EXTRACT(EPOCH FROM p_in::INTERVAL)::NUMERIC, 1)",
         "format_func": lambda d, h, m, s: "%d:%02d:%04.1f" % (d * 24 + h, m, s),
         "sql_interval_to_text_format": "FMHH24:MI:SS.MS",
@@ -103,8 +87,7 @@ DURATION_FORMATS = {
         ),
     },
     H_M_S_SS: {
-        "name": "hours:minutes:seconds:centiseconds",
-        "round_func": lambda value: rround(value, 2),
+        **CORE_DURATION_FORMATS[H_M_S_SS],
         "sql_round_func": "ROUND(EXTRACT(EPOCH FROM p_in::INTERVAL)::NUMERIC, 2)",
         "format_func": lambda d, h, m, s: "%d:%02d:%05.2f" % (d * 24 + h, m, s),
         "sql_interval_to_text_format": "FMHH24:MI:SS.MS",
@@ -117,8 +100,7 @@ DURATION_FORMATS = {
         ),
     },
     H_M_S_SSS: {
-        "name": "hours:minutes:seconds:milliseconds",
-        "round_func": lambda value: rround(value, 3),
+        **CORE_DURATION_FORMATS[H_M_S_SSS],
         "sql_round_func": "ROUND(EXTRACT(EPOCH FROM p_in::INTERVAL)::NUMERIC, 3)",
         "format_func": lambda d, h, m, s: "%d:%02d:%06.3f" % (d * 24 + h, m, s),
         "sql_interval_to_text_format": "FMHH24:MI:SS.MS",
@@ -131,8 +113,7 @@ DURATION_FORMATS = {
         ),
     },
     D_H: {
-        "name": "days:hours",
-        "round_func": lambda value: rround(value / 3600) * 3600,
+        **CORE_DURATION_FORMATS[D_H],
         "sql_round_func": "(EXTRACT(EPOCH FROM p_in::INTERVAL) / 3600)::int * 3600",
         "format_func": lambda d, h, m, s: "%dd %dh" % (d, h),
         "sql_interval_to_text_format": 'FMDD"d" FMHH24"h"',
@@ -140,8 +121,7 @@ DURATION_FORMATS = {
         "sql_text_to_interval_format": (r"^(\d+)d\s*", r"^\dd\s*(\d+)h", None, None),
     },
     D_H_M: {
-        "name": "days:hours:minutes",
-        "round_func": lambda value: rround(value / 60) * 60,
+        **CORE_DURATION_FORMATS[D_H_M],
         "sql_round_func": "(EXTRACT(EPOCH FROM p_in::INTERVAL) / 60)::int * 60",
         "format_func": lambda d, h, m, s: "%dd %d:%02d" % (d, h, m),
         "sql_interval_to_text_format": 'FMDD"d" FMHH24":"MI',
@@ -149,8 +129,7 @@ DURATION_FORMATS = {
         "sql_text_to_interval_format": (r"^(\d+)d", r"(\d+):", r":(\d+)", None),
     },
     D_H_M_S: {
-        "name": "days:hours:minutes:seconds",
-        "round_func": lambda value: rround(value, 0),
+        **CORE_DURATION_FORMATS[D_H_M_S],
         "sql_round_func": "EXTRACT(EPOCH FROM p_in::INTERVAL)::int",
         "format_func": lambda d, h, m, s: "%dd %d:%02d:%02d" % (d, h, m, s),
         "sql_interval_to_text_format": 'FMDD"d" FMHH24":"MI":"SS',
@@ -163,8 +142,7 @@ DURATION_FORMATS = {
         ),
     },
     D_H_M_NO_COLONS: {
-        "name": "days:hours:minutes:with_spaces",
-        "round_func": lambda value: rround(value / 60) * 60,
+        **CORE_DURATION_FORMATS[D_H_M_NO_COLONS],
         "sql_round_func": "(EXTRACT(EPOCH FROM p_in::INTERVAL) / 60)::int * 60",
         "format_func": lambda d, h, m, s: "%dd %dh %02dm" % (d, h, m),
         "sql_interval_to_text_format": 'FMDD"d" FMHH24"h" MI"m"',
@@ -177,8 +155,7 @@ DURATION_FORMATS = {
         ),
     },
     D_H_M_S_NO_COLONS: {
-        "name": "days:hours:minutes:seconds:with_spaces",
-        "round_func": lambda value: rround(value, 0),
+        **CORE_DURATION_FORMATS[D_H_M_S_NO_COLONS],
         "sql_round_func": "EXTRACT(EPOCH FROM p_in::INTERVAL)::int",
         "format_func": lambda d, h, m, s: "%dd %dh %02dm %02ds" % (d, h, m, s),
         "sql_interval_to_text_format": 'FMDD"d" FMHH24"h" MI"m" SS"s"',
@@ -325,54 +302,6 @@ DURATION_FORMAT_TOKENS = {
         },
     },
 }
-
-
-def duration_value_to_timedelta(
-    value: Union[int, float, timedelta, str, None], format: str
-) -> Optional[timedelta]:
-    """
-    Converts a raw value for a duration field to a timedelta object. It treats
-    the value as a number of seconds if it is an integer or float. If it is a
-    string it will parse it using the provided format. Even if the format doesn't
-    match exactly, it will still try to parse it as best as possible.
-
-    :param value: The raw value to convert.
-    :param format: The format to use when parsing the value if it is a string
-        and to round the value to.
-    :return: The timedelta object.
-    :raises ValueError: If the value has an invalid type.
-    :raise OverflowError: If the value is too big to be converted to a timedelta.
-    """
-
-    if format not in DURATION_FORMATS:
-        raise ValueError(f"{format} is not a valid duration format.")
-
-    if value is None:
-        return None
-    elif isinstance(value, timedelta):
-        return value
-
-    # Since our view_filters are storing the number of seconds as string, let's try
-    # to convert it to a number first. Please note that this is different in the
-    # frontend where the input value is parsed accordingly to the field format.
-    try:
-        value = float(value)
-    except ValueError:
-        pass
-
-    # any value is valid if this is a number
-    if isinstance(value, (int, float)):
-        total_seconds = value
-    elif isinstance(value, str):
-        total_seconds = parse_duration_value(value, format)
-    else:
-        raise ValueError(
-            "The provided value should be a valid integer or string according to the "
-            f"{format} format.",
-        )
-
-    round_func = DURATION_FORMATS[format]["round_func"]
-    return timedelta(seconds=round_func(total_seconds))
 
 
 def prepare_duration_value_for_db(

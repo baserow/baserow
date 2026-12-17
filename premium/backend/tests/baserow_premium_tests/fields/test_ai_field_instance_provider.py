@@ -362,7 +362,9 @@ def test_environment_ai_field_workers_use_preloaded_provider_state(
         assert files._client.api_key == "environment-api-key"
         assert files._client.organization == organization
         assert str(files._client.base_url) == "https://provider.example.test/v1/"
-        assert kwargs["file"] == (user_file.name, b"%PDF-1.7 example")
+        file_name, file = kwargs["file"]
+        assert file_name == user_file.name
+        assert file.read() == b"%PDF-1.7 example"
         return SimpleNamespace(id="uploaded-document")
 
     deleted_files = []

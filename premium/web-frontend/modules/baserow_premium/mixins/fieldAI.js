@@ -2,7 +2,10 @@ import { notifyIf } from '@baserow/modules/core/utils/error'
 import { getEnabledModelsForAIProviderFeature } from '@baserow/modules/core/aiProviderModelFeatureTypes'
 
 import FieldService from '@baserow_premium/services/field'
-import { setAIFieldErrorFromGenerationError } from '@baserow_premium/utils/aiField'
+import {
+  canGenerateAIFieldValues,
+  setAIFieldErrorFromGenerationError,
+} from '@baserow_premium/utils/aiField'
 
 export default {
   data() {
@@ -40,6 +43,14 @@ export default {
     },
     fieldHasError() {
       return !!this.fieldError
+    },
+    canGenerate() {
+      return canGenerateAIFieldValues(
+        this,
+        this.field,
+        { id: this.field.table_id },
+        this.workspaceId
+      )
     },
     deactivatedClickComponent() {
       return this.$registry

@@ -33,6 +33,7 @@ import {
   ChoiceElementType,
   CheckboxElementType,
   DateTimePickerElementType,
+  DurationInputElementType,
   IFrameElementType,
   RepeatElementType,
   RecordSelectorElementType,
@@ -105,12 +106,14 @@ import {
   TableThemeConfigBlockType,
 } from '@baserow/modules/builder/themeConfigBlockTypes'
 import {
+  GoogleGmailSendEmailWorkflowActionType,
   CreateRowWorkflowActionType,
   NotificationWorkflowActionType,
   OpenPageWorkflowActionType,
   UpdateRowWorkflowActionType,
   LocalBaserowUpdateRowsWorkflowActionType,
   LogoutWorkflowActionType,
+  CloseModalWorkflowActionType,
   RefreshDataSourceWorkflowActionType,
   DeleteRowWorkflowActionType,
   CoreCSVFileReaderWorkflowActionType,
@@ -241,6 +244,7 @@ export default defineNuxtPlugin({
     $registry.register('element', new ChoiceElementType(context))
     $registry.register('element', new CheckboxElementType(context))
     $registry.register('element', new DateTimePickerElementType(context))
+    $registry.register('element', new DurationInputElementType(context))
     $registry.register('element', new RecordSelectorElementType(context))
     $registry.register('element', new RepeatElementType(context))
     $registry.register('element', new RatingInputElementType(context))
@@ -351,6 +355,10 @@ export default defineNuxtPlugin({
     $registry.register('workflowAction', new LogoutWorkflowActionType(context))
     $registry.register(
       'workflowAction',
+      new CloseModalWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
       new RefreshDataSourceWorkflowActionType(context)
     )
     $registry.register(
@@ -393,6 +401,10 @@ export default defineNuxtPlugin({
     $registry.register(
       'workflowAction',
       new SlackWriteMessageWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleGmailSendEmailWorkflowActionType(context)
     )
 
     $registry.register(

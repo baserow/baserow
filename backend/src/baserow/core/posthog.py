@@ -10,7 +10,7 @@ from django.dispatch import receiver
 from loguru import logger
 
 from baserow.core.action.signals import ActionCommandType, action_done
-from baserow.core.models import Workspace
+from baserow.core.models import Application, Workspace
 from baserow.core.registries import subject_type_registry
 from baserow.core.utils import exception_capturer
 
@@ -31,6 +31,10 @@ def get_posthog_client():
             settings.POSTHOG_PROJECT_API_KEY,
             host=settings.POSTHOG_HOST,
             disabled=not settings.POSTHOG_ENABLED,
+            # Events are sent from our servers, so a location would be theirs,
+            # never the user's. Already the client's default, stated so that a
+            # new default can't turn it on.
+            disable_geoip=True,
         )
     return _posthog
 
@@ -123,6 +127,55 @@ def capture_user_event(
         capture_event(user_id, event, properties)
     else:
         capture_event_without_person(user_id, event, properties)
+
+
+def capture_application_event(
+    application: Application,
+    user: Optional[AbstractUser],
+    event: str,
+    properties: dict,
+    distinct_id: Optional[str] = None,
+) -> None:
+    """
+    Capture an event about an application: as the member who caused it, or without
+    a person when no member did, such as a published-site visitor, an automation run
+    or a trigger.
+
+    The properties hold ids, types, counts, booleans, outcomes and durations only.
+    Never names, titles, slugs, URLs, formulas, row or form data, what an action or
+    a request returned, or anything about a published-site visitor or app user (id,
+    email, IP address, user agent, referrer, page URL or session).
+
+    :param application: The application. A published copy, which has no
+        workspace, is replaced by the application it was published from, so its
+        events carry the same id and workspace as the editor's.
+    :param user: The member who caused the event. None, an anonymous user and a
+        published-site app user are never captured as a person.
+    :param event: The event type name.
+    :param properties: The event's own properties. `application_id`,
+        `application_type` and `workspace_id` are added.
+    :param distinct_id: Who the event is about when no member caused it. Defaults
+        to `{application_type}_{application_id}`, like `builder_1`.
+    """
+
+    type_ = application.get_type()
+    if application.workspace_id is None:
+        application = type_.get_draft_application(application)
+    application_type = type_.type
+    properties = {
+        **properties,
+        "application_id": application.id,
+        "application_type": application_type,
+        "workspace_id": application.workspace_id,
+    }
+    # A published-site app user (`UserSourceUser`) and an anonymous user aren't
+    # `AbstractUser`s, so neither ever gets a person.
+    if isinstance(user, AbstractUser) and user.is_authenticated:
+        capture_user_event(user, event, properties)
+    else:
+        capture_event_without_person(
+            distinct_id or f"{application_type}_{application.id}", event, properties
+        )
 
 
 @receiver(action_done)

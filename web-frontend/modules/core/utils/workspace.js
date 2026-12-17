@@ -1,5 +1,53 @@
 import { ConcurrentPriorityTaskQueue } from '@baserow/modules/core/utils/queue'
 
+const getRouteParamId = (route, param) => {
+  const id = parseInt(route.params[param], 10)
+  return Number.isNaN(id) ? null : id
+}
+
+/**
+ * The workspace a route explicitly points to. Pages can opt out or change the param
+ * by doing: `definePageMeta({ useRouteWorkspaceParam: 'none' })`.
+ *
+ * @param {object} route The route to read the workspace of.
+ * @returns {number|null} The workspace id, or `null` when the route names none.
+ */
+export const getRouteWorkspaceId = (route) =>
+  getRouteParamId(route, route.meta.useRouteWorkspaceParam ?? 'workspaceId')
+
+/**
+ * The application a page is about. A page names the param holding it by doing:
+ * `definePageMeta({ useRouteApplicationParam: 'databaseId' })`.
+ *
+ * @param {object} route The route to read the application of.
+ * @returns {number|null} The application id, or `null` when the page names none.
+ */
+const getRouteApplicationId = (route) =>
+  getRouteParamId(route, route.meta.useRouteApplicationParam)
+
+/**
+ * The workspace a page is shown in: the one its route points to, or the one of
+ * the application it is about. Every other page is in no workspace, because the
+ * selected workspace is kept when leaving it and says nothing about the page. A
+ * workspace or application the user doesn't have is never reported.
+ *
+ * @param {object} app The app holding the store.
+ * @param {object} route The route of the page.
+ * @returns {number|null} The workspace id, or `null` outside of a workspace.
+ */
+export const getPageWorkspaceId = (app, route) => {
+  const { getters } = app.$store
+  const workspaceId = getRouteWorkspaceId(route)
+  if (workspaceId !== null) {
+    return getters['workspace/get'](workspaceId)?.id ?? null
+  }
+  const applicationId = getRouteApplicationId(route)
+  if (applicationId === null) {
+    return null
+  }
+  return getters['application/get'](applicationId)?.workspace.id ?? null
+}
+
 export const canListIdentities = (app, workspace) =>
   app.$hasPermission('workspace.list_identities', workspace, workspace.id)
 

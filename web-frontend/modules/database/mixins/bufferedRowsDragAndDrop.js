@@ -69,6 +69,10 @@ export default {
 
       event.preventDefault()
 
+      // A touch browser or the macOS context menu can swallow the release of an
+      // earlier press, so its drag and window listeners would otherwise stay behind.
+      this.cancelDraggingRow()
+      this.rowCancel()
       this.dragAndDropDownRow = row
 
       this.mouseUpEvent = (event) => this.rowUp(event)
@@ -93,16 +97,7 @@ export default {
 
         this.keydownEvent = (event) => {
           if (event.key === 'Escape') {
-            if (this.dragAndDropDraggingRow !== null) {
-              this.$store.dispatch(
-                `${this.getDragAndDropStoreName(this)}/cancelRowDrag`,
-                {
-                  view: this.view,
-                  fields: this.fields,
-                  row: this.dragAndDropDraggingRow,
-                }
-              )
-            }
+            this.cancelDraggingRow()
             this.rowCancel(event)
           }
         }
@@ -119,6 +114,12 @@ export default {
      * dragging state already, it must be started if the user moves more than 3 pixels.
      */
     async rowMove(event) {
+      if (event.type === 'mousemove' && (event.buttons & 1) === 0) {
+        this.cancelDraggingRow()
+        this.rowCancel()
+        return
+      }
+
       if (
         this.dragAndDropDraggingRow === null &&
         // We only want to allow ordering by drag and drop if there aren't any
@@ -174,6 +175,21 @@ export default {
         // opening a row edit modal.
         this.rowClick(this.dragAndDropDownRow)
         this.rowCancel()
+      }
+    },
+    /**
+     * Moves the dragged row back to where it was before the drag started.
+     */
+    cancelDraggingRow() {
+      if (this.dragAndDropDraggingRow !== null) {
+        this.$store.dispatch(
+          `${this.getDragAndDropStoreName(this)}/cancelRowDrag`,
+          {
+            view: this.view,
+            fields: this.fields,
+            row: this.dragAndDropDraggingRow,
+          }
+        )
       }
     },
     rowCancel() {

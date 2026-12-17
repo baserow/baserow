@@ -20,6 +20,9 @@ class ChatRunType(Instance):
     synchronous and may run in an HTTP request, the worker or a maintenance task.
     """
 
+    # Only this text variant marks the first answer, excluding reasoning.
+    answer_variant: str | None = None
+
     def get_max_active_runs_per_user(self, user: AbstractUser) -> int | None:
         """Limit how many runs of this type one user may have queued or running,
         counted across workspaces. A plugin can override it.

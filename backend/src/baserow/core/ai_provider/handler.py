@@ -14,6 +14,7 @@ from baserow.core.generative_ai.exceptions import (
     get_provider_api_error_types,
     get_user_friendly_error_message,
 )
+from baserow.core.generative_ai.registries import InstanceProviderSettings
 from baserow.core.models import Workspace
 from baserow.core.psycopg import is_unique_violation_error
 from baserow.core.sentry import ignore_sentry_exceptions
@@ -370,6 +371,7 @@ class AIProviderHandler:
             extra_settings,
             [model["model_identifier"] for model in models_data],
             require_credentials=True,
+            validate_url_address=workspace is not None,
         )
         try:
             provider = AIProviderConfig.objects.create(
@@ -410,6 +412,9 @@ class AIProviderHandler:
             extra_settings,
             model_identifiers,
             require_credentials=("api_key" in values or "extra_settings" in values),
+            validate_url_address=(
+                provider.workspace_id is not None and "extra_settings" in values
+            ),
         )
         if values.get("is_active") is False:
             cls._ensure_provider_not_in_use(provider)
@@ -1114,6 +1119,8 @@ class AIProviderHandler:
                 configured_model.model_identifier
                 for configured_model in provider.models.all()
             ]
+            if provider.workspace_id is None:
+                settings_override = InstanceProviderSettings(settings_override)
             # A provider error is a test result shown to the user, not a server
             # error, so it isn't reported to Sentry. Other errors captured by the
             # Sentry client integrations still are.

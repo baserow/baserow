@@ -29,6 +29,8 @@ export default {
   },
   computed: {
     availableWorkflowActionTypes() {
+      // Disabled types stay listed so already saved actions still render;
+      // `Event` hides them from the add menu.
       return this.$registry.getOrderedList('workflowAction')
     },
     workflowActions() {

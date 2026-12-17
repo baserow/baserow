@@ -25,6 +25,7 @@ from baserow.contrib.builder.tools.types import (
 )
 from baserow.contrib.builder.workflow_actions.models import (
     BuilderWorkflowAction,
+    CloseModalWorkflowAction,
     NotificationWorkflowAction,
 )
 from baserow.core.action.handler import ActionHandler
@@ -2288,3 +2289,24 @@ def test_add_action_field_mapping_on_an_action_deleted_meanwhile_is_an_input_err
             actions.add_element_action_field_mapping(
                 builder_ctx["ctx"], action.id, field.id, "'y'"
             )
+
+
+@pytest.mark.django_db
+def test_create_actions_opens_a_page_in_a_modal_and_closes_it(
+    data_fixture, builder_ctx
+):
+    target = data_fixture.create_builder_page(
+        builder=builder_ctx["builder"], path="/in-modal"
+    )
+    opens = _opens(builder_ctx, target)
+    opens.target = "modal"
+
+    result = create(
+        builder_ctx,
+        opens,
+        ActionCreate(type="close_modal", element=builder_ctx["button"].id),
+    )
+
+    assert "errors" not in result
+    assert saved(result, 0).target == "modal"
+    assert isinstance(saved(result, 1), CloseModalWorkflowAction)

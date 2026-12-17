@@ -67,7 +67,9 @@ export default {
   },
   computed: {
     shouldShowGenerateButton() {
-      return (!this.value || this.generating) && !this.readOnly
+      return (
+        (!this.value || this.generating) && !this.readOnly && this.canGenerate
+      )
     },
     functionalOutputFieldComponent() {
       return this.$registry

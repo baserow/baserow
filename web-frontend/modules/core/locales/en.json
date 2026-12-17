@@ -680,7 +680,7 @@
     "mistralModelIdentifierDescription": "Enter a [Mistral model identifier](https://docs.mistral.ai/models/). For example: `mistral-large-latest`, `mistral-medium-latest`, or `mistral-small-latest`.",
     "ollama": "Ollama",
     "ollamaHostLabel": "Host",
-    "ollamaHostDescription": "Provide the hostname to your [Ollama](https://ollama.com/) server. This typically runs locally on your own device.",
+    "ollamaHostDescription": "Provide the host of your [Ollama](https://ollama.com/) server, for example `https://ollama.example.com`. In a workspace or an AI integration it must be a public address, unless your Baserow installation allows private addresses.",
     "ollamaModelsLabel": "Enabled Models",
     "ollamaModelsDescription": "Provide a comma-separated list of [models installed in Ollama](https://ollama.com/library). A model must be downloaded and installed before Baserow can use it. For example: `gemma3,qwen3,llama3.3`.",
     "ollamaModelIdentifierDescription": "Enter the identifier of a [model installed in Ollama](https://ollama.com/library). For example: `gemma3`, `qwen3`, or `llama3.3`.",
@@ -1453,7 +1453,7 @@
     "selectTypeFirst": "Choose the type first",
     "integrationPlaceholder": "Select an integration",
     "editIntegration": "Edit integration",
-    "applicationIntegrations": "This builder",
+    "editInWorkspaceSettings": "Edit in workspace settings",
     "workspaceIntegrations": "Workspace"
   },
   "dropdown": {
@@ -1978,11 +1978,11 @@
     "createEndpoint": "Create endpoint",
     "createNewTitle": "Create MCP server endpoint",
     "backToOverview": "Back",
-    "noEndpointsMessage": "No MCP (Model Context Protocol) server endpoints have been added. These can be used to directly integrate with an LLM like Claude, and let the LLM perform actions directly in Baserow. Create a server endpoint to get started.",
+    "noEndpointsMessage": "No MCP (Model Context Protocol) server endpoints have been added. These can be used to directly integrate with an LLM like Claude, and let the LLM perform actions directly in Baserow.",
     "oauthTab": "OAuth",
     "endpointTab": "Endpoint",
-    "configOnlyTitle": "Only for config files",
-    "configOnlyMessage": "These endpoint URLs only work in config files, such as in Claude Desktop, Cursor or Windsurf. Apps that ask you to sign in, like ChatGPT and claude.ai, only get all tools with the URL from the OAuth tab."
+    "deprecatedTitle": "Endpoint URLs will be removed",
+    "deprecatedMessage": "They only work in config files, such as in Claude Desktop, Cursor or Windsurf. Connect your MCP client with the URL from the OAuth tab instead."
   },
   "mcpOAuthConnections": {
     "title": "Connect an AI tool",

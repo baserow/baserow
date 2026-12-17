@@ -6,7 +6,10 @@ from baserow.contrib.builder.data_sources.models import DataSource
 from baserow.contrib.builder.elements.handler import ElementHandler
 from baserow.contrib.builder.elements.registries import element_type_registry
 from baserow.contrib.builder.tools import actions, data_sources, elements, formulas
-from baserow.contrib.builder.tools.formulas import apply_builder_formulas
+from baserow.contrib.builder.tools.formulas import (
+    apply_builder_formulas,
+    page_formula_context,
+)
 from baserow.contrib.builder.tools.types import (
     ActionCreate,
     DataSourceCreate,
@@ -79,6 +82,7 @@ def test_a_numeric_page_parameter_resolves_as_a_number(
         ("rating_input", {}, "add(get('form_data.{id}'), 1)"),
         ("checkbox", {}, "equal(get('form_data.{id}'), true)"),
         ("datetime_picker", {}, "day(get('form_data.{id}'))"),
+        ("duration_input", {}, "add(get('form_data.{id}'), 1)"),
     ],
 )
 def test_a_form_field_resolves_as_its_type(
@@ -94,6 +98,21 @@ def test_a_form_field_resolves_as_its_type(
     )
 
     assert errors == []
+
+
+@pytest.mark.django_db
+def test_a_duration_input_is_described_as_a_number(data_fixture, builder_ctx):
+    page = builder_ctx["page"]
+    field = data_fixture.create_builder_element(
+        type(element_type_registry.get("duration_input")), page=page
+    )
+
+    context = page_formula_context(page)
+
+    assert context.context["form_data"][str(field.id)] == "number"
+    described = context.get_context_metadata()["form_data"][str(field.id)]
+    assert described["type"] == "duration_input"
+    assert described["data_type"] == "number"
 
 
 @pytest.mark.django_db

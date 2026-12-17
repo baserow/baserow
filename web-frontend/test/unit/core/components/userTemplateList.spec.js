@@ -674,7 +674,9 @@ describe('UserTemplateList', () => {
       ['listed', 'public', { private_link_token: token }, sharing],
       ['private link', 'private', { private_link_token: token }, privateLink],
     ])('of a %s template', async (_shown, state, fields, expected) => {
-      vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn() } })
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+      })
       mockPages(page([userTemplate(1, 'Sprint Tracker', state, fields)]))
       const wrapper = await mountComponent()
 

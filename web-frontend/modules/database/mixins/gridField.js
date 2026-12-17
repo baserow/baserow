@@ -180,6 +180,7 @@ export default {
       this.copyEventListener = (event) => {
         if (!this.canKeyDown(event) || !this.canKeyboardShortcut(event)) return
 
+        this.startCopy()
         const { textData, jsonData } = this.prepareValuesForCopy(
           [this.field],
           [{ [`field_${this.field.id}`]: this.value }]
@@ -189,10 +190,12 @@ export default {
           jsonData,
         })
 
-        try {
-          navigator.clipboard.writeText(tsvData)
-        } catch (err) {
-          console.error('Failed to copy: ', err)
+        if (navigator.clipboard) {
+          navigator.clipboard
+            .writeText(tsvData)
+            .catch(() => this.writeWithCopyCommand({ tsvData }))
+        } else {
+          this.writeWithCopyCommand({ tsvData })
         }
 
         // prevent Safari from beeping since the window.getSelection() is empty

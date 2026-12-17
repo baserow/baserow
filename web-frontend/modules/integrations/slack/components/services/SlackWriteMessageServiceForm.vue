@@ -14,7 +14,7 @@
         :application="application"
         :integrations="integrations"
         :integration-type="integrationType"
-        :allow-editing="editableFromHere"
+        :allow-editing="allowIntegrationEditing"
       />
     </FormGroup>
     <FormGroup
@@ -62,10 +62,10 @@ export default {
   components: { IntegrationDropdown, InjectedFormulaInput },
   mixins: [form],
   props: {
-    // Hosts without an integrations page can offer editing in the dropdown.
+    // Off where the form is only looked at, not changed.
     allowIntegrationEditing: {
       type: Boolean,
-      default: false,
+      default: true,
     },
     application: {
       type: Object,
@@ -86,20 +86,6 @@ export default {
     }
   },
   computed: {
-    /**
-     * A database has no integration settings page, so a bot that arrived
-     * without its token can only be repaired from the picker. Everywhere else
-     * has one, and a second route there would only be harder to find.
-     *
-     * Compared against the literal rather than `DatabaseApplicationType`: this
-     * module must not import from `database`, and the sibling forms compare
-     * `application.type === 'automation'` the same way.
-     */
-    editableFromHere() {
-      return (
-        this.allowIntegrationEditing || this.application?.type === 'database'
-      )
-    },
     integrationType() {
       return this.$registry.get(
         'integration',

@@ -32,15 +32,29 @@ describe('GridViewFieldAIGenerateValuesContextItem component', () => {
     error: null,
   }
 
-  const mountComponent = (field, getRows) =>
+  const mountComponent = (field, getRows, mocks = {}) =>
     testApp.mount(GridViewFieldAIGenerateValuesContextItem, {
       props: {
         field,
         getRows,
         storePrefix: 'page/',
+        table: { id: 1 },
         database: { workspace },
       },
+      global: { mocks },
     })
+
+  test.each([
+    ['without row edit rights', {}, { $hasPermission: () => false }],
+    ['on a read-only field', { read_only: true }, {}],
+  ])('item is hidden %s', async (_, fieldChanges, mocks) => {
+    await testApp.getStore().dispatch('workspace/forceCreate', workspace)
+
+    const field = { ...aiField, ...fieldChanges }
+    const wrapper = await mountComponent(field, vi.fn(), mocks)
+
+    expect(wrapper.find('li').exists()).toBe(false)
+  })
 
   test('item is disabled and does not fetch rows when the prompt is broken', async () => {
     await testApp.getStore().dispatch('workspace/forceCreate', workspace)

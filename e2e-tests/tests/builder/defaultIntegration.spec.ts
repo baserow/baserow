@@ -141,7 +141,7 @@ test.describe("Builder default workspace integration", () => {
     const dropdown = modal.locator(".integration-dropdown");
     await expect(
       dropdown.locator(".dropdown__selected-placeholder")
-    ).toHaveText("Choose connection...");
+    ).toHaveText("Choose integration...");
     await modal.getByRole("button", { name: "Create", exact: true }).click();
     await expect(
       modal.getByText("This field is required.", { exact: true })

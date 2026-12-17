@@ -1291,3 +1291,36 @@ def test_oauth2_login_keeps_an_original_that_fits_the_cookie(
 
     request_data = json.loads(api_client.session["oauth_request_data"])
     assert request_data["original"] == original
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("view_name", ["login", "callback"])
+@pytest.mark.parametrize("provider_kind", ["password", "saml"])
+def test_oauth2_views_refuse_a_provider_that_is_not_oauth2(
+    view_name, provider_kind, api_client, enterprise_data_fixture
+):
+    """
+    A provider id of a provider that doesn't use the OAuth2 flow is handled like a
+    provider that doesn't exist.
+    """
+
+    enterprise_data_fixture.enable_enterprise()
+    if provider_kind == "password":
+        provider = enterprise_data_fixture.create_password_provider()
+    else:
+        provider = enterprise_data_fixture.create_saml_auth_provider()
+
+    response = api_client.get(
+        reverse(
+            f"api:enterprise_sso_oauth2:{view_name}",
+            kwargs={"provider_id": provider.id},
+        ),
+        {"code": "validcode", "state": OAUTH_STATE},
+    )
+
+    assert response.status_code == HTTP_302_FOUND
+    assert response.headers["Location"] == (
+        f"{settings.PUBLIC_WEB_FRONTEND_URL}/login/"
+        "error?error=errorProviderDoesNotExist"
+    )

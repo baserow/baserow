@@ -462,6 +462,16 @@ export default {
           event.preventDefault()
           this.handleUpAndDownArrowPress(event)
         }
+        // A button in the dropdown, such as an item's own action or the
+        // footer's, answers the Enter key itself.
+        if (
+          this.open &&
+          event.key === 'Enter' &&
+          event.target instanceof HTMLButtonElement &&
+          this.$el.contains(event.target)
+        ) {
+          return
+        }
         // Allow the Enter key to select the value that is currently being focused
         if (this.open && event.key === 'Enter') {
           // Prevent submitting the whole form when pressing the enter key while the
@@ -477,6 +487,9 @@ export default {
         }
         // Close on escape
         if (this.open && event.key === 'Escape') {
+          // Tells the parent components (a modal for instance) that the Escape
+          // key has already been handled.
+          event.preventDefault()
           this.hide()
         }
       }

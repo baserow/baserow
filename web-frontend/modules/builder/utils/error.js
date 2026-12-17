@@ -1,4 +1,12 @@
+import axios from 'axios'
 import { reloadNuxtApp } from '#app'
+
+/**
+ * Returns true when the error only says that a request was cancelled, e.g.
+ * because the page modal that made it was closed. It isn't a failure to report.
+ */
+export const isCancelError = (error) =>
+  axios.isCancel(error) || error?.name === 'AbortError'
 
 export const handleDispatchError = (err, instance, context = '') => {
   const $t = (...params) => {

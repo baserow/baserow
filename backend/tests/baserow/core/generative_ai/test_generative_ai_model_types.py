@@ -1,3 +1,4 @@
+import io
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -46,6 +47,7 @@ def _make_ai_file(
         mime_type=mime_type,
     )
     ai_file.read_content = lambda: content_bytes  # type: ignore[assignment]
+    ai_file.open = lambda: io.BytesIO(content_bytes)  # type: ignore[assignment]
     return ai_file
 
 

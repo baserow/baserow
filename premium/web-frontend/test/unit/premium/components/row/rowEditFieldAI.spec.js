@@ -32,7 +32,7 @@ describe('RowEditFieldAI component', () => {
     error: null,
   }
 
-  const mountComponent = (field) =>
+  const mountComponent = (field, mocks = {}) =>
     testApp.mount(RowEditFieldAI, {
       props: {
         field,
@@ -40,7 +40,19 @@ describe('RowEditFieldAI component', () => {
         readOnly: false,
         workspaceId: workspace.id,
       },
+      global: { mocks },
     })
+
+  test.each([
+    ['without row edit rights', {}, { $hasPermission: () => false }],
+    ['on a read-only field', { read_only: true }, {}],
+  ])('Generate button is hidden %s', async (_, fieldChanges, mocks) => {
+    await testApp.getStore().dispatch('workspace/forceCreate', workspace)
+
+    const wrapper = await mountComponent({ ...aiField, ...fieldChanges }, mocks)
+
+    expect(wrapper.text().includes('rowEditFieldAI.generate')).toBe(false)
+  })
 
   test('Generate button is disabled when the prompt is broken', async () => {
     await testApp.getStore().dispatch('workspace/forceCreate', workspace)

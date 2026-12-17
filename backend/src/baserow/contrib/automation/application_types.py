@@ -57,6 +57,18 @@ class AutomationApplicationType(ApplicationType):
             published_from__automation__workspace_id=workspace.id
         )
 
+    def get_draft_application(self, application: Application) -> Application:
+        """Find the automation a published automation's workflow belongs to."""
+
+        if application.workspace_id is not None:
+            return application
+        workflow = (
+            AutomationWorkflow.objects_and_trash.filter(published_to=application.id)
+            .select_related("automation")
+            .first()
+        )
+        return application if workflow is None else workflow.automation
+
     def get_formula_examples(self, user, target):
         """Build examples for a automation filter target without invoking a model."""
         from baserow.contrib.automation.tools.formula_examples import WorkflowExamples

@@ -28,6 +28,7 @@ from baserow.contrib.database.workflow_actions.telemetry import (
 )
 from baserow.contrib.database.workflow_actions.types import DispatchOutcome
 from baserow.core.services.types import DispatchResult
+from baserow.core.telemetry.dispatch import DispatchOutcome as CommonDispatchOutcome
 
 POSTHOG_PROPERTIES = {
     "database_id",
@@ -290,3 +291,9 @@ def test_both_duration_histograms_reach_past_the_slowest_action():
         boundaries = histogram._explicit_bucket_boundaries_advisory
         assert boundaries == DURATION_BUCKETS_MS
         assert boundaries[-1] >= 120_000 * 2
+
+
+def test_the_click_outcome_holds_every_common_outcome():
+    # `outcome_for` maps an exception it doesn't know with `common_outcome_for`,
+    # so every common outcome must be a click outcome too.
+    assert {str(o) for o in CommonDispatchOutcome} <= {str(o) for o in DispatchOutcome}

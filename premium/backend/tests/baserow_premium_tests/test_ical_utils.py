@@ -5,11 +5,12 @@ from zoneinfo import ZoneInfo
 from django.utils.timezone import override
 
 import pytest
+from icalendar import Calendar
 
 from baserow.contrib.database.views.handler import ViewHandler
 from baserow_premium.ical_utils import (
-    build_calendar,
     description_maker,
+    generate_calendar,
     make_dtstamp,
     make_field_renderer,
 )
@@ -73,7 +74,9 @@ def test_ical_generation_with_datetime(
     assert not calendar_view.ical_public
     assert not calendar_view.ical_feed_url
 
-    cal = build_calendar(tmodel.objects.all(), calendar_view)
+    cal = Calendar.from_ical(
+        b"".join(generate_calendar(tmodel.objects.all(), calendar_view))
+    )
     events = cal.walk("VEVENT")
     assert len(events)
     for idx, evt in enumerate(events):
@@ -138,7 +141,9 @@ def test_ical_generation_with_datetime_with_tz(
     assert not calendar_view.ical_public
     assert not calendar_view.ical_feed_url
 
-    cal = build_calendar(tmodel.objects.all(), calendar_view)
+    cal = Calendar.from_ical(
+        b"".join(generate_calendar(tmodel.objects.all(), calendar_view))
+    )
     events = cal.walk("VEVENT")
     assert len(events)
     for idx, evt in enumerate(events):
@@ -202,7 +207,9 @@ def test_ical_generation_with_date(db, premium_data_fixture, api_client, data_fi
     assert not calendar_view.ical_public
     assert not calendar_view.ical_feed_url
 
-    cal = build_calendar(tmodel.objects.all(), calendar_view)
+    cal = Calendar.from_ical(
+        b"".join(generate_calendar(tmodel.objects.all(), calendar_view))
+    )
     events = cal.walk("VEVENT")
     assert len(events)
     for idx, evt in enumerate(events):

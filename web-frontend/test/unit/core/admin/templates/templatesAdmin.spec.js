@@ -1128,7 +1128,9 @@ describe('TemplatesAdminTable', () => {
 
   test('copies the link everybody opens, captured as an admin copy', async () => {
     const posthog = providePosthog(testApp.nuxtApp)
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn() } })
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    })
     try {
       const wrapper = await mountTable([row('public', true)])
 

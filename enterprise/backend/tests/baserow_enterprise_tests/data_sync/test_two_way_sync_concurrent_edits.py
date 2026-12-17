@@ -40,7 +40,9 @@ def _edit_during_fetch(user, data_sync, field, target_id, value):
     edited = {}
 
     def editing_get_all_rows(self, instance, progress_builder=None):
-        rows = original_get_all_rows(self, instance, progress_builder=progress_builder)
+        rows = list(
+            original_get_all_rows(self, instance, progress_builder=progress_builder)
+        )
         if not edited:
             with transaction.atomic():
                 action_type_registry.get(UpdateRowsActionType.type).do(
@@ -204,7 +206,9 @@ def test_concurrent_synced_cell_edit_survives_a_sync_run_through_the_job(
     original_get_all_rows = type(data_sync_type).get_all_rows
 
     def editing_get_all_rows(self, instance, progress_builder=None):
-        rows = original_get_all_rows(self, instance, progress_builder=progress_builder)
+        rows = list(
+            original_get_all_rows(self, instance, progress_builder=progress_builder)
+        )
         if not edited:
             # A genuinely separate connection, committed independently. This is
             # what makes the base behaviour (a serialization failure against the

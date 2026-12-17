@@ -1,3 +1,4 @@
+from datetime import timedelta
 from io import BytesIO
 from unittest.mock import MagicMock, patch
 
@@ -1300,6 +1301,67 @@ def test_local_baserow_upsert_row_service_dispatch_data_convert_value(data_fixtu
             {"id": 1, "value": "unnamed row 1", "order": AnyStr()}
         ],
     }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("empty_value", [None, ""])
+def test_local_baserow_upsert_row_service_dispatch_data_empty_duration(
+    data_fixture, empty_value
+):
+    user = data_fixture.create_user()
+    page = data_fixture.create_builder_page(user=user)
+    integration = data_fixture.create_local_baserow_integration(
+        application=page.builder, user=user
+    )
+    database = data_fixture.create_database_application(
+        workspace=page.builder.workspace
+    )
+    table = data_fixture.create_database_table(user=user, database=database)
+    duration = data_fixture.create_duration_field(table=table, duration_format="h:mm")
+    row = RowHandler().create_row(
+        user=user, table=table, values={duration.db_column: 5400}
+    )
+
+    dispatch_context = FakeDispatchContext(context={"page_parameter": {"id": 5400}})
+
+    # A filled value is written as a number of seconds.
+    service = data_fixture.create_local_baserow_upsert_row_service(
+        table=table, integration=integration
+    )
+    service_type = service.get_type()
+    service.field_mappings.create(field=duration, value='get("page_parameter.id")')
+    dispatch_data = service_type.dispatch_data(
+        service,
+        service_type.resolve_service_formulas(service, dispatch_context),
+        dispatch_context,
+    )
+    assert getattr(dispatch_data["data"], duration.db_column) == timedelta(hours=1.5)
+
+    dispatch_context = FakeDispatchContext(
+        context={"page_parameter": {"id": empty_value}}
+    )
+
+    # An empty value creates the row with an empty duration.
+    dispatch_data = service_type.dispatch_data(
+        service,
+        service_type.resolve_service_formulas(service, dispatch_context),
+        dispatch_context,
+    )
+    assert dispatch_data["data"].id != row.id
+    assert getattr(dispatch_data["data"], duration.db_column) is None
+
+    # An empty value empties the duration of an existing row.
+    service = data_fixture.create_local_baserow_upsert_row_service(
+        table=table, row_id=f"'{row.id}'", integration=integration
+    )
+    service.field_mappings.create(field=duration, value='get("page_parameter.id")')
+    service_type.dispatch_data(
+        service,
+        service_type.resolve_service_formulas(service, dispatch_context),
+        dispatch_context,
+    )
+    row.refresh_from_db()
+    assert getattr(row, duration.db_column) is None
 
 
 @pytest.mark.django_db

@@ -9,6 +9,8 @@ from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior
 
 from baserow.core.exceptions import InstanceTypeDoesNotExist
 
+from .http import UnsafeAIProviderAddress
+
 MODEL_NOT_AVAILABLE_MESSAGE = (
     "The selected AI model is disabled or no longer available."
 )
@@ -294,6 +296,11 @@ def get_user_friendly_error_message(exc: Exception) -> str:
     # Its `.body` is a JSON dump of the whole model response, not a message.
     if isinstance(exc, UnexpectedModelBehavior):
         return exc.message
+
+    # The SDKs raise their own connection error from it, which doesn't say why.
+    address_error = _find_provider_error(exc, (UnsafeAIProviderAddress,))
+    if address_error is not None:
+        return str(address_error)
 
     # Provider SDKs expose a `.body` dict or string, including JSON-encoded
     # strings, with the actual error message from the provider.

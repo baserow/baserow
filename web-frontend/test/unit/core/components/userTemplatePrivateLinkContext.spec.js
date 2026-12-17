@@ -24,7 +24,9 @@ describe('UserTemplatePrivateLinkContext', () => {
 
   beforeEach(() => {
     testApp = new TestApp()
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn() } })
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    })
   })
 
   afterEach(async () => {

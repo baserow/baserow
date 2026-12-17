@@ -28,7 +28,7 @@ from baserow.test_utils.helpers import (
     assert_undo_redo_actions_are_valid,
     setup_interesting_test_table,
 )
-from baserow_premium.ical_utils import build_calendar
+from baserow_premium.ical_utils import generate_calendar
 from baserow_premium.views.exceptions import CalendarViewHasNoDateField
 from baserow_premium.views.handler import (
     generate_per_day_intervals,
@@ -1241,7 +1241,7 @@ def test_calendar_ical_utils_queries(
 
     with django_assert_num_queries(0):
         with pytest.raises(CalendarViewHasNoDateField) as err:
-            build_calendar(all_items_query, calendar_view)
+            generate_calendar(all_items_query, calendar_view)
 
     view_handler.update_field_options(
         view=calendar_view,
@@ -1267,7 +1267,9 @@ def test_calendar_ical_utils_queries(
     # - 1 for durationfield related fields
     # - 1 for all_items_query
     with django_assert_num_queries(8) as ctx:
-        cal = build_calendar(all_items_query, calendar_view)
+        cal = Calendar.from_ical(
+            b"".join(generate_calendar(all_items_query, calendar_view))
+        )
 
     assert len(list(cal.walk("VEVENT"))) == len(all_items_query)
     for idx, evt in enumerate(cal.walk("VEVENT")):
@@ -1302,7 +1304,9 @@ def test_calendar_ical_utils_queries(
     # - 1 for durationfield related fields
     # - 1 for all_items_query
     with django_assert_num_queries(10) as ctx:
-        cal = build_calendar(all_items_query.all(), calendar_view)
+        cal = Calendar.from_ical(
+            b"".join(generate_calendar(all_items_query.all(), calendar_view))
+        )
 
 
 @pytest.mark.django_db

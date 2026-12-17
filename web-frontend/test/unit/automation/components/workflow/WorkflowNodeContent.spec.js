@@ -103,3 +103,41 @@ describe('WorkflowNodeContent Authorization header', () => {
     expect(wrapper.find('.workflow-node-content__warning').exists()).toBe(false)
   })
 })
+
+describe('WorkflowNodeContent logo', () => {
+  const gmailNode = (values = {}) =>
+    buildNode({
+      type: 'google_gmail_send_email',
+      label: 'Send the receipt',
+      service: { id: 20, type: 'google_gmail_send_email' },
+      ...values,
+    })
+
+  test('a node with a logo shows it when it can be used', async () => {
+    const wrapper = await mountNode(gmailNode())
+
+    expect(wrapper.find('.workflow-node-content__icon img').exists()).toBe(true)
+  })
+
+  test('a node with a logo still shows that it is loading', async () => {
+    const wrapper = await mountNode(gmailNode({ _: { loading: true } }))
+
+    expect(wrapper.find('.workflow-node-content__icon img').exists()).toBe(
+      false
+    )
+    expect(wrapper.find('.workflow-node-content__icon .loading').exists()).toBe(
+      true
+    )
+  })
+
+  test('a node with a logo shows the hammer when read-only', async () => {
+    const wrapper = await mountNode(gmailNode(), { readOnly: true })
+
+    expect(wrapper.find('.workflow-node-content__icon img').exists()).toBe(
+      false
+    )
+    expect(
+      wrapper.find('.workflow-node-content__icon .iconoir-hammer').exists()
+    ).toBe(true)
+  })
+})

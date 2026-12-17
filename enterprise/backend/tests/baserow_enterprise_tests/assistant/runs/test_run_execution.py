@@ -23,6 +23,7 @@ from baserow.core.action.context import get_action_source
 from baserow.core.action.models import Action
 from baserow.core.actions import CreateApplicationActionType
 from baserow.core.chat_runs import runner as runner_module
+from baserow.core.chat_runs import telemetry
 from baserow.core.chat_runs.constants import (
     ChatRunErrorCode,
     ChatRunEventKind,
@@ -156,7 +157,7 @@ def test_the_first_background_reply_continues_existing_history_without_replaying
 
 @pytest.mark.django_db(transaction=True)
 def test_a_run_streams_its_answer_and_saves_it_with_a_title(
-    assistant_run, kuma_model, posthog_client, fast_journal, output_events
+    assistant_run, kuma_model, posthog_client, fast_journal, output_events, mocker
 ):
     async def stream(messages, info):
         yield "Hello"
@@ -167,12 +168,14 @@ def test_a_run_streams_its_answer_and_saves_it_with_a_title(
 
     kuma_model(stream, function=title)
     run = assistant_run(content="Say hello", context={"generate_title": True})
+    first_token = mocker.spy(telemetry.time_to_first_token, "record")
 
     execute_chat_run(str(run.id))
 
     run.refresh_from_db()
     assert run.status == ChatRunStatus.COMPLETED
     assert run.outcome["content"] == "Hello world"
+    first_token.assert_called_once()
     kinds = [event["kind"] for event in output_events]
     assert kinds.index(CHAT_TITLE_EVENT) < kinds.index(ChatRunEventKind.RUN_FINISHED)
     assert output_events[-1]["data"]["message"]["content"] == "Hello world"

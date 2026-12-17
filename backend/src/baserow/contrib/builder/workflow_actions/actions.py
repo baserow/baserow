@@ -54,6 +54,13 @@ def workflow_action_action_scope(page: Page) -> ActionScopeStr:
 
 class CreateBuilderWorkflowActionActionType(UndoableActionType):
     type = "create_builder_workflow_action"
+    analytics_params = [
+        "builder_id",
+        "page_id",
+        "workflow_action_id",
+        "workflow_action_type",
+        "event",
+    ]
     description = ActionTypeDescription(
         _("Create workflow action"),
         _("Workflow action (%(workflow_action_id)s) created"),
@@ -67,6 +74,8 @@ class CreateBuilderWorkflowActionActionType(UndoableActionType):
         page_id: int
         workflow_action_id: int
         workflow_action_type: str
+        # The kind of event that runs it, like `click` or `submit`.
+        event: Optional[str] = None
 
     @classmethod
     def do(
@@ -89,6 +98,7 @@ class CreateBuilderWorkflowActionActionType(UndoableActionType):
                 page.id,
                 workflow_action.id,
                 workflow_action_type.type,
+                BuilderWorkflowAction.get_event_type(workflow_action.event),
             ),
             scope=cls.scope(page),
             workspace=builder.workspace,
@@ -117,6 +127,13 @@ class CreateBuilderWorkflowActionActionType(UndoableActionType):
 
 class UpdateBuilderWorkflowActionActionType(UndoableActionType):
     type = "update_builder_workflow_action"
+    analytics_params = [
+        "builder_id",
+        "page_id",
+        "workflow_action_id",
+        "workflow_action_type",
+        "event",
+    ]
     description = ActionTypeDescription(
         _("Update workflow action"),
         _("Workflow action (%(workflow_action_id)s) updated"),
@@ -131,6 +148,8 @@ class UpdateBuilderWorkflowActionActionType(UndoableActionType):
         workflow_action_id: int
         original_values: Dict[str, Any]
         new_values: Dict[str, Any]
+        workflow_action_type: Optional[str] = None
+        event: Optional[str] = None
 
     @classmethod
     def do(
@@ -154,6 +173,8 @@ class UpdateBuilderWorkflowActionActionType(UndoableActionType):
                 updated.workflow_action.id,
                 updated.original_values,
                 updated.new_values,
+                updated.workflow_action.get_type().type,
+                BuilderWorkflowAction.get_event_type(updated.workflow_action.event),
             ),
             scope=cls.scope(page),
             workspace=builder.workspace,
@@ -190,6 +211,13 @@ class UpdateBuilderWorkflowActionActionType(UndoableActionType):
 
 class DeleteBuilderWorkflowActionActionType(UndoableActionType):
     type = "delete_builder_workflow_action"
+    analytics_params = [
+        "builder_id",
+        "page_id",
+        "workflow_action_id",
+        "workflow_action_type",
+        "event",
+    ]
     description = ActionTypeDescription(
         _("Delete workflow action"),
         _("Workflow action (%(workflow_action_id)s) deleted"),
@@ -202,6 +230,8 @@ class DeleteBuilderWorkflowActionActionType(UndoableActionType):
         builder_name: str
         page_id: int
         workflow_action_id: int
+        workflow_action_type: Optional[str] = None
+        event: Optional[str] = None
 
     @classmethod
     def do(cls, user: AbstractUser, workflow_action: BuilderWorkflowAction) -> None:
@@ -213,6 +243,8 @@ class DeleteBuilderWorkflowActionActionType(UndoableActionType):
             builder.name,
             page.id,
             workflow_action.id,
+            workflow_action.get_type().type,
+            BuilderWorkflowAction.get_event_type(workflow_action.event),
         )
 
         BuilderWorkflowActionService().delete_workflow_action(user, workflow_action)
@@ -246,6 +278,7 @@ class DeleteBuilderWorkflowActionActionType(UndoableActionType):
 
 class OrderBuilderWorkflowActionsActionType(UndoableActionType):
     type = "order_builder_workflow_actions"
+    analytics_params = ["builder_id", "page_id"]
     description = ActionTypeDescription(
         _("Order workflow actions"),
         _("Workflow actions ordered"),

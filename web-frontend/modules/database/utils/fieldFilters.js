@@ -126,11 +126,11 @@ export function genericHasValueContainsFilter(
     return false
   }
 
-  filterValue = String(filterValue).toLowerCase().trim()
+  const pattern = new RegExp(_.escapeRegExp(String(filterValue).trim()), 'iu')
 
   for (let i = 0; i < cellValue.length; i++) {
-    const value = String(cellValue[i][valueField]).toLowerCase().trim()
-    if (value.includes(filterValue)) {
+    const raw = cellValue[i][valueField]
+    if (pattern.test(String(raw === undefined ? '' : raw))) {
       return true
     }
   }

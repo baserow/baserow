@@ -1,5 +1,6 @@
 from copy import deepcopy
 from decimal import MAX_PREC, Context, Decimal
+from itertools import batched
 from typing import List, Optional
 
 from django.contrib.auth.models import AbstractUser
@@ -22,7 +23,6 @@ from baserow.contrib.database.fields.registries import field_type_registry
 from baserow.contrib.database.models import Database
 from baserow.contrib.database.operations import CreateTableDatabaseTableOperationType
 from baserow.contrib.database.rows.handler import RowHandler
-from baserow.contrib.database.rows.types import CreatedRowsData, UpdatedRowsData
 from baserow.contrib.database.search.handler import SearchHandler
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.table.operations import UpdateDatabaseTableOperationType
@@ -38,7 +38,13 @@ from baserow.core.utils import (
     set_allowed_attrs,
 )
 
-from .constants import BASE_DATA_SYNC_ALLOWED_FIELDS
+from .constants import (
+    BASE_DATA_SYNC_ALLOWED_FIELDS,
+    DATA_SYNC_JOB_STATE_DELETING_ROWS,
+    DATA_SYNC_JOB_STATE_FETCHING_ROWS,
+    DATA_SYNC_JOB_STATE_WRITING_ROWS,
+    DATA_SYNC_ROWS_BATCH_SIZE,
+)
 from .exceptions import (
     DataSyncCredentialRequired,
     DataSyncDoesNotExist,
@@ -51,7 +57,7 @@ from .exceptions import (
 from .models import DataSync, DataSyncSyncedProperty
 from .operations import SyncTableOperationType
 from .registries import data_sync_type_registry, two_way_sync_strategy_type_registry
-from .utils import is_synced_field_read_only
+from .utils import SpooledRows, is_synced_field_read_only
 
 LARGE_DATA_SYNC_SEARCH_UPDATE_MIN_CHANGED_ROWS = 10_000
 LARGE_DATA_SYNC_SEARCH_UPDATE_THRESHOLD = 0.5
@@ -61,23 +67,29 @@ class DataSyncHandler:
     def _schedule_search_updates_after_sync(
         self,
         data_sync: DataSync,
-        enabled_properties: QuerySet[DataSyncSyncedProperty],
+        enabled_properties: List[DataSyncSyncedProperty],
         existing_row_count: int,
-        created_rows: CreatedRowsData,
-        updated_rows: UpdatedRowsData,
-        row_ids_to_delete: list[int],
+        changed_rows_count: int,
+        row_ids_to_refresh: set[int],
+        rows_deleted: bool,
     ) -> None:
-        changed_rows_count = (
-            len(created_rows.created_rows)
-            + len(updated_rows.updated_rows)
-            + len(row_ids_to_delete)
-        )
+        """
+        :param data_sync: The data sync that was synced.
+        :param enabled_properties: The properties whose fields were written.
+        :param existing_row_count: How many rows the table had before the sync.
+        :param changed_rows_count: How many rows were created, updated or deleted.
+        :param row_ids_to_refresh: The ids of the created and updated rows. Only
+            complete when no more than
+            `LARGE_DATA_SYNC_SEARCH_UPDATE_MIN_CHANGED_ROWS` rows changed.
+        :param rows_deleted: Whether rows were deleted.
+        """
+
         if changed_rows_count == 0:
             return
 
         search_fields = [p.field for p in enabled_properties]
         full_field_search_update = (
-            len(row_ids_to_delete) > 0
+            rows_deleted
             or changed_rows_count > LARGE_DATA_SYNC_SEARCH_UPDATE_MIN_CHANGED_ROWS
             or changed_rows_count
             >= existing_row_count * LARGE_DATA_SYNC_SEARCH_UPDATE_THRESHOLD
@@ -88,14 +100,6 @@ class DataSyncHandler:
                 data_sync.table, fields=search_fields
             )
             return
-
-        row_ids_to_refresh = {row.id for row in created_rows.created_rows} | {
-            row.id for row in updated_rows.updated_rows
-        }
-        if created_rows.cascade_update:
-            row_ids_to_refresh.update(created_rows.cascade_update.row_ids)
-        if updated_rows.cascade_update:
-            row_ids_to_refresh.update(updated_rows.cascade_update.row_ids)
 
         SearchHandler.schedule_update_search_data(
             data_sync.table,
@@ -566,8 +570,10 @@ class DataSyncHandler:
                 for p in DataSyncSyncedProperty.objects.filter(data_sync=data_sync)
             }
             pre_fetch_field_names = sorted(pre_fetch_key_to_field_name.values())
-            for row in pre_fetch_model.objects.all().values(
-                "id", *pre_fetch_field_names
+            for row in (
+                pre_fetch_model.objects.all()
+                .values("id", *pre_fetch_field_names)
+                .iterator(chunk_size=DATA_SYNC_ROWS_BATCH_SIZE)
             ):
                 pre_fetch_fingerprints[row["id"]] = self._fingerprint_row(
                     row, pre_fetch_field_names
@@ -579,33 +585,95 @@ class DataSyncHandler:
                     )
                 )
             pre_fetch_row_ids = set(pre_fetch_fingerprints.keys())
-        progress.increment(by=1)  # makes the total `3`
+        # makes the total `3`
+        progress.increment(by=1, state=DATA_SYNC_JOB_STATE_FETCHING_ROWS)
 
         # --- Fetch phase (outside transaction) ---
         # HTTP calls to external services (Jira, GitHub, etc.) happen here so that the
         # database transaction is not held open for the duration of potentially slow
-        # network I/O.
-        rows_of_data_sync = {
-            tuple(row[key] for key in unique_primary_keys): row
-            for row in data_sync_type.get_all_rows(
+        # network I/O. The rows are written to a temporary file while they arrive,
+        # so that a large source isn't held in memory.
+        with SpooledRows(
+            data_sync_type.get_all_rows(
                 data_sync,
-                progress_builder=progress.create_child_builder(represents_progress=56),
+                progress_builder=progress.create_child_builder(represents_progress=47),
+            ),
+            batch_size=DATA_SYNC_ROWS_BATCH_SIZE,
+        ) as rows_of_data_sync:
+            # Not every data sync type reports how far the fetch is.
+            progress.set_progress(50, state=DATA_SYNC_JOB_STATE_WRITING_ROWS)
+            self._write_rows(
+                user,
+                data_sync,
+                data_sync_type,
+                all_properties,
+                rows_of_data_sync,
+                pre_fetch_field_names,
+                pre_fetch_fingerprints,
+                pre_fetch_unique_keys,
+                pre_fetch_row_ids,
+                progress,
             )
-        }
+
+    @staticmethod
+    def _index_rows_by_unique_key(model, unique_key_field_names: List[str]):
+        """
+        Reads which row of the table belongs to which unique key of the source,
+        without keeping the other values of the rows in memory.
+
+        :param model: The model of the synced table.
+        :param unique_key_field_names: The names of the fields holding the unique
+            primary properties.
+        :return: The row id per unique key, the ids of the rows without a key, and
+            the ids of the rows whose key is already taken by an earlier row.
+        """
+
+        row_ids_by_key = {}
+        keyless_row_ids = []
+        copy_row_ids = []
+        rows = (
+            model.objects.all()
+            .order_by("id")
+            .values_list("id", *unique_key_field_names)
+            .iterator(chunk_size=DATA_SYNC_ROWS_BATCH_SIZE)
+        )
+        for row_id, *row_key in rows:
+            row_key = tuple(row_key)
+            if None in row_key:
+                keyless_row_ids.append(row_id)
+            elif row_key in row_ids_by_key:
+                copy_row_ids.append(row_id)
+            else:
+                row_ids_by_key[row_key] = row_id
+        return row_ids_by_key, keyless_row_ids, copy_row_ids
+
+    def _write_rows(
+        self,
+        user,
+        data_sync,
+        data_sync_type,
+        all_properties,
+        rows_of_data_sync,
+        pre_fetch_field_names,
+        pre_fetch_fingerprints,
+        pre_fetch_unique_keys,
+        pre_fetch_row_ids,
+        progress,
+    ):
+        unique_primary_keys = [p.key for p in all_properties if p.unique_primary]
         # The keys the rows were actually fetched with, for the hook and the write
         # phase below.
         # An empty source has no rows to take the keys from, so every property
         # counts as fetched; there is nothing to look up in that case anyway.
-        fetched_property_keys = set().union(
-            *[row.keys() for row in rows_of_data_sync.values()]
-            or [{p.key for p in all_properties}]
-        )
+        fetched_property_keys = rows_of_data_sync.property_keys or {
+            p.key for p in all_properties
+        }
         with transaction.atomic():
             data_sync_type.before_rows_written(
                 user,
                 data_sync,
                 [p for p in all_properties if p.key in fetched_property_keys],
-                list(rows_of_data_sync.values()),
+                rows_of_data_sync,
             )
 
         # --- Write phase (inside READ COMMITTED transaction) ---
@@ -628,7 +696,7 @@ class DataSyncHandler:
                 if p.key in fetched_property_keys and p.key in key_to_property
             ]
             key_to_field_id = {p.key: f"field_{p.field_id}" for p in enabled_properties}
-            progress.increment(by=1)  # makes the total `60`
+            progress.increment(by=1)  # makes the total `51`
 
             # A field removed during the fetch can't be read anymore, and a
             # fingerprint over a different set of columns would flag every row as
@@ -640,60 +708,84 @@ class DataSyncHandler:
                 name for name in pre_fetch_field_names if name in model_field_names
             ]
             fingerprints_comparable = fingerprint_field_names == pre_fetch_field_names
-            existing_rows_queryset = (
-                model.objects.all()
-                .order_by("id")
-                .values(*{"id", *key_to_field_id.values(), *fingerprint_field_names})
+            existing_row_field_names = {
+                "id",
+                *key_to_field_id.values(),
+                *fingerprint_field_names,
+            }
+
+            # Only the id of every existing row is kept. Its values are read when
+            # the batch holding its source row is compared, so that the memory used
+            # doesn't grow with the size of the rows.
+            row_ids_by_key, keyless_row_ids, copy_row_ids = (
+                self._index_rows_by_unique_key(
+                    model, [key_to_field_id[key] for key in unique_primary_keys]
+                )
             )
-            progress.increment(by=6)  # makes the total `66`
+            existing_row_count = (
+                len(row_ids_by_key) + len(keyless_row_ids) + len(copy_row_ids)
+            )
+            progress.increment(by=4)  # makes the total `55`
 
-            existing_rows_in_table = {}
-            keyless_row_ids = []
-            copy_row_ids = []
-            for row in existing_rows_queryset:
-                row_key = tuple(
-                    row[key_to_field_id[key]] for key in unique_primary_keys
-                )
-                if None in row_key:
-                    keyless_row_ids.append(row["id"])
-                elif row_key in existing_rows_in_table:
-                    copy_row_ids.append(row["id"])
-                else:
-                    existing_rows_in_table[row_key] = row
-            progress.increment(by=2)  # makes the total `68`
+            changed_rows_count = 0
+            row_ids_to_refresh = set()
+            write_progress = progress.create_child(
+                represents_progress=40, total=len(rows_of_data_sync)
+            )
+            for batch in rows_of_data_sync.batches():
+                batch_keys = [
+                    tuple(row[key] for key in unique_primary_keys) for row in batch
+                ]
+                existing_rows = {
+                    row["id"]: row
+                    for row in model.objects.filter(
+                        id__in=[
+                            row_ids_by_key[row_key]
+                            for row_key in batch_keys
+                            if row_ids_by_key.get(row_key) is not None
+                        ]
+                    ).values(*existing_row_field_names)
+                }
 
-            rows_to_create = []
-            for new_id, data in rows_of_data_sync.items():
-                if new_id in existing_rows_in_table:
-                    continue
-                # A row that existed when the fetch started but is gone now was
-                # deleted by a user in the meantime. For a two-way sync that
-                # delete has already been pushed to the source, so the fetched
-                # copy is stale and creating it again would undo the user's
-                # delete. The next sync reads the source after the push and
-                # settles it. A one-way synced table is read-only, so a missing
-                # row there is always one the source has to bring back.
-                if data_sync.two_way_sync and new_id in pre_fetch_unique_keys:
-                    logger.warning(
-                        f"Data sync {data_sync.id} skipped creating a row in table "
-                        f"{data_sync.table_id} because it was deleted in Baserow "
-                        f"while the source was being read. The next sync will "
-                        f"settle it."
-                    )
-                    continue
-                rows_to_create.append(
-                    {
-                        f"field_{property.field_id}": data[property.key]
-                        for property in enabled_properties
-                    }
-                )
-            progress.increment(by=1)  # makes the total `69`
+                rows_to_create = []
+                rows_to_update = []
+                for row_key, new_record_data in zip(batch_keys, batch):
+                    row_id = row_ids_by_key.get(row_key)
+                    # A key that is set to `None` was already synced by an earlier
+                    # row of the source, which then returned the key twice. What is
+                    # still set to a row id in the end, is not in the source.
+                    if row_key in row_ids_by_key and row_id is None:
+                        continue
+                    row_ids_by_key[row_key] = None
 
-            rows_to_update = []
-            for existing_id, existing_record in existing_rows_in_table.items():
-                if existing_id in rows_of_data_sync:
-                    new_record_data = rows_of_data_sync[existing_id]
-                    row_id = existing_record["id"]
+                    existing_record = existing_rows.get(row_id)
+                    if existing_record is None:
+                        # A row that existed when the fetch started but is gone now
+                        # was deleted by a user in the meantime. For a two-way sync
+                        # that delete has already been pushed to the source, so the
+                        # fetched copy is stale and creating it again would undo
+                        # the user's delete. The next sync reads the source after
+                        # the push and settles it. A one-way synced table is
+                        # read-only, so a missing row there is always one the
+                        # source has to bring back.
+                        if data_sync.two_way_sync and row_key in pre_fetch_unique_keys:
+                            logger.warning(
+                                f"Data sync {data_sync.id} skipped creating a row in "
+                                f"table {data_sync.table_id} because it was deleted "
+                                f"in Baserow while the source was being read. The "
+                                f"next sync will settle it."
+                            )
+                            continue
+                        rows_to_create.append(
+                            {
+                                f"field_{property.field_id}": new_record_data[
+                                    property.key
+                                ]
+                                for property in enabled_properties
+                            }
+                        )
+                        continue
+
                     # A row whose synced cells moved since the fetch started was
                     # edited while the source was being read, so the values in
                     # hand predate that edit. For a two-way sync the edit has
@@ -737,14 +829,57 @@ class DataSyncHandler:
                         changed_values[field_name] = value
                     if changed_values:
                         rows_to_update.append({"id": row_id, **changed_values})
-            progress.increment(by=1)  # makes the total `70`
+
+                if len(rows_to_create) > 0:
+                    created_rows = RowHandler().create_rows(
+                        user=user,
+                        table=data_sync.table,
+                        model=model,
+                        rows_values=rows_to_create,
+                        generate_error_report=False,
+                        send_realtime_update=False,
+                        send_webhook_events=False,
+                        skip_search_update=True,
+                        signal_params={"skip_two_way_sync": True},
+                    )
+                    changed_rows_count += len(created_rows.created_rows)
+                    row_ids_to_refresh.update(
+                        row.id for row in created_rows.created_rows
+                    )
+                    if created_rows.cascade_update:
+                        row_ids_to_refresh.update(created_rows.cascade_update.row_ids)
+
+                if len(rows_to_update) > 0:
+                    updated_rows = RowHandler().update_rows(
+                        user=user,
+                        table=data_sync.table,
+                        rows_values=rows_to_update,
+                        model=model,
+                        send_realtime_update=False,
+                        send_webhook_events=False,
+                        skip_search_update=True,
+                        signal_params={"skip_two_way_sync": True},
+                    )
+                    changed_rows_count += len(updated_rows.updated_rows)
+                    row_ids_to_refresh.update(
+                        row.id for row in updated_rows.updated_rows
+                    )
+                    if updated_rows.cascade_update:
+                        row_ids_to_refresh.update(updated_rows.cascade_update.row_ids)
+
+                if changed_rows_count > LARGE_DATA_SYNC_SEARCH_UPDATE_MIN_CHANGED_ROWS:
+                    # The search data of every row is then updated, so the ids
+                    # don't have to be kept.
+                    row_ids_to_refresh.clear()
+                write_progress.increment(by=len(batch))
+
+            # makes the total `95`
+            progress.set_progress(95, state=DATA_SYNC_JOB_STATE_DELETING_ROWS)
 
             row_ids_to_delete = []
             if data_sync.delete_unmatched_rows:
                 row_ids_to_delete = [
-                    row["id"]
-                    for row_key, row in existing_rows_in_table.items()
-                    if row_key not in rows_of_data_sync
+                    row_id for row_id in row_ids_by_key.values() if row_id is not None
                 ] + keyless_row_ids
                 # Rows that did not exist when the fetch started can't be missing
                 # from the source; they were created by a user in the meantime.
@@ -754,42 +889,12 @@ class DataSyncHandler:
                         for row_id in row_ids_to_delete
                         if row_id in pre_fetch_row_ids
                     ]
-            progress.increment(by=1)  # makes the total `71`
 
-            created_rows = CreatedRowsData([], {}, [], None)
-            if len(rows_to_create) > 0:
-                created_rows = RowHandler().create_rows(
-                    user=user,
-                    table=data_sync.table,
-                    model=model,
-                    rows_values=rows_to_create,
-                    generate_error_report=False,
-                    send_realtime_update=False,
-                    send_webhook_events=False,
-                    skip_search_update=True,
-                    signal_params={"skip_two_way_sync": True},
-                )
-            progress.increment(by=10)  # makes the total `81`
-
-            updated_rows = UpdatedRowsData([], [], {}, {}, None, [], None)
-            if len(rows_to_update) > 0:
-                updated_rows = RowHandler().update_rows(
-                    user=user,
-                    table=data_sync.table,
-                    rows_values=rows_to_update,
-                    model=model,
-                    send_realtime_update=False,
-                    send_webhook_events=False,
-                    skip_search_update=True,
-                    signal_params={"skip_two_way_sync": True},
-                )
-            progress.increment(by=10)  # makes the total `91`
-
-            if len(row_ids_to_delete) > 0:
+            for row_ids in batched(row_ids_to_delete, DATA_SYNC_ROWS_BATCH_SIZE):
                 RowHandler().delete_rows(
                     user=user,
                     table=data_sync.table,
-                    row_ids=row_ids_to_delete,
+                    row_ids=list(row_ids),
                     model=model,
                     send_realtime_update=False,
                     send_webhook_events=False,
@@ -812,15 +917,15 @@ class DataSyncHandler:
                     send_webhook_events=False,
                     signal_params={"skip_two_way_sync": True},
                 )
-            progress.increment(by=9)  # makes the total `100`
+            progress.increment(by=5)  # makes the total `100`
 
             self._schedule_search_updates_after_sync(
                 data_sync=data_sync,
                 enabled_properties=enabled_properties,
-                existing_row_count=len(existing_rows_queryset),
-                created_rows=created_rows,
-                updated_rows=updated_rows,
-                row_ids_to_delete=row_ids_to_delete,
+                existing_row_count=existing_row_count,
+                changed_rows_count=changed_rows_count + len(row_ids_to_delete),
+                row_ids_to_refresh=row_ids_to_refresh,
+                rows_deleted=len(row_ids_to_delete) > 0,
             )
 
             # Recorded in the same transaction as the rows, so the two can't come

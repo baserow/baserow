@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
+from django.core.files.base import File
+
 from baserow.core.storage import get_default_storage
 from baserow.core.user_files.handler import UserFileHandler
 
@@ -35,7 +37,14 @@ class AIFile:
     def file_path(self) -> str:
         return UserFileHandler().user_file_path(self.name)
 
+    def open(self) -> File:
+        """
+        Opens the file for an upload that reads it in chunks, so that a large file
+        doesn't have to be in memory as a whole.
+        """
+
+        return get_default_storage().open(self.file_path, mode="rb")
+
     def read_content(self) -> bytes:
-        storage = get_default_storage()
-        with storage.open(self.file_path, mode="rb") as f:
+        with self.open() as f:
             return f.read()

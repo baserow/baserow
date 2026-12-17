@@ -17,6 +17,7 @@ from baserow.contrib.builder.elements.element_types import NavigationElementMana
 from baserow.contrib.builder.formula_importer import import_formula
 from baserow.contrib.builder.workflow_actions.models import (
     AIAgentWorkflowAction,
+    CloseModalWorkflowAction,
     CoreCSVFileReaderWorkflowAction,
     CoreHTTPRequestWorkflowAction,
     CoreSMTPEmailWorkflowAction,
@@ -42,6 +43,9 @@ from baserow.contrib.integrations.core.service_types import (
     CoreHTTPRequestServiceType,
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
+)
+from baserow.contrib.integrations.google.service_types import (
+    GoogleGmailSendEmailServiceType,
 )
 from baserow.contrib.integrations.local_baserow.mixins import (
     UpdateRowRequiresRowIdMixin,
@@ -72,6 +76,8 @@ from baserow.core.services.models import Service
 from baserow.core.services.registries import service_type_registry
 from baserow.core.services.types import DispatchResult
 from baserow.core.workflow_actions.models import WorkflowAction
+
+from .models import GoogleGmailSendEmailWorkflowAction
 
 
 class ActiveDataSourceIdField(serializers.IntegerField):
@@ -232,6 +238,21 @@ class LogoutWorkflowActionType(BuilderWorkflowActionType):
         return {}
 
 
+class CloseModalWorkflowActionType(BuilderWorkflowActionType):
+    """
+    Closes the modal a page has been opened in. It only runs in the browser and
+    does nothing when the page isn't displayed in a modal.
+    """
+
+    type = "close_modal"
+    model_class = CloseModalWorkflowAction
+
+    class SerializedDict(BuilderWorkflowActionDict): ...
+
+    def get_pytest_params(self, pytest_data_fixture) -> Dict[str, Any]:
+        return {}
+
+
 class RefreshDataSourceWorkflowActionType(BuilderWorkflowActionType):
     type = "refresh_data_source"
     model_class = RefreshDataSourceWorkflowAction
@@ -343,13 +364,19 @@ class BuilderWorkflowServiceActionType(
 
         if prop_name == "service":
             service = workflow_action.service.specific
-            return ServiceHandler().export_service(
+            serialized_service = ServiceHandler().export_service(
                 service,
                 import_export_config=import_export_config,
                 files_zip=files_zip,
                 storage=storage,
                 cache=cache,
             )
+            if getattr(import_export_config, "is_publishing", False):
+                # The result of a test run is what the editor shows next to
+                # the action. A published application only runs the action.
+                serialized_service["sample_data"] = None
+                serialized_service.pop("sample_data_table_ids", None)
+            return serialized_service
 
         return super().serialize_property(
             workflow_action,
@@ -632,3 +659,16 @@ class SlackWriteMessageWorkflowActionType(BuilderWorkflowServiceActionType):
     def get_pytest_params(self, pytest_data_fixture) -> Dict[str, int]:
         service = pytest_data_fixture.create_slack_write_message_service()
         return {"service": service}
+
+
+class GoogleGmailSendEmailWorkflowActionType(BuilderWorkflowServiceActionType):
+    type = "google_gmail_send_email"
+    model_class = GoogleGmailSendEmailWorkflowAction
+    service_type = GoogleGmailSendEmailServiceType.type
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleGmailSendEmailServiceType.model_class, integration=None
+            )
+        }

@@ -786,6 +786,29 @@ def test_local_baserow_list_rows_service_import_context_path(data_fixture):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "path,expected",
+    [
+        # The automation providers read the dispatched rows: all of them or one.
+        (["*", "field_1"], ["*", "field_2"]),
+        (["0", "field_1"], ["0", "field_2"]),
+        (["*", "field_1", "*", "value"], ["*", "field_2", "*", "value"]),
+        (["*", "id"], ["*", "id"]),
+        # An unmapped field keeps its reference.
+        (["*", "field_3"], ["*", "field_3"]),
+        (["*"], ["*"]),
+    ],
+)
+def test_local_baserow_list_rows_service_import_context_path_of_rows(path, expected):
+    assert (
+        LocalBaserowListRowsUserServiceType().import_context_path(
+            path, {"database_fields": {1: 2}}
+        )
+        == expected
+    )
+
+
+@pytest.mark.django_db
 def test_import_datasource_provider_formula_using_list_rows_service_containing_no_row_or_field_fails_silently(
     data_fixture,
 ):

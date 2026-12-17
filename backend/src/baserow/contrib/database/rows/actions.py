@@ -359,7 +359,7 @@ class ImportRowsActionType(UndoableActionType):
         table: Table,
         data: FileImportDict,
         progress: Optional[Progress] = None,
-    ) -> Tuple[List[GeneratedTableModel], Dict[str, Any]]:
+    ) -> Tuple[List[int], Dict[str, Any]]:
         """
         Creates rows for a given table with the provided values if the user
         belongs to the related workspace. It also calls the table_updated signal.
@@ -374,7 +374,7 @@ class ImportRowsActionType(UndoableActionType):
         :param table: The table for which the rows should be imported.
         :param data: List of rows values for rows that need to be created.
         :param progress: An optional progress object to track the task progress.
-        :return: The created list of rows instances and the error report.
+        :return: The ids of the created rows and the error report.
         """
 
         if table.is_read_only_data_synced_table:
@@ -383,7 +383,7 @@ class ImportRowsActionType(UndoableActionType):
             )
 
         configuration = data.get("configuration") or {}
-        created_rows, error_report = RowHandler().import_rows(
+        created_row_ids, error_report = RowHandler().import_rows(
             user,
             table,
             data=data["data"],
@@ -398,7 +398,7 @@ class ImportRowsActionType(UndoableActionType):
             table.name,
             table.database.id,
             table.database.name,
-            [row.id for row in created_rows],
+            created_row_ids,
         )
         scope = (
             ApplicationActionScopeType.value(table.database_id)
@@ -407,7 +407,7 @@ class ImportRowsActionType(UndoableActionType):
         )
         cls.register_action(user, params, scope=scope, workspace=workspace)
 
-        return created_rows, error_report
+        return created_row_ids, error_report
 
     @classmethod
     def scope(cls, table_id) -> ActionScopeStr:

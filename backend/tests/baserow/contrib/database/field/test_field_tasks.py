@@ -28,6 +28,7 @@ from baserow.contrib.database.fields.tasks import (
     update_workspaces_periodic_fields,
 )
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.table.cache import table_model_local_key
 from baserow.contrib.database.table.models import RichTextFieldMention
 from baserow.core.cache import local_cache
 from baserow.core.models import Template, Workspace
@@ -1069,6 +1070,62 @@ def test_update_workspaces_periodic_fields_extends_run_lock(data_fixture, settin
         # freeze, see the comment on
         # test_run_periodic_fields_updates_clears_lock_after_completion.
         assert cache.get(RUN_LOCK_KEY) == "held"
+
+
+@pytest.mark.django_db
+def test_update_workspace_periodic_fields_forgets_table_models_per_database(
+    data_fixture, settings
+):
+    settings.BASEROW_PERIODIC_FIELD_UPDATE_UNUSED_WORKSPACE_INTERVAL_MIN = 5
+    settings.BASEROW_USE_LOCAL_CACHE = True
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    tables = []
+    for _ in range(2):
+        database = data_fixture.create_database_application(workspace=workspace)
+        table = data_fixture.create_database_table(database=database)
+        with freeze_time("2023-02-27 10:00"):
+            data_fixture.create_formula_field(
+                table=table, formula="now()", date_include_time=True
+            )
+        RowHandler().create_row(user=user, table=table)
+        tables.append(table)
+
+    def cached_models():
+        return [
+            local_cache.get_if_cached(table_model_local_key(table.id))
+            for table in tables
+        ]
+
+    cached_models_when_a_database_starts = []
+    run_periodic_update = FormulaFieldType.run_periodic_update
+
+    def record_and_update(self, *args, **kwargs):
+        cached_models_when_a_database_starts.append(cached_models())
+        return run_periodic_update(self, *args, **kwargs)
+
+    with (
+        patch.object(
+            FormulaFieldType, "run_periodic_update", autospec=True
+        ) as mocked_run_periodic_update,
+        # Run eagerly, like in the tests, this task clears the whole local cache
+        # when it finishes, which would hide whether the update itself does.
+        patch("baserow.contrib.database.fields.tasks.notify_table_views_updates.delay"),
+        freeze_time("2023-02-27 10:30"),
+        local_cache.context(),
+    ):
+        mocked_run_periodic_update.side_effect = record_and_update
+        _update_workspace_periodic_fields(workspace.id)
+        cached_models_afterwards = cached_models()
+
+    for table in tables:
+        field = table.field_set.get()
+        row = table.get_model().objects.get()
+        assert getattr(row, f"field_{field.id}") == datetime(
+            2023, 2, 27, 10, 30, tzinfo=timezone.utc
+        )
+    assert cached_models_when_a_database_starts == [[None, None], [None, None]]
+    assert cached_models_afterwards == [None, None]
 
 
 @pytest.mark.django_db

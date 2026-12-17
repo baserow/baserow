@@ -1,3 +1,5 @@
+import io
+import json
 import os
 from datetime import datetime, timezone
 from unittest.mock import patch
@@ -12,10 +14,13 @@ from baserow.contrib.database.fields.models import FormulaField, TextField
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.table.handler import TableHandler
 from baserow.contrib.database.table.models import Table
+from baserow.contrib.database.views.handler import ViewHandler
 from baserow.core.action.models import Action
 from baserow.core.action.registries import action_type_registry
 from baserow.core.actions import CreateApplicationActionType
 from baserow.core.handler import CoreHandler
+from baserow.core.import_export.exceptions import ImportExportResourceInvalidFile
+from baserow.core.import_export.utils import json_chunk_generator
 from baserow.core.models import Template
 from baserow.core.registries import ImportExportConfig, application_type_registry
 from baserow.core.snapshots.handler import SnapshotHandler
@@ -143,6 +148,176 @@ def test_import_export_database(data_fixture):
     # It must still be possible to create a new row in the imported table
     row_3 = imported_model.objects.create()
     assert row_3.id == 3
+
+
+@pytest.mark.django_db
+def test_import_export_database_with_rows_in_temporary_file(data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=database)
+    text_field = data_fixture.create_text_field(table=table, name="text")
+    link_field = data_fixture.create_link_row_field(table=table, link_row_table=table)
+    rows = (
+        RowHandler()
+        .force_create_rows(
+            user, table, [{f"field_{text_field.id}": f"Row {i}"} for i in range(5)]
+        )
+        .created_rows
+    )
+    # The first row links to the last one, which is imported in a later batch.
+    RowHandler().force_update_rows(
+        user,
+        table,
+        [
+            {"id": rows[0].id, f"field_{link_field.id}": [rows[4].id]},
+            {"id": rows[3].id, f"field_{link_field.id}": [rows[1].id, rows[2].id]},
+        ],
+    )
+
+    database_type = application_type_registry.get("database")
+    serialized = database_type.export_serialized(
+        database, ImportExportConfig(include_permission_data=True)
+    )
+    config = ImportExportConfig(
+        include_permission_data=True, rows_in_temporary_file=True
+    )
+    with patch(
+        "baserow.contrib.database.application_types.EXPORT_SERIALIZED_ROWS_BATCH_SIZE",
+        2,
+    ):
+        spooled = database_type.export_serialized(database, config)
+
+    spooled_rows = spooled["tables"][0]["rows"]
+    assert not isinstance(spooled_rows, list)
+    assert len(spooled_rows) == 5
+    assert list(spooled_rows) == serialized["tables"][0]["rows"]
+    # The rows can be read again.
+    assert list(spooled_rows) == serialized["tables"][0]["rows"]
+
+    imported_workspace = data_fixture.create_workspace()
+    id_mapping = {}
+    with patch(
+        "baserow.contrib.database.application_types.IMPORT_SERIALIZED_ROWS_BATCH_SIZE",
+        2,
+    ):
+        imported_database = database_type.import_serialized(
+            imported_workspace, spooled, config, id_mapping, None, None
+        )
+
+    imported_table = imported_database.table_set.get()
+    imported_text_field = imported_table.field_set.get(name="text").specific
+    imported_link_field = imported_table.field_set.get(name=link_field.name).specific
+    imported_model = imported_table.get_model()
+    imported_rows = list(imported_model.objects.all().order_by("id"))
+    assert [
+        getattr(row, f"field_{imported_text_field.id}") for row in imported_rows
+    ] == [f"Row {i}" for i in range(5)]
+    assert [
+        sorted(
+            getattr(row, f"field_{imported_link_field.id}").values_list("id", flat=True)
+        )
+        for row in imported_rows
+    ] == [[rows[4].id], [], [], [rows[1].id, rows[2].id], []]
+
+    # The id sequence continues after the imported rows.
+    new_row = RowHandler().force_create_row(user=user, table=imported_table)
+    assert new_row.id == rows[4].id + 1
+
+
+@pytest.mark.django_db
+def test_import_export_database_file_with_number_view_default_values(data_fixture):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    table = data_fixture.create_database_table(database=database)
+    integer_field = data_fixture.create_number_field(table=table, name="integer")
+    decimal_field = data_fixture.create_number_field(
+        table=table, name="decimal", number_decimal_places=2
+    )
+    view = data_fixture.create_grid_view(table=table)
+    # An integer that doesn't fit in 64 bits.
+    ViewHandler().update_view_default_values(
+        user=user,
+        view=view,
+        items=[
+            {"field": integer_field.id, "enabled": True, "value": 10**20},
+            {"field": decimal_field.id, "enabled": True, "value": 1.5},
+        ],
+    )
+
+    database_type = application_type_registry.get("database")
+    config = ImportExportConfig(
+        include_permission_data=True, rows_in_temporary_file=True
+    )
+    content = b"".join(
+        json_chunk_generator(database_type.export_serialized(database, config))
+    )
+    assert b"100000000000000000000" in content
+
+    imported_database = database_type.import_serialized(
+        data_fixture.create_workspace(user=user),
+        database_type.load_serialized(io.BytesIO(content)),
+        config,
+        {},
+        None,
+        None,
+    )
+
+    imported_table = imported_database.table_set.get()
+    imported_default_values = {
+        default_value.field.name: default_value.value
+        for default_value in ViewHandler().get_view_default_values(
+            imported_table.view_set.get()
+        )
+    }
+    assert imported_default_values == {
+        default_value.field.name: default_value.value
+        for default_value in ViewHandler().get_view_default_values(view)
+    }
+    assert imported_default_values["integer"] == 10**20
+    assert imported_default_values["decimal"] == 1.5
+
+
+def test_load_serialized_invalid_database_does_not_expose_the_content():
+    content = b'{"name": "Private name", "tables": [{"rows": [{"id": 1}, {"id": }]}]}'
+
+    with pytest.raises(ImportExportResourceInvalidFile) as error:
+        application_type_registry.get("database").load_serialized(io.BytesIO(content))
+
+    assert "Private" not in str(error.value)
+    # Also not as the cause, because that's logged with it.
+    assert error.value.__cause__ is None
+    assert error.value.__suppress_context__ is True
+
+
+def test_load_serialized_database_keeps_rows_in_temporary_file():
+    serialized = {
+        "id": 1,
+        "name": "Database",
+        "tables": [
+            {"id": 1, "fields": [{"id": 1}], "rows": [{"id": 1}, {"id": 2}, {"id": 3}]},
+            {"id": 2, "fields": [], "rows": []},
+        ],
+    }
+
+    with patch(
+        "baserow.contrib.database.application_types.EXPORT_SERIALIZED_ROWS_BATCH_SIZE",
+        2,
+    ):
+        loaded = application_type_registry.get("database").load_serialized(
+            io.BytesIO(json.dumps(serialized).encode())
+        )
+
+    rows = [table.pop("rows") for table in loaded["tables"]]
+    assert not isinstance(rows[0], list)
+    assert [len(table_rows) for table_rows in rows] == [3, 0]
+    assert [list(table_rows) for table_rows in rows] == [
+        [{"id": 1}, {"id": 2}, {"id": 3}],
+        [],
+    ]
+    for table in serialized["tables"]:
+        del table["rows"]
+    assert loaded == serialized
 
 
 @pytest.mark.django_db

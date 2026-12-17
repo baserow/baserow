@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.test import override_settings
@@ -386,6 +387,26 @@ def test_trigger_test_call(data_fixture):
             "order": "0.00000000000000000000",
         }
     ]
+
+
+@responses.activate
+@patch("baserow.contrib.database.webhooks.handler.WEBHOOK_CALL_LOG_MAX_BODY_BYTES", 10)
+def test_make_request_cuts_a_large_response_and_request_body():
+    responses.add(responses.POST, "http://localhost", body="a" * 25, status=200)
+    responses.add(responses.POST, "http://localhost", body="b" * 10, status=200)
+    handler = WebhookHandler()
+
+    request, response = handler.make_request(
+        "POST", "http://localhost", {}, {"value": "c" * 25}
+    )
+    assert response.content == b"aaaaaaaaaa\n[truncated at 5 MB]"
+    assert handler.format_response(response).endswith("aaaaaaaaaa\n[truncated at 5 MB]")
+    assert handler.format_request(request).endswith('{"value": \n[truncated at 5 MB]')
+
+    # A body of exactly the limit is complete.
+    request, response = handler.make_request("POST", "http://localhost", {}, {})
+    assert response.content == b"bbbbbbbbbb"
+    assert handler.format_request(request).endswith("{}")
 
 
 @pytest.mark.django_db

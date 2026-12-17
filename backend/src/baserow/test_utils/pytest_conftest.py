@@ -35,7 +35,7 @@ from sqlparse import format
 
 from baserow.contrib.database.application_types import DatabaseApplicationType
 from baserow.contrib.database.fields.fields import SerialField
-from baserow.contrib.database.fields.models import LinkRowField
+from baserow.contrib.database.fields.models import LinkRowField, SelectOption
 from baserow.contrib.database.webhooks.registries import webhook_event_type_registry
 from baserow.core.cache import local_cache
 from baserow.core.context import clear_current_workspace_id
@@ -156,6 +156,20 @@ def sentry_events(settings):
         yield events
 
 
+@pytest.fixture
+def posthog_events(settings):
+    """
+    Enables PostHog and collects the events it would send, see
+    `collect_posthog_events`.
+    """
+
+    from baserow.test_utils.posthog import collect_posthog_events
+
+    settings.POSTHOG_ENABLED = True
+    with collect_posthog_events() as events:
+        yield events
+
+
 @pytest.fixture()
 def api_client():
     return StreamingAPIClient()
@@ -214,13 +228,15 @@ def clear_cache():
     _generate_search_table_model.cache_clear()
     _workspace_search_table_exists.cache_clear()
 
-    # baserow.contrib.database.apps pins User._meta._expire_cache to a no-op
-    # for prod safety, but in tests that causes generated-table reverse FKs
-    # (LastModifiedBy/CreatedBy/Collaborators -> User, on_delete=SET_NULL) to
-    # leak into User._meta._relation_tree across tests in the same xdist
-    # worker. A later user.delete() then UPDATEs dropped database_table_* rows.
+    # baserow.contrib.database.apps pins User._meta._expire_cache (and
+    # SelectOption's) to a no-op for prod safety, but in tests that causes
+    # generated-table reverse FKs (LastModifiedBy/CreatedBy/Collaborators -> User,
+    # single select -> SelectOption, on_delete=SET_NULL) to leak into their
+    # _relation_tree across tests in the same xdist worker. A later delete then
+    # UPDATEs dropped database_table_* rows.
     # Call the original class-level _expire_cache, bypassing the instance patch.
     Options._expire_cache(get_user_model()._meta)
+    Options._expire_cache(SelectOption._meta)
 
     # Thread-local cache
     with local_cache.context():

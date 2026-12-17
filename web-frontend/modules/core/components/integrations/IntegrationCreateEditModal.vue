@@ -23,14 +23,12 @@
         :service-types="serviceTypes"
         @submitted="submit"
         @created="createdBySelf"
+        @type-values-changed="typeValues = $event"
       />
 
       <Error :error="error"></Error>
 
-      <div
-        v-if="!create || !actualIntegrationType.createsItself"
-        class="actions actions--right"
-      >
+      <div v-if="!createsItself" class="actions actions--right">
         <Button
           size="large"
           :loading="loading"
@@ -96,7 +94,7 @@ export default {
   },
   emits: ['created'],
   data() {
-    return { loading: false, initialValues: null }
+    return { loading: false, initialValues: null, typeValues: null }
   },
   computed: {
     actualIntegrationType() {
@@ -104,6 +102,18 @@ export default {
         return this.integrationType
       }
       return this.$registry.get('integration', this.integration.type)
+    },
+    /**
+     * Whether the form creates the integration, instead of the create button,
+     * with the values the type's form has now.
+     */
+    createsItself() {
+      return (
+        this.create &&
+        this.actualIntegrationType.createsItselfWith(
+          this.typeValues ?? this.getDefaultIntegrationValues()
+        )
+      )
     },
     integrations() {
       return this.$store.getters['integration/getIntegrations'](
@@ -119,8 +129,10 @@ export default {
 
     async shown() {
       this.hideError()
+      this.typeValues = null
       await this.$nextTick()
       this.initialValues = this.$refs.form.getFormValues()
+      this.typeValues = this.initialValues
     },
     getDefaultIntegrationValues() {
       const name = getNextAvailableNameInSequence(

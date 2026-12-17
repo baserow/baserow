@@ -1,0 +1,59 @@
+// An action on an integration of the dropdown, in place of the check. It is
+// only faded out rather than hidden, so the keyboard can reach it and screen
+// readers announce it.
+button.integration-dropdown__action {
+  display: block;
+  opacity: 0;
+  top: 3px;
+  right: 2px;
+  width: 28px;
+  height: 28px;
+  line-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  @include rounded($rounded);
+
+  .select__item:hover > &,
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background-color: rgba($palette-neutral-1300, 0.06);
+  }
+}
+
+.integration-dropdown .select__item:focus-within > .select__item-active-icon {
+  display: none;
+}
+
+.integration-dropdown .dropdown-section__title {
+  padding-right: 12px;
+
+  @extend %ellipsis;
+}
+
+button.integration-dropdown__add {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: $palette-neutral-900;
+
+  &:hover {
+    color: $palette-neutral-1300;
+  }
+}
+
+// Below the empty message of a search, so adding stays one click away.
+button.integration-dropdown__empty-add {
+  display: flex;
+  width: fit-content;
+  margin: 8px auto 0;
+}

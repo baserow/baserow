@@ -233,7 +233,9 @@ export default {
       )
     },
     availableActionTypes() {
-      return this.$registry.getOrderedList('databaseWorkflowActionType')
+      return this.$registry
+        .getOrderedList('databaseWorkflowActionType')
+        .filter((type) => type.isEnabled())
     },
     headingComponents() {
       return Object.values(this.$registry.getAll('plugin')).flatMap((plugin) =>

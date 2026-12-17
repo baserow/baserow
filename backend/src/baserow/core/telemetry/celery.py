@@ -16,6 +16,7 @@ from opentelemetry.instrumentation.celery import (
 from opentelemetry.propagate import extract
 from opentelemetry.trace import Link, SpanKind
 
+from baserow.config.celery import get_worker_pool
 from baserow.core.telemetry.sampling import OTEL_FORCE_FULL_TRACE_ATTRIBUTE
 
 OTEL_CELERY_TASK_ROOT_ATTRIBUTE = "baserow.celery.task.root"
@@ -171,6 +172,7 @@ class BaserowCeleryInstrumentor(CeleryInstrumentor):
         attributes = {
             OTEL_CELERY_TASK_ROOT_ATTRIBUTE: True,
             OTEL_CELERY_TASK_QUEUE_ATTRIBUTE: queue,
+            "baserow.celery.worker_pool": get_worker_pool(),
         }
         if _is_force_full_trace(task_context):
             attributes[OTEL_FORCE_FULL_TRACE_ATTRIBUTE] = True
@@ -206,6 +208,7 @@ class BaserowCeleryInstrumentor(CeleryInstrumentor):
                     "task_name": task.name,
                     "queue": queue,
                     "state": state,
+                    "worker_pool": get_worker_pool(),
                 },
             )
 

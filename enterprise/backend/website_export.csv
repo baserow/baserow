@@ -9761,6 +9761,7 @@ Still need help? If you're looking for something else, please don't hesitate to 
 Single Sign-On (SSO) allows users to access Baserow using their existing corporate credentials, eliminating the need to manage separate usernames and passwords.
 
 > SSO is available on the **Baserow Advanced and Enterprise** plan. You must have a [valid license][1] activated to configure these settings.
+> 
 
 ## Overview
 
@@ -9768,9 +9769,13 @@ Baserow SSO integrates with your identity provider (IdP) to centralize user acce
 
 Instead of signing up with a personal email, employees log in via your company's central dashboard (like Okta, Azure AD, or Google Workspace). This ensures that when an employee leaves the company and is removed from your IdP, they automatically lose access to Baserow.
 
-To configure SSO, you must be an **[Instance Admin][2]**. Navigate to the **[Admin Tools][3]** \> **General** -> **Authentication**.
+> Heads up: This guide covers SSO for users signing in to Baserow. If
+> you’re looking to enable SSO for users of an application built with
+> Baserow, see [Configure authentication in Application Builder][2].
 
-![Baserow Authentication Providers][4]
+To configure SSO, you must be an **[Instance Admin][3]**. Navigate to the **[Admin Tools][4]** \> **General** -> **Authentication**.
+
+![Baserow Authentication Providers][5]
 
 ## Configuration Prerequisites
 
@@ -9842,13 +9847,13 @@ This error occurs if a user already has a Baserow account (created via Email/Pas
 
 > For optimal security, we recommend maintaining consistent authentication methods unless necessary. If enabling multiple login methods is essential, implement additional security measures to mitigate potential risks.
 
-Learn more: [SSO configuration][7]
+Learn more: [SSO configuration][6]
 
 ## Frequently Asked Questions (FAQ)
 
 ### Can I enforce SSO and disable password login?
 
-Yes. Administrators can disable the standard [""Email and password"" authentication method][5] in the settings. This forces all users to log in via your configured SSO provider, ensuring strict adherence to company security policies.
+Yes. Administrators can disable the standard [""Email and password"" authentication method][7] in the settings. This forces all users to log in via your configured SSO provider, ensuring strict adherence to company security policies.
 
 ### Can I use multiple SSO providers at once?
 
@@ -9874,11 +9879,12 @@ Still need help? If you're looking for something else, please feel free to make 
 
 
   [1]: https://baserow.io/user-docs/self-hosted-licenses
-  [2]: https://baserow.io/user-docs/admin-panel-users
-  [3]: https://baserow.io/user-docs/enterprise-admin-panel
-  [4]: https://baserow-backend-production20240528124524339000000001.s3.amazonaws.com/pagedown-uploads/dbc3aa3d-c7b4-4912-914c-8494a483432e/Authentication%20Providers.jpg
-  [5]: https://baserow.io/user-docs/email-and-password-authentication
-  [7]: https://baserow.io/docs/installation%2Fconfiguration#sso-configuration",sso,baserow_user_docs,https://baserow.io/user-docs/single-sign-on-sso-overview
+  [2]: https://baserow.io/user-docs/user-sources#authentication-methods
+  [3]: https://baserow.io/user-docs/admin-panel-users
+  [4]: https://baserow.io/user-docs/enterprise-admin-panel
+  [5]: https://baserow-backend-production20240528124524339000000001.s3.amazonaws.com/pagedown-uploads/dbc3aa3d-c7b4-4912-914c-8494a483432e/Authentication%20Providers.jpg
+  [6]: https://baserow.io/docs/installation%2Fconfiguration#sso-configuration
+  [7]: https://baserow.io/user-docs/email-and-password-authentication",sso,baserow_user_docs,https://baserow.io/user-docs/single-sign-on-sso-overview
 93,Manage SSO providers,enable-single-sign-on-sso,Enable Single Sign On (SSO) in Baserow,"# Enable and manage Single Sign-On (SSO)
 
 This guide explains how to configure [Single Sign-On (SSO)][1] connections within the Baserow Admin Panel, allowing you to connect identity providers like Okta, Google, Azure AD, and more.
@@ -18754,7 +18760,7 @@ Baserow is an open-source no-code platform that empowers teams to create databas
 
 You can ask our [AI Assistant, Kuma][1], for help directly in the interface.
 
-<iframe width=""560"" height=""315"" src=""https://www.youtube.com/embed/5yFMfP96_4M?si=bhdNfBK7z9Kl8FZJ"" title=""YouTube video player"" frameborder=""0"" allow=""accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"" referrerpolicy=""strict-origin-when-cross-origin"" allowfullscreen></iframe>
+<iframe width=""560"" height=""315"" src=""https://www.youtube.com/embed/6t1peBjsQ1I?si=W7AxkuLWDuqifRUB"" title=""YouTube video player"" frameborder=""0"" allow=""accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"" referrerpolicy=""strict-origin-when-cross-origin"" allowfullscreen></iframe>
 
 
 ### Why teams choose Baserow
@@ -26136,6 +26142,21 @@ Exported ZIP files contain complete workspace structure, potentially sensitive d
 Export file sizes vary based on the number of databases and tables, the total row count across tables, file attachments, the number of applications and dashboards, and whether data is included or structure-only.
 
 For large workspaces, consider exporting in smaller batches if needed, using structure-only for initial migrations, importing data separately, or database-level exports for very large workspaces
+
+## Verifying a workspace export
+Every workspace export is signed, so you can check that it hasn’t been modified and that it came from Baserow Cloud.
+
+**What is signed.** The export contains `manifest.json`, which lists the SHA-256 checksum of every other file, and `manifest_signature.json`, which holds the signature and the public key. The signature covers the manifest, so it also covers every file through those checksums.
+
+**How to verify:**
+1. Parse `manifest.json` and re-serialize it as Python’s `json.dumps(manifest, sort_keys=True)` does, then encode it as UTF-8.
+2. Compute the SHA-256 digest of those bytes.
+3. Verify the Base64-decoded `signature` against that 32-byte digest with RSA-PSS, SHA-256, MGF1-SHA-256 and maximum salt length, using the Base64-decoded `public_key_pem`.
+4. Check each file against its checksum in the manifest.
+
+**Baserow Cloud signing key.** Check that the public key in the export is ours by comparing its fingerprint (SHA-256 of the DER-encoded key):`a3f7c4609753c2c2f42479002869ce7597c4511fa27ffa702b0e3fb1512f1136openssl pkey -pubin -in public-key.pem -outform DER | openssl dgst -sha256`
+
+**For long-term backups.** The signature format may change between versions. To keep an archive verifiable whatever happens, compute your own SHA-256 checksum of each export right after downloading it, and store that checksum separately from the archive.
 
 ## Frequently asked questions
 

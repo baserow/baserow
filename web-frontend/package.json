@@ -1,6 +1,6 @@
 {
   "name": "baserow",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -35,7 +35,8 @@
     "prosemirror-model": "1.25.11",
     "prosemirror-transform": "1.12.0",
     "prosemirror-view": "1.42.3",
-    "**/@mapbox/node-pre-gyp/tar": "^8.1.0"
+    "**/@mapbox/node-pre-gyp/tar": "^8.1.0",
+    "**/css-what": "^8.1.0"
   },
   "dependencies": {
     "@nuxtjs/i18n": "10.6.0",

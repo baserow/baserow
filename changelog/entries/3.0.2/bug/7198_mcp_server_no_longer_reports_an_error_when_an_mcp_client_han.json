@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "MCP server no longer reports an error when an MCP client hangs up while sending a request, on both the /mcp and the older SSE message endpoint",
+    "issue_origin": "github",
+    "issue_number": 7198,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}

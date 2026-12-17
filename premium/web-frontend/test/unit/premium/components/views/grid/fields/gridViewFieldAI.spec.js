@@ -37,7 +37,7 @@ describe('GridViewFieldAI component', () => {
     error: null,
   }
 
-  const mountComponent = (field) =>
+  const mountComponent = (field, mocks = {}) =>
     testApp.mount(GridViewFieldAI, {
       props: {
         field,
@@ -47,7 +47,19 @@ describe('GridViewFieldAI component', () => {
         storePrefix: '',
         workspaceId: workspace.id,
       },
+      global: { mocks },
     })
+
+  test.each([
+    ['without row edit rights', {}, { $hasPermission: () => false }],
+    ['on a read-only field', { read_only: true }, {}],
+  ])('Generate button is hidden %s', async (_, fieldChanges, mocks) => {
+    await testApp.getStore().dispatch('workspace/forceCreate', workspace)
+
+    const wrapper = await mountComponent({ ...aiField, ...fieldChanges }, mocks)
+
+    expect(wrapper.find('.grid-field-button').exists()).toBe(false)
+  })
 
   test('Generate button is disabled when the prompt is broken', async () => {
     await testApp.getStore().dispatch('workspace/forceCreate', workspace)
@@ -176,7 +188,7 @@ describe('GridViewFieldAI component', () => {
       })
     })
 
-    const mountSelected = () =>
+    const mountSelected = (mocks = {}) =>
       testApp.mount(GridViewFieldAI, {
         props: {
           field: richField,
@@ -187,7 +199,7 @@ describe('GridViewFieldAI component', () => {
           workspaceId: workspace.id,
         },
         // The real teleport puts the modal outside the cell, as in the app.
-        global: { stubs: { Teleport: false } },
+        global: { stubs: { Teleport: false }, mocks },
       })
 
     const editInline = async (wrapper) => {
@@ -217,6 +229,14 @@ describe('GridViewFieldAI component', () => {
       await editInline(wrapper)
 
       expect(wrapper.text()).toContain('gridViewFieldAI.regenerate')
+    })
+
+    test('offers no Regenerate without row edit rights', async () => {
+      const wrapper = await mountSelected({ $hasPermission: () => false })
+
+      await editInline(wrapper)
+
+      expect(wrapper.text()).not.toContain('gridViewFieldAI.regenerate')
     })
 
     test('keeps user mentions and images out of the editors', async () => {

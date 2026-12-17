@@ -68,6 +68,7 @@ exports[`Dropdown component > With items 1`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       
     </ul>
@@ -150,6 +151,7 @@ exports[`Dropdown component > With items 2`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       <li
         class="select__item select__item--no-options visible"
@@ -178,6 +180,7 @@ exports[`Dropdown component > With items 2`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       <li
         class="select__item select__item--no-options visible disabled"
@@ -206,6 +209,7 @@ exports[`Dropdown component > With items 2`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       <li
         class="select__item select__item--no-options visible"
@@ -236,6 +240,7 @@ exports[`Dropdown component > With items 2`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       <li
         class="select__item select__item--no-options visible"
@@ -268,6 +273,7 @@ exports[`Dropdown component > With items 2`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       
     </ul>
@@ -332,6 +338,7 @@ exports[`Dropdown component > With items 3`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       <li
         class="select__item select__item--no-options visible"
@@ -360,6 +367,7 @@ exports[`Dropdown component > With items 3`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       
     </ul>
@@ -598,6 +606,7 @@ exports[`Dropdown component > change value prop 1`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       <li
         class="select__item select__item--no-options visible active"
@@ -626,6 +635,7 @@ exports[`Dropdown component > change value prop 1`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       
     </ul>
@@ -708,6 +718,7 @@ exports[`Dropdown component > focus 1`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       
     </ul>
@@ -790,6 +801,7 @@ exports[`Dropdown component > focus 2`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       
     </ul>
@@ -872,6 +884,7 @@ exports[`Dropdown component > interactions 1`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       <li
         class="select__item select__item--no-options visible"
@@ -900,6 +913,7 @@ exports[`Dropdown component > interactions 1`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       
     </ul>
@@ -982,6 +996,7 @@ exports[`Dropdown component > interactions 2`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       <li
         class="select__item select__item--no-options visible"
@@ -1010,6 +1025,7 @@ exports[`Dropdown component > interactions 2`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       
     </ul>
@@ -1085,6 +1101,7 @@ exports[`Dropdown component > slots 1`] = `
         <i
           class="select__item-active-icon iconoir-check"
         />
+        <!--v-if-->
       </li>
       
     </ul>

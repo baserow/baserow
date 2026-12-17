@@ -1,7 +1,10 @@
 import ipaddress
+import pickle  # nosec B403
+import tempfile
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from typing import Callable, List
+from itertools import batched
+from typing import Callable, Iterable, Iterator, List
 
 from django.conf import settings
 
@@ -11,6 +14,8 @@ from requests.adapters import HTTPAdapter
 import advocate
 from advocate.adapters import ValidatingHTTPAdapter
 from baserow.contrib.database.fields.models import Field, SelectOption
+from baserow.contrib.database.fields.registries import field_type_registry
+from baserow.contrib.database.fields.select_options import delete_select_options
 from baserow.core.utils import is_server_local_address
 
 DATA_SYNC_BLOCKED_URL_ERROR = (
@@ -31,6 +36,60 @@ def get_data_sync_blocked_url_error(
     if settings.BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS is True:
         return DATA_SYNC_SERVER_URL_ERROR
     return private_address_error
+
+
+class SpooledRows:
+    """
+    The rows of a data sync source, written to a temporary file while they're
+    fetched. They can then be read as often as needed, one batch at a time, so the
+    memory used doesn't grow with the number of rows.
+    """
+
+    def __init__(self, rows: Iterable[dict], batch_size: int):
+        """
+        :param rows: The rows to write to the file. Read once, so it can be a
+            generator.
+        :param batch_size: How many rows are read back into memory at a time.
+        """
+
+        self.property_keys = set()
+        self._count = 0
+        self._file = tempfile.TemporaryFile(dir=settings.FILE_UPLOAD_TEMP_DIR)
+        try:
+            for batch in batched(rows, batch_size):
+                for row in batch:
+                    self.property_keys.update(row)
+                pickle.dump(batch, self._file, protocol=pickle.HIGHEST_PROTOCOL)
+                self._count += len(batch)
+        except BaseException:
+            self._file.close()
+            raise
+
+    def __enter__(self) -> "SpooledRows":
+        return self
+
+    def __exit__(self, *args):
+        self._file.close()
+
+    def __len__(self) -> int:
+        return self._count
+
+    def __iter__(self) -> Iterator[dict]:
+        for batch in self.batches():
+            yield from batch
+
+    def batches(self) -> Iterator[tuple[dict, ...]]:
+        """
+        :return: The rows in the order they were fetched, a batch at a time.
+        """
+
+        self._file.seek(0)
+        while True:
+            try:
+                # Only reads back what the constructor wrote to this file.
+                yield pickle.load(self._file)  # noqa: S301  # nosec B301
+            except EOFError:
+                return
 
 
 def is_synced_field_read_only(unique_primary: bool, two_way_sync: bool) -> bool:
@@ -221,6 +280,9 @@ def update_baserow_field_select_options(
             select_options_mapping[str(existing_option_id)] = updated_option.id
 
     if to_delete_ids:
-        SelectOption.objects.filter(id__in=to_delete_ids).delete()
+        field_type_registry.get_by_model(baserow_field).before_field_options_update(
+            baserow_field, to_delete=list(to_delete_ids)
+        )
+        delete_select_options(id__in=to_delete_ids)
 
     return select_options_mapping

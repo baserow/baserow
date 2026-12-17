@@ -541,6 +541,23 @@ export function groupDisplayFromRow(row, fields) {
   return display
 }
 
+/**
+ * Display values of every group along a path, collected from the layout items
+ * of the path's groups.
+ */
+export function groupDisplayForPath(layoutItems, path, fields) {
+  const display = {}
+  for (const item of layoutItems) {
+    if (
+      item.display &&
+      groupByPathsMatchAtDepth(item.path, path, fields, item.depth)
+    ) {
+      Object.assign(display, item.display)
+    }
+  }
+  return display
+}
+
 function nodeDisplayForDepth(display, fields, depth) {
   const key = `field_${fields[depth].id}`
   if (!display || !(key in display)) {

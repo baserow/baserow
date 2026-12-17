@@ -3,6 +3,7 @@ from typing import Any
 from django.conf import settings
 
 from baserow.core.generative_ai.exceptions import GenerativeAITypeDoesNotExist
+from baserow.core.generative_ai.http import VALIDATE_URL_ADDRESS_CONTEXT
 from baserow.core.generative_ai.registries import (
     GenerativeAIModelType,
     generative_ai_model_type_registry,
@@ -62,7 +63,23 @@ def validate_provider_settings(
     extra_settings: dict[str, Any],
     model_identifiers: list[str],
     require_credentials: bool = False,
+    validate_url_address: bool = False,
 ) -> dict[str, Any]:
+    """
+    Validate the settings of a provider with the serializer of its type.
+
+    :param provider_type: The provider type the settings are for.
+    :param api_key: The API key of the provider.
+    :param extra_settings: The other connection settings of the provider.
+    :param model_identifiers: The models configured for the provider.
+    :param require_credentials: Whether the API key and the required settings
+        must be present.
+    :param validate_url_address: Whether the address of a provider URL is checked
+        too, for settings a workspace saves.
+    :raises InvalidAIProviderSettings: When the settings are invalid.
+    :return: The validated extra settings, without the empty ones.
+    """
+
     api_key = api_key.strip()
     model_type = get_supported_provider_type(provider_type)
     serializer_class = model_type.get_settings_serializer()
@@ -96,7 +113,9 @@ def validate_provider_settings(
                     {name: ["This setting is required for this provider type."]}
                 )
 
-    serializer = serializer_class(data=values)
+    serializer = serializer_class(
+        data=values, context={VALIDATE_URL_ADDRESS_CONTEXT: validate_url_address}
+    )
     if not serializer.is_valid():
         raise InvalidAIProviderSettings(serializer.errors)
 

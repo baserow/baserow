@@ -388,6 +388,7 @@ import {
 } from '@baserow/modules/database/searchTypes'
 import { searchTypeRegistry } from '@baserow/modules/core/search/types/registry'
 import {
+  GoogleGmailSendEmailWorkflowActionType,
   OpenUrlWorkflowActionType,
   LocalBaserowCreateRowWorkflowActionType,
   LocalBaserowUpdateRowWorkflowActionType,
@@ -1185,6 +1186,10 @@ export default defineNuxtPlugin({
     $registry.register(
       'databaseWorkflowActionType',
       new SlackWriteMessageWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleGmailSendEmailWorkflowActionType(context)
     )
     $registry.register(
       'databaseWorkflowActionType',
