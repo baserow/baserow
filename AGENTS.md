@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-Baserow is a monorepo: Django backend in `backend/`, Nuxt frontend in `web-frontend/`, paid extensions with the same layout in `premium/` and `enterprise/`, Playwright tests in `e2e-tests/`. The rules below apply to the matching code in `premium/` and `enterprise/` too.
+Baserow is a monorepo: Django backend on Python 3.14 in `backend/`, Nuxt frontend in `web-frontend/`, paid extensions with the same layout in `premium/` and `enterprise/`, Playwright tests in `e2e-tests/`. The rules below apply to the matching code in `premium/` and `enterprise/` too.
 
 ## Commands
 
