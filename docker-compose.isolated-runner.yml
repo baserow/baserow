@@ -31,7 +31,7 @@ services:
     volumes:
       - ${BASEROW_ISOLATED_RUNNER_DIR:?Set the private host directory}:/run/baserow-isolated-runner
     healthcheck:
-      test: ["CMD", "test", "-S", "/run/baserow-isolated-runner/runner.sock"]
+      test: ["CMD", "python", "-m", "baserow_isolated_runner.server", "--check", "/run/baserow-isolated-runner/runner.sock"]
       interval: 5s
       timeout: 2s
       retries: 5

@@ -1,4 +1,4 @@
-"""Local runner. Only deployment code can select executable modules."""
+"""Isolated runner. Only deployment code can select executable modules."""
 
 import argparse
 import asyncio
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from .ephemeral import EphemeralFunction, EphemeralWorker
-from .errors import error_reply
+from .errors import RunnerError, error_reply
 from .functions import load_functions, manifest
 from .protocol import (
     CALL_TIMEOUT,
@@ -25,6 +25,7 @@ from .protocol import (
     send_async,
     validate_reply,
 )
+from .transports import ALPN, VERSION, TLSConfig, parse_endpoint, transport_for
 
 MAX_CLIENTS = 16
 MAX_PROCESSES = 4
@@ -149,6 +150,10 @@ class IsolatedRunner:
 
     def accept(self, reader, writer):
         """Reserve capacity before scheduling any request work."""
+        tls = writer.get_extra_info("ssl_object")
+        if tls is not None and tls.selected_alpn_protocol() != ALPN:
+            writer.close()
+            return
         if self.stopping.is_set() or len(self.clients) >= MAX_CLIENTS:
             writer.close()
             logger.warning("Isolated runner at capacity or stopping")
@@ -164,28 +169,15 @@ class IsolatedRunner:
             async with asyncio.timeout_at(started + CALL_TIMEOUT) as budget:
                 size = frame_size(await reader.readexactly(4), self.max_bytes)
                 request = decode(await reader.readexactly(size))
-                if set(request) != {"function", "params"} or not isinstance(
-                    request["params"], dict
+                if (
+                    set(request) == {"health"}
+                    and type(request["health"]) is int
+                    and request["health"] == VERSION
                 ):
-                    raise ValueError
-                function = self.functions[request["function"]]
-                if size > function.max_bytes:
-                    raise ValueError
-                function.validate(request["params"], function.inputs)
-                if issubclass(function, EphemeralFunction):
-                    try:
-                        adapter = function()
-                        budget.reschedule(started + adapter.call_timeout)
-                        result = await self.ephemeral.run(adapter, request["params"])
-                        reply = {"result": result}
-                    except ConnectionRefusedError:
-                        raise
-                    except Exception as exc:
-                        reply = error_reply(function, exc)
-                    validate_reply(reply, function)
+                    reply, limit = {"version": VERSION}, MAX_BYTES
                 else:
-                    reply = await self.workers[function.group].run(request, self.idle)
-                await send_async(writer, reply, function.max_bytes)
+                    reply, limit = await self.dispatch(request, size, budget, started)
+                await send_async(writer, reply, limit)
                 writer.close()
                 await writer.wait_closed()
         except (
@@ -201,6 +193,43 @@ class IsolatedRunner:
             # Drop unsent bytes if a client stops reading a large reply.
             writer.transport.abort()
 
+    async def dispatch(self, request, size, budget, started):
+        """Validate the request before assigning a process or extending its deadline."""
+        if set(request) != {"function", "params"} or not isinstance(
+            request["params"], dict
+        ):
+            raise ValueError
+        function = self.functions[request["function"]]
+        if size > function.max_bytes:
+            raise ValueError
+        function.validate(request["params"], function.inputs)
+        if issubclass(function, EphemeralFunction):
+            try:
+                adapter = function()
+                budget.reschedule(started + adapter.call_timeout)
+                result = await self.ephemeral.run(adapter, request["params"])
+                reply = {"result": result}
+            except ConnectionRefusedError:
+                raise
+            except Exception as exc:
+                reply = error_reply(function, exc)
+            validate_reply(reply, function)
+        else:
+            reply = await self.workers[function.group].run(request, self.idle)
+        return reply, function.max_bytes
+
+    async def listen_tls(self, host, port, tls):
+        """Only authenticated TLS clients can reach the request handler."""
+        return await asyncio.start_server(
+            self.accept,
+            host,
+            port,
+            ssl=tls.context(server=True),
+            ssl_handshake_timeout=CALL_TIMEOUT,
+            ssl_shutdown_timeout=1,
+            backlog=MAX_CLIENTS,
+        )
+
     async def serve(self, path):
         """Lock before stale socket cleanup. Drain bounded calls before reaping."""
         path = Path(private_path(path))
@@ -209,18 +238,21 @@ class IsolatedRunner:
             listener = await asyncio.start_unix_server(
                 self.accept, path=path, backlog=MAX_CLIENTS, start_serving=False
             )
-            try:
+            await self.run_listener(listener, path)
+
+    async def run_listener(self, listener, path=None):
+        """Stop accepting requests before draining calls and reaping workers."""
+        try:
+            if path is not None:
                 os.chmod(path, 0o600)
                 await listener.start_serving()
-                await self.stopping.wait()
-            finally:
-                self.stopping.set()
-                listener.close()
-                await asyncio.gather(*self.clients)
-                await listener.wait_closed()
-                await asyncio.gather(
-                    *(worker.close() for worker in self.workers.values())
-                )
+            await self.stopping.wait()
+        finally:
+            self.stopping.set()
+            listener.close()
+            await asyncio.gather(*self.clients)
+            await listener.wait_closed()
+            await asyncio.gather(*(worker.close() for worker in self.workers.values()))
 
 
 def discover_functions():
@@ -247,7 +279,12 @@ def discover_functions():
 def main():
     """Start the runner in the foreground for a process manager."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("socket")
+    parser.add_argument(
+        "endpoint", help="Absolute socket path, unix:///path or tls://host:port"
+    )
+    parser.add_argument(
+        "--check", action="store_true", help="Probe a running supervisor and exit"
+    )
     parser.add_argument("--idle", type=int, default=60, help="Idle lifetime in seconds")
     parser.add_argument(
         "--workers", choices=("all", "persistent", "ephemeral"), default="all"
@@ -256,6 +293,17 @@ def main():
     if args.idle < 1:
         parser.error("--idle must be positive")
     logging.basicConfig(level=logging.INFO)
+    url = "unix://" + args.endpoint if args.endpoint.startswith("/") else args.endpoint
+    tls = TLSConfig.from_environment()
+    try:
+        endpoint = parse_endpoint(url)
+        if endpoint.scheme == "inline":
+            parser.error("A supervisor requires a Unix or TLS endpoint")
+        if args.check:
+            transport_for(url, tls).check()
+            return
+    except (ValueError, OSError, RunnerError) as exc:
+        parser.error(str(exc))
     functions = discover_functions()
     if args.workers != "all":
         functions = {
@@ -267,7 +315,13 @@ def main():
     with asyncio.Runner() as runtime:
         for sig in (signal.SIGTERM, signal.SIGINT):
             runtime.get_loop().add_signal_handler(sig, runner.stopping.set)
-        runtime.run(runner.serve(args.socket))
+        if endpoint.scheme == "tls":
+            listener = runtime.run(
+                runner.listen_tls(endpoint.hostname, endpoint.port, tls)
+            )
+            runtime.run(runner.run_listener(listener))
+        else:
+            runtime.run(runner.serve(endpoint.path))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,6 @@
 
 import json
 import os
-import socket
 import stat
 import time
 from pathlib import Path
@@ -129,14 +128,12 @@ def call_inline(function, params, *, propagate=()):
 
 def call(path, function, params, *, max_bytes=MAX_BYTES, timeout=CALL_TIMEOUT):
     """Run one offline function. Never retry an interrupted exchange."""
-    deadline = time.monotonic() + timeout
+    from .transports import UnixSocketTransport
+
+    reply = UnixSocketTransport(path).exchange(
+        {"function": function, "params": params}, max_bytes=max_bytes, timeout=timeout
+    )
     try:
-        with socket.socket(socket.AF_UNIX) as conn:
-            conn.settimeout(remaining(deadline))
-            conn.connect(private_path(path))
-            send(conn, {"function": function, "params": params}, deadline, max_bytes)
-            reply = receive(conn, deadline, max_bytes)
-            return unpack(reply)
-    except (OSError, ValueError, TypeError, RecursionError):
-        pass
-    raise RunnerError("Isolated function failed")
+        return unpack(reply)
+    except ValueError:
+        raise RunnerError("Isolated function failed") from None

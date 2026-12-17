@@ -32,6 +32,7 @@ from baserow.config.settings.utils import (
 from baserow.core.telemetry.utils import otel_is_enabled
 from baserow.throttling.types import RateLimit
 from baserow.version import VERSION
+from baserow_isolated_runner.transports import TLSConfig, endpoints
 
 # A comma separated list of feature flags used to enable in-progress or not ready
 # features for developers. See docs/development/feature-flags.md for more info.
@@ -1753,6 +1754,18 @@ INTEGRATIONS_HTTP_MAX_RESPONSE_BYTES = int(
     os.getenv("BASEROW_INTEGRATIONS_HTTP_MAX_RESPONSE_BYTES") or 32 * 1024 * 1024
 )
 
+ISOLATED_RUNNER_URL = os.getenv("BASEROW_ISOLATED_RUNNER_URL", "").strip()
+ISOLATED_RUNNER_EPHEMERAL_URL = os.getenv(
+    "BASEROW_ISOLATED_RUNNER_EPHEMERAL_URL", ""
+).strip()
+ISOLATED_RUNNER_TLS = TLSConfig.from_environment()
+try:
+    for _runner_url in (ISOLATED_RUNNER_URL, ISOLATED_RUNNER_EPHEMERAL_URL):
+        if _runner_url and endpoints(_runner_url)[0].scheme == "tls":
+            ISOLATED_RUNNER_TLS.context()
+except (ValueError, OSError) as exc:
+    raise ImproperlyConfigured(f"Invalid isolated runner configuration: {exc}") from exc
+
 ISOLATED_RUNNER_EPHEMERAL_SOCKET = os.getenv(
     "BASEROW_ISOLATED_RUNNER_EPHEMERAL_SOCKET", ""
 )
@@ -1760,9 +1773,13 @@ ISOLATED_RUNNER_SOCKET = os.getenv("BASEROW_ISOLATED_RUNNER_SOCKET", "")
 ISOLATED_RUNNER_MODE = os.getenv("BASEROW_ISOLATED_RUNNER_MODE") or (
     "socket" if ISOLATED_RUNNER_SOCKET else "inline"
 )
-if ISOLATED_RUNNER_MODE not in ("inline", "socket"):
+if not ISOLATED_RUNNER_URL and ISOLATED_RUNNER_MODE not in ("inline", "socket"):
     raise ImproperlyConfigured("BASEROW_ISOLATED_RUNNER_MODE must be inline or socket.")
-if ISOLATED_RUNNER_MODE == "socket" and not ISOLATED_RUNNER_SOCKET:
+if (
+    not ISOLATED_RUNNER_URL
+    and ISOLATED_RUNNER_MODE == "socket"
+    and not ISOLATED_RUNNER_SOCKET
+):
     raise ImproperlyConfigured(
         "BASEROW_ISOLATED_RUNNER_SOCKET is required for socket mode."
     )

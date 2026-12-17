@@ -27,22 +27,6 @@ from .isolated_fixture import EchoFunction, InspectFunction, InvalidValue
 PREPARE_SEND = GmailPrepareSend.type
 
 
-@pytest.fixture
-def adapters(monkeypatch):
-    """Make test-only adapters importable by a fresh group interpreter."""
-    root = Path(__file__).parents[len(EchoFunction.__module__.split(".")) - 1]
-    monkeypatch.setenv(
-        "PYTHONPATH", os.pathsep.join([str(root), os.environ.get("PYTHONPATH", "")])
-    )
-    monkeypatch.setattr(
-        isolated_function_registry,
-        "registry",
-        isolated_function_registry.registry.copy(),
-    )
-    isolated_function_registry.register(EchoFunction())
-    isolated_function_registry.register(InspectFunction())
-
-
 def test_inline_uses_caller_process_and_enforces_contract(adapters, settings):
     """An inline function needs no socket and cannot return an invalid result."""
     settings.ISOLATED_RUNNER_MODE = "inline"

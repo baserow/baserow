@@ -6,9 +6,10 @@ from celery.exceptions import SoftTimeLimitExceeded
 
 from baserow.core.registry import Registry
 from baserow_isolated_runner.ephemeral import EphemeralFunction
-from baserow_isolated_runner.errors import RemoteExecutionError, validate_error
+from baserow_isolated_runner.errors import RemoteExecutionError
 from baserow_isolated_runner.functions import IsolatedFunction
-from baserow_isolated_runner.protocol import RunnerError, call, call_inline
+from baserow_isolated_runner.protocol import RunnerError
+from baserow_isolated_runner.transports import transport_for
 
 logger = logging.getLogger(__name__)
 
@@ -37,38 +38,31 @@ class IsolatedFunctionRegistry(Registry[IsolatedFunction]):
         return {function.type: type(function) for function in self.get_all()}
 
     @staticmethod
-    def socket_for(function):
-        if (
-            issubclass(function, EphemeralFunction)
-            and settings.ISOLATED_RUNNER_EPHEMERAL_SOCKET
-        ):
-            return settings.ISOLATED_RUNNER_EPHEMERAL_SOCKET
+    def url_for(function):
+        """Prefer the dedicated execution endpoint, then the shared transport."""
+        if issubclass(function, EphemeralFunction):
+            if settings.ISOLATED_RUNNER_EPHEMERAL_URL:
+                return settings.ISOLATED_RUNNER_EPHEMERAL_URL
+            if settings.ISOLATED_RUNNER_EPHEMERAL_SOCKET:
+                return "unix://" + settings.ISOLATED_RUNNER_EPHEMERAL_SOCKET
+        if settings.ISOLATED_RUNNER_URL:
+            return settings.ISOLATED_RUNNER_URL
         if settings.ISOLATED_RUNNER_MODE == "socket":
-            return settings.ISOLATED_RUNNER_SOCKET
-        return None
+            return "unix://" + settings.ISOLATED_RUNNER_SOCKET
+        return "inline://"
 
     def run(self, function: type[IsolatedFunction], params: dict) -> dict:
         """Require the registered class even when another class has the same name."""
         if type(self.registry.get(function.type)) is not function:
             raise RunnerError("Unregistered isolated function")
-        path = self.socket_for(function)
         try:
-            if path is not None:
-                result = call(
-                    path,
-                    function.type,
-                    params,
-                    max_bytes=function.max_bytes,
-                    timeout=self.registry[function.type].call_timeout,
-                )
-                function.validate(result, function.outputs)
-                return result
-            return call_inline(function, params, propagate=(SoftTimeLimitExceeded,))
+            transport = transport_for(
+                self.url_for(function), settings.ISOLATED_RUNNER_TLS
+            )
+            return transport.call(
+                self.registry[function.type], params, propagate=(SoftTimeLimitExceeded,)
+            )
         except RemoteExecutionError as error:
-            try:
-                validate_error(error.diagnostic, function)
-            except ValueError:
-                raise RunnerError("Invalid isolated function diagnostic") from None
             declared = error.declared_exception(function)
             if declared is not None:
                 raise declared from error

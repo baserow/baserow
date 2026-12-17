@@ -71,7 +71,7 @@ class WasmtimeQuickJSCodeRunnerType(QuickJSRuntime, CodeRunnerType):
 
     def run(self, context_data: dict[str, Any], code: str) -> dict[str, Any]:
         """Keep validation and service errors identical for both execution modes."""
-        if isolated_function_registry.socket_for(QuickJSFunction) is not None:
+        if isolated_function_registry.url_for(QuickJSFunction) != "inline://":
             try:
                 reply = QuickJSFunction.run(context=context_data, code=code)
             except RunnerError:

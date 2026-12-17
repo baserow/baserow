@@ -2,24 +2,88 @@
 
 Gmail Send Email and Enterprise Microsoft Teams prepare requests offline with
 the official Google and Microsoft Graph clients. By default the SDKs run in
-the calling process. A separate runner lets Django and Celery workers on one
-host share a warm copy of each SDK. Enterprise JavaScript execution can use
+the calling process. A separate runner lets Django and Celery workers on multiple
+hosts share a warm copy of each SDK. Enterprise JavaScript execution can use
 the same supervisor or a dedicated one. It always starts a fresh Wasmtime
 process, including in inline mode.
 
 ## Select the execution mode
 
-Set `BASEROW_ISOLATED_RUNNER_MODE` for Django and Celery, then restart them.
-An explicit mode takes precedence over the socket path. With no mode configured,
-a socket path selects `socket` and an empty path selects `inline`.
+Set `BASEROW_ISOLATED_RUNNER_URL` on Django and Celery and restart the
+processes. Calls use the same registered functions in every mode.
 
-- `inline` runs the registered SDK function inside the calling process. This is
-  the default for the all-in-one image. No supervisor or socket is required.
-  Each process loads and retains the SDK on first use. JSON limits and contract
-  checks still apply. The caller provides the execution deadline. There is no
-  separate process to terminate on a timeout or crash.
-- `socket` requires `BASEROW_ISOLATED_RUNNER_SOCKET` and uses the supervisor
-  described below. A failed call never switches to inline execution.
+| URL | Execution |
+| --- | --- |
+| `inline://` | The default, including the all-in-one image. Each calling process loads its own SDKs. |
+| `unix:///run/baserow/runner.sock` | Shared supervisor on the same host, accessed through a private Unix socket. |
+| `tls://runner.internal:9000` | Supervisor on another host, accessed through mutually authenticated TLS. |
+
+Inline SDK calls retain JSON and schema checks. The caller provides their
+deadline. A failed supervisor call never falls back to local execution.
+
+The legacy `BASEROW_ISOLATED_RUNNER_MODE` and `BASEROW_ISOLATED_RUNNER_SOCKET`
+settings still apply when the shared URL is empty. The mode defaults to
+`socket` if a path is present and `inline` otherwise. For one-shot commands,
+`BASEROW_ISOLATED_RUNNER_EPHEMERAL_URL` takes precedence, followed by
+`BASEROW_ISOLATED_RUNNER_EPHEMERAL_SOCKET`, then the shared configuration.
+
+## Run on a separate host
+
+Install the same backend release and plugins on the supervisor and clients.
+Use a private network and allow incoming connections only from trusted clients.
+Use a dedicated CA for this deployment. Every client certificate accepted by
+the supervisor grants access to all functions it serves. Use separate trust
+roots on the servers if clients need different permissions. Limit outbound
+network access on the runner host, including access from its child processes.
+
+Provision separate server and client certificates with the corresponding
+TLS extended key usages. Include the server DNS name or IP in its subject
+alternative names. Mount the PEM files read-only, with private keys readable
+only by their service accounts. Keep signing keys off the hosts. The following
+example assumes a private server address of `10.0.0.8` and a certificate for
+`runner.internal`.
+
+On the supervisor host, configure the client CA and server credentials.
+Run this command under a process manager.
+
+```bash
+export BASEROW_ISOLATED_RUNNER_TLS_CA=/etc/runner/client-ca.pem
+export BASEROW_ISOLATED_RUNNER_TLS_CERT=/etc/runner/server-chain.pem
+export BASEROW_ISOLATED_RUNNER_TLS_KEY=/etc/runner/server-key.pem
+python -m baserow_isolated_runner.server tls://10.0.0.8:9000
+```
+
+On each Django and Celery host, configure the server CA and the client's own
+credentials. Run the application probe before restarting the callers.
+
+```bash
+export BASEROW_ISOLATED_RUNNER_TLS_CA=/etc/runner/server-ca.pem
+export BASEROW_ISOLATED_RUNNER_TLS_CERT=/etc/runner/client-chain.pem
+export BASEROW_ISOLATED_RUNNER_TLS_KEY=/etc/runner/client-key.pem
+export BASEROW_ISOLATED_RUNNER_URL=tls://runner.internal:9000
+python -m baserow_isolated_runner.server --check "$BASEROW_ISOLATED_RUNNER_URL"
+```
+
+The probe exits zero after a compatible reply. It does not execute an SDK
+or Wasmtime. The TLS transport requires TLS 1.3, verifies the server name
+and negotiates `baserow-runner/1` through ALPN before sending any inputs.
+Restart clients and supervisors after rotating certificates. A TLS proxy
+must pass the connection through to the supervisor. For Docker Compose,
+mount the client files at the configured paths inside every calling service.
+The single-host Unix overlay below is unnecessary for remote clients.
+
+To distribute calls, use a comma-separated list such as
+`tls://runner-a.internal:9000,tls://runner-b.internal:9000`. Each client
+process rotates through the list independently. Probe each URL separately.
+A failed endpoint stays in rotation and its call fails without a retry.
+Use a TCP load balancer with health checks for automatic removal of failed
+hosts. Each request opens a fresh TLS connection. Account for network latency
+and configure a bounded DNS resolver timeout on each client host.
+
+To route JavaScript separately, start a second server with `--workers ephemeral`
+and set `BASEROW_ISOLATED_RUNNER_EPHEMERAL_URL=tls://code.internal:9000` on
+the clients. Use `--workers persistent` on the SDK server. Both endpoints use
+the same client credentials and CA bundle.
 
 ## Start and stop the socket runner
 
@@ -65,9 +129,10 @@ docker compose -f docker-compose.yml -f docker-compose.isolated-runner.yml up -d
 ```
 
 Mount the same directory and set the socket path for any additional dispatch
-workers. Separate hosts need their own supervisors. Network filesystems and
-remote calls are unsupported. To stop using the shared runner, set the mode to
-`inline`, unset the optional ephemeral socket and restart callers before stopping the supervisor. Send SIGTERM or
+workers on the same machine. Unix sockets cannot span hosts through network
+filesystems. To stop using the shared runner, set the shared URL to
+`inline://`, clear the dedicated URL and socket, and restart callers before
+stopping the supervisor. Send SIGTERM or
 SIGINT to drain current calls, reap children and unlink the socket. A lock
 prevents two supervisors from claiming the same socket after a crash.
 
@@ -119,7 +184,7 @@ or output is included in supervisor logs.
 ## Operation and monitoring
 
 The synchronous client connects directly, including inside Celery tasks.
-One asyncio event loop in the supervisor handles Unix sockets, subprocess
+One asyncio event loop in the supervisor handles Unix and TLS connections, subprocess
 lifecycle and deadlines. SDK functions run synchronously in their own group
 process. An idle timer or child exit triggers cleanup without polling.
 Each request and response is one JSON object with a four-byte big-endian
@@ -135,7 +200,7 @@ the child and a subsequent call can start a new one. Idle children exit after
 
 Monitor supervisor logs for child starts and stops, PIDs, failures and capacity
 warnings. Watch child RSS, cold start frequency and dispatch latency. The
-Compose health check only checks for the socket. To exercise discovery without
+Compose health check probes the application protocol over the Unix socket. To exercise discovery without
 sending a message, run this from a configured backend environment
 
 ```bash
@@ -146,7 +211,7 @@ This check warms the child and resets its idle timer.
 
 ## Trust and delivery
 
-The private directory, socket (0600), installed adapters and processes sharing
+For Unix sockets, the private directory, socket (0600), adapters and processes sharing
 the service UID are trusted. Process separation manages memory. It does not
 sandbox malicious code. Use trusted parent directories and restrict network
 access at deployment. The persistent child only inherits a socket, discarded output streams
