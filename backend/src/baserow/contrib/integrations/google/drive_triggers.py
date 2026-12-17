@@ -115,13 +115,29 @@ class GoogleDriveTriggerServiceType(TriggerServiceTypeMixin, GoogleDriveServiceT
             file = change.get("file")
             if (
                 change.get("removed")
-                or not file
+                or not isinstance(file, dict)
+                or not all(
+                    file.get(key)
+                    for key in (
+                        "id",
+                        "name",
+                        "mimeType",
+                        "version",
+                        "createdTime",
+                        "modifiedTime",
+                    )
+                )
                 or not self.matches_file(service, file)
             ):
                 continue
             created = parse_datetime(file.get("createdTime", ""))
             modified = parse_datetime(file.get("modifiedTime", ""))
-            if not created or not modified or not file.get("version"):
+            if (
+                not created
+                or not modified
+                or timezone.is_naive(created)
+                or timezone.is_naive(modified)
+            ):
                 continue
             if self.event_kind == "created":
                 matches = created > baseline

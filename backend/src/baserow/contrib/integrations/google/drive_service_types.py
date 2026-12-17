@@ -179,21 +179,27 @@ class GoogleDriveListFilesServiceType(ListServiceTypeMixin, GoogleDriveServiceTy
         count = min(count or 50, 100)
         values = dict(resolved_values)
         files = []
+        # A selector may reference a later page. Search within the same bounded
+        # query so a supplied record ID cannot bypass the configured filters.
+        select_one = (
+            dispatch_context.only_record_id is not None
+            and dispatch_context.is_adhoc_refinable(service)
+        )
+        if select_one:
+            offset, count = 0, 1
         for _ in range(5):
             page, token = api.list_files(self, service, **values)
+            if select_one:
+                page = [
+                    row
+                    for row in page
+                    if row["id"] == str(dispatch_context.only_record_id)
+                ]
             files.extend(page)
             if not token or len(files) >= offset + count:
                 break
             values["page_token"] = token
-        if (
-            dispatch_context.only_record_id is not None
-            and dispatch_context.is_adhoc_refinable(service)
-        ):
-            files = [
-                row
-                for row in files
-                if row["id"] == str(dispatch_context.only_record_id)
-            ]
+        if select_one:
             token = ""
         return {
             "results": files[offset : offset + count],

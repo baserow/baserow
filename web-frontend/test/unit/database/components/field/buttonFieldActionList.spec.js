@@ -91,6 +91,13 @@ describe('ButtonFieldActionList', () => {
       'local_baserow_delete_row',
       'slack_write_message',
       'google_gmail_send_email',
+      'google_drive_list_files',
+      'google_drive_get_file',
+      'google_drive_download_file',
+      'google_drive_export_file',
+      'google_drive_upload_file',
+      'google_drive_copy_file',
+      'google_drive_create_folder',
       'start_workflow',
     ])
     // `$t` returns the key in the test env, so the name is checked against
@@ -516,6 +523,13 @@ describe('ButtonFieldActionList', () => {
         'local_baserow_delete_row',
         'slack_write_message',
         'google_gmail_send_email',
+        'google_drive_list_files',
+        'google_drive_get_file',
+        'google_drive_download_file',
+        'google_drive_export_file',
+        'google_drive_upload_file',
+        'google_drive_copy_file',
+        'google_drive_create_folder',
         'start_workflow',
       ])
     })

@@ -10,6 +10,10 @@ class IntegrationsConfig(AppConfig):
             HTTPAuthIntegrationType,
             SMTPIntegrationType,
         )
+        from baserow.contrib.integrations.google import (
+            drive_service_types,
+            drive_triggers,
+        )
         from baserow.contrib.integrations.google.integration_types import (
             GoogleIntegrationType,
         )
@@ -33,11 +37,6 @@ class IntegrationsConfig(AppConfig):
 
         integration_type_registry.register(GoogleIntegrationType())
         service_type_registry.register(GoogleGmailSendEmailServiceType())
-        from baserow.contrib.integrations.google import (
-            drive_service_types,
-            drive_triggers,
-        )
-
         for service_type in (
             drive_service_types.GoogleDriveListFilesServiceType,
             drive_service_types.GoogleDriveGetFileServiceType,

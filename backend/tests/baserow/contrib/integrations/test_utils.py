@@ -967,3 +967,21 @@ def test_netrc_credentials_can_be_left_out_redirects_included(
         assert all(header.startswith("Basic ") for header in authorization)
     else:
         assert authorization == [None, None]
+
+
+@pytest.mark.parametrize(
+    "installation,operation", [(0, 1024), (1024, 6000), (6000, 1024)]
+)
+def test_operation_limit_can_only_tighten_the_response_ceiling(
+    settings, installation, operation
+):
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
+    settings.INTEGRATIONS_HTTP_MAX_RESPONSE_BYTES = installation
+    with local_server({"/": answer(b"x" * 5000)}) as (base, _):
+        with pytest.raises(ResponseTooLargeDispatchException):
+            send_http_request(
+                "GET",
+                base + "/",
+                deadline=time.monotonic() + 5,
+                response_limit=operation,
+            )

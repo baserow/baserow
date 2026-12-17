@@ -19,7 +19,10 @@ from baserow.contrib.integrations.google.drive_triggers import (
 from baserow.contrib.integrations.google.models import (
     GoogleDriveObservation,
     GoogleDriveSubscription,
+    GoogleIntegration,
 )
+from baserow.core.integrations.handler import IntegrationHandler
+from baserow.core.models import WorkspaceUser
 from baserow.core.services.exceptions import DispatchException
 
 
@@ -56,7 +59,7 @@ def active_node(state):
     node = (
         live_nodes()
         .filter(service_id=state.service_id)
-        .select_related("workflow", "service")
+        .select_related("workflow__automation__published_from__automation", "service")
         .first()
     )
     if not node:
@@ -72,6 +75,28 @@ def active_node(state):
     node_type.check_service_belongs_to_workflow(node.workflow, service)
     account = kind.get_oauth_integration(service)
     if not account.connected or account.generation != state.generation:
+        return None
+    # Publishing copies the connection with its sign-in timestamp. Require the
+    # originating grant to still exist, even if the draft has since been edited.
+    original = node.workflow.automation.published_from
+    sources = GoogleIntegration.objects.filter(
+        application__workspace_id=original.automation.workspace_id,
+        account_id=account.account_id,
+        connected_by_id=account.connected_by_id,
+        connected_client=account.connected_client,
+        connected_at=account.connected_at,
+    ).only("application_id")
+    if not any(
+        IntegrationHandler().is_integration_usable(
+            source, application_id=original.automation_id
+        )
+        for source in sources
+    ):
+        return None
+    if not WorkspaceUser.objects.filter(
+        workspace_id=original.automation.workspace_id,
+        user_id=account.connected_by_id,
+    ).exists():
         return None
     return node
 

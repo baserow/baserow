@@ -106,7 +106,8 @@ const form = useForm({
   allowedValues: Object.keys(values),
   emit,
 })
-defineExpose({ ...form })
+const getFormValues = form.getFormValues
+defineExpose({ ...form, getFormValues })
 const integrations = computed(() =>
   props.application
     ? $store.getters['integration/getIntegrations'](

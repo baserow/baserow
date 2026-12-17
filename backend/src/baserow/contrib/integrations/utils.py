@@ -63,6 +63,7 @@ def _read_body(
     row.
 
     :param response: The streamed response.
+    :param response_limit: A stricter per-operation ceiling in bytes.
     :param request_deadline: The request the response belongs to: the body
         must have arrived by its deadline, and its watchdog may hang up mid
         read.
