@@ -21,7 +21,9 @@ import {
   GoogleDriveCreateFolderActionNodeType,
   GoogleDriveNewFileTriggerNodeType,
   GoogleDriveUpdatedFileTriggerNodeType,
-  GoogleDocsCreateDocumentActionNodeType, GoogleDocsDocumentUpdatedTriggerNodeType, GoogleDocsDocumentCreatedTriggerNodeType,
+  GoogleDocsCreateDocumentActionNodeType,
+  GoogleDocsDocumentUpdatedTriggerNodeType,
+  GoogleDocsDocumentCreatedTriggerNodeType,
   GoogleDocsReadDocumentActionNodeType,
   GoogleDocsAppendTextActionNodeType,
   GoogleDocsReplaceTextActionNodeType,
@@ -182,13 +184,28 @@ export default defineNuxtPlugin({
       'node',
       new GoogleDriveUpdatedFileTriggerNodeType(context)
     )
-    $registry.register('node', new GoogleDocsCreateDocumentActionNodeType(context))
-    $registry.register('node', new GoogleDocsDocumentUpdatedTriggerNodeType(context))
-    $registry.register('node', new GoogleDocsDocumentCreatedTriggerNodeType(context))
-    $registry.register('node', new GoogleDocsReadDocumentActionNodeType(context))
+    $registry.register(
+      'node',
+      new GoogleDocsCreateDocumentActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleDocsDocumentUpdatedTriggerNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleDocsDocumentCreatedTriggerNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new GoogleDocsReadDocumentActionNodeType(context)
+    )
     $registry.register('node', new GoogleDocsAppendTextActionNodeType(context))
     $registry.register('node', new GoogleDocsReplaceTextActionNodeType(context))
-    $registry.register('node', new GoogleDocsCreateFromTemplateActionNodeType(context))
+    $registry.register(
+      'node',
+      new GoogleDocsCreateFromTemplateActionNodeType(context)
+    )
     $registry.register('node', new LocalBaserowDeleteRowActionNodeType(context))
     $registry.register('node', new LocalBaserowGetRowActionNodeType(context))
     $registry.register('node', new LocalBaserowListRowsActionNodeType(context))

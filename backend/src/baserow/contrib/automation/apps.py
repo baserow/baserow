@@ -32,6 +32,13 @@ class AutomationConfig(AppConfig):
             CoreSMTPEmailActionNodeType,
             CoreStartWorkflowActionNodeType,
             CoreWaitActionNodeType,
+            GoogleDocsAppendTextActionNodeType,
+            GoogleDocsCreateDocumentActionNodeType,
+            GoogleDocsCreateFromTemplateActionNodeType,
+            GoogleDocsDocumentCreatedTriggerNodeType,
+            GoogleDocsDocumentUpdatedTriggerNodeType,
+            GoogleDocsReadDocumentActionNodeType,
+            GoogleDocsReplaceTextActionNodeType,
             GoogleDriveCopyFileActionNodeType,
             GoogleDriveCreateFolderActionNodeType,
             GoogleDriveDownloadFileActionNodeType,
@@ -42,13 +49,6 @@ class AutomationConfig(AppConfig):
             GoogleDriveUpdatedFileTriggerNodeType,
             GoogleDriveUploadFileActionNodeType,
             GoogleGmailSendEmailActionNodeType,
-            GoogleDocsCreateDocumentActionNodeType,
-            GoogleDocsDocumentUpdatedTriggerNodeType,
-            GoogleDocsDocumentCreatedTriggerNodeType,
-            GoogleDocsReadDocumentActionNodeType,
-            GoogleDocsAppendTextActionNodeType,
-            GoogleDocsReplaceTextActionNodeType,
-            GoogleDocsCreateFromTemplateActionNodeType,
             LocalBaserowAggregateRowsActionNodeType,
             LocalBaserowCreateRowActionNodeType,
             LocalBaserowCreateRowsActionNodeType,
@@ -278,12 +278,18 @@ class AutomationConfig(AppConfig):
         automation_node_type_registry.register(GoogleDriveNewFileTriggerNodeType())
         automation_node_type_registry.register(GoogleDriveUpdatedFileTriggerNodeType())
         automation_node_type_registry.register(GoogleDocsCreateDocumentActionNodeType())
-        automation_node_type_registry.register(GoogleDocsDocumentUpdatedTriggerNodeType())
-        automation_node_type_registry.register(GoogleDocsDocumentCreatedTriggerNodeType())
+        automation_node_type_registry.register(
+            GoogleDocsDocumentUpdatedTriggerNodeType()
+        )
+        automation_node_type_registry.register(
+            GoogleDocsDocumentCreatedTriggerNodeType()
+        )
         automation_node_type_registry.register(GoogleDocsReadDocumentActionNodeType())
         automation_node_type_registry.register(GoogleDocsAppendTextActionNodeType())
         automation_node_type_registry.register(GoogleDocsReplaceTextActionNodeType())
-        automation_node_type_registry.register(GoogleDocsCreateFromTemplateActionNodeType())
+        automation_node_type_registry.register(
+            GoogleDocsCreateFromTemplateActionNodeType()
+        )
 
         from baserow.core.trash.registries import trash_operation_type_registry
 

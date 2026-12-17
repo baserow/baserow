@@ -1786,7 +1786,6 @@ export class GoogleDriveUpdatedFileTriggerNodeType extends DriveTriggerNodeType 
   }
 }
 
-
 class GoogleDocsActionNodeType extends ActionNodeTypeMixin(NodeType) {
   isEnabled() {
     return this.serviceType.integrationType.isEnabled()
@@ -1808,13 +1807,11 @@ class GoogleDocsActionNodeType extends ActionNodeTypeMixin(NodeType) {
   }
 }
 
-
 export class GoogleDocsCreateDocumentActionNodeType extends GoogleDocsActionNodeType {
   static getType() {
     return 'google_docs_create_document'
   }
 }
-
 
 export class GoogleDocsReadDocumentActionNodeType extends GoogleDocsActionNodeType {
   static getType() {
@@ -1822,20 +1819,17 @@ export class GoogleDocsReadDocumentActionNodeType extends GoogleDocsActionNodeTy
   }
 }
 
-
 export class GoogleDocsAppendTextActionNodeType extends GoogleDocsActionNodeType {
   static getType() {
     return 'google_docs_append_text'
   }
 }
 
-
 export class GoogleDocsReplaceTextActionNodeType extends GoogleDocsActionNodeType {
   static getType() {
     return 'google_docs_replace_text'
   }
 }
-
 
 export class GoogleDocsCreateFromTemplateActionNodeType extends GoogleDocsActionNodeType {
   static getType() {
@@ -1861,13 +1855,11 @@ class GoogleDocsTriggerNodeType extends TriggerNodeTypeMixin(NodeType) {
   }
 }
 
-
 export class GoogleDocsDocumentCreatedTriggerNodeType extends GoogleDocsTriggerNodeType {
   static getType() {
     return 'google_docs_document_created'
   }
 }
-
 
 export class GoogleDocsDocumentUpdatedTriggerNodeType extends GoogleDocsTriggerNodeType {
   static getType() {

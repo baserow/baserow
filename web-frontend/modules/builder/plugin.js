@@ -445,10 +445,22 @@ export default defineNuxtPlugin({
       'workflowAction',
       new GoogleDriveCreateFolderWorkflowActionType(context)
     )
-    $registry.register('workflowAction', new GoogleDocsCreateDocumentWorkflowActionType(context))
-    $registry.register('workflowAction', new GoogleDocsAppendTextWorkflowActionType(context))
-    $registry.register('workflowAction', new GoogleDocsReplaceTextWorkflowActionType(context))
-    $registry.register('workflowAction', new GoogleDocsCreateFromTemplateWorkflowActionType(context))
+    $registry.register(
+      'workflowAction',
+      new GoogleDocsCreateDocumentWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleDocsAppendTextWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleDocsReplaceTextWorkflowActionType(context)
+    )
+    $registry.register(
+      'workflowAction',
+      new GoogleDocsCreateFromTemplateWorkflowActionType(context)
+    )
 
     $registry.register(
       'collectionField',

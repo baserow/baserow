@@ -431,8 +431,11 @@ def test_gmail_header_injection_rejected_before_send(google):
 
 
 @pytest.mark.parametrize("surface", ["automation", "builder", "database"])
-def test_google_action_roundtrip_for_each_surface(data_fixture, surface):
-    """Product wrappers must keep Gmail formulas and remap their integration on import."""
+@pytest.mark.parametrize(
+    "operation", ["google_gmail_send_email", "google_docs_create_from_template"]
+)
+def test_google_action_roundtrip_for_each_surface(data_fixture, surface, operation):
+    """Product wrappers must keep Google formulas and remap their integration on import."""
     user = data_fixture.create_user()
     app = getattr(
         data_fixture,
@@ -441,15 +444,17 @@ def test_google_action_roundtrip_for_each_surface(data_fixture, surface):
     integration = GoogleIntegration.objects.create(
         application=app, client_id="client", client_secret="secret"
     )
+    from baserow.core.services.registries import service_type_registry
+
+    kind = service_type_registry.get(operation)
     service = ServiceHandler().create_service(
-        GoogleGmailSendEmailServiceType(),
+        kind,
         integration=integration,
-        to_emails="'recipient@example.com'",
-        subject="'Subject'",
-        body="'Body'",
+        **{field: f"'{field}'" for field in kind.simple_formula_fields},
     )
+    fields = kind.simple_formula_fields
     if surface == "automation":
-        kind = automation_node_type_registry.get("google_gmail_send_email")
+        kind = automation_node_type_registry.get(operation)
         workflow = data_fixture.create_automation_workflow(user=user, automation=app)
         action = data_fixture.create_automation_node(
             user=user, type=kind, workflow=workflow, service=service
@@ -460,7 +465,7 @@ def test_google_action_roundtrip_for_each_surface(data_fixture, surface):
             builder_workflow_action_type_registry,
         )
 
-        kind = builder_workflow_action_type_registry.get("google_gmail_send_email")
+        kind = builder_workflow_action_type_registry.get(operation)
         page = data_fixture.create_builder_page(builder=app)
         action = data_fixture.create_workflow_action(
             kind.model_class, page=page, service=service
@@ -471,7 +476,7 @@ def test_google_action_roundtrip_for_each_surface(data_fixture, surface):
             database_workflow_action_type_registry,
         )
 
-        kind = database_workflow_action_type_registry.get("google_gmail_send_email")
+        kind = database_workflow_action_type_registry.get(operation)
         table = data_fixture.create_database_table(database=app)
         field = data_fixture.create_button_field(table=table)
         action = data_fixture.create_database_workflow_action(
@@ -488,8 +493,8 @@ def test_google_action_roundtrip_for_each_surface(data_fixture, surface):
     with deferred_callback_context():
         imported = kind.import_serialized(parent, serialized, mapping)
     assert imported.service.specific.integration_id == replacement.id
-    assert imported.service.specific.subject == service.subject
-    assert imported.service.specific.to_emails == service.to_emails
+    for field in fields:
+        assert getattr(imported.service.specific, field) == getattr(service, field)
 
 
 def test_duplicate_database_keeps_google_connection(data_fixture, google):

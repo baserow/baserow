@@ -1,4 +1,12 @@
-import {GoogleDocsCreateDocumentServiceType, GoogleDocsDocumentUpdatedTriggerServiceType, GoogleDocsDocumentCreatedTriggerServiceType,GoogleDocsReadDocumentServiceType,GoogleDocsAppendTextServiceType,GoogleDocsReplaceTextServiceType,GoogleDocsCreateFromTemplateServiceType} from '@baserow/modules/integrations/google/docsServiceTypes'
+import {
+  GoogleDocsCreateDocumentServiceType,
+  GoogleDocsDocumentUpdatedTriggerServiceType,
+  GoogleDocsDocumentCreatedTriggerServiceType,
+  GoogleDocsReadDocumentServiceType,
+  GoogleDocsAppendTextServiceType,
+  GoogleDocsReplaceTextServiceType,
+  GoogleDocsCreateFromTemplateServiceType,
+} from '@baserow/modules/integrations/google/docsServiceTypes'
 import { GoogleIntegrationType } from '@baserow/modules/integrations/google/integrationTypes'
 import {
   GoogleDriveListFilesServiceType,
@@ -86,13 +94,28 @@ export default defineNuxtPlugin({
       'service',
       new GoogleDriveUpdatedFileServiceType(context)
     )
-    $registry.register('service', new GoogleDocsCreateDocumentServiceType(context))
-    $registry.register('service', new GoogleDocsDocumentUpdatedTriggerServiceType(context))
-    $registry.register('service', new GoogleDocsDocumentCreatedTriggerServiceType(context))
-    $registry.register('service', new GoogleDocsReadDocumentServiceType(context))
+    $registry.register(
+      'service',
+      new GoogleDocsCreateDocumentServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleDocsDocumentUpdatedTriggerServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleDocsDocumentCreatedTriggerServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new GoogleDocsReadDocumentServiceType(context)
+    )
     $registry.register('service', new GoogleDocsAppendTextServiceType(context))
     $registry.register('service', new GoogleDocsReplaceTextServiceType(context))
-    $registry.register('service', new GoogleDocsCreateFromTemplateServiceType(context))
+    $registry.register(
+      'service',
+      new GoogleDocsCreateFromTemplateServiceType(context)
+    )
     $registry.register('integration', new AIIntegrationType(context))
     $registry.register('integration', new SlackBotIntegrationType(context))
     $registry.register('integration', new MicrosoftIntegrationType(context))

@@ -1114,7 +1114,6 @@ export class GoogleDriveCreateFolderWorkflowActionType extends DriveWorkflowActi
   }
 }
 
-
 class GoogleDocsWorkflowActionType extends DatabaseExternalWorkflowActionType {
   isEnabled() {
     return this.serviceType.integrationType.isEnabled()
@@ -1139,13 +1138,13 @@ class GoogleDocsWorkflowActionType extends DatabaseExternalWorkflowActionType {
       type: 'object',
       properties: Object.fromEntries(
         ['document_id', 'file_id', 'title', 'url'].map((key) => [
-          key, {type: 'string', title: this.app.$i18n.t('googleDocs.' + key)},
+          key,
+          { type: 'string', title: this.app.$i18n.t('googleDocs.' + key) },
         ])
       ),
     }
   }
 }
-
 
 export class GoogleDocsCreateDocumentWorkflowActionType extends GoogleDocsWorkflowActionType {
   static getType() {
@@ -1153,20 +1152,17 @@ export class GoogleDocsCreateDocumentWorkflowActionType extends GoogleDocsWorkfl
   }
 }
 
-
 export class GoogleDocsAppendTextWorkflowActionType extends GoogleDocsWorkflowActionType {
   static getType() {
     return 'google_docs_append_text'
   }
 }
 
-
 export class GoogleDocsReplaceTextWorkflowActionType extends GoogleDocsWorkflowActionType {
   static getType() {
     return 'google_docs_replace_text'
   }
 }
-
 
 export class GoogleDocsCreateFromTemplateWorkflowActionType extends GoogleDocsWorkflowActionType {
   static getType() {

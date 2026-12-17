@@ -13,20 +13,30 @@ from baserow.core.services.exceptions import (
 MAX_TEXT = 100_000
 MAX_TABS = 100
 ID = re.compile(r"[a-zA-Z0-9_-]{1,256}")
-DOC_URL = re.compile(r"https://docs\.google\.com/document/(?:u/\d+/)?d/([\w-]+)(?:[/?#].*)?")
+DOC_URL = re.compile(
+    r"https://docs\.google\.com/document/(?:u/\d+/)?d/([\w-]+)(?:[/?#].*)?"
+)
 
 
 def document_id(value):
     match = DOC_URL.fullmatch(value.strip())
     identifier = match[1] if match else value.strip()
     if not ID.fullmatch(identifier):
-        raise InvalidContextContentDispatchException("Enter a Google document ID or URL.")
+        raise InvalidContextContentDispatchException(
+            "Enter a Google document ID or URL."
+        )
     return identifier
 
 
 def document_info(identifier, title):
-    if not isinstance(identifier, str) or not ID.fullmatch(identifier) or not isinstance(title, str):
-        raise RemoteRefusedDispatchException("Google returned invalid document metadata.")
+    if (
+        not isinstance(identifier, str)
+        or not ID.fullmatch(identifier)
+        or not isinstance(title, str)
+    ):
+        raise RemoteRefusedDispatchException(
+            "Google returned invalid document metadata."
+        )
     return {
         "document_id": identifier,
         "file_id": identifier,
@@ -61,43 +71,74 @@ def project_document(data):
             content = tab["documentTab"]["body"].get("content", [])
             text = "".join(body_text(content))
             truncated |= len(text) > remaining
-            tabs.append({"tab_id": tab["tabId"], "title": tab["title"], "text": text[:remaining]})
+            tabs.append(
+                {
+                    "tab_id": tab["tabId"],
+                    "title": tab["title"],
+                    "text": text[:remaining],
+                }
+            )
             remaining = max(0, remaining - len(text))
         if not tabs:
             raise ValueError
     except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
-        raise RemoteRefusedDispatchException("Google returned invalid document tabs.") from None
-    return {**result, "tabs": tabs, "text": "".join(tab["text"] for tab in tabs), "truncated": truncated or bool(pending)}
+        raise RemoteRefusedDispatchException(
+            "Google returned invalid document tabs."
+        ) from None
+    return {
+        **result,
+        "tabs": tabs,
+        "text": "".join(tab["text"] for tab in tabs),
+        "truncated": truncated or bool(pending),
+    }
 
 
 def replace_request(search, replacement, tab_id=""):
-    return {"replaceAllText": {
-        "containsText": {"text": search, "matchCase": True},
-        "replaceText": replacement,
-        **({"tabsCriteria": {"tabIds": [tab_id]}} if tab_id else {}),
-    }}
+    return {
+        "replaceAllText": {
+            "containsText": {"text": search, "matchCase": True},
+            "replaceText": replacement,
+            **({"tabsCriteria": {"tabIds": [tab_id]}} if tab_id else {}),
+        }
+    }
 
 
 def template_requests(variables):
     """Validate before copying. Temporary tokens prevent cascading replacements."""
+    if variables is None:
+        return []
     if isinstance(variables, str) and len(variables) <= MAX_TEXT:
         try:
             variables = json.loads(variables or "{}")
         except (ValueError, RecursionError):
-            raise InvalidContextContentDispatchException("Enter variables as a JSON object.") from None
+            raise InvalidContextContentDispatchException(
+                "Enter variables as a JSON object."
+            ) from None
     if not isinstance(variables, dict) or len(variables) > 100:
-        raise InvalidContextContentDispatchException("Provide an object of up to 100 variables.")
+        raise InvalidContextContentDispatchException(
+            "Provide an object of up to 100 variables."
+        )
     masks, values = [], []
     remaining = MAX_TEXT
     for name, value in variables.items():
-        if not isinstance(name, str) or not re.fullmatch(r"[^{}\r\n]{1,128}", name) or not name.strip():
-            raise InvalidContextContentDispatchException("Enter variable names without braces.")
+        if (
+            not isinstance(name, str)
+            or not re.fullmatch(r"[^{}\r\n]{1,128}", name)
+            or not name.strip()
+        ):
+            raise InvalidContextContentDispatchException(
+                "Enter variable names without braces."
+            )
         if isinstance(value, (dict, list)):
-            raise InvalidContextContentDispatchException("Variable values must be scalar.")
+            raise InvalidContextContentDispatchException(
+                "Variable values must be scalar."
+            )
         text = ensure_string(value)
         remaining -= len(text)
         if remaining < 0:
-            raise InvalidContextContentDispatchException("Template values exceed 100,000 characters.")
+            raise InvalidContextContentDispatchException(
+                "Template values exceed 100,000 characters."
+            )
         token = uuid4().hex
         masks.append(replace_request("{{" + name + "}}", token))
         values.append(replace_request(token, text))

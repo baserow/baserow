@@ -38,6 +38,12 @@ from baserow.contrib.integrations.core.service_types import (
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
 )
+from baserow.contrib.integrations.google.docs_service_types import (
+    GoogleDocsAppendTextServiceType,
+    GoogleDocsCreateDocumentServiceType,
+    GoogleDocsCreateFromTemplateServiceType,
+    GoogleDocsReplaceTextServiceType,
+)
 from baserow.contrib.integrations.google.drive_service_types import (
     GoogleDriveCopyFileServiceType,
     GoogleDriveCreateFolderServiceType,
@@ -52,18 +58,6 @@ from baserow.contrib.integrations.google.integration_types import (
 )
 from baserow.contrib.integrations.google.service_types import (
     GoogleGmailSendEmailServiceType,
-)
-from baserow.contrib.integrations.google.docs_service_types import (
-    GoogleDocsCreateDocumentServiceType,
-    GoogleDocsAppendTextServiceType,
-    GoogleDocsReplaceTextServiceType,
-    GoogleDocsCreateFromTemplateServiceType,
-)
-from .models import (
-    GoogleDocsCreateDocumentWorkflowAction,
-    GoogleDocsAppendTextWorkflowAction,
-    GoogleDocsReplaceTextWorkflowAction,
-    GoogleDocsCreateFromTemplateWorkflowAction,
 )
 from baserow.contrib.integrations.local_baserow.mixins import (
     UpdateRowRequiresRowIdMixin,
@@ -96,6 +90,10 @@ from baserow.core.utils import is_hostname_safe
 from baserow.core.workflow_actions.models import WorkflowAction
 
 from .models import (
+    GoogleDocsAppendTextWorkflowAction,
+    GoogleDocsCreateDocumentWorkflowAction,
+    GoogleDocsCreateFromTemplateWorkflowAction,
+    GoogleDocsReplaceTextWorkflowAction,
     GoogleDriveCopyFileWorkflowAction,
     GoogleDriveCreateFolderWorkflowAction,
     GoogleDriveDownloadFileWorkflowAction,
@@ -1043,7 +1041,11 @@ class GoogleDriveCreateFolderWorkflowActionType(DatabaseWorkflowServiceActionTyp
 
 class GoogleDocsWorkflowActionType(DatabaseWorkflowServiceActionType):
     def get_pytest_params(self, pytest_data_fixture):
-        return {"service": pytest_data_fixture.create_service(self.service_class.model_class, integration=None)}
+        return {
+            "service": pytest_data_fixture.create_service(
+                self.service_class.model_class, integration=None
+            )
+        }
 
 
 class GoogleDocsCreateDocumentWorkflowActionType(GoogleDocsWorkflowActionType):

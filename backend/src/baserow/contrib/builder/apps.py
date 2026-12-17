@@ -381,6 +381,10 @@ class BuilderConfig(AppConfig):
             CoreStartWorkflowActionType,
             CreateRowWorkflowActionType,
             DeleteRowWorkflowActionType,
+            GoogleDocsAppendTextWorkflowActionType,
+            GoogleDocsCreateDocumentWorkflowActionType,
+            GoogleDocsCreateFromTemplateWorkflowActionType,
+            GoogleDocsReplaceTextWorkflowActionType,
             GoogleDriveCopyFileWorkflowActionType,
             GoogleDriveCreateFolderWorkflowActionType,
             GoogleDriveDownloadFileWorkflowActionType,
@@ -389,10 +393,6 @@ class BuilderConfig(AppConfig):
             GoogleDriveListFilesWorkflowActionType,
             GoogleDriveUploadFileWorkflowActionType,
             GoogleGmailSendEmailWorkflowActionType,
-            GoogleDocsCreateDocumentWorkflowActionType,
-            GoogleDocsAppendTextWorkflowActionType,
-            GoogleDocsReplaceTextWorkflowActionType,
-            GoogleDocsCreateFromTemplateWorkflowActionType,
             LocalBaserowCreateRowsWorkflowActionType,
             LocalBaserowUpdateRowsWorkflowActionType,
             LogoutWorkflowActionType,
@@ -451,10 +451,18 @@ class BuilderConfig(AppConfig):
         builder_workflow_action_type_registry.register(
             GoogleDriveCreateFolderWorkflowActionType()
         )
-        builder_workflow_action_type_registry.register(GoogleDocsCreateDocumentWorkflowActionType())
-        builder_workflow_action_type_registry.register(GoogleDocsAppendTextWorkflowActionType())
-        builder_workflow_action_type_registry.register(GoogleDocsReplaceTextWorkflowActionType())
-        builder_workflow_action_type_registry.register(GoogleDocsCreateFromTemplateWorkflowActionType())
+        builder_workflow_action_type_registry.register(
+            GoogleDocsCreateDocumentWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleDocsAppendTextWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleDocsReplaceTextWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleDocsCreateFromTemplateWorkflowActionType()
+        )
 
         from .elements.collection_field_types import (
             BooleanCollectionFieldType,

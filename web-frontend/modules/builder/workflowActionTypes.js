@@ -758,7 +758,6 @@ export class GoogleDriveCreateFolderWorkflowActionType extends DriveWorkflowActi
   }
 }
 
-
 class GoogleDocsWorkflowActionType extends WorkflowActionServiceType {
   isEnabled() {
     return this.serviceType.integrationType.isEnabled()
@@ -777,13 +776,11 @@ class GoogleDocsWorkflowActionType extends WorkflowActionServiceType {
   }
 }
 
-
 export class GoogleDocsCreateDocumentWorkflowActionType extends GoogleDocsWorkflowActionType {
   static getType() {
     return 'google_docs_create_document'
   }
 }
-
 
 export class GoogleDocsAppendTextWorkflowActionType extends GoogleDocsWorkflowActionType {
   static getType() {
@@ -791,13 +788,11 @@ export class GoogleDocsAppendTextWorkflowActionType extends GoogleDocsWorkflowAc
   }
 }
 
-
 export class GoogleDocsReplaceTextWorkflowActionType extends GoogleDocsWorkflowActionType {
   static getType() {
     return 'google_docs_replace_text'
   }
 }
-
 
 export class GoogleDocsCreateFromTemplateWorkflowActionType extends GoogleDocsWorkflowActionType {
   static getType() {

@@ -96,9 +96,10 @@ defineExpose({ ...form, getFormValues })
 const integrationType = $registry.get('integration', 'google')
 const integrations = computed(() =>
   props.application
-    ? $store.getters['integration/getIntegrations']($store.getters['application/get'](props.application.id) ?? props.application).filter(
-        ({ type }) => type === 'google'
-      )
+    ? $store.getters['integration/getIntegrations'](
+        $store.getters['application/get'](props.application.id) ??
+          props.application
+      ).filter(({ type }) => type === 'google')
     : []
 )
 const selectedIntegration = computed(() =>

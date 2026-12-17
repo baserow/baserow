@@ -1,6 +1,7 @@
-from .models import GoogleDriveTriggerService
 from baserow.core.formula.field import FormulaField
 from baserow.core.services.models import Service
+
+from .models import GoogleDriveTriggerService
 
 
 class GoogleDocsCreateDocumentService(Service):

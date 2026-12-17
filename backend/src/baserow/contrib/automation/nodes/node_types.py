@@ -1,7 +1,3 @@
-from baserow.contrib.integrations.google.docs_service_types import GoogleDocsDocumentUpdatedTriggerServiceType
-from baserow.contrib.automation.nodes.models import GoogleDocsDocumentUpdatedTriggerNode
-from baserow.contrib.integrations.google.docs_service_types import GoogleDocsDocumentCreatedTriggerServiceType
-from baserow.contrib.automation.nodes.models import GoogleDocsDocumentCreatedTriggerNode
 from typing import Any, Callable, Dict, Iterable, Optional
 
 from django.contrib.auth.models import AbstractUser
@@ -42,6 +38,8 @@ from baserow.contrib.automation.nodes.models import (
     CoreSMTPEmailActionNode,
     CoreStartWorkflowActionNode,
     CoreWaitActionNode,
+    GoogleDocsDocumentCreatedTriggerNode,
+    GoogleDocsDocumentUpdatedTriggerNode,
     GoogleDriveCopyFileActionNode,
     GoogleDriveCreateFolderActionNode,
     GoogleDriveDownloadFileActionNode,
@@ -90,6 +88,15 @@ from baserow.contrib.integrations.core.service_types import (
     CoreStartWorkflowServiceType,
     CoreWaitServiceType,
 )
+from baserow.contrib.integrations.google.docs_service_types import (
+    GoogleDocsAppendTextServiceType,
+    GoogleDocsCreateDocumentServiceType,
+    GoogleDocsCreateFromTemplateServiceType,
+    GoogleDocsDocumentCreatedTriggerServiceType,
+    GoogleDocsDocumentUpdatedTriggerServiceType,
+    GoogleDocsReadDocumentServiceType,
+    GoogleDocsReplaceTextServiceType,
+)
 from baserow.contrib.integrations.google.drive_service_types import (
     GoogleDriveCopyFileServiceType,
     GoogleDriveCreateFolderServiceType,
@@ -105,20 +112,6 @@ from baserow.contrib.integrations.google.drive_triggers import (
 )
 from baserow.contrib.integrations.google.service_types import (
     GoogleGmailSendEmailServiceType,
-)
-from baserow.contrib.integrations.google.docs_service_types import (
-    GoogleDocsCreateDocumentServiceType,
-    GoogleDocsReadDocumentServiceType,
-    GoogleDocsAppendTextServiceType,
-    GoogleDocsReplaceTextServiceType,
-    GoogleDocsCreateFromTemplateServiceType,
-)
-from .models import (
-    GoogleDocsCreateDocumentActionNode,
-    GoogleDocsReadDocumentActionNode,
-    GoogleDocsAppendTextActionNode,
-    GoogleDocsReplaceTextActionNode,
-    GoogleDocsCreateFromTemplateActionNode,
 )
 from baserow.contrib.integrations.local_baserow.mixins import (
     UpdateRowRequiresRowIdMixin,
@@ -152,6 +145,14 @@ from baserow.core.services.models import Service
 from baserow.core.services.registries import service_type_registry
 from baserow.core.services.types import DispatchResult
 from baserow.core.utils import exception_capturer
+
+from .models import (
+    GoogleDocsAppendTextActionNode,
+    GoogleDocsCreateDocumentActionNode,
+    GoogleDocsCreateFromTemplateActionNode,
+    GoogleDocsReadDocumentActionNode,
+    GoogleDocsReplaceTextActionNode,
+)
 
 
 class AutomationActionNodeType(AutomationNodeType):
@@ -1217,7 +1218,11 @@ class GoogleDriveUpdatedFileTriggerNodeType(AutomationTriggerNodeType):
 
 class GoogleDocsActionNodeType(AutomationActionNodeType):
     def get_pytest_params(self, pytest_data_fixture):
-        return {"service": pytest_data_fixture.create_service(self.service_class.model_class, integration=None)}
+        return {
+            "service": pytest_data_fixture.create_service(
+                self.service_class.model_class, integration=None
+            )
+        }
 
 
 class GoogleDocsCreateDocumentActionNodeType(GoogleDocsActionNodeType):
