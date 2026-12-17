@@ -37,14 +37,12 @@ describe('IntegrationCreateEditModal', () => {
       usage_permissions: null,
     }
     application.integrations = [integration]
-    testApp.mock
-      .onGet('/workspaces/2/usage-permissions-subjects/')
-      .reply(200, {
-        count: 1,
-        results: [
-          { subject_type: 'auth.User', subject_id: 2, subject_name: 'Lin' },
-        ],
-      })
+    testApp.mock.onGet('/workspaces/2/usage-permissions-subjects/').reply(200, {
+      count: 1,
+      results: [
+        { subject_type: 'auth.User', subject_id: 2, subject_name: 'Lin' },
+      ],
+    })
     const wrapper = await testApp.mount(IntegrationCreateEditModal, {
       props: { application, integration },
     })
