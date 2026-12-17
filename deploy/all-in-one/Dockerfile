@@ -128,7 +128,7 @@ ARG GID
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # Install postgres + redis (PGDG repo already added in base stage)
-RUN curl -fsSL https://packages.redis.io/gpg -o /usr/share/keyrings/redis-archive-keyring.asc && \
+RUN curl -fsSL https://packages.redis.io/keys/deb -o /usr/share/keyrings/redis-archive-keyring.asc && \
     echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.asc] https://packages.redis.io/deb trixie main" > /etc/apt/sources.list.d/redis.list && \
     apt-get update && \
     apt-get install --no-install-recommends -y \
