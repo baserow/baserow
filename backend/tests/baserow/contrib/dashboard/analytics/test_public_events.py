@@ -52,6 +52,21 @@ def test_public_view_is_captured_without_a_person(
 
 
 @pytest.mark.django_db
+def test_head_and_configuration_refresh_do_not_count_as_views(
+    api_client, data_fixture, posthog_events
+):
+    user = data_fixture.create_user()
+    dashboard, _, _ = create_shared_dashboard(data_fixture, user, public=True)
+    url = public_info_url(dashboard.slug)
+
+    assert api_client.head(url).status_code == HTTP_200_OK
+    response = api_client.get(url, {"refresh": "true"})
+    assert response.status_code == HTTP_200_OK
+    assert len(response.json()["widgets"]) == 1
+    assert posthog_events.named("public_dashboard_viewed") == []
+
+
+@pytest.mark.django_db
 def test_a_member_opening_a_public_dashboard_is_captured_without_a_person(
     api_client, data_fixture, posthog_events
 ):
