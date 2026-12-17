@@ -13,6 +13,52 @@ class RunnerError(Exception):
     """The function failed before any external request was made."""
 
 
+class RunnerInfrastructureError(RunnerError):
+    """Stable failure category with no input or operating system details."""
+
+    code: str
+
+    def __init__(self):
+        super().__init__(f"Isolated runner failure ({self.code})")
+
+
+class RunnerConnectionError(RunnerInfrastructureError):
+    code = "connection"
+
+
+class RunnerTLSError(RunnerInfrastructureError):
+    code = "tls"
+
+
+class RunnerCapacityError(RunnerInfrastructureError):
+    code = "capacity"
+
+
+class RunnerTimeoutError(RunnerInfrastructureError):
+    code = "timeout"
+
+
+class RunnerProtocolError(RunnerInfrastructureError):
+    code = "protocol"
+
+
+class RunnerWorkerError(RunnerInfrastructureError):
+    code = "worker"
+
+
+# Only the supervisor can send these codes. Never resolve a class from the wire.
+SUPERVISOR_ERRORS = {
+    cls.code: cls
+    for cls in (
+        RunnerCapacityError,
+        RunnerTimeoutError,
+        RunnerProtocolError,
+        RunnerWorkerError,
+        RunnerConnectionError,
+    )
+}
+
+
 class RemoteExecutionError(RunnerError):
     """A function failed with a sanitized diagnostic, locally or remotely."""
 

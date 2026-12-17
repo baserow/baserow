@@ -11,10 +11,16 @@ from functools import lru_cache
 from itertools import cycle
 from urllib.parse import urlsplit
 
+from .errors import (
+    SUPERVISOR_ERRORS,
+    RunnerConnectionError,
+    RunnerProtocolError,
+    RunnerTimeoutError,
+    RunnerTLSError,
+)
 from .protocol import (
     CALL_TIMEOUT,
     MAX_BYTES,
-    RunnerError,
     call_inline,
     private_path,
     receive,
@@ -63,7 +69,10 @@ class RunnerTransport(ABC):
 
 class InlineTransport(RunnerTransport):
     def call(self, function, params, *, propagate=()):
-        return call_inline(type(function), params, propagate=propagate)
+        try:
+            return call_inline(type(function), params, propagate=propagate)
+        except (ValueError, TypeError, RecursionError):
+            raise RunnerProtocolError from None
 
 
 class SocketTransport(RunnerTransport):
@@ -75,10 +84,29 @@ class SocketTransport(RunnerTransport):
         deadline = time.monotonic() + timeout
         try:
             with self.connect(deadline) as conn:
-                send(conn, request, deadline, max_bytes)
-                return receive(conn, deadline, max_bytes)
-        except (OSError, ValueError, TypeError, RecursionError):
-            raise RunnerError("Isolated function failed") from None
+                # A saturated supervisor may reply before it reads the request.
+                try:
+                    send(conn, request, deadline, max_bytes)
+                except BrokenPipeError:
+                    reply = receive(conn, deadline, max_bytes)
+                    if "runner_error" not in reply:
+                        raise
+                else:
+                    reply = receive(conn, deadline, max_bytes)
+        except TimeoutError:
+            raise RunnerTimeoutError from None
+        except ssl.SSLError:
+            raise RunnerTLSError from None
+        except OSError:
+            raise RunnerConnectionError from None
+        except (ValueError, TypeError, RecursionError):
+            raise RunnerProtocolError from None
+        if "runner_error" in reply:
+            code = reply["runner_error"]
+            if set(reply) != {"runner_error"} or not isinstance(code, str):
+                raise RunnerProtocolError
+            raise SUPERVISOR_ERRORS.get(code, RunnerProtocolError)
+        return reply
 
     def call(self, function, params, *, propagate=()):
         reply = self.exchange(
@@ -90,7 +118,7 @@ class SocketTransport(RunnerTransport):
 
     def check(self):
         if self.exchange({"health": VERSION}) != {"version": VERSION}:
-            raise RunnerError("Incompatible runner protocol")
+            raise RunnerProtocolError
 
 
 @dataclass(frozen=True)
@@ -121,6 +149,9 @@ class TLSTransport(SocketTransport):
                 conn.settimeout(remaining(deadline))
                 conn.connect(address)
                 return conn
+            except TimeoutError:
+                conn.close()
+                raise
             except OSError:
                 conn.close()
         raise ConnectionError
@@ -132,7 +163,7 @@ class TLSTransport(SocketTransport):
             raw.settimeout(remaining(deadline))
             with self.context.wrap_socket(raw, server_hostname=self.host) as conn:
                 if conn.selected_alpn_protocol() != ALPN:
-                    raise RunnerError("Incompatible runner protocol")
+                    raise RunnerProtocolError
                 yield conn
                 # A complete framed reply is final even if the peer closes early.
                 with suppress(OSError):
@@ -180,7 +211,10 @@ def _pool(urls, tls, pid):
         return cycle([InlineTransport()])
     if first.scheme == "unix":
         return cycle([UnixSocketTransport(first.path)])
-    context = tls.context()
+    try:
+        context = tls.context()
+    except (OSError, ValueError):
+        raise RunnerTLSError from None
     return cycle([TLSTransport(item.hostname, item.port, context) for item in parsed])
 
 

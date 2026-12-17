@@ -5,6 +5,7 @@ import logging
 import shutil
 from abc import abstractmethod
 
+from .errors import RunnerCapacityError
 from .functions import IsolatedFunction
 
 logger = logging.getLogger(__name__)
@@ -61,7 +62,7 @@ class EphemeralWorker:
     async def run(self, function, params):
         """Bound runtime separately from the transport and always reap the child."""
         if self.slots.locked():
-            raise ConnectionRefusedError
+            raise RunnerCapacityError
         async with self.slots:
             try:
                 async with asyncio.timeout(function.timeout_seconds):

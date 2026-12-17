@@ -4,6 +4,7 @@ import os
 import socket
 import subprocess  # noqa: S404
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
@@ -14,11 +15,19 @@ from baserow.contrib.integrations.google.isolated_functions import GmailPrepareS
 from baserow.core.exceptions import InstanceTypeAlreadyRegistered
 from baserow.core.isolated_functions.registries import isolated_function_registry
 from baserow_isolated_runner import server
-from baserow_isolated_runner.errors import RemoteExecutionError
+from baserow_isolated_runner.errors import (
+    RemoteExecutionError,
+    RunnerCapacityError,
+    RunnerConnectionError,
+    RunnerProtocolError,
+    RunnerTimeoutError,
+    RunnerWorkerError,
+)
 from baserow_isolated_runner.protocol import (
     MAX_BYTES,
     RunnerError,
     call,
+    receive,
     validate_reply,
 )
 
@@ -115,12 +124,12 @@ def test_failure_recovery(isolated_runner, monkeypatch):
     """Failed or stalled workers cannot poison a later exchange."""
     runner, path = isolated_runner
     first = call(path, "test.echo", {"value": "ok"})
-    with pytest.raises(RunnerError):
+    with pytest.raises(RunnerProtocolError):
         call(path, "test.echo", {"value": "wrong"})
-    for value in ("crash", "hang"):
+    for value, error in (("crash", RunnerWorkerError), ("hang", RunnerTimeoutError)):
         with monkeypatch.context() as context:
             context.setattr(server, "CALL_TIMEOUT", 0.5)
-            with pytest.raises(RunnerError):
+            with pytest.raises(error):
                 call(path, "test.echo", {"value": value})
         restarted = call(path, "test.echo", {"value": "ok"})
         assert restarted["pid"] != first["pid"]
@@ -141,7 +150,7 @@ def test_queue_timeout_keeps_busy_worker(
     try:
         with monkeypatch.context() as context:
             context.setattr(server, "CALL_TIMEOUT", 0.1)
-            with pytest.raises(RunnerError):
+            with pytest.raises(RunnerTimeoutError):
                 call(path, "test.echo", {"value": "queued"})
     finally:
         isolated_runner_loop.call_soon_threadsafe(worker.lock.release)
@@ -156,21 +165,21 @@ def test_reject_invalid_requests_and_overload(isolated_runner, caplog):
         (PREPARE_SEND, {"raw": "private content"}),
         (PREPARE_SEND, {"raw": "a" * MAX_BYTES}),
     ]:
-        with pytest.raises(RunnerError):
+        with pytest.raises(RunnerProtocolError):
             call(path, name, params)
     for data in [(runner.max_bytes + 1).to_bytes(4), b"\x00\x00\x00\x01{"]:
         with socket.socket(socket.AF_UNIX) as conn:
             conn.settimeout(1)
             conn.connect(path)
             conn.sendall(data)
-            assert conn.recv(1) == b""
+            assert receive(conn, time.monotonic() + 1) == {"runner_error": "protocol"}
     with ExitStack() as stack:
         for _ in range(server.MAX_CLIENTS):
             pending = stack.enter_context(socket.socket(socket.AF_UNIX))
             pending.settimeout(1)
             pending.connect(path)
             pending.sendall(b"\x00")
-        with pytest.raises(RunnerError):
+        with pytest.raises(RunnerCapacityError):
             call(path, PREPARE_SEND, {})
     assert runner.workers[GmailPrepareSend.group].process is None
     assert "private content" not in caplog.text
@@ -275,3 +284,18 @@ def test_inline_preserves_celery_soft_timeout(adapters, settings, monkeypatch):
     monkeypatch.setattr(EchoFunction, "execute", interrupt)
     with pytest.raises(SoftTimeLimitExceeded):
         EchoFunction.run(value="ok")
+
+
+def test_infrastructure_log_omits_request_and_endpoint(
+    adapters, settings, tmp_path, caplog
+):
+    settings.ISOLATED_RUNNER_URL = "unix://" + str(tmp_path / "secret-path")
+    with pytest.raises(RunnerConnectionError) as error:
+        EchoFunction.run(value="private value")
+    assert "private value" not in str(error.value) + caplog.text
+    assert "secret-path" not in str(error.value) + caplog.text
+    assert any(
+        getattr(record, "isolated_failure", None) == "connection"
+        and record.isolated_function == EchoFunction.type
+        for record in caplog.records
+    )

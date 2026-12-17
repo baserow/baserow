@@ -6,7 +6,10 @@ from celery.exceptions import SoftTimeLimitExceeded
 
 from baserow.core.registry import Registry
 from baserow_isolated_runner.ephemeral import EphemeralFunction
-from baserow_isolated_runner.errors import RemoteExecutionError
+from baserow_isolated_runner.errors import (
+    RemoteExecutionError,
+    RunnerInfrastructureError,
+)
 from baserow_isolated_runner.functions import IsolatedFunction
 from baserow_isolated_runner.protocol import RunnerError
 from baserow_isolated_runner.transports import transport_for
@@ -73,6 +76,17 @@ class IsolatedFunctionRegistry(Registry[IsolatedFunction]):
                 error.diagnostic["type"],
                 error.diagnostic["traceback"],
                 extra={"isolated_error": error.diagnostic},
+            )
+            raise
+        except RunnerInfrastructureError as error:
+            logger.warning(
+                "Isolated function %s failed (%s)",
+                function.type,
+                error.code,
+                extra={
+                    "isolated_failure": error.code,
+                    "isolated_function": function.type,
+                },
             )
             raise
         except SoftTimeLimitExceeded:

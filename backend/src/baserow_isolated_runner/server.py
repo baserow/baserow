@@ -13,12 +13,21 @@ import sys
 from pathlib import Path
 
 from .ephemeral import EphemeralFunction, EphemeralWorker
-from .errors import RunnerError, error_reply
+from .errors import (
+    RunnerCapacityError,
+    RunnerConnectionError,
+    RunnerError,
+    RunnerProtocolError,
+    RunnerTimeoutError,
+    RunnerWorkerError,
+    error_reply,
+)
 from .functions import load_functions, manifest
 from .protocol import (
     CALL_TIMEOUT,
     MAX_BYTES,
     decode,
+    frame,
     frame_size,
     private_path,
     receive_async,
@@ -53,7 +62,7 @@ class PersistentWorker:
     async def start(self):
         """Start a clean interpreter with the group allowlist and a private socket."""
         if self.slots.locked():
-            raise ConnectionRefusedError
+            raise RunnerCapacityError
         await self.slots.acquire()
         try:
             parent, child = socket.socketpair()
@@ -154,17 +163,28 @@ class IsolatedRunner:
         if tls is not None and tls.selected_alpn_protocol() != ALPN:
             writer.close()
             return
-        if self.stopping.is_set() or len(self.clients) >= MAX_CLIENTS:
-            writer.close()
-            logger.warning("Isolated runner at capacity or stopping")
+        if self.stopping.is_set():
+            self.reject(writer, RunnerConnectionError)
+            return
+        if len(self.clients) >= MAX_CLIENTS:
+            self.reject(writer, RunnerCapacityError)
             return
         started = asyncio.get_running_loop().time()
         task = asyncio.create_task(self.handle(reader, writer, started))
         self.clients.add(task)
         task.add_done_callback(self.clients.discard)
 
+    @staticmethod
+    def reject(writer, error):
+        """Return a fixed code without scheduling more tasks during overload."""
+        logger.warning("Isolated runner failure (%s)", error.code)
+        writer.write(frame({"runner_error": error.code}))
+        writer.close()
+
     async def handle(self, reader, writer, started):
         """Apply one deadline to the request, group queue, cold start and reply."""
+        request = None
+        responding = False
         try:
             async with asyncio.timeout_at(started + CALL_TIMEOUT) as budget:
                 size = frame_size(await reader.readexactly(4), self.max_bytes)
@@ -177,21 +197,31 @@ class IsolatedRunner:
                     reply, limit = {"version": VERSION}, MAX_BYTES
                 else:
                     reply, limit = await self.dispatch(request, size, budget, started)
+                responding = True
                 await send_async(writer, reply, limit)
                 writer.close()
                 await writer.wait_closed()
-        except (
-            OSError,
-            EOFError,
-            KeyError,
-            TypeError,
-            ValueError,
-            RecursionError,
-        ) as exc:
-            logger.warning("Isolated function failed (%s)", type(exc).__name__)
-        finally:
-            # Drop unsent bytes if a client stops reading a large reply.
+                return
+        except RunnerCapacityError:
+            error = RunnerCapacityError
+        except TimeoutError:
+            error = RunnerTimeoutError
+        except (OSError, EOFError):
+            if request is None:
+                writer.transport.abort()
+                return
+            error = RunnerWorkerError
+        except asyncio.CancelledError:
             writer.transport.abort()
+            raise
+        except (KeyError, TypeError, ValueError, RecursionError):
+            error = RunnerProtocolError
+
+        # Never append an error frame after a partial reply.
+        if responding or writer.is_closing():
+            writer.transport.abort()
+        else:
+            self.reject(writer, error)
 
     async def dispatch(self, request, size, budget, started):
         """Validate the request before assigning a process or extending its deadline."""
@@ -209,7 +239,7 @@ class IsolatedRunner:
                 budget.reschedule(started + adapter.call_timeout)
                 result = await self.ephemeral.run(adapter, request["params"])
                 reply = {"result": result}
-            except ConnectionRefusedError:
+            except RunnerCapacityError:
                 raise
             except Exception as exc:
                 reply = error_reply(function, exc)

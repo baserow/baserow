@@ -6,7 +6,13 @@ import stat
 import time
 from pathlib import Path
 
-from .errors import RemoteExecutionError, RunnerError, error_reply, validate_error
+from .errors import (
+    RemoteExecutionError,
+    RunnerProtocolError,
+    error_reply,
+    validate_error,
+)
+from .errors import RunnerError as RunnerError
 
 MAX_BYTES = 65536
 CALL_TIMEOUT = 5
@@ -56,6 +62,8 @@ def read_exact(conn, size, deadline):
         conn.settimeout(remaining(deadline))
         chunk = conn.recv(size - len(data))
         if not chunk:
+            if data:
+                raise RunnerProtocolError
             raise ConnectionError
         data.extend(chunk)
     return data
@@ -77,7 +85,10 @@ def decode(payload):
 
 def receive(conn, deadline, max_bytes=MAX_BYTES):
     size = frame_size(read_exact(conn, 4, deadline), max_bytes)
-    return decode(read_exact(conn, size, deadline))
+    try:
+        return decode(read_exact(conn, size, deadline))
+    except ConnectionError:
+        raise RunnerProtocolError from None
 
 
 async def receive_async(reader, max_bytes=MAX_BYTES):
@@ -110,7 +121,10 @@ def validate_reply(reply, function=None):
 
 
 def unpack(reply, function=None):
-    validate_reply(reply, function)
+    try:
+        validate_reply(reply, function)
+    except (ValueError, TypeError):
+        raise RunnerProtocolError from None
     if "error" in reply:
         raise RemoteExecutionError(reply["error"])
     return reply["result"]
@@ -133,7 +147,4 @@ def call(path, function, params, *, max_bytes=MAX_BYTES, timeout=CALL_TIMEOUT):
     reply = UnixSocketTransport(path).exchange(
         {"function": function, "params": params}, max_bytes=max_bytes, timeout=timeout
     )
-    try:
-        return unpack(reply)
-    except ValueError:
-        raise RunnerError("Isolated function failed") from None
+    return unpack(reply)

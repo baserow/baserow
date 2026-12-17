@@ -279,6 +279,28 @@ apps and modules. A new function only needs an adapter and registration.
 See `backend/tests/baserow/contrib/integrations/isolated_fixture.py` for another
 adapter and `test_isolated_runner.py` for the sharing and isolation tests.
 
+## Infrastructure failures
+
+Catch `RunnerInfrastructureError` from `baserow_isolated_runner.errors` to
+distinguish infrastructure failures from adapter exceptions. All categories
+remain subclasses of `RunnerError`. The client registry logs the registered
+function name and category in `isolated_function` and `isolated_failure`.
+The supervisor reports fixed codes without request parameters or exception text.
+
+| Code | Exception | What to check |
+| --- | --- | --- |
+| `connection` | `RunnerConnectionError` | Socket path, DNS, port, or a connection closed before a reply |
+| `tls` | `RunnerTLSError` | Certificate chain, peer identity, key files and TLS negotiation |
+| `capacity` | `RunnerCapacityError` | Active client count and available child process slots |
+| `timeout` | `RunnerTimeoutError` | Connection time, group queue, cold start and worker runtime |
+| `protocol` | `RunnerProtocolError` | Protocol version, registered function, frame size and input/output schemas |
+| `worker` | `RunnerWorkerError` | Child startup failure, crash or broken worker channel |
+
+A peer that closes without a diagnostic may leave only a connection error on
+the caller. Check both ends, especially for rejected client certificates.
+No category triggers an automatic retry. Wasmtime guest limits still use
+the code service's execution errors.
+
 ## Adapter exceptions
 
 A Python exception raised by an adapter produces a JSON error reply. A

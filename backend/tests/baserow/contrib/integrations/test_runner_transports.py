@@ -2,6 +2,7 @@ import asyncio
 import datetime
 import ipaddress
 import os
+import socket
 import ssl
 from contextlib import contextmanager
 
@@ -12,12 +13,21 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from baserow.contrib.integrations.google.isolated_functions import GmailPrepareSend
 from baserow.core.isolated_functions.registries import isolated_function_registry
-from baserow_isolated_runner.errors import RunnerError
+from baserow_isolated_runner.errors import (
+    RunnerCapacityError,
+    RunnerConnectionError,
+    RunnerError,
+    RunnerProtocolError,
+    RunnerTimeoutError,
+    RunnerTLSError,
+)
+from baserow_isolated_runner.protocol import frame
 from baserow_isolated_runner.server import IsolatedRunner
 from baserow_isolated_runner.transports import (
     ALPN,
     TLSConfig,
     TLSTransport,
+    UnixSocketTransport,
     endpoints,
     transport_for,
 )
@@ -137,15 +147,15 @@ def test_tls_requires_both_identities_and_version(tls_runner, settings, tmp_path
         foreign = TLSConfig(client.ca, stranger.cert, stranger.key)
         incompatible = client.context()
         incompatible.set_alpn_protocols(["baserow-runner/999"])
-        for transport in [
-            TLSTransport("127.0.0.1", port, anonymous),
-            TLSTransport("127.0.0.1", port, foreign.context()),
-            TLSTransport("localhost", port, client.context()),
-            TLSTransport("127.0.0.1", port, incompatible),
-            TLSTransport("127.0.0.1", port, stranger.context()),
+        for host, context, expected in [
+            ("127.0.0.1", anonymous, RunnerError),
+            ("127.0.0.1", foreign.context(), RunnerError),
+            ("localhost", client.context(), RunnerTLSError),
+            ("127.0.0.1", incompatible, RunnerProtocolError),
+            ("127.0.0.1", stranger.context(), RunnerTLSError),
         ]:
-            with pytest.raises(RunnerError):
-                transport.check()
+            with pytest.raises(expected):
+                TLSTransport(host, port, context).check()
         assert runner.workers[GmailPrepareSend.group].process is None
         settings.ISOLATED_RUNNER_URL = url
         assert GmailPrepareSend.run()["method"] == "POST"
@@ -186,7 +196,7 @@ def test_incomplete_credentials_do_not_fall_back(tls_runner, settings):
         settings.ISOLATED_RUNNER_MODE = "inline"
         settings.ISOLATED_RUNNER_URL = url
         settings.ISOLATED_RUNNER_TLS = TLSConfig("", "", "")
-        with pytest.raises(RunnerError):
+        with pytest.raises(RunnerTLSError):
             GmailPrepareSend.run()
         assert runner.workers[GmailPrepareSend.group].process is None
 
@@ -197,7 +207,61 @@ def test_dead_endpoint_is_not_replayed(tls_runner, settings):
     with tls_runner() as (healthy, live_url):
         with tls_runner() as (_, stopped_url):
             settings.ISOLATED_RUNNER_URL = f"{stopped_url},{live_url}"
-        with pytest.raises(RunnerError):
+        with pytest.raises(RunnerConnectionError):
             EchoFunction.run(value="first")
         assert healthy.workers[EchoFunction.group].process is None
         assert EchoFunction.run(value="second")["value"] == "second"
+
+
+@pytest.mark.parametrize(
+    "data, expected",
+    [
+        (None, RunnerTimeoutError),
+        (frame({"unexpected": 1}), RunnerProtocolError),
+        (frame({"runner_error": "unknown"}), RunnerProtocolError),
+        (frame({"runner_error": "capacity", "result": {}}), RunnerProtocolError),
+        (frame({"runner_error": "capacity"}), RunnerCapacityError),
+        (b"\x00\x00\x00\x01{", RunnerProtocolError),
+    ],
+)
+def test_probe_failure_categories(monkeypatch, data, expected):
+    """Distinguish local timeouts, malformed frames and a capacity refusal."""
+
+    @contextmanager
+    def connect(self, deadline):
+        client, peer = socket.socketpair()
+        with client, peer:
+            if data:
+                peer.sendall(data)
+            yield client
+
+    monkeypatch.setattr(UnixSocketTransport, "connect", connect)
+    transport = UnixSocketTransport("/unused")
+    with pytest.raises(expected):
+        if data:
+            transport.check()
+        else:
+            transport.exchange({"health": 1}, timeout=0.05)
+
+
+@pytest.mark.parametrize(
+    "reply, expected",
+    [
+        ({"runner_error": "capacity"}, RunnerCapacityError),
+        ({"version": 1}, RunnerConnectionError),
+    ],
+)
+def test_early_refusal_after_broken_pipe(monkeypatch, reply, expected):
+    """Only an infrastructure refusal can be trusted after a failed send."""
+
+    @contextmanager
+    def connect(self, deadline):
+        client, peer = socket.socketpair()
+        with client, peer:
+            peer.sendall(frame(reply))
+            peer.shutdown(socket.SHUT_RD)
+            yield client
+
+    monkeypatch.setattr(UnixSocketTransport, "connect", connect)
+    with pytest.raises(expected):
+        UnixSocketTransport("/unused").check()
