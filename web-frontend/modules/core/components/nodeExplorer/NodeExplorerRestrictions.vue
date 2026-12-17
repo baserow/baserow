@@ -44,22 +44,19 @@
             >{{ group.tag }}</span
           >
         </div>
-        <template v-if="expanded.has(group.key)">
-          <div
-            v-for="item in group.items"
-            :key="item.key"
-            class="node-explorer-restrictions__item"
-          >
-            <i class="iconoir-lock" aria-hidden="true" />
-            {{ item.name }}
-          </div>
-        </template>
+        <NodeExplorerRestrictionList
+          v-if="expanded.has(group.key)"
+          :items="group.items"
+        />
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import NodeExplorerRestrictionList from '@baserow/modules/core/components/nodeExplorer/NodeExplorerRestrictionList'
+
 const props = defineProps({
   items: { type: Array, required: true },
   location: { type: String, default: '' },

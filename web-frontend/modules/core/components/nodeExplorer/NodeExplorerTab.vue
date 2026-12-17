@@ -79,23 +79,24 @@
         class="node-explorer-tab__unavailable"
       >
         <strong>{{ $t('nodeExplorer.unavailableMatches') }}</strong>
-        <ul>
-          <li v-for="item in restrictedMatches" :key="item.key">
-            <i class="iconoir-lock" aria-hidden="true" />
-            <div>
-              <strong>{{ item.name }}</strong> · {{ item.providerName }}
-              <div>{{ item.explanation }}</div>
-              <ButtonText
-                v-if="item.action"
-                size="small"
-                button-type="button"
-                @click="runAction(item.action)"
-              >
-                {{ item.action.label }}
-              </ButtonText>
-            </div>
-          </li>
-        </ul>
+        <NodeExplorerRestrictionList
+          :key="debouncedSearch"
+          v-slot="{ item }"
+          :items="restrictedMatches"
+        >
+          <div>
+            <strong>{{ item.name }}</strong> · {{ item.providerName }}
+            <div>{{ item.explanation }}</div>
+            <ButtonText
+              v-if="item.action"
+              size="small"
+              button-type="button"
+              @click="runAction(item.action)"
+            >
+              {{ item.action.label }}
+            </ButtonText>
+          </div>
+        </NodeExplorerRestrictionList>
       </div>
     </div>
   </div>
@@ -112,6 +113,7 @@ import {
 } from '@baserow/modules/core/utils/nodeExplorerLayout'
 import { dimensionMixin } from '@baserow/modules/core/mixins/dimensions'
 import SelectSearch from '@baserow/modules/core/components/SelectSearch'
+import NodeExplorerRestrictionList from '@baserow/modules/core/components/nodeExplorer/NodeExplorerRestrictionList'
 import NodeExplorerContent from '@baserow/modules/core/components/nodeExplorer/NodeExplorerContent'
 
 const OVERSCAN = 8
@@ -121,6 +123,7 @@ export default {
   components: {
     SelectSearch,
     NodeExplorerContent,
+    NodeExplorerRestrictionList,
   },
   mixins: [dimensionMixin],
   inject: { hideFormulaExplorer: { default: null } },

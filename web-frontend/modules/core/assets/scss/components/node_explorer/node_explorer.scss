@@ -142,7 +142,24 @@
   @include rounded($rounded);
 }
 
+.node-explorer-restrictions__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+
+  + .paginator {
+    margin: 10px auto;
+  }
+}
+
 .node-explorer-restrictions__item {
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+    outline-offset: -2px;
+  }
+}
+
+.node-explorer-restrictions__groups .node-explorer-restrictions__item {
   padding: 3px 0 3px 22px;
   color: $palette-neutral-800;
 
@@ -166,13 +183,7 @@
     }
   }
 
-  ul {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-
-  li {
+  .node-explorer-restrictions__item {
     display: flex;
     gap: 6px;
     margin-top: 8px;
