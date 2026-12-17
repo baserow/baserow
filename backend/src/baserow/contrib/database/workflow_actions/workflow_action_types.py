@@ -53,6 +53,18 @@ from baserow.contrib.integrations.google.integration_types import (
 from baserow.contrib.integrations.google.service_types import (
     GoogleGmailSendEmailServiceType,
 )
+from baserow.contrib.integrations.google.docs_service_types import (
+    GoogleDocsCreateDocumentServiceType,
+    GoogleDocsAppendTextServiceType,
+    GoogleDocsReplaceTextServiceType,
+    GoogleDocsCreateFromTemplateServiceType,
+)
+from .models import (
+    GoogleDocsCreateDocumentWorkflowAction,
+    GoogleDocsAppendTextWorkflowAction,
+    GoogleDocsReplaceTextWorkflowAction,
+    GoogleDocsCreateFromTemplateWorkflowAction,
+)
 from baserow.contrib.integrations.local_baserow.mixins import (
     UpdateRowRequiresRowIdMixin,
 )
@@ -1027,3 +1039,36 @@ class GoogleDriveCreateFolderWorkflowActionType(DatabaseWorkflowServiceActionTyp
                 GoogleDriveCreateFolderServiceType.model_class, integration=None
             )
         }
+
+
+class GoogleDocsWorkflowActionType(DatabaseWorkflowServiceActionType):
+    def get_pytest_params(self, pytest_data_fixture):
+        return {"service": pytest_data_fixture.create_service(self.service_class.model_class, integration=None)}
+
+
+class GoogleDocsCreateDocumentWorkflowActionType(GoogleDocsWorkflowActionType):
+    service_class = GoogleDocsCreateDocumentServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsCreateDocumentWorkflowAction
+    allowed_integration_types = [GoogleIntegrationType.type]
+
+
+class GoogleDocsAppendTextWorkflowActionType(GoogleDocsWorkflowActionType):
+    service_class = GoogleDocsAppendTextServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsAppendTextWorkflowAction
+    allowed_integration_types = [GoogleIntegrationType.type]
+
+
+class GoogleDocsReplaceTextWorkflowActionType(GoogleDocsWorkflowActionType):
+    service_class = GoogleDocsReplaceTextServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsReplaceTextWorkflowAction
+    allowed_integration_types = [GoogleIntegrationType.type]
+
+
+class GoogleDocsCreateFromTemplateWorkflowActionType(GoogleDocsWorkflowActionType):
+    service_class = GoogleDocsCreateFromTemplateServiceType
+    type = service_type = service_class.type
+    model_class = GoogleDocsCreateFromTemplateWorkflowAction
+    allowed_integration_types = [GoogleIntegrationType.type]

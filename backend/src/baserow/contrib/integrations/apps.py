@@ -5,6 +5,15 @@ class IntegrationsConfig(AppConfig):
     name = "baserow.contrib.integrations"
 
     def ready(self):
+        from baserow.contrib.integrations.google.docs_service_types import (
+            GoogleDocsCreateDocumentServiceType,
+            GoogleDocsDocumentUpdatedTriggerServiceType,
+            GoogleDocsDocumentCreatedTriggerServiceType,
+            GoogleDocsReadDocumentServiceType,
+            GoogleDocsAppendTextServiceType,
+            GoogleDocsReplaceTextServiceType,
+            GoogleDocsCreateFromTemplateServiceType,
+        )
         from baserow.contrib.integrations.ai.integration_types import AIIntegrationType
         from baserow.contrib.integrations.core.integration_types import (
             HTTPAuthIntegrationType,
@@ -49,6 +58,13 @@ class IntegrationsConfig(AppConfig):
             drive_triggers.GoogleDriveUpdatedFileServiceType,
         ):
             service_type_registry.register(service_type())
+        service_type_registry.register(GoogleDocsCreateDocumentServiceType())
+        service_type_registry.register(GoogleDocsDocumentUpdatedTriggerServiceType())
+        service_type_registry.register(GoogleDocsDocumentCreatedTriggerServiceType())
+        service_type_registry.register(GoogleDocsReadDocumentServiceType())
+        service_type_registry.register(GoogleDocsAppendTextServiceType())
+        service_type_registry.register(GoogleDocsReplaceTextServiceType())
+        service_type_registry.register(GoogleDocsCreateFromTemplateServiceType())
         integration_type_registry.register(LocalBaserowIntegrationType())
         integration_type_registry.register(SMTPIntegrationType())
         integration_type_registry.register(HTTPAuthIntegrationType())

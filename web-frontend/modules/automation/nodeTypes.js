@@ -1785,3 +1785,92 @@ export class GoogleDriveUpdatedFileTriggerNodeType extends DriveTriggerNodeType 
     return 'google_drive_updated_file'
   }
 }
+
+
+class GoogleDocsActionNodeType extends ActionNodeTypeMixin(NodeType) {
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return this.serviceType.icon
+  }
+  get name() {
+    return this.serviceType.name
+  }
+  get serviceType() {
+    return this.app.$registry.get('service', this.getType())
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+
+export class GoogleDocsCreateDocumentActionNodeType extends GoogleDocsActionNodeType {
+  static getType() {
+    return 'google_docs_create_document'
+  }
+}
+
+
+export class GoogleDocsReadDocumentActionNodeType extends GoogleDocsActionNodeType {
+  static getType() {
+    return 'google_docs_read_document'
+  }
+}
+
+
+export class GoogleDocsAppendTextActionNodeType extends GoogleDocsActionNodeType {
+  static getType() {
+    return 'google_docs_append_text'
+  }
+}
+
+
+export class GoogleDocsReplaceTextActionNodeType extends GoogleDocsActionNodeType {
+  static getType() {
+    return 'google_docs_replace_text'
+  }
+}
+
+
+export class GoogleDocsCreateFromTemplateActionNodeType extends GoogleDocsActionNodeType {
+  static getType() {
+    return 'google_docs_create_from_template'
+  }
+}
+
+class GoogleDocsTriggerNodeType extends TriggerNodeTypeMixin(NodeType) {
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  get name() {
+    return this.serviceType.name
+  }
+  get serviceType() {
+    return this.app.$registry.get('service', this.getType())
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+  getOrder() {
+    return 95
+  }
+}
+
+
+export class GoogleDocsDocumentCreatedTriggerNodeType extends GoogleDocsTriggerNodeType {
+  static getType() {
+    return 'google_docs_document_created'
+  }
+}
+
+
+export class GoogleDocsDocumentUpdatedTriggerNodeType extends GoogleDocsTriggerNodeType {
+  static getType() {
+    return 'google_docs_document_updated'
+  }
+}

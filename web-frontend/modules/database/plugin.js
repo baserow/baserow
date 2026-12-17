@@ -396,6 +396,10 @@ import {
   GoogleDriveUploadFileWorkflowActionType,
   GoogleDriveCopyFileWorkflowActionType,
   GoogleDriveCreateFolderWorkflowActionType,
+  GoogleDocsCreateDocumentWorkflowActionType,
+  GoogleDocsAppendTextWorkflowActionType,
+  GoogleDocsReplaceTextWorkflowActionType,
+  GoogleDocsCreateFromTemplateWorkflowActionType,
   OpenUrlWorkflowActionType,
   LocalBaserowCreateRowWorkflowActionType,
   LocalBaserowUpdateRowWorkflowActionType,
@@ -1198,6 +1202,10 @@ export default defineNuxtPlugin({
       'databaseWorkflowActionType',
       new GoogleGmailSendEmailWorkflowActionType(context)
     )
+    $registry.register('databaseWorkflowActionType', new GoogleDocsCreateDocumentWorkflowActionType(context))
+    $registry.register('databaseWorkflowActionType', new GoogleDocsAppendTextWorkflowActionType(context))
+    $registry.register('databaseWorkflowActionType', new GoogleDocsReplaceTextWorkflowActionType(context))
+    $registry.register('databaseWorkflowActionType', new GoogleDocsCreateFromTemplateWorkflowActionType(context))
     $registry.register(
       'databaseWorkflowActionType',
       new GoogleDriveListFilesWorkflowActionType(context)

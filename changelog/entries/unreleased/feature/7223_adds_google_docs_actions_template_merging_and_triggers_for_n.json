@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Adds Google Docs actions, template merging and triggers for new and updated documents",
+    "issue_origin": "github",
+    "issue_number": 7223,
+    "domain": "integration",
+    "bullet_points": [],
+    "created_at": "2026-12-17"
+}
