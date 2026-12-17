@@ -11,7 +11,7 @@
     <div
       ref="viewport"
       class="node-explorer-tab__scrollable"
-      @scroll="scrollTop = $event.target.scrollTop"
+      @scroll="onScroll"
     >
       <div
         v-if="emptyResults && restrictedMatches.length"
@@ -102,13 +102,18 @@
 </template>
 
 <script>
-import _ from 'lodash'
+import {
+  buildExplorerTree,
+  visibleExplorerRows,
+  scrollWindow,
+  ROW_HEIGHT,
+  GROUP_GAP,
+  MAX_SCROLL_HEIGHT,
+} from '@baserow/modules/core/utils/nodeExplorerLayout'
 import { dimensionMixin } from '@baserow/modules/core/mixins/dimensions'
 import SelectSearch from '@baserow/modules/core/components/SelectSearch'
 import NodeExplorerContent from '@baserow/modules/core/components/nodeExplorer/NodeExplorerContent'
 
-const ROW_HEIGHT = 24
-const GROUP_GAP = 8
 const OVERSCAN = 8
 
 export default {
@@ -164,7 +169,7 @@ export default {
   data() {
     return {
       indexCounts: new Map(),
-      scrollTop: 0,
+      scroll: { top: 0, offset: 0 },
     }
   },
   computed: {
@@ -174,100 +179,14 @@ export default {
         item.name.toLowerCase().includes(this.debouncedSearch)
       )
     },
-    // Flatten open branches, keeping values out of the layout. Searching an
-    // array opens all its indexes, which share the same matching descendants.
     tree() {
-      const tree = { rows: [], height: 0 }
-      const { openNodes, debouncedSearch, indexCounts } = this
-      const branches = new Map()
-      // Preserve individually expanded index batches. Only their ancestors
-      // need a custom layout instead of the default shared branch.
-      const expanded = new Set()
-      if (debouncedSearch) {
-        for (const path of indexCounts.keys()) {
-          for (
-            let i = path.indexOf('.');
-            i !== -1;
-            i = path.indexOf('.', i + 1)
-          ) {
-            expanded.add(path.slice(0, i))
-          }
-        }
-      }
-
-      const visit = (list, node, path, searchPath, depth, isIndex = false) => {
-        if (debouncedSearch && !openNodes.has(searchPath)) return
-        const isOpen =
-          depth === 0 || openNodes.has(path) || openNodes.has(searchPath)
-        const row = { key: path, node, path, depth, isOpen, top: list.height }
-        list.rows.push(row)
-        list.height += ROW_HEIGHT
-        if (!isOpen || !node.nodes?.length) return
-
-        if (node.type !== 'array') {
-          const share =
-            isIndex && debouncedSearch && (list !== tree || !expanded.has(path))
-          if (share && branches.has(searchPath)) {
-            row.branch = branches.get(searchPath)
-            list.height += row.branch.height
-            return
-          }
-          const children = share ? { rows: [], height: 0 } : list
-          for (const child of node.nodes) {
-            const key = child.identifier || child.name
-            visit(
-              children,
-              child,
-              share ? key : `${path}.${key}`,
-              `${searchPath}.${key}`,
-              depth + 1
-            )
-          }
-          if (share) {
-            branches.set(searchPath, children)
-            row.branch = children
-            list.height += children.height
-          }
-          return
-        }
-
-        const count = list === tree ? (indexCounts.get(path) ?? 3) : 3
-        const indexedPath = `${searchPath}.__any__`
-        for (let i = -1; i < count; i++) {
-          const identifier = i === -1 ? '*' : String(i)
-          const index = {
-            nodes: node.nodes,
-            identifier,
-            name: i === -1 ? `[${this.$t('common.all')}]` : identifier,
-            type: i === -1 ? undefined : node.node_type,
-          }
-          visit(
-            list,
-            index,
-            `${path}.${identifier}`,
-            indexedPath,
-            depth + 1,
-            true
-          )
-        }
-        list.rows.push({
-          key: `more:${path}`,
-          path,
-          count,
-          more: count + 10 - (count % 10),
-          depth: depth + 1,
-          top: list.height,
-        })
-        list.height += ROW_HEIGHT
-      }
-
-      for (const root of this.hierarchyNode.nodes || []) {
-        const path = root.identifier || root.name
-        const before = tree.height
-        visit(tree, root, path, path, 0)
-        if (tree.height !== before) tree.height += GROUP_GAP
-      }
-      return tree
+      return buildExplorerTree({
+        nodes: this.hierarchyNode.nodes,
+        openNodes: this.openNodes,
+        searching: !!this.debouncedSearch,
+        indexCounts: this.indexCounts,
+        allLabel: this.$t('common.all'),
+      })
     },
     windowed() {
       return (
@@ -275,45 +194,34 @@ export default {
         this.tree.height > 100 * ROW_HEIGHT
       )
     },
+    contentHeight() {
+      return Math.min(this.tree.height, MAX_SCROLL_HEIGHT)
+    },
     visibleRows() {
-      const start = this.windowed ? this.scrollTop - OVERSCAN * ROW_HEIGHT : 0
+      const top = this.scroll.top + this.scroll.offset
+      const start = this.windowed ? top - OVERSCAN * ROW_HEIGHT : 0
       const end = this.windowed
-        ? this.scrollTop + this.dimensions.height + OVERSCAN * ROW_HEIGHT
+        ? top + this.dimensions.height + OVERSCAN * ROW_HEIGHT
         : Infinity
-      const visible = []
-      // A branch stores relative paths and offsets. Skip whole ranges before
-      // constructing concrete paths for just the indexes in the viewport.
-      const collect = (rows, prefix = '', offset = 0) => {
-        const first = _.sortedIndexBy(rows, { top: start - offset }, 'top')
-        for (let i = Math.max(0, first - 1); i < rows.length; i++) {
-          const row = rows[i]
-          const top = offset + row.top
-          if (top >= end) break
-          const path = prefix + row.path
-          if (top >= start) {
-            visible.push(
-              prefix ? { ...row, key: prefix + row.key, path, top } : row
-            )
-          }
-          if (row.branch && top + ROW_HEIGHT + row.branch.height > start) {
-            collect(row.branch.rows, path + '.', top + ROW_HEIGHT)
-          }
-        }
-      }
-      collect(this.tree.rows)
-      return visible
+      return visibleExplorerRows(this.tree, start, end)
     },
     contentStyle() {
       return {
         '--node-explorer-row-height': `${ROW_HEIGHT}px`,
         '--node-explorer-group-gap': `${GROUP_GAP}px`,
-        height: this.windowed ? `${this.tree.height}px` : undefined,
+        height: this.windowed ? `${this.contentHeight}px` : undefined,
       }
     },
   },
   watch: {
+    'tree.height'(height) {
+      this.scroll.offset = Math.min(
+        this.scroll.offset,
+        height - this.contentHeight
+      )
+    },
     debouncedSearch() {
-      this.scrollTop = 0
+      this.scroll = { top: 0, offset: 0 }
       this.$refs.viewport.scrollTop = 0
     },
   },
@@ -330,6 +238,18 @@ export default {
       this.$refs.search.focus()
       return true
     },
+    onScroll() {
+      const viewport = this.$refs.viewport
+      const top = viewport.scrollTop
+      if (top === this.scroll.top) return
+      this.scroll = scrollWindow(
+        this.tree.height,
+        viewport.clientHeight || this.dimensions.height,
+        this.scroll,
+        top
+      )
+      if (this.scroll.top !== top) viewport.scrollTop = this.scroll.top
+    },
     // Mount the requested row (or its closest available parent) before
     // NodeExplorer scrolls it into view and starts the highlight animation.
     scrollToOffscreenPath(paths) {
@@ -343,15 +263,16 @@ export default {
         return false
       }
       const viewport = this.$refs.viewport
-      viewport.scrollTop = target.top
-      const previous = this.scrollTop
-      this.scrollTop = viewport.scrollTop
-      return this.scrollTop !== previous
+      const previous = this.scroll.top + this.scroll.offset
+      const offset = Math.min(target.top, this.tree.height - this.contentHeight)
+      viewport.scrollTop = target.top - offset
+      this.scroll = { top: viewport.scrollTop, offset }
+      return this.scroll.top + offset !== previous
     },
     rowStyle(row) {
       return {
         '--node-explorer-depth': row.depth,
-        top: this.windowed ? `${row.top}px` : undefined,
+        top: this.windowed ? `${row.top - this.scroll.offset}px` : undefined,
       }
     },
   },
