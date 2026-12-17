@@ -85,6 +85,14 @@
             <div>
               <strong>{{ item.name }}</strong> · {{ item.providerName }}
               <div>{{ item.explanation }}</div>
+              <ButtonText
+                v-if="item.action"
+                size="small"
+                button-type="button"
+                @click="runAction(item.action)"
+              >
+                {{ item.action.label }}
+              </ButtonText>
             </div>
           </li>
         </ul>
@@ -110,6 +118,7 @@ export default {
     NodeExplorerContent,
   },
   mixins: [dimensionMixin],
+  inject: { hideFormulaExplorer: { default: null } },
   props: {
     hierarchyNode: {
       type: Object,
@@ -312,6 +321,10 @@ export default {
     this.dimensions.targetElement = this.$refs.viewport
   },
   methods: {
+    runAction(action) {
+      this.hideFormulaExplorer?.()
+      action.run()
+    },
     focusSearch() {
       if (!this.$refs.search) return false
       this.$refs.search.focus()

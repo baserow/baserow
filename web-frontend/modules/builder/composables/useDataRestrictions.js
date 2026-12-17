@@ -17,6 +17,7 @@ export function useDataRestrictions(inheritedContext, props) {
   const currentPage = inject('currentPage', null)
   const filterForm = inject('serviceFilterForm', null)
   const editingName = inject('editingDataSourceName', null)
+  const showDataSourceOrder = inject('showDataSourceOrder', null)
   const sourceType = DataSourceDataProviderType.getType()
   const formType = FormDataProviderType.getType()
   const parameterType = PageParameterDataProviderType.getType()
@@ -97,7 +98,7 @@ export function useDataRestrictions(inheritedContext, props) {
     }
   }
 
-  function sourceRestriction(id) {
+  function sourceRestriction(id, showOrder) {
     const { dataSource, page } = applicationContext.value
     if (!dataSource?.id) return
     const candidate = sources.value.get(id)
@@ -119,7 +120,7 @@ export function useDataRestrictions(inheritedContext, props) {
       })
     }
     if (candidate.order > current.order) {
-      return restriction(sourceType, id, candidate.source.name, {
+      const item = restriction(sourceType, id, candidate.source.name, {
         reason: 'sourceOrder',
         targetId: dataSource.id,
         tag: $i18n.t('dataRestrictions.sourceOrderTag'),
@@ -127,6 +128,13 @@ export function useDataRestrictions(inheritedContext, props) {
           target: sourceName.value,
         }),
       })
+      if (showOrder) {
+        item.action = {
+          label: $i18n.t('dataRestrictions.reorderSources'),
+          run: () => showOrder(candidate.source.id),
+        }
+      }
+      return item
     }
   }
 
@@ -390,7 +398,7 @@ export function useDataRestrictions(inheritedContext, props) {
         ? $i18n.t('dataRestrictions.sourceFilter', { name })
         : $i18n.t('dataRestrictions.source', { name })
       for (const id of sources.value.keys()) {
-        const item = sourceRestriction(id)
+        const item = sourceRestriction(id, showDataSourceOrder)
         if (item) items.push(item)
       }
     } else if (currentAction.value) {

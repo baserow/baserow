@@ -71,7 +71,11 @@ describe('ApplicationBuilderFormulaInput', () => {
     return { wrapper, page }
   }
 
-  const mountSourceEditor = async ({ shared = false, formula = '' } = {}) => {
+  const mountSourceEditor = async ({
+    shared = false,
+    formula = '',
+    showDataSourceOrder = null,
+  } = {}) => {
     const source = (id, name) => ({
       id,
       name,
@@ -120,6 +124,7 @@ describe('ApplicationBuilderFormulaInput', () => {
           currentPage: page,
           elementPage: owner,
           serviceFilterForm: {},
+          showDataSourceOrder,
         },
       },
     })
@@ -639,6 +644,7 @@ describe('ApplicationBuilderFormulaInput', () => {
       expect(body.get('.formula-input-explorer-context__format').exists()).toBe(
         true
       )
+      expect(matches().find('button').exists()).toBe(false)
       await matches().get('li').trigger('click')
       expect(wrapper.emitted('input')).toBeUndefined()
       await search('Amount')
@@ -663,6 +669,30 @@ describe('ApplicationBuilderFormulaInput', () => {
       expect(wrapper.emitted('input')).toBeUndefined()
     }
   )
+
+  test('opens the order list for a later source without inserting it', async () => {
+    const showDataSourceOrder = vi.fn()
+    const { wrapper } = await mountSourceEditor({ showDataSourceOrder })
+    const body = testApp.body
+    const input = body.get('.select__search-input')
+    vi.useFakeTimers()
+    await input.setValue('Order lines')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(
+      body.get('.node-explorer-tab__unavailable').find('button').exists()
+    ).toBe(false)
+
+    await input.setValue('inv')
+    await vi.advanceTimersByTimeAsync(300)
+    const link = body.get('.node-explorer-tab__unavailable button')
+    expect(link.text()).toBe('dataRestrictions.reorderSources')
+    expect(showDataSourceOrder).not.toHaveBeenCalled()
+    await link.trigger('click')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(showDataSourceOrder).toHaveBeenCalledWith(10)
+    expect(wrapper.emitted('input')).toBeUndefined()
+    expect(body.find('.node-explorer').exists()).toBe(false)
+  })
 
   test.each(['pointer', 'keyboard'])(
     'Back keeps the explorer open when activated by %s',

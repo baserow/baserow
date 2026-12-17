@@ -11,6 +11,11 @@
   overflow: hidden scroll;
 }
 
+.data-source-context__order {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
 .data-source-context__content-section {
   padding: 20px 24px;
 

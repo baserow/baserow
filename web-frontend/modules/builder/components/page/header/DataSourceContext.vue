@@ -24,22 +24,12 @@
           <div class="data-source-context__content-section-description">
             {{ $t('dataSourceContext.sharedDataSourceDescription') }}
           </div>
-          <div class="data-source-context__items">
-            <DataSourceItem
-              v-for="dataSource in sharedDataSources"
-              :key="dataSource.id"
-              v-sortable="{
-                id: dataSource.id,
-                update: orderDS(true),
-                handle: '[data-sortable-handle]',
-              }"
-              :data-source="dataSource"
-              shared
-              @delete="deleteDataSource($event)"
-              @edit="editDataSource($event)"
-              @share="moveDataSourceToPage($event, sharedPage, page)"
-            />
-          </div>
+          <DataSourceList
+            :page="sharedPage"
+            @delete="deleteDataSource"
+            @edit="editDataSource"
+            @share="moveDataSourceToPage($event, sharedPage, page)"
+          />
         </div>
         <div
           v-if="dataSources.length > 0"
@@ -51,21 +41,12 @@
           <div class="data-source-context__content-section-description">
             {{ $t('dataSourceContext.pageDataSourceDescription') }}
           </div>
-          <div class="data-source-context__items">
-            <DataSourceItem
-              v-for="dataSource in dataSources"
-              :key="dataSource.id"
-              v-sortable="{
-                id: dataSource.id,
-                update: orderDS(false),
-                handle: '[data-sortable-handle]',
-              }"
-              :data-source="dataSource"
-              @delete="deleteDataSource($event)"
-              @edit="editDataSource($event)"
-              @share="moveDataSourceToPage($event, page, sharedPage)"
-            />
-          </div>
+          <DataSourceList
+            :page="page"
+            @delete="deleteDataSource"
+            @edit="editDataSource"
+            @share="moveDataSourceToPage($event, page, sharedPage)"
+          />
         </div>
       </div>
       <div class="context__footer">
@@ -123,14 +104,14 @@
 <script>
 import context from '@baserow/modules/core/mixins/context'
 import DataSourceCreateEditModal from '@baserow/modules/builder/components/dataSource/DataSourceCreateEditModal'
-import DataSourceItem from '@baserow/modules/builder/components/dataSource/DataSourceItem'
+import DataSourceList from '@baserow/modules/builder/components/dataSource/DataSourceList'
 import { mapActions } from 'vuex'
 import { ELEMENT_EVENTS } from '@baserow/modules/builder/enums'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 
 export default {
   name: 'DataSourceContext',
-  components: { DataSourceItem, DataSourceCreateEditModal },
+  components: { DataSourceList, DataSourceCreateEditModal },
   mixins: [context],
   inject: ['workspace', 'builder'],
   props: {
@@ -178,7 +159,6 @@ export default {
       actionFetchIntegrations: 'integration/fetchUsable',
       actionCreateDataSource: 'dataSource/create',
       actionMoveDataSourceToPage: 'dataSource/moveToPage',
-      actionMoveDataSource: 'dataSource/move',
       actionDeleteDataSource: 'dataSource/delete',
     }),
     async shown() {
@@ -197,19 +177,6 @@ export default {
     async onHide() {
       await this.$nextTick()
       this.currentDataSourceId = null
-    },
-    orderDS(shared) {
-      return async (newOrder, oldOrder, movedId, beforeId) => {
-        try {
-          await this.actionMoveDataSource({
-            page: shared ? this.sharedPage : this.page,
-            dataSourceId: movedId,
-            beforeDataSourceId: beforeId,
-          })
-        } catch (error) {
-          notifyIf(error)
-        }
-      }
     },
     async createDataSource() {
       this.currentDataSourceId = null

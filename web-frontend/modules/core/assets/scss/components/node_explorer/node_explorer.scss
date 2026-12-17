@@ -142,16 +142,6 @@
   @include rounded($rounded);
 }
 
-.node-explorer__restrictions .button-text,
-.node-explorer-restrictions__back,
-.node-explorer-restrictions__toggle,
-.node-explorer-restrictions__tag {
-  &:focus-visible {
-    outline: 2px solid $palette-blue-500;
-    outline-offset: 1px;
-  }
-}
-
 .node-explorer-restrictions__item {
   padding: 3px 0 3px 22px;
   color: $palette-neutral-800;
@@ -167,6 +157,15 @@
   line-height: 18px;
   overflow-wrap: anywhere;
 
+  .button-text {
+    color: $palette-blue-800;
+    padding-left: 0;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
   ul {
     list-style: none;
     padding: 0;
@@ -181,5 +180,16 @@
 
   i {
     margin-top: 3px;
+  }
+}
+
+.node-explorer__restrictions .button-text,
+.node-explorer-tab__unavailable .button-text,
+.node-explorer-restrictions__back,
+.node-explorer-restrictions__toggle,
+.node-explorer-restrictions__tag {
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+    outline-offset: 1px;
   }
 }

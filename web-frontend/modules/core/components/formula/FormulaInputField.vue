@@ -257,6 +257,7 @@ export default {
   provide() {
     return {
       nodesHierarchy: computed(() => this.nodesHierarchy),
+      hideFormulaExplorer: () => this.editor.commands.hideContext(),
       getMissingNodeName: (pathParts) => this.getMissingNodeName?.(pathParts),
       getPathRestriction: (pathParts) =>
         this.validationContext.getPathRestriction?.(pathParts),
