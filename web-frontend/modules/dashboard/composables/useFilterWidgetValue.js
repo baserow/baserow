@@ -11,13 +11,15 @@ export function useFilterWidgetValue(props) {
   const store = useStore()
   const { $registry, $posthog } = useNuxtApp()
 
-  // Only the widget's type is sent, never the value the viewer chose.
-  const captureFilterApplied = debounce(() => {
-    captureEvent($posthog, 'dashboard_filter_applied', {
-      widget_type: props.widget.type,
-    })
+  // PostHog attaches the current URL. Navigation can change it before unmount.
+  const captureFilterApplied = debounce((url, widgetType) => {
+    if (window.location.href === url) {
+      captureEvent($posthog, 'dashboard_filter_applied', {
+        widget_type: widgetType,
+      })
+    }
   }, FILTER_APPLIED_DEBOUNCE_MS)
-  onBeforeUnmount(() => captureFilterApplied.flush())
+  onBeforeUnmount(() => captureFilterApplied.cancel())
 
   return computed({
     get() {
@@ -46,7 +48,7 @@ export function useFilterWidgetValue(props) {
         props.storePrefix === '' &&
         !store.getters['dashboardApplication/isPublic']
       ) {
-        captureFilterApplied()
+        captureFilterApplied(window.location.href, props.widget.type)
       }
     },
   })

@@ -13,12 +13,14 @@ const widget = {
 let testApp, posthog
 
 beforeEach(() => {
+  vi.useFakeTimers()
   testApp = new TestApp()
   posthog = providePosthog(testApp.nuxtApp)
 })
-afterEach(() => {
+afterEach(async () => {
+  vi.useRealTimers()
   testApp.store.commit('dashboardApplication/RESET')
-  testApp.afterEach()
+  await testApp.afterEach()
 })
 
 const typeInFilter = async (storePrefix = '') => {
@@ -43,11 +45,31 @@ describe('dashboard_filter_applied', () => {
     // Debounced: nothing is sent while the viewer is still typing.
     expect(posthog.capture).not.toHaveBeenCalled()
 
-    // Leaving the dashboard sends what was still waiting.
-    wrapper.unmount()
+    vi.advanceTimersByTime(2000)
     expect(posthog.capture.mock.calls).toEqual([
       ['dashboard_filter_applied', { widget_type: 'text_filter' }],
     ])
+    wrapper.unmount()
+  })
+
+  test('cancels a pending capture on unmount', async () => {
+    const wrapper = await typeInFilter()
+    wrapper.unmount()
+    vi.advanceTimersByTime(2000)
+    expect(posthog.capture).not.toHaveBeenCalled()
+  })
+
+  test('does not capture the next URL while navigation is pending', async () => {
+    const wrapper = await typeInFilter()
+    const originalUrl = window.location.href
+    try {
+      window.history.replaceState(null, '', '/invite/test-code')
+      vi.advanceTimersByTime(2000)
+      expect(posthog.capture).not.toHaveBeenCalled()
+    } finally {
+      window.history.replaceState(null, '', originalUrl)
+      wrapper.unmount()
+    }
   })
 
   test('is never sent from a public dashboard', async () => {
@@ -56,12 +78,14 @@ describe('dashboard_filter_applied', () => {
       authToken: null,
     })
     const wrapper = await typeInFilter()
+    vi.advanceTimersByTime(2000)
     wrapper.unmount()
     expect(posthog.capture).not.toHaveBeenCalled()
   })
 
   test('is never sent from the preview of a template', async () => {
     const wrapper = await typeInFilter('template/')
+    vi.advanceTimersByTime(2000)
     wrapper.unmount()
     expect(posthog.capture).not.toHaveBeenCalled()
   })
