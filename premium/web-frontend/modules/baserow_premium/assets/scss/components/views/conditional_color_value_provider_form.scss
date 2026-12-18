@@ -98,21 +98,28 @@
 
 .conditional-color-value-provider-form__color-filter-actions {
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 6px;
   align-items: center;
   border-top: 1px solid $color-neutral-200;
   padding: 12px 16px;
 }
 
 .conditional-color-value-provider-form__colors-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
-  margin: 24px 4px 0;
+  column-gap: 6px;
+  margin: 16px 0 8px;
 }
 
 .conditional-color-value-provider-form__colors-header-title {
   font-weight: 600;
   font-size: 14px;
-  margin-bottom: 6px;
   line-height: 140%;
+}
+
+.conditional-color-value-provider-form__prompt {
+  grid-column: 1 / -1;
+  contain: inline-size;
 }

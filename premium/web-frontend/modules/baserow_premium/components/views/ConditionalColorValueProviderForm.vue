@@ -1,7 +1,10 @@
 <template>
   <div>
     <div>
-      <div class="conditional-color-value-provider-form__colors-header">
+      <div
+        class="conditional-color-value-provider-form__colors-header"
+        data-editor-prompt-host
+      >
         <div class="conditional-color-value-provider-form__colors-header-title">
           {{ $t('conditionalColorValueProviderForm.title') }}
         </div>
@@ -12,6 +15,24 @@
         >
           {{ $t('conditionalColorValueProviderForm.addColor') }}
         </ButtonText>
+        <EditorPrompt
+          v-if="!readOnly"
+          :key="view.id"
+          action="add_row_color"
+          :link-label="$t('viewEditor.colorsTooltip')"
+          :title="$t('viewEditor.colors')"
+          :placeholder="$t('viewEditor.colorsPlaceholder')"
+          :submit-label="$t('conditionalColorValueProviderForm.addColorRule')"
+          :suggestions="suggestions"
+          :label="view.name"
+          :workspace-id="database.workspace?.id ?? database.workspace_id"
+          :parameters="{ view_id: view.id }"
+          :save-result="saveColorRule"
+        />
+        <div
+          class="conditional-color-value-provider-form__prompt"
+          data-editor-prompt-outlet
+        ></div>
       </div>
       <div>
         <div
@@ -24,6 +45,9 @@
             marginTop: -5,
           }"
           class="conditional-color-value-provider-form__color"
+          :class="{
+            'filters__change-highlight': color.id === highlightedColorId,
+          }"
         >
           <div class="conditional-color-value-provider-form__color-header">
             <div
@@ -111,6 +135,12 @@
 </template>
 
 <script>
+import sample from 'lodash/sample'
+import { createNewUndoRedoActionGroupId } from '@baserow/modules/database/utils/action'
+import { uuid } from '@baserow/modules/core/utils/string'
+import { viewConditionSuggestions } from '@baserow/modules/database/utils/fieldSuggestions'
+import EditorPrompt from '@baserow/modules/core/components/EditorPrompt'
+
 import ViewFieldConditionsForm from '@baserow/modules/database/components/view/ViewFieldConditionsForm'
 import ColorSelectContext from '@baserow/modules/core/components/ColorSelectContext'
 import { ConditionalColorValueProviderType } from '@baserow_premium/decoratorValueProviders'
@@ -119,8 +149,9 @@ import { createFiltersTree } from '@baserow/modules/database/utils/view'
 export default {
   name: 'ConditionalColorValueProvider',
   emits: ['update'],
-  components: { ViewFieldConditionsForm, ColorSelectContext },
+  components: { EditorPrompt, ViewFieldConditionsForm, ColorSelectContext },
   props: {
+    saveOptions: { type: Function, required: true },
     database: {
       type: Object,
       required: true,
@@ -146,7 +177,63 @@ export default {
       required: true,
     },
   },
+  data() {
+    return { highlightedColorId: null }
+  },
+  computed: {
+    suggestions() {
+      const filterTypes = this.$registry.getAll('viewFilter')
+      const used = (this.options.colors || []).flatMap(
+        (color) => color.filters || []
+      )
+      const fresh = viewConditionSuggestions(
+        this.fields,
+        used,
+        filterTypes,
+        this.$t
+      )
+      const conditions = fresh.length
+        ? fresh
+        : viewConditionSuggestions(this.fields, [], filterTypes, this.$t)
+      return conditions.map(({ label, values }) => {
+        const [color, key] = sample([
+          ['green', 'colorGreen'],
+          ['orange', 'colorOrange'],
+          ['blue', 'colorBlue'],
+        ])
+        return {
+          label: this.$t('fieldSuggestions.' + key, { condition: label }),
+          apply: () => ({
+            result: {
+              color_rule: {
+                id: uuid(),
+                color,
+                operator: 'AND',
+                filter_groups: [],
+                filters: [{ ...values, id: uuid(), group: null }],
+              },
+            },
+          }),
+        }
+      })
+    },
+  },
   methods: {
+    async saveColorRule(result) {
+      const rule = result.color_rule
+      const actionGroupId = createNewUndoRedoActionGroupId()
+      await this.saveOptions(
+        { colors: [rule, ...(this.options.colors || [])] },
+        actionGroupId
+      )
+      this.highlightedColorId = rule.id
+      return {
+        result,
+        changed: true,
+        actionGroupId,
+        summary: this.$t('viewEditor.colorAdded'),
+      }
+    },
     orderColor(colorIds) {
       const newColors = colorIds.map((colorId) =>
         this.options.colors.find(({ id }) => id === colorId)

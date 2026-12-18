@@ -1,5 +1,9 @@
 <template>
-  <Context ref="context" max-height-if-outside-viewport>
+  <Context
+    ref="context"
+    :horizontal-viewport-margin="8"
+    max-height-if-outside-viewport
+  >
     <ViewDecoratorList
       v-if="activeDecorations.length === 0"
       :database="database"
@@ -61,6 +65,10 @@
             :fields="fields"
             :read-only="readOnly"
             :options="dec.decoration.value_provider_conf"
+            :save-options="
+              (options, groupId) =>
+                saveDecorationOptions(dec.decoration, options, groupId)
+            "
             @update="updateDecorationOptions(dec.decoration, $event)"
           />
           <DecoratorValueProviderList
@@ -200,14 +208,17 @@ export default {
         notifyIf(error, 'view')
       }
     },
+    saveDecorationOptions(decoration, options, undoRedoActionGroupId) {
+      return this.$store.dispatch('view/updateDecoration', {
+        decoration,
+        values: { value_provider_conf: options },
+        readOnly: this.readOnly,
+        undoRedoActionGroupId,
+      })
+    },
     async updateDecorationOptions(decoration, options) {
       try {
-        await this.$store.dispatch('view/updateDecoration', {
-          view: this.view,
-          values: { value_provider_conf: options },
-          decoration,
-          readOnly: this.readOnly,
-        })
+        await this.saveDecorationOptions(decoration, options)
       } catch (error) {
         notifyIf(error, 'view')
       }

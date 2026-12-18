@@ -22,11 +22,16 @@ from rest_framework_simplejwt.views import (
 )
 
 from baserow.api.actions.serializers import (
+    UndoQuerySerializer,
     UndoRedoResponseSerializer,
     get_undo_request_serializer,
 )
 from baserow.api.captcha.errors import ERROR_CAPTCHA_VERIFICATION_FAILED
-from baserow.api.decorators import map_exceptions, validate_body
+from baserow.api.decorators import (
+    map_exceptions,
+    validate_body,
+    validate_query_parameters,
+)
 from baserow.api.errors import (
     BAD_TOKEN_SIGNATURE,
     ERROR_RESET_PASSWORD_TOKEN_USED,
@@ -880,6 +885,7 @@ class UndoView(APIView):
 
     @extend_schema(
         parameters=[
+            UndoQuerySerializer,
             OpenApiParameter(
                 name=settings.CLIENT_SESSION_ID_HEADER,
                 location=OpenApiParameter.HEADER,
@@ -888,7 +894,7 @@ class UndoView(APIView):
                 description="The particular client session to undo actions for. The "
                 "actions must have been performed with this same header set with the "
                 "same value for them to be undoable by this endpoint.",
-            )
+            ),
         ],
         tags=["User"],
         request=UndoRedoRequestSerializer,
@@ -906,13 +912,19 @@ class UndoView(APIView):
         responses={200: UndoRedoResponseSerializer},
     )
     @validate_body(UndoRedoRequestSerializer)
+    @validate_query_parameters(UndoQuerySerializer, return_validated=True)
     @map_exceptions(UNDO_REDO_EXCEPTIONS_MAP)
     @transaction.atomic
-    def patch(self, request, data: List[ActionScopeStr]):
+    def patch(self, request, data: List[ActionScopeStr], query_params):
         session_id = get_untrusted_client_session_id(request.user)
         if session_id is None:
             raise ClientSessionIdHeaderNotSetException()
-        undone_actions = ActionHandler.undo(request.user, data, session_id)
+        undone_actions = ActionHandler.undo(
+            request.user,
+            data,
+            session_id,
+            expected_group_id=query_params.get("expected_group_id"),
+        )
         serializer = UndoRedoResponseSerializer({"actions": undone_actions})
         return Response(serializer.data, status=200)
 
