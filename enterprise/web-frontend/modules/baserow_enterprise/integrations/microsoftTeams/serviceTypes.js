@@ -1,18 +1,29 @@
+import { lazyComponent } from '@baserow/modules/core/utils/lazyComponent'
 import {
   ServiceType,
   WorkflowActionServiceTypeMixin,
 } from '@baserow/modules/core/serviceTypes'
 import { MicrosoftIntegrationType } from '@baserow/modules/integrations/microsoft/integrationTypes'
 import EnterpriseFeaturesObject from '@baserow_enterprise/features'
-import PaidFeaturesModal from '@baserow_premium/components/PaidFeaturesModal'
 import { MicrosoftTeamsPaidFeature } from '@baserow_enterprise/paidFeatures'
 import teamsImage from '@baserow_enterprise/integrations/microsoftTeams/assets/images/teams.svg?url'
-import MicrosoftTeamsWriteMessageServiceForm from '@baserow_enterprise/integrations/microsoftTeams/components/services/MicrosoftTeamsWriteMessageServiceForm'
 import {
   DESTINATION_ID_FIELDS,
   DESTINATION_TYPE,
   isFormulaEmpty,
 } from '@baserow_enterprise/integrations/microsoftTeams/utils'
+
+const MicrosoftTeamsWriteMessageServiceForm = lazyComponent(() =>
+  import('@baserow_enterprise/components/authoringBundle').then(
+    (bundle) => bundle.serviceTypesMicrosoftTeamsWriteMessageServiceForm
+  )
+)
+
+const PaidFeaturesModal = lazyComponent(() =>
+  import('@baserow_enterprise/components/authoringBundle').then(
+    (bundle) => bundle.serviceTypesPaidFeaturesModal
+  )
+)
 
 export class MicrosoftTeamsWriteMessageServiceType extends WorkflowActionServiceTypeMixin(
   ServiceType

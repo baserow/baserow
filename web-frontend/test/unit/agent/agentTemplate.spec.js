@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { AgentApplicationType } from '@baserow/modules/agent/applicationTypes'
@@ -30,12 +30,14 @@ describe('Agent template preview', () => {
     await testApp.afterEach()
   })
 
-  test('the agent type opens a template page for each agent', () => {
-    const type = new AgentApplicationType({ app: {} })
+  test('the agent type opens a template page for each agent', async () => {
+    const type = new AgentApplicationType({
+      app: useNuxtApp(),
+    })
     const agent = { ...agentData }
 
-    expect(type.getTemplateSidebarComponent()).toBe(AgentTemplateSidebar)
-    expect(type.getTemplatesPageComponent()).toBe(AgentTemplate)
+    expect(await type.getTemplateSidebarComponent()).toBe(AgentTemplateSidebar)
+    expect(await type.getTemplatesPageComponent()).toBe(AgentTemplate)
     expect(type.getTemplatePage(agent)).toEqual({ agent })
   })
 
@@ -222,6 +224,8 @@ describe('Agent template preview', () => {
       'agent.agentSettings',
     ]) {
       await openSection(wrapper, section)
+      await flushPromises()
+      await vi.dynamicImportSettled()
       await flushPromises()
       await wrapper.get('.agent-configuration__header-button').trigger('click')
     }

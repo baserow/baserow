@@ -257,6 +257,7 @@ describe('Microsoft integration', () => {
       global: { stubs: { Teleport: false } },
     })
     wrapper.vm.show()
+    await vi.dynamicImportSettled()
     await flushPromises()
     expect(document.body.querySelector('.actions--right button')).toBeNull()
     const ownApp = wrapper
