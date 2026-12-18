@@ -9349,6 +9349,9 @@ class FormViewEditRowFieldType(ReadOnlyFieldType):
         )
     }
     can_be_in_form_view = False
+    # Each value is a link that lets anyone read and change the row through
+    # the form, so it must never reach the visitors of a publicly shared view.
+    can_be_in_public_view = False
     field_data_is_derived_from_attrs = False
     _can_order_by_types = []
     _can_be_primary_field = False

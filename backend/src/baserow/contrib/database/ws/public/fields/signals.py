@@ -168,15 +168,43 @@ def public_field_restored(sender, field, related_fields, user, **kwargs):
 
 
 @receiver(field_signals.field_updated)
-def public_field_updated(sender, field, related_fields, user, **kwargs):
-    transaction.on_commit(
-        lambda: _send_payload_to_public_views_where_field_not_hidden(
-            field,
-            RealtimeFieldMessages.field_updated(
-                field, related_fields, field_serializer_class=PublicFieldSerializer
-            ),
+def public_field_updated(sender, field, related_fields, user, old_field=None, **kwargs):
+    def can_be_in_public_view(f: Field) -> bool:
+        return field_type_registry.get_by_model(f.specific_class).can_be_in_public_view
+
+    was_public = can_be_in_public_view(old_field or field)
+    is_public = can_be_in_public_view(field)
+
+    if was_public and not is_public:
+        # The field was converted to a type public visitors must not see, so the
+        # public views that showed it drop it.
+        views = _get_views_where_field_visible_and_hidden_fields_in_view(old_field)
+
+        def send_deleted():
+            payload = RealtimeFieldMessages.field_deleted(
+                PUBLIC_PLACEHOLDER_ENTITY_ID,
+                field.id,
+                related_fields,
+                field_serializer_class=PublicFieldSerializer,
+            )
+            _broadcast_payload_to_views_with_restricted_related_fields(
+                payload, payload.pop("related_fields", []), views
+            )
+
+        transaction.on_commit(send_deleted)
+    elif is_public and not was_public:
+        # Public visitors never received the field before it was converted, so to
+        # them it's a new field.
+        public_field_created(sender, field, related_fields, user)
+    else:
+        transaction.on_commit(
+            lambda: _send_payload_to_public_views_where_field_not_hidden(
+                field,
+                RealtimeFieldMessages.field_updated(
+                    field, related_fields, field_serializer_class=PublicFieldSerializer
+                ),
+            )
         )
-    )
 
 
 @receiver(field_signals.before_field_deleted)

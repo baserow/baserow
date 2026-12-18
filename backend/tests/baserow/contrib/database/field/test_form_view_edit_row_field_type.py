@@ -1,11 +1,14 @@
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
+from django.core.files.storage import default_storage
 from django.shortcuts import reverse
 from django.test.utils import override_settings
 
 import pytest
 from rest_framework.status import HTTP_200_OK, HTTP_400_BAD_REQUEST
 
+from baserow.contrib.database.export.handler import ExportHandler
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import FormViewEditRowField
 from baserow.contrib.database.fields.utils.row_edit import (
@@ -557,3 +560,155 @@ def test_rotating_slug_invalidates_edit_urls(data_fixture, api_client):
     new_url = response.json()["results"][0][f"field_{edit_field.id}"]
     assert new_slug in new_url
     assert old_slug not in new_url
+
+
+@pytest.mark.django_db
+def test_edit_url_is_not_exposed_by_a_public_view(data_fixture, api_client):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    text_field = data_fixture.create_text_field(table=table, name="Name", primary=True)
+    form_view = data_fixture.create_form_view(table=table, public=True)
+    edit_field = FieldHandler().create_field(
+        user=user,
+        table=table,
+        type_name="form_view_edit_row",
+        name="Edit link",
+        form_view_id=form_view.id,
+    )
+    grid_view = data_fixture.create_grid_view(
+        table=table, user=user, public=True, create_options=False
+    )
+    # A visible field option isn't enough: the link grants write access to the
+    # row, which an anonymous visitor of a read-only share must never get.
+    data_fixture.create_grid_view_field_option(grid_view, text_field, hidden=False)
+    data_fixture.create_grid_view_field_option(grid_view, edit_field, hidden=False)
+    RowHandler().create_row(
+        user=user, table=table, values={f"field_{text_field.id}": "Hello"}
+    )
+
+    rows_response = api_client.get(
+        reverse("api:database:views:grid:public_rows", kwargs={"slug": grid_view.slug})
+    )
+    info_response = api_client.get(
+        reverse("api:database:views:public_info", kwargs={"slug": grid_view.slug})
+    )
+
+    assert rows_response.status_code == HTTP_200_OK
+    row = rows_response.json()["results"][0]
+    assert row[f"field_{text_field.id}"] == "Hello"
+    assert f"field_{edit_field.id}" not in row
+    assert [f["id"] for f in info_response.json()["fields"]] == [text_field.id]
+
+
+def _public_broadcasts(mock_broadcast, view):
+    return [
+        call.args[1]
+        for call in mock_broadcast.delay.mock_calls
+        if call.args and call.args[0] == f"view-{view.slug}"
+    ]
+
+
+@pytest.mark.django_db(transaction=True)
+@patch("baserow.ws.registries.broadcast_to_channel_group")
+def test_edit_url_is_not_broadcast_to_public_views(mock_broadcast, data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    text_field = data_fixture.create_text_field(table=table, name="Name", primary=True)
+    form_view = data_fixture.create_form_view(table=table, public=True)
+    edit_field = FieldHandler().create_field(
+        user=user,
+        table=table,
+        type_name="form_view_edit_row",
+        name="Edit link",
+        form_view_id=form_view.id,
+    )
+    grid_view = data_fixture.create_grid_view(
+        table=table, user=user, public=True, create_options=False
+    )
+    data_fixture.create_grid_view_field_option(grid_view, text_field, hidden=False)
+    data_fixture.create_grid_view_field_option(grid_view, edit_field, hidden=False)
+
+    row = RowHandler().create_row(
+        user=user, table=table, values={text_field.db_column: "Hello"}
+    )
+    RowHandler().update_row_by_id(
+        user, table, row.id, {text_field.db_column: "Changed"}
+    )
+    RowHandler().delete_row_by_id(user, table, row.id)
+
+    created, updated, deleted = _public_broadcasts(mock_broadcast, grid_view)
+    assert created["type"] == "rows_created"
+    assert created["rows"][0][text_field.db_column] == "Hello"
+    assert edit_field.db_column not in created["rows"][0]
+    assert updated["type"] == "rows_updated"
+    assert updated["rows"][0][text_field.db_column] == "Changed"
+    assert edit_field.db_column not in updated["rows"][0]
+    assert edit_field.db_column not in updated["rows_before_update"][0]
+    assert deleted["type"] == "rows_deleted"
+    assert edit_field.db_column not in deleted["rows"][0]
+
+
+@pytest.mark.django_db(transaction=True)
+@patch("baserow.ws.registries.broadcast_to_channel_group")
+def test_converting_a_visible_field_to_an_edit_link_drops_it_from_public_views(
+    mock_broadcast, data_fixture
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    text_field = data_fixture.create_text_field(table=table, name="Name", primary=True)
+    other_field = data_fixture.create_text_field(table=table, name="Other")
+    form_view = data_fixture.create_form_view(table=table, public=True)
+    grid_view = data_fixture.create_grid_view(
+        table=table, user=user, public=True, create_options=False
+    )
+    data_fixture.create_grid_view_field_option(grid_view, text_field, hidden=False)
+    data_fixture.create_grid_view_field_option(grid_view, other_field, hidden=False)
+
+    FieldHandler().update_field(
+        user, other_field, "form_view_edit_row", form_view_id=form_view.id
+    )
+    FieldHandler().update_field(user, other_field, "text")
+
+    deleted, created = _public_broadcasts(mock_broadcast, grid_view)
+    assert deleted["type"] == "field_deleted"
+    assert deleted["field_id"] == other_field.id
+    assert created["type"] == "field_created"
+    assert created["field"]["id"] == other_field.id
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_edit_url_is_left_out_of_an_anonymous_public_view_export(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    text_field = data_fixture.create_text_field(table=table, name="Name", primary=True)
+    form_view = data_fixture.create_form_view(table=table, public=True)
+    edit_field = FieldHandler().create_field(
+        user=user,
+        table=table,
+        type_name="form_view_edit_row",
+        name="Edit link",
+        form_view_id=form_view.id,
+    )
+    grid_view = data_fixture.create_grid_view(
+        table=table, public=True, allow_public_export=True, create_options=False
+    )
+    data_fixture.create_grid_view_field_option(grid_view, text_field, hidden=False)
+    data_fixture.create_grid_view_field_option(grid_view, edit_field, hidden=False)
+    RowHandler().create_row(user=user, table=table, values={text_field.db_column: "Hi"})
+
+    def export(as_user, public_view_token):
+        job = ExportHandler.create_pending_export_job(
+            as_user, table, grid_view, {"exporter_type": "csv"}, public_view_token
+        )
+        job = ExportHandler.run_export_job(job)
+        path = ExportHandler.export_file_path(job.exported_file_name)
+        with default_storage.open(path) as file:
+            return file.read().decode("utf-8-sig")
+
+    anonymous = export(None, ViewHandler().encode_public_view_token(grid_view))
+    member = export(user, None)
+
+    assert anonymous == "id,Name\r\n1,Hi\r\n"
+    assert member.startswith("id,Name,Edit link\r\n1,Hi,http")
+    assert "edit_token=" in member

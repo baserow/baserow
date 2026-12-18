@@ -227,6 +227,7 @@ class QuerysetSerializer(abc.ABC):
         visible_field_ids_in_order=None,
         include_row_id=True,
         include_primary_field=True,
+        public=False,
     ) -> "QuerysetSerializer":
         """
         Generates a queryset serializer for the provided view according to it's view
@@ -239,6 +240,8 @@ class QuerysetSerializer(abc.ABC):
         :param include_row_id: Whether to include the row id column in the export.
         :param include_primary_field: Whether to include the primary field column
             in the export.
+        :param public: Whether an anonymous visitor of the publicly shared view
+            exports it, which leaves out the fields that can't be in public views.
         :return: A QuerysetSerializer ready to serialize the table.
         """
 
@@ -246,6 +249,12 @@ class QuerysetSerializer(abc.ABC):
         visible_field_objects_in_view, model = view_type.get_visible_fields_and_model(
             view
         )
+        if public:
+            visible_field_objects_in_view = [
+                field_object
+                for field_object in visible_field_objects_in_view
+                if field_object["type"].can_be_in_public_view
+            ]
         if visible_field_ids_in_order is None:
             fields = visible_field_objects_in_view
         else:
