@@ -128,12 +128,11 @@ class DocsHandler:
         page.save(update_fields=["title", "updated_on"])
         return page
 
-    def delete_page(self, page: DocsPage) -> None:
-        page.delete()
-
     def order_pages(self, docs: Docs, order: list[int]) -> list[int]:
         try:
-            return DocsPage.order_objects(DocsPage.objects.filter(docs=docs), order)
+            # Trashed pages are ordered too, so undoing an order can name them.
+            queryset = DocsPage.objects_and_trash.filter(docs=docs)
+            return DocsPage.order_objects(queryset, order)
         except IdDoesNotExist as error:
             raise DocsPageNotInDocs(error.not_existing_id)
 

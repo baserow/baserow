@@ -4,9 +4,7 @@
     "placeholder": "Type '/' for blocks, {'@'} to mention someone…"
   },
   "sidebarComponentDocs": {
-    "createPage": "Add page",
-    "deleteTitle": "Delete page",
-    "deleteMessage": "\"{name}\" and everything on it will be deleted for everyone. This can't be undone."
+    "createPage": "Add page"
   },
   "docsPageMentionNotification": {
     "title": "{sender} mentioned you in {pageTitle} in {docsName}",
@@ -51,5 +49,8 @@
     "rowCount": "No rows | 1 row | {count} rows",
     "chooseView": "Choose a view",
     "noGridViews": "\"{table}\" has no grid view to show. Add one in the table, or choose another table."
+  },
+  "trashType": {
+    "docs_page": "page"
   }
 }

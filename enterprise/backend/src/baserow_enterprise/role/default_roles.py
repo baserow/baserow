@@ -239,6 +239,7 @@ from baserow.contrib.docs.operations import (
     DeleteDocsPageOperationType,
     OrderDocsPagesOperationType,
     ReadDocsPagesOperationType,
+    RestoreDocsPageOperationType,
     UpdateDocsPageOperationType,
 )
 from baserow.core.identities.operations import (
@@ -524,6 +525,7 @@ default_roles[EDITOR_ROLE_UID].extend(
         CreateDocsPageOperationType,
         UpdateDocsPageOperationType,
         DeleteDocsPageOperationType,
+        RestoreDocsPageOperationType,
         OrderDocsPagesOperationType,
     ]
 )

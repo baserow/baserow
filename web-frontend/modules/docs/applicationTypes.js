@@ -43,10 +43,6 @@ export class DocsApplicationType extends ApplicationType {
     return DEVELOPMENT_STAGES.ALPHA
   }
 
-  supportsTrash() {
-    return false
-  }
-
   getApplicationContextComponent() {
     return ApplicationContext
   }

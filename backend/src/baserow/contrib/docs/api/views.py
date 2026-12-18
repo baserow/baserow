@@ -12,18 +12,29 @@ from rest_framework.views import APIView
 from baserow.api.decorators import map_exceptions, validate_body
 from baserow.api.errors import ERROR_USER_NOT_IN_GROUP
 from baserow.api.schemas import get_error_schema
+from baserow.api.trash.errors import ERROR_CANNOT_DELETE_ALREADY_DELETED_ITEM
+from baserow.contrib.docs.actions import (
+    CreateDocsPageActionType,
+    DeleteDocsPageActionType,
+    OrderDocsPagesActionType,
+    UpdateDocsPageActionType,
+)
 from baserow.contrib.docs.exceptions import (
     DocsDoesNotExist,
+    DocsLastPageCannotBeDeleted,
     DocsPageContentTooLarge,
     DocsPageDoesNotExist,
     DocsPageNotInDocs,
     InvalidDocsPageUpdate,
 )
 from baserow.contrib.docs.service import DocsService
+from baserow.core.action.registries import action_type_registry
 from baserow.core.exceptions import UserNotInWorkspace
+from baserow.core.trash.exceptions import CannotDeleteAlreadyDeletedItem
 
 from .errors import (
     ERROR_DOCS_DOES_NOT_EXIST,
+    ERROR_DOCS_LAST_PAGE_CANNOT_BE_DELETED,
     ERROR_DOCS_PAGE_CONTENT_TOO_LARGE,
     ERROR_DOCS_PAGE_DOES_NOT_EXIST,
     ERROR_DOCS_PAGE_NOT_IN_DOCS,
@@ -44,6 +55,8 @@ DOCS_ERRORS = {
     InvalidDocsPageUpdate: ERROR_INVALID_DOCS_PAGE_UPDATE,
     DocsPageContentTooLarge: ERROR_DOCS_PAGE_CONTENT_TOO_LARGE,
     DocsPageNotInDocs: ERROR_DOCS_PAGE_NOT_IN_DOCS,
+    DocsLastPageCannotBeDeleted: ERROR_DOCS_LAST_PAGE_CANNOT_BE_DELETED,
+    CannotDeleteAlreadyDeletedItem: ERROR_CANNOT_DELETE_ALREADY_DELETED_ITEM,
 }
 ERROR_RESPONSES = {
     400: get_error_schema(
@@ -53,6 +66,8 @@ ERROR_RESPONSES = {
             "ERROR_INVALID_DOCS_PAGE_UPDATE",
             "ERROR_DOCS_PAGE_CONTENT_TOO_LARGE",
             "ERROR_DOCS_PAGE_NOT_IN_DOCS",
+            "ERROR_DOCS_LAST_PAGE_CANNOT_BE_DELETED",
+            "ERROR_CANNOT_DELETE_ALREADY_DELETED_ITEM",
         ]
     ),
     404: get_error_schema(
@@ -75,7 +90,9 @@ class DocsPagesView(APIView):
     @map_exceptions(DOCS_ERRORS)
     @validate_body(CreateDocsPageSerializer, return_validated=True)
     def post(self, request, docs_id: int, data: dict):
-        page = DocsService().create_page(request.user, docs_id, data["title"])
+        page = action_type_registry.get_by_type(CreateDocsPageActionType).do(
+            request.user, docs_id, data["title"]
+        )
         return Response(DocsPageSerializer(page).data)
 
 
@@ -93,7 +110,9 @@ class OrderDocsPagesView(APIView):
     @map_exceptions(DOCS_ERRORS)
     @validate_body(OrderDocsPagesSerializer, return_validated=True)
     def post(self, request, docs_id: int, data: dict):
-        DocsService().order_pages(request.user, docs_id, data["page_ids"])
+        action_type_registry.get_by_type(OrderDocsPagesActionType).do(
+            request.user, docs_id, data["page_ids"]
+        )
         return Response(status=204)
 
 
@@ -111,19 +130,23 @@ class DocsPageView(APIView):
     @map_exceptions(DOCS_ERRORS)
     @validate_body(UpdateDocsPageSerializer, return_validated=True)
     def patch(self, request, page_id: int, data: dict):
-        page = DocsService().update_page(request.user, page_id, data["title"])
+        page = action_type_registry.get_by_type(UpdateDocsPageActionType).do(
+            request.user, page_id, data["title"]
+        )
         return Response(DocsPageSerializer(page).data)
 
     @extend_schema(
         tags=["Docs"],
         operation_id="delete_docs_page",
-        description="Deletes a docs page.",
+        description="Moves a docs page to the trash.",
         responses={204: None, **ERROR_RESPONSES},
     )
     @transaction.atomic
     @map_exceptions(DOCS_ERRORS)
     def delete(self, request, page_id: int):
-        DocsService().delete_page(request.user, page_id)
+        action_type_registry.get_by_type(DeleteDocsPageActionType).do(
+            request.user, page_id
+        )
         return Response(status=204)
 
 

@@ -25,5 +25,9 @@ class DeleteDocsPageOperationType(DocsOperationType):
     type = "docs.delete_page"
 
 
+class RestoreDocsPageOperationType(DocsOperationType):
+    type = "docs.restore_page"
+
+
 class OrderDocsPagesOperationType(DocsOperationType):
     type = "docs.order_pages"

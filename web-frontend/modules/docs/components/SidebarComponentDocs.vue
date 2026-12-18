@@ -28,7 +28,7 @@
             v-if="can('docs.delete_page') && orderedPages.length > 1"
             class="tree__options"
             :title="$t('action.delete')"
-            @click="confirmDelete(page)"
+            @click="deletePage(page)"
           >
             <i class="iconoir-bin"></i>
           </a>
@@ -42,31 +42,17 @@
         <i class="tree__sub-add-icon iconoir-plus"></i>
         {{ $t('sidebarComponentDocs.createPage') }}
       </a>
-      <ConfirmModal
-        ref="deleteModal"
-        :title="$t('sidebarComponentDocs.deleteTitle')"
-        :message="
-          $t('sidebarComponentDocs.deleteMessage', {
-            name: pageToDelete?.title || $t('docsPageEditor.untitled'),
-          })
-        "
-        :confirm-label="$t('action.delete')"
-        :loading="deleting"
-        danger
-        @confirm="deletePage"
-      />
     </template>
   </SidebarApplication>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 import { useNuxtApp } from '#imports'
 
 import SidebarApplication from '@baserow/modules/core/components/sidebar/SidebarApplication'
-import ConfirmModal from '@baserow/modules/core/components/modals/ConfirmModal'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import DocsService from '@baserow/modules/docs/services/docs'
 
@@ -110,19 +96,9 @@ async function createPage() {
   }
 }
 
-// Deleting a page also deletes what others wrote on it, so it's confirmed.
-const deleteModal = ref(null)
-const pageToDelete = ref(null)
-const deleting = ref(false)
-
-function confirmDelete(page) {
-  pageToDelete.value = page
-  deleteModal.value.show()
-}
-
-async function deletePage() {
-  const page = pageToDelete.value
-  deleting.value = true
+// The page goes to the trash, so it can be restored from the toast, the trash
+// or with undo.
+async function deletePage(page) {
   try {
     await service.deletePage(page.id)
     await setPages(props.application.pages.filter((p) => p.id !== page.id))
@@ -135,11 +111,12 @@ async function deletePage() {
         },
       })
     }
-    deleteModal.value.hide()
+    await store.dispatch('toast/restore', {
+      trash_item_type: 'docs_page',
+      trash_item_id: page.id,
+    })
   } catch (error) {
     notifyIf(error, 'docs')
-  } finally {
-    deleting.value = false
   }
 }
 

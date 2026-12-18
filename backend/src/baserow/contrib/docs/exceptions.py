@@ -20,3 +20,7 @@ class DocsPageNotInDocs(Exception):
     def __init__(self, page_id=None, *args, **kwargs):
         self.page_id = page_id
         super().__init__(f"The page {page_id} does not belong to the docs.", *args)
+
+
+class DocsLastPageCannotBeDeleted(Exception):
+    """Raised when deleting the only page left in a docs application."""

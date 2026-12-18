@@ -7,9 +7,11 @@ from baserow.core.feature_flags import FF_DOCS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Workspace
 from baserow.core.signals import application_updated
+from baserow.core.trash.handler import TrashHandler
 from baserow.ws.registries import page_registry
 from baserow.ws.tasks import broadcast_to_channel_group
 
+from .exceptions import DocsLastPageCannotBeDeleted
 from .handler import DocsHandler
 from .models import Docs, DocsPage
 from .notification_types import DocsPageMentionNotificationType
@@ -68,16 +70,33 @@ class DocsService:
         application_updated.send(self, application=page.docs, user=user)
         return page
 
-    def delete_page(self, user: AbstractUser, page_id: int) -> None:
-        page = self._get_page(user, page_id, DeleteDocsPageOperationType.type)
-        self.handler.delete_page(page)
-        application_updated.send(self, application=page.docs, user=user)
+    def delete_page(self, user: AbstractUser, page_id: int) -> DocsPage:
+        """
+        Moves a page to the trash. The trash type tells everyone with the docs
+        open that it's gone.
 
-    def order_pages(self, user: AbstractUser, docs_id: int, order: list[int]):
+        :raises DocsLastPageCannotBeDeleted: If it's the only page left.
+        """
+
+        page = self._get_page(user, page_id, DeleteDocsPageOperationType.type)
+        # A docs without pages has nothing to open, so the last one stays.
+        if (
+            not DocsPage.objects.filter(docs_id=page.docs_id)
+            .exclude(id=page.id)
+            .exists()
+        ):
+            raise DocsLastPageCannotBeDeleted
+        TrashHandler.trash(user, page.docs.workspace, page.docs, page)
+        return page
+
+    def order_pages(
+        self, user: AbstractUser, docs_id: int, order: list[int]
+    ) -> list[int]:
         docs = self.handler.get_docs(docs_id)
         self.check_access(user, OrderDocsPagesOperationType.type, docs.workspace, docs)
-        self.handler.order_pages(docs, order)
+        full_order = self.handler.order_pages(docs, order)
         application_updated.send(self, application=docs, user=user)
+        return full_order
 
     def get_page_content(self, user: AbstractUser, page_id: int) -> DocsPage:
         return self._get_page(

@@ -19,6 +19,7 @@ class DocsConfig(AppConfig):
             DeleteDocsPageOperationType,
             OrderDocsPagesOperationType,
             ReadDocsPagesOperationType,
+            RestoreDocsPageOperationType,
             UpdateDocsPageOperationType,
         )
         from .ws.pages import DocsPageType
@@ -30,7 +31,25 @@ class DocsConfig(AppConfig):
         operation_type_registry.register(UpdateDocsPageOperationType())
         operation_type_registry.register(DeleteDocsPageOperationType())
         operation_type_registry.register(OrderDocsPagesOperationType())
+        operation_type_registry.register(RestoreDocsPageOperationType())
         page_registry.register(DocsPageType())
+
+        from baserow.core.action.registries import action_type_registry
+        from baserow.core.trash.registries import trash_item_type_registry
+
+        from .actions import (
+            CreateDocsPageActionType,
+            DeleteDocsPageActionType,
+            OrderDocsPagesActionType,
+            UpdateDocsPageActionType,
+        )
+        from .trash_types import DocsPageTrashableItemType
+
+        trash_item_type_registry.register(DocsPageTrashableItemType())
+        action_type_registry.register(CreateDocsPageActionType())
+        action_type_registry.register(UpdateDocsPageActionType())
+        action_type_registry.register(DeleteDocsPageActionType())
+        action_type_registry.register(OrderDocsPagesActionType())
 
         from baserow.core.notifications.registries import notification_type_registry
 

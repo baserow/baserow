@@ -1,6 +1,10 @@
 from django.db import models
 
-from baserow.core.mixins import CreatedAndUpdatedOnMixin, OrderableMixin
+from baserow.core.mixins import (
+    CreatedAndUpdatedOnMixin,
+    OrderableMixin,
+    TrashableModelMixin,
+)
 from baserow.core.models import Application
 
 
@@ -14,7 +18,9 @@ class Docs(Application):
         return self.application_ptr
 
 
-class DocsPage(CreatedAndUpdatedOnMixin, OrderableMixin, models.Model):
+class DocsPage(
+    TrashableModelMixin, CreatedAndUpdatedOnMixin, OrderableMixin, models.Model
+):
     docs = models.ForeignKey(Docs, on_delete=models.CASCADE, related_name="pages")
     title = models.CharField(max_length=255, blank=True, default="")
     order = models.PositiveIntegerField()
@@ -29,4 +35,6 @@ class DocsPage(CreatedAndUpdatedOnMixin, OrderableMixin, models.Model):
 
     @classmethod
     def get_last_order(cls, docs: Docs) -> int:
-        return cls.get_highest_order_of_queryset(cls.objects.filter(docs=docs)) + 1
+        # Trashed pages keep their place, so a restored page comes back where it was.
+        queryset = cls.objects_and_trash.filter(docs=docs)
+        return cls.get_highest_order_of_queryset(queryset) + 1

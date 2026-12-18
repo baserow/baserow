@@ -10,9 +10,9 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useStore } from 'vuex'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useNuxtApp, createError, useHead } from '#imports'
 
 import { notifyIf } from '@baserow/modules/core/utils/error'
@@ -32,6 +32,7 @@ definePageMeta({
 
 const store = useStore()
 const route = useRoute()
+const router = useRouter()
 const { $client, $hasPermission, $realtime } = useNuxtApp()
 
 // Read once: the next route's middleware selects another application before
@@ -44,6 +45,20 @@ const page = computed(() =>
 if (!page.value) {
   throw createError({ statusCode: 404, message: 'Page not found.' })
 }
+
+// The page can disappear while open, when someone deletes it or an undo removes
+// it. The reader then moves to the first page instead of a blank screen.
+watch(page, (current) => {
+  const [first] = [...(docs.value?.pages || [])].sort(
+    (a, b) => a.order - b.order || a.id - b.id
+  )
+  if (!current && first) {
+    router.replace({
+      name: 'docs-page',
+      params: { docsId: docs.value.id, pageId: first.id },
+    })
+  }
+})
 
 const canEdit = computed(() =>
   $hasPermission('docs.update_page', docs.value, docs.value.workspace.id)

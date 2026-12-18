@@ -25,3 +25,8 @@ ERROR_INVALID_DOCS_PAGE_UPDATE = (
     HTTP_400_BAD_REQUEST,
     "The provided content is not a valid Yjs update.",
 )
+ERROR_DOCS_LAST_PAGE_CANNOT_BE_DELETED = (
+    "ERROR_DOCS_LAST_PAGE_CANNOT_BE_DELETED",
+    HTTP_400_BAD_REQUEST,
+    "The last page of a docs application can't be deleted.",
+)
