@@ -234,6 +234,13 @@ from baserow.contrib.database.webhooks.operations import (
 from baserow.contrib.database.workflow_actions.operations import (
     DispatchDatabaseWorkflowActionOperationType,
 )
+from baserow.contrib.docs.operations import (
+    CreateDocsPageOperationType,
+    DeleteDocsPageOperationType,
+    OrderDocsPagesOperationType,
+    ReadDocsPagesOperationType,
+    UpdateDocsPageOperationType,
+)
 from baserow.core.identities.operations import (
     BindIdentityOperationType,
     CreateIdentityOperationType,
@@ -471,6 +478,7 @@ default_roles[VIEWER_ROLE_UID].extend(
         ReadDashboardDataSourceOperationType,
         ListRowsDatabaseTableOperationType,
         ListViewRowsOperationType,
+        ReadDocsPagesOperationType,
     ]
 )
 default_roles[COMMENTER_ROLE_UID].extend(
@@ -513,6 +521,10 @@ default_roles[EDITOR_ROLE_UID].extend(
         DeleteViewRowOperationType,
         ReadViewDefaultValuesOperationType,
         DispatchDatabaseWorkflowActionOperationType,
+        CreateDocsPageOperationType,
+        UpdateDocsPageOperationType,
+        DeleteDocsPageOperationType,
+        OrderDocsPagesOperationType,
     ]
 )
 default_roles[BUILDER_ROLE_UID].extend(

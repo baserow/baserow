@@ -1,0 +1,114 @@
+import base64
+
+from django.contrib.auth.models import AbstractUser
+from django.db import transaction
+
+from baserow.core.feature_flags import FF_DOCS, feature_flag_is_enabled
+from baserow.core.handler import CoreHandler
+from baserow.core.models import Workspace
+from baserow.core.signals import application_updated
+from baserow.ws.registries import page_registry
+
+from .handler import DocsHandler
+from .models import Docs, DocsPage
+from .notification_types import DocsPageMentionNotificationType
+from .operations import (
+    CreateDocsPageOperationType,
+    DeleteDocsPageOperationType,
+    OrderDocsPagesOperationType,
+    ReadDocsPagesOperationType,
+    UpdateDocsPageOperationType,
+)
+
+
+class DocsService:
+    """
+    Checks the feature flag and permissions before changing docs pages. Changes to
+    the list of pages are sent to the workspace with the `application_updated`
+    signal, because the pages are part of the serialized application.
+    """
+
+    def __init__(self):
+        self.handler = DocsHandler()
+
+    def check_access(
+        self, user: AbstractUser, operation: str, workspace: Workspace, docs: Docs
+    ):
+        feature_flag_is_enabled(FF_DOCS, user=user, raise_if_disabled=True)
+        CoreHandler().check_permissions(
+            user, operation, workspace=workspace, context=docs
+        )
+
+    def _get_page(
+        self,
+        user: AbstractUser,
+        page_id: int,
+        operation: str,
+        with_content: bool = False,
+    ) -> DocsPage:
+        # The content can be megabytes, so it's only loaded when it's needed.
+        base_queryset = DocsPage.objects
+        if not with_content:
+            base_queryset = base_queryset.defer("content")
+        page = self.handler.get_page(page_id, base_queryset=base_queryset)
+        self.check_access(user, operation, page.docs.workspace, page.docs)
+        return page
+
+    def create_page(self, user: AbstractUser, docs_id: int, title: str) -> DocsPage:
+        docs = self.handler.get_docs(docs_id)
+        self.check_access(user, CreateDocsPageOperationType.type, docs.workspace, docs)
+        page = self.handler.create_page(docs, title)
+        application_updated.send(self, application=docs, user=user)
+        return page
+
+    def update_page(self, user: AbstractUser, page_id: int, title: str) -> DocsPage:
+        page = self._get_page(user, page_id, UpdateDocsPageOperationType.type)
+        page = self.handler.update_page(page, title)
+        application_updated.send(self, application=page.docs, user=user)
+        return page
+
+    def delete_page(self, user: AbstractUser, page_id: int) -> None:
+        page = self._get_page(user, page_id, DeleteDocsPageOperationType.type)
+        self.handler.delete_page(page)
+        application_updated.send(self, application=page.docs, user=user)
+
+    def order_pages(self, user: AbstractUser, docs_id: int, order: list[int]):
+        docs = self.handler.get_docs(docs_id)
+        self.check_access(user, OrderDocsPagesOperationType.type, docs.workspace, docs)
+        self.handler.order_pages(docs, order)
+        application_updated.send(self, application=docs, user=user)
+
+    def get_page_content(self, user: AbstractUser, page_id: int) -> DocsPage:
+        return self._get_page(
+            user, page_id, ReadDocsPagesOperationType.type, with_content=True
+        )
+
+    def update_page_content(
+        self, user: AbstractUser, page_id: int, update: bytes
+    ) -> DocsPage:
+        """
+        Merges a Yjs update into the page, notifies the users it newly mentions,
+        then sends it to everyone else who has the docs application open, so
+        their editors apply it too.
+        """
+
+        page = self._get_page(user, page_id, UpdateDocsPageOperationType.type)
+        page, newly_mentioned = self.handler.update_page_content(page.id, update)
+        if newly_mentioned:
+            DocsPageMentionNotificationType.notify_mentioned_users(
+                user, page, newly_mentioned
+            )
+
+        payload = {
+            "type": "docs_page_content_updated",
+            "docs_id": page.docs_id,
+            "page_id": page.id,
+            "update": base64.b64encode(update).decode(),
+        }
+        web_socket_id = getattr(user, "web_socket_id", None)
+        transaction.on_commit(
+            lambda: page_registry.get("docs").broadcast(
+                payload, ignore_web_socket_id=web_socket_id, docs_id=page.docs_id
+            )
+        )
+        return page

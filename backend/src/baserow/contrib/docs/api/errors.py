@@ -1,0 +1,27 @@
+from rest_framework.status import HTTP_400_BAD_REQUEST, HTTP_404_NOT_FOUND
+
+ERROR_DOCS_DOES_NOT_EXIST = (
+    "ERROR_DOCS_DOES_NOT_EXIST",
+    HTTP_404_NOT_FOUND,
+    "The requested docs application does not exist.",
+)
+ERROR_DOCS_PAGE_DOES_NOT_EXIST = (
+    "ERROR_DOCS_PAGE_DOES_NOT_EXIST",
+    HTTP_404_NOT_FOUND,
+    "The requested docs page does not exist.",
+)
+ERROR_DOCS_PAGE_CONTENT_TOO_LARGE = (
+    "ERROR_DOCS_PAGE_CONTENT_TOO_LARGE",
+    HTTP_400_BAD_REQUEST,
+    "The page content would become too large.",
+)
+ERROR_DOCS_PAGE_NOT_IN_DOCS = (
+    "ERROR_DOCS_PAGE_NOT_IN_DOCS",
+    HTTP_400_BAD_REQUEST,
+    "The page {e.page_id} does not belong to the docs application.",
+)
+ERROR_INVALID_DOCS_PAGE_UPDATE = (
+    "ERROR_INVALID_DOCS_PAGE_UPDATE",
+    HTTP_400_BAD_REQUEST,
+    "The provided content is not a valid Yjs update.",
+)
