@@ -1,0 +1,482 @@
+.docs-page {
+  height: 100%;
+  overflow: auto;
+  background-color: $white;
+}
+
+.docs-page__body {
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 64px 40px 120px;
+}
+
+.docs-page__title {
+  width: 100%;
+  margin-bottom: 16px;
+  border: none;
+  outline: none;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: $palette-neutral-1200;
+
+  &::placeholder {
+    color: $palette-neutral-400;
+  }
+}
+
+.docs-page__content {
+  font-size: 16px;
+  line-height: 1.6;
+  color: $palette-neutral-1200;
+
+  /* stylelint-disable-next-line selector-class-pattern */
+  .ProseMirror {
+    min-height: 300px;
+    outline: none;
+  }
+
+  p {
+    margin: 4px 0;
+    color: inherit;
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 24px 0 8px;
+  }
+
+  ul,
+  ol {
+    padding-inline-start: 24px;
+  }
+
+  ul {
+    list-style-type: disc;
+  }
+
+  ul[data-type='taskList'] {
+    padding-inline-start: 2px;
+    list-style-type: none;
+
+    li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+
+      > label {
+        display: flex;
+        margin-top: 5px;
+      }
+
+      > div {
+        flex: 1 1 auto;
+      }
+    }
+  }
+
+  blockquote {
+    @extend %rich-text-editor-content-blockquote;
+  }
+
+  pre {
+    padding: 16px;
+    background-color: $palette-neutral-100;
+    border-radius: $rounded;
+  }
+
+  table {
+    width: 100%;
+    margin: 16px 0;
+    border-collapse: collapse;
+    table-layout: fixed;
+    overflow: hidden;
+  }
+
+  td,
+  th {
+    position: relative;
+    min-width: 60px;
+    padding: 6px 8px;
+    border: 1px solid $palette-neutral-300;
+    vertical-align: top;
+  }
+
+  th {
+    background-color: $palette-neutral-50;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  /* stylelint-disable-next-line selector-class-pattern */
+  .selectedCell::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: $palette-blue-100;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  /* stylelint-disable-next-line selector-class-pattern */
+  .column-resize-handle {
+    position: absolute;
+    top: 0;
+    right: -2px;
+    bottom: -2px;
+    width: 4px;
+    background-color: $palette-blue-500;
+    pointer-events: none;
+  }
+}
+
+.docs-slash-menu {
+  min-width: 220px;
+  max-height: 320px;
+  padding: 4px;
+  overflow: auto;
+  background-color: $white;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-md;
+  box-shadow: 0 4px 16px rgba($palette-neutral-1200, 0.1);
+}
+
+.docs-slash-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: $rounded;
+  font-size: 13px;
+  color: $palette-neutral-1200;
+  cursor: pointer;
+
+  &--selected,
+  &:hover {
+    background-color: $palette-neutral-100;
+  }
+}
+
+.docs-slash-menu__icon {
+  width: 16px;
+  font-size: 16px;
+  color: $palette-neutral-700;
+  text-align: center;
+}
+
+.docs-table-menu {
+  position: relative;
+}
+
+.docs-table-menu__handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded;
+  background-color: $white;
+  color: $palette-neutral-700;
+  cursor: pointer;
+
+  &:hover,
+  &--open {
+    background-color: $palette-neutral-100;
+  }
+}
+
+.docs-table-menu__list {
+  position: absolute;
+  top: 26px;
+  right: 0;
+}
+
+.docs-table-menu__item--danger {
+  color: $palette-red-700;
+
+  .docs-slash-menu__icon {
+    color: inherit;
+  }
+}
+
+.docs-table-handles {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
+
+.docs-table-handles__grip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded;
+  background-color: $white;
+  color: $palette-neutral-700;
+  font-size: 14px;
+  cursor: grab;
+
+  &--column {
+    width: 24px;
+    height: 16px;
+  }
+
+  &--row {
+    width: 16px;
+    height: 24px;
+  }
+
+  &:hover,
+  &--active {
+    background-color: $palette-blue-500;
+    border-color: $palette-blue-500;
+    color: $white;
+  }
+}
+
+.docs-table-handles__add {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: $rounded;
+  background-color: $palette-neutral-50;
+  color: $palette-neutral-600;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.6;
+
+  &--row {
+    height: 16px;
+  }
+
+  &--column {
+    width: 16px;
+  }
+
+  &:hover {
+    background-color: $palette-neutral-100;
+    color: $palette-neutral-900;
+    opacity: 1;
+  }
+}
+
+.docs-table-handles__menu {
+  position: absolute;
+}
+
+.docs-table-handles__drop {
+  position: absolute;
+  background-color: $palette-blue-500;
+  pointer-events: none;
+
+  &--row {
+    height: 3px;
+  }
+
+  &--column {
+    width: 3px;
+  }
+}
+
+.docs-database-view {
+  margin: 16px 0;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-md;
+  background-color: $white;
+  overflow: hidden;
+
+  &--selected {
+    border-color: $palette-blue-500;
+  }
+}
+
+.docs-database-view__picker {
+  padding: 12px;
+}
+
+.docs-database-view__picker-title,
+.docs-database-view__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: $palette-neutral-900;
+}
+
+.docs-database-view__header {
+  padding: 10px 12px;
+  border-bottom: 1px solid $palette-neutral-200;
+}
+
+.docs-database-view__separator {
+  color: $palette-neutral-400;
+}
+
+.docs-database-view__switcher {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.docs-database-view__view {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  color: $palette-neutral-900;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover,
+  &--open {
+    background-color: $palette-neutral-100;
+  }
+}
+
+.docs-page__content .docs-database-view__views {
+  position: absolute;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  top: 28px;
+  left: 0;
+  z-index: 2;
+}
+
+.docs-database-view__open {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: $palette-neutral-700;
+
+  &:hover {
+    color: $palette-neutral-1200;
+  }
+}
+
+.docs-database-view__tables {
+  margin-top: 8px;
+}
+
+.docs-database-view__table-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: $rounded;
+  font-size: 13px;
+  color: $palette-neutral-700;
+  cursor: pointer;
+
+  strong {
+    color: $palette-neutral-1200;
+    font-weight: 500;
+  }
+
+  &:hover {
+    background-color: $palette-neutral-100;
+  }
+}
+
+.docs-database-view__empty {
+  padding: 12px;
+  font-size: 13px;
+  color: $palette-neutral-600;
+}
+
+.docs-database-view__loading {
+  margin: 16px auto;
+}
+
+.docs-database-view__scroll {
+  max-height: 360px;
+  overflow: auto;
+}
+
+.docs-page__content .docs-database-view__grid {
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  table-layout: auto;
+
+  th,
+  td {
+    max-width: 260px;
+    padding: 6px 10px;
+    border-width: 0 1px 1px 0;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    color: $palette-neutral-700;
+    font-weight: 500;
+
+    i {
+      margin-right: 4px;
+    }
+  }
+}
+
+.docs-database-view__footer {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: $palette-neutral-600;
+}
+
+.docs-page__content .docs-database-view__grid td {
+  &.docs-database-view__cell--editable {
+    cursor: text;
+
+    &:hover {
+      background-color: $palette-neutral-50;
+    }
+  }
+
+  &.docs-database-view__cell--editing {
+    min-width: 240px;
+    max-width: 360px;
+    padding: 4px;
+    white-space: normal;
+    overflow: visible;
+    background-color: $white;
+    box-shadow: inset 0 0 0 2px $palette-blue-500;
+
+    .form-group {
+      margin: 0;
+    }
+  }
+}
+
+// Field editors in the block render lists, such as select options, which must
+// not pick up the page's bullet list styles.
+.docs-page__content .docs-database-view ul {
+  padding-inline-start: 0;
+  list-style-type: none;
+}

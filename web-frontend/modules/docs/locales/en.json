@@ -1,0 +1,55 @@
+{
+  "docsPageEditor": {
+    "untitled": "Untitled",
+    "placeholder": "Type '/' for blocks, {'@'} to mention someone…"
+  },
+  "sidebarComponentDocs": {
+    "createPage": "Add page",
+    "deleteTitle": "Delete page",
+    "deleteMessage": "\"{name}\" and everything on it will be deleted for everyone. This can't be undone."
+  },
+  "docsPageMentionNotification": {
+    "title": "{sender} mentioned you in {pageTitle} in {docsName}",
+    "deletedUser": "A deleted user"
+  },
+  "docsSlashMenu": {
+    "text": "Text",
+    "heading1": "Heading 1",
+    "heading2": "Heading 2",
+    "heading3": "Heading 3",
+    "bulletList": "Bulleted list",
+    "orderedList": "Numbered list",
+    "taskList": "To-do list",
+    "table": "Table",
+    "quote": "Quote",
+    "code": "Code",
+    "divider": "Divider",
+    "databaseView": "Database view"
+  },
+  "docsTableMenu": {
+    "options": "Table options",
+    "addRowBelow": "Add row below",
+    "addColumnRight": "Add column to the right",
+    "toggleHeaderRow": "Toggle header row",
+    "deleteRow": "Delete row",
+    "deleteColumn": "Delete column",
+    "deleteTable": "Delete table",
+    "insertAbove": "Insert above",
+    "insertBelow": "Insert below",
+    "insertLeft": "Insert left",
+    "insertRight": "Insert right",
+    "toggleHeaderColumn": "Toggle header column",
+    "addRow": "Add row",
+    "addColumn": "Add column"
+  },
+  "docsDatabaseView": {
+    "choose": "Choose a table to show",
+    "notChosen": "No table chosen yet.",
+    "noTables": "This workspace has no tables yet.",
+    "open": "Open",
+    "unavailable": "This view is not available. It may have been deleted, or you may not have access to it. Pick another view above.",
+    "rowCount": "No rows | 1 row | {count} rows",
+    "chooseView": "Choose a view",
+    "noGridViews": "\"{table}\" has no grid view to show. Add one in the table, or choose another table."
+  }
+}

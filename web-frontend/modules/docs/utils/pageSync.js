@@ -1,0 +1,145 @@
+import * as Y from 'yjs'
+
+import DocsService from '@baserow/modules/docs/services/docs'
+
+const REMOTE = 'remote'
+const FLUSH_DELAY_MS = 250
+const RETRY_DELAY_MS = 2000
+
+// The pages open in this browser, by id, so realtime events can reach them.
+const openPages = new Map()
+
+const toBase64 = (bytes) => {
+  let binary = ''
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte)
+  }
+  return btoa(binary)
+}
+
+const fromBase64 = (value) =>
+  Uint8Array.from(atob(value), (char) => char.charCodeAt(0))
+
+/**
+ * Keeps the Yjs document of one page in sync with the backend. Local edits are
+ * batched and posted as one update; the backend merges them and passes them on
+ * to everyone else who has the docs open. Yjs updates can be applied in any
+ * order and more than once, so an update that fails is simply sent again.
+ */
+export class DocsPageSync {
+  constructor(client, pageId) {
+    this.service = DocsService(client)
+    this.pageId = pageId
+    this.doc = new Y.Doc()
+    this.pending = []
+    this.flushTimeout = null
+    this.inFlight = null
+    // Called with the error when the backend refuses an update.
+    this.onError = null
+    this.destroyed = false
+    this.onUpdate = (update, origin) => {
+      if (origin !== REMOTE) {
+        this.pending.push(update)
+        this.scheduleFlush(FLUSH_DELAY_MS)
+      }
+    }
+    this.doc.on('update', this.onUpdate)
+    openPages.set(pageId, this)
+  }
+
+  /**
+   * Fetches the saved state of the page and merges it into the local document.
+   * Also used after a reconnect to catch up on edits missed while offline.
+   */
+  async load() {
+    const { data } = await this.service.getContent(this.pageId)
+    if (data.content && !this.destroyed) {
+      Y.applyUpdate(this.doc, fromBase64(data.content), REMOTE)
+    }
+  }
+
+  applyRemoteUpdate(update) {
+    Y.applyUpdate(this.doc, fromBase64(update), REMOTE)
+  }
+
+  scheduleFlush(delay) {
+    if (this.flushTimeout === null && !this.destroyed) {
+      this.flushTimeout = setTimeout(() => {
+        this.flushTimeout = null
+        this.flush()
+      }, delay)
+    }
+  }
+
+  /**
+   * Sends the pending edits. While a send is running, it also sends edits
+   * typed in the meantime, so calling this again just waits for it.
+   */
+  flush() {
+    if (!this.inFlight && this.pending.length > 0) {
+      this.inFlight = this.send().finally(() => (this.inFlight = null))
+    }
+    return this.inFlight ?? Promise.resolve()
+  }
+
+  async send() {
+    while (this.pending.length > 0) {
+      const update = Y.mergeUpdates(this.pending)
+      this.pending = []
+      try {
+        await this.service.sendUpdate(this.pageId, toBase64(update))
+      } catch (error) {
+        this.pending.unshift(update)
+        const status = error.response?.status
+        if (status >= 400 && status < 500) {
+          // Sending it again would fail the same way, for example after the
+          // page was deleted or access was removed. The next edit tries again.
+          this.onError?.(error)
+        } else {
+          this.scheduleFlush(RETRY_DELAY_MS)
+        }
+        return
+      }
+      // Batches the next edits, unless the page is closing.
+      if (!this.destroyed) {
+        if (this.pending.length > 0) {
+          this.scheduleFlush(FLUSH_DELAY_MS)
+        }
+        return
+      }
+    }
+  }
+
+  get hasUnsavedChanges() {
+    return this.pending.length > 0 || !!this.inFlight
+  }
+
+  /**
+   * Sends what is left and stops listening. The document is kept until the
+   * last update is sent, so leaving a page right after typing loses nothing.
+   */
+  async destroy() {
+    this.destroyed = true
+    clearTimeout(this.flushTimeout)
+    openPages.delete(this.pageId)
+    this.doc.off('update', this.onUpdate)
+    await this.flush()
+    this.doc.destroy()
+  }
+}
+
+export const registerRealtimeEvents = (realtime) => {
+  realtime.registerEvent('docs_page_content_updated', (context, data) => {
+    openPages.get(data.page_id)?.applyRemoteUpdate(data.update)
+  })
+  // Sent after the socket (re)subscribes to a docs, for example after a lost
+  // connection. Edits made by others in the meantime are fetched again.
+  realtime.registerEvent('page_add', (context, data) => {
+    if (data.page !== 'docs') {
+      return
+    }
+    for (const sync of openPages.values()) {
+      sync.load().catch(() => {})
+    }
+  })
+}

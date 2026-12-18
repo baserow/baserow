@@ -25,6 +25,7 @@ function baserowModuleConfig(
     `./modules/core/module.js`,
     `./modules/database/module.js`,
     `./modules/dashboard/module.js`,
+    `./modules/docs/module.js`,
     `./modules/agent/module.js`,
     `./modules/builder/module.js`,
     `./modules/automation/module.js`,
@@ -188,6 +189,9 @@ export default defineNuxtConfig({
         '@tiptap/extension-dropcursor',
         '@tiptap/extension-gapcursor',
         '@tiptap/extension-history',
+        '@tiptap/extension-collaboration',
+        '@tiptap/extension-table',
+        'yjs',
         'markdown-it-task-lists', // CJS
         'antlr4', // CJS
         'lowlight',
@@ -198,6 +202,7 @@ export default defineNuxtConfig({
         '@tiptap/vue-3/menus',
         '@tiptap/extension-mention',
         '@tiptap/pm/state',
+        '@tiptap/pm/tables',
         '@tiptap/extension-image',
         'tippy.js',
         'lodash/extend', // CJS
