@@ -333,7 +333,7 @@ def test_publish_workflow(mock_signal, data_fixture):
     assert published_workflow.state == WorkflowState.LIVE
 
     mock_signal.send.assert_called_once_with(
-        service, user=user, workflow=published_workflow
+        service, user=user, workflow=published_workflow, is_first_publish=True
     )
 
 

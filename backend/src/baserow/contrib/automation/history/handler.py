@@ -28,6 +28,9 @@ from baserow.contrib.automation.history.models import (
 from baserow.contrib.automation.nodes.models import AutomationNode
 from baserow.contrib.automation.nodes.signals import automation_node_dispatch_cancelled
 from baserow.contrib.automation.workflows.models import AutomationWorkflow
+from baserow.contrib.automation.workflows.signals import (
+    automation_workflow_run_finished,
+)
 from baserow.contrib.integrations.core.constants import RESPONSE_BODY_TYPE
 from baserow.core.db import specific_iterator
 from baserow.core.registries import subject_type_registry
@@ -506,15 +509,47 @@ class AutomationHistoryHandler:
 
         message = self._cancellation_message(workflow_history)
 
+        now = timezone.now()
         updated = AutomationWorkflowHistory.objects.filter(
             id=workflow_history.id,
             status=HistoryStatusChoices.STARTED,
         ).update(
             status=HistoryStatusChoices.CANCELLED,
-            completed_on=timezone.now(),
+            completed_on=now,
             message=message,
         )
-        return updated == 1
+        if updated != 1:
+            return False
+
+        workflow_history.status = HistoryStatusChoices.CANCELLED
+        workflow_history.completed_on = now
+        workflow_history.message = message
+        self.notify_run_finished(workflow_history)
+        return True
+
+    def notify_run_finished(self, workflow_history: AutomationWorkflowHistory) -> None:
+        """
+        Sends `automation_workflow_run_finished` for a run that just ended, once
+        the transaction that ended it commits, so a transaction retried after a
+        deadlock doesn't count it twice. Call it only where the run went from
+        `started` to its final status, so that every run is counted once.
+
+        :param workflow_history: The run, with its final status and
+            `completed_on`. Simulations are ignored.
+        """
+
+        if workflow_history.simulate_until_node_id is not None:
+            return
+
+        from baserow.contrib.automation.workflows.analytics import RunSummary
+
+        transaction.on_commit(
+            lambda: automation_workflow_run_finished.send_robust(
+                self,
+                workflow_history=workflow_history,
+                summary=RunSummary(workflow_history),
+            )
+        )
 
     def create_node_history(
         self,
