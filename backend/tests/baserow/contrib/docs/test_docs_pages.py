@@ -1,4 +1,5 @@
 import base64
+from unittest.mock import patch
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext, override_settings
@@ -14,6 +15,7 @@ from rest_framework.status import (
 )
 
 from baserow.contrib.docs.application_types import DocsApplicationType
+from baserow.contrib.docs.exceptions import DocsPageContentTooLarge
 from baserow.contrib.docs.models import DocsPage
 from baserow.core.notifications.models import NotificationRecipient
 from baserow.core.registries import ImportExportConfig
@@ -170,6 +172,16 @@ def test_export_and_import_keep_pages_and_content(data_fixture):
         ["One"],
         ["Two"],
     ]
+
+    # Pages too large to edit are refused, like they are when editing.
+    with patch("baserow.contrib.docs.application_types.MAX_PAGE_CONTENT_SIZE", 10):
+        with pytest.raises(DocsPageContentTooLarge):
+            application_type.import_serialized(
+                docs.workspace,
+                application_type.export_serialized(docs, config),
+                config,
+                {},
+            )
 
 
 @pytest.mark.django_db

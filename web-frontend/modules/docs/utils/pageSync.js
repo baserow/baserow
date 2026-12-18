@@ -63,7 +63,7 @@ export class DocsPageSync {
   }
 
   scheduleFlush(delay) {
-    if (this.flushTimeout === null && !this.destroyed) {
+    if (this.flushTimeout === null) {
       this.flushTimeout = setTimeout(() => {
         this.flushTimeout = null
         this.flush()
@@ -115,12 +115,14 @@ export class DocsPageSync {
   }
 
   /**
-   * Sends what is left and stops listening. The document is kept until the
-   * last update is sent, so leaving a page right after typing loses nothing.
+   * Sends what is left and stops listening. A save that fails keeps being
+   * retried after the page closes, so leaving a page right after typing loses
+   * nothing.
    */
   async destroy() {
     this.destroyed = true
     clearTimeout(this.flushTimeout)
+    this.flushTimeout = null
     openPages.delete(this.pageId)
     this.doc.off('update', this.onUpdate)
     await this.flush()

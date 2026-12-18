@@ -69,6 +69,31 @@ describe('DocsPageSync', () => {
     expect(saved.getText('t').toString()).toBe('Hello world')
   })
 
+  test('retries the last save after the page is closed', async () => {
+    const sent = []
+    let fail = true
+    const client = {
+      post: vi.fn((url, { content }) => {
+        if (fail) {
+          fail = false
+          return Promise.reject(new Error('Network error'))
+        }
+        sent.push(decode(content))
+        return Promise.resolve({ data: {} })
+      }),
+    }
+    const sync = new DocsPageSync(client, 4)
+    sync.doc.getText('t').insert(0, 'Hello')
+
+    await sync.destroy()
+    expect(sent).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(3000)
+
+    const saved = new Y.Doc()
+    sent.forEach((update) => Y.applyUpdate(saved, update))
+    expect(saved.getText('t').toString()).toBe('Hello')
+  })
+
   test('does not send edits that came from someone else', async () => {
     const client = { post: vi.fn(() => Promise.resolve({ data: {} })) }
     const sync = new DocsPageSync(client, 2)

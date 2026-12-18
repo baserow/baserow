@@ -304,6 +304,13 @@ function lines(type) {
 }
 
 function startDrag(type, event) {
+  // DOM indexes skip the columns or rows a merged cell spans, so they would
+  // move the wrong line. Tables with merged cells keep the menu only.
+  const span = type === 'row' ? 'rowSpan' : 'colSpan'
+  const table = cell.closest('table')
+  if ([...table.querySelectorAll('td, th')].some((c) => c[span] > 1)) {
+    return
+  }
   const from = type === 'row' ? cell.parentElement.rowIndex : cell.cellIndex
   dragged = false
   drag.value = { type, from, cell, x: event.clientX, y: event.clientY }

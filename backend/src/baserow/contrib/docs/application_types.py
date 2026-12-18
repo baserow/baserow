@@ -12,7 +12,8 @@ from baserow.core.registries import ApplicationType, ImportExportConfig
 from baserow.core.storage import ExportZipFile
 from baserow.core.utils import ChildProgressBuilder
 
-from .handler import merge_content
+from .exceptions import DocsPageContentTooLarge
+from .handler import MAX_PAGE_CONTENT_SIZE, merge_content
 from .models import Docs, DocsPage
 
 
@@ -98,15 +99,16 @@ class DocsApplicationType(ApplicationType):
         )
         id_mapping.setdefault("docs_pages", {})
         for serialized_page in serialized_pages:
+            # Rejects content that isn't valid Yjs, which every later edit of
+            # the page would fail to merge into, or that is too large to edit.
+            content = merge_content(b"", base64.b64decode(serialized_page["content"]))
+            if len(content) > MAX_PAGE_CONTENT_SIZE:
+                raise DocsPageContentTooLarge
             page = DocsPage.objects.create(
                 docs=docs,
                 title=serialized_page["title"],
                 order=serialized_page["order"],
-                # Rejects content that isn't valid Yjs, which every later
-                # edit of the page would fail to merge into.
-                content=merge_content(
-                    b"", base64.b64decode(serialized_page["content"])
-                ),
+                content=content,
             )
             id_mapping["docs_pages"][serialized_page["id"]] = page.id
         return docs

@@ -265,9 +265,14 @@ async function loadViews() {
   }
 }
 
+// Increases with every load, so a slow response for a view the reader has
+// already left doesn't replace the rows of the view they picked.
+let loadId = 0
+
 async function load() {
   const { tableId, viewId } = props.node.attrs
   if (!viewId) return
+  const id = ++loadId
   // Keeps the current rows on screen while another view loads, so the page
   // does not jump.
   loading.value = true
@@ -282,6 +287,7 @@ async function load() {
         includeRowMetadata: false,
       }),
     ])
+    if (id !== loadId) return
     const options = page.field_options
     allFields.value = tableFields.map((f) => populateField(f, $registry))
     fields.value = allFields.value
@@ -290,10 +296,11 @@ async function load() {
     rows.value = page.results
     count.value = page.count
   } catch {
+    if (id !== loadId) return
     fields.value = []
     failed.value = true
   } finally {
-    loading.value = false
+    if (id === loadId) loading.value = false
   }
 }
 
