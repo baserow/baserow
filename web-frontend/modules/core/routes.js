@@ -93,6 +93,11 @@ export const routes = [
         file: path.resolve(__dirname, 'pages/workspace.vue'),
       },
       {
+        name: 'whats-new',
+        path: '/workspace/:workspaceId/whats-new',
+        file: path.resolve(__dirname, 'pages/whatsNew.vue'),
+      },
+      {
         name: 'admin-settings',
         path: '/admin/settings',
         file: path.resolve(__dirname, 'pages/admin/settings.vue'),

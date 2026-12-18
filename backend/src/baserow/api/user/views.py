@@ -692,7 +692,8 @@ class UserPreferencesView(APIView):
         description=(
             "Changes one or more preferences of the authenticated user, such as "
             "the default sort order of a listing page. Preferences that are not "
-            "provided keep their value. Responds with all preferences."
+            "provided keep their value. `whats_new_seen` ids are added to the "
+            "stored ones instead of replacing them. Responds with all preferences."
         ),
         responses={
             200: UserPreferencesSerializer,

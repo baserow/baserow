@@ -47,14 +47,15 @@ Recent history favors short, imperative subjects, often with Conventional Commit
 
 Reusable skills live in `.agents/skills/`. Each subdirectory is a self-contained skill with a `SKILL.md` that describes when and how to apply it. Use these instead of re-deriving the same workflow from scratch.
 
-| Skill directory                   | When to use                                                                                                                                                          |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `add-config-env-var`              | Adding a backend or frontend configuration env var and propagating it through settings, Nuxt runtime config, Docker Compose, docs, consumers, and tests as needed  |
-| `write-frontend-unit-test`        | Writing or fixing frontend unit tests in `web-frontend`, `premium/web-frontend`, or `enterprise/web-frontend`                                                        |
-| `create-update-service`           | Creating or updating an integration type or service type in `contrib/integrations`                                                                                   |
-| `create-in-app-notification`      | Creating or updating a Baserow in-app notification for an event, including backend and frontend registration, target routing data, and duplicate-prevention behavior |
-| `add-update-builder-element-type` | Adding or updating an Application Builder element type across backend, frontend, migrations, registration, translations, icons, and targeted tests                   |
-| `manage-backend-layers`           | Adding or changing backend model, handler, service, undoable action, and API view layers using the newer automation modules as the preferred pattern                 |
+| Skill directory                   | When to use                                                                                                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `add-config-env-var`              | Adding a backend or frontend configuration env var and propagating it through settings, Nuxt runtime config, Docker Compose, docs, consumers, and tests as needed                          |
+| `write-frontend-unit-test`        | Writing or fixing frontend unit tests in `web-frontend`, `premium/web-frontend`, or `enterprise/web-frontend`                                                                              |
+| `create-update-service`           | Creating or updating an integration type or service type in `contrib/integrations`                                                                                                         |
+| `create-in-app-notification`      | Creating or updating a Baserow in-app notification for an event, including backend and frontend registration, target routing data, and duplicate-prevention behavior                       |
+| `add-update-builder-element-type` | Adding or updating an Application Builder element type across backend, frontend, migrations, registration, translations, icons, and targeted tests                                         |
+| `manage-backend-layers`           | Adding or changing backend model, handler, service, undoable action, and API view layers using the newer automation modules as the preferred pattern                                       |
+| `whats-new-release`               | Adding a release to the in-app What's new page: picking features, writing their copy and building animated demos                                                                           |
 | `review-pr`                       | Reviewing a pull request, branch, or diff against its actual base: functional verification, conventions, security, compatibility, and a severity-ranked report with ready-to-post comments |
 
 ## Security & Configuration Tips

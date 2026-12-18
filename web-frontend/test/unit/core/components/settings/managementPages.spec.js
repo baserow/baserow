@@ -197,6 +197,10 @@ describe('Management pages', () => {
     const wrapper = mount(SidebarMenu, {
       props: { selectedWorkspace: workspace },
       global: {
+        // The What's new counter reads its preference through `useStore`.
+        provide: {
+          store: { getters: { 'auth/getUserPreference': () => undefined } },
+        },
         mocks: {
           $hasPermission: () => true,
           $t: (key) => key,

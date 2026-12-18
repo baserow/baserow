@@ -482,7 +482,15 @@ class UserHandler:
         """
 
         profile, _ = UserProfile.objects.select_for_update().get_or_create(user=user)
-        profile.preferences = {**profile.preferences, **preferences}
+        profile.preferences = {
+            **profile.preferences,
+            **{
+                key: user_preference_type_registry.get(key).get_value_to_store(
+                    profile.preferences, value
+                )
+                for key, value in preferences.items()
+            },
+        }
         profile.save(update_fields=["preferences"])
         user.profile = profile
         return self.get_user_preferences(user)
