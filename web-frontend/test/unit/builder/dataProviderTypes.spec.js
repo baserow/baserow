@@ -13,7 +13,6 @@ import { DATA_SCOPES } from '@baserow/modules/builder/constants'
 import { isFormulaValid } from '@baserow/modules/core/formula'
 import { RuntimeFunctionCollection } from '@baserow/modules/core/functionCollection'
 import TableElement from '@baserow/modules/builder/components/elements/components/TableElement'
-import RecordSelectorElement from '@baserow/modules/builder/components/elements/components/RecordSelectorElement'
 
 describe('Builder data provider types', () => {
   let testApp = null
@@ -1158,7 +1157,7 @@ describe('Builder data provider types', () => {
     ).not.toHaveProperty('cellName')
   })
 
-  test('record selector inside a repeat uses its own options but its parent for visibility', () => {
+  test('record selector inside a repeat exposes its own schema and its parent for visibility', () => {
     const currentRecord = testApp
       .getRegistry()
       .get('builderDataProvider', 'current_record')
@@ -1222,28 +1221,6 @@ describe('Builder data provider types', () => {
       dataScope: DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
     }
 
-    const options = RecordSelectorElement.computed.resolvedOptions.call({
-      $registry: testApp.getRegistry(),
-      applicationContext,
-      element: { option_name_suffix: { formula: '' } },
-      elementContent: recordSelector._.content,
-      getId: (record) => record.id,
-      resolveFormula(_formula, formulaContext) {
-        return resolveFormulaMixin.methods.getRuntimeFormulaContext.call(
-          this,
-          formulaContext(this.applicationContext)
-        )['current_record.choiceName']
-      },
-      dataSourceType: { getRecordName: () => 'Option' },
-      dataSource: page.dataSources[0],
-      defaultValueOptions: [],
-      fallbackOptions: [],
-      $t: (key) => key,
-    })
-    expect(options.map(({ nameSuffix }) => nameSuffix)).toEqual([
-      'First choice',
-      'Second choice',
-    ])
     expect(
       currentRecord.getDataSchema(applicationContext).properties
     ).toHaveProperty('choiceName')

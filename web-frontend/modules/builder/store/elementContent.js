@@ -8,7 +8,7 @@ const state = () => ({})
 const queriesInProgress = {}
 
 const mutations = {
-  SET_CONTENT(state, { element, value, range = null }) {
+  SET_CONTENT(state, { element, value, range = null, reset }) {
     // Return early when value is null since there is nothing to set.
     if (value === null) {
       return
@@ -22,6 +22,9 @@ const mutations = {
       return
     }
     const [offset] = range
+    if (offset === 0) {
+      element._.loadedReset = reset
+    }
     const missingIndexes = offset + value.length - element._.content.length
 
     let newContent
@@ -105,6 +108,12 @@ const actions = {
     }
 
     const serviceType = $registry.get('service', dataSource.type)
+    // The rows outlive their component. A reset can occur while a collection
+    // is inactive or just before it unmounts, so check the cache on first load.
+    const reset = getters.getReset(element)
+    if (range[0] === 0 && reset > (element._.loadedReset ?? 0)) {
+      replace = true
+    }
 
     try {
       let rangeToFetch = range
@@ -173,6 +182,7 @@ const actions = {
             __recordId__: row[serviceType.getIdProperty(service, row)],
           })),
           range,
+          reset,
         })
       } else {
         // The service type returns a single row of results, we'll set the
