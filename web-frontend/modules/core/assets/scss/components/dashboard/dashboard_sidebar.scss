@@ -1,6 +1,19 @@
 .dashboard-sidebar {
+  flex: none;
+  width: 352px;
   background: #fff;
   padding: 16px 16px 14px;
   border-left: 1px solid $palette-neutral-200;
   overflow-y: scroll;
+
+  @media (max-width: 575px) {
+    width: 100%;
+    max-height: 50%;
+    border-left: 0;
+    border-top: 1px solid $palette-neutral-200;
+
+    &:has(.empty-dashboard-sidebar) {
+      display: none;
+    }
+  }
 }

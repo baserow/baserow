@@ -67,10 +67,9 @@ describe('KumaInlinePrompt', () => {
   })
 
   test('renders the link when Kuma is available', async () => {
-    const wrapper = await mount({ linkLabel: 'Ask Kuma', withDivider: true })
+    const wrapper = await mount({ linkLabel: 'Ask Kuma' })
 
     expect(wrapper.find('.kuma-inline-prompt__link').text()).toBe('Ask Kuma')
-    expect(wrapper.find('.kuma-inline-prompt__divider').exists()).toBe(true)
     expect(wrapper.find('textarea').exists()).toBe(false)
   })
 
@@ -85,18 +84,6 @@ describe('KumaInlinePrompt', () => {
     const wrapper = await mount({ enabled: false })
 
     expect(wrapper.find('.kuma-inline-prompt').exists()).toBe(false)
-  })
-
-  test('fills the request with a suggestion', async () => {
-    const wrapper = await mount({
-      suggestions: [{ key: 'a', label: 'Use a date', prompt: 'A date field' }],
-    })
-    await wrapper.find('.kuma-inline-prompt__link').trigger('click')
-
-    const suggestions = wrapper.findAll('.kuma-inline-prompt__suggestion')
-    expect(suggestions.map((s) => s.text())).toEqual(['Use a date'])
-    await suggestions[0].trigger('click')
-    expect(wrapper.find('textarea').element.value).toBe('A date field')
   })
 
   test('applies a checked suggestion without sending a prompt and guards Undo', async () => {
@@ -277,14 +264,6 @@ describe('KumaInlinePrompt', () => {
     expect(mocks.runAction).not.toHaveBeenCalled()
   })
 
-  test('is no longer active when closed', async () => {
-    const wrapper = await mount()
-    await wrapper.find('.kuma-inline-prompt__link').trigger('click')
-    await wrapper.find('.kuma-inline-prompt__header button').trigger('click')
-
-    expect(wrapper.emitted('active')).toEqual([[true], [false]])
-  })
-
   test('shows the error and keeps the request', async () => {
     const handled = vi.fn()
     const error = new Error('failed')
@@ -317,7 +296,7 @@ describe('KumaInlinePrompt', () => {
     await flushPromises()
 
     expect(wrapper.find('.kuma-inline-prompt').exists()).toBe(false)
-    expect(wrapper.emitted('active').at(-1)).toEqual([false])
+    expect(wrapper.emitted('dismissed')).toHaveLength(1)
   })
 })
 

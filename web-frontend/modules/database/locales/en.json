@@ -1,5 +1,10 @@
 {
   "fieldSuggestions": {
+    "hasImage": "{field} includes an image",
+    "hasDocument": "{field} includes a document",
+    "atLeast": "{field} is {value} or more",
+    "myEmail": "{field} matches the logged-in user’s email",
+    "parameter": "{field} matches the {parameter} page parameter",
     "reverseGroup": "Reverse the group order for {field}",
     "reverseSort": "Reverse the sort order for {field}",
     "sortAscending": "Sort by {field} in ascending order",

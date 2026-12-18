@@ -2,7 +2,7 @@
   <div
     ref="panel"
     class="assistant"
-    :class="{ 'assistant--editor': editorTarget }"
+    :class="{ 'assistant--editor': editorTarget || currentChat?.serviceFilter }"
   >
     <div class="assistant__header">
       <a
@@ -67,9 +67,18 @@
         v-else
         :name="user.first_name"
         :ui-context="uiContext"
-        :prompts="editorTarget?.suggestions"
+        :prompts="editorTarget?.suggestions ?? currentChat?.suggestions"
         @apply="editorTarget.pickSuggestion($event)"
         @prompt="$refs.message.setCurrentMessage($event)"
+      />
+      <ChatSuggestions
+        v-if="
+          editorTarget?.needsClarification &&
+          !editorTarget.busy &&
+          editorTarget.suggestions.length
+        "
+        :suggestions="editorTarget.suggestions"
+        @pick="$refs.message.setCurrentMessage($event)"
       />
     </div>
     <div class="assistant__footer">
@@ -104,6 +113,7 @@
 </template>
 
 <script>
+import ChatSuggestions from '@baserow/modules/core/components/chat/ChatSuggestions'
 import AssistantWelcomeMessage from '@baserow_enterprise/components/assistant/AssistantWelcomeMessage'
 import AssistantInputMessage from '@baserow_enterprise/components/assistant/AssistantInputMessage'
 import AssistantMessageList from '@baserow_enterprise/components/assistant/AssistantMessageList'
@@ -122,6 +132,7 @@ export default {
   name: 'AssistantPanel',
   emits: ['toggle-right-sidebar'],
   components: {
+    ChatSuggestions,
     AssistantWelcomeMessage,
     AssistantInputMessage,
     AssistantMessageList,
@@ -163,7 +174,10 @@ export default {
     }),
     showThread() {
       if (this.editorTarget) return this.editorTarget.messages.length > 0
-      return this.currentChatId
+      return (
+        this.currentChatId &&
+        (this.messages.length > 0 || !this.currentChat?.serviceFilter)
+      )
     },
     currentChatId() {
       return this.currentChat?.id
@@ -331,6 +345,16 @@ export default {
       const workspace = this.workspace
       await this.setPendingPrompt(null)
       if (this.workspace.id !== workspace.id) return
+      if (typeof prompt === 'object') {
+        if (prompt.workspaceId !== workspace.id) return
+        await this.createChat({
+          serviceFilter: prompt.serviceFilter,
+          suggestions: prompt.suggestions,
+        })
+        await this.$nextTick()
+        this.$refs.message?.setCurrentMessage(prompt.draft)
+        return
+      }
       await this.clearChat()
       this.$refs.message.focus()
       await this.sendOrReturnText(prompt, workspace)
