@@ -3,7 +3,7 @@
     ref="modal"
     :can-close="!uploadingBeforeJobCreated"
     @show="onShow"
-    @hidden="callCreateComponentHide()"
+    @hidden="$refs.createComponent?.hide()"
   >
     <template #content>
       <div class="import-modal__header">
@@ -12,83 +12,53 @@
         </h2>
       </div>
 
-      <div class="control margin-bottom-2">
-        <FormGroup
-          :label="$t('createTableModal.importLabel')"
-          small-label
-          required
-        >
-          <ul class="choice-items margin-top-1">
-            <li>
-              <a
-                class="choice-items__link"
-                :class="{
-                  active: chosenType === '',
-                  disabled: importInProgress,
-                }"
-                @click="!importInProgress && setChosenType('')"
-              >
-                <i class="choice-items__icon iconoir-copy"></i>
-                <span>{{ $t('createTableModal.newTable') }}</span>
-                <i
-                  v-if="chosenType === ''"
-                  class="choice-items__icon-active iconoir-check-circle"
-                ></i>
-              </a>
-            </li>
-            <li v-for="instance in importerTypes" :key="instance.type">
-              <a
-                class="choice-items__link"
-                :class="{
-                  active: chosenType === instance.type,
-                  disabled: importInProgress,
-                }"
-                @click="!importInProgress && setChosenType(instance.type)"
-              >
-                <i class="choice-items__icon" :class="instance.iconClass"></i>
-                <span> {{ instance.getName() }}</span>
-                <i
-                  v-if="chosenType === instance.type"
-                  class="choice-items__icon-active iconoir-check-circle"
-                ></i>
-              </a>
-            </li>
-            <DataSyncTypeChoice
-              v-for="instance in dataSyncTypes"
-              :key="instance.type"
-              :active="chosenType === instance.type"
-              :data-sync-type="instance"
-              :database="database"
-              :disabled="importInProgress"
-              @selected="!importInProgress && setChosenType(instance.type)"
-            ></DataSyncTypeChoice>
-          </ul>
-        </FormGroup>
-      </div>
-
-      <CreateTable
-        v-if="isImporter"
-        ref="createComponent"
-        :chosen-type="chosenType"
+      <CreationForm
+        :model-value="chosenType"
+        kind="table"
+        :workspace="database.workspace"
         :database="database"
-        @hide="hide()"
-        @import-in-progress="importInProgress = $event"
-        @uploading-before-job-created="uploadingBeforeJobCreated = $event"
-      ></CreateTable>
-      <CreateDataSync
-        v-else
-        ref="createComponent"
-        :chosen-type="chosenType"
-        :database="database"
-        @hide="hide()"
-        @import-in-progress="importInProgress = $event"
-        @uploading-before-job-created="uploadingBeforeJobCreated = $event"
-      ></CreateDataSync>
+        :disabled="importInProgress"
+        :extra-options="importOptions"
+        :manual-label="$t('createTableModal.newTable')"
+        @update:model-value="setChosenType"
+        @close="hide()"
+      >
+        <template #choices>
+          <DataSyncTypeChoice
+            v-for="instance in dataSyncTypes"
+            :key="instance.type"
+            :active="chosenType === instance.type"
+            :data-sync-type="instance"
+            :database="database"
+            :disabled="importInProgress"
+            @selected="!importInProgress && setChosenType(instance.type)"
+          ></DataSyncTypeChoice>
+        </template>
+        <CreateTable
+          v-if="isImporter"
+          ref="createComponent"
+          :chosen-type="chosenType"
+          :database="database"
+          @hide="hide()"
+          @import-in-progress="importInProgress = $event"
+          @uploading-before-job-created="uploadingBeforeJobCreated = $event"
+        ></CreateTable>
+        <CreateDataSync
+          v-else
+          ref="createComponent"
+          :chosen-type="chosenType"
+          :database="database"
+          @hide="hide()"
+          @import-in-progress="importInProgress = $event"
+          @uploading-before-job-created="uploadingBeforeJobCreated = $event"
+        ></CreateDataSync>
+      </CreationForm>
     </template>
   </Modal>
 </template>
 
 <script>
+import CreationForm from '@baserow/modules/core/components/application/CreationForm'
 import modal from '@baserow/modules/core/mixins/modal'
 import CreateTable from '@baserow/modules/database/components/table/CreateTable'
 import CreateDataSync from '@baserow/modules/database/components/table/CreateDataSync'
@@ -100,7 +70,7 @@ import {
 
 export default {
   name: 'CreateTableModal',
-  components: { DataSyncTypeChoice, CreateTable, CreateDataSync },
+  components: { CreationForm, DataSyncTypeChoice, CreateTable, CreateDataSync },
   mixins: [modal],
   props: {
     database: {
@@ -116,8 +86,12 @@ export default {
     }
   },
   computed: {
-    importerTypes() {
-      return this.$registry.getAll('importer')
+    importOptions() {
+      return Object.values(this.$registry.getAll('importer')).map((type) => ({
+        value: type.type,
+        label: type.getName(),
+        icon: type.iconClass,
+      }))
     },
     dataSyncTypes() {
       return this.$registry.getAll('dataSync')
@@ -168,9 +142,6 @@ export default {
       }
 
       return null
-    },
-    callCreateComponentHide() {
-      this.$refs.createComponent.hide()
     },
     setChosenType(type) {
       if (type === this.chosenType && type !== '') {

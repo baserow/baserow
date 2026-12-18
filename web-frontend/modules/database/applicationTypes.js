@@ -4,7 +4,8 @@ import TemplateSidebar from '@baserow/modules/database/components/sidebar/Templa
 import TableTemplate from '@baserow/modules/database/components/table/TableTemplate'
 import { populateTable } from '@baserow/modules/database/store/table'
 import GridViewRowExpandButton from '@baserow/modules/database/components/view/grid/GridViewRowExpandButton'
-import DatabaseForm from '@baserow/modules/database/components/form/DatabaseForm'
+import BlankDatabaseForm from '@baserow/modules/database/components/form/BlankDatabaseForm'
+import ImportFromAirtable from '@baserow/modules/database/components/airtable/ImportFromAirtable'
 import ApplicationContext from '@baserow/modules/database/components/application/ApplicationContext'
 import { pageFinished } from '@baserow/modules/core/utils/routing'
 import { nextTick } from '#imports'
@@ -165,7 +166,18 @@ export class DatabaseApplicationType extends ApplicationType {
   }
 
   getApplicationFormComponent() {
-    return DatabaseForm
+    return BlankDatabaseForm
+  }
+
+  getCreationOptions() {
+    return [
+      {
+        value: 'airtable',
+        label: this.app.$i18n.t('databaseForm.airtableLabel'),
+        icon: 'iconoir-copy',
+        component: ImportFromAirtable,
+      },
+    ]
   }
 
   getOrder() {

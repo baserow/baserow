@@ -1,4 +1,46 @@
 {
+  "kumaCreation": {
+    "submit": "Create in chat",
+    "target": "{title} (ID {id})",
+    "database": "Create a database",
+    "databasePlaceholder": "What should this database manage?",
+    "table": "Create a table in “{name}”",
+    "tablePlaceholder": "What should this table track?",
+    "view": "Create a view for “{name}”",
+    "viewPlaceholder": "How would you like to see this table?",
+    "builder": "Create an application",
+    "builderPlaceholder": "Who will use the application and what should they be able to do?",
+    "builderExamples": [
+      "Build a client portal with project updates",
+      "Show a searchable directory of team members",
+      "Display a product catalog with a detail page",
+      "Build a job board with an application form"
+    ],
+    "dashboard": "Create a dashboard",
+    "dashboardPlaceholder": "Which metrics would you like to see?",
+    "dashboardExamples": [
+      "Summarize projects by status",
+      "Show open tasks and upcoming deadlines",
+      "Compare monthly revenue with expenses",
+      "Count new customer requests this week"
+    ],
+    "automation": "Create an automation",
+    "automationPlaceholder": "What should trigger the workflow and what should happen next?",
+    "automationExamples": [
+      "Add incoming webhook submissions to a table",
+      "Check for overdue tasks every morning",
+      "When a project is created, add an onboarding task",
+      "Flag new orders that need review"
+    ],
+    "agent": "Create an agent",
+    "agentPlaceholder": "What should the agent help you with?",
+    "agentExamples": [
+      "Summarize open tasks each morning",
+      "Draft replies to customer questions for review",
+      "Find incomplete records and suggest fixes",
+      "Prepare a weekly project update"
+    ]
+  },
   "rowCommentTrigger": {
     "name": "Row comment is posted",
     "description": "When a person posts a comment on a row in the selected table. Comments posted by agents are ignored.",

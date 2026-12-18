@@ -32,6 +32,45 @@ const relativeDates = {
   today: 'today',
 }
 
+export function pickSuggestionTable(applications, selectedId, canUseTable) {
+  const tables = applications
+    .filter((app) => app.type === 'database' && !app.trashed)
+    .flatMap((app) => app.tables || [])
+    .filter((table) => !table.trashed && canUseTable(table))
+  return tables.find((table) => table.id === selectedId) || sample(tables)
+}
+
+export function applicationSuggestions(kind, table, fields, filterTypes, t) {
+  const candidates = fields.filter((field) => {
+    if (field.trashed) return false
+    if (['single_select', 'multiple_select'].includes(field.type)) {
+      return field.select_options?.some(({ value }) => value?.trim())
+    }
+    return ['boolean', 'date', 'text'].includes(field.type)
+  })
+  const [condition] = filterSuggestions(candidates, [], filterTypes, t)
+  const group =
+    kind === 'dashboard' &&
+    sample(candidates.filter((field) => field.type === 'single_select'))
+  const examples = []
+  if (condition) {
+    examples.push(
+      t(`fieldSuggestions.${kind}Condition`, { table: table.name, condition })
+    )
+  }
+  if (group) {
+    examples.push(
+      t('fieldSuggestions.dashboardGroup', {
+        table: table.name,
+        field: group.name,
+      })
+    )
+  } else {
+    examples.push(t(`fieldSuggestions.${kind}Table`, { table: table.name }))
+  }
+  return examples
+}
+
 export function filterSuggestions(
   fields,
   filters,
@@ -172,6 +211,44 @@ export function viewOrderingSuggestions(
     }
     const label = t('fieldSuggestions.' + key, { field: field.name })
     examples.push({ label, field, rule, order })
+  }
+  return sampleSize(examples, 3)
+}
+
+export function viewSuggestions(
+  table,
+  fields,
+  viewTypes,
+  workspaceId,
+  filterTypes,
+  t
+) {
+  const available = (type) =>
+    viewTypes[type] &&
+    !viewTypes[type].isDeactivated(workspaceId) &&
+    viewTypes[type].isCompatibleWithDataSync(table.data_sync)
+  const examples = []
+  const visible = fields.filter((field) => !field.trashed)
+  for (const [view, fieldType] of [
+    ['kanban', 'single_select'],
+    ['calendar', 'date'],
+    ['gallery', 'file'],
+  ]) {
+    const field = sample(visible.filter((field) => field.type === fieldType))
+    if (field && available(view))
+      examples.push(t('fieldSuggestions.' + view, { field: field.name }))
+  }
+  if (available('form'))
+    examples.push(t('fieldSuggestions.form', { table: table.name }))
+  if (available('grid')) {
+    const condition = sample(
+      viewConditionSuggestions(visible, [], filterTypes, t)
+    )
+    examples.push(
+      condition
+        ? t('fieldSuggestions.filteredGrid', { condition: condition.label })
+        : t('fieldSuggestions.grid', { table: table.name })
+    )
   }
   return sampleSize(examples, 3)
 }

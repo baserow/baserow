@@ -322,6 +322,12 @@ button.select__footer-button {
   flex-wrap: wrap;
 }
 
+button.select__footer-create-link {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
 .select__footer-create-link {
   position: relative;
   width: 50%;

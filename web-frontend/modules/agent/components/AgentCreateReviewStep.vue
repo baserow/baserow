@@ -1,7 +1,21 @@
 <template>
   <p class="agent-create__intro">{{ $t('agent.setupReviewIntro') }}</p>
-  <FormGroup :label="$t('agent.instructions')" small-label required>
+  <FormGroup
+    data-editor-prompt-host
+    :label="$t('agent.instructions')"
+    small-label
+    required
+  >
+    <template #after-label>
+      <AgentInstructionsPrompt
+        :name="modelValue.name"
+        :workspace-id="workspace.id"
+        :instructions="modelValue.instructions"
+        @update:instructions="update({ instructions: $event })"
+      />
+    </template>
     <FormTextarea
+      class="agent-create__instructions"
       :model-value="modelValue.instructions"
       :rows="6"
       @update:model-value="update({ instructions: $event })"
@@ -197,6 +211,7 @@
 </template>
 
 <script setup>
+import AgentInstructionsPrompt from '@baserow/modules/agent/components/AgentInstructionsPrompt'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdown'

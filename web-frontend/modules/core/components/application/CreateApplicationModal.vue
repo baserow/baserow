@@ -6,20 +6,29 @@
     </h2>
     <Error :error="error"></Error>
     <SnapshotAllowanceWarning :workspace="workspace"></SnapshotAllowanceWarning>
-    <component
-      :is="applicationType.getApplicationFormComponent()"
-      ref="applicationForm"
-      :default-name="getDefaultName()"
-      :loading="loading"
+    <CreationForm
+      :extra-options="applicationType.getCreationOptions()"
       :workspace="workspace"
-      @submitted="submitted"
-      @hidden="hide()"
+      :kind="applicationType.type"
+      :disabled="loading"
+      @close="hide()"
     >
-    </component>
+      <component
+        :is="applicationType.getApplicationFormComponent()"
+        ref="applicationForm"
+        :default-name="getDefaultName()"
+        :loading="loading"
+        :workspace="workspace"
+        @submitted="submitted"
+        @hidden="hide()"
+      >
+      </component>
+    </CreationForm>
   </Modal>
 </template>
 
 <script>
+import CreationForm from '@baserow/modules/core/components/application/CreationForm'
 import modal from '@baserow/modules/core/mixins/modal'
 import error from '@baserow/modules/core/mixins/error'
 import { getNextAvailableNameInSequence } from '@baserow/modules/core/utils/string'
@@ -28,7 +37,7 @@ import SnapshotAllowanceWarning from '@baserow/modules/core/components/snapshots
 
 export default {
   name: 'CreateApplicationModal',
-  components: { SnapshotAllowanceWarning },
+  components: { SnapshotAllowanceWarning, CreationForm },
   mixins: [modal, error],
   props: {
     applicationType: {

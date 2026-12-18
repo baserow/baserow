@@ -16,6 +16,7 @@ import AssistantSidebarItem from '@baserow_enterprise/components/assistant/Assis
 import AssistantPanel from '@baserow_enterprise/components/assistant/AssistantPanel'
 import AssistantDashboardPrompt from '@baserow_enterprise/components/assistant/AssistantDashboardPrompt'
 import ServiceFilterKumaPrompt from '@baserow_enterprise/components/assistant/ServiceFilterKumaPrompt'
+import KumaCreationPrompt from '@baserow_enterprise/components/assistant/KumaCreationPrompt'
 import KumaInlinePrompt from '@baserow_enterprise/components/assistant/KumaInlinePrompt'
 import {
   isAssistantAvailable,
@@ -79,8 +80,20 @@ export class EnterprisePlugin extends BaserowPlugin {
     return isAssistantConfigured(this.app, workspace) ? [AssistantPanel] : []
   }
 
-  getEditorPromptComponent(workspace) {
-    return isAssistantAvailable(this.app, workspace) ? KumaInlinePrompt : null
+  getEditorPromptComponent(workspace, creationType) {
+    if (!isAssistantAvailable(this.app, workspace)) return null
+    if (!creationType) return KumaInlinePrompt
+    return [
+      'database',
+      'table',
+      'view',
+      'builder',
+      'dashboard',
+      'automation',
+      'agent',
+    ].includes(creationType)
+      ? KumaCreationPrompt
+      : null
   }
 
   getServiceFilterFooterComponents() {

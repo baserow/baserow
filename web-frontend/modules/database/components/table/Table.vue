@@ -47,6 +47,7 @@
           <ViewsContext
             v-if="views !== null"
             ref="viewsContext"
+            :fields="fields"
             :database="database"
             :table="table"
             :views="views"
