@@ -7,6 +7,8 @@ turn down to (user prompt, final answer) and trim to a fixed window so the
 context doesn't grow unboundedly.
 """
 
+from typing import Any
+
 from loguru import logger
 from pydantic_ai.messages import (
     ModelMessage,
@@ -20,6 +22,7 @@ from pydantic_ai.messages import (
 from baserow_enterprise.assistant.action_memory import (
     _has_user_prompt,
     carry_verified_actions,
+    get_verified_tool_outcomes,
 )
 
 MAX_HISTORY_MESSAGES = 20
@@ -122,6 +125,23 @@ def compact_message_history(
         compacted = compacted[-max_messages:]
 
     return carry_verified_actions(messages, compacted)
+
+
+def prepare_history(
+    raw: bytes | memoryview,
+) -> tuple[list[ModelMessage], list[dict[str, Any]]]:
+    """
+    Turn a chat's saved history into what the next message starts from.
+
+    :param raw: The saved history, serialized.
+    :return: The compacted history and the verified tool outcomes it carries.
+    :raises ValueError: If the saved history can't be read.
+    """
+
+    compacted = compact_message_history(
+        ModelMessagesTypeAdapter.validate_json(bytes(raw))
+    )
+    return compacted, get_verified_tool_outcomes(compacted)
 
 
 def unfinished_answer(text: str) -> str:

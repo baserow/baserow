@@ -312,7 +312,17 @@ def _failed_execution_result(
         "sources_count": 0,
         "request_count": None,
         "duration_s": duration_s,
+        "usage": None,
     }
+
+
+def _input_tokens(result: dict[str, Any]) -> int:
+    """
+    :param result: The output of one case run.
+    :return: The input tokens it reports, or 0 for a skipped or failed run.
+    """
+
+    return (result.get("usage") or {}).get("input_tokens", 0)
 
 
 def run_case_for_experiment(
@@ -347,12 +357,13 @@ def run_case_for_experiment(
     partial = {"checks": check_dicts}
     score = _score_and_explanation(check_dicts)[0]
     logger.info(
-        "{} {} score {:.2f} in {:.1f}s ({} requests, {} tool errors)",
+        "{} {} score {:.2f} in {:.1f}s ({} requests, {} input tokens, {} tool errors)",
         "PASS" if passed(partial) is True else "FAIL",
         case.id,
         score,
         output.duration_s,
         output.request_count,
+        output.usage.input_tokens,
         output.tool_error_count,
     )
     return {
@@ -368,6 +379,7 @@ def run_case_for_experiment(
         "sources_count": len(output.sources),
         "request_count": output.request_count,
         "duration_s": output.duration_s,
+        "usage": asdict(output.usage),
     }
 
 
@@ -535,7 +547,7 @@ def run_experiment_for(
                 # Phoenix prints task errors; the runner captures Loguru instead.
                 logger.exception("Ungraded eval error in {}", case.id)
                 raise
-        control.case_finished()
+        control.case_finished(_input_tokens(result))
         return result
 
     dataset = client.datasets.get_dataset(dataset=dataset_name)
@@ -627,7 +639,7 @@ def _run_case_subset(
         for repetition in range(1, runs + 1):
             if control.stopping:
                 return client.experiments.get_experiment(experiment_id=experiment["id"])
-            _log_case_run(
+            result = _log_case_run(
                 client,
                 experiment,
                 example,
@@ -637,7 +649,7 @@ def _run_case_subset(
                 repetition,
                 prompt_texts,
             )
-            control.case_finished()
+            control.case_finished(_input_tokens(result))
 
     return client.experiments.get_experiment(experiment_id=experiment["id"])
 
@@ -651,7 +663,7 @@ def _log_case_run(
     kb_available: bool,
     repetition: int,
     prompt_texts: dict[str, str] | None = None,
-) -> None:
+) -> dict[str, Any]:
     trace_id = None
     if isinstance(case, dict):
         result = case
@@ -729,7 +741,7 @@ def _log_case_run(
     )
 
     if "skipped" in result:
-        return
+        return result
 
     score, explanation = _score_and_explanation(result.get("checks", []))
     client.experiments.log_evaluation(
@@ -754,3 +766,4 @@ def _log_case_run(
             score=quality["score"],
             explanation=quality["explanation"],
         )
+    return result
