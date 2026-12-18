@@ -10,6 +10,7 @@ NO_FORMULAS = Q(pk__in=[])
 ALL_FORMULAS = ~NO_FORMULAS
 
 FORMULAS_USING_INDEX = Q(internal_formula__contains="index(")
+FORMULAS_UNNESTING_LOOKUPS = Q(internal_formula__contains="array_agg_unnesting(")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -290,6 +291,15 @@ FORMULA_MIGRATIONS = FormulaMigrations(
             recalculate_formula_attributes_for=FORMULAS_CASTING_FILES_TO_TEXT,
             recalculate_field_dependencies_for=NO_FORMULAS,
             recalculate_cell_values_for=FORMULAS_CASTING_FILES_TO_TEXT,
+            force_recreate_formula_columns_for=NO_FORMULAS,
+        ),
+        FormulaMigration(
+            version=9,
+            # v9 orders the values of lookups of arrays (lookups of lookups and of
+            # files) by the linked rows' order.
+            recalculate_formula_attributes_for=NO_FORMULAS,
+            recalculate_field_dependencies_for=NO_FORMULAS,
+            recalculate_cell_values_for=FORMULAS_UNNESTING_LOOKUPS,
             force_recreate_formula_columns_for=NO_FORMULAS,
         ),
     ]

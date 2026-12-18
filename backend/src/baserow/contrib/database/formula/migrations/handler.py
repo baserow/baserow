@@ -53,7 +53,8 @@ def _recalculate_formula_metadata_dependencies_first_order(
     :param already_recalculated: A set of field ids which have already been recalculated
         which will used to skip recalculating them again if encountered again.
     :param update_dependants: Whether to update the fields depending on the provided
-        field after its cell values are recalculated, even if its type didn't change.
+        field and on each dependency recalculated first, after their cell values are
+        recalculated, even if their type didn't change.
     """
 
     from baserow.contrib.database.fields.models import FormulaField
@@ -68,6 +69,7 @@ def _recalculate_formula_metadata_dependencies_first_order(
             recalculate_cell_values,
             force_recreate_columns,
             already_recalculated,
+            update_dependants,
         )
 
     field = field_cache.lookup_specific(field)
