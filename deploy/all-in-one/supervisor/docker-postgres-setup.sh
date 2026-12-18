@@ -58,7 +58,6 @@ docker_setup_db() {
 			create user :"user" with encrypted password :'pass';
 			grant all privileges on database :"db" to :"user";
 			alter database :"db" OWNER TO :"user";
-			CREATE EXTENSION IF NOT EXISTS vector;
 		EOSQL
 	fi
 }
@@ -82,7 +81,7 @@ _main() {
     export POSTGRES_PASSWORD=$DATABASE_PASSWORD
     export POSTGRES_DB=$DATABASE_NAME
     ALREADY_SETUP_INDICATOR_FILE="$PGDATA/baserow_db_setup"
-    PGVECTOR_EXTENSION_SETUP_FILE="$PGDATA/pgvector_extension_setup"
+    PGVECTOR_EXTENSION_SETUP_FILE="$PGDATA/pgvector_application_db_setup"
 
     # This script will re-run itself as postgres user, so this part is reserved for the root user setup/teardown
     if [ "$(id -u)" = '0' ]; then
@@ -113,6 +112,7 @@ _main() {
         cp -pR "/var/lib/postgresql/$POSTGRES_VERSION/main/." "$DATA_DIR/postgres/"
         docker_temp_server_start "$@"
         docker_setup_db
+        docker_process_sql --dbname "$POSTGRES_DB" --command "CREATE EXTENSION IF NOT EXISTS vector"
         touch "$ALREADY_SETUP_INDICATOR_FILE"
         touch "$PGVECTOR_EXTENSION_SETUP_FILE"
         docker_temp_server_stop
