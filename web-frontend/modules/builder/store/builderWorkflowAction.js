@@ -339,18 +339,6 @@ const getters = {
       .filter((workflowAction) => workflowAction.element_id === elementId)
       .sort((a, b) => a.order - b.order)
   },
-  getElementPreviousWorkflowActions:
-    (state, getters) => (page, elementId, workflowAction) => {
-      return _.takeWhile(
-        getters
-          .getElementWorkflowActions(page, elementId)
-          .filter(
-            (workflowActionToFilter) =>
-              workflowActionToFilter.event === workflowAction.event
-          ),
-        (workflowActionAll) => workflowActionAll.id !== workflowAction.id
-      )
-    },
   getLoading: (state) => (workflowAction) => {
     return workflowAction._?.loading
   },

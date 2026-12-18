@@ -17,9 +17,10 @@ describe('FormulaInputExplorerContext', () => {
     { value: 'markdown', name: 'Markdown' },
   ]
 
-  async function mountContext(props = {}) {
+  async function mountContext(props = {}, stubs = {}) {
     const wrapper = await testApp.mount(FormulaInputExplorerContext, {
       props: { enabledModes: ['simple'], mode: 'simple', ...props },
+      global: { stubs },
     })
     // The context only renders its content once it has been opened.
     wrapper.vm.getRootContext().forceRender()
@@ -42,20 +43,23 @@ describe('FormulaInputExplorerContext', () => {
   })
 
   it('explains when simple mode has no data and keeps expert mode available', async () => {
-    const wrapper = await mountContext({
-      enabledModes: ['simple', 'advanced'],
-      nodesHierarchy: [{ name: 'Functions', type: 'function', nodes: [] }],
-    })
-    expect(wrapper.get('[role="status"]').text()).toBe(
+    const wrapper = await mountContext(
+      {
+        enabledModes: ['simple', 'advanced'],
+        nodesHierarchy: [{ name: 'Functions', type: 'function', nodes: [] }],
+      },
+      { Teleport: false }
+    )
+    expect(testApp.body.get('[role="status"]').text()).toBe(
       'nodeExplorer.noDataAvailable'
     )
-    expect(footer(wrapper).text()).toContain(
+    expect(footer(testApp.body).text()).toContain(
       'formulaInputExplorerContext.useAdvancedInput'
     )
     await wrapper.setProps({ loading: true })
-    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect(testApp.body.find('[role="status"]').exists()).toBe(false)
     await wrapper.setProps({ loading: false, mode: 'advanced' })
-    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect(testApp.body.find('[role="status"]').exists()).toBe(false)
   })
 
   describe('mode toggle', () => {
