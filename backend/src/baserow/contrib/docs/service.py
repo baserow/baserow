@@ -8,6 +8,7 @@ from baserow.core.handler import CoreHandler
 from baserow.core.models import Workspace
 from baserow.core.signals import application_updated
 from baserow.ws.registries import page_registry
+from baserow.ws.tasks import broadcast_to_channel_group
 
 from .handler import DocsHandler
 from .models import Docs, DocsPage
@@ -106,9 +107,12 @@ class DocsService:
             "update": base64.b64encode(update).decode(),
         }
         web_socket_id = getattr(user, "web_socket_id", None)
+        group_name = page_registry.get("docs").get_group_name(docs_id=page.docs_id)
+        # Not kept for replay: open pages fetch their content again after a
+        # reconnect, and every few keystrokes would count toward the replay limit.
         transaction.on_commit(
-            lambda: page_registry.get("docs").broadcast(
-                payload, ignore_web_socket_id=web_socket_id, docs_id=page.docs_id
+            lambda: broadcast_to_channel_group.delay(
+                group_name, payload, web_socket_id, record=False
             )
         )
         return page

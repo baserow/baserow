@@ -21,9 +21,10 @@ MAX_PAGE_CONTENT_SIZE = 20 * 1024 * 1024
 
 def merge_content(content: bytes, update: bytes) -> bytes:
     """
-    Merges a Yjs update into the Yjs state of a page. Updates merge in any order
-    and any number of times with the same result, so edits that several people
-    make at the same time are all kept.
+    Merges a Yjs update into the Yjs state of a page. Updates can be merged more
+    than once, and edits that several people make at the same time are all kept.
+    An update that builds on edits the page doesn't have yet is dropped, so
+    editors must send their updates in order, as the docs editor does.
 
     :param content: The current Yjs state of the page, empty for a new page.
     :param update: The Yjs update sent by an editor.
@@ -41,6 +42,22 @@ def merge_content(content: bytes, update: bytes) -> bytes:
     return doc.get_update()
 
 
+def iter_elements(doc: Doc):
+    """
+    :param doc: The Yjs document of a page.
+    :return: Every element of the page, such as paragraphs, mentions and
+        database view blocks, depth first.
+    """
+
+    def walk(node):
+        for child in node.children:
+            if isinstance(child, XmlElement):
+                yield child
+                yield from walk(child)
+
+    return walk(doc.get("default", type=XmlFragment))
+
+
 def get_mentioned_user_ids(content: bytes) -> set[int]:
     """
     :param content: The Yjs state of a page.
@@ -51,14 +68,8 @@ def get_mentioned_user_ids(content: bytes) -> set[int]:
     if content:
         doc.apply_update(content)
 
-    def walk(node):
-        for child in node.children:
-            if isinstance(child, XmlElement):
-                yield child
-                yield from walk(child)
-
     user_ids = set()
-    for element in walk(doc.get("default", type=XmlFragment)):
+    for element in iter_elements(doc):
         if element.tag != "mention":
             continue
         # Yjs returns numbers as floats, and older clients may send strings.

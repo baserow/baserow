@@ -1,10 +1,9 @@
+from baserow.contrib.docs.exceptions import DocsDoesNotExist
+from baserow.contrib.docs.handler import DocsHandler
+from baserow.contrib.docs.operations import ReadDocsPagesOperationType
+from baserow.contrib.docs.service import DocsService
 from baserow.core.exceptions import FeatureDisabledException, PermissionException
 from baserow.ws.registries import PageType
-
-from ..exceptions import DocsDoesNotExist
-from ..handler import DocsHandler
-from ..operations import ReadDocsPagesOperationType
-from ..service import DocsService
 
 
 class DocsPageType(PageType):
@@ -32,3 +31,6 @@ class DocsPageType(PageType):
 
     def get_group_name(self, docs_id, **kwargs):
         return f"docs-{docs_id}"
+
+    def get_permission_channel_group_name(self, docs_id, **kwargs):
+        return f"permissions-docs-{docs_id}"

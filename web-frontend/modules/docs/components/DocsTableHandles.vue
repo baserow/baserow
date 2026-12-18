@@ -304,6 +304,9 @@ function lines(type) {
 }
 
 function startDrag(type, event) {
+  if (event.button !== 0) {
+    return
+  }
   // DOM indexes skip the columns or rows a merged cell spans, so they would
   // move the wrong line. Tables with merged cells keep the menu only.
   const span = type === 'row' ? 'rowSpan' : 'colSpan'

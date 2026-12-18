@@ -37,3 +37,5 @@ class DocsConfig(AppConfig):
         from .notification_types import DocsPageMentionNotificationType
 
         notification_type_registry.register(DocsPageMentionNotificationType())
+
+        import baserow.contrib.docs.receivers  # noqa: F401

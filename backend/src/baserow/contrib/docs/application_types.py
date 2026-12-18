@@ -6,14 +6,16 @@ from django.db.models import Prefetch
 from django.db.transaction import Atomic
 from django.urls import include, path
 
+from pycrdt import Doc, XmlElement
+
 from baserow.core.feature_flags import FF_DOCS, feature_flag_is_enabled
 from baserow.core.models import Application, Workspace
 from baserow.core.registries import ApplicationType, ImportExportConfig
 from baserow.core.storage import ExportZipFile
 from baserow.core.utils import ChildProgressBuilder
 
-from .exceptions import DocsPageContentTooLarge
-from .handler import MAX_PAGE_CONTENT_SIZE, merge_content
+from .exceptions import DocsPageContentTooLarge, InvalidDocsPageUpdate
+from .handler import MAX_PAGE_CONTENT_SIZE, iter_elements
 from .models import Docs, DocsPage
 
 
@@ -99,11 +101,9 @@ class DocsApplicationType(ApplicationType):
         )
         id_mapping.setdefault("docs_pages", {})
         for serialized_page in serialized_pages:
-            # Rejects content that isn't valid Yjs, which every later edit of
-            # the page would fail to merge into, or that is too large to edit.
-            content = merge_content(b"", base64.b64decode(serialized_page["content"]))
-            if len(content) > MAX_PAGE_CONTENT_SIZE:
-                raise DocsPageContentTooLarge
+            content = self._import_page_content(
+                serialized_page["content"], id_mapping, import_export_config
+            )
             page = DocsPage.objects.create(
                 docs=docs,
                 title=serialized_page["title"],
@@ -112,3 +112,72 @@ class DocsApplicationType(ApplicationType):
             )
             id_mapping["docs_pages"][serialized_page["id"]] = page.id
         return docs
+
+    def _import_page_content(
+        self,
+        serialized_content: str,
+        id_mapping: dict,
+        import_export_config: ImportExportConfig,
+    ) -> bytes:
+        """
+        Rejects content that isn't valid Yjs, which every later edit of the page
+        would fail to merge into, or that is too large to edit. Database view
+        blocks are pointed at the imported copy of their table.
+        """
+
+        try:
+            update = base64.b64decode(serialized_content, validate=True)
+        except (ValueError, TypeError) as exc:
+            raise InvalidDocsPageUpdate(str(exc)) from exc
+        # A page nobody typed in has no content yet.
+        if not update:
+            return b""
+        doc = Doc()
+        try:
+            doc.apply_update(update)
+        except ValueError as exc:
+            raise InvalidDocsPageUpdate(str(exc)) from exc
+        for element in iter_elements(doc):
+            if element.tag == "databaseView":
+                self._import_database_view(element, id_mapping, import_export_config)
+        content = doc.get_update()
+        if len(content) > MAX_PAGE_CONTENT_SIZE:
+            raise DocsPageContentTooLarge
+        return content
+
+    def _import_database_view(
+        self,
+        element: XmlElement,
+        id_mapping: dict,
+        import_export_config: ImportExportConfig,
+    ):
+        """
+        Points a database view block at the table and view imported with it. A
+        block whose table isn't part of the import keeps it only in a duplicate,
+        which stays on this instance. Otherwise it's cleared, so it can't show the
+        rows of an unrelated table that happens to have the same id.
+        """
+
+        def old_id(name):
+            try:
+                return int(float(element.attributes.get(name)))
+            except (TypeError, ValueError, OverflowError):
+                return None
+
+        table_id = old_id("tableId")
+        tables = id_mapping.get("database_tables", {})
+        if table_id in tables:
+            new_ids = {
+                "databaseId": id_mapping.get("applications", {}).get(
+                    old_id("databaseId")
+                ),
+                "tableId": tables[table_id],
+                "viewId": id_mapping.get("database_views", {}).get(old_id("viewId")),
+            }
+        elif import_export_config.keeps_unmapped_references:
+            return
+        else:
+            new_ids = {"databaseId": None, "tableId": None, "viewId": None}
+        for name, value in new_ids.items():
+            # Floats, because the editor reads Yjs integers as BigInt.
+            element.attributes[name] = None if value is None else float(value)

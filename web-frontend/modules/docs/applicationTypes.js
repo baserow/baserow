@@ -3,6 +3,7 @@ import { DEVELOPMENT_STAGES } from '@baserow/modules/core/constants'
 import { FF_DOCS } from '@baserow/modules/core/plugins/featureFlags'
 // Only the generic application actions, nothing dashboard specific.
 import ApplicationContext from '@baserow/modules/dashboard/components/application/ApplicationContext'
+import DocsForm from '@baserow/modules/docs/components/form/DocsForm'
 import SidebarComponentDocs from '@baserow/modules/docs/components/SidebarComponentDocs'
 
 export class DocsApplicationType extends ApplicationType {
@@ -48,6 +49,10 @@ export class DocsApplicationType extends ApplicationType {
 
   getApplicationContextComponent() {
     return ApplicationContext
+  }
+
+  getApplicationFormComponent() {
+    return DocsForm
   }
 
   getSidebarComponent() {

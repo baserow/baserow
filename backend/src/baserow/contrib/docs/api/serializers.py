@@ -1,10 +1,24 @@
+from django.db import models
+
 from rest_framework import serializers
 
 from baserow.contrib.docs.models import DocsPage
 
 
+class DocsPageListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        # Pages are listed without their content, which can be megabytes. Pages
+        # prefetched for the applications list already leave it out.
+        if isinstance(data, models.Manager) and "pages" not in getattr(
+            data.instance, "_prefetched_objects_cache", {}
+        ):
+            data = data.defer("content")
+        return super().to_representation(data)
+
+
 class DocsPageSerializer(serializers.ModelSerializer):
     class Meta:
+        list_serializer_class = DocsPageListSerializer
         model = DocsPage
         fields = ("id", "docs_id", "title", "order")
         extra_kwargs = {"docs_id": {"read_only": True}}
