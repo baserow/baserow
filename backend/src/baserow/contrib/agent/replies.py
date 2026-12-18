@@ -17,7 +17,11 @@ from pydantic_ai import (
     WebSearchTool,
 )
 from pydantic_ai.capabilities import WebSearch
-from pydantic_ai.exceptions import ApprovalRequired, ModelHTTPError
+from pydantic_ai.exceptions import (
+    ApprovalRequired,
+    ModelEmptyResponseError,
+    ModelHTTPError,
+)
 from pydantic_ai.messages import (
     AgentStreamEvent,
     FunctionToolCallEvent,
@@ -64,7 +68,11 @@ from baserow.core.chat_runs.steps import (
 )
 from baserow.core.chat_runs.types import ChatRunOutcome
 from baserow.core.generative_ai.constants import WEB_SEARCH_MAX_PER_REPLY
-from baserow.core.generative_ai.exceptions import ignore_provider_faults_in_sentry
+from baserow.core.generative_ai.exceptions import (
+    find_provider_error,
+    ignore_provider_faults_in_sentry,
+    is_provider_fault,
+)
 from baserow.core.generative_ai.model_profiles import AGENT
 from baserow.core.generative_ai.output_validation import ModelOutputValidator
 from baserow.core.generative_ai.registries import (
@@ -76,9 +84,11 @@ from baserow.core.generative_ai.usage import (
     AIUsageScope,
     UsageReportingModel,
 )
+from baserow.core.sentry import was_sent_to_sentry
 from baserow.core.tools import ToolContext
 from baserow.core.tools.errors import ToolErrorCode, describe_failure
 from baserow.core.utils import (
+    exception_capturer,
     is_storable_string,
     remove_null_characters,
     remove_unstorable_characters,
@@ -86,7 +96,9 @@ from baserow.core.utils import (
 
 from .action_tools.tools import BoundActionTool
 from .constants import (
+    AGENT_EMPTY_REPLY,
     AGENT_MESSAGE_USAGE_REFERENCE,
+    AGENT_PROVIDER_REQUEST_REJECTED,
     AGENT_USAGE_FEATURE,
     AGENT_USAGE_LIMIT_EXCEEDED,
     ASK_FIRST_INSTRUCTIONS,
@@ -972,6 +984,9 @@ class AgentResponder:
                 self._request.model_identifier[:128],
                 describe_failure(error),
             )
+            # Loguru logs don't reach Sentry, and not every provider's client does.
+            if not is_provider_fault(error) and not was_sent_to_sentry(error):
+                exception_capturer(error)
         return ChatRunOutcome(
             ChatRunStatus.FAILED, self._failure_error_code(error), result
         )
@@ -979,12 +994,22 @@ class AgentResponder:
     def _failure_error_code(self, error: BaseException | None) -> str:
         """
         :param error: What ended the reply, if anything was raised.
-        :return: The provider's failure when it names one, else a plain failure.
+        :return: An empty reply when the model or the provider sent no answer,
+            the provider's failure when it names one, a rejected request for its
+            other errors, else a plain failure.
         """
 
+        if isinstance(error, ModelEmptyResponseError) or (
+            error is None and self._result is not None
+        ):
+            return AGENT_EMPTY_REPLY
         if error is None:
             return ChatRunErrorCode.FAILED
-        return self._model_type.get_provider_failure(error) or ChatRunErrorCode.FAILED
+        if failure := self._model_type.get_provider_failure(error):
+            return failure
+        if find_provider_error(error) is not None:
+            return AGENT_PROVIDER_REQUEST_REJECTED
+        return ChatRunErrorCode.FAILED
 
     def _reply_result(self) -> AgentReplyResult:
         """

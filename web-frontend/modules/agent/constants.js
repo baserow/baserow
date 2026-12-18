@@ -148,6 +148,8 @@ export const AGENT_REPLY_ERROR_CODE = Object.freeze({
   PROVIDER_RATE_LIMITED: 'provider_rate_limited',
   PROVIDER_OUT_OF_CREDITS: 'provider_out_of_credits',
   PROVIDER_UNAVAILABLE: 'provider_unavailable',
+  PROVIDER_CONTEXT_TOO_LARGE: 'provider_context_too_large',
+  PROVIDER_MODEL_NOT_FOUND: 'provider_model_not_found',
   USAGE_LIMIT_EXCEEDED: 'usage_limit_exceeded',
 })
 
