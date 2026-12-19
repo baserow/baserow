@@ -77,6 +77,14 @@ from baserow.contrib.integrations.core.service_types import (
     CoreStartWorkflowServiceType,
     CoreWaitServiceType,
 )
+from baserow.contrib.integrations.google.calendar_service_types import (
+    GoogleCalendarCreateEventServiceType,
+    GoogleCalendarDeleteEventServiceType,
+    GoogleCalendarGetEventServiceType,
+    GoogleCalendarListCalendarsServiceType,
+    GoogleCalendarListEventsServiceType,
+    GoogleCalendarUpdateEventServiceType,
+)
 from baserow.contrib.integrations.google.service_types import (
     GoogleGmailSendEmailServiceType,
 )
@@ -112,6 +120,15 @@ from baserow.core.services.models import Service
 from baserow.core.services.registries import service_type_registry
 from baserow.core.services.types import DispatchResult
 from baserow.core.utils import exception_capturer
+
+from .models import (
+    GoogleCalendarCreateEventActionNode,
+    GoogleCalendarDeleteEventActionNode,
+    GoogleCalendarGetEventActionNode,
+    GoogleCalendarListCalendarsActionNode,
+    GoogleCalendarListEventsActionNode,
+    GoogleCalendarUpdateEventActionNode,
+)
 
 
 class AutomationActionNodeType(AutomationNodeType):
@@ -1059,5 +1076,89 @@ class GoogleGmailSendEmailActionNodeType(AutomationActionNodeType):
         return {
             "service": pytest_data_fixture.create_service(
                 GoogleGmailSendEmailServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarCreateEventActionNodeType(AutomationActionNodeType):
+    type = "google_calendar_create_event"
+    model_class = GoogleCalendarCreateEventActionNode
+    service_type = GoogleCalendarCreateEventServiceType.type
+    display_name = _("Google Calendar create event")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarCreateEventServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarGetEventActionNodeType(AutomationActionNodeType):
+    type = "google_calendar_get_event"
+    model_class = GoogleCalendarGetEventActionNode
+    service_type = GoogleCalendarGetEventServiceType.type
+    display_name = _("Google Calendar get event")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarGetEventServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarUpdateEventActionNodeType(AutomationActionNodeType):
+    type = "google_calendar_update_event"
+    model_class = GoogleCalendarUpdateEventActionNode
+    service_type = GoogleCalendarUpdateEventServiceType.type
+    display_name = _("Google Calendar update event")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarUpdateEventServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarDeleteEventActionNodeType(AutomationActionNodeType):
+    type = "google_calendar_delete_event"
+    model_class = GoogleCalendarDeleteEventActionNode
+    service_type = GoogleCalendarDeleteEventServiceType.type
+    display_name = _("Google Calendar delete event")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarDeleteEventServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarListEventsActionNodeType(AutomationActionNodeType):
+    type = "google_calendar_list_events"
+    model_class = GoogleCalendarListEventsActionNode
+    service_type = GoogleCalendarListEventsServiceType.type
+    display_name = _("Google Calendar list events")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarListEventsServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleCalendarListCalendarsActionNodeType(AutomationActionNodeType):
+    type = "google_calendar_list_calendars"
+    model_class = GoogleCalendarListCalendarsActionNode
+    service_type = GoogleCalendarListCalendarsServiceType.type
+    display_name = _("Google Calendar list calendars")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleCalendarListCalendarsServiceType.model_class, integration=None
             )
         }

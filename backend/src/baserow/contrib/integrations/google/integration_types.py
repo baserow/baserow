@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser
+from django.urls import path
 
 from baserow.contrib.integrations.oauth_account.integration_types import (
     OAuthAccountIntegrationDict,
@@ -42,6 +43,17 @@ class GoogleIntegrationType(OAuthAccountIntegrationTypeMixin, IntegrationType):
 
     def is_enabled(self, user: AbstractUser | None = None) -> bool:
         return feature_flag_is_enabled(FF_GOOGLE_INTEGRATION, user=user)
+
+    def get_api_urls(self):
+        from .api import GoogleCalendarsView
+
+        return [
+            path(
+                "integrations/google/<int:integration_id>/calendars/",
+                GoogleCalendarsView.as_view(),
+                name="google_calendars",
+            )
+        ]
 
     def get_sign_in_creation_values(self):
         """A sign-in creates an integration only through the installation client."""

@@ -1,3 +1,11 @@
+import {
+  GoogleCalendarCreateEventServiceType,
+  GoogleCalendarGetEventServiceType,
+  GoogleCalendarUpdateEventServiceType,
+  GoogleCalendarDeleteEventServiceType,
+  GoogleCalendarListEventsServiceType,
+  GoogleCalendarListCalendarsServiceType,
+} from '@baserow/modules/integrations/google/calendarServiceTypes'
 import { Registerable } from '@baserow/modules/core/registry'
 import {
   ActionNodeTypeMixin,
@@ -1683,6 +1691,180 @@ export class GoogleGmailSendEmailActionNodeType extends ActionNodeTypeMixin(
     return this.app.$registry.get(
       'service',
       GoogleGmailSendEmailServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleCalendarCreateEventActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_calendar_create_event'
+  }
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.create_event')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarCreateEventServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleCalendarGetEventActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_calendar_get_event'
+  }
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.get_event')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarGetEventServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleCalendarUpdateEventActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_calendar_update_event'
+  }
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.update_event')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarUpdateEventServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleCalendarDeleteEventActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_calendar_delete_event'
+  }
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.delete_event')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarDeleteEventServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleCalendarListEventsActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_calendar_list_events'
+  }
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.list_events')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarListEventsServiceType.getType()
+    )
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleCalendarListCalendarsActionNodeType extends ActionNodeTypeMixin(
+  NodeType
+) {
+  static getType() {
+    return 'google_calendar_list_calendars'
+  }
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  getOrder() {
+    return 95
+  }
+  get icon() {
+    return 'iconoir-calendar'
+  }
+  get name() {
+    return this.app.$i18n.t('googleCalendar.list_calendars')
+  }
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      GoogleCalendarListCalendarsServiceType.getType()
     )
   }
   getDefaultLabel() {
