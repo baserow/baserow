@@ -19,7 +19,7 @@ def _get_db_columns_not_allowed_in_public_views(table_id: int) -> List[str]:
         # always one query, even before Django has cached them.
         content_types = Q()
         for field_type in field_type_registry.get_all():
-            if not field_type.can_be_in_public_view:
+            if not field_type.can_expose_row_values_in_public_view:
                 meta = field_type.model_class._meta
                 content_types |= Q(
                     content_type__app_label=meta.app_label,

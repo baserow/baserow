@@ -253,7 +253,7 @@ class QuerysetSerializer(abc.ABC):
             visible_field_objects_in_view = [
                 field_object
                 for field_object in visible_field_objects_in_view
-                if field_object["type"].can_be_in_public_view
+                if field_object["type"].can_expose_row_values_in_public_view
             ]
         if visible_field_ids_in_order is None:
             fields = visible_field_objects_in_view

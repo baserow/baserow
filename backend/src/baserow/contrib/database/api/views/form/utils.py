@@ -25,6 +25,8 @@ def decode_and_validate_edit_token(form: FormView, token: str) -> Tuple[str, int
        slug invalidates all existing tokens).
     3. The `field_id` references a `FormViewEditRowField` linked to this
        form view.
+    4. For a token handed to a visitor of a publicly shared view, the field
+       still allows editing from public views.
 
     :param form: The form view the token must belong to.
     :param token: The signed edit token string.
@@ -41,19 +43,28 @@ def decode_and_validate_edit_token(form: FormView, token: str) -> Tuple[str, int
         raise InvalidEditRowTokenError()
 
     field_id = data.get("field_id")
-    if not FormViewEditRowField.objects.filter(id=field_id, form_view=form).exists():
+    fields = FormViewEditRowField.objects.filter(id=field_id, form_view=form)
+    if data["from_public_view"]:
+        fields = fields.filter(allow_public_view_edit=True)
+    if not fields.exists():
         raise InvalidEditRowTokenError()
 
     return data["cell_uuid"], field_id
 
 
-def build_field_kwargs_for_options(model, options, enforce_required=False):
+def build_field_kwargs_for_options(
+    model, options, enforce_required=False, existing_row=None
+):
     """
     Builds `field_kwargs` for the row serializer based on the form view's
     active field options.
 
     When *enforce_required* is ``True`` (used by the submit endpoint), fields
     marked as required will get ``required=True`` and the "not empty" validator.
+
+    When *existing_row* is provided (used by the edit endpoint), the select
+    options the row already holds are accepted next to the ones the form allows,
+    so that a row can be saved without changing a value the form wouldn't offer.
     """
 
     field_kwargs = {}
@@ -64,18 +75,22 @@ def build_field_kwargs_for_options(model, options, enforce_required=False):
             o["required"] = True
             o["default"] = empty
             validators.append(no_empty_form_values_when_required_validator)
-        field_type = model._field_objects[option.field_id]["type"]
+        field_object = model._field_objects[option.field_id]
+        name = field_object["name"]
+        field_type = field_object["type"]
         if not option.include_all_select_options and field_type.can_have_select_options:
-            validators.append(
-                allow_only_specific_select_options_factory(
-                    [
-                        allowed_select_option.id
-                        for allowed_select_option in option.allowed_select_options.all()
-                    ]
-                )
-            )
-        if len(validators) > 0 and len(o) > 0:
-            name = model._field_objects[option.field_id]["name"]
+            allowed_ids = [
+                allowed_select_option.id
+                for allowed_select_option in option.allowed_select_options.all()
+            ]
+            if existing_row is not None:
+                existing = field_type.get_internal_value_from_db(existing_row, name)
+                if isinstance(existing, list):
+                    allowed_ids.extend(existing)
+                elif existing is not None:
+                    allowed_ids.append(existing)
+            validators.append(allow_only_specific_select_options_factory(allowed_ids))
+        if len(validators) > 0:
             o["validators"] = validators
             field_kwargs[name] = o
     return field_kwargs

@@ -1627,6 +1627,27 @@ except ValueError as exc:
         f"separated list of rate limits, for example '5/m,30/h'. {exc}"
     ) from exc
 
+# How long the link that a visitor of a publicly shared view gets to edit a row
+# through a form keeps working.
+BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_MAX_AGE_SECONDS = int(
+    os.getenv("BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_MAX_AGE_SECONDS") or 30 * 60
+)
+# Counted per client IP when BASEROW_THROTTLE_IP_ENABLED is set, otherwise per
+# view. Leaving it empty keeps the default; a single comma switches the limits off.
+try:
+    BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_RATE_LIMITS = tuple(
+        RateLimit.from_string(value.strip())
+        for value in (
+            os.getenv("BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_RATE_LIMITS") or "30/m,300/h"
+        ).split(",")
+        if value.strip()
+    )
+except ValueError as exc:
+    raise ImproperlyConfigured(
+        f"BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_RATE_LIMITS is invalid. It must be a "
+        f"comma separated list of rate limits, for example '30/m,300/h'. {exc}"
+    ) from exc
+
 login_action_limit_from_env = os.getenv("BASEROW_LOGIN_ACTION_LOG_LIMIT")
 BASEROW_LOGIN_ACTION_LOG_LIMIT = (
     RateLimit.from_string(login_action_limit_from_env)

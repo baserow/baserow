@@ -5663,9 +5663,10 @@ export class FormViewEditRowFieldType extends FieldType {
     const formNames = [
       ...new Set(
         fields
+          .filter((field) => field.allow_public_view_edit)
           .map((field) => {
             const formView = views.find((v) => v.id === field.form_view_id)
-            return formView ? formView.name : null
+            return formView && formView.public ? formView.name : null
           })
           .filter((name) => name !== null)
       ),

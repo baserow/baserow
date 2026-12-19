@@ -9339,19 +9339,27 @@ class FormViewEditRowFieldType(ReadOnlyFieldType):
 
     type = "form_view_edit_row"
     model_class = FormViewEditRowField
-    allowed_fields = ["form_view_id"]
-    serializer_field_names = ["form_view_id"]
+    allowed_fields = ["form_view_id", "allow_public_view_edit"]
+    serializer_field_names = ["form_view_id", "allow_public_view_edit"]
     serializer_field_overrides = {
         "form_view_id": serializers.IntegerField(
             required=False,
             allow_null=True,
             help_text="The id of the form view used to edit rows via this field.",
-        )
+        ),
+        "allow_public_view_edit": serializers.BooleanField(
+            required=False,
+            help_text="Whether the visitors of a publicly shared view that shows "
+            "this field can edit its rows through the form. The view then lists "
+            "the field, without its links.",
+        ),
     }
     can_be_in_form_view = False
     # Each value is a link that lets anyone read and change the row through
-    # the form, so it must never reach the visitors of a publicly shared view.
-    can_be_in_public_view = False
+    # the form, for as long as the form keeps its slug. It never reaches the
+    # visitors of a publicly shared view. They ask for a short-lived link per
+    # row instead, which is only given while the field allows it.
+    public_view_exposes_row_values = False
     field_data_is_derived_from_attrs = False
     _can_order_by_types = []
     _can_be_primary_field = False
@@ -9361,6 +9369,32 @@ class FormViewEditRowFieldType(ReadOnlyFieldType):
     api_exceptions_map = {
         ViewNotInTable: ERROR_VIEW_NOT_IN_TABLE,
     }
+
+    def is_field_allowed_in_public_view(self, field: Field) -> bool:
+        if not field.allow_public_view_edit:
+            return False
+        form = field.form_view
+        return form is not None and form.public and not form.trashed
+
+    def is_serialized_field_allowed_in_public_view(
+        self, serialized_field: Dict[str, Any]
+    ) -> bool:
+        if not serialized_field.get("allow_public_view_edit"):
+            return False
+        return FormView.objects.filter(
+            id=serialized_field.get("form_view_id"), public=True
+        ).exists()
+
+    def get_fields_not_allowed_in_public_views_q(self, prefix: str = "") -> Optional[Q]:
+        # A visitor can only edit a row through a public form, so without one
+        # the field would be a button that never works.
+        field = f"{prefix}formvieweditrowfield__"
+        return Q(**{f"{field}isnull": False}) & (
+            Q(**{f"{field}allow_public_view_edit": False})
+            | Q(**{f"{field}form_view__isnull": True})
+            | Q(**{f"{field}form_view__public": False})
+            | Q(**{f"{field}form_view__trashed": True})
+        )
 
     def get_serializer_field(self, instance, **kwargs):
         return serializers.UUIDField(required=False, **kwargs)

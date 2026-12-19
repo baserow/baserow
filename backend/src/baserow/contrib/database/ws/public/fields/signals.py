@@ -6,11 +6,15 @@ from django.dispatch import receiver
 from baserow.contrib.database.api.constants import PUBLIC_PLACEHOLDER_ENTITY_ID
 from baserow.contrib.database.api.views.serializers import PublicFieldSerializer
 from baserow.contrib.database.fields import signals as field_signals
-from baserow.contrib.database.fields.models import Field
+from baserow.contrib.database.fields.models import Field, FormViewEditRowField
 from baserow.contrib.database.fields.registries import field_type_registry
-from baserow.contrib.database.views.models import View
+from baserow.contrib.database.views import signals as view_signals
+from baserow.contrib.database.views.models import FormView, View
 from baserow.contrib.database.views.registries import view_type_registry
 from baserow.contrib.database.ws.fields.signals import RealtimeFieldMessages
+from baserow.contrib.database.ws.public.views.signals import (
+    _send_force_view_refresh_if_view_public,
+)
 from baserow.core.cache import local_cache
 from baserow.core.db import specific_iterator
 from baserow.ws.registries import page_registry
@@ -25,7 +29,9 @@ def _broadcast_payload_to_views_with_restricted_related_fields(
     serialized_related_fields = [
         f
         for f in serialized_related_fields
-        if field_type_registry.get(f["type"]).can_be_in_public_view
+        if field_type_registry.get(
+            f["type"]
+        ).is_serialized_field_allowed_in_public_view(f)
     ]
     for view, hidden_fields in views_with_hidden_fields:
         payload["related_fields"] = [
@@ -36,6 +42,13 @@ def _broadcast_payload_to_views_with_restricted_related_fields(
             None,
             slug=view.slug,
         )
+
+
+def _is_allowed_in_public_view(field: Field) -> bool:
+    field = field.specific
+    return field_type_registry.get_by_model(field).is_field_allowed_in_public_view(
+        field
+    )
 
 
 def _send_payload_to_public_views_where_field_not_hidden(
@@ -125,7 +138,7 @@ def _get_views_where_field_visible_and_hidden_fields_in_view(
         visible.
     """
 
-    if not field_type_registry.get_by_model(field.specific_class).can_be_in_public_view:
+    if not _is_allowed_in_public_view(field):
         return []
 
     field_ids = (
@@ -169,14 +182,11 @@ def public_field_restored(sender, field, related_fields, user, **kwargs):
 
 @receiver(field_signals.field_updated)
 def public_field_updated(sender, field, related_fields, user, old_field=None, **kwargs):
-    def can_be_in_public_view(f: Field) -> bool:
-        return field_type_registry.get_by_model(f.specific_class).can_be_in_public_view
-
-    was_public = can_be_in_public_view(old_field or field)
-    is_public = can_be_in_public_view(field)
+    was_public = _is_allowed_in_public_view(old_field or field)
+    is_public = _is_allowed_in_public_view(field)
 
     if was_public and not is_public:
-        # The field was converted to a type public visitors must not see, so the
+        # The field was changed into one public visitors must not see, so the
         # public views that showed it drop it.
         views = _get_views_where_field_visible_and_hidden_fields_in_view(old_field)
 
@@ -193,9 +203,10 @@ def public_field_updated(sender, field, related_fields, user, old_field=None, **
 
         transaction.on_commit(send_deleted)
     elif is_public and not was_public:
-        # Public visitors never received the field before it was converted, so to
-        # them it's a new field.
-        public_field_created(sender, field, related_fields, user)
+        # Public visitors never received the field before it changed, and neither
+        # its options in the view, so the views that show it load both again.
+        for view, _ in _get_views_where_field_visible_and_hidden_fields_in_view(field):
+            _send_force_view_refresh_if_view_public(view)
     else:
         transaction.on_commit(
             lambda: _send_payload_to_public_views_where_field_not_hidden(
@@ -238,3 +249,48 @@ def public_field_deleted(
         )
 
     transaction.on_commit(send_deleted)
+
+
+@receiver(view_signals.view_updated)
+def public_form_view_updated(sender, view, user, old_view=None, **kwargs):
+    """
+    An edit row field is only listed in a public view while its form is public
+    and not trashed, so the public views that show such a field load their fields
+    again when that changes.
+    """
+
+    if (
+        issubclass(view.specific_class, FormView)
+        and old_view is not None
+        and old_view.public != view.public
+    ):
+        _refresh_public_views_showing_edit_row_fields_of(view)
+
+
+@receiver(view_signals.view_deleted)
+def public_form_view_deleted(sender, view_id, view, user, **kwargs):
+    if issubclass(view.specific_class, FormView):
+        _refresh_public_views_showing_edit_row_fields_of(view)
+
+
+@receiver(view_signals.view_created)
+def public_form_view_created(sender, view, user, **kwargs):
+    # Also sent when the form is restored from the trash.
+    if issubclass(view.specific_class, FormView):
+        _refresh_public_views_showing_edit_row_fields_of(view)
+
+
+def _refresh_public_views_showing_edit_row_fields_of(view: View):
+    field_ids = list(
+        FormViewEditRowField.objects.filter(
+            form_view_id=view.id, allow_public_view_edit=True
+        ).values_list("id", flat=True)
+    )
+    if not field_ids:
+        return
+
+    for public_view, hidden_field_ids in _get_public_views_with_hidden_fields(
+        view.table_id, field_ids=field_ids
+    ):
+        if any(field_id not in hidden_field_ids for field_id in field_ids):
+            _send_force_view_refresh_if_view_public(public_view)

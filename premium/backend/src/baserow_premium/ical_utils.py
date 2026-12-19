@@ -173,7 +173,7 @@ def generate_calendar(
         field_class = field.specific_class
         field_type = field_type_registry.get_for_class(field_class)
         # The feed is public, anyone holding its link reads it.
-        if not field_type.can_be_in_public_view:
+        if not field_type.can_expose_row_values_in_public_view:
             continue
         field_name = field.db_column
 

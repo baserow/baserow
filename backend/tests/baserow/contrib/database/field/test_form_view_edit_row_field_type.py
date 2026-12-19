@@ -63,7 +63,12 @@ def test_verify_and_decode_edit_token_valid():
         view_slug="test-slug", field_id=15, cell_uuid="my-uuid"
     )
     data = verify_and_decode_edit_token(token)
-    assert data == {"view_slug": "test-slug", "field_id": 15, "cell_uuid": "my-uuid"}
+    assert data == {
+        "view_slug": "test-slug",
+        "field_id": 15,
+        "cell_uuid": "my-uuid",
+        "from_public_view": False,
+    }
 
 
 @pytest.mark.django_db
@@ -669,11 +674,11 @@ def test_converting_a_visible_field_to_an_edit_link_drops_it_from_public_views(
     )
     FieldHandler().update_field(user, other_field, "text")
 
-    deleted, created = _public_broadcasts(mock_broadcast, grid_view)
+    deleted, refreshed = _public_broadcasts(mock_broadcast, grid_view)
     assert deleted["type"] == "field_deleted"
     assert deleted["field_id"] == other_field.id
-    assert created["type"] == "field_created"
-    assert created["field"]["id"] == other_field.id
+    assert refreshed["type"] == "force_view_refresh"
+    assert other_field.id in [f["id"] for f in refreshed["fields"]]
 
 
 @pytest.mark.django_db
