@@ -1,61 +1,78 @@
 <template>
   <!-- Always rendered: the popup keeps the element mounted before items load. -->
   <div>
-    <ul v-if="items.length" class="docs-slash-menu">
+    <ul
+      v-if="items.length"
+      role="listbox"
+      class="docs-slash-menu"
+      :aria-label="$t('docsSlashMenu.label')"
+    >
       <li
         v-for="(item, index) in items"
+        :id="`${id}-${index}`"
         :key="item.name"
-        ref="item"
+        ref="itemElements"
+        role="option"
+        :aria-selected="index === selectedIndex"
         class="docs-slash-menu__item"
         :class="{ 'docs-slash-menu__item--selected': index === selectedIndex }"
         @mouseenter="selectedIndex = index"
         @mousedown.prevent
         @click="command(item)"
       >
-        <i class="docs-slash-menu__icon" :class="item.icon"></i>
+        <i
+          class="docs-slash-menu__icon"
+          :class="item.icon"
+          aria-hidden="true"
+        ></i>
         {{ item.name }}
       </li>
     </ul>
   </div>
 </template>
 
-<script>
-export default {
-  name: 'DocsSlashMenu',
-  props: {
-    items: { type: Array, required: true },
-    command: { type: Function, required: true },
-  },
-  data() {
-    return { selectedIndex: 0 }
-  },
-  watch: {
-    items() {
-      this.selectedIndex = 0
-    },
-  },
-  methods: {
-    onKeyDown({ event }) {
-      const count = this.items.length
-      if (!count) {
-        return false
-      }
-      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-        const step = event.key === 'ArrowUp' ? -1 : 1
-        this.selectedIndex = (this.selectedIndex + step + count) % count
-        this.$nextTick(() =>
-          this.$refs.item[this.selectedIndex]?.scrollIntoView({
-            block: 'nearest',
-          })
-        )
-        return true
-      }
-      if (event.key === 'Enter' || event.key === 'Tab') {
-        this.command(this.items[this.selectedIndex])
-        return true
-      }
-      return false
-    },
-  },
+<script setup>
+import { nextTick, ref, useId, watch } from 'vue'
+
+const props = defineProps({
+  items: { type: Array, required: true },
+  command: { type: Function, required: true },
+})
+
+const id = useId()
+const selectedIndex = ref(0)
+const itemElements = ref([])
+
+watch(
+  () => props.items,
+  () => (selectedIndex.value = 0)
+)
+
+// Like the mention list, the arrow keys stop at the first and last item.
+function onKeyDown({ event }) {
+  const count = props.items.length
+  if (!count) {
+    return false
+  }
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    const step = event.key === 'ArrowUp' ? -1 : 1
+    selectedIndex.value = Math.min(
+      count - 1,
+      Math.max(0, selectedIndex.value + step)
+    )
+    nextTick(() =>
+      itemElements.value[selectedIndex.value]?.scrollIntoView({
+        block: 'nearest',
+      })
+    )
+    return true
+  }
+  if (event.key === 'Enter' || event.key === 'Tab') {
+    props.command(props.items[selectedIndex.value])
+    return true
+  }
+  return false
 }
+
+defineExpose({ onKeyDown })
 </script>

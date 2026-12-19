@@ -22,6 +22,7 @@ from .operations import (
     ReadDocsPagesOperationType,
     UpdateDocsPageOperationType,
 )
+from .trash_types import DocsPageTrashableItemType
 
 
 class DocsService:
@@ -79,6 +80,11 @@ class DocsService:
         """
 
         page = self._get_page(user, page_id, DeleteDocsPageOperationType.type)
+        # Locks the docs, so two people deleting its last two pages at the same
+        # time can't leave it empty.
+        self.handler.get_docs(
+            page.docs_id, base_queryset=Docs.objects.select_for_update(of=("self",))
+        )
         # A docs without pages has nothing to open, so the last one stays.
         if (
             not DocsPage.objects.filter(docs_id=page.docs_id)
@@ -88,6 +94,15 @@ class DocsService:
             raise DocsLastPageCannotBeDeleted
         TrashHandler.trash(user, page.docs.workspace, page.docs, page)
         return page
+
+    def restore_page(self, user: AbstractUser, page_id: int) -> None:
+        """
+        Restores a page from the trash, for undo and redo. The trash checks the
+        restore permission on the docs.
+        """
+
+        feature_flag_is_enabled(FF_DOCS, user=user, raise_if_disabled=True)
+        TrashHandler.restore_item(user, DocsPageTrashableItemType.type, page_id)
 
     def order_pages(
         self, user: AbstractUser, docs_id: int, order: list[int]

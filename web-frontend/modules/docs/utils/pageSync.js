@@ -34,6 +34,7 @@ export class DocsPageSync {
     this.pending = []
     this.flushTimeout = null
     this.inFlight = null
+    this.refused = false
     // Called with the error when the backend refuses an update.
     this.onError = null
     this.destroyed = false
@@ -76,7 +77,7 @@ export class DocsPageSync {
    * typed in the meantime, so calling this again just waits for it.
    */
   flush() {
-    if (!this.inFlight && this.pending.length > 0) {
+    if (!this.inFlight && !this.refused && this.pending.length > 0) {
       this.inFlight = this.send().finally(() => (this.inFlight = null))
     }
     return this.inFlight ?? Promise.resolve()
@@ -91,9 +92,13 @@ export class DocsPageSync {
       } catch (error) {
         this.pending.unshift(update)
         const status = error.response?.status
-        if (status >= 400 && status < 500) {
+        // Throttled or timed out requests succeed when sent again later.
+        if (status >= 400 && status < 500 && ![408, 429].includes(status)) {
           // Sending it again would fail the same way, for example after the
-          // page was deleted or access was removed. The next edit tries again.
+          // page was deleted, access was removed or the edit was too large.
+          // Later edits build on this one, so sending stops until the page
+          // is reloaded.
+          this.refused = true
           this.onError?.(error)
         } else {
           this.scheduleFlush(RETRY_DELAY_MS)
@@ -108,6 +113,11 @@ export class DocsPageSync {
         return
       }
     }
+  }
+
+  /** Drops the edits that weren't saved, before reloading the page. */
+  discard() {
+    this.pending = []
   }
 
   get hasUnsavedChanges() {

@@ -1,0 +1,72 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 11:18+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/baserow/contrib/docs/actions.py:16
+#, python-format
+msgid "in docs \"%(docs_name)s\" (%(docs_id)s)."
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py:38
+msgid "Create page"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py:39
+#, python-format
+msgid "Page \"%(page_title)s\" (%(page_id)s) created"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py:70
+msgid "Rename page"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py:71
+#, python-format
+msgid "Page \"%(original_title)s\" (%(page_id)s) renamed to \"%(page_title)s\""
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py:112
+msgid "Delete page"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py:113
+#, python-format
+msgid "Page \"%(page_title)s\" (%(page_id)s) deleted"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py:143
+msgid "Order pages"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py:144
+msgid "Pages ordered"
+msgstr ""
+
+#: src/baserow/contrib/docs/notification_types.py:100
+#, python-format
+msgid "%(sender)s mentioned you in %(page_title)s in %(docs_name)s."
+msgstr ""
+
+#: src/baserow/contrib/docs/notification_types.py:103
+msgid "An unknown user"
+msgstr ""
+
+#: src/baserow/contrib/docs/notification_types.py:104
+msgid "Untitled"
+msgstr ""

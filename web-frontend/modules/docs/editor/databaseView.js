@@ -41,9 +41,13 @@ export const DatabaseView = Node.create({
     return VueNodeViewRenderer(DocsDatabaseView, {
       // The editor leaves clicks and keys in the rows to the cells, so it does
       // not select and scroll to the whole block when someone edits a cell.
-      // The header still selects the block, to move or delete it.
+      // The same goes for the block's buttons and links, so Enter and Space
+      // press them instead of editing the page. The rest of the header still
+      // selects the block, to move or delete it.
       stopEvent: ({ event }) =>
-        !!event.target.closest?.('.docs-database-view__scroll'),
+        !!event.target.closest?.(
+          '.docs-database-view__scroll, .docs-database-view .button'
+        ),
     })
   },
 })

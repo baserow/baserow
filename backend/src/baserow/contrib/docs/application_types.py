@@ -50,6 +50,16 @@ class DocsApplicationType(ApplicationType):
     def enhance_and_filter_queryset_for_workspaces(self, queryset, user, workspaces):
         return self.enhance_queryset(queryset)
 
+    def pre_delete(self, application: Docs):
+        from baserow.contrib.docs.notification_types import (
+            DocsPageMentionNotificationType,
+        )
+
+        page_ids = application.pages(manager="objects_and_trash").values_list(
+            "id", flat=True
+        )
+        DocsPageMentionNotificationType.delete_page_notifications(list(page_ids))
+
     def create_application(self, user, workspace, init_with_data=False, **kwargs):
         feature_flag_is_enabled(FF_DOCS, user=user, raise_if_disabled=True)
         return super().create_application(user, workspace, init_with_data, **kwargs)

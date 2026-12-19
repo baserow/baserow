@@ -1,7 +1,14 @@
 {
   "docsPageEditor": {
     "untitled": "Untitled",
-    "placeholder": "Type '/' for blocks, {'@'} to mention someone…"
+    "placeholder": "Type '/' for blocks, {'@'} to mention someone…",
+    "titleLabel": "Page title",
+    "contentLabel": "Page content",
+    "loadFailed": "This page couldn't be loaded.",
+    "saveFailed": "Your latest changes couldn't be saved: {reason} Reload the page to keep editing.",
+    "saveFailedUnknown": "the server refused them.",
+    "saveTooLarge": "they make the page too large.",
+    "reload": "Reload"
   },
   "sidebarComponentDocs": {
     "createPage": "Add page"
@@ -11,6 +18,7 @@
     "deletedUser": "A deleted user"
   },
   "docsSlashMenu": {
+    "label": "Blocks",
     "text": "Text",
     "heading1": "Heading 1",
     "heading2": "Heading 2",
@@ -26,17 +34,17 @@
   },
   "docsTableMenu": {
     "options": "Table options",
-    "addRowBelow": "Add row below",
-    "addColumnRight": "Add column to the right",
+    "rowOptions": "Row options",
+    "columnOptions": "Column options",
+    "insertRowAbove": "Insert row above",
+    "insertRowBelow": "Insert row below",
+    "insertColumnLeft": "Insert column left",
+    "insertColumnRight": "Insert column right",
     "toggleHeaderRow": "Toggle header row",
+    "toggleHeaderColumn": "Toggle header column",
     "deleteRow": "Delete row",
     "deleteColumn": "Delete column",
     "deleteTable": "Delete table",
-    "insertAbove": "Insert above",
-    "insertBelow": "Insert below",
-    "insertLeft": "Insert left",
-    "insertRight": "Insert right",
-    "toggleHeaderColumn": "Toggle header column",
     "addRow": "Add row",
     "addColumn": "Add column"
   },
@@ -47,6 +55,11 @@
     "open": "Open",
     "unavailable": "This view is not available. It may have been deleted, or you may not have access to it. Pick another view above.",
     "rowCount": "No rows | 1 row | {count} rows",
+    "rowCountPartial": "{loaded} of {count} rows",
+    "loadMore": "Load more",
+    "chooseTable": "Choose table",
+    "searchTables": "Search tables",
+    "noTablesFound": "No tables found",
     "chooseView": "Choose a view",
     "noGridViews": "\"{table}\" has no grid view to show. Add one in the table, or choose another table."
   },

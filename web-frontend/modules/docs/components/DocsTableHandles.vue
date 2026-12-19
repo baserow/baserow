@@ -2,78 +2,109 @@
   <div ref="root" class="docs-table-handles">
     <template v-if="hover">
       <button
+        type="button"
         class="docs-table-handles__grip docs-table-handles__grip--column"
         :class="{ 'docs-table-handles__grip--active': menu === 'column' }"
         :style="{
           left: `${hover.col.left + hover.col.width / 2 - 12}px`,
           top: `${hover.table.top - 8}px`,
         }"
+        :aria-label="$t('docsTableMenu.columnOptions')"
+        aria-haspopup="menu"
+        :aria-expanded="menu === 'column'"
         @mousedown.prevent="startDrag('column', $event)"
-        @click="onGripClick('column')"
+        @click="onGripClick('column', $event)"
       >
-        <i class="iconoir-more-horiz"></i>
+        <i class="iconoir-more-horiz" aria-hidden="true"></i>
       </button>
       <button
+        type="button"
         class="docs-table-handles__grip docs-table-handles__grip--row"
         :class="{ 'docs-table-handles__grip--active': menu === 'row' }"
         :style="{
           left: `${hover.table.left - 8}px`,
           top: `${hover.row.top + hover.row.height / 2 - 12}px`,
         }"
+        :aria-label="$t('docsTableMenu.rowOptions')"
+        aria-haspopup="menu"
+        :aria-expanded="menu === 'row'"
         @mousedown.prevent="startDrag('row', $event)"
-        @click="onGripClick('row')"
+        @click="onGripClick('row', $event)"
       >
-        <i class="iconoir-more-vert"></i>
+        <i class="iconoir-more-vert" aria-hidden="true"></i>
       </button>
-      <button
-        v-tooltip="$t('docsTableMenu.addRow')"
-        class="docs-table-handles__add docs-table-handles__add--row"
-        :style="{
-          left: `${hover.table.left}px`,
-          top: `${hover.table.top + hover.table.height + 4}px`,
-          width: `${hover.table.width}px`,
-        }"
-        @mousedown.prevent
-        @click="addAtEnd('row')"
-      >
-        <i class="iconoir-plus"></i>
-      </button>
-      <button
-        v-tooltip="$t('docsTableMenu.addColumn')"
-        class="docs-table-handles__add docs-table-handles__add--column"
-        :style="{
-          left: `${hover.table.left + hover.table.width + 4}px`,
-          top: `${hover.table.top}px`,
-          height: `${hover.table.height}px`,
-        }"
-        @mousedown.prevent
-        @click="addAtEnd('column')"
-      >
-        <i class="iconoir-plus"></i>
-      </button>
+      <!-- Hidden while a menu is open, so a click on the menu never adds. -->
+      <template v-if="!menu">
+        <button
+          v-tooltip="$t('docsTableMenu.addRow')"
+          type="button"
+          class="docs-table-handles__add docs-table-handles__add--row"
+          :style="{
+            left: `${hover.table.left}px`,
+            top: `${hover.table.top + hover.table.height + 4}px`,
+            width: `${hover.table.width}px`,
+          }"
+          :aria-label="$t('docsTableMenu.addRow')"
+          @mousedown.prevent
+          @click="addAtEnd('row')"
+        >
+          <i class="iconoir-plus" aria-hidden="true"></i>
+        </button>
+        <button
+          v-tooltip="$t('docsTableMenu.addColumn')"
+          type="button"
+          class="docs-table-handles__add docs-table-handles__add--column"
+          :style="{
+            left: `${hover.table.left + hover.table.width + 4}px`,
+            top: `${hover.table.top}px`,
+            height: `${hover.table.height}px`,
+          }"
+          :aria-label="$t('docsTableMenu.addColumn')"
+          @mousedown.prevent
+          @click="addAtEnd('column')"
+        >
+          <i class="iconoir-plus" aria-hidden="true"></i>
+        </button>
+      </template>
       <div
         v-if="drag?.indicator"
         class="docs-table-handles__drop"
         :class="`docs-table-handles__drop--${drag.type}`"
         :style="drag.indicator"
       ></div>
-      <ul
+      <div
         v-if="menu"
+        ref="menuList"
+        role="menu"
         class="docs-slash-menu docs-table-handles__menu"
+        :aria-label="
+          $t(
+            menu === 'row'
+              ? 'docsTableMenu.rowOptions'
+              : 'docsTableMenu.columnOptions'
+          )
+        "
         :style="menuStyle"
+        @keydown="onMenuKeyDown"
       >
-        <li
+        <button
           v-for="action in actions"
-          :key="action.label"
+          :key="action.key"
+          type="button"
+          role="menuitem"
           class="docs-slash-menu__item"
           :class="{ 'docs-table-menu__item--danger': action.danger }"
           @mousedown.prevent
           @click="run(action)"
         >
-          <i class="docs-slash-menu__icon" :class="action.icon"></i>
+          <i
+            class="docs-slash-menu__icon"
+            :class="action.icon"
+            aria-hidden="true"
+          ></i>
           {{ action.label }}
-        </li>
-      </ul>
+        </button>
+      </div>
     </template>
   </div>
 </template>
@@ -87,8 +118,14 @@ import {
   cellAround,
   moveTableColumn,
   moveTableRow,
-  selectedRect,
 } from '@tiptap/pm/tables'
+
+import {
+  getTableActions,
+  onMenuKeyDown,
+  placeCursor,
+  runTableAction,
+} from '@baserow/modules/docs/editor/tableActions'
 
 const props = defineProps({
   editor: { type: Object, required: true },
@@ -99,6 +136,7 @@ const emit = defineEmits(['menu-open'])
 
 const { $i18n } = useNuxtApp()
 const root = ref(null)
+const menuList = ref(null)
 // Geometry of the hovered cell's row, column and table, relative to `root`.
 const hover = ref(null)
 // 'row' or 'column' while that grip's menu is open.
@@ -113,73 +151,23 @@ let menuCell = null
 const drag = ref(null)
 // Set after a drag so the click that ends it does not open the menu.
 let dragged = false
+// Whether the pointer is over or near the table, and whether the keyboard
+// focus is on a handle or the table menu: either keeps the handles shown.
+let pointerNear = false
+let focusNear = false
 
 // The formatting menu would pop up over the selected line while dragging too.
 watch([menu, drag], () => emit('menu-open', !!menu.value || !!drag.value))
 
-const actions = computed(() => {
-  const t = (key) => $i18n.t(`docsTableMenu.${key}`)
-  if (menu.value === 'row') {
-    return [
-      {
-        label: t('insertAbove'),
-        target: (r) => [r.top - 1, 0],
-        icon: 'iconoir-arrow-up',
-        run: (c) => c.addRowBefore(),
-      },
-      {
-        label: t('insertBelow'),
-        target: (r) => [r.bottom, 0],
-        icon: 'iconoir-arrow-down',
-        run: (c) => c.addRowAfter(),
-      },
-      ...(hover.value.rowIndex === 0
-        ? [
-            {
-              label: t('toggleHeaderRow'),
-              icon: 'iconoir-table-rows',
-              run: (c) => c.toggleHeaderRow(),
-            },
-          ]
-        : []),
-      {
-        label: t('deleteRow'),
-        icon: 'iconoir-bin',
-        danger: true,
-        run: (c) => c.deleteRow(),
-      },
-    ]
-  }
-  return [
-    {
-      label: t('insertLeft'),
-      target: (r) => [0, r.left - 1],
-      icon: 'iconoir-arrow-left',
-      run: (c) => c.addColumnBefore(),
-    },
-    {
-      label: t('insertRight'),
-      target: (r) => [0, r.right],
-      icon: 'iconoir-arrow-right',
-      run: (c) => c.addColumnAfter(),
-    },
-    ...(hover.value.colIndex === 0
-      ? [
-          {
-            label: t('toggleHeaderColumn'),
-            icon: 'iconoir-view-columns-2',
-            run: (c) => c.toggleHeaderColumn(),
-          },
-        ]
-      : []),
-    {
-      label: t('deleteColumn'),
-      icon: 'iconoir-bin',
-      danger: true,
-      run: (c) => c.deleteColumn(),
-    },
-  ]
-})
+const actions = computed(() =>
+  !menu.value
+    ? []
+    : getTableActions(
+        $i18n,
+        menu.value,
+        menu.value === 'row' ? hover.value.rowIndex : hover.value.colIndex
+      )
+)
 
 const menuStyle = computed(() =>
   menu.value === 'row'
@@ -232,6 +220,7 @@ function onMouseMove(event) {
     !target.closest('.docs-database-view')
   ) {
     cell = target
+    pointerNear = true
     measure()
     return
   }
@@ -245,16 +234,54 @@ function onMouseMove(event) {
     event.clientX < rect.right + margin &&
     event.clientY > rect.top - margin &&
     event.clientY < rect.bottom + margin
-  if (!near) {
+  pointerNear = near
+  if (!near && !focusNear) {
     cell = null
     hover.value = null
   }
 }
 
 function onMouseLeave() {
-  if (!menu.value && !drag.value) {
+  pointerNear = false
+  if (!menu.value && !drag.value && !focusNear) {
     cell = null
     hover.value = null
+  }
+}
+
+// The cell the editor's cursor is in, for keyboard users.
+function selectionCell() {
+  const { state, view } = props.editor
+  const $cell = state.selection.$anchorCell ?? cellAround(state.selection.$from)
+  const element = $cell && view.nodeDOM($cell.pos)
+  return element?.closest?.('td, th') === element &&
+    !element.closest('.docs-database-view')
+    ? element
+    : null
+}
+
+// The handles show for the cursor's cell while the focus is on one of them.
+function onFocusIn(event) {
+  const target = event.target
+  focusNear =
+    root.value.contains(target) || !!target.closest?.('.docs-table-menu')
+  if (focusNear && !cell?.isConnected) {
+    cell = selectionCell()
+    measure()
+  } else if (!focusNear && !pointerNear && !menu.value && !drag.value) {
+    cell = null
+    hover.value = null
+  }
+}
+
+// Escape closes the grip menu and returns to the editor.
+function onKeyDown(event) {
+  if (event.key === 'Escape' && menu.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    menu.value = null
+    placeCursor(props.editor)
+    props.editor.commands.focus()
   }
 }
 
@@ -283,12 +310,13 @@ function selectLine(tr, element, type) {
   return true
 }
 
-function onGripClick(type) {
+function onGripClick(type, event) {
   if (dragged) {
     dragged = false
     return
   }
-  openMenu(type)
+  // A click without pointer comes from the keyboard.
+  openMenu(type, event.detail === 0)
 }
 
 // The rows, or the cells of the first row, with their edges along the drag axis.
@@ -385,10 +413,12 @@ function onDragEnd() {
       )
       .run()
   }
-  placeCursor()
+  placeCursor(props.editor)
 }
 
-async function openMenu(type) {
+// From the keyboard the focus goes to the first item instead of the editor,
+// so the arrow keys move through the menu.
+async function openMenu(type, keyboard = false) {
   if (menu.value === type) {
     menu.value = null
     return
@@ -396,11 +426,14 @@ async function openMenu(type) {
   menuCell = cell
   menu.value = type
   await nextTick()
-  props.editor
-    .chain()
-    .focus()
-    .command(({ tr }) => selectLine(tr, menuCell, type))
-    .run()
+  const chain = props.editor.chain()
+  if (!keyboard) {
+    chain.focus()
+  }
+  chain.command(({ tr }) => selectLine(tr, menuCell, type)).run()
+  if (keyboard) {
+    menuList.value?.querySelector('button')?.focus()
+  }
 }
 
 // Adds a row at the bottom or a column at the right, then moves the cursor
@@ -446,39 +479,21 @@ function onTransaction({ transaction }) {
 // edit, so the action never applies to a single cell.
 function run(action) {
   const type = menu.value
-  action
-    .run(
-      props.editor
-        .chain()
-        .focus()
-        .command(({ tr }) => selectLine(tr, menuCell, type))
-    )
-    .run()
-  placeCursor(action.target)
-  menu.value = null
-}
-
-// Leaves a cursor in one cell instead of the selected row or column, so typing
-// next never replaces a whole line. Inserts put it in the new row or column.
-function placeCursor(target = (r) => [r.top, r.left]) {
-  const { state, view } = props.editor
-  if (!(state.selection instanceof CellSelection)) {
-    return
-  }
-  const rect = selectedRect(state)
-  const [row, col] = target(rect)
-  const pos = rect.tableStart + rect.map.positionAt(row, col, rect.table)
-  view.dispatch(
-    state.tr.setSelection(TextSelection.near(state.doc.resolve(pos + 1)))
+  runTableAction(props.editor, action, ({ tr }) =>
+    selectLine(tr, menuCell, type)
   )
+  menu.value = null
 }
 
 let body = null
 onMounted(() => {
-  body = root.value.parentElement
+  // The page body, so the handles follow the pointer over the whole page.
+  body = root.value.closest('.docs-page__body')
   body.addEventListener('mousemove', onMouseMove)
   body.addEventListener('mouseleave', onMouseLeave)
   document.addEventListener('mousedown', onDocumentMouseDown)
+  document.addEventListener('focusin', onFocusIn)
+  document.addEventListener('keydown', onKeyDown, true)
   props.editor.on('update', measure)
   props.editor.on('transaction', onTransaction)
 })
@@ -487,6 +502,8 @@ onBeforeUnmount(() => {
   body.removeEventListener('mousemove', onMouseMove)
   body.removeEventListener('mouseleave', onMouseLeave)
   document.removeEventListener('mousedown', onDocumentMouseDown)
+  document.removeEventListener('focusin', onFocusIn)
+  document.removeEventListener('keydown', onKeyDown, true)
   document.removeEventListener('mousemove', onDragMove)
   document.removeEventListener('mouseup', onDragEnd)
   props.editor.off('update', measure)

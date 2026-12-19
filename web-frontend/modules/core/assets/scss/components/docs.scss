@@ -12,10 +12,16 @@
 }
 
 .docs-page__title {
+  display: block;
   width: 100%;
   margin-bottom: 16px;
+  padding: 0;
   border: none;
   outline: none;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: inherit;
   font-size: 36px;
   font-weight: 700;
   line-height: 1.2;
@@ -24,6 +30,19 @@
   &::placeholder {
     color: $palette-neutral-400;
   }
+}
+
+.docs-page__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background-color: $palette-red-50;
+  color: $palette-red-900;
+  font-size: 14px;
 }
 
 .docs-page__content {
@@ -110,6 +129,24 @@
     text-align: left;
   }
 
+  // On phones, columns keep room for their words and the table scrolls
+  // sideways in its wrapper instead, like in Notion.
+  @media screen and (max-width: 480px) {
+    /* stylelint-disable-next-line selector-class-pattern */
+    .tableWrapper {
+      overflow-x: auto;
+
+      table {
+        table-layout: auto;
+      }
+
+      td,
+      th {
+        min-width: 120px;
+      }
+    }
+  }
+
   /* stylelint-disable-next-line selector-class-pattern */
   .selectedCell::after {
     content: '';
@@ -147,15 +184,26 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
   padding: 6px 8px;
+  border: 0;
   border-radius: $rounded;
+  background: none;
+  font-family: inherit;
   font-size: 13px;
+  text-align: left;
   color: $palette-neutral-1200;
   cursor: pointer;
 
   &--selected,
-  &:hover {
+  &:hover,
+  &:focus-visible {
     background-color: $palette-neutral-100;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+    outline-offset: -2px;
   }
 }
 
@@ -166,8 +214,10 @@
   text-align: center;
 }
 
+// Above the table handles (z-index 1), so their "+" bars never take a click
+// meant for the open menu.
 .docs-table-menu {
-  position: relative;
+  z-index: 2;
 }
 
 .docs-table-menu__handle {
@@ -184,6 +234,7 @@
   cursor: pointer;
 
   &:hover,
+  &:focus-visible,
   &--open {
     background-color: $palette-neutral-100;
   }
@@ -238,6 +289,7 @@
   }
 
   &:hover,
+  &:focus-visible,
   &--active {
     background-color: $palette-blue-500;
     border-color: $palette-blue-500;
@@ -267,7 +319,8 @@
     width: 16px;
   }
 
-  &:hover {
+  &:hover,
+  &:focus-visible {
     background-color: $palette-neutral-100;
     color: $palette-neutral-900;
     opacity: 1;
@@ -276,6 +329,7 @@
 
 .docs-table-handles__menu {
   position: absolute;
+  z-index: 1;
 }
 
 .docs-table-handles__drop {
@@ -319,83 +373,80 @@
 }
 
 .docs-database-view__header {
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid $palette-neutral-200;
+
+  // Leaves phones as much room as possible for the table and view names.
+  @media screen and (max-width: 480px) {
+    gap: 6px;
+    padding: 8px;
+
+    .docs-database-view__icon {
+      display: none;
+    }
+
+    .button--small {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+  }
+}
+
+.docs-database-view__icon,
+.docs-database-view__separator {
+  flex-shrink: 0;
 }
 
 .docs-database-view__separator {
   color: $palette-neutral-400;
 }
 
+// The table and view names give way to the "Open" button on narrow screens,
+// and are cut off with an ellipsis.
+.docs-database-view__name {
+  flex: 0 2 auto;
+  min-width: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .docs-database-view__switcher {
-  position: relative;
-  flex: 1;
+  display: flex;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .docs-database-view__view {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 6px;
-  border: 0;
-  border-radius: $rounded;
-  background: none;
-  color: $palette-neutral-900;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
+  gap: 4px;
+  overflow: hidden;
 
-  &:hover,
-  &--open {
-    background-color: $palette-neutral-100;
+  .button__icon {
+    flex-shrink: 0;
   }
 }
 
-.docs-page__content .docs-database-view__views {
-  position: absolute;
-  margin: 0;
-  padding: 4px;
-  list-style: none;
-  top: 28px;
-  left: 0;
-  z-index: 2;
+.docs-database-view__view-label,
+.docs-database-view__view-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .docs-database-view__open {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 400;
-  color: $palette-neutral-700;
-
-  &:hover {
-    color: $palette-neutral-1200;
-  }
+  flex-shrink: 0;
 }
 
-.docs-database-view__tables {
+.docs-database-view__table-button {
   margin-top: 8px;
 }
 
-.docs-database-view__table-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: $rounded;
-  font-size: 13px;
-  color: $palette-neutral-700;
-  cursor: pointer;
+.docs-database-view__menu {
+  max-width: calc(100vw - 16px);
 
-  strong {
-    color: $palette-neutral-1200;
-    font-weight: 500;
-  }
-
-  &:hover {
-    background-color: $palette-neutral-100;
+  .menu-list {
+    min-width: min(280px, calc(100vw - 16px));
   }
 }
 
@@ -419,6 +470,10 @@
   min-width: 100%;
   margin: 0;
   table-layout: auto;
+
+  // Page tables hide their overflow, which would stop the header row from
+  // sticking to the top while the rows scroll.
+  overflow: visible;
 
   th,
   td {
@@ -444,8 +499,19 @@
   }
 }
 
+// Stays in sight while the rows scroll, so the reader can tell when not all
+// rows are shown.
 .docs-database-view__footer {
+  position: sticky;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 6px 10px;
+  border-top: 1px solid $palette-neutral-200;
+  background-color: $palette-neutral-0;
   font-size: 12px;
   color: $palette-neutral-600;
 }

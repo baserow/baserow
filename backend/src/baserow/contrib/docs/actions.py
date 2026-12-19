@@ -5,7 +5,6 @@ from django.utils.translation import gettext_lazy as _
 
 from baserow.contrib.docs.models import Docs, DocsPage
 from baserow.contrib.docs.service import DocsService
-from baserow.contrib.docs.trash_types import DocsPageTrashableItemType
 from baserow.core.action.models import Action
 from baserow.core.action.registries import (
     ActionScopeStr,
@@ -13,7 +12,6 @@ from baserow.core.action.registries import (
     UndoableActionType,
 )
 from baserow.core.action.scopes import ApplicationActionScopeType
-from baserow.core.trash.handler import TrashHandler
 
 DOCS_ACTION_CONTEXT = _('in docs "%(docs_name)s" (%(docs_id)s).')
 
@@ -62,7 +60,7 @@ class CreateDocsPageActionType(DocsActionType):
 
     @classmethod
     def redo(cls, user: AbstractUser, params: Params, action_to_redo: Action):
-        TrashHandler.restore_item(user, DocsPageTrashableItemType.type, params.page_id)
+        DocsService().restore_page(user, params.page_id)
 
 
 class UpdateDocsPageActionType(DocsActionType):
@@ -131,7 +129,7 @@ class DeleteDocsPageActionType(DocsActionType):
 
     @classmethod
     def undo(cls, user: AbstractUser, params: Params, action_to_undo: Action):
-        TrashHandler.restore_item(user, DocsPageTrashableItemType.type, params.page_id)
+        DocsService().restore_page(user, params.page_id)
 
     @classmethod
     def redo(cls, user: AbstractUser, params: Params, action_to_redo: Action):

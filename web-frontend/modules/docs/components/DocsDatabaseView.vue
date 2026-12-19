@@ -9,71 +9,94 @@
         <i class="iconoir-database"></i>
         {{ $t('docsDatabaseView.choose') }}
       </div>
-      <div v-if="!editor.isEditable" class="docs-database-view__empty">
+      <div v-if="!editable" class="docs-database-view__empty">
         {{ $t('docsDatabaseView.notChosen') }}
       </div>
       <div v-else-if="pickError" class="docs-database-view__empty">
         {{ pickError }}
       </div>
-      <ul
-        v-if="editor.isEditable && tables.length"
-        class="docs-database-view__tables"
-      >
-        <li
-          v-for="table in tables"
-          :key="table.id"
-          class="docs-database-view__table-option"
-          @click="choose(table)"
+      <template v-if="editable && tables.length">
+        <Button
+          ref="tableOpener"
+          type="secondary"
+          icon="iconoir-table"
+          append-icon="iconoir-nav-arrow-down"
+          class="docs-database-view__table-button"
+          :active="tableMenuOpen"
+          @click="toggleMenu('table')"
         >
-          <i class="iconoir-table"></i>
-          <span>{{ table.databaseName }}</span>
-          <i class="iconoir-nav-arrow-right"></i>
-          <strong>{{ table.name }}</strong>
-        </li>
-      </ul>
-      <div v-else-if="editor.isEditable" class="docs-database-view__empty">
+          {{ $t('docsDatabaseView.chooseTable') }}
+        </Button>
+        <Context
+          ref="tableContext"
+          class="docs-database-view__menu"
+          max-height-if-outside-viewport
+          :horizontal-viewport-margin="8"
+          @shown="tableMenuOpen = true"
+          @hidden="tableMenuOpen = false"
+          @keydown.tab="onMenuTab('table', $event)"
+        >
+          <MenuList
+            ref="tableMenu"
+            :items="tableItems"
+            searchable
+            :search-placeholder="$t('docsDatabaseView.searchTables')"
+            :empty-text="$t('docsDatabaseView.noTablesFound')"
+            @select="(item) => choose(item.table)"
+            @close="closeMenu('table')"
+          />
+        </Context>
+      </template>
+      <div v-else-if="editable" class="docs-database-view__empty">
         {{ $t('docsDatabaseView.noTables') }}
       </div>
     </div>
     <template v-else>
       <div class="docs-database-view__header">
-        <i class="iconoir-database"></i>
+        <i class="docs-database-view__icon iconoir-database"></i>
         <span class="docs-database-view__name">{{ currentTable?.name }}</span>
         <span class="docs-database-view__separator">/</span>
-        <div ref="switcher" class="docs-database-view__switcher">
-          <button
-            v-if="editor.isEditable && views.length"
+        <div class="docs-database-view__switcher">
+          <Button
+            v-if="editable && views.length"
+            ref="viewOpener"
+            type="secondary"
+            size="small"
+            append-icon="iconoir-nav-arrow-down"
             class="docs-database-view__view"
-            :class="{ 'docs-database-view__view--open': viewMenuOpen }"
-            @click="viewMenuOpen = !viewMenuOpen"
+            :active="viewMenuOpen"
+            @click="toggleMenu('view')"
           >
-            <i class="iconoir-view-grid"></i>
-            {{ viewName || $t('docsDatabaseView.chooseView') }}
-            <i class="iconoir-nav-arrow-down"></i>
-          </button>
+            <span class="docs-database-view__view-label">
+              {{ viewName || $t('docsDatabaseView.chooseView') }}
+            </span>
+          </Button>
           <span v-else class="docs-database-view__view-name">
             {{ viewName }}
           </span>
-          <ul
-            v-if="viewMenuOpen"
-            class="docs-slash-menu docs-database-view__views"
+          <Context
+            ref="viewContext"
+            class="docs-database-view__menu"
+            max-height-if-outside-viewport
+            :horizontal-viewport-margin="8"
+            @shown="viewMenuOpen = true"
+            @hidden="viewMenuOpen = false"
+            @keydown.tab="onMenuTab('view', $event)"
           >
-            <li
-              v-for="view in views"
-              :key="view.id"
-              class="docs-slash-menu__item"
-              :class="{
-                'docs-slash-menu__item--selected':
-                  view.id === node.attrs.viewId,
-              }"
-              @click="chooseView(view)"
-            >
-              <i class="docs-slash-menu__icon iconoir-view-grid"></i>
-              {{ view.name }}
-            </li>
-          </ul>
+            <MenuList
+              ref="viewMenu"
+              :items="viewItems"
+              :model-value="node.attrs.viewId"
+              @select="(item) => chooseView(item.view)"
+              @close="closeMenu('view')"
+            />
+          </Context>
         </div>
-        <nuxt-link
+        <Button
+          tag="nuxt-link"
+          type="secondary"
+          size="small"
+          append-icon="iconoir-arrow-up-right"
           class="docs-database-view__open"
           :to="{
             name: 'database-table',
@@ -85,8 +108,7 @@
           }"
         >
           {{ $t('docsDatabaseView.open') }}
-          <i class="iconoir-arrow-up-right"></i>
-        </nuxt-link>
+        </Button>
       </div>
       <div
         v-if="loading && !fields.length"
@@ -138,7 +160,26 @@
           </tbody>
         </table>
         <div class="docs-database-view__footer">
-          {{ $t('docsDatabaseView.rowCount', { count }, count) }}
+          <span v-if="rows.length < count">
+            {{
+              $t('docsDatabaseView.rowCountPartial', {
+                loaded: rows.length,
+                count,
+              })
+            }}
+          </span>
+          <span v-else>
+            {{ $t('docsDatabaseView.rowCount', { count }, count) }}
+          </span>
+          <Button
+            v-if="rows.length < count"
+            type="secondary"
+            size="small"
+            :loading="loadingMore"
+            @click="loadMore"
+          >
+            {{ $t('docsDatabaseView.loadMore') }}
+          </Button>
         </div>
       </div>
     </template>
@@ -150,6 +191,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNuxtApp } from '#imports'
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import { notifyIf } from '@baserow/modules/core/utils/error'
+import Button from '@baserow/modules/core/components/Button'
+import Context from '@baserow/modules/core/components/Context'
+import MenuList from '@baserow/modules/core/components/MenuList'
 import RowService from '@baserow/modules/database/services/row'
 import { populateField } from '@baserow/modules/database/store/field'
 import ViewService from '@baserow/modules/database/services/view'
@@ -163,10 +207,18 @@ import {
 const props = defineProps(nodeViewProps)
 
 const { $client, $registry, $store, $hasPermission, $i18n } = useNuxtApp()
-// Shown in the block, so the reader sees a sample, not the whole table.
+// Rows fetched at a time; the reader loads more from the footer.
 const ROW_LIMIT = 50
 
+// `isEditable` isn't reactive. The page turns read-only after a refused save,
+// and `setEditable` emits `update`, so the pickers follow it from there.
+const editable = ref(props.editor.isEditable)
+function syncEditable() {
+  editable.value = props.editor.isEditable
+}
+
 const loading = ref(false)
+const loadingMore = ref(false)
 const failed = ref(false)
 const fields = ref([])
 // Every field of the table, which some field editors need, such as formulas.
@@ -178,7 +230,13 @@ const count = ref(0)
 // The table's grid views, which the block can switch between.
 const views = ref([])
 const viewMenuOpen = ref(false)
-const switcher = ref(null)
+const viewOpener = ref(null)
+const viewContext = ref(null)
+const viewMenu = ref(null)
+const tableMenuOpen = ref(false)
+const tableOpener = ref(null)
+const tableContext = ref(null)
+const tableMenu = ref(null)
 const viewName = computed(
   () => views.value.find((v) => v.id === props.node.attrs.viewId)?.name ?? ''
 )
@@ -199,6 +257,64 @@ const tables = computed(() => {
       }))
     )
 })
+
+const tableItems = computed(() =>
+  tables.value.map((table) => ({
+    id: table.id,
+    label: table.name,
+    description: table.databaseName,
+    aliases: table.databaseName,
+    icon: 'iconoir-table',
+    table,
+  }))
+)
+
+const viewItems = computed(() =>
+  views.value.map((view) => ({
+    id: view.id,
+    value: view.id,
+    label: view.name,
+    icon: 'iconoir-view-grid',
+    view,
+  }))
+)
+
+// Opens a menu under its button and moves the focus into it, so it can be
+// used with the keyboard. The menu is rendered at the end of the page, so
+// tabbing from the button would not reach it.
+const menus = {
+  table: { opener: tableOpener, context: tableContext, list: tableMenu },
+  view: { opener: viewOpener, context: viewContext, list: viewMenu },
+}
+
+async function toggleMenu(name) {
+  const { opener, context, list } = menus[name]
+  if (context.value.isOpen()) {
+    context.value.hide()
+    return
+  }
+  // The list only renders once the menu has been opened.
+  await context.value.show(opener.value.$el, 'bottom', 'left', 4)
+  list.value?.reset()
+  list.value?.focus()
+}
+
+// Escape closes the menu and gives the focus back to its button.
+function closeMenu(name) {
+  const { opener, context } = menus[name]
+  context.value.hide()
+  opener.value?.$el.focus()
+}
+
+// Tabbing out of either end of a menu closes it and continues from its button,
+// as if the menu came right after the button on the page.
+function onMenuTab(name, event) {
+  const focusable = [
+    ...event.currentTarget.querySelectorAll('input, button:not([disabled])'),
+  ]
+  const edge = event.shiftKey ? focusable[0] : focusable.at(-1)
+  if (document.activeElement === edge) closeMenu(name)
+}
 
 const currentTable = computed(() =>
   tables.value.find((t) => t.id === props.node.attrs.tableId)
@@ -222,6 +338,7 @@ function fetchGridViews(tableId) {
 const pickError = ref('')
 
 async function choose(table) {
+  tableContext.value?.hide()
   pickError.value = ''
   let data
   try {
@@ -244,15 +361,9 @@ async function choose(table) {
 }
 
 function chooseView(view) {
-  viewMenuOpen.value = false
+  viewContext.value?.hide()
   if (view.id !== props.node.attrs.viewId) {
     props.updateAttributes({ viewId: view.id })
-  }
-}
-
-function onDocumentMouseDown(event) {
-  if (viewMenuOpen.value && !switcher.value?.contains(event.target)) {
-    viewMenuOpen.value = false
   }
 }
 
@@ -301,6 +412,39 @@ async function load() {
     failed.value = true
   } finally {
     if (id === loadId) loading.value = false
+  }
+}
+
+// Fetches the next page of rows of the view and adds it below the rows on
+// screen.
+async function loadMore() {
+  if (loadingMore.value) return
+  const id = loadId
+  loadingMore.value = true
+  try {
+    const { data: page } = await GridService($client).fetchRows({
+      gridId: props.node.attrs.viewId,
+      offset: rows.value.length,
+      limit: ROW_LIMIT,
+      includeRowMetadata: false,
+    })
+    if (id !== loadId) return
+    // Rows added or removed since the first page can shift the pages, so a
+    // row already on screen is not shown twice.
+    const shown = new Set(rows.value.map((row) => row.id))
+    const added = page.results.filter((row) => !shown.has(row.id))
+    if (page.results.length && !added.length) {
+      // Only rows already shown came back, so the pages moved: start over.
+      loadingMore.value = false
+      await load()
+      return
+    }
+    rows.value.push(...added)
+    count.value = page.count
+  } catch (error) {
+    notifyIf(error, 'row')
+  } finally {
+    loadingMore.value = false
   }
 }
 
@@ -405,14 +549,14 @@ function cellText(field, row) {
 }
 
 onMounted(() => {
-  document.addEventListener('mousedown', onDocumentMouseDown)
   document.addEventListener('mousedown', onPageMouseDown)
+  props.editor.on('update', syncEditable)
   if (props.node.attrs.tableId) loadViews()
   load()
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('mousedown', onDocumentMouseDown)
   document.removeEventListener('mousedown', onPageMouseDown)
+  props.editor.off('update', syncEditable)
 })
 watch(() => props.node.attrs.tableId, loadViews)
 watch(() => props.node.attrs.viewId, load)

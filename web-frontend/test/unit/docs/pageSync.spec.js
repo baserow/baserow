@@ -94,6 +94,46 @@ describe('DocsPageSync', () => {
     expect(saved.getText('t').toString()).toBe('Hello')
   })
 
+  test('stops sending after the backend refuses an edit', async () => {
+    const error = Object.assign(new Error('Too large'), {
+      response: { status: 400 },
+    })
+    const client = { post: vi.fn(() => Promise.reject(error)) }
+    const sync = new DocsPageSync(client, 5)
+    sync.onError = vi.fn()
+    const text = sync.doc.getText('t')
+
+    text.insert(0, 'Huge paste')
+    await vi.advanceTimersByTimeAsync(300)
+    // Later edits build on the refused one, so they aren't sent either.
+    text.insert(0, 'More')
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(client.post).toHaveBeenCalledTimes(1)
+    expect(sync.onError).toHaveBeenCalledWith(error)
+  })
+
+  test('sends a throttled edit again later', async () => {
+    const throttled = Object.assign(new Error('Throttled'), {
+      response: { status: 429 },
+    })
+    const client = {
+      post: vi
+        .fn()
+        .mockRejectedValueOnce(throttled)
+        .mockResolvedValue({ data: {} }),
+    }
+    const sync = new DocsPageSync(client, 6)
+    sync.onError = vi.fn()
+
+    sync.doc.getText('t').insert(0, 'Fast typing')
+    await vi.advanceTimersByTimeAsync(10000)
+
+    expect(client.post).toHaveBeenCalledTimes(2)
+    expect(sync.onError).not.toHaveBeenCalled()
+    expect(sync.hasUnsavedChanges).toBe(false)
+  })
+
   test('does not send edits that came from someone else', async () => {
     const client = { post: vi.fn(() => Promise.resolve({ data: {} })) }
     const sync = new DocsPageSync(client, 2)

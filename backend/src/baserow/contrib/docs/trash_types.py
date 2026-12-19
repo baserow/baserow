@@ -31,6 +31,11 @@ class DocsPageTrashableItemType(TrashableItemType):
     def permanently_delete_item(
         self, trashed_item: DocsPage, trash_item_lookup_cache=None
     ):
+        from baserow.contrib.docs.notification_types import (
+            DocsPageMentionNotificationType,
+        )
+
+        DocsPageMentionNotificationType.delete_page_notifications([trashed_item.id])
         trashed_item.delete()
 
     def get_restore_operation_type(self) -> str:

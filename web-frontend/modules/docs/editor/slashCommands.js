@@ -93,8 +93,9 @@ const render = () => {
         showOnCreate: true,
         interactive: true,
         trigger: 'manual',
-        placement: 'bottom-start',
-        offset: [0, 6],
+        // Placed like the mention list (core `editor/suggestion.js`).
+        placement: 'top-start',
+        offset: [0, 5],
       })
     },
     onUpdate: (props) => {

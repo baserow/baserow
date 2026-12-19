@@ -27,8 +27,10 @@ from baserow.contrib.docs.exceptions import (
 from baserow.contrib.docs.handler import DocsHandler
 from baserow.contrib.docs.models import DocsPage
 from baserow.core.handler import CoreHandler
+from baserow.core.models import TrashEntry
 from baserow.core.notifications.models import NotificationRecipient
 from baserow.core.registries import ImportExportConfig
+from baserow.core.trash.handler import TrashHandler
 
 
 def b64(data: bytes) -> str:
@@ -208,6 +210,17 @@ def test_mentioned_members_are_notified_once(api_client, data_fixture):
         ).count()
 
     doc = Doc()
+    # The member's mention sits in a sentence that is partly bold.
+    fragment = doc.get("default", type=XmlFragment)
+    before = doc.get_state()
+    paragraph = fragment.children.append(XmlElement("paragraph"))
+    paragraph.children.append(XmlText("Hi "))
+    mention = paragraph.children.append(XmlElement("mention"))
+    mention.attributes["id"] = member.id
+    mention.attributes["label"] = "Someone"
+    tail = paragraph.children.append(XmlText(", see the plan"))
+    tail.format(6, 14, {"bold": {}})
+    post_update(api_client, token, page.id, doc.get_update(before))
     for mentioned in (member, outsider, user):
         post_update(api_client, token, page.id, add_mention(doc, mentioned.id))
     # Later edits to a page that still mentions the member notify nobody.
@@ -219,6 +232,31 @@ def test_mentioned_members_are_notified_once(api_client, data_fixture):
     notification = NotificationRecipient.objects.get(recipient=member).notification
     assert notification.data["page_id"] == page.id
     assert notification.sender == user
+    # The email shows the paragraph the member is mentioned in, as plain text.
+    assert notification.data["snippet"] == "Hi @Someone, see the plan"
+
+    # Removing the mention and adding it back, as an undo does, doesn't notify
+    # the member again while the first notification is unread.
+    fragment = doc.get("default", type=XmlFragment)
+    before = doc.get_state()
+    del fragment.children[0]
+    post_update(api_client, token, page.id, doc.get_update(before))
+    post_update(api_client, token, page.id, add_mention(doc, member.id))
+    assert notified(member) == 1
+
+    # Deleting the page for good removes its notifications.
+    # A second page, because the last one can't be deleted.
+    DocsPage.objects.create(docs=docs, order=2)
+    response = api_client.delete(
+        reverse("api:docs:page", kwargs={"page_id": page.id}),
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == HTTP_204_NO_CONTENT
+    assert TrashEntry.objects.filter(
+        trash_item_type="docs_page", trash_item_id=page.id
+    ).exists()
+    TrashHandler.permanently_delete(DocsPage.objects_and_trash.get(id=page.id))
+    assert notified(member) == 0
 
 
 @pytest.mark.django_db

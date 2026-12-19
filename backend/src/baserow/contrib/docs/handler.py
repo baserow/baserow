@@ -72,12 +72,57 @@ def get_mentioned_user_ids(content: bytes) -> set[int]:
     for element in iter_elements(doc):
         if element.tag != "mention":
             continue
-        # Yjs returns numbers as floats, and older clients may send strings.
-        try:
-            user_ids.add(int(float(element.attributes.get("id"))))
-        except (TypeError, ValueError, OverflowError):
-            pass
+        user_id = _mention_user_id(element)
+        if user_id is not None:
+            user_ids.add(user_id)
     return user_ids
+
+
+# Mention snippets in emails are cut to about two lines.
+MAX_SNIPPET_LENGTH = 200
+
+
+def _mention_user_id(element: XmlElement) -> int | None:
+    # Yjs returns numbers as floats, and older clients may send strings.
+    try:
+        return int(float(element.attributes.get("id")))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def get_mention_snippets(content: bytes) -> dict[int, str]:
+    """
+    :param content: The Yjs state of a page.
+    :return: For each mentioned user, the text of the first paragraph or other
+        block they're mentioned in, with mentions written as "@name".
+    """
+
+    doc = Doc()
+    if content:
+        doc.apply_update(content)
+
+    def text_of(element: XmlElement) -> str:
+        parts = []
+        for child in element.children:
+            if isinstance(child, XmlElement) and child.tag == "mention":
+                parts.append(f"@{child.attributes.get('label') or ''}")
+            elif not isinstance(child, XmlElement):
+                # `str()` would write formatting such as bold as tags.
+                parts.extend(text for text, _ in child.diff() if isinstance(text, str))
+        return "".join(parts).strip()
+
+    snippets = {}
+    for element in iter_elements(doc):
+        for child in element.children:
+            if not (isinstance(child, XmlElement) and child.tag == "mention"):
+                continue
+            user_id = _mention_user_id(child)
+            if user_id is not None and user_id not in snippets:
+                text = text_of(element)
+                if len(text) > MAX_SNIPPET_LENGTH:
+                    text = text[: MAX_SNIPPET_LENGTH - 1].rstrip() + "…"
+                snippets[user_id] = text
+    return snippets
 
 
 @baserow_trace_handler
@@ -129,10 +174,33 @@ class DocsHandler:
         return page
 
     def order_pages(self, docs: Docs, order: list[int]) -> list[int]:
+        """
+        Orders the pages of a docs application. A trashed page left out of the
+        order keeps its place after the page it followed, so it comes back there
+        when it's restored.
+
+        :param docs: The docs application.
+        :param order: Page ids in the new order. Trashed pages may be left out.
+        :raises DocsPageNotInDocs: If a page isn't in the docs application.
+        :return: The ids of all pages, trashed ones included, in the new order.
+        """
+
+        queryset = DocsPage.objects_and_trash.filter(docs=docs)
+        previous = list(queryset.values_list("id", "trashed"))
+        all_ids = {page_id for page_id, _ in previous}
+        for page_id in order:
+            if page_id not in all_ids:
+                raise DocsPageNotInDocs(page_id)
+
+        new_order = list(order)
+        after = None
+        for page_id, trashed in previous:
+            if trashed and page_id not in new_order:
+                index = new_order.index(after) + 1 if after in new_order else 0
+                new_order.insert(index, page_id)
+            after = page_id
         try:
-            # Trashed pages are ordered too, so undoing an order can name them.
-            queryset = DocsPage.objects_and_trash.filter(docs=docs)
-            return DocsPage.order_objects(queryset, order)
+            return DocsPage.order_objects(queryset, new_order)
         except IdDoesNotExist as error:
             raise DocsPageNotInDocs(error.not_existing_id)
 
