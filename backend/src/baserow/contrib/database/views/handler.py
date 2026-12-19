@@ -49,13 +49,22 @@ from baserow.contrib.database.fields.field_sortings import (
     OptionallyAnnotatedOrderBy,
     serialize_sorts_to_string,
 )
-from baserow.contrib.database.fields.models import Field, LinkRowField
+from baserow.contrib.database.fields.models import (
+    Field,
+    FormViewEditRowField,
+    LinkRowField,
+)
 from baserow.contrib.database.fields.operations import ReadFieldOperationType
 from baserow.contrib.database.fields.registries import (
     exclude_field_options_not_allowed_in_public_views,
     field_type_registry,
 )
+from baserow.contrib.database.fields.utils.row_edit import (
+    build_public_view_row_edit_url,
+)
+from baserow.contrib.database.rows.exceptions import RowDoesNotExist
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.rows.types import UpdatedRowsData
 from baserow.contrib.database.search.handler import SearchMode
 from baserow.contrib.database.table.cache import invalidate_table_in_model_cache
 from baserow.contrib.database.table.models import GeneratedTableModel, Table
@@ -4062,10 +4071,12 @@ class ViewHandler:
         values: Dict[str, Any],
         model: Optional[Type[GeneratedTableModel]] = None,
         enabled_field_options: Optional[QuerySet[FormViewFieldOptions]] = None,
-    ) -> GeneratedTableModel:
+    ) -> UpdatedRowsData:
         """
         Handles when a row is edited via a form view. Only fields that are enabled
-        in the form view can be updated.
+        in the form view can be updated. A required field can't be emptied, but
+        one that the row already holds empty can be left that way, so that an
+        older row can still be edited.
 
         :param user: The user on whose behalf the row is updated.
         :param form: The form view used to edit the row.
@@ -4074,7 +4085,9 @@ class ViewHandler:
         :param model: If the model is already generated, it can be provided here.
         :param enabled_field_options: If the enabled field options have already been
             fetched, they can be provided here.
-        :return: The updated row instance.
+        :raises ValidationError: When a required field is emptied.
+        :return: The update result, holding the updated row and its values
+            before and after.
         """
 
         table = form.table
@@ -4090,13 +4103,35 @@ class ViewHandler:
         )
         allowed_values = extract_allowed(values, allowed_field_names)
 
-        updated_rows_data = RowHandler().force_update_rows(
+        field_errors = {}
+        for option in enabled_field_options:
+            field_object = model._field_objects[option.field_id]
+            field_name = field_object["name"]
+            if (
+                not option.is_required()
+                or field_name not in allowed_values
+                or not value_is_empty_for_required_form_field(
+                    allowed_values[field_name]
+                )
+            ):
+                continue
+            already_empty = field_object["type"].empty_query(
+                field_name, model._meta.get_field(field_name), field_object["field"]
+            )
+            if not model.objects.filter(already_empty, id=row_id).exists():
+                field_errors[field_name] = [
+                    ValidationError("This field is required.", code="required")
+                ]
+
+        if len(field_errors) > 0:
+            raise ValidationError(field_errors)
+
+        return RowHandler().force_update_rows(
             user,
             table,
             [{"id": row_id, **allowed_values}],
             model=model,
         )
-        return updated_rows_data.updated_rows[0]
 
     def restrict_row_for_view(
         self, view: View, serialized_row: Dict[str, Any]
@@ -4281,8 +4316,67 @@ class ViewHandler:
             if field_ids
             else visible_field_ids
         )
+        # Some fields are listed in a public view without their row values.
+        field_ids = [
+            field_id
+            for field_id in field_ids
+            if table_model._field_objects[field_id][
+                "type"
+            ].can_expose_row_values_in_public_view
+        ]
 
         return queryset, field_ids, visible_field_options
+
+    def create_public_view_row_edit_url(
+        self, view: View, field_id: int, row_id: int
+    ) -> str:
+        """
+        Creates a short-lived link that lets a visitor of the publicly shared view
+        edit one of its rows through the form of an edit row field. It's only
+        given if, right now, the field allows it, the view shows the field and
+        the row, and the form is public.
+
+        :param view: The publicly shared view the visitor has access to.
+        :param field_id: The id of the edit row field.
+        :param row_id: The id of the row to edit.
+        :raises ViewDoesNotSupportListingRows: When the view type doesn't list rows.
+        :raises FieldDoesNotExist: When the field can't be used to edit rows from
+            this view.
+        :raises RowDoesNotExist: When the view doesn't show the row.
+        :return: The absolute URL of the form, including the short-lived token.
+        """
+
+        view = view.specific
+        view_type = view_type_registry.get_by_model(view)
+        queryset, _, visible_field_options = (
+            self.get_public_rows_queryset_and_field_ids(view, view_type=view_type)
+        )
+
+        field = (
+            FormViewEditRowField.objects.filter(
+                id=field_id, table_id=view.table_id, allow_public_view_edit=True
+            )
+            .select_related("form_view")
+            .first()
+        )
+        form = field.form_view if field is not None else None
+        if (
+            form is None
+            or form.trashed
+            or not form.public
+            or all(option.field_id != field_id for option in visible_field_options)
+        ):
+            raise FieldDoesNotExist(
+                f"The field {field_id} can't be edited from the view."
+            )
+
+        cell_uuid = (
+            queryset.filter(id=row_id).values_list(field.db_column, flat=True).first()
+        )
+        if cell_uuid is None:
+            raise RowDoesNotExist(row_id)
+
+        return build_public_view_row_edit_url(str(cell_uuid), form, field.id)
 
     def get_group_by_metadata_in_rows(
         self,

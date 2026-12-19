@@ -20,10 +20,22 @@ def row_values_validation_error(exc: ValidationError) -> APIException:
     """
     Maps an error raised while preparing row values to the error the client gets.
 
-    :param exc: A single message validation error.
+    :param exc: A single message validation error, or one holding the errors per
+        field.
     :return: The rich text image limit or missing image error, or a request body
         validation error.
     """
+
+    if hasattr(exc, "error_dict"):
+        return RequestBodyValidationException(
+            detail={
+                field: [
+                    {"error": str(error.message), "code": error.code or "invalid"}
+                    for error in errors
+                ]
+                for field, errors in exc.error_dict.items()
+            }
+        )
 
     if isinstance(exc, RichTextImageDoesNotExist):
         error, status_code, detail = ERROR_USER_FILE_DOES_NOT_EXIST

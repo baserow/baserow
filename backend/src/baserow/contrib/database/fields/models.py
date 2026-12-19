@@ -1011,6 +1011,12 @@ class FormViewEditRowField(Field):
         related_name="edit_row_fields",
         help_text="The form view that will be used to edit rows via this field.",
     )
+    allow_public_view_edit = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Whether the visitors of a publicly shared view that shows this "
+        "field can edit its rows through the form.",
+    )
 
 
 class ButtonField(Field):

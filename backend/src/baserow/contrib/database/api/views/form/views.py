@@ -352,7 +352,7 @@ class EditRowFormViewView(APIView):
             raise RowDoesNotExist(cell_uuid)
 
         options = form.active_field_options
-        field_kwargs = build_field_kwargs_for_options(model, options)
+        field_kwargs = build_field_kwargs_for_options(model, options, existing_row=row)
 
         field_ids = [option.field_id for option in options]
         validation_serializer = get_row_serializer_class(

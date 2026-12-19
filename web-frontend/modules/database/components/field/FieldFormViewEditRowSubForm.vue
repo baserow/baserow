@@ -47,6 +47,26 @@
       <i class="iconoir-warning-triangle"></i>
       {{ $t('fieldFormViewEditRowSubForm.notPublicWarning') }}
     </p>
+    <div class="control margin-top-2">
+      <div class="control__elements">
+        <Checkbox v-model="values.allow_public_view_edit">{{
+          $t('fieldFormViewEditRowSubForm.allowPublicViewEdit')
+        }}</Checkbox>
+      </div>
+      <p
+        v-if="values.allow_public_view_edit"
+        class="error field-context__inner-element-width margin-top-1"
+      >
+        <i class="iconoir-warning-triangle"></i>
+        {{ $t('fieldFormViewEditRowSubForm.allowPublicViewEditWarning') }}
+      </p>
+      <p
+        v-else
+        class="control__helper-text field-context__inner-element-width margin-top-1"
+      >
+        {{ $t('fieldFormViewEditRowSubForm.allowPublicViewEditDescription') }}
+      </p>
+    </div>
   </div>
 </template>
 
@@ -66,9 +86,10 @@ export default {
   },
   data() {
     return {
-      allowedValues: ['form_view_id'],
+      allowedValues: ['form_view_id', 'allow_public_view_edit'],
       values: {
         form_view_id: null,
+        allow_public_view_edit: false,
       },
       formViews: [],
       viewsLoading: true,

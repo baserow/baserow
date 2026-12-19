@@ -1109,6 +1109,7 @@
     "anonymousUser": "Anonymous user",
     "created": "created this row",
     "updated": "updated this row",
+    "updatedThroughForm": "updated this row through a form",
     "submitted": "submitted this row",
     "deleted": "deleted this row",
     "restored": "restored this row",
@@ -1349,7 +1350,10 @@
   },
   "fieldFormViewEditRowSubForm": {
     "selectFormViewLabel": "Form view",
-    "description": "Each row will get a unique link that opens this form pre-filled with that row's data. Note that everyone with read access to the table and field will be able to edit the row via the form view, also viewers and visitors of a publicly shared view.",
+    "description": "Each row will get a unique link that opens this form pre-filled with that row's data. Note that everyone with read access to the table and field will be able to edit the row via the form view, also viewers.",
+    "allowPublicViewEdit": "Allow editing from shared views",
+    "allowPublicViewEditDescription": "Publicly shared views leave this field out. Turn this on to give their visitors an edit button per row.",
+    "allowPublicViewEditWarning": "Anyone who can open a publicly shared view that shows this field can change the rows it lists, without an account.",
     "notPublicWarning": "This form view is not publicly shared. The edit link will not work until the form is made public.",
     "notPublic": "(not public)",
     "formDoesNotExist": "The selected form does not exist anymore."
@@ -1425,7 +1429,9 @@
     "createRowBefore": "The actions can be run after the row has been created."
   },
   "editRowLink": {
-    "editRow": "Edit row"
+    "editRow": "Edit row",
+    "rateLimitedTitle": "Too many requests",
+    "rateLimitedMessage": "Editing was asked for too often. Wait a moment and try again."
   },
   "rowEditFieldFormViewEditRow": {
     "copyLink": "Copy link",
