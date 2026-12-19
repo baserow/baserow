@@ -621,6 +621,25 @@ limit, including the Other bucket. `BASEROW_PREMIUM_GROUPED_AGGREGATE_SERVICE_MA
 (default: `10`) caps this value and is used when no limit is saved. Saved limits are
 capped at execution time if the server maximum is reduced.
 
+### Isolated runner
+
+The [Docker Compose profile](../technical/isolated-runner.md#docker-compose-on-one-host)
+`isolated-runner` starts the optional container. It leaves client routing unchanged.
+Set `BASEROW_ISOLATED_RUNNER_URL=unix:///run/baserow-isolated-runner/runner.sock`
+and recreate the backend and Celery containers to use it. Set the URL to
+`inline://` to run locally while the supervisor remains available.
+
+| Environment variable | Description | Default |
+| --- | --- | --- |
+| `BASEROW_ISOLATED_RUNNER_URL` | Shared [runner endpoint](../technical/isolated-runner.md#run-on-a-separate-host). Use `inline://`, `unix:///absolute/path` or `tls://host:port`. A comma-separated list of TLS URLs rotates calls across runners. Overrides the shared mode and socket settings. | Empty |
+| `BASEROW_ISOLATED_RUNNER_EPHEMERAL_URL` | Endpoint for one-shot commands such as Enterprise JavaScript. Takes precedence over the dedicated socket and all shared settings. | Empty |
+| `BASEROW_ISOLATED_RUNNER_TLS_CA` | PEM file containing the trusted CA for the peer. Required for TLS. | Empty |
+| `BASEROW_ISOLATED_RUNNER_TLS_CERT` | PEM certificate chain identifying this client or supervisor. Required for TLS. | Empty |
+| `BASEROW_ISOLATED_RUNNER_TLS_KEY` | Path to this identity's unencrypted PEM private key. Required for TLS. | Empty |
+| `BASEROW_ISOLATED_RUNNER_MODE` | Set to `inline` to execute [isolated functions](../technical/isolated-runner.md) in each calling process or `socket` to use the shared runner. | `socket` if a socket path is set, otherwise `inline` |
+| `BASEROW_ISOLATED_RUNNER_SOCKET` | Absolute private Unix socket path required in `socket` mode. Start the runner before enabling this on backend and worker instances. | Empty |
+| `BASEROW_ISOLATED_RUNNER_EPHEMERAL_SOCKET` | Optional private socket for one-shot processes such as Enterprise JavaScript execution. Overrides the shared mode and socket for these calls only. See [separate supervisors](../technical/isolated-runner.md#enterprise-javascript-execution). | Empty |
+
 ### Google integrations
 
 | Environment variable | Description | Default |

@@ -38,37 +38,10 @@ from baserow.core.storage import ExportZipFile
 
 from .exceptions import InstanceTypeAlreadyRegistered, InstanceTypeDoesNotExist
 from .formula import BaserowFormulaObject
+from .registry_instance import Instance
 
 if typing.TYPE_CHECKING:
     from django.contrib.contenttypes.models import ContentType
-
-
-class Instance(object):
-    """
-    This abstract class represents a custom instance that can be added to the registry.
-    It must be extended so properties and methods can be added.
-    """
-
-    type: str
-    """A unique string that identifies the instance."""
-
-    compat_type: str = ""
-    """ If this instance has been renamed, and we want to support
-        compatibility of the original `type`, implement it with `compat_type`. """
-
-    def __init__(self):
-        if not self.type:
-            raise ImproperlyConfigured("The type of an instance must be set.")
-
-    def after_register(self):
-        """
-        Hook that is called after an instance is registered in a registry.
-        """
-
-    def before_unregister(self):
-        """
-        Hook that is called before an instance is unregistered from a registry.
-        """
 
 
 DjangoModel = TypeVar("DjangoModel", bound=models.Model)

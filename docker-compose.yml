@@ -228,6 +228,14 @@ x-backend-variables:
   BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS:
   BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS:
   BASEROW_INTEGRATIONS_HTTP_MAX_RESPONSE_BYTES:
+  BASEROW_ISOLATED_RUNNER_URL:
+  BASEROW_ISOLATED_RUNNER_EPHEMERAL_URL:
+  BASEROW_ISOLATED_RUNNER_TLS_CA:
+  BASEROW_ISOLATED_RUNNER_TLS_CERT:
+  BASEROW_ISOLATED_RUNNER_TLS_KEY:
+  BASEROW_ISOLATED_RUNNER_MODE:
+  BASEROW_ISOLATED_RUNNER_SOCKET:
+  BASEROW_ISOLATED_RUNNER_EPHEMERAL_SOCKET:
   BASEROW_GOOGLE_OAUTH_CLIENT_ID:
   BASEROW_GOOGLE_OAUTH_CLIENT_SECRET:
   BASEROW_INTEGRATIONS_SLACK_API_URL:
@@ -393,6 +401,32 @@ services:
     networks:
       local:
 
+  # Enable the profile and set the client URL together as shown in .env.example.
+  isolated-runner:
+    image: baserow/backend:${BASEROW_VERSION:-3.0.1}
+    profiles: ["isolated-runner"]
+    entrypoint: ["python", "-m", "baserow_isolated_runner.server"]
+    command: ["/run/baserow-isolated-runner/runner.sock"]
+    environment:
+      BASEROW_OSS_ONLY:
+      FEATURE_FLAGS:
+      BASEROW_ENTERPRISE_CODE_RUNNER_DEFAULT_TYPE:
+      BASEROW_ENTERPRISE_CODE_RUNNER_WASMTIME_EXECUTABLE:
+      BASEROW_ENTERPRISE_CODE_RUNNER_QUICKJS_WASM_PATH:
+      BASEROW_ENTERPRISE_CODE_RUNNER_TIMEOUT_SECONDS:
+      BASEROW_ENTERPRISE_CODE_RUNNER_MEMORY_LIMIT_BYTES:
+      BASEROW_ENTERPRISE_CODE_RUNNER_FUEL_LIMIT:
+    init: true
+    network_mode: none
+    restart: unless-stopped
+    volumes:
+      - isolated_runner:/run/baserow-isolated-runner
+    healthcheck:
+      test: ["CMD", "python", "-m", "baserow_isolated_runner.server", "--check", "/run/baserow-isolated-runner/runner.sock"]
+      interval: 5s
+      timeout: 2s
+      retries: 5
+
   backend:
     image: baserow/backend:${BASEROW_VERSION:-3.0.2}
     restart: unless-stopped
@@ -400,10 +434,16 @@ services:
     environment:
       <<: *backend-variables
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_started
+      redis:
+        condition: service_started
+      isolated-runner:
+        condition: service_healthy
+        required: false
     volumes:
       - media:/baserow/media
+      - isolated_runner:/run/baserow-isolated-runner:ro
     networks:
       local:
 
@@ -501,10 +541,16 @@ services:
           "/baserow/backend/docker/docker-entrypoint.sh celery-worker-healthcheck",
         ]
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_started
+      redis:
+        condition: service_started
+      isolated-runner:
+        condition: service_healthy
+        required: false
     volumes:
       - media:/baserow/media
+      - isolated_runner:/run/baserow-isolated-runner:ro
     networks:
       local:
 
@@ -529,6 +575,7 @@ services:
       - redis
     volumes:
       - media:/baserow/media
+      - isolated_runner:/run/baserow-isolated-runner:ro
     networks:
       local:
 
@@ -554,6 +601,7 @@ services:
       - redis
     volumes:
       - media:/baserow/media
+      - isolated_runner:/run/baserow-isolated-runner:ro
     networks:
       local:
 
@@ -648,6 +696,7 @@ services:
       local:
 
 volumes:
+  isolated_runner:
   pgdata:
   media:
   mox_data:

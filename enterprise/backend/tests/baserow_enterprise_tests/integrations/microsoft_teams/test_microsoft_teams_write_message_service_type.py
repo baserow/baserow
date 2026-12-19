@@ -19,6 +19,9 @@ from baserow.test_utils.pytest_conftest import FakeDispatchContext
 from baserow_enterprise.builder.workflow_actions.models import (
     MicrosoftTeamsWriteMessageWorkflowAction,
 )
+from baserow_enterprise.integrations.microsoft_teams.isolated_functions import (
+    TeamsPrepareSend,
+)
 from baserow_enterprise.integrations.microsoft_teams.service_types import (
     message_to_html,
 )
@@ -78,12 +81,18 @@ def test_message_to_html_escapes_markup_and_keeps_line_breaks():
     )
 
 
-def test_send_to_a_channel(enterprise_data_fixture, mocker):
+@pytest.mark.parametrize("mode", ["inline", "socket"])
+def test_send_to_a_channel(enterprise_data_fixture, mocker, mode, request, settings):
+    settings.ISOLATED_RUNNER_MODE = mode
+    if mode == "socket":
+        request.getfixturevalue("isolated_runner")
+    prepare = mocker.spy(TeamsPrepareSend, "run")
     service = create_service(enterprise_data_fixture)
     request = mocker.patch(GRAPH_REQUEST, return_value=FakeResponse(201, SENT))
 
     result = dispatch(service)
 
+    prepare.assert_called_once_with(destination="channel")
     request.assert_called_once_with(
         method="POST",
         url=f"{GRAPH}/teams/team-1/channels/19%3Ageneral%40thread.tacv2/messages",
@@ -294,11 +303,36 @@ def test_a_token_refused_twice_asks_to_reconnect(enterprise_data_fixture, mocker
 
 def test_a_network_failure_is_a_runtime_error(enterprise_data_fixture, mocker):
     service = create_service(enterprise_data_fixture)
-    mocker.patch(GRAPH_REQUEST, side_effect=request_exceptions.ConnectTimeout("Hello"))
+    request = mocker.patch(
+        GRAPH_REQUEST, side_effect=request_exceptions.ReadTimeout("Hello")
+    )
 
     with pytest.raises(RuntimeDispatchException) as exc_info:
         dispatch(service)
+    request.assert_called_once()
     assert "Hello" not in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"method": "GET"},
+        {"url": "https://example.com/"},
+        {"headers": {"Authorization": "invalid"}},
+        {"json": {"body": {"contentType": "text", "content": "PLACEHOLDER"}}},
+    ],
+)
+def test_untrusted_send_template_stops_before_oauth(
+    enterprise_data_fixture, mocker, change
+):
+    """The runner cannot redirect a post or supply its own content or headers."""
+    service = create_service(enterprise_data_fixture)
+    template = TeamsPrepareSend.run(destination="channel")
+    mocker.patch.object(TeamsPrepareSend, "run", return_value=template | change)
+    send = mocker.patch.object(service.get_type(), "request_as_account")
+    with pytest.raises(RuntimeDispatchException, match="preparation failed"):
+        dispatch(service)
+    send.assert_not_called()
 
 
 def test_the_schema_describes_the_output(enterprise_data_fixture):
@@ -430,3 +464,28 @@ def test_a_long_destination_label_is_saved(api_client, enterprise_data_fixture):
     service.refresh_from_db()
     assert service.destination_label == label
     assert service.chat_id["formula"] == "'19:group@thread.v2'"
+
+
+def test_send_uses_configured_graph_host(enterprise_data_fixture, mocker, settings):
+    """The offline SDK's template origin must never override the installation."""
+    settings.INTEGRATIONS_MICROSOFT_GRAPH_URL = "https://graph.microsoft.us"
+    service = create_service(enterprise_data_fixture)
+    request = mocker.patch(GRAPH_REQUEST, return_value=FakeResponse(201, SENT))
+
+    dispatch(service)
+
+    assert request.call_args.kwargs["url"] == (
+        "https://graph.microsoft.us/v1.0/teams/team-1/channels/19%3Ageneral%40thread.tacv2/messages"
+    )
+
+
+def test_runner_unavailable_never_sends(
+    enterprise_data_fixture, mocker, settings, tmp_path
+):
+    service = create_service(enterprise_data_fixture)
+    settings.ISOLATED_RUNNER_MODE = "socket"
+    settings.ISOLATED_RUNNER_SOCKET = str(tmp_path / "absent.sock")
+    request = mocker.patch(GRAPH_REQUEST)
+    with pytest.raises(RuntimeDispatchException, match="preparation failed"):
+        dispatch(service)
+    request.assert_not_called()

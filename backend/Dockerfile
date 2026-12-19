@@ -388,6 +388,9 @@ COPY --from=quickjs-wasi-builder /usr/local/lib/baserow/qjs.wasm /usr/local/lib/
 # hadolint ignore=DL3022
 COPY --from=ghcr.io/astral-sh/uv:0.12.24 /uv /uvx /bin/
 
+# Seed the private Compose socket volume with the backend user and mode.
+RUN install -d -m 0700 -o "$UID" -g "$GID" /run/baserow-isolated-runner
+
 # Create directory structure to install dependencies
 RUN mkdir -p /baserow/backend/docker /baserow/premium/ /baserow/enterprise/ /baserow/media && \
     chown -R $UID:$GID /baserow/
@@ -477,6 +480,8 @@ COPY --from=wasmtime-builder /usr/local/bin/wasmtime /usr/local/bin/wasmtime
 COPY --from=mox-builder /usr/local/bin/mox /usr/local/bin/mox
 COPY --from=quickjs-wasi-builder /usr/local/lib/baserow/qjs.wasm /usr/local/lib/baserow/qjs.wasm
 
+# Seed the private Compose socket volume with the backend user and mode.
+RUN install -d -m 0700 -o "$UID" -g "$GID" /run/baserow-isolated-runner
 RUN mkdir -p /baserow/media && chown -R $UID:$GID /baserow/
 
 # Copy the virtual environment with the production dependencies

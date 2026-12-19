@@ -1,6 +1,7 @@
 import os
 
 from baserow.config.settings.utils import enum_member_by_value, str_to_bool
+from baserow_enterprise.config.settings.code_runner import configure_code_runner
 from baserow_enterprise.secure_file_serve.constants import SecureFileServePermission
 
 
@@ -147,26 +148,7 @@ def setup(settings):
         or 4
     )
 
-    settings.ENTERPRISE_CODE_RUNNER_WASMTIME_EXECUTABLE = os.getenv(
-        "BASEROW_ENTERPRISE_CODE_RUNNER_WASMTIME_EXECUTABLE", "wasmtime"
-    )
-    settings.ENTERPRISE_CODE_RUNNER_DEFAULT_TYPE = os.getenv(
-        "BASEROW_ENTERPRISE_CODE_RUNNER_DEFAULT_TYPE", "wasmtime_quickjs"
-    )
-    settings.ENTERPRISE_CODE_RUNNER_QUICKJS_WASM_PATH = os.getenv(
-        "BASEROW_ENTERPRISE_CODE_RUNNER_QUICKJS_WASM_PATH",
-        "/usr/local/lib/baserow/qjs.wasm",
-    )
-    settings.ENTERPRISE_CODE_RUNNER_TIMEOUT_SECONDS = int(
-        os.getenv("BASEROW_ENTERPRISE_CODE_RUNNER_TIMEOUT_SECONDS", "") or 5
-    )
-    settings.ENTERPRISE_CODE_RUNNER_MEMORY_LIMIT_BYTES = int(
-        os.getenv("BASEROW_ENTERPRISE_CODE_RUNNER_MEMORY_LIMIT_BYTES", "")
-        or 16 * 1024 * 1024
-    )
-    settings.ENTERPRISE_CODE_RUNNER_FUEL_LIMIT = int(
-        os.getenv("BASEROW_ENTERPRISE_CODE_RUNNER_FUEL_LIMIT", "") or 1_000_000_000
-    )
+    configure_code_runner(settings)
 
     # AI Assistant settings
     # Deprecated: select the Kuma model under AI providers > AI features. Keep this

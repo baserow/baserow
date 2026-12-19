@@ -22,6 +22,7 @@ from baserow.core.services.dispatch_context import DispatchContext
 from baserow.core.services.exceptions import (
     RemoteBusyDispatchException,
     RemoteRefusedDispatchException,
+    RuntimeDispatchException,
     ServiceImproperlyConfiguredDispatchException,
 )
 from baserow.core.services.registries import DispatchTypes, ServiceType
@@ -31,7 +32,10 @@ from baserow_enterprise.integrations.microsoft_teams.models import (
     MicrosoftTeamsDestinationType,
     MicrosoftTeamsWriteMessageService,
 )
+from baserow_isolated_runner.protocol import CALL_TIMEOUT, RunnerError
 from baserow_premium.license.handler import LicenseHandler
+
+from .isolated_functions import GRAPH_TEMPLATE_ROOT, TeamsPrepareSend
 
 PERSONAL_ACCOUNT_MESSAGE = (
     "Teams messages can only be sent from a work or school Microsoft account. "
@@ -213,6 +217,32 @@ class MicrosoftTeamsWriteMessageServiceType(
         self.raise_if_deactivated(dispatch_context.workspace)
         return super().dispatch(service, dispatch_context)
 
+    @staticmethod
+    def prepare_send(destination, ids, message):
+        """Bind private values only after validating the complete SDK template."""
+        try:
+            template = TeamsPrepareSend.run(destination=destination)
+        except RunnerError:
+            raise RuntimeDispatchException(
+                "Teams request preparation failed."
+            ) from None
+
+        if destination == MicrosoftTeamsDestinationType.CHANNEL:
+            path = "teams/team_id/channels/channel_id/messages"
+        else:
+            path = "chats/chat_id/messages"
+        if template != {
+            "method": "POST",
+            "url": f"{GRAPH_TEMPLATE_ROOT}/{path}",
+            "json": {"body": {"contentType": "html", "content": "PLACEHOLDER"}},
+        }:
+            raise RuntimeDispatchException("Teams request preparation failed.")
+
+        # Keep each ID as one segment for graph_request to quote independently.
+        segments = [ids.get(part, part) for part in path.split("/")]
+        template["json"]["body"]["content"] = message_to_html(message)
+        return template["method"], segments, template["json"]
+
     def dispatch_data(
         self,
         service: MicrosoftTeamsWriteMessageService,
@@ -252,16 +282,7 @@ class MicrosoftTeamsWriteMessageServiceType(
         if not message.strip():
             raise ServiceImproperlyConfiguredDispatchException("The message is empty.")
 
-        if destination_type == MicrosoftTeamsDestinationType.CHANNEL:
-            segments = (
-                "teams",
-                ids["team_id"],
-                "channels",
-                ids["channel_id"],
-                "messages",
-            )
-        else:
-            segments = ("chats", ids["chat_id"], "messages")
+        method, segments, body = self.prepare_send(destination_type, ids, message)
 
         # One deadline for both the token refresh and the post.
         deadline = time.monotonic() + (
@@ -271,10 +292,10 @@ class MicrosoftTeamsWriteMessageServiceType(
         )
         answer = self.graph_request(
             service,
-            "POST",
+            method,
             *segments,
             deadline=deadline,
-            json={"body": {"contentType": "html", "content": message_to_html(message)}},
+            json=body,
         )
         answer = answer if isinstance(answer, dict) else {}
         return {
@@ -293,7 +314,7 @@ class MicrosoftTeamsWriteMessageServiceType(
     def max_dispatch_seconds(self, service: MicrosoftTeamsWriteMessageService) -> int:
         # A token refresh and the post, each with a request timeout, doubled
         # as the Slack action does for a hang-up that lands late.
-        return API_OPERATION_TIMEOUT_SECONDS * 2 * 2
+        return API_OPERATION_TIMEOUT_SECONDS * 2 * 2 + CALL_TIMEOUT
 
     def enhance_queryset(self, queryset):
         return super().enhance_queryset(queryset).select_related("integration")
