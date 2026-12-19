@@ -35,9 +35,8 @@ from baserow.contrib.automation.nodes.types import (
     ReplacedAutomationNode,
     UpdatedAutomationNode,
 )
-from baserow.contrib.automation.workflows.constants import WORKFLOW_DIRTY_CACHE_KEY
+from baserow.contrib.automation.workflows.handler import AutomationWorkflowHandler
 from baserow.contrib.automation.workflows.signals import automation_workflow_updated
-from baserow.core.cache import global_cache
 from baserow.core.graph.exceptions import GraphPointReferencePointInvalid
 from baserow.core.graph.types import GraphPointPositionType
 from baserow.core.handler import CoreHandler
@@ -205,8 +204,7 @@ class AutomationNodeService:
         if next_output:
             workflow.get_graph().move_next_points(new_node, "", next_output)
 
-        cache_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
-        global_cache.update(cache_key, lambda _: True)
+        AutomationWorkflowHandler().mark_workflow_changed(workflow.id)
 
         automation_node_created.send(
             self,
@@ -260,8 +258,7 @@ class AutomationNodeService:
         # Now export the 'new' node values, since everything has been updated.
         new_node_values = node_type.export_prepared_values(node)
 
-        cache_key = WORKFLOW_DIRTY_CACHE_KEY.format(node.workflow.id)
-        global_cache.update(cache_key, lambda _: True)
+        AutomationWorkflowHandler().mark_workflow_changed(node.workflow.id)
 
         automation_node_updated.send(self, user=user, node=updated_node)
 
@@ -304,8 +301,7 @@ class AutomationNodeService:
             node,
         )
 
-        cache_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
-        global_cache.update(cache_key, lambda _: True)
+        AutomationWorkflowHandler().mark_workflow_changed(workflow.id)
 
         automation_node_deleted.send(
             self,
@@ -349,8 +345,7 @@ class AutomationNodeService:
 
         workflow.get_graph().insert(duplicated_node, source_node, "south", "")
 
-        cache_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
-        global_cache.update(cache_key, lambda _: True)
+        AutomationWorkflowHandler().mark_workflow_changed(workflow.id)
 
         automation_node_created.send(
             self,
@@ -434,8 +429,7 @@ class AutomationNodeService:
             workflow.simulate_until_node = None
             workflow.save(update_fields=["simulate_until_node"])
 
-        cache_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
-        global_cache.update(cache_key, lambda _: True)
+        AutomationWorkflowHandler().mark_workflow_changed(workflow.id)
 
         automation_node_deleted.send(
             self,
@@ -526,8 +520,7 @@ class AutomationNodeService:
             if modifications is not None:
                 move_extra_data[node_type.type] = modifications
 
-        cache_key = WORKFLOW_DIRTY_CACHE_KEY.format(workflow.id)
-        global_cache.update(cache_key, lambda _: True)
+        AutomationWorkflowHandler().mark_workflow_changed(workflow.id)
 
         automation_workflow_updated.send(self, workflow=workflow, user=user)
 

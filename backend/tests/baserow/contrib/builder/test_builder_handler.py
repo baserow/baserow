@@ -9,6 +9,7 @@ from baserow.contrib.builder.handler import (
     USED_PROPERTIES_CACHE_KEY_PREFIX,
     BuilderHandler,
 )
+from baserow.core.cache import local_cache
 from baserow.core.exceptions import ApplicationDoesNotExist
 from baserow.core.user_sources.user_source_user import UserSourceUser
 
@@ -149,8 +150,9 @@ def test_public_allowed_properties_is_cached(data_fixture, django_assert_num_que
         result = handler.get_builder_public_properties(user_source_user, builder)
         assert result == expected_results
 
-    # Subsequent calls to the property should *not* cause any DB queries.
-    with django_assert_num_queries(0):
+    # Subsequent calls to the property should *not* cause any DB queries. A later
+    # call is another request, which starts with an empty local cache.
+    with local_cache.context(), django_assert_num_queries(0):
         result = handler.get_builder_public_properties(user_source_user, builder)
         assert result == expected_results
 
