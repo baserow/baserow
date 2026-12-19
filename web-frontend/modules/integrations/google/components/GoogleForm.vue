@@ -86,6 +86,7 @@
       <OAuthAccountForm
         v-if="savedIntegration && !clientChanged"
         :default-values="savedIntegration"
+        :service-types="serviceTypes"
         :integration-type="integrationType"
         :application="application"
       />

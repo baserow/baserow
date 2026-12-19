@@ -1,0 +1,177 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Google Drive services > configures new_file using fixed filters 1`] = `
+"<form>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-0" class="control__label control__label--small"><span>smtpEmailForm.integrationDropdownLabel</span>
+      <!--v-if-->
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper"></div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <!--v-if-->
+  <p>googleDrive.triggerHelp</p>
+  <p>googleDrive.createdHelp</p>
+  <!--v-if-->
+  <p>googleDrive.readHelp</p>
+  <!--v-if-->
+  <!--v-if-->
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-1" class="control__label control__label--small"><span>googleDrive.drive_id</span><span class="control__required">common.optional</span>
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <div class="form-input">
+            <!--v-if-->
+            <div class="form-input__wrapper"><input id="v-0-0-1" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="" autocomplete="" maxlength="255" value="shared">
+              <!--v-if-->
+              <!--v-if-->
+            </div>
+            <!--v-if-->
+          </div>
+        </div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-2" class="control__label control__label--small"><span>googleDrive.folder_id</span><span class="control__required">common.optional</span>
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <div class="form-input">
+            <!--v-if-->
+            <div class="form-input__wrapper"><input id="v-0-0-2" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="" autocomplete="" maxlength="255" value="folder">
+              <!--v-if-->
+              <!--v-if-->
+            </div>
+            <!--v-if-->
+          </div>
+        </div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-3" class="control__label control__label--small"><span>googleDrive.mime_type</span><span class="control__required">common.optional</span>
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <div class="form-input">
+            <!--v-if-->
+            <div class="form-input__wrapper"><input id="v-0-0-3" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="googleDrive.mimeHint" autocomplete="" maxlength="255" value="text/plain">
+              <!--v-if-->
+              <!--v-if-->
+            </div>
+            <!--v-if-->
+          </div>
+        </div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+</form>"
+`;
+
+exports[`Google Drive services > configures updated_file using fixed filters 1`] = `
+"<form>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-0" class="control__label control__label--small"><span>smtpEmailForm.integrationDropdownLabel</span>
+      <!--v-if-->
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper"></div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <!--v-if-->
+  <p>googleDrive.triggerHelp</p>
+  <!--v-if-->
+  <p>googleDrive.updatedHelp</p>
+  <p>googleDrive.readHelp</p>
+  <!--v-if-->
+  <!--v-if-->
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-1" class="control__label control__label--small"><span>googleDrive.drive_id</span><span class="control__required">common.optional</span>
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <div class="form-input">
+            <!--v-if-->
+            <div class="form-input__wrapper"><input id="v-0-0-1" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="" autocomplete="" maxlength="255" value="shared">
+              <!--v-if-->
+              <!--v-if-->
+            </div>
+            <!--v-if-->
+          </div>
+        </div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-2" class="control__label control__label--small"><span>googleDrive.folder_id</span><span class="control__required">common.optional</span>
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <div class="form-input">
+            <!--v-if-->
+            <div class="form-input__wrapper"><input id="v-0-0-2" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="" autocomplete="" maxlength="255" value="folder">
+              <!--v-if-->
+              <!--v-if-->
+            </div>
+            <!--v-if-->
+          </div>
+        </div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-3" class="control__label control__label--small"><span>googleDrive.mime_type</span><span class="control__required">common.optional</span>
+      <!--v-if-->
+      <!--v-if-->
+    </label>
+    <div class="control__wrapper">
+      <div class="control__elements">
+        <div class="control__elements-wrapper">
+          <div class="form-input">
+            <!--v-if-->
+            <div class="form-input__wrapper"><input id="v-0-0-3" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="googleDrive.mimeHint" autocomplete="" maxlength="255" value="text/plain">
+              <!--v-if-->
+              <!--v-if-->
+            </div>
+            <!--v-if-->
+          </div>
+        </div>
+        <!--v-if-->
+      </div>
+      <!--v-if-->
+    </div>
+  </div>
+</form>"
+`;

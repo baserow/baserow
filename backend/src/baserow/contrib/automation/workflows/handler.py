@@ -361,6 +361,13 @@ class AutomationWorkflowHandler:
                 if published_workflow := self.get_published_workflow_for_update(
                     workflow
                 ):
+                    if published_workflow.state != state and (
+                        trigger := published_workflow.get_trigger()
+                    ):
+                        service = trigger.service.specific
+                        service.get_type().on_activation_change(
+                            service, state == WorkflowState.LIVE
+                        )
                     published_workflow.state = WorkflowState(state)
                     published_workflow.save(update_fields=["state"])
 

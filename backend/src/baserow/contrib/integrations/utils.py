@@ -47,7 +47,9 @@ from baserow.core.services.exceptions import (
 )
 
 
-def _read_body(response, request_deadline: "_RequestDeadline") -> None:
+def _read_body(
+    response, request_deadline: "_RequestDeadline", response_limit=None
+) -> None:
     """
     Pulls the body in with a ceiling on its size and a deadline on how long it
     may take, and hangs up on an endpoint that goes past either.
@@ -61,6 +63,7 @@ def _read_body(response, request_deadline: "_RequestDeadline") -> None:
     row.
 
     :param response: The streamed response.
+    :param response_limit: A stricter per-operation ceiling in bytes.
     :param request_deadline: The request the response belongs to: the body
         must have arrived by its deadline, and its watchdog may hang up mid
         read.
@@ -76,6 +79,8 @@ def _read_body(response, request_deadline: "_RequestDeadline") -> None:
     # corrupt answer onto a message the caller can use, and the deadline below
     # would never be armed either.
     max_bytes = settings.INTEGRATIONS_HTTP_MAX_RESPONSE_BYTES or None
+    if response_limit is not None:
+        max_bytes = min(max_bytes or response_limit, response_limit)
 
     content = bytearray()
 
@@ -628,6 +633,7 @@ def send_http_request(
     refuse_private_addresses: bool = False,
     send_netrc_credentials: bool = True,
     redirects_stay_on_base_url: Optional[str] = None,
+    response_limit: Optional[int] = None,
     **kwargs,
 ) -> requests.Response:
     """
@@ -648,6 +654,7 @@ def send_http_request(
     :param redirects_stay_on_base_url: Only follow a redirect to this base URL,
         or below it, for a request carrying the key of an HTTP authentication
         integration.
+    :param response_limit: Optional stricter ceiling in decompressed bytes.
     :param kwargs: Anything else `requests.Session.request` accepts, except
         `timeout`, `stream` and `hooks`, which this function sets itself and
         must not be passed in.
@@ -675,7 +682,7 @@ def send_http_request(
         # deadline and no size ceiling. Hooks run first, so reading it here
         # puts it under both.
         if response.is_redirect:
-            _read_body(response, request_deadline)
+            _read_body(response, request_deadline, response_limit)
             if redirects_stay_on_host:
                 _check_redirect_stays_on_host(response)
             if redirects_stay_on_base_url is not None:
@@ -705,7 +712,7 @@ def send_http_request(
         # A redirect that ends up the final response was already read by the
         # hook; reading again would find the socket empty.
         if not response._content_consumed:
-            _read_body(response, request_deadline)
+            _read_body(response, request_deadline, response_limit)
     finally:
         _current_request_deadline.reset(token)
         request_deadline.finish()

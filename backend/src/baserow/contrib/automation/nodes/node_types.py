@@ -38,6 +38,15 @@ from baserow.contrib.automation.nodes.models import (
     CoreSMTPEmailActionNode,
     CoreStartWorkflowActionNode,
     CoreWaitActionNode,
+    GoogleDriveCopyFileActionNode,
+    GoogleDriveCreateFolderActionNode,
+    GoogleDriveDownloadFileActionNode,
+    GoogleDriveExportFileActionNode,
+    GoogleDriveGetFileActionNode,
+    GoogleDriveListFilesActionNode,
+    GoogleDriveNewFileTriggerNode,
+    GoogleDriveUpdatedFileTriggerNode,
+    GoogleDriveUploadFileActionNode,
     GoogleGmailSendEmailActionNode,
     LocalBaserowAggregateRowsActionNode,
     LocalBaserowCreateRowActionNode,
@@ -76,6 +85,19 @@ from baserow.contrib.integrations.core.service_types import (
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
     CoreWaitServiceType,
+)
+from baserow.contrib.integrations.google.drive_service_types import (
+    GoogleDriveCopyFileServiceType,
+    GoogleDriveCreateFolderServiceType,
+    GoogleDriveDownloadFileServiceType,
+    GoogleDriveExportFileServiceType,
+    GoogleDriveGetFileServiceType,
+    GoogleDriveListFilesServiceType,
+    GoogleDriveUploadFileServiceType,
+)
+from baserow.contrib.integrations.google.drive_triggers import (
+    GoogleDriveNewFileServiceType,
+    GoogleDriveUpdatedFileServiceType,
 )
 from baserow.contrib.integrations.google.service_types import (
     GoogleGmailSendEmailServiceType,
@@ -1061,3 +1083,115 @@ class GoogleGmailSendEmailActionNodeType(AutomationActionNodeType):
                 GoogleGmailSendEmailServiceType.model_class, integration=None
             )
         }
+
+
+class GoogleDriveListFilesActionNodeType(AutomationActionNodeType):
+    type = GoogleDriveListFilesServiceType.type
+    model_class = GoogleDriveListFilesActionNode
+    service_type = GoogleDriveListFilesServiceType.type
+    display_name = _("Google Drive list files")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveListFilesServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveGetFileActionNodeType(AutomationActionNodeType):
+    type = GoogleDriveGetFileServiceType.type
+    model_class = GoogleDriveGetFileActionNode
+    service_type = GoogleDriveGetFileServiceType.type
+    display_name = _("Google Drive get file")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveGetFileServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveDownloadFileActionNodeType(AutomationActionNodeType):
+    type = GoogleDriveDownloadFileServiceType.type
+    model_class = GoogleDriveDownloadFileActionNode
+    service_type = GoogleDriveDownloadFileServiceType.type
+    display_name = _("Google Drive download file")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveDownloadFileServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveExportFileActionNodeType(AutomationActionNodeType):
+    type = GoogleDriveExportFileServiceType.type
+    model_class = GoogleDriveExportFileActionNode
+    service_type = GoogleDriveExportFileServiceType.type
+    display_name = _("Google Drive export file")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveExportFileServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveUploadFileActionNodeType(AutomationActionNodeType):
+    type = GoogleDriveUploadFileServiceType.type
+    model_class = GoogleDriveUploadFileActionNode
+    service_type = GoogleDriveUploadFileServiceType.type
+    display_name = _("Google Drive upload file")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveUploadFileServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveCopyFileActionNodeType(AutomationActionNodeType):
+    type = GoogleDriveCopyFileServiceType.type
+    model_class = GoogleDriveCopyFileActionNode
+    service_type = GoogleDriveCopyFileServiceType.type
+    display_name = _("Google Drive copy file")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveCopyFileServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveCreateFolderActionNodeType(AutomationActionNodeType):
+    type = GoogleDriveCreateFolderServiceType.type
+    model_class = GoogleDriveCreateFolderActionNode
+    service_type = GoogleDriveCreateFolderServiceType.type
+    display_name = _("Google Drive create folder")
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveCreateFolderServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveNewFileTriggerNodeType(AutomationTriggerNodeType):
+    type = GoogleDriveNewFileServiceType.type
+    model_class = GoogleDriveNewFileTriggerNode
+    service_type = GoogleDriveNewFileServiceType.type
+    display_name = _("Google Drive new file")
+
+
+class GoogleDriveUpdatedFileTriggerNodeType(AutomationTriggerNodeType):
+    type = GoogleDriveUpdatedFileServiceType.type
+    model_class = GoogleDriveUpdatedFileTriggerNode
+    service_type = GoogleDriveUpdatedFileServiceType.type
+    display_name = _("Google Drive updated file")

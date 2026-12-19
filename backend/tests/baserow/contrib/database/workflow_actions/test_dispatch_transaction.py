@@ -193,6 +193,15 @@ def test_only_services_that_reach_outside_are_external():
 
     assert external == {
         "google_gmail_send_email",
+        "google_drive_list_files",
+        "google_drive_get_file",
+        "google_drive_download_file",
+        "google_drive_export_file",
+        "google_drive_upload_file",
+        "google_drive_copy_file",
+        "google_drive_create_folder",
+        "google_drive_new_file",
+        "google_drive_updated_file",
         "http_request",
         "http_get",
         "smtp_email",
