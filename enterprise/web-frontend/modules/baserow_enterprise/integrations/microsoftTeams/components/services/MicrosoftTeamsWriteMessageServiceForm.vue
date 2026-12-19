@@ -87,7 +87,7 @@
         small-label
         required
         class="margin-bottom-2"
-        :class="{ 'microsoft-teams-destination': pickersAvailable }"
+        :class="{ 'integration-formula-picker': pickersAvailable }"
         :error-message="teams.error"
       >
         <InjectedFormulaInput
@@ -126,7 +126,7 @@
             #mode-toggle="{ mode, toggle, disabled }"
           >
             <ButtonText
-              class="microsoft-teams-destination__toggle"
+              class="integration-formula-picker__toggle"
               size="small"
               button-type="button"
               :disabled="disabled"
@@ -147,7 +147,7 @@
         small-label
         required
         class="margin-bottom-2"
-        :class="{ 'microsoft-teams-destination': pickersAvailable }"
+        :class="{ 'integration-formula-picker': pickersAvailable }"
         :error-message="channels.error"
         :helper-text="
           pickersAvailable && hasDynamicTeam && !isFormula('channel_id')
@@ -199,7 +199,7 @@
             #mode-toggle="{ mode, toggle, disabled }"
           >
             <ButtonText
-              class="microsoft-teams-destination__toggle"
+              class="integration-formula-picker__toggle"
               size="small"
               button-type="button"
               :disabled="disabled"
@@ -224,7 +224,7 @@
       small-label
       required
       class="margin-bottom-2"
-      :class="{ 'microsoft-teams-destination': pickersAvailable }"
+      :class="{ 'integration-formula-picker': pickersAvailable }"
       :error-message="chats.error"
     >
       <InjectedFormulaInput
@@ -263,7 +263,7 @@
           #mode-toggle="{ mode, toggle, disabled }"
         >
           <ButtonText
-            class="microsoft-teams-destination__toggle"
+            class="integration-formula-picker__toggle"
             size="small"
             button-type="button"
             :disabled="disabled"

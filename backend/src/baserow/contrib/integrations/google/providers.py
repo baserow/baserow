@@ -48,6 +48,13 @@ class GoogleOAuthProvider(OAuthProvider):
             return OAuthClient(integration.client_id, integration.client_secret)
         return self.get_instance_client()
 
+    def missing_scopes(self, granted, required) -> list[str]:
+        """A Sheets write grant also authorizes Sheets read-only operations."""
+        granted = self.normalize_scopes(granted)
+        if "https://www.googleapis.com/auth/spreadsheets" in granted:
+            granted.append("https://www.googleapis.com/auth/spreadsheets.readonly")
+        return super().missing_scopes(granted, required)
+
     def get_authorization_endpoint(self, client: OAuthClient) -> str:
         return "https://accounts.google.com/o/oauth2/v2/auth"
 
