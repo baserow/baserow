@@ -105,8 +105,15 @@ export function pageContentToJSON(content) {
       Uint8Array.from(atob(content), (char) => char.charCodeAt(0))
     )
   }
-  return yXmlFragmentToProsemirrorJSON(doc.getXmlFragment('default'))
+  return pageDocToJSON(doc)
 }
+
+/**
+ * @param doc The Yjs document of a page.
+ * @return The ProseMirror JSON of the page.
+ */
+export const pageDocToJSON = (doc) =>
+  yXmlFragmentToProsemirrorJSON(doc.getXmlFragment('default'))
 
 /**
  * @return A file name for the page's Markdown, its title without characters

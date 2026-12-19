@@ -206,7 +206,16 @@ def get_page_text(content: bytes | Doc) -> str:
     """
 
     doc = load_doc(content)
-    lines = (_text_of(element) for element in iter_elements(doc))
+    lines = []
+    for element in iter_elements(doc):
+        if element.tag == "docsImage":
+            # Images have no text of their own, but people search their captions.
+            for name in ("caption", "alt"):
+                value = element.attributes.get(name)
+                if isinstance(value, str):
+                    lines.append(value.strip())
+        else:
+            lines.append(_text_of(element))
     return "\n".join(line for line in lines if line)[:MAX_PAGE_TEXT_LENGTH]
 
 

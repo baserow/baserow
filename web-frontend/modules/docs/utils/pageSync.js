@@ -47,6 +47,8 @@ export class DocsPageSync {
     this.destroyed = false
     // The current URL of each image file on the page, by file name.
     this.imageUrls = {}
+    // Whether the saved content is in `doc`, so it shows the whole page.
+    this.loaded = false
     this.onUpdate = (update, origin) => {
       if (origin !== REMOTE && !this.readOnly) {
         this.pending.push(update)
@@ -68,6 +70,7 @@ export class DocsPageSync {
     if (data.content && !this.destroyed) {
       Y.applyUpdate(this.doc, fromBase64(data.content), REMOTE)
     }
+    this.loaded = true
   }
 
   applyRemoteUpdate(update) {
@@ -225,6 +228,12 @@ export class DocsPageSync {
     this.doc.destroy()
   }
 }
+
+/**
+ * @return The sync of the page if it's open in this browser. Its document has
+ *   edits that may not be saved yet.
+ */
+export const getOpenPageSync = (pageId) => openPages.get(pageId)
 
 export const registerRealtimeEvents = (realtime) => {
   realtime.registerEvent('docs_page_content_updated', (context, data) => {

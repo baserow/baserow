@@ -166,6 +166,10 @@ def test_docs_are_hidden_and_not_duplicated_without_the_feature_flag(
     workspace = data_fixture.create_workspace(user=user)
     database = data_fixture.create_database_application(workspace=workspace)
     docs = data_fixture.create_docs_application(user=user, workspace=workspace)
+    page = DocsPage.objects.create(docs=docs, order=1)
+    TrashHandler.trash(user, workspace, docs, page)
+    trashed_docs = data_fixture.create_docs_application(workspace=workspace)
+    TrashHandler.trash(user, workspace, trashed_docs, trashed_docs)
 
     def listed_ids():
         response = api_client.get(
@@ -187,8 +191,17 @@ def test_docs_are_hidden_and_not_duplicated_without_the_feature_flag(
         assert response.json()["error"] == "ERROR_FEATURE_DISABLED"
         with pytest.raises(FeatureDisabledException):
             CoreHandler().duplicate_application(user, docs)
+        [trash] = TrashHandler.get_trash_structure(user)["workspaces"]
+        assert [app.id for app in trash["applications"]] == [database.id]
+        with pytest.raises(FeatureDisabledException):
+            TrashHandler.restore_item(user, "docs_page", page.id)
+        with pytest.raises(FeatureDisabledException):
+            TrashHandler.restore_item(user, "application", trashed_docs.id)
 
     assert listed_ids() == [database.id, docs.id]
+    TrashHandler.restore_item(user, "docs_page", page.id)
+    TrashHandler.restore_item(user, "application", trashed_docs.id)
+    assert listed_ids() == [database.id, docs.id, trashed_docs.id]
 
 
 @pytest.mark.django_db
@@ -560,6 +573,7 @@ def test_pages_are_found_by_title_and_text(api_client, data_fixture):
     in_text = DocsPage.objects.create(docs=docs, title="", order=1)
     in_title = DocsPage.objects.create(docs=docs, title="Laptop setup", order=2)
     trashed = DocsPage.objects.create(docs=docs, title="Old laptop", order=3)
+    in_caption = DocsPage.objects.create(docs=docs, title="Desk photos", order=4)
     TrashHandler.trash(user, docs.workspace, docs, trashed)
     long_intro = "Welcome aboard. " * 10
     post_update(
@@ -568,6 +582,11 @@ def test_pages_are_found_by_title_and_text(api_client, data_fixture):
         in_text.id,
         add_paragraph(Doc(), f"{long_intro}Pick up your LAPTOP at the desk."),
     )
+    image_doc = Doc()
+    image_doc.get("default", type=XmlFragment).children.append(
+        XmlElement("docsImage", {"caption": "A laptop on the desk", "alt": ""})
+    )
+    post_update(api_client, token, in_caption.id, image_doc.get_update())
     url = reverse(
         "api:search:workspace_search", kwargs={"workspace_id": docs.workspace_id}
     )
@@ -578,7 +597,7 @@ def test_pages_are_found_by_title_and_text(api_client, data_fixture):
 
     # Title matches come first; the text shown starts near the match. Neither
     # the untitled page nor the page without text breaks the results.
-    assert [r["title"] for r in results] == ["Laptop setup", "Untitled"]
+    assert [r["title"] for r in results] == ["Laptop setup", "Untitled", "Desk photos"]
     assert results[1]["subtitle"] == "Handbook"
     assert results[1]["metadata"]["page_id"] == in_text.id
     assert "Pick up your LAPTOP" in results[1]["description"]

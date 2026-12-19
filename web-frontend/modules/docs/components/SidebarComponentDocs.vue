@@ -85,8 +85,10 @@ import { getDocsPages } from '@baserow/modules/docs/editor/pageLink'
 import {
   markdownFileName,
   pageContentToJSON,
+  pageDocToJSON,
   pageJSONToMarkdown,
 } from '@baserow/modules/docs/utils/markdown'
+import { getOpenPageSync } from '@baserow/modules/docs/utils/pageSync'
 
 const props = defineProps({
   application: { type: Object, required: true },
@@ -107,15 +109,27 @@ function openPageMenu(page, trigger) {
   pageContext.value.toggle(trigger, 'bottom', 'right', 0)
 }
 
-// Downloads the saved page as `<title>.md`. Links to other pages point at
-// them in Baserow.
+// Returns the page as it is in the editor when it's open here, with edits that
+// may not be saved yet, else as it's saved. Image URLs are always fetched,
+// because the ones the editor got when it opened can have expired.
+async function getPageJSON(pageId) {
+  const { data } = await service.getContent(pageId)
+  const open = getOpenPageSync(pageId)
+  const json = open?.loaded
+    ? pageDocToJSON(open.doc)
+    : pageContentToJSON(data.content)
+  return { json, imageUrls: data.image_urls }
+}
+
+// Downloads the page as `<title>.md`. Links to other pages point at them in
+// Baserow.
 async function exportMarkdown(page) {
   pageContext.value.hide()
   try {
-    const { data } = await service.getContent(page.id)
-    const markdown = pageJSONToMarkdown(pageContentToJSON(data.content), {
+    const { json, imageUrls } = await getPageJSON(page.id)
+    const markdown = pageJSONToMarkdown(json, {
       i18n: $i18n,
-      imageUrls: data.image_urls,
+      imageUrls,
       getPages: () => getDocsPages(store, props.application.id),
       getPageUrl: (linked) =>
         new URL(
