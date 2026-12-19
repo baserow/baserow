@@ -31,6 +31,7 @@ from baserow.contrib.database.rows.actions import (
     UpdateRowsActionType,
 )
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.tokens.handler import TokenHandler
 from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.models import (
     GalleryViewFieldOptions,
@@ -3651,6 +3652,56 @@ def test_editor_batch_update_response_includes_hidden_rows(
     )
     assert response.status_code == HTTP_200_OK
     assert response.json()["metadata"]["hidden_row_ids"] == [row_1.id]
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("can_read", [True, False])
+def test_batch_update_response_excludes_hidden_rows_if_token_cannot_read(
+    api_client, enterprise_data_fixture, restricted_view_editor_setup, can_read
+):
+    admin, _, _, table, name_field, view = restricted_view_editor_setup
+    workspace = table.database.workspace
+    enterprise_data_fixture.create_view_filter(
+        view=view, field=name_field, type="equal", value="keep"
+    )
+    row = RowHandler().create_row(
+        admin, table, values={f"field_{name_field.id}": "drop"}
+    )
+    table_editor = enterprise_data_fixture.create_user()
+    enterprise_data_fixture.create_user_workspace(
+        user=table_editor, workspace=workspace, permissions="BUILDER"
+    )
+    RoleAssignmentHandler().assign_role(
+        table_editor,
+        workspace,
+        role=Role.objects.get(uid="EDITOR"),
+        scope=table,
+    )
+    token = TokenHandler().create_token(table_editor, workspace, "Token")
+    TokenHandler().update_token_permissions(
+        table_editor,
+        token,
+        create=False,
+        read=[table] if can_read else False,
+        update=[table],
+        delete=False,
+    )
+
+    url = reverse("api:database:rows:batch", kwargs={"table_id": table.id})
+    response = api_client.patch(
+        f"{url}?include_metadata=true&view={view.id}",
+        {"items": [{"id": row.id}]},
+        format="json",
+        HTTP_AUTHORIZATION=f"Token {token.key}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    metadata = response.json()["metadata"]
+    if can_read:
+        assert metadata["hidden_row_ids"] == [row.id]
+    else:
+        assert "hidden_row_ids" not in metadata
 
 
 @pytest.mark.django_db

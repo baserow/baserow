@@ -227,7 +227,7 @@
     "items": "An array of row ids that should be deleted."
   },
   "apiDocsTableMoveRow": {
-    "description": "Moves an existing {name} row before another row. If no `before_id` is provided, then the row will be moved to the end of the table.",
+    "description": "Moves an existing {name} row before another row. If no `before_id` is provided, then the row will be moved to the end of the table. If the database token does not have read permission, only the `id` of the row is returned.",
     "rowId": "Moves the row related to the value.",
     "before": "Moves the row related to the given `row_id` before the row related to the provided value. If not provided, then the row will be moved to the end."
   },
@@ -240,12 +240,12 @@
     "url": "The URL you would like Baserow to download and upload on your behalf."
   },
   "apiDocsTableUpdateRow": {
-    "description": "Updates an existing {name} row.",
+    "description": "Updates an existing {name} row. If the database token does not have read permission, only the id of the row is returned.",
     "rowId": "The unique identifier of the row that needs to be updated.",
     "before": "If provided then the newly created row will be positioned before the row with the provided id."
   },
   "apiDocsTableUpdateRows": {
-    "description": "Updates existing {name} rows.",
+    "description": "Updates existing {name} rows. If the database token does not have read permission, only the id of each row is returned.",
     "id": "The row id."
   },
   "apiDocsTableCreateRow": {
