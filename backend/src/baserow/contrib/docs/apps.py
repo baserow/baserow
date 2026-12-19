@@ -10,7 +10,7 @@ class DocsConfig(AppConfig):
             object_scope_type_registry,
             operation_type_registry,
         )
-        from baserow.ws.registries import page_registry
+        from baserow.ws.registries import page_registry, presence_focus_type_registry
 
         from .application_types import DocsApplicationType
         from .object_scopes import DocsObjectScopeType
@@ -23,6 +23,7 @@ class DocsConfig(AppConfig):
             UpdateDocsPageOperationType,
         )
         from .ws.pages import DocsPageType
+        from .ws.presence_focus_types import DocsPageFocusType
 
         application_type_registry.register(DocsApplicationType())
         object_scope_type_registry.register(DocsObjectScopeType())
@@ -33,6 +34,7 @@ class DocsConfig(AppConfig):
         operation_type_registry.register(OrderDocsPagesOperationType())
         operation_type_registry.register(RestoreDocsPageOperationType())
         page_registry.register(DocsPageType())
+        presence_focus_type_registry.register(DocsPageFocusType())
 
         from baserow.core.action.registries import action_type_registry
         from baserow.core.trash.registries import trash_item_type_registry

@@ -1,6 +1,7 @@
 <template>
   <div ref="scroll" class="docs-page">
     <div class="docs-page__body">
+      <DocsPagePresence :others="presenceOthers" />
       <div v-if="status" class="docs-page__status" role="status">
         {{ status }}
       </div>
@@ -43,10 +44,13 @@
       <div v-if="editor && editable">
         <RichTextEditorBubbleMenu
           :editor="editor"
-          :visible="!tableMenuOpen && !blockSelected"
+          :visible="!tableMenuOpen && !blockMenuOpen && !blockSelected"
           :scroll-target="scrollElement"
-        />
+        >
+          <DocsColorMenu :editor="editor" />
+        </RichTextEditorBubbleMenu>
         <DocsTableMenu :editor="editor" />
+        <DocsBlockHandle :editor="editor" @menu-open="blockMenuOpen = $event" />
         <DocsTableHandles
           :editor="editor"
           @menu-open="tableMenuOpen = $event"
@@ -86,9 +90,29 @@ import { getSelectableCollaborators } from '@baserow/modules/core/utils/collabor
 import { DocsPageSync } from '@baserow/modules/docs/utils/pageSync'
 import { createSlashCommands } from '@baserow/modules/docs/editor/slashCommands'
 import { DatabaseView } from '@baserow/modules/docs/editor/databaseView'
+import { DocsImageNode } from '@baserow/modules/docs/editor/docsImage'
+import {
+  PageLinkNode,
+  getDocsPages,
+} from '@baserow/modules/docs/editor/pageLink'
 import { DocsEditor } from '@baserow/modules/docs/editor/docsEditor'
 import DocsTableMenu from '@baserow/modules/docs/components/DocsTableMenu'
 import DocsTableHandles from '@baserow/modules/docs/components/DocsTableHandles'
+import DocsBlockHandle from '@baserow/modules/docs/components/DocsBlockHandle'
+import DocsColorMenu from '@baserow/modules/docs/components/DocsColorMenu'
+import { Callout } from '@baserow/modules/docs/editor/callout'
+import { DocsCodeBlock } from '@baserow/modules/docs/editor/codeBlock'
+import {
+  TextBackground,
+  TextColor,
+} from '@baserow/modules/docs/editor/textColor'
+import {
+  Toggle,
+  ToggleContent,
+  ToggleSummary,
+} from '@baserow/modules/docs/editor/toggle'
+import DocsPagePresence from '@baserow/modules/docs/components/DocsPagePresence'
+import { useDocsPresence } from '@baserow/modules/docs/utils/presence'
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -105,10 +129,14 @@ const scroll = ref(null)
 const scrollElement = ref(null)
 const loading = ref(true)
 const tableMenuOpen = ref(false)
+const blockMenuOpen = ref(false)
 // A whole block, such as a database view, is selected. Text formatting does
 // not apply to it, so the formatting menu stays hidden.
 const blockSelected = ref(false)
 const editor = shallowRef(null)
+// Who else is on the page, and where their cursors are.
+const { others: presenceOthers, extension: presenceExtension } =
+  useDocsPresence({ page: props.page, editor })
 const title = ref(null)
 const loadFailed = ref(false)
 // Why the backend refused an edit. Later edits build on the refused one, so
@@ -186,14 +214,32 @@ function onLeave(event) {
 
 // Whether the document has elements the editor's schema doesn't know, which
 // it would remove from the document when it shows it.
+// Text with a formatting it doesn't know, like a newer colour, would even be
+// removed as a whole.
 function hasUnknownElements(fragment, schema) {
   return fragment
     .toArray()
-    .some(
-      (child) =>
-        child instanceof Y.XmlElement &&
-        (!schema.nodes[child.nodeName] || hasUnknownElements(child, schema))
+    .some((child) =>
+      child instanceof Y.XmlElement
+        ? !schema.nodes[child.nodeName] || hasUnknownElements(child, schema)
+        : child instanceof Y.XmlText && hasUnknownMarks(child, schema)
     )
+}
+
+function hasUnknownMarks(text, schema) {
+  return text.toDelta().some(({ attributes }) =>
+    Object.keys(attributes ?? {}).some(
+      // Overlapping marks of one type get a `--hash` suffix (y-tiptap).
+      (name) => !schema.marks[name.replace(/--[a-zA-Z0-9+/=]{8}$/, '')]
+    )
+  )
+}
+
+function stopOnUnknownContent() {
+  if (unknownBlocks.value) return
+  unknownBlocks.value = true
+  sync.readOnly = true
+  editor.value?.setEditable(false)
 }
 
 // Asks before closing the tab while edits are still being saved.
@@ -237,7 +283,15 @@ onMounted(async () => {
     ...createRichTextContentExtensions({
       openLinksOnClick: props.readOnly,
       autolink: true,
-    }),
+    }).filter((extension) => extension.name !== 'codeBlock'),
+    // The same `codeBlock` node, with highlighting and a language picker.
+    DocsCodeBlock,
+    Callout,
+    Toggle,
+    ToggleSummary,
+    ToggleContent,
+    TextColor,
+    TextBackground,
     Dropcursor,
     Gapcursor,
     // Keeps a paragraph after a last table or block, to type below it.
@@ -248,6 +302,18 @@ onMounted(async () => {
     }),
     createSlashCommands($i18n),
     DatabaseView.configure({ workspaceId: props.workspaceId }),
+    DocsImageNode.configure({
+      client: $client,
+      store: $store,
+      i18n: $i18n,
+      imageUrls: sync.imageUrls,
+    }),
+    // Typing [[ links another page of these docs.
+    PageLinkNode.configure({
+      i18n: $i18n,
+      getPages: () => getDocsPages($store, props.page.docs_id),
+    }),
+    presenceExtension,
     // Typing @ tags a workspace member, who the backend then notifies.
     createMention({
       loggedUserId: $store.getters['auth/getUserId'],
@@ -257,23 +323,25 @@ onMounted(async () => {
       }),
     }),
     // Replaces the editor's own history: undo only reverts your own edits.
-    Collaboration.configure({ document: sync.doc }),
+    // Content from a newer version that this one can't show is skipped
+    // instead of deleted, and the page stops taking edits, so nothing removes
+    // it for everyone. This covers blocks, formatting and embeds that arrive
+    // while the page is open.
+    Collaboration.configure({
+      document: sync.doc,
+      ySyncOptions: { onInvalidContent: stopOnUnknownContent },
+    }),
   ]
-  const schema = getSchema(extensions)
-  const fragment = sync.doc.getXmlFragment('default')
-  const checkUnknownBlocks = () => {
-    if (!unknownBlocks.value && hasUnknownElements(fragment, schema)) {
-      unknownBlocks.value = true
-      sync.readOnly = true
-      editor.value?.setEditable(false)
-    }
+  // Checked before the editor opens too, so nothing it adds on open, like the
+  // trailing paragraph, is sent for a page it can't fully show.
+  if (
+    hasUnknownElements(
+      sync.doc.getXmlFragment('default'),
+      getSchema(extensions)
+    )
+  ) {
+    stopOnUnknownContent()
   }
-  checkUnknownBlocks()
-  // Someone on a newer version can add such blocks while the page is open.
-  // This runs before the editor sees them, so removing them isn't sent.
-  sync.doc.on('beforeObserverCalls', (transaction) => {
-    if (!transaction.local) checkUnknownBlocks()
-  })
   editor.value = new DocsEditor({
     editable: editable.value,
     editorProps: {

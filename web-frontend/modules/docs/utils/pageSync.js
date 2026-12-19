@@ -45,6 +45,8 @@ export class DocsPageSync {
     // Called when `hasUnsavedChanges` may have changed.
     this.onChange = null
     this.destroyed = false
+    // The current URL of each image file on the page, by file name.
+    this.imageUrls = {}
     this.onUpdate = (update, origin) => {
       if (origin !== REMOTE && !this.readOnly) {
         this.pending.push(update)
@@ -62,6 +64,7 @@ export class DocsPageSync {
    */
   async load() {
     const { data } = await this.service.getContent(this.pageId)
+    Object.assign(this.imageUrls, data.image_urls)
     if (data.content && !this.destroyed) {
       Y.applyUpdate(this.doc, fromBase64(data.content), REMOTE)
     }
@@ -86,13 +89,25 @@ export class DocsPageSync {
    */
   flush(keepalive = false) {
     if (!this.inFlight && !this.refused && this.pending.length > 0) {
-      this.inFlight = this.send(keepalive).finally(() => {
-        this.inFlight = null
-        this.onChange?.()
-      })
-      this.onChange?.()
+      this.track(this.send(keepalive))
     }
     return this.inFlight ?? Promise.resolve()
+  }
+
+  // Makes `promise` the running request, so the next send waits for it.
+  track(promise) {
+    const tracked = promise.finally(() => {
+      if (this.inFlight === tracked) {
+        this.inFlight = null
+        // Edits typed while it ran waited for it.
+        if (this.pending.length > 0) {
+          this.scheduleFlush(FLUSH_DELAY_MS)
+        }
+      }
+      this.onChange?.()
+    })
+    this.inFlight = tracked
+    this.onChange?.()
   }
 
   /**
@@ -102,7 +117,13 @@ export class DocsPageSync {
   flushBeforeLeaving() {
     clearTimeout(this.flushTimeout)
     this.flushTimeout = null
-    if (this.refused || (this.pending.length === 0 && !this.sending)) {
+    // Hiding and closing a tab both call this, so the second call has
+    // nothing new to send.
+    if (
+      this.refused ||
+      (this.pending.length === 0 &&
+        (!this.sending || this.sending === this.resent))
+    ) {
       return
     }
     if (!this.sending) {
@@ -112,9 +133,15 @@ export class DocsPageSync {
     // The running request may be cancelled when the tab closes, and the send
     // only picks up newer edits after it. Updates can be applied twice, so
     // its update goes out again along with them.
+    // The next send waits for both requests, so its edits, which build on
+    // these, never arrive first.
+    this.resent = this.sending
     const update = Y.mergeUpdates([this.sending, ...this.pending])
     this.pending = []
-    this.post(update, true)
+    const running = this.inFlight
+    this.track(
+      Promise.all([running, this.post(update, true, false)]).then(() => {})
+    )
   }
 
   async send(keepalive = false) {
@@ -135,14 +162,26 @@ export class DocsPageSync {
   }
 
   /** Sends one update, and returns whether it was saved. */
-  async post(update, keepalive = false) {
-    this.sending = update
+  async post(update, keepalive = false, trackSending = true) {
+    if (trackSending) {
+      this.sending = update
+    }
     try {
       await this.service.sendUpdate(this.pageId, toBase64(update), keepalive)
+      this.resynced = false
       return true
     } catch (error) {
       this.pending.unshift(update)
       const status = error.response?.status
+      // The backend misses an edit this one builds on, for example one sent
+      // by a request that hasn't finished. The whole page carries every edit,
+      // so it's sent once instead.
+      if (status === 409 && !this.resynced) {
+        this.resynced = true
+        this.pending = [Y.encodeStateAsUpdate(this.doc)]
+        this.scheduleFlush(FLUSH_DELAY_MS)
+        return false
+      }
       // Throttled or timed out requests succeed when sent again later.
       if (status >= 400 && status < 500 && ![408, 429].includes(status)) {
         // Sending it again would fail the same way, for example after the
@@ -156,7 +195,9 @@ export class DocsPageSync {
       }
       return false
     } finally {
-      this.sending = null
+      if (trackSending) {
+        this.sending = null
+      }
     }
   }
 

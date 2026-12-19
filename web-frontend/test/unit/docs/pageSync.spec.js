@@ -113,6 +113,36 @@ describe('DocsPageSync', () => {
     expect(sync.onError).toHaveBeenCalledWith(error)
   })
 
+  test('sends the whole page once when the backend misses an edit', async () => {
+    const outOfSync = Object.assign(new Error('Out of sync'), {
+      response: { status: 409 },
+    })
+    const client = {
+      post: vi
+        .fn()
+        .mockRejectedValueOnce(outOfSync)
+        .mockResolvedValue({ data: {} }),
+    }
+    const sync = new DocsPageSync(client, 7)
+    sync.onError = vi.fn()
+    const text = sync.doc.getText('t')
+    text.insert(0, 'Earlier')
+    await vi.advanceTimersByTimeAsync(300)
+    text.insert(7, ' later')
+    await vi.advanceTimersByTimeAsync(3000)
+
+    // The retry carries the whole page, so the backend has every edit.
+    const retried = new Y.Doc()
+    const body = client.post.mock.calls.at(-1)[1].content
+    Y.applyUpdate(
+      retried,
+      Uint8Array.from(atob(body), (c) => c.charCodeAt(0))
+    )
+    expect(retried.getText('t').toString()).toBe('Earlier later')
+    expect(sync.onError).not.toHaveBeenCalled()
+    expect(sync.hasUnsavedChanges).toBe(false)
+  })
+
   test('sends a throttled edit again later', async () => {
     const throttled = Object.assign(new Error('Throttled'), {
       response: { status: 429 },

@@ -16,7 +16,25 @@
     "deleted": "This page was deleted by someone else."
   },
   "sidebarComponentDocs": {
-    "createPage": "Add page"
+    "createPage": "Add page",
+    "pageOptions": "Page options",
+    "exportMarkdown": "Export as Markdown"
+  },
+  "docsImage": {
+    "add": "Add an image",
+    "upload": "Upload",
+    "or": "or",
+    "urlPlaceholder": "Paste an image link…",
+    "embed": "Embed",
+    "uploading": "Uploading…",
+    "resize": "Drag to resize",
+    "captionPlaceholder": "Add a caption…",
+    "notAnImageTitle": "Not an image",
+    "notAnImage": "\"{name}\" isn't an image that can be shown."
+  },
+  "docsPageLink": {
+    "pickerLabel": "Link to page",
+    "deleted": "Deleted page"
   },
   "docsPageMentionNotification": {
     "title": "{sender} mentioned you in {pageTitle} in {docsName}",
@@ -35,7 +53,46 @@
     "quote": "Quote",
     "code": "Code",
     "divider": "Divider",
-    "databaseView": "Database view"
+    "databaseView": "Database view",
+    "image": "Image",
+    "pageLink": "Link to page",
+    "callout": "Callout",
+    "toggle": "Toggle"
+  },
+  "docsCallout": {
+    "options": "Callout icon and color",
+    "icon": "Icon",
+    "color": "Color"
+  },
+  "docsToggle": {
+    "open": "Open toggle",
+    "close": "Close toggle"
+  },
+  "docsCodeBlock": {
+    "language": "Code language",
+    "plainText": "Plain text"
+  },
+  "docsColorMenu": {
+    "color": "Color",
+    "textColor": "Text color",
+    "textBackground": "Background color"
+  },
+  "docsColor": {
+    "default": "Default",
+    "gray": "Gray",
+    "red": "Red",
+    "yellow": "Yellow",
+    "green": "Green",
+    "cyan": "Cyan",
+    "blue": "Blue",
+    "purple": "Purple",
+    "pink": "Pink"
+  },
+  "docsBlockHandle": {
+    "options": "Drag to move, click for options",
+    "duplicate": "Duplicate",
+    "delete": "Delete",
+    "turnInto": "Turn into"
   },
   "docsTableMenu": {
     "options": "Table options",
@@ -66,9 +123,22 @@
     "searchTables": "Search tables",
     "noTablesFound": "No tables found",
     "chooseView": "Choose a view",
-    "noGridViews": "\"{table}\" has no grid view to show. Add one in the table, or choose another table."
+    "noGridViews": "\"{table}\" has no grid view to show. Add one in the table, or choose another table.",
+    "filter": "Filter | 1 filter | {count} filters",
+    "sort": "Sort | 1 sort | {count} sorts",
+    "filtersHint": "These filters only apply to this block, on top of the view's own. The view isn't changed.",
+    "sortsHint": "These sorts only apply to this block, before the view's own. The view isn't changed.",
+    "noFiltersTitle": "No filters in this block",
+    "noFiltersText": "Add a filter to only show the rows that match it.",
+    "noSortsTitle": "No sorts in this block",
+    "noSortsText": "Add a sort to order the rows by a field.",
+    "addFilter": "Add filter",
+    "addSort": "Choose a field to sort by"
   },
   "trashType": {
     "docs_page": "page"
+  },
+  "docsPresence": {
+    "unknownUser": "Unknown"
   }
 }

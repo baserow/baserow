@@ -25,15 +25,40 @@
             {{ page.title || $t('docsPageEditor.untitled') }}
           </nuxt-link>
           <a
-            v-if="can('docs.delete_page') && orderedPages.length > 1"
             class="tree__options"
-            :title="$t('action.delete')"
-            @click="deletePage(page)"
+            :title="$t('sidebarComponentDocs.pageOptions')"
+            @click="openPageMenu(page, $event.currentTarget)"
+            @mousedown.stop
           >
-            <i class="iconoir-bin"></i>
+            <i class="baserow-icon-more-vertical"></i>
           </a>
         </li>
       </ul>
+      <Context ref="pageContext" overflow-scroll max-height-if-outside-viewport>
+        <ul v-if="menuPage" class="context__menu">
+          <li class="context__menu-item">
+            <a
+              class="context__menu-item-link"
+              @click="exportMarkdown(menuPage)"
+            >
+              <i class="context__menu-item-icon iconoir-download"></i>
+              {{ $t('sidebarComponentDocs.exportMarkdown') }}
+            </a>
+          </li>
+          <li
+            v-if="can('docs.delete_page') && orderedPages.length > 1"
+            class="context__menu-item context__menu-item--with-separator"
+          >
+            <a
+              class="context__menu-item-link context__menu-item-link--delete"
+              @click="deletePage(menuPage)"
+            >
+              <i class="context__menu-item-icon iconoir-bin"></i>
+              {{ $t('action.delete') }}
+            </a>
+          </li>
+        </ul>
+      </Context>
       <a
         v-if="can('docs.create_page')"
         class="tree__sub-add"
@@ -47,25 +72,72 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 import { useNuxtApp } from '#imports'
 
 import SidebarApplication from '@baserow/modules/core/components/sidebar/SidebarApplication'
+import Context from '@baserow/modules/core/components/Context'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import DocsService from '@baserow/modules/docs/services/docs'
+import { getDocsPages } from '@baserow/modules/docs/editor/pageLink'
+import {
+  markdownFileName,
+  pageContentToJSON,
+  pageJSONToMarkdown,
+} from '@baserow/modules/docs/utils/markdown'
 
 const props = defineProps({
   application: { type: Object, required: true },
   workspace: { type: Object, required: true },
 })
 
-const { $client, $hasPermission } = useNuxtApp()
+const { $client, $hasPermission, $i18n } = useNuxtApp()
 const store = useStore()
 const route = useRoute()
 const router = useRouter()
 const service = DocsService($client)
+const pageContext = ref(null)
+// The page whose ⋯ menu is open.
+const menuPage = ref(null)
+
+function openPageMenu(page, trigger) {
+  menuPage.value = page
+  pageContext.value.toggle(trigger, 'bottom', 'right', 0)
+}
+
+// Downloads the saved page as `<title>.md`. Links to other pages point at
+// them in Baserow.
+async function exportMarkdown(page) {
+  pageContext.value.hide()
+  try {
+    const { data } = await service.getContent(page.id)
+    const markdown = pageJSONToMarkdown(pageContentToJSON(data.content), {
+      i18n: $i18n,
+      imageUrls: data.image_urls,
+      getPages: () => getDocsPages(store, props.application.id),
+      getPageUrl: (linked) =>
+        new URL(
+          router.resolve({
+            name: 'docs-page',
+            params: { docsId: linked.docs_id, pageId: linked.id },
+          }).href,
+          window.location.origin
+        ).href,
+    })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(
+      new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
+    )
+    link.download = markdownFileName(page.title)
+    link.click()
+    // Later, so the browser has started the download.
+    setTimeout(() => URL.revokeObjectURL(link.href))
+  } catch (error) {
+    notifyIf(error, 'docs')
+  }
+}
 
 const orderedPages = computed(() =>
   [...props.application.pages].sort((a, b) => a.order - b.order || a.id - b.id)
@@ -101,6 +173,7 @@ async function createPage() {
 // The page goes to the trash, so it can be restored from the toast, the trash
 // or with undo.
 async function deletePage(page) {
+  pageContext.value.hide()
   try {
     await service.deletePage(page.id)
     // Moves away first: a page that disappears while open says that someone

@@ -28,6 +28,7 @@ from baserow.contrib.docs.exceptions import (
     DocsPageUpdateOutOfSync,
     InvalidDocsPageUpdate,
 )
+from baserow.contrib.docs.handler import get_image_urls
 from baserow.contrib.docs.service import DocsService
 from baserow.core.action.registries import action_type_registry
 from baserow.core.exceptions import UserNotInWorkspace
@@ -44,6 +45,7 @@ from .errors import (
 )
 from .serializers import (
     CreateDocsPageSerializer,
+    DocsPageContentResponseSerializer,
     DocsPageContentSerializer,
     DocsPageSerializer,
     OrderDocsPagesSerializer,
@@ -165,13 +167,20 @@ class DocsPageContentView(APIView):
     @extend_schema(
         tags=["Docs"],
         operation_id="get_docs_page_content",
-        description="Returns the Yjs state of a page, base64 encoded.",
-        responses={200: DocsPageContentSerializer, **ERROR_RESPONSES},
+        description="Returns the Yjs state of a page, base64 encoded, and the "
+        "current URL of each image on it.",
+        responses={200: DocsPageContentResponseSerializer, **ERROR_RESPONSES},
     )
     @map_exceptions(DOCS_ERRORS)
     def get(self, request, page_id: int):
         page = DocsService().get_page_content(request.user, page_id)
-        return Response({"content": base64.b64encode(bytes(page.content)).decode()})
+        content = bytes(page.content)
+        return Response(
+            {
+                "content": base64.b64encode(content).decode(),
+                "image_urls": get_image_urls(content),
+            }
+        )
 
     @extend_schema(
         tags=["Docs"],

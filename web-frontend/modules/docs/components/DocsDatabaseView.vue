@@ -93,6 +93,70 @@
           </Context>
         </div>
         <Button
+          v-if="editable || filterCount"
+          ref="filterOpener"
+          type="secondary"
+          size="small"
+          icon="iconoir-filter"
+          class="docs-database-view__rule"
+          :class="{ 'docs-database-view__rule--set': filterCount }"
+          :active="filtersOpen"
+          :title="filterLabel"
+          @click="toggleRules(filterOpener, filterContext)"
+        >
+          <span class="docs-database-view__rule-label">
+            {{ filterLabel }}
+          </span>
+        </Button>
+        <Button
+          v-if="editable || sortCount"
+          ref="sortOpener"
+          type="secondary"
+          size="small"
+          icon="iconoir-sort"
+          class="docs-database-view__rule"
+          :class="{ 'docs-database-view__rule--set': sortCount }"
+          :active="sortsOpen"
+          :title="sortLabel"
+          @click="toggleRules(sortOpener, sortContext)"
+        >
+          <span class="docs-database-view__rule-label">
+            {{ sortLabel }}
+          </span>
+        </Button>
+        <Context
+          ref="filterContext"
+          class="filters docs-database-view__rules"
+          max-height-if-outside-viewport
+          :horizontal-viewport-margin="8"
+          @shown="filtersOpen = true"
+          @hidden="filtersOpen = false"
+        >
+          <DocsDatabaseViewFilters
+            :filters="node.attrs.filters ?? []"
+            :filter-type="node.attrs.filterType ?? 'AND'"
+            :fields="allFields"
+            :view="currentView"
+            :read-only="!editable"
+            @update="updateRules"
+          />
+        </Context>
+        <Context
+          ref="sortContext"
+          class="sortings docs-database-view__rules"
+          max-height-if-outside-viewport
+          :horizontal-viewport-margin="8"
+          @shown="sortsOpen = true"
+          @hidden="sortsOpen = false"
+        >
+          <DocsDatabaseViewSorts
+            :sorts="node.attrs.sorts ?? []"
+            :fields="allFields"
+            :read-only="!editable"
+            @update="updateRules({ sorts: $event })"
+          />
+        </Context>
+        <Button
           tag="nuxt-link"
           type="secondary"
           size="small"
@@ -200,9 +264,13 @@ import ViewService from '@baserow/modules/database/services/view'
 import FieldService from '@baserow/modules/database/services/field'
 import GridService from '@baserow/modules/database/services/view/grid'
 import {
+  createFiltersTree,
   filterVisibleFieldsFunction,
   sortFieldsByOrderAndIdFunction,
 } from '@baserow/modules/database/utils/view'
+import { DEFAULT_SORT_TYPE_KEY } from '@baserow/modules/database/constants'
+import DocsDatabaseViewFilters from '@baserow/modules/docs/components/DocsDatabaseViewFilters'
+import DocsDatabaseViewSorts from '@baserow/modules/docs/components/DocsDatabaseViewSorts'
 
 const props = defineProps(nodeViewProps)
 
@@ -328,11 +396,12 @@ const currentTable = computed(() =>
   tables.value.find((t) => t.id === props.node.attrs.tableId)
 )
 
+// With their filters and sorts, which the block's own are added to.
 function fetchGridViews(tableId) {
   return ViewService($client).fetchAll(
     tableId,
-    false,
-    false,
+    true,
+    true,
     false,
     false,
     false,
@@ -342,7 +411,8 @@ function fetchGridViews(tableId) {
 }
 
 // Starts with the table's first grid view; the header lets editors pick
-// another. The view's filters, sorts and hidden fields decide what shows.
+// another. The view's filters, sorts and hidden fields decide what shows,
+// narrowed down by the block's own filters and sorts.
 const pickError = ref('')
 
 async function choose(table) {
@@ -365,6 +435,10 @@ async function choose(table) {
     databaseId: table.databaseId,
     tableId: table.id,
     viewId: data[0].id,
+    // They point at the other table's fields.
+    ...(table.id !== props.node.attrs.tableId
+      ? { filters: [], sorts: [], filterType: 'AND' }
+      : {}),
   })
 }
 
@@ -375,13 +449,146 @@ function chooseView(view) {
   }
 }
 
-async function loadViews() {
-  try {
-    const { data } = await fetchGridViews(props.node.attrs.tableId)
-    views.value = data
-  } catch {
-    views.value = []
+// The last request for the views, which loading rows with the block's own
+// filters and sorts waits for, since the view's are sent along with them.
+let viewsRequest = Promise.resolve()
+
+function loadViews() {
+  const tableId = props.node.attrs.tableId
+  viewsRequest = fetchGridViews(tableId).then(
+    ({ data }) => {
+      if (tableId === props.node.attrs.tableId) views.value = data
+    },
+    () => {
+      if (tableId === props.node.attrs.tableId) views.value = []
+    }
+  )
+  return viewsRequest
+}
+
+const currentView = computed(() =>
+  views.value.find((v) => v.id === props.node.attrs.viewId)
+)
+
+// The block's own filters and sorts. Anyone who can edit the page can change
+// them; readers see them.
+const filtersOpen = ref(false)
+const filterOpener = ref(null)
+const filterContext = ref(null)
+const sortsOpen = ref(false)
+const sortOpener = ref(null)
+const sortContext = ref(null)
+const filterCount = computed(() => props.node.attrs.filters?.length ?? 0)
+const sortCount = computed(() => props.node.attrs.sorts?.length ?? 0)
+const filterLabel = computed(() =>
+  $i18n.t(
+    'docsDatabaseView.filter',
+    { count: filterCount.value },
+    filterCount.value
+  )
+)
+const sortLabel = computed(() =>
+  $i18n.t('docsDatabaseView.sort', { count: sortCount.value }, sortCount.value)
+)
+
+// Takes the button and menu components; the template unwraps their refs.
+function toggleRules(opener, context) {
+  context.toggle(opener.$el, 'bottom', 'right', 4)
+}
+
+function updateRules(values) {
+  if (editable.value) props.updateAttributes(values)
+}
+
+function hasOwnRules() {
+  return filterCount.value > 0 || sortCount.value > 0
+}
+
+/**
+ * The `filters` and `order_by` parameters of the rows request. The API uses
+ * them instead of the view's own filters and sorts, so the view's are sent
+ * too: its filters AND the block's, and the block's sorts before the view's.
+ * Filters and sorts on fields the reader can't see, or that no longer fit
+ * the field's type, are left out, so a changed field doesn't break the block.
+ */
+function rowParams(tableFields) {
+  if (!hasOwnRules()) return {}
+  const view = currentView.value
+  if (!view) throw new Error('The view of the block is not available.')
+  const fieldsById = new Map(tableFields.map((field) => [field.id, field]))
+  const fitsField = ({ field, type }) =>
+    fieldsById.has(field) &&
+    $registry.exists('viewFilter', type) &&
+    $registry.get('viewFilter', type).fieldIsCompatible(fieldsById.get(field))
+  const canSort = ({ field }) =>
+    fieldsById.has(field) &&
+    $registry
+      .get('field', fieldsById.get(field).type)
+      .getCanSortInView(fieldsById.get(field))
+  const params = {}
+
+  const filters = props.node.attrs.filters.filter(fitsField)
+  if (filters.length) {
+    const groups = [
+      {
+        filter_type: props.node.attrs.filterType === 'OR' ? 'OR' : 'AND',
+        filters: filters.map(({ field, type, value }) => ({
+          field,
+          type,
+          value: value ?? '',
+        })),
+        groups: [],
+      },
+    ]
+    if (!view.filters_disabled && view.filters?.length) {
+      groups.unshift(
+        createFiltersTree(
+          view.filter_type,
+          view.filters.filter(fitsField),
+          view.filter_groups
+        ).getFiltersTreeSerialized()
+      )
+    }
+    params.filters = {
+      filters: [JSON.stringify({ filter_type: 'AND', filters: [], groups })],
+    }
   }
+
+  const sorts = props.node.attrs.sorts.filter(canSort)
+  if (sorts.length) {
+    const sorted = new Set(sorts.map((sort) => sort.field))
+    const viewSorts = (view.sortings ?? []).filter(
+      (sort) => canSort(sort) && !sorted.has(sort.field)
+    )
+    params.orderBy = [...sorts, ...viewSorts]
+      .map((sort) => {
+        const field = fieldsById.get(sort.field)
+        const types = $registry.get('field', field.type).getSortTypes(field)
+        const type = sort.type in types ? sort.type : DEFAULT_SORT_TYPE_KEY
+        return `${sort.order === 'DESC' ? '-' : ''}field_${sort.field}${
+          type === DEFAULT_SORT_TYPE_KEY ? '' : `[${type}]`
+        }`
+      })
+      .join(',')
+  }
+  return params
+}
+
+// A page of the block's rows, with its filters and sorts.
+function fetchPage({
+  offset = null,
+  limit = ROW_LIMIT,
+  includeFieldOptions = false,
+  tableFields = allFields.value,
+}) {
+  return GridService($client).fetchRows({
+    gridId: props.node.attrs.viewId,
+    offset,
+    limit,
+    includeFieldOptions,
+    includeRowMetadata: false,
+    ...rowParams(tableFields),
+  })
 }
 
 // Increases with every load, so a slow response for a view the reader has
@@ -397,14 +604,18 @@ async function load() {
   loading.value = true
   failed.value = false
   try {
+    const fieldsRequest = FieldService($client).fetchAll(tableId, viewId)
+    // The block's own filters and sorts need the fields and the view's
+    // filters first; without them the rows load alongside the fields.
+    const pageRequest = hasOwnRules()
+      ? Promise.all([fieldsRequest, viewsRequest]).then(
+          ([{ data: tableFields }]) =>
+            fetchPage({ includeFieldOptions: true, tableFields })
+        )
+      : fetchPage({ includeFieldOptions: true })
     const [{ data: tableFields }, { data: page }] = await Promise.all([
-      FieldService($client).fetchAll(tableId, viewId),
-      GridService($client).fetchRows({
-        gridId: viewId,
-        limit: ROW_LIMIT,
-        includeFieldOptions: true,
-        includeRowMetadata: false,
-      }),
+      fieldsRequest,
+      pageRequest,
     ])
     if (id !== loadId) return
     const options = page.field_options
@@ -430,12 +641,7 @@ async function loadMore() {
   const id = loadId
   loadingMore.value = true
   try {
-    const { data: page } = await GridService($client).fetchRows({
-      gridId: props.node.attrs.viewId,
-      offset: rows.value.length,
-      limit: ROW_LIMIT,
-      includeRowMetadata: false,
-    })
+    const { data: page } = await fetchPage({ offset: rows.value.length })
     if (id !== loadId) return
     // Rows added or removed since the first page can shift the pages, so a
     // row already on screen is not shown twice.
@@ -461,19 +667,36 @@ async function loadMore() {
 // sorts put it, the rows on screen are fetched again, a short while after the
 // last event so a burst of changes is one fetch.
 const REFRESH_DELAY = 300
+const REFRESH_MAX_WAIT = 2000
+// Rows per request. Instances can lower the API's cap (200 by default).
+const REFRESH_PAGE_SIZE = 100
 let refreshTimeout = null
+let refreshWaitStart = null
 let refreshing = false
 let refreshAgain = false
 let refreshFields = false
+let refreshView = false
 
-function scheduleRefresh({ fields: fieldsChanged }) {
+// `view` is set for changes to a view, such as its filters, sorts or hidden
+// fields, which only matter to the blocks showing it.
+function scheduleRefresh({ fields: fieldsChanged, view }) {
+  if (view !== undefined && view !== Number(props.node.attrs.viewId)) return
   refreshFields ||= fieldsChanged
+  refreshView ||= view !== undefined
+  // Waits for a pause in the changes, but not longer than REFRESH_MAX_WAIT, so
+  // a table that keeps changing still refreshes.
+  refreshWaitStart ??= Date.now()
   clearTimeout(refreshTimeout)
-  refreshTimeout = setTimeout(refresh, REFRESH_DELAY)
+  const waited = Date.now() - refreshWaitStart
+  refreshTimeout = setTimeout(
+    refresh,
+    Math.min(REFRESH_DELAY, Math.max(REFRESH_MAX_WAIT - waited, 0))
+  )
 }
 
 async function refresh() {
   refreshTimeout = null
+  refreshWaitStart = null
   if (refreshing) {
     refreshAgain = true
     return
@@ -481,29 +704,46 @@ async function refresh() {
   const { tableId, viewId } = props.node.attrs
   if (!viewId || failed.value) return
   const withFields = refreshFields
+  const withView = refreshView
   refreshFields = false
+  refreshView = false
   refreshing = true
   const id = loadId
   // At least a page, so a row added to a short view shows up. The API caps a
-  // page, so the rows on screen are fetched a page at a time.
+  // request at REFRESH_PAGE_SIZE rows, so more rows on screen take more.
   const shown = Math.max(rows.value.length, ROW_LIMIT)
   const offsets = []
-  for (let offset = 0; offset < shown; offset += ROW_LIMIT) {
+  for (let offset = 0; offset < shown; offset += REFRESH_PAGE_SIZE) {
     offsets.push(offset)
   }
   try {
-    const [fieldsResponse, ...pages] = await Promise.all([
-      withFields ? FieldService($client).fetchAll(tableId, viewId) : null,
-      ...offsets.map((offset) =>
-        GridService($client).fetchRows({
-          gridId: viewId,
-          offset,
-          limit: ROW_LIMIT,
-          includeFieldOptions: withFields && offset === 0,
-          includeRowMetadata: false,
-        })
-      ),
-    ])
+    const viewsLoaded = withView ? loadViews() : null
+    const fieldsRequest = withFields
+      ? FieldService($client).fetchAll(tableId, viewId)
+      : null
+    const fetchPages = (tableFields) =>
+      Promise.all(
+        offsets.map((offset) =>
+          fetchPage({
+            offset,
+            limit: Math.min(REFRESH_PAGE_SIZE, shown - offset),
+            includeFieldOptions: withFields && offset === 0,
+            tableFields,
+          })
+        )
+      )
+    let fieldsResponse, pages
+    if (hasOwnRules()) {
+      // The block's own filters and sorts are sent with the view's, and only
+      // for fields that still fit them, so those are fetched first.
+      ;[fieldsResponse] = await Promise.all([fieldsRequest, viewsLoaded])
+      pages = await fetchPages(fieldsResponse?.data ?? allFields.value)
+    } else {
+      ;[fieldsResponse, pages] = await Promise.all([
+        fieldsRequest,
+        fetchPages(allFields.value),
+      ])
+    }
     if (id !== loadId) return
     if (withFields) {
       const options = pages[0].data.field_options
@@ -681,6 +921,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onPageMouseDown)
   props.editor.off('update', syncEditable)
   clearTimeout(refreshTimeout)
+  clearTimeout(rulesTimeout)
   stopListening?.()
   stopListening = null
 })
@@ -692,6 +933,22 @@ watch(
   }
 )
 watch(() => props.node.attrs.viewId, load)
+
+// The rows load again a short while after the block's filters or sorts
+// change, here or by someone else, so typing a filter value is one fetch.
+let rulesTimeout = null
+watch(
+  () =>
+    JSON.stringify([
+      props.node.attrs.filters,
+      props.node.attrs.filterType,
+      props.node.attrs.sorts,
+    ]),
+  () => {
+    clearTimeout(rulesTimeout)
+    rulesTimeout = setTimeout(load, REFRESH_DELAY)
+  }
+)
 </script>
 
 <script>
@@ -716,6 +973,25 @@ const FIELD_EVENTS = new Set([
   'field_deleted',
 ])
 
+// The view ids of changes to a view's filters, sorts and field options. The
+// blocks send the view's filters and sorts along with their own, so they
+// fetch the view again.
+const VIEW_EVENTS = {
+  view_updated: (data) => data.view_id,
+  view_configuration_changed: (data) => data.view_id,
+  view_field_options_updated: (data) => data.view_id,
+  view_filter_created: (data) => data.view_filter?.view,
+  view_filter_updated: (data) => data.view_filter?.view,
+  view_filter_deleted: (data) => data.view_id,
+  view_filter_group_created: (data) => data.view_filter_group?.view,
+  view_filter_group_updated: (data) => data.view_filter_group?.view,
+  view_filter_group_deleted: (data) => data.view_id,
+  view_sort_created: (data) => data.view_sort?.view,
+  view_sort_updated: (data) => data.view_sort?.view,
+  view_sort_deleted: (data) => data.view_id,
+  view_sortings_prioritized: (data) => data.view_id,
+}
+
 // Table id to the refresh callbacks of the blocks showing it.
 const tableListeners = new Map()
 // Tables whose `table` page the blocks subscribed to themselves. When the
@@ -732,6 +1008,17 @@ function registerTableEvents(realtime) {
     realtime.registerEvent(type, (context, data) =>
       notifyTable(getTableId(data), { fields: FIELD_EVENTS.has(type) })
     )
+  }
+  // View events don't say which table the view is in; each block checks
+  // whether it shows the view.
+  for (const [type, getViewId] of Object.entries(VIEW_EVENTS)) {
+    realtime.registerEvent(type, (context, data) => {
+      const view = getViewId(data)
+      if (view === undefined) return
+      for (const listeners of tableListeners.values()) {
+        for (const listener of listeners) listener({ fields: true, view })
+      }
+    })
   }
 }
 

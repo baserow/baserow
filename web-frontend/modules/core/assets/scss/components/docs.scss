@@ -357,6 +357,372 @@
   }
 }
 
+// The grip left of the hovered block, like Notion's. It sits left of the
+// table row grips, which are on the table's edge.
+.docs-block-handle {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
+
+.docs-block-handle__grip {
+  position: absolute;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  cursor: grab;
+
+  // Six dots, like the grid view's row grip.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 4px 5px 5px 6px;
+    background-image: radial-gradient(
+      $palette-neutral-600 1.5px,
+      transparent 1.5px
+    );
+    background-size: 5px 5px;
+  }
+
+  &:hover,
+  &:focus-visible,
+  &--active {
+    background-color: $palette-neutral-100;
+  }
+}
+
+.docs-block-handle__menu {
+  position: absolute;
+  z-index: 2;
+  max-height: 420px;
+}
+
+.docs-block-handle__label {
+  padding: 8px 8px 4px;
+  font-size: 12px;
+  color: $palette-neutral-700;
+}
+
+// The block the drag handle menu acts on.
+/* stylelint-disable-next-line selector-class-pattern */
+.docs-page__content .ProseMirror-selectednode:not(.docs-database-view) {
+  border-radius: $rounded;
+  background-color: rgba($palette-blue-100, 0.5);
+}
+
+.docs-callout {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 12px 16px 12px 12px;
+  border-radius: $rounded-md;
+}
+
+.docs-callout__aside {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.docs-callout__icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  font-size: 18px;
+  line-height: 28px;
+  color: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible,
+  &:hover:not(:disabled) {
+    background-color: rgba($palette-neutral-1200, 0.06);
+  }
+}
+
+.docs-callout__content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.docs-callout__menu {
+  position: absolute;
+  top: 32px;
+  left: 0;
+  z-index: 3;
+  width: 200px;
+}
+
+.docs-callout__menu-label {
+  padding: 4px 4px 0;
+  font-size: 12px;
+  color: $palette-neutral-700;
+}
+
+.docs-callout__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+}
+
+.docs-callout__choice {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: $rounded;
+  background: none;
+  font-size: 16px;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: $palette-neutral-300;
+  }
+
+  &--active,
+  &--active:hover {
+    border-color: $palette-blue-500;
+  }
+}
+
+.docs-callout__swatch {
+  border-color: $palette-neutral-200;
+}
+
+// Whether a toggle is open is up to each reader, see `DocsToggle.vue`.
+.docs-toggle {
+  position: relative;
+  margin: 4px 0;
+  padding-left: 26px;
+}
+
+.docs-toggle__button {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  color: $palette-neutral-900;
+  cursor: pointer;
+
+  i {
+    transition: transform 0.15s;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background-color: $palette-neutral-100;
+  }
+
+  .docs-toggle--open > & i {
+    transform: rotate(90deg);
+  }
+}
+
+// Closed toggles hide their blocks, and the blocks of toggles inside them.
+.docs-toggle:not(.docs-toggle--open)
+  > .docs-toggle__body
+  .docs-toggle__content {
+  display: none;
+}
+
+.docs-code-block {
+  position: relative;
+  margin: 8px 0;
+  border-radius: $rounded;
+  background-color: $palette-neutral-100;
+}
+
+.docs-code-block__header {
+  position: relative;
+  display: flex;
+  padding: 6px 8px 0;
+}
+
+.docs-code-block__language {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  font-family: inherit;
+  font-size: 12px;
+  color: $palette-neutral-900;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible,
+  &:hover:not(:disabled) {
+    background-color: $palette-neutral-200;
+  }
+}
+
+.docs-code-block__menu {
+  position: absolute;
+  top: 30px;
+  left: 8px;
+  z-index: 3;
+  min-width: 180px;
+}
+
+.docs-page__content .docs-code-block__pre {
+  margin: 0;
+  padding: 8px 16px 16px;
+  overflow-x: auto;
+  background: none;
+  font-size: 14px;
+  line-height: 1.5;
+
+  // Syntax colours for lowlight's highlight.js classes.
+  /* stylelint-disable selector-class-pattern */
+  .hljs-comment,
+  .hljs-quote {
+    color: $palette-neutral-800;
+    font-style: italic;
+  }
+
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-literal,
+  .hljs-built_in {
+    color: $palette-purple-800;
+  }
+
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-addition {
+    color: $palette-green-900;
+  }
+
+  .hljs-number,
+  .hljs-symbol,
+  .hljs-bullet {
+    color: $palette-magenta-800;
+  }
+
+  .hljs-title,
+  .hljs-section,
+  .hljs-name {
+    color: $palette-blue-800;
+  }
+
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-variable,
+  .hljs-template-variable,
+  .hljs-property {
+    color: $palette-cyan-900;
+  }
+
+  .hljs-type,
+  .hljs-meta {
+    color: $palette-yellow-900;
+  }
+
+  .hljs-deletion,
+  .hljs-tag {
+    color: $palette-red-800;
+  }
+  /* stylelint-enable selector-class-pattern */
+}
+
+.docs-color-menu {
+  position: relative;
+
+  & .docs-color-menu__arrow {
+    font-size: 10px;
+  }
+}
+
+.docs-color-menu__letter {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 2px;
+  border-radius: $rounded;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+// Above the formatting menu, so the selected text stays in sight.
+.docs-color-menu__popup {
+  position: absolute;
+  bottom: 38px;
+  left: -140px;
+  z-index: 1;
+  padding: 4px;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-md;
+  background-color: $white;
+  box-shadow: 0 4px 16px rgba($palette-neutral-1200, 0.1);
+}
+
+.docs-color-menu__label {
+  padding: 4px;
+  font-size: 12px;
+  color: $palette-neutral-700;
+}
+
+.docs-color-menu__row {
+  display: flex;
+  gap: 1px;
+}
+
+// The `DOCS_COLORS` of `docs/editor/colors.js`: text colour, then the
+// background of highlights and callouts.
+$docs-colors: (
+  'gray': $palette-neutral-900 $palette-neutral-100,
+  'red': $palette-red-800 $palette-red-100,
+  'yellow': $palette-yellow-900 $palette-yellow-100,
+  'green': $palette-green-900 $palette-green-100,
+  'cyan': $palette-cyan-900 $palette-cyan-100,
+  'blue': $palette-blue-800 $palette-blue-100,
+  'purple': $palette-purple-800 $palette-purple-100,
+  'pink': $palette-magenta-800 $palette-magenta-100,
+);
+
+@each $name, $colors in $docs-colors {
+  .docs-text-color--#{$name} {
+    color: nth($colors, 1);
+  }
+
+  .docs-text-background--#{$name} {
+    border-radius: 3px;
+    background-color: nth($colors, 2);
+  }
+
+  .docs-callout--#{$name} {
+    background-color: nth($colors, 2);
+  }
+}
+
 .docs-database-view {
   margin: 16px 0;
   border: 1px solid $palette-neutral-200;
@@ -447,6 +813,33 @@
 
 .docs-database-view__open {
   flex-shrink: 0;
+}
+
+// The block's own filter and sort buttons; on phones only their icons show.
+.docs-database-view__rule {
+  flex-shrink: 0;
+
+  &--set {
+    border-color: $palette-green-200;
+    background-color: $palette-green-50;
+  }
+
+  @media screen and (max-width: 480px) {
+    .docs-database-view__rule-label {
+      display: none;
+    }
+  }
+}
+
+.docs-database-view__rules {
+  max-width: calc(100vw - 16px);
+}
+
+.docs-database-view-filters__hint,
+.docs-database-view-sorts__hint {
+  padding: 12px 16px 0;
+  font-size: 12px;
+  color: $palette-neutral-800;
 }
 
 .docs-database-view__table-button {
@@ -556,4 +949,254 @@
 .docs-page__content .docs-database-view ul {
   padding-inline-start: 0;
   list-style-type: none;
+}
+
+// The others on the page, above its title. The avatars are presence badges.
+.docs-page-presence {
+  position: absolute;
+  top: 18px;
+  left: 40px;
+  display: flex;
+  align-items: center;
+}
+
+// Another person's cursor, in their colour, with their name above it.
+.docs-remote-caret {
+  position: relative;
+  margin: 0 -1px;
+  border-left: 2px solid;
+  pointer-events: none;
+  word-break: normal;
+}
+
+.docs-remote-caret__label {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  padding: 1px 4px;
+  border-radius: 3px 3px 3px 0;
+  font-size: 11px;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 14px;
+  color: $white;
+  white-space: nowrap;
+  user-select: none;
+
+  &::after {
+    content: attr(data-name);
+  }
+}
+
+.docs-remote-selection {
+  border-radius: 2px;
+}
+
+// Image blocks: an uploaded image with a width and an optional caption.
+.docs-image {
+  margin: 12px 0;
+}
+
+.docs-image__empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: $rounded-md;
+  background-color: $palette-neutral-50;
+  color: $palette-neutral-700;
+  font-size: 13px;
+
+  .docs-image--selected & {
+    outline: 2px solid $palette-blue-500;
+  }
+}
+
+.docs-image__empty-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.docs-image__loading {
+  position: relative;
+  width: 16px;
+  height: 16px;
+}
+
+.docs-image__picker {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.docs-image__file {
+  display: none;
+}
+
+.docs-image__url {
+  flex: 1;
+  min-width: 160px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded;
+  font-family: inherit;
+  font-size: 13px;
+
+  &:focus {
+    outline: none;
+    border-color: $palette-blue-500;
+  }
+}
+
+.docs-image__figure {
+  margin: 0;
+}
+
+.docs-image__frame {
+  position: relative;
+  max-width: 100%;
+  margin: 0 auto;
+  width: fit-content;
+}
+
+.docs-image__img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: $rounded;
+
+  .docs-image--selected & {
+    outline: 2px solid $palette-blue-500;
+  }
+}
+
+.docs-image__widths {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  padding: 2px;
+  border-radius: $rounded;
+  background-color: rgba($palette-neutral-1200, 0.7);
+  opacity: 0;
+  transition: opacity 0.1s;
+
+  .docs-image--selected &,
+  .docs-image__frame:hover & {
+    opacity: 1;
+  }
+}
+
+.docs-image__width {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  color: $white;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover,
+  &--active {
+    background-color: rgba($white, 0.2);
+  }
+}
+
+// Dragging the right edge resizes the image.
+.docs-image__resize {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 6px;
+  height: 48px;
+  max-height: 50%;
+  border-radius: 3px;
+  background-color: rgba($palette-neutral-1200, 0.6);
+  border: 1px solid $white;
+  transform: translateY(-50%);
+  cursor: ew-resize;
+  opacity: 0;
+  transition: opacity 0.1s;
+
+  .docs-image--selected &,
+  .docs-image__frame:hover & {
+    opacity: 1;
+  }
+}
+
+.docs-image__caption {
+  margin-top: 6px;
+  color: $palette-neutral-700;
+  font-size: 13px;
+  text-align: center;
+}
+
+.docs-image__caption-input {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: center;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+// Links to other pages of the docs, which show the page's current title.
+.docs-page-link {
+  border-radius: $rounded;
+
+  &--selected {
+    background-color: $palette-blue-50;
+  }
+}
+
+.docs-page-link__link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: $palette-neutral-1200;
+  text-decoration: none;
+  cursor: pointer;
+
+  .docs-page-link--deleted & {
+    color: $palette-neutral-600;
+    cursor: default;
+  }
+}
+
+.docs-page-link__icon {
+  align-self: center;
+  font-size: 14px;
+  color: $palette-neutral-700;
+}
+
+.docs-page-link__title {
+  border-bottom: 1px solid $palette-neutral-300;
+  font-weight: 500;
+
+  .docs-page-link--deleted & {
+    text-decoration: line-through;
+  }
+
+  .docs-page-link__link:hover & {
+    border-bottom-color: $palette-neutral-900;
+  }
+}
+
+.docs-page-picker__heading {
+  padding: 4px 8px;
+  color: $palette-neutral-700;
+  font-size: 12px;
+  font-weight: 500;
 }

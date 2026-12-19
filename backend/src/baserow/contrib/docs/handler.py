@@ -3,7 +3,11 @@ from django.db.models import QuerySet
 from pycrdt import Doc, XmlElement, XmlFragment, get_update
 
 from baserow.core.exceptions import IdDoesNotExist
+from baserow.core.storage import get_default_storage
 from baserow.core.telemetry.utils import baserow_trace_handler
+from baserow.core.user_files.exceptions import InvalidUserFileNameError
+from baserow.core.user_files.handler import UserFileHandler
+from baserow.core.user_files.models import UserFile
 
 from .exceptions import (
     DocsDoesNotExist,
@@ -67,12 +71,27 @@ def _has_missing_dependencies(doc: Doc, update: bytes) -> bool:
     return False
 
 
-def merge_content(content: bytes, update: bytes) -> bytes:
+def load_doc(content: bytes | Doc) -> Doc:
     """
-    Merges a Yjs update into the Yjs state of a page. Updates can be merged more
-    than once, and edits that several people make at the same time are all kept.
+    :param content: The Yjs state of a page, or a document already loaded.
+    :return: The page as a Yjs document.
+    """
 
-    :param content: The current Yjs state of the page, empty for a new page.
+    if isinstance(content, Doc):
+        return content
+    doc = Doc()
+    if content:
+        doc.apply_update(content)
+    return doc
+
+
+def merge_content(doc: Doc, update: bytes) -> bytes:
+    """
+    Merges a Yjs update into the loaded document of a page. Updates can be merged
+    more than once, and edits that several people make at the same time are all
+    kept.
+
+    :param doc: The current document of the page, changed in place.
     :param update: The Yjs update sent by an editor.
     :raises InvalidDocsPageUpdate: If the update isn't a valid Yjs update.
     :raises DocsPageUpdateOutOfSync: If the update builds on edits the page
@@ -80,10 +99,7 @@ def merge_content(content: bytes, update: bytes) -> bytes:
     :return: The merged Yjs state.
     """
 
-    doc = Doc()
     try:
-        if content:
-            doc.apply_update(content)
         doc.apply_update(update)
     except ValueError as exc:
         raise InvalidDocsPageUpdate(str(exc)) from exc
@@ -108,15 +124,37 @@ def iter_elements(doc: Doc):
     return walk(doc.get("default", type=XmlFragment))
 
 
-def get_mentioned_user_ids(content: bytes) -> set[int]:
+def get_image_urls(content: bytes | Doc) -> dict[str, str]:
     """
-    :param content: The Yjs state of a page.
+    Images store the name of their user file. Their URL is built when the page is
+    read, because a stored URL can expire, like a signed S3 link.
+
+    :param content: The Yjs state or the loaded document of a page.
+    :return: The current URL of each image file on the page, by file name.
+    """
+
+    storage = get_default_storage()
+    handler = UserFileHandler()
+    urls = {}
+    for element in iter_elements(load_doc(content)):
+        name = element.attributes.get("userFileName")
+        if element.tag != "docsImage" or not isinstance(name, str) or name in urls:
+            continue
+        try:
+            UserFile.deconstruct_name(name)
+        except InvalidUserFileNameError:
+            continue
+        urls[name] = storage.url(handler.user_file_path(name))
+    return urls
+
+
+def get_mentioned_user_ids(content: bytes | Doc) -> set[int]:
+    """
+    :param content: The Yjs state or the loaded document of a page.
     :return: The ids of the users mentioned anywhere in the page.
     """
 
-    doc = Doc()
-    if content:
-        doc.apply_update(content)
+    doc = load_doc(content)
 
     user_ids = set()
     for element in iter_elements(doc):
@@ -152,22 +190,22 @@ def _text_of(element: XmlElement) -> str:
     for child in element.children:
         if isinstance(child, XmlElement) and child.tag == "mention":
             parts.append(f"@{child.attributes.get('label') or ''}")
+        elif isinstance(child, XmlElement) and child.tag == "hardBreak":
+            parts.append("\n")
         elif not isinstance(child, XmlElement):
             # `str()` would write formatting such as bold as tags.
             parts.extend(text for text, _ in child.diff() if isinstance(text, str))
     return "".join(parts).strip()
 
 
-def get_page_text(content: bytes) -> str:
+def get_page_text(content: bytes | Doc) -> str:
     """
-    :param content: The Yjs state of a page.
+    :param content: The Yjs state or the loaded document of a page.
     :return: The plain text of the page, one line per block, for search. It's cut
         at MAX_PAGE_TEXT_LENGTH so searching stays fast on huge pages.
     """
 
-    doc = Doc()
-    if content:
-        doc.apply_update(content)
+    doc = load_doc(content)
     lines = (_text_of(element) for element in iter_elements(doc))
     return "\n".join(line for line in lines if line)[:MAX_PAGE_TEXT_LENGTH]
 
@@ -179,9 +217,7 @@ def get_mention_snippets(content: bytes) -> dict[int, str]:
         block they're mentioned in, with mentions written as "@name".
     """
 
-    doc = Doc()
-    if content:
-        doc.apply_update(content)
+    doc = load_doc(content)
 
     snippets = {}
     for element in iter_elements(doc):
@@ -295,13 +331,13 @@ class DocsHandler:
         page = self.get_page(
             page_id, base_queryset=DocsPage.objects.select_for_update(of=("self",))
         )
-        previous = bytes(page.content)
-        page.content = merge_content(previous, update)
+        # Loaded once: the text and mentions come from the merged document, so a
+        # large page isn't decoded again while the row is locked.
+        doc = load_doc(bytes(page.content))
+        mentioned_before = get_mentioned_user_ids(doc)
+        page.content = merge_content(doc, update)
         if len(page.content) > MAX_PAGE_CONTENT_SIZE:
             raise DocsPageContentTooLarge
-        page.text = get_page_text(page.content)
+        page.text = get_page_text(doc)
         page.save(update_fields=["content", "text", "updated_on"])
-        newly_mentioned = get_mentioned_user_ids(page.content) - get_mentioned_user_ids(
-            previous
-        )
-        return page, newly_mentioned
+        return page, get_mentioned_user_ids(doc) - mentioned_before

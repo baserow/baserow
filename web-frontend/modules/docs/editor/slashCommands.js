@@ -5,6 +5,16 @@ import { VueRenderer } from '@tiptap/vue-3'
 import tippy from 'tippy.js'
 
 import DocsSlashMenu from '@baserow/modules/docs/components/DocsSlashMenu'
+import { PAGE_LINK_TRIGGER } from '@baserow/modules/docs/editor/pageLink'
+import { turnInto } from '@baserow/modules/docs/editor/blockActions'
+
+const EMPTY_TOGGLE = {
+  type: 'toggle',
+  content: [
+    { type: 'toggleSummary' },
+    { type: 'toggleContent', content: [{ type: 'paragraph' }] },
+  ],
+}
 
 /**
  * The blocks the `/` menu inserts, in the order it lists them. `run` receives a
@@ -58,9 +68,40 @@ export const getSlashCommands = (i18n) => [
     run: (chain) => chain.insertContent({ type: 'databaseView' }).run(),
   },
   {
+    name: i18n.t('docsSlashMenu.image'),
+    icon: 'iconoir-media-image',
+    run: (chain) => chain.insertContent({ type: 'docsImage' }).run(),
+  },
+  {
+    name: i18n.t('docsSlashMenu.pageLink'),
+    icon: 'iconoir-page',
+    // Opens the page picker, as typing it does.
+    run: (chain) => chain.insertContent(PAGE_LINK_TRIGGER).run(),
+  },
+  {
     name: i18n.t('docsSlashMenu.quote'),
     icon: 'iconoir-quote',
     run: (chain) => chain.toggleBlockquote().run(),
+  },
+  {
+    name: i18n.t('docsSlashMenu.callout'),
+    icon: 'iconoir-light-bulb',
+    run: (chain) => chain.wrapIn('callout').run(),
+  },
+  {
+    name: i18n.t('docsSlashMenu.toggle'),
+    icon: 'iconoir-nav-arrow-right',
+    // The line typed so far becomes the toggle's line.
+    run: (chain) =>
+      chain
+        .command(({ state, commands }) => {
+          const { $from } = state.selection
+          return (
+            ($from.depth > 0 && !!turnInto(state, $from.before(), 'toggle')) ||
+            commands.insertContent(EMPTY_TOGGLE)
+          )
+        })
+        .run(),
   },
   {
     name: i18n.t('docsSlashMenu.code'),

@@ -3,10 +3,30 @@ import { VueNodeViewRenderer } from '@tiptap/vue-3'
 
 import DocsDatabaseView from '@baserow/modules/docs/components/DocsDatabaseView'
 
+// An attribute holding a list, which HTML, used when copying and pasting the
+// block, keeps as JSON.
+function jsonAttribute(name, fallback) {
+  return {
+    default: fallback,
+    parseHTML: (element) => {
+      try {
+        const value = JSON.parse(element.getAttribute(`data-${name}`))
+        return Array.isArray(value) ? value : fallback
+      } catch {
+        return fallback
+      }
+    },
+    renderHTML: (attributes) => ({
+      [`data-${name}`]: JSON.stringify(attributes[name] ?? fallback),
+    }),
+  }
+}
+
 /**
  * A block that shows the rows of a Baserow grid view inside the page. It only
- * stores which view to show; rows are always read live with the reader's own
- * permissions, so nobody sees rows they could not open in the database.
+ * stores which view to show and its own filters and sorts; rows are always
+ * read live with the reader's own permissions, so nobody sees rows they could
+ * not open in the database.
  */
 export const DatabaseView = Node.create({
   name: 'databaseView',
@@ -23,6 +43,12 @@ export const DatabaseView = Node.create({
       databaseId: { default: null },
       tableId: { default: null },
       viewId: { default: null },
+      // The block's own filters and sorts, applied on top of the view's, so
+      // each block can show another slice of the view without changing it.
+      // Filters are `{ id, field, type, value }`, sorts `{ field, order, type }`.
+      filters: jsonAttribute('filters', []),
+      filterType: { default: 'AND' },
+      sorts: jsonAttribute('sorts', []),
     }
   },
 

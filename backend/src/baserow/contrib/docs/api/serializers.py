@@ -43,6 +43,16 @@ class OrderDocsPagesSerializer(serializers.Serializer):
 MAX_UPDATE_SIZE = 5 * 1024 * 1024
 
 
+class DocsPageContentResponseSerializer(serializers.Serializer):
+    content = serializers.CharField(
+        help_text="The Yjs state of the page, base64 encoded."
+    )
+    image_urls = serializers.DictField(
+        child=serializers.URLField(),
+        help_text="The current URL of each image file on the page, by file name.",
+    )
+
+
 class DocsPageContentSerializer(serializers.Serializer):
     content = serializers.CharField(
         max_length=MAX_UPDATE_SIZE,
