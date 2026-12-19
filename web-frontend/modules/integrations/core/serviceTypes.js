@@ -41,8 +41,13 @@ import { uuid } from '@baserow/modules/core/utils/string'
 /**
  * The text of a formula as its input shows it: the text in simple mode, with
  * each data reference as `{path}`, and the formula itself in advanced mode.
+ * `referenceText` turns the path of a data reference into another text.
  */
-const getFormulaText = (app, { formula, mode }) => {
+export const getFormulaText = (
+  app,
+  { formula, mode },
+  referenceText = (path) => `{${path}}`
+) => {
   if (mode === 'advanced') {
     return formula
   }
@@ -51,7 +56,7 @@ const getFormulaText = (app, { formula, mode }) => {
       return node.text.replaceAll('\u200B', '')
     }
     if (node.attrs?.path) {
-      return `{${node.attrs.path}}`
+      return referenceText(node.attrs.path)
     }
     if (node.type === 'newLine' || node.type === 'hardBreak') {
       return ' '
@@ -386,7 +391,11 @@ export class CoreWaitServiceType extends WorkflowActionServiceTypeMixin(
     if (service === undefined) {
       return null
     }
-    if (!service.seconds?.formula) {
+    if (service.mode === 'until') {
+      if (!service.until?.formula) {
+        return this.app.$i18n.t('serviceType.coreWaitUntilRequired')
+      }
+    } else if (!service.seconds?.formula) {
       return this.app.$i18n.t('serviceType.coreWaitSecondsRequired')
     }
     return super.getErrorMessage({ service })

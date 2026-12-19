@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Wait nodes can now pause a workflow until a date and time, and wait for up to 14 days",
+    "issue_origin": "github",
+    "issue_number": 6996,
+    "domain": "automation",
+    "bullet_points": [],
+    "created_at": "2026-12-10"
+}

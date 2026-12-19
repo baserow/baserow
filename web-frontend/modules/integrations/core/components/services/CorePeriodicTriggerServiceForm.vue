@@ -128,17 +128,7 @@
         small-label
         class="margin-bottom-2"
       >
-        <PaginatedDropdown
-          :value="values.timezone"
-          :fetch-page="fetchTimezonePage"
-          :add-empty-item="false"
-          :initial-display-name="values.timezone"
-          :fetch-on-open="true"
-          :debounce-time="20"
-          :page-size="pageSize"
-          :fixed-items="true"
-          @input="(timezone) => (values.timezone = timezone)"
-        ></PaginatedDropdown>
+        <TimezoneDropdown v-model="values.timezone" />
       </FormGroup>
     </div>
     <slot></slot>
@@ -151,18 +141,17 @@ import { useVuelidate } from '@vuelidate/core'
 import { between, required, integer, helpers } from '@vuelidate/validators'
 import moment from '@baserow/modules/core/moment'
 import form from '@baserow/modules/core/mixins/form'
-import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdown'
+import TimezoneDropdown from '@baserow/modules/core/components/TimezoneDropdown'
 
 export default {
   name: 'CorePeriodicTriggerServiceForm',
-  components: { PaginatedDropdown },
+  components: { TimezoneDropdown },
   mixins: [form],
   setup() {
     return { v$: useVuelidate() }
   },
   data() {
     return {
-      pageSize: 100,
       allowedValues: [
         'interval',
         'timezone',
@@ -333,30 +322,6 @@ export default {
     fieldHasErrors(name) {
       const seg = this.v$.values?.[name]
       return !!(seg && seg.$error)
-    },
-    fetchTimezonePage(page, search) {
-      const pageSize = this.pageSize
-      const start = (page - 1) * pageSize
-      const results = this.filterTimezones(search || '')
-      // The paginated dropdown expects a HTTP response-like object.
-      return {
-        data: {
-          count: results.length,
-          next: results.length > start + pageSize ? page + 1 : null,
-          previous: page > 1 ? page - 1 : null,
-          results: results.slice(start, start + pageSize).map((timezone) => {
-            return {
-              id: timezone,
-              value: timezone,
-            }
-          }),
-        },
-      }
-    },
-    filterTimezones(value) {
-      return moment.tz.names().filter((timezone) => {
-        return timezone.toLowerCase().includes(value.toLowerCase())
-      })
     },
   },
 }

@@ -1103,6 +1103,41 @@ def test_check_is_rate_limited_ignores_unfinished_runs_that_are_waiting(data_fix
         )
 
 
+@pytest.mark.django_db
+def test_get_rate_limit_histories_leaves_out_runs_waiting_since_before_the_window(
+    data_fixture,
+):
+    """
+    A waiting run only counts by its start time, so one parked before the
+    largest window is not loaded at all: a workflow can hold many of them.
+    """
+
+    original_workflow = data_fixture.create_automation_workflow()
+
+    with freeze_time("2025-08-01 14:00:00"):
+        _create_unfinished_run(
+            data_fixture, original_workflow, HistoryStatusChoices.WAITING
+        )
+        old_working = _create_unfinished_run(
+            data_fixture, original_workflow, HistoryStatusChoices.STARTED
+        )
+    with freeze_time("2025-08-03 14:00:00"):
+        recent_waiting = _create_unfinished_run(
+            data_fixture, original_workflow, HistoryStatusChoices.WAITING
+        )
+
+    histories = AutomationWorkflowHandler()._get_rate_limit_histories(
+        original_workflow, datetime.datetime(2025, 8, 3, 13, 0, tzinfo=datetime.UTC)
+    )
+
+    assert sorted(histories) == sorted(
+        [
+            (old_working.started_on, HistoryStatusChoices.STARTED, False),
+            (recent_waiting.started_on, HistoryStatusChoices.STARTED, True),
+        ]
+    )
+
+
 @override_settings(
     AUTOMATION_WORKFLOW_RATE_LIMITS=((10, 5), (30, 300), (100, 3600)),
 )
@@ -1414,6 +1449,49 @@ def test_check_too_many_errors_raises_if_above_limit(data_fixture):
         workflow=original_workflow,
         status=HistoryStatusChoices.ERROR,
     )
+
+    with pytest.raises(AutomationWorkflowTooManyErrors) as exc:
+        AutomationWorkflowHandler()._check_too_many_errors(published_workflow)
+
+    assert str(exc.value) == (
+        "The workflow was disabled due to too many consecutive errors. "
+        "Limit exceeded: 5 consecutive errors."
+    )
+
+
+@override_settings(
+    AUTOMATION_WORKFLOW_MAX_CONSECUTIVE_ERRORS=5,
+    AUTOMATION_WORKFLOW_ERROR_LIMITS=((5, 30),),
+)
+@pytest.mark.django_db
+def test_check_too_many_errors_skips_runs_excluded_from_error_limits(data_fixture):
+    """
+    A run excluded from the error limits, such as one refused because too many
+    runs were waiting, neither counts as an error nor breaks a series of them.
+    """
+
+    original_workflow = data_fixture.create_automation_workflow()
+    published_workflow = data_fixture.create_automation_workflow(
+        state=WorkflowState.LIVE
+    )
+    published_workflow.automation.published_from = original_workflow
+    published_workflow.automation.save()
+
+    def create_error(excluded=False):
+        data_fixture.create_automation_workflow_history(
+            workflow=original_workflow,
+            status=HistoryStatusChoices.ERROR,
+            excluded_from_error_limits=excluded,
+        )
+
+    for excluded in [False, True, False, True, False, True, False, False]:
+        create_error(excluded)
+
+    assert (
+        AutomationWorkflowHandler()._check_too_many_errors(published_workflow) is False
+    )
+
+    create_error()
 
     with pytest.raises(AutomationWorkflowTooManyErrors) as exc:
         AutomationWorkflowHandler()._check_too_many_errors(published_workflow)
@@ -2087,8 +2165,8 @@ def test_mark_failure_for_timed_out_history(data_fixture):
 @pytest.mark.django_db
 def test_mark_failure_for_timed_out_history_times_out_waiting_nodes(data_fixture):
     """
-    A node that waits belongs to a run that is still going: when the run times
-    out, the waiting node times out with it.
+    A node still waiting longer than the timeout after its `resume_at` was never
+    resumed: the run times out, and the waiting node times out with it.
     """
 
     workflow = data_fixture.create_automation_workflow()
@@ -2103,22 +2181,127 @@ def test_mark_failure_for_timed_out_history_times_out_waiting_nodes(data_fixture
             node=workflow.get_trigger(),
             started_on=timed_out_history.started_on,
             status=HistoryStatusChoices.WAITING,
-            resume_at=timezone.now() + datetime.timedelta(hours=6),
-            resume_state={"state": {"seconds": 21600}, "current_iterations": None},
+            resume_at=timezone.now() + datetime.timedelta(minutes=10),
+            resume_state={"state": {"seconds": 600}, "current_iterations": None},
         )
 
-    with freeze_time("2026-04-16 13:00:01"):
+    with freeze_time("2026-04-16 13:10:01"):
         AutomationWorkflowHandler().mark_failure_for_timed_out_history()
 
     error_message = "This workflow took too long and was timed out."
 
     timed_out_history.refresh_from_db()
     assert timed_out_history.status == HistoryStatusChoices.ERROR
+    assert timed_out_history.message == error_message
 
     node_history.refresh_from_db()
     assert node_history.status == HistoryStatusChoices.ERROR
     assert node_history.message == error_message
     assert node_history.completed_on == timed_out_history.completed_on
+
+
+@override_settings(AUTOMATION_WORKFLOW_TIMEOUT_HOURS=1)
+@pytest.mark.django_db
+def test_mark_failure_for_timed_out_history_skips_runs_still_waiting(data_fixture):
+    """
+    Time spent waiting does not count towards the run timeout: a run older than
+    the timeout whose node waits until a moment still to come is left alone.
+    """
+
+    workflow = data_fixture.create_automation_workflow()
+
+    with freeze_time("2026-04-16 12:00:00"):
+        waiting_history = data_fixture.create_automation_workflow_history(
+            workflow=workflow,
+            status=HistoryStatusChoices.STARTED,
+        )
+        node_history = AutomationNodeHistory.objects.create(
+            workflow_history=waiting_history,
+            node=workflow.get_trigger(),
+            started_on=waiting_history.started_on,
+            status=HistoryStatusChoices.WAITING,
+            resume_at=timezone.now() + datetime.timedelta(days=3),
+            resume_state={"state": {"seconds": 259200}, "current_iterations": None},
+        )
+
+    with freeze_time("2026-04-18 12:00:00"):
+        AutomationWorkflowHandler().mark_failure_for_timed_out_history()
+
+    waiting_history.refresh_from_db()
+    assert waiting_history.status == HistoryStatusChoices.STARTED
+    assert waiting_history.completed_on is None
+
+    node_history.refresh_from_db()
+    assert node_history.status == HistoryStatusChoices.WAITING
+    assert node_history.completed_on is None
+
+
+@override_settings(AUTOMATION_WORKFLOW_TIMEOUT_HOURS=1)
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "sweep_at,timed_out",
+    [
+        # The wait was due 30 minutes ago, inside the timeout window.
+        ("2026-04-16 15:30:00", False),
+        # The wait was due more than the timeout ago.
+        ("2026-04-16 16:00:01", True),
+    ],
+)
+def test_mark_failure_for_timed_out_history_counts_from_end_of_last_wait(
+    data_fixture, sweep_at, timed_out
+):
+    """
+    A run that resumed gets the full timeout again from the moment its wait
+    was due, however long ago the run started.
+    """
+
+    workflow = data_fixture.create_automation_workflow()
+    wait_node = data_fixture.create_automation_node(workflow=workflow)
+    next_node = data_fixture.create_automation_node(workflow=workflow)
+
+    with freeze_time("2026-04-16 12:00:00"):
+        history = data_fixture.create_automation_workflow_history(
+            workflow=workflow,
+            status=HistoryStatusChoices.STARTED,
+        )
+        wait_node_history = AutomationNodeHistory.objects.create(
+            workflow_history=history,
+            node=wait_node,
+            started_on=history.started_on,
+            status=HistoryStatusChoices.SUCCESS,
+            resume_at=timezone.now() + datetime.timedelta(hours=3),
+        )
+
+    with freeze_time("2026-04-16 15:00:00"):
+        wait_node_history.completed_on = timezone.now()
+        wait_node_history.save(update_fields=["completed_on"])
+        next_node_history = AutomationNodeHistory.objects.create(
+            workflow_history=history,
+            node=next_node,
+            started_on=timezone.now(),
+            status=HistoryStatusChoices.STARTED,
+        )
+
+    with freeze_time(sweep_at):
+        AutomationWorkflowHandler().mark_failure_for_timed_out_history()
+
+    history.refresh_from_db()
+    next_node_history.refresh_from_db()
+    wait_node_history.refresh_from_db()
+    assert wait_node_history.status == HistoryStatusChoices.SUCCESS
+
+    if timed_out:
+        error_message = "This workflow took too long and was timed out."
+        assert history.status == HistoryStatusChoices.ERROR
+        assert history.message == error_message
+        assert next_node_history.status == HistoryStatusChoices.ERROR
+        assert next_node_history.message == error_message
+        assert next_node_history.completed_on == history.completed_on
+    else:
+        assert history.status == HistoryStatusChoices.STARTED
+        assert history.completed_on is None
+        assert next_node_history.status == HistoryStatusChoices.STARTED
+        assert next_node_history.completed_on is None
 
 
 @override_settings(AUTOMATION_WORKFLOW_TIMEOUT_HOURS=1)
