@@ -1,16 +1,19 @@
 import base64
 from typing import TYPE_CHECKING
 
+from django.contrib.auth import get_user_model
 from django.core.files.storage import Storage
 from django.db import transaction
 from django.db.models import Prefetch
 from django.db.transaction import Atomic
 from django.urls import include, path
+from django.utils.dateparse import parse_datetime
 
 from pycrdt import Doc, XmlElement
 
 from baserow.core.exceptions import InstanceTypeDoesNotExist
 from baserow.core.feature_flags import FF_DOCS, feature_flag_is_enabled
+from baserow.core.handler import CoreHandler
 from baserow.core.models import Application, Workspace
 from baserow.core.registries import ApplicationType, ImportExportConfig
 from baserow.core.storage import ExportZipFile, get_default_storage
@@ -20,7 +23,7 @@ from baserow.core.utils import ChildProgressBuilder
 
 from .exceptions import DocsPageContentTooLarge, InvalidDocsPageUpdate
 from .handler import MAX_PAGE_CONTENT_SIZE, get_page_text, iter_elements
-from .models import Docs, DocsPage
+from .models import Docs, DocsComment, DocsCommentThread, DocsPage
 
 if TYPE_CHECKING:
     from baserow.contrib.database.views.registries import ViewFilterType
@@ -53,6 +56,44 @@ def _block_filters(element: XmlElement) -> list[tuple[dict, "ViewFilterType"]]:
             continue
         result.append((view_filter, filter_type))
     return result
+
+
+def _date(value) -> str | None:
+    return value.isoformat() if value else None
+
+
+def _parse_date(value: str | None):
+    return parse_datetime(value) if value else None
+
+
+def _import_mentions(node, user_ids: dict[str, int], mentioned: set[int]):
+    """
+    Points the mentions of an imported comment at the users with the same
+    e-mail. A mention of someone who isn't in the workspace becomes "@name".
+
+    :param node: A node of a ProseMirror document.
+    :param user_ids: The new user ids by the old ones, as strings.
+    :param mentioned: Gets the new ids of the mentioned users.
+    :return: The node with its mentions changed.
+    """
+
+    if isinstance(node, list):
+        return [_import_mentions(child, user_ids, mentioned) for child in node]
+    if not isinstance(node, dict):
+        return node
+    if node.get("type") == "mention":
+        attrs = node.get("attrs") or {}
+        user_id = user_ids.get(str(_to_int(attrs.get("id"))))
+        if user_id is None:
+            return {"type": "text", "text": f"@{attrs.get('label') or ''}"}
+        mentioned.add(user_id)
+        return {**node, "attrs": {**attrs, "id": user_id}}
+    if "content" in node:
+        return {
+            **node,
+            "content": _import_mentions(node["content"], user_ids, mentioned),
+        }
+    return node
 
 
 def _exports_users(filter_type: "ViewFilterType") -> bool:
@@ -100,12 +141,14 @@ class DocsApplicationType(ApplicationType):
     def pre_delete(self, application: Docs):
         from baserow.contrib.docs.notification_types import (
             DocsPageMentionNotificationType,
+            delete_comment_notifications,
         )
 
-        page_ids = application.pages(manager="objects_and_trash").values_list(
-            "id", flat=True
+        page_ids = list(
+            application.pages(manager="objects_and_trash").values_list("id", flat=True)
         )
-        DocsPageMentionNotificationType.delete_page_notifications(list(page_ids))
+        DocsPageMentionNotificationType.delete_page_notifications(page_ids)
+        delete_comment_notifications(page_ids=page_ids)
 
     def is_enabled_for_user(self, user) -> bool:
         return feature_flag_is_enabled(FF_DOCS, user=user)
@@ -131,10 +174,68 @@ class DocsApplicationType(ApplicationType):
         cache = {}
         # Turns user ids in filters into e-mails, like database views do.
         user_cache = {"workspace_id": docs.workspace_id}
+        # Comments belong to the people of the source workspace, like rows do,
+        # so templates and structure-only copies leave them out.
+        with_comments = not (
+            import_export_config.is_user_template or import_export_config.only_structure
+        )
+        pages = docs.pages.all()
+        if with_comments:
+            comments = DocsComment.objects.select_related("user").prefetch_related(
+                Prefetch(
+                    "mentions", queryset=get_user_model().objects_and_identities.all()
+                )
+            )
+            threads = DocsCommentThread.objects.select_related(
+                "created_by", "resolved_by"
+            ).prefetch_related(Prefetch("comments", queryset=comments))
+            pages = pages.prefetch_related(Prefetch("comment_threads", threads))
         serialized["pages"] = [
-            self._export_page(page, files_zip, storage, cache, user_cache)
-            for page in docs.pages.all()
+            self._export_page(
+                page, files_zip, storage, cache, user_cache, with_comments
+            )
+            for page in pages
         ]
+        return serialized
+
+    def _export_comment_threads(self, page: DocsPage) -> list[dict]:
+        """
+        Serializes the comment threads of a page. Users are exported by e-mail,
+        so an import into another workspace finds the same people, and
+        `mentions` holds the e-mail of each user id the messages mention.
+        """
+
+        def email(user):
+            return user.email if user else None
+
+        serialized = []
+        for thread in page.comment_threads.all():
+            mentions = {}
+            serialized_comments = []
+            for comment in thread.comments.all():
+                for user in comment.mentions.all():
+                    mentions[str(user.id)] = user.email
+                serialized_comments.append(
+                    {
+                        "user": email(comment.user),
+                        "message": comment.message,
+                        "created_on": _date(comment.created_on),
+                        "updated_on": _date(comment.updated_on),
+                        "edited_on": _date(comment.edited_on),
+                    }
+                )
+            serialized.append(
+                {
+                    "anchor": thread.anchor,
+                    "quote": thread.quote,
+                    "created_by": email(thread.created_by),
+                    "created_on": _date(thread.created_on),
+                    "resolved_on": _date(thread.resolved_on),
+                    "resolved_by": email(thread.resolved_by),
+                    "mentions": mentions,
+                    "comments": serialized_comments,
+                }
+            )
         return serialized
 
     def _export_page(
@@ -144,6 +245,7 @@ class DocsApplicationType(ApplicationType):
         storage: Storage | None,
         cache: dict,
         user_cache: dict,
+        with_comments: bool,
     ) -> dict:
         """
         Serializes a page, adding the files of its image blocks to the export.
@@ -192,6 +294,9 @@ class DocsApplicationType(ApplicationType):
             "order": page.order,
             "content": base64.b64encode(content).decode(),
             "images": images,
+            "comment_threads": (
+                self._export_comment_threads(page) if with_comments else []
+            ),
         }
 
     def import_serialized(
@@ -244,7 +349,94 @@ class DocsApplicationType(ApplicationType):
             )
             page.text = get_page_text(page.content)
         DocsPage.objects.bulk_update(pages, ["content", "text"])
+        self._import_comment_threads(workspace, pages, serialized_pages)
         return docs
+
+    def _import_comment_threads(
+        self, workspace: Workspace, pages: list[DocsPage], serialized_pages: list
+    ):
+        """
+        Creates the comment threads of the imported pages with their dates. Users are found by e-mail
+        among the members of the workspace, and become unknown when they aren't
+        in it. Older exports have no comments.
+        """
+
+        serialized_threads = [
+            (page, serialized_thread)
+            for page, serialized_page in zip(pages, serialized_pages)
+            for serialized_thread in serialized_page.get("comment_threads", [])
+        ]
+        if not serialized_threads:
+            return
+
+        emails = set()
+        for _, serialized_thread in serialized_threads:
+            emails.update(serialized_thread.get("mentions", {}).values())
+            emails.update(
+                [serialized_thread.get("created_by"), serialized_thread["resolved_by"]]
+            )
+            emails.update(c.get("user") for c in serialized_thread["comments"])
+        users = {
+            user.email: user
+            for user in CoreHandler()
+            .get_workspace_collaborators(workspace, include_identities=True)
+            .filter(email__in=[e for e in emails if e])
+        }
+
+        threads = DocsCommentThread.objects.bulk_create(
+            [
+                DocsCommentThread(
+                    page=page,
+                    anchor=serialized_thread.get("anchor", ""),
+                    quote=serialized_thread.get("quote", ""),
+                    created_by=users.get(serialized_thread.get("created_by")),
+                    resolved_on=_parse_date(serialized_thread.get("resolved_on")),
+                    resolved_by=users.get(serialized_thread.get("resolved_by")),
+                )
+                for page, serialized_thread in serialized_threads
+            ]
+        )
+        comments, comment_mentions, comment_dates = [], [], []
+        for thread, (_, serialized_thread) in zip(threads, serialized_threads):
+            thread.created_on = _parse_date(serialized_thread["created_on"])
+            thread.updated_on = thread.created_on
+            user_ids = {
+                old_id: users[email].id
+                for old_id, email in serialized_thread.get("mentions", {}).items()
+                if email in users
+            }
+            for serialized_comment in serialized_thread["comments"]:
+                mentioned = set()
+                comment = DocsComment(
+                    thread=thread,
+                    user=users.get(serialized_comment.get("user")),
+                    message=_import_mentions(
+                        serialized_comment["message"], user_ids, mentioned
+                    ),
+                    edited_on=_parse_date(serialized_comment.get("edited_on")),
+                )
+                comments.append(comment)
+                comment_mentions.append(mentioned)
+                comment_dates.append(
+                    (
+                        _parse_date(serialized_comment["created_on"]),
+                        _parse_date(serialized_comment["updated_on"]),
+                    )
+                )
+        DocsComment.objects.bulk_create(comments)
+
+        # Creating sets the dates to now, so the exported ones are put back.
+        DocsCommentThread.objects.bulk_update(threads, ["created_on", "updated_on"])
+        for comment, (created_on, updated_on) in zip(comments, comment_dates):
+            comment.created_on, comment.updated_on = created_on, updated_on
+        DocsComment.objects.bulk_update(comments, ["created_on", "updated_on"])
+        DocsComment.mentions.through.objects.bulk_create(
+            [
+                DocsComment.mentions.through(docscomment_id=comment.id, user_id=user_id)
+                for comment, mentioned in zip(comments, comment_mentions)
+                for user_id in mentioned
+            ]
+        )
 
     def _import_page_content(
         self,

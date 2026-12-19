@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 12:03+0000\n"
+"POT-Creation-Date: 2026-12-19 15:23+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -58,16 +58,30 @@ msgstr ""
 msgid "Pages ordered"
 msgstr ""
 
-#: src/baserow/contrib/docs/notification_types.py:100
+#: src/baserow/contrib/docs/notification_types.py:101
 #, python-format
 msgid "%(sender)s mentioned you in %(page_title)s in %(docs_name)s."
 msgstr ""
 
-#: src/baserow/contrib/docs/notification_types.py:103
+#: src/baserow/contrib/docs/notification_types.py:104
+#: src/baserow/contrib/docs/notification_types.py:190
 msgid "An unknown user"
 msgstr ""
 
-#: src/baserow/contrib/docs/notification_types.py:104
+#: src/baserow/contrib/docs/notification_types.py:105
+#: src/baserow/contrib/docs/notification_types.py:191
+#: src/baserow/contrib/docs/search_types.py:80
 #: src/baserow/contrib/docs/trash_types.py:20
 msgid "Untitled"
+msgstr ""
+
+#: src/baserow/contrib/docs/notification_types.py:204
+#, python-format
+msgid ""
+"%(sender)s mentioned you in a comment on %(page_title)s in %(docs_name)s."
+msgstr ""
+
+#: src/baserow/contrib/docs/notification_types.py:216
+#, python-format
+msgid "%(sender)s replied to a comment on %(page_title)s in %(docs_name)s."
 msgstr ""

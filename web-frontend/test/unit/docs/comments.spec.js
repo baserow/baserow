@@ -1,0 +1,89 @@
+import { afterEach, describe, expect, test } from 'vitest'
+import { Editor } from '@tiptap/core'
+import { Collaboration } from '@tiptap/extension-collaboration'
+import { TextSelection } from '@tiptap/pm/state'
+import * as Y from 'yjs'
+
+import { createRichTextContentExtensions } from '@baserow/modules/core/editor/richTextExtensions'
+import {
+  getSelectionAnchor,
+  resolveAnchor,
+} from '@baserow/modules/docs/editor/comments'
+
+let editor = null
+
+afterEach(() => {
+  editor?.destroy()
+  editor = null
+})
+
+// An editor on a shared document, with `text` as its only paragraph.
+function createEditor(text) {
+  const doc = new Y.Doc()
+  const paragraph = new Y.XmlElement('paragraph')
+  paragraph.insert(0, [new Y.XmlText(text)])
+  doc.getXmlFragment('default').insert(0, [paragraph])
+  editor = new Editor({
+    element: document.createElement('div'),
+    extensions: [
+      ...createRichTextContentExtensions(),
+      Collaboration.configure({ document: doc }),
+    ],
+  })
+  const ytext = paragraph.get(0)
+  return { editor, ytext }
+}
+
+function select(text) {
+  const start = editor.state.doc.textContent.indexOf(text) + 1
+  editor.view.dispatch(
+    editor.state.tr.setSelection(
+      TextSelection.create(editor.state.doc, start, start + text.length)
+    )
+  )
+}
+
+const commented = (anchor) => {
+  const range = resolveAnchor(editor.state, anchor)
+  return range && editor.state.doc.textBetween(range.from, range.to)
+}
+
+describe('comment anchors', () => {
+  test('stay on their text when someone else edits before it', () => {
+    const { ytext } = createEditor('Ship the beta on Friday')
+    select('beta')
+    const { anchor, quote } = getSelectionAnchor(editor.state)
+    expect(quote).toBe('beta')
+
+    // Another person's edit, arriving through Yjs.
+    ytext.insert(0, 'Please ')
+
+    expect(editor.state.doc.textContent).toBe('Please Ship the beta on Friday')
+    expect(commented(anchor)).toBe('beta')
+
+    // Text typed right before or right after the word stays out of it.
+    const at = 'Please Ship the '.length
+    ytext.insert(at + 'beta'.length, '!')
+    ytext.insert(at, 'new ')
+    expect(editor.state.doc.textContent).toBe(
+      'Please Ship the new beta! on Friday'
+    )
+    expect(commented(anchor)).toBe('beta')
+  })
+
+  test('point at nothing once their text is deleted', () => {
+    const { ytext } = createEditor('Ship the beta on Friday')
+    select('beta')
+    const { anchor } = getSelectionAnchor(editor.state)
+
+    ytext.delete('Ship the '.length, 'beta '.length)
+
+    expect(commented(anchor)).toBeNull()
+  })
+
+  test('need selected text', () => {
+    createEditor('Ship the beta')
+    expect(getSelectionAnchor(editor.state)).toBeNull()
+    expect(resolveAnchor(editor.state, 'not json')).toBeNull()
+  })
+})

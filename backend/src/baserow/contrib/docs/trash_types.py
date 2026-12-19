@@ -36,9 +36,11 @@ class DocsPageTrashableItemType(TrashableItemType):
     ):
         from baserow.contrib.docs.notification_types import (
             DocsPageMentionNotificationType,
+            delete_comment_notifications,
         )
 
         DocsPageMentionNotificationType.delete_page_notifications([trashed_item.id])
+        delete_comment_notifications(page_ids=[trashed_item.id])
         trashed_item.delete()
 
     def get_restore_operation_type(self) -> str:

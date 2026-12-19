@@ -11,15 +11,56 @@
   padding: 64px 40px 120px;
 }
 
-// Quiet save state above the title, like Notion's.
-.docs-page__status {
+// The page and, when open, its comments side by side.
+.docs-page-layout {
+  display: flex;
+  height: 100%;
+}
+
+.docs-page-layout > .docs-page {
+  flex: 1;
+  min-width: 0;
+}
+
+// Save state and the comments button above the title, like Notion's.
+.docs-page__toolbar {
   position: absolute;
-  top: 24px;
+  top: 18px;
   right: 40px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.docs-page__status {
   font-size: 12px;
   line-height: 20px;
   color: $palette-neutral-700;
   pointer-events: none;
+}
+
+.docs-page__comments-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: $rounded;
+  background: none;
+  color: $palette-neutral-900;
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover,
+  &--active {
+    background-color: $palette-neutral-100;
+    color: $palette-neutral-1200;
+  }
+
+  i {
+    font-size: 16px;
+  }
 }
 
 .docs-page__title {
@@ -1199,4 +1240,258 @@ $docs-colors: (
   color: $palette-neutral-700;
   font-size: 12px;
   font-weight: 500;
+}
+
+// Text someone commented on.
+.docs-comment {
+  border-bottom: 2px solid $palette-yellow-400;
+  background-color: rgba($palette-yellow-200, 0.5);
+  cursor: pointer;
+}
+
+.docs-comment--active {
+  background-color: $palette-yellow-300;
+}
+
+.docs-comments {
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  flex-shrink: 0;
+  border-left: 1px solid $palette-neutral-200;
+  background-color: $white;
+}
+
+.docs-comments__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid $palette-neutral-200;
+}
+
+.docs-comments__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: $palette-neutral-1200;
+}
+
+.docs-comments__tabs {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+}
+
+.docs-comments__tab,
+.docs-comments__close {
+  padding: 2px 8px;
+  border: none;
+  border-radius: $rounded;
+  background: none;
+  font-size: 13px;
+  color: $palette-neutral-900;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $palette-neutral-100;
+  }
+}
+
+.docs-comments__tab--active {
+  background-color: $palette-neutral-100;
+  color: $palette-neutral-1200;
+}
+
+.docs-comments__body {
+  flex: 1;
+  overflow: auto;
+  padding: 12px;
+}
+
+.docs-comments__page-composer {
+  margin-bottom: 12px;
+}
+
+.docs-comments__empty {
+  padding: 24px 8px;
+  text-align: center;
+  font-size: 13px;
+  color: $palette-neutral-800;
+}
+
+.docs-comment-thread {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-md;
+  cursor: pointer;
+
+  &:hover {
+    border-color: $palette-neutral-400;
+  }
+}
+
+.docs-comment-thread--active {
+  border-color: $palette-yellow-500;
+  box-shadow: 0 2px 8px rgba($palette-neutral-1200, 0.08);
+  cursor: default;
+
+  &:hover {
+    border-color: $palette-yellow-500;
+  }
+}
+
+.docs-comment-thread--resolved {
+  opacity: 0.8;
+}
+
+.docs-comment-thread__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.docs-comment-thread__quote,
+.docs-comment-thread__page {
+  flex: 1;
+  min-width: 0;
+  padding-left: 8px;
+  border-left: 3px solid $palette-yellow-400;
+  font-size: 13px;
+  color: $palette-neutral-900;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.docs-comment-thread__page {
+  border-left-color: $palette-neutral-300;
+}
+
+.docs-comment-thread__quote--deleted {
+  text-decoration: line-through;
+}
+
+.docs-comment-thread__resolve {
+  border: none;
+  background: none;
+  font-size: 16px;
+  color: $palette-neutral-800;
+  cursor: pointer;
+
+  &:hover {
+    color: $palette-green-700;
+  }
+}
+
+.docs-comment-thread__note {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: $palette-neutral-800;
+}
+
+.docs-comment-thread__more {
+  margin: 0 0 8px 28px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 12px;
+  color: $palette-blue-700;
+  cursor: pointer;
+}
+
+.docs-comment-item {
+  margin-bottom: 10px;
+}
+
+.docs-comment-item__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.docs-comment-item__name {
+  font-weight: 600;
+  color: $palette-neutral-1200;
+}
+
+.docs-comment-item__time {
+  font-size: 12px;
+  color: $palette-neutral-800;
+}
+
+.docs-comment-item__actions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  visibility: hidden;
+}
+
+.docs-comment-item__head:hover .docs-comment-item__actions,
+.docs-comment-item__head:focus-within .docs-comment-item__actions {
+  visibility: visible;
+}
+
+.docs-comment-item__action {
+  padding: 2px 4px;
+  border: none;
+  border-radius: $rounded;
+  background: none;
+  color: $palette-neutral-800;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $palette-neutral-100;
+    color: $palette-neutral-1200;
+  }
+}
+
+.docs-comment-item__message {
+  padding-left: 28px;
+  font-size: 14px;
+}
+
+.docs-comment-composer {
+  padding: 8px;
+  border: 1px solid $palette-neutral-300;
+  border-radius: $rounded-md;
+  background-color: $white;
+  cursor: text;
+
+  &:focus-within {
+    border-color: $palette-blue-500;
+  }
+}
+
+.docs-comment-composer__input {
+  min-height: 24px;
+  max-height: 200px;
+  overflow: auto;
+  font-size: 14px;
+}
+
+.docs-comment-composer__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+@media screen and (max-width: 900px) {
+  .docs-comments {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    width: min(340px, 100%);
+    box-shadow: -4px 0 16px rgba($palette-neutral-1200, 0.1);
+  }
+
+  .docs-page-layout {
+    position: relative;
+  }
 }

@@ -1,8 +1,9 @@
+from django.contrib.auth import get_user_model
 from django.db import models
 
 from rest_framework import serializers
 
-from baserow.contrib.docs.models import DocsPage
+from baserow.contrib.docs.models import DocsComment, DocsCommentThread, DocsPage
 
 
 class DocsPageListSerializer(serializers.ListSerializer):
@@ -58,3 +59,87 @@ class DocsPageContentSerializer(serializers.Serializer):
         max_length=MAX_UPDATE_SIZE,
         help_text="The Yjs state or update of the page, base64 encoded.",
     )
+
+
+class DocsCommentUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = get_user_model()
+        fields = ("id", "first_name")
+
+
+class DocsCommentSerializer(serializers.ModelSerializer):
+    user = DocsCommentUserSerializer(read_only=True, allow_null=True)
+    edited = serializers.SerializerMethodField(
+        help_text="Whether the message was edited after it was posted."
+    )
+
+    class Meta:
+        model = DocsComment
+        fields = (
+            "id",
+            "thread_id",
+            "user",
+            "message",
+            "created_on",
+            "updated_on",
+            "edited",
+        )
+        extra_kwargs = {"thread_id": {"read_only": True}}
+
+    def get_edited(self, comment: DocsComment) -> bool:
+        return comment.edited_on is not None
+
+
+class DocsCommentThreadSerializer(serializers.ModelSerializer):
+    resolved = serializers.SerializerMethodField()
+    resolved_by = DocsCommentUserSerializer(read_only=True, allow_null=True)
+    created_by = DocsCommentUserSerializer(read_only=True, allow_null=True)
+    comments = DocsCommentSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = DocsCommentThread
+        fields = (
+            "id",
+            "page_id",
+            "anchor",
+            "quote",
+            "resolved",
+            "resolved_on",
+            "resolved_by",
+            "created_on",
+            "created_by",
+            "updated_on",
+            "comments",
+        )
+        extra_kwargs = {"page_id": {"read_only": True}}
+
+    def get_resolved(self, thread: DocsCommentThread) -> bool:
+        return thread.resolved_on is not None
+
+
+class CreateDocsCommentThreadSerializer(serializers.Serializer):
+    anchor = serializers.CharField(
+        max_length=10000,
+        allow_blank=True,
+        default="",
+        trim_whitespace=False,
+        help_text="Where the commented text is, as the editor encodes it. Empty "
+        "for comments on the whole page.",
+    )
+    quote = serializers.CharField(
+        allow_blank=True,
+        default="",
+        trim_whitespace=False,
+        help_text="The commented text, cut at 1000 characters.",
+    )
+    message = serializers.JSONField(
+        help_text="The first comment, as a ProseMirror document."
+    )
+
+
+class UpdateDocsCommentThreadSerializer(serializers.Serializer):
+    resolved = serializers.BooleanField()
+
+
+class DocsCommentMessageSerializer(serializers.Serializer):
+    message = serializers.JSONField(help_text="The comment, as a ProseMirror document.")

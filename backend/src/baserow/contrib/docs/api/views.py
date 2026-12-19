@@ -20,13 +20,17 @@ from baserow.contrib.docs.actions import (
     UpdateDocsPageActionType,
 )
 from baserow.contrib.docs.exceptions import (
+    DocsCommentDoesNotExist,
+    DocsCommentThreadDoesNotExist,
     DocsDoesNotExist,
     DocsLastPageCannotBeDeleted,
     DocsPageContentTooLarge,
     DocsPageDoesNotExist,
     DocsPageNotInDocs,
     DocsPageUpdateOutOfSync,
+    InvalidDocsComment,
     InvalidDocsPageUpdate,
+    UserNotDocsCommentAuthor,
 )
 from baserow.contrib.docs.handler import get_image_urls
 from baserow.contrib.docs.service import DocsService
@@ -35,20 +39,28 @@ from baserow.core.exceptions import UserNotInWorkspace
 from baserow.core.trash.exceptions import CannotDeleteAlreadyDeletedItem
 
 from .errors import (
+    ERROR_DOCS_COMMENT_DOES_NOT_EXIST,
+    ERROR_DOCS_COMMENT_THREAD_DOES_NOT_EXIST,
     ERROR_DOCS_DOES_NOT_EXIST,
     ERROR_DOCS_LAST_PAGE_CANNOT_BE_DELETED,
     ERROR_DOCS_PAGE_CONTENT_TOO_LARGE,
     ERROR_DOCS_PAGE_DOES_NOT_EXIST,
     ERROR_DOCS_PAGE_NOT_IN_DOCS,
     ERROR_DOCS_PAGE_UPDATE_OUT_OF_SYNC,
+    ERROR_INVALID_DOCS_COMMENT,
     ERROR_INVALID_DOCS_PAGE_UPDATE,
+    ERROR_USER_NOT_DOCS_COMMENT_AUTHOR,
 )
 from .serializers import (
+    CreateDocsCommentThreadSerializer,
     CreateDocsPageSerializer,
+    DocsCommentMessageSerializer,
+    DocsCommentThreadSerializer,
     DocsPageContentResponseSerializer,
     DocsPageContentSerializer,
     DocsPageSerializer,
     OrderDocsPagesSerializer,
+    UpdateDocsCommentThreadSerializer,
     UpdateDocsPageSerializer,
 )
 
@@ -62,6 +74,10 @@ DOCS_ERRORS = {
     DocsPageNotInDocs: ERROR_DOCS_PAGE_NOT_IN_DOCS,
     DocsLastPageCannotBeDeleted: ERROR_DOCS_LAST_PAGE_CANNOT_BE_DELETED,
     CannotDeleteAlreadyDeletedItem: ERROR_CANNOT_DELETE_ALREADY_DELETED_ITEM,
+    DocsCommentThreadDoesNotExist: ERROR_DOCS_COMMENT_THREAD_DOES_NOT_EXIST,
+    DocsCommentDoesNotExist: ERROR_DOCS_COMMENT_DOES_NOT_EXIST,
+    InvalidDocsComment: ERROR_INVALID_DOCS_COMMENT,
+    UserNotDocsCommentAuthor: ERROR_USER_NOT_DOCS_COMMENT_AUTHOR,
 }
 ERROR_RESPONSES = {
     400: get_error_schema(
@@ -201,4 +217,133 @@ class DocsPageContentView(APIView):
         except binascii.Error:
             raise ValidationError({"content": "Not valid base64."})
         DocsService().update_page_content(request.user, page_id, update)
+        return Response(status=204)
+
+
+COMMENT_ERROR_RESPONSES = {
+    400: get_error_schema(
+        [
+            "ERROR_USER_NOT_IN_GROUP",
+            "ERROR_REQUEST_BODY_VALIDATION",
+            "ERROR_INVALID_DOCS_COMMENT",
+            "ERROR_USER_NOT_DOCS_COMMENT_AUTHOR",
+        ]
+    ),
+    404: get_error_schema(
+        [
+            "ERROR_DOCS_PAGE_DOES_NOT_EXIST",
+            "ERROR_DOCS_COMMENT_THREAD_DOES_NOT_EXIST",
+            "ERROR_DOCS_COMMENT_DOES_NOT_EXIST",
+        ]
+    ),
+}
+
+
+class DocsPageCommentThreadsView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        tags=["Docs"],
+        operation_id="list_docs_page_comment_threads",
+        description="Lists every comment thread of a page, resolved ones "
+        "included, with their comments.",
+        responses={
+            200: DocsCommentThreadSerializer(many=True),
+            **COMMENT_ERROR_RESPONSES,
+        },
+    )
+    @map_exceptions(DOCS_ERRORS)
+    def get(self, request, page_id: int):
+        threads = DocsService().list_comment_threads(request.user, page_id)
+        return Response(DocsCommentThreadSerializer(threads, many=True).data)
+
+    @extend_schema(
+        tags=["Docs"],
+        operation_id="create_docs_page_comment_thread",
+        description="Starts a comment thread on a page with its first comment, "
+        "and notifies the members it mentions.",
+        request=CreateDocsCommentThreadSerializer,
+        responses={200: DocsCommentThreadSerializer, **COMMENT_ERROR_RESPONSES},
+    )
+    @transaction.atomic
+    @map_exceptions(DOCS_ERRORS)
+    @validate_body(CreateDocsCommentThreadSerializer, return_validated=True)
+    def post(self, request, page_id: int, data: dict):
+        thread = DocsService().create_comment_thread(
+            request.user,
+            page_id,
+            data["message"],
+            quote=data["quote"],
+            anchor=data["anchor"],
+        )
+        return Response(DocsCommentThreadSerializer(thread).data)
+
+
+class DocsCommentThreadView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        tags=["Docs"],
+        operation_id="update_docs_comment_thread",
+        description="Resolves or reopens a comment thread.",
+        request=UpdateDocsCommentThreadSerializer,
+        responses={200: DocsCommentThreadSerializer, **COMMENT_ERROR_RESPONSES},
+    )
+    @transaction.atomic
+    @map_exceptions(DOCS_ERRORS)
+    @validate_body(UpdateDocsCommentThreadSerializer, return_validated=True)
+    def patch(self, request, thread_id: int, data: dict):
+        thread = DocsService().resolve_comment_thread(
+            request.user, thread_id, data["resolved"]
+        )
+        return Response(DocsCommentThreadSerializer(thread).data)
+
+
+class DocsCommentThreadCommentsView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        tags=["Docs"],
+        operation_id="create_docs_comment",
+        description="Replies to a comment thread, and notifies the members it "
+        "mentions and the others taking part in the thread.",
+        request=DocsCommentMessageSerializer,
+        responses={200: DocsCommentThreadSerializer, **COMMENT_ERROR_RESPONSES},
+    )
+    @transaction.atomic
+    @map_exceptions(DOCS_ERRORS)
+    @validate_body(DocsCommentMessageSerializer, return_validated=True)
+    def post(self, request, thread_id: int, data: dict):
+        thread = DocsService().create_comment(request.user, thread_id, data["message"])
+        return Response(DocsCommentThreadSerializer(thread).data)
+
+
+class DocsCommentView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        tags=["Docs"],
+        operation_id="update_docs_comment",
+        description="Changes the message of one's own comment.",
+        request=DocsCommentMessageSerializer,
+        responses={200: DocsCommentThreadSerializer, **COMMENT_ERROR_RESPONSES},
+    )
+    @transaction.atomic
+    @map_exceptions(DOCS_ERRORS)
+    @validate_body(DocsCommentMessageSerializer, return_validated=True)
+    def patch(self, request, comment_id: int, data: dict):
+        thread = DocsService().update_comment(request.user, comment_id, data["message"])
+        return Response(DocsCommentThreadSerializer(thread).data)
+
+    @extend_schema(
+        tags=["Docs"],
+        operation_id="delete_docs_comment",
+        description="Deletes one's own comment. Deleting the last comment of a "
+        "thread deletes the thread.",
+        responses={204: None, **COMMENT_ERROR_RESPONSES},
+    )
+    @transaction.atomic
+    @map_exceptions(DOCS_ERRORS)
+    def delete(self, request, comment_id: int):
+        DocsService().delete_comment(request.user, comment_id)
         return Response(status=204)

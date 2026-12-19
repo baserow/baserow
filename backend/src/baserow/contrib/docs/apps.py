@@ -15,11 +15,15 @@ class DocsConfig(AppConfig):
         from .application_types import DocsApplicationType
         from .object_scopes import DocsObjectScopeType
         from .operations import (
+            CreateDocsCommentOperationType,
             CreateDocsPageOperationType,
+            DeleteDocsCommentOperationType,
             DeleteDocsPageOperationType,
             OrderDocsPagesOperationType,
+            ReadDocsCommentsOperationType,
             ReadDocsPagesOperationType,
             RestoreDocsPageOperationType,
+            UpdateDocsCommentOperationType,
             UpdateDocsPageOperationType,
         )
         from .ws.pages import DocsPageType
@@ -33,6 +37,10 @@ class DocsConfig(AppConfig):
         operation_type_registry.register(DeleteDocsPageOperationType())
         operation_type_registry.register(OrderDocsPagesOperationType())
         operation_type_registry.register(RestoreDocsPageOperationType())
+        operation_type_registry.register(ReadDocsCommentsOperationType())
+        operation_type_registry.register(CreateDocsCommentOperationType())
+        operation_type_registry.register(UpdateDocsCommentOperationType())
+        operation_type_registry.register(DeleteDocsCommentOperationType())
         page_registry.register(DocsPageType())
         presence_focus_type_registry.register(DocsPageFocusType())
 
@@ -55,9 +63,15 @@ class DocsConfig(AppConfig):
 
         from baserow.core.notifications.registries import notification_type_registry
 
-        from .notification_types import DocsPageMentionNotificationType
+        from .notification_types import (
+            DocsCommentMentionNotificationType,
+            DocsCommentNotificationType,
+            DocsPageMentionNotificationType,
+        )
 
         notification_type_registry.register(DocsPageMentionNotificationType())
+        notification_type_registry.register(DocsCommentMentionNotificationType())
+        notification_type_registry.register(DocsCommentNotificationType())
 
         from baserow.core.search.registries import workspace_search_registry
 

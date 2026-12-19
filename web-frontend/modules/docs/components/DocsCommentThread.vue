@@ -1,0 +1,111 @@
+<template>
+  <div
+    class="docs-comment-thread"
+    :class="{
+      'docs-comment-thread--active': active,
+      'docs-comment-thread--resolved': thread.resolved,
+    }"
+    :data-comment-thread="thread.id"
+    @click="$emit('select')"
+  >
+    <div class="docs-comment-thread__head">
+      <div
+        v-if="thread.quote"
+        class="docs-comment-thread__quote"
+        :class="{ 'docs-comment-thread__quote--deleted': !onPage }"
+      >
+        {{ thread.quote }}
+      </div>
+      <div v-else class="docs-comment-thread__page">
+        {{ $t('docsComments.onPage') }}
+      </div>
+      <button
+        v-if="canComment"
+        v-tooltip="
+          thread.resolved
+            ? $t('docsComments.reopen')
+            : $t('docsComments.resolve')
+        "
+        type="button"
+        class="docs-comment-thread__resolve"
+        :aria-label="
+          thread.resolved
+            ? $t('docsComments.reopen')
+            : $t('docsComments.resolve')
+        "
+        @click.stop="$emit('resolve', !thread.resolved)"
+      >
+        <i
+          :class="thread.resolved ? 'iconoir-undo' : 'iconoir-check-circle'"
+        ></i>
+      </button>
+    </div>
+    <div v-if="thread.quote && !onPage" class="docs-comment-thread__note">
+      {{ $t('docsComments.textDeleted') }}
+    </div>
+    <div v-if="thread.resolved" class="docs-comment-thread__note">
+      {{
+        thread.resolved_by
+          ? $t('docsComments.resolvedBy', {
+              name: thread.resolved_by.first_name,
+            })
+          : $t('docsComments.resolved')
+      }}
+    </div>
+    <DocsComment
+      v-for="comment in shownComments"
+      :key="comment.id"
+      :comment="comment"
+      :workspace-id="workspaceId"
+      :can-edit="canComment"
+      :can-delete="canComment"
+      :save-edit="(message) => saveEdit(comment, message)"
+      @delete="$emit('delete', comment)"
+    />
+    <button
+      v-if="hiddenCount"
+      type="button"
+      class="docs-comment-thread__more"
+      @click.stop="$emit('select')"
+    >
+      {{ $t('docsComments.moreReplies', { count: hiddenCount }, hiddenCount) }}
+    </button>
+    <DocsCommentComposer
+      v-if="active && canComment && !thread.resolved"
+      :workspace-id="workspaceId"
+      :placeholder="$t('docsComments.reply')"
+      :cancelable="false"
+      :send="sendReply"
+    />
+  </div>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+
+import DocsComment from '@baserow/modules/docs/components/DocsComment'
+import DocsCommentComposer from '@baserow/modules/docs/components/DocsCommentComposer'
+
+const props = defineProps({
+  thread: { type: Object, required: true },
+  workspaceId: { type: Number, required: true },
+  active: { type: Boolean, default: false },
+  canComment: { type: Boolean, default: false },
+  // Whether the commented text is still in the page.
+  onPage: { type: Boolean, default: true },
+  // Save a reply and an edited comment; each resolves to whether it saved.
+  sendReply: { type: Function, required: true },
+  saveEdit: { type: Function, required: true },
+})
+defineEmits(['select', 'resolve', 'delete'])
+
+// A closed thread shows its first and last comments, like Notion.
+const shownComments = computed(() => {
+  const { comments } = props.thread
+  if (props.active || comments.length <= 2) return comments
+  return [comments[0], comments[comments.length - 1]]
+})
+const hiddenCount = computed(
+  () => props.thread.comments.length - shownComments.value.length
+)
+</script>

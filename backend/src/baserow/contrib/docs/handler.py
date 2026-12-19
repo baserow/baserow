@@ -1,8 +1,15 @@
-from django.db.models import QuerySet
+from django.contrib.auth.models import AbstractUser
+from django.db.models import Prefetch, QuerySet
+from django.utils import timezone
 
 from pycrdt import Doc, XmlElement, XmlFragment, get_update
 
 from baserow.core.exceptions import IdDoesNotExist
+from baserow.core.handler import CoreHandler
+from baserow.core.prosemirror.utils import (
+    extract_mentioned_user_ids,
+    is_valid_prosemirror_document,
+)
 from baserow.core.storage import get_default_storage
 from baserow.core.telemetry.utils import baserow_trace_handler
 from baserow.core.user_files.exceptions import InvalidUserFileNameError
@@ -10,18 +17,23 @@ from baserow.core.user_files.handler import UserFileHandler
 from baserow.core.user_files.models import UserFile
 
 from .exceptions import (
+    DocsCommentDoesNotExist,
+    DocsCommentThreadDoesNotExist,
     DocsDoesNotExist,
     DocsPageContentTooLarge,
     DocsPageDoesNotExist,
     DocsPageNotInDocs,
     DocsPageUpdateOutOfSync,
+    InvalidDocsComment,
     InvalidDocsPageUpdate,
 )
-from .models import Docs, DocsPage
+from .models import Docs, DocsComment, DocsCommentThread, DocsPage
 
 # The largest Yjs state a page may hold. Every update rewrites the whole state,
 # so a much larger page would make each keystroke slow to save.
 MAX_PAGE_CONTENT_SIZE = 20 * 1024 * 1024
+# The quote only reminds readers what was commented, so a long selection is cut.
+MAX_COMMENT_QUOTE_LENGTH = 1000
 
 
 def _read_varuint(data: bytes, position: int) -> tuple[int, int]:
@@ -350,3 +362,218 @@ class DocsHandler:
         page.text = get_page_text(doc)
         page.save(update_fields=["content", "text", "updated_on"])
         return page, get_mentioned_user_ids(doc) - mentioned_before
+
+    # Comments
+
+    def _comment_thread_filters(self, prefix: str = "") -> dict:
+        """
+        :param prefix: The path from the queried model to the thread, like
+            "thread__".
+        :return: The filters that leave out comments on trashed pages and docs,
+            like `get_page` does.
+        """
+
+        return {
+            f"{prefix}page__trashed": False,
+            f"{prefix}page__docs__trashed": False,
+            f"{prefix}page__docs__workspace__trashed": False,
+        }
+
+    def get_comment_thread(
+        self, thread_id: int, base_queryset: QuerySet | None = None
+    ) -> DocsCommentThread:
+        """
+        :param thread_id: The id of the comment thread.
+        :param base_queryset: Optional queryset to select the thread from, for
+            example one that locks the row.
+        :raises DocsCommentThreadDoesNotExist: If the thread doesn't exist, or
+            its page or docs is trashed.
+        :return: The thread with its page, docs and workspace, without the page
+            content.
+        """
+
+        if base_queryset is None:
+            base_queryset = DocsCommentThread.objects
+        try:
+            return (
+                base_queryset.select_related("page__docs__workspace")
+                .defer("page__content", "page__text")
+                .get(id=thread_id, **self._comment_thread_filters())
+            )
+        except DocsCommentThread.DoesNotExist:
+            raise DocsCommentThreadDoesNotExist
+
+    def get_comment(self, comment_id: int) -> DocsComment:
+        """
+        :param comment_id: The id of the comment.
+        :raises DocsCommentDoesNotExist: If the comment doesn't exist, or its
+            page or docs is trashed.
+        :return: The comment with its thread, page, docs and workspace, without
+            the page content.
+        """
+
+        try:
+            return (
+                DocsComment.objects.select_related("thread__page__docs__workspace")
+                .defer("thread__page__content", "thread__page__text")
+                .get(id=comment_id, **self._comment_thread_filters("thread__"))
+            )
+        except DocsComment.DoesNotExist:
+            raise DocsCommentDoesNotExist
+
+    def get_comment_threads(self) -> QuerySet:
+        """
+        :return: The comment threads with everything they're serialized with, so
+            listing them takes the same number of queries for any number.
+        """
+
+        return DocsCommentThread.objects.select_related(
+            "created_by", "resolved_by"
+        ).prefetch_related(
+            Prefetch("comments", queryset=DocsComment.objects.select_related("user"))
+        )
+
+    def _get_mentioned_users(
+        self, message: dict, workspace, allowed_ids: set[int] = frozenset()
+    ) -> list[AbstractUser]:
+        """
+        :param message: The ProseMirror document of a comment.
+        :param workspace: The workspace of the docs.
+        :param allowed_ids: Mentioned users who may be outside the workspace,
+            like members who left after an edited comment mentioned them.
+        :raises InvalidDocsComment: If the message isn't a valid ProseMirror
+            document, or mentions someone outside the workspace.
+        :return: The mentioned users who are in the workspace.
+        """
+
+        if not isinstance(message, dict) or not is_valid_prosemirror_document(message):
+            raise InvalidDocsComment
+        try:
+            mentioned_ids = {int(i) for i in extract_mentioned_user_ids(message)}
+        except (TypeError, ValueError):
+            raise InvalidDocsComment
+        users = list(
+            CoreHandler()
+            .get_workspace_collaborators(workspace, include_identities=True)
+            .filter(id__in=mentioned_ids, profile__to_be_deleted=False)
+        )
+        if mentioned_ids - {user.id for user in users} - set(allowed_ids):
+            raise InvalidDocsComment
+        return users
+
+    def create_comment_thread(
+        self,
+        user: AbstractUser,
+        page: DocsPage,
+        message: dict,
+        quote: str = "",
+        anchor: str = "",
+    ) -> tuple[DocsCommentThread, DocsComment, list[AbstractUser]]:
+        """
+        Starts a comment thread on a page with its first comment.
+
+        :param user: The user who comments.
+        :param page: The page, with its docs and workspace.
+        :param message: The first comment, a ProseMirror document.
+        :param quote: The commented text.
+        :param anchor: Where the commented text is, as the editor encodes it.
+        :raises InvalidDocsComment: If the message isn't valid.
+        :return: The thread, its first comment and the users it mentions.
+        """
+
+        mentions = self._get_mentioned_users(message, page.docs.workspace)
+        thread = DocsCommentThread.objects.create(
+            page=page,
+            quote=quote[:MAX_COMMENT_QUOTE_LENGTH],
+            anchor=anchor,
+            created_by=user,
+        )
+        comment = self._create_comment(user, thread, message, mentions)
+        return thread, comment, mentions
+
+    def _create_comment(
+        self,
+        user: AbstractUser,
+        thread: DocsCommentThread,
+        message: dict,
+        mentions: list[AbstractUser],
+    ) -> DocsComment:
+        comment = DocsComment.objects.create(thread=thread, user=user, message=message)
+        if mentions:
+            # Mentioned identities aren't in the default user manager.
+            comment.mentions(manager="objects_and_identities").set(mentions)
+        return comment
+
+    def create_comment(
+        self, user: AbstractUser, thread: DocsCommentThread, message: dict
+    ) -> tuple[DocsComment, list[AbstractUser]]:
+        """
+        Replies to a comment thread.
+
+        :param user: The user who replies.
+        :param thread: The thread, with its page, docs and workspace.
+        :param message: The reply, a ProseMirror document.
+        :raises InvalidDocsComment: If the message isn't valid.
+        :return: The comment and the users it mentions.
+        """
+
+        mentions = self._get_mentioned_users(message, thread.page.docs.workspace)
+        return self._create_comment(user, thread, message, mentions), mentions
+
+    def update_comment(
+        self, comment: DocsComment, message: dict
+    ) -> tuple[DocsComment, list[AbstractUser]]:
+        """
+        Changes the message of a comment.
+
+        :param comment: The comment, with its thread, page, docs and workspace.
+        :param message: The new message, a ProseMirror document.
+        :raises InvalidDocsComment: If the message isn't valid.
+        :return: The comment and the users only the new message mentions.
+        """
+
+        mentions_manager = comment.mentions(manager="objects_and_identities")
+        previous_ids = set(mentions_manager.values_list("id", flat=True))
+        mentions = self._get_mentioned_users(
+            message, comment.thread.page.docs.workspace, allowed_ids=previous_ids
+        )
+        comment.message = message
+        comment.edited_on = timezone.now()
+        comment.save(update_fields=["message", "edited_on", "updated_on"])
+        kept_ids = previous_ids & {int(i) for i in extract_mentioned_user_ids(message)}
+        mentions_manager.set({user.id for user in mentions} | kept_ids)
+        return comment, [user for user in mentions if user.id not in previous_ids]
+
+    def resolve_comment_thread(
+        self, user: AbstractUser, thread: DocsCommentThread, resolved: bool
+    ) -> DocsCommentThread:
+        """
+        Resolves or reopens a comment thread. Resolving a resolved thread keeps
+        who resolved it first.
+        """
+
+        if resolved and thread.resolved_on is None:
+            thread.resolved_on = timezone.now()
+            thread.resolved_by = user
+        elif not resolved:
+            thread.resolved_on = None
+            thread.resolved_by = None
+        thread.save(update_fields=["resolved_on", "resolved_by", "updated_on"])
+        return thread
+
+    def delete_comment(self, comment: DocsComment) -> bool:
+        """
+        Deletes a comment, and its thread when it was the last comment in it.
+
+        :param comment: The comment to delete.
+        :return: Whether the thread was deleted too.
+        """
+
+        # Locks the thread, so a reply can't be added to a thread that is being
+        # deleted because its last comment is.
+        thread = DocsCommentThread.objects.select_for_update().get(id=comment.thread_id)
+        comment.delete()
+        if thread.comments.exists():
+            return False
+        thread.delete()
+        return True

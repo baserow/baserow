@@ -28,3 +28,22 @@ class DocsPageNotInDocs(Exception):
 
 class DocsLastPageCannotBeDeleted(Exception):
     """Raised when deleting the only page left in a docs application."""
+
+
+class DocsCommentThreadDoesNotExist(Exception):
+    """Raised when the comment thread doesn't exist, or its page is gone."""
+
+
+class DocsCommentDoesNotExist(Exception):
+    """Raised when the comment doesn't exist, or its page is gone."""
+
+
+class InvalidDocsComment(Exception):
+    """
+    Raised when a comment isn't a valid ProseMirror document, or mentions
+    someone outside the workspace.
+    """
+
+
+class UserNotDocsCommentAuthor(Exception):
+    """Raised when someone edits or deletes a comment they didn't write."""

@@ -3,6 +3,7 @@
 import baserow.core.fields
 import baserow.core.mixins
 import django.db.models.deletion
+from django.conf import settings
 from django.db import migrations, models
 
 
@@ -12,6 +13,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('core', '0148_usage_permissions'),
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
@@ -42,5 +44,38 @@ class Migration(migrations.Migration):
                 'ordering': ('order', 'id'),
             },
             bases=(baserow.core.mixins.OrderableMixin, models.Model),
+        ),
+        migrations.CreateModel(
+            name='DocsCommentThread',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('created_on', models.DateTimeField(auto_now_add=True)),
+                ('updated_on', baserow.core.fields.SyncedDateTimeField(auto_now=True)),
+                ('anchor', models.TextField(blank=True, db_default='', default='', help_text="Where the commented text is, as the editor encodes it. Empty for comments on the whole page.")),
+                ('quote', models.TextField(blank=True, default='', help_text='The commented text when the thread began.')),
+                ('resolved_on', models.DateTimeField(null=True)),
+                ('created_by', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to=settings.AUTH_USER_MODEL)),
+                ('page', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='comment_threads', to='docs.docspage')),
+                ('resolved_by', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                'ordering': ('created_on', 'id'),
+            },
+        ),
+        migrations.CreateModel(
+            name='DocsComment',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('created_on', models.DateTimeField(auto_now_add=True)),
+                ('updated_on', baserow.core.fields.SyncedDateTimeField(auto_now=True)),
+                ('message', models.JSONField(help_text='The comment as a ProseMirror document.')),
+                ('edited_on', models.DateTimeField(help_text='When the message was last edited. `updated_on` changes for other reasons too.', null=True)),
+                ('mentions', models.ManyToManyField(blank=True, related_name='docs_comment_mentions', to=settings.AUTH_USER_MODEL)),
+                ('thread', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='comments', to='docs.docscommentthread')),
+                ('user', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                'ordering': ('created_on', 'id'),
+            },
         ),
     ]

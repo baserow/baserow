@@ -5,6 +5,7 @@
     :page="page"
     :workspace-id="docs.workspace.id"
     :read-only="!canEdit"
+    :can-comment="canComment"
     @rename="rename"
   />
 </template>
@@ -69,6 +70,10 @@ watch(page, (current) => {
 
 const canEdit = computed(() =>
   $hasPermission('docs.update_page', docs.value, docs.value.workspace.id)
+)
+
+const canComment = computed(() =>
+  $hasPermission('docs.create_comment', docs.value, docs.value.workspace.id)
 )
 
 useHead(() => ({ title: page.value?.title || docs.value?.name || '' }))

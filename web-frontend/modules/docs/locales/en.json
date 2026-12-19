@@ -140,5 +140,33 @@
   },
   "docsPresence": {
     "unknownUser": "Unknown"
+  },
+  "docsComments": {
+    "title": "Comments",
+    "comment": "Comment",
+    "open": "Open",
+    "resolved": "Resolved",
+    "close": "Close comments",
+    "add": "Add a comment…",
+    "addOnPage": "Comment on this page…",
+    "reply": "Reply…",
+    "send": "Comment",
+    "save": "Save",
+    "edit": "Edit comment",
+    "delete": "Delete comment",
+    "edited": "(edited)",
+    "deletedUser": "Deleted user",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "resolvedBy": "Resolved by {name}",
+    "onPage": "On this page",
+    "textDeleted": "The commented text was deleted.",
+    "moreReplies": "Show {count} more reply | Show {count} more replies",
+    "empty": "No open comments. Select text and click Comment to start one.",
+    "emptyResolved": "No resolved comments."
+  },
+  "docsCommentNotification": {
+    "mention": "{sender} mentioned you in a comment on {pageTitle} in {docsName}",
+    "reply": "{sender} replied to a comment on {pageTitle} in {docsName}"
   }
 }

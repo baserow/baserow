@@ -24,5 +24,30 @@ export default (client) => {
         keepalive ? { adapter: 'fetch', fetchOptions: { keepalive: true } } : {}
       )
     },
+    getCommentThreads(pageId) {
+      return client.get(`/docs/pages/${pageId}/comment-threads/`)
+    },
+    // `anchor` and `quote` are empty for a comment on the whole page.
+    createCommentThread(pageId, { anchor = '', quote = '', message }) {
+      return client.post(`/docs/pages/${pageId}/comment-threads/`, {
+        anchor,
+        quote,
+        message,
+      })
+    },
+    resolveCommentThread(threadId, resolved) {
+      return client.patch(`/docs/comment-threads/${threadId}/`, { resolved })
+    },
+    replyToCommentThread(threadId, message) {
+      return client.post(`/docs/comment-threads/${threadId}/comments/`, {
+        message,
+      })
+    },
+    updateComment(commentId, message) {
+      return client.patch(`/docs/comments/${commentId}/`, { message })
+    },
+    deleteComment(commentId) {
+      return client.delete(`/docs/comments/${commentId}/`)
+    },
   }
 }

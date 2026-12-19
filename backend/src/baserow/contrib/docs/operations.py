@@ -31,3 +31,25 @@ class RestoreDocsPageOperationType(DocsOperationType):
 
 class OrderDocsPagesOperationType(DocsOperationType):
     type = "docs.order_pages"
+
+
+class ReadDocsCommentsOperationType(DocsOperationType):
+    type = "docs.read_comments"
+
+
+class CreateDocsCommentOperationType(DocsOperationType):
+    """Starts a comment thread and replies to one."""
+
+    type = "docs.create_comment"
+
+
+class UpdateDocsCommentOperationType(DocsOperationType):
+    """Edits one's own comments and resolves or reopens threads."""
+
+    type = "docs.update_comment"
+
+
+class DeleteDocsCommentOperationType(DocsOperationType):
+    """Deletes one's own comments."""
+
+    type = "docs.delete_comment"

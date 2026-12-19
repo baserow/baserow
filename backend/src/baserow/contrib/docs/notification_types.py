@@ -10,11 +10,12 @@ from baserow.core.notifications.registries import (
     EmailNotificationTypeMixin,
     NotificationType,
 )
+from baserow.core.prosemirror.utils import prosemirror_doc_to_plain_text
 from baserow.core.types import PermissionCheck
 
 from .handler import get_mention_snippets
-from .models import DocsPage
-from .operations import ReadDocsPagesOperationType
+from .models import DocsComment, DocsPage
+from .operations import ReadDocsCommentsOperationType, ReadDocsPagesOperationType
 
 
 @dataclass
@@ -108,3 +109,137 @@ class DocsPageMentionNotificationType(EmailNotificationTypeMixin, NotificationTy
     @classmethod
     def get_notification_description_for_email(cls, notification, context):
         return notification.data.get("snippet") or None
+
+
+@dataclass
+class DocsCommentNotificationData:
+    docs_id: int
+    docs_name: str
+    page_id: int
+    page_title: str
+    thread_id: int
+    comment_id: int
+    # The ProseMirror document of the comment.
+    message: dict
+
+    @classmethod
+    def from_comment(cls, comment: DocsComment) -> "DocsCommentNotificationData":
+        thread = comment.thread
+        page = thread.page
+        return cls(
+            docs_id=page.docs_id,
+            docs_name=page.docs.name,
+            page_id=page.id,
+            page_title=page.title,
+            thread_id=thread.id,
+            comment_id=comment.id,
+            message=comment.message,
+        )
+
+
+class DocsCommentNotificationTypeMixin(EmailNotificationTypeMixin):
+    has_web_frontend_route = True
+
+    @classmethod
+    def notify_users(
+        cls, sender: AbstractUser, comment: DocsComment, user_ids: set[int]
+    ):
+        """
+        Notifies the given users who can read the comments of the docs. The
+        sender and users outside the workspace are skipped, so a notification
+        can't show a comment to someone who may not read it.
+
+        :param sender: The user who wrote the comment.
+        :param comment: The comment, with its thread, page and docs.
+        :param user_ids: The ids of the users to notify.
+        """
+
+        docs = comment.thread.page.docs
+        workspace = docs.workspace
+        candidates = workspace.users.filter(id__in=user_ids - {sender.id})
+        checks = [
+            PermissionCheck(user, ReadDocsCommentsOperationType.type, docs)
+            for user in candidates
+        ]
+        if not checks:
+            return
+        allowed = CoreHandler().check_multiple_permissions(checks, workspace)
+        recipients = [check.actor for check in checks if allowed[check] is True]
+        if not recipients:
+            return
+
+        NotificationHandler.create_direct_notification_for_users(
+            notification_type=cls.type,
+            recipients=recipients,
+            data=asdict(DocsCommentNotificationData.from_comment(comment)),
+            sender=sender,
+            workspace=workspace,
+        )
+
+    @classmethod
+    def get_notification_description_for_email(cls, notification, context):
+        return prosemirror_doc_to_plain_text(notification.data["message"])
+
+    @classmethod
+    def _email_title_values(cls, notification) -> dict:
+        return {
+            "sender": notification.sender.first_name
+            if notification.sender
+            else _("An unknown user"),
+            "page_title": notification.data["page_title"] or _("Untitled"),
+            "docs_name": notification.data["docs_name"],
+        }
+
+
+class DocsCommentMentionNotificationType(
+    DocsCommentNotificationTypeMixin, NotificationType
+):
+    type = "docs_comment_mention"
+
+    @classmethod
+    def get_notification_title_for_email(cls, notification, context):
+        return _(
+            "%(sender)s mentioned you in a comment on %(page_title)s in %(docs_name)s."
+        ) % cls._email_title_values(notification)
+
+
+class DocsCommentNotificationType(DocsCommentNotificationTypeMixin, NotificationType):
+    """Tells the people taking part in a comment thread about a reply."""
+
+    type = "docs_comment"
+
+    @classmethod
+    def get_notification_title_for_email(cls, notification, context):
+        return _(
+            "%(sender)s replied to a comment on %(page_title)s in %(docs_name)s."
+        ) % cls._email_title_values(notification)
+
+
+DOCS_COMMENT_NOTIFICATION_TYPES = [
+    DocsCommentMentionNotificationType.type,
+    DocsCommentNotificationType.type,
+]
+
+
+def delete_comment_notifications(
+    comment_id: int | None = None,
+    thread_id: int | None = None,
+    page_ids: list[int] | None = None,
+):
+    """
+    Removes the notifications about comments that are gone, so none points at a
+    comment that can't be found anymore.
+
+    :param comment_id: The id of a deleted comment.
+    :param thread_id: The id of a deleted thread.
+    :param page_ids: The ids of pages deleted for good.
+    """
+
+    queryset = Notification.objects.filter(type__in=DOCS_COMMENT_NOTIFICATION_TYPES)
+    if comment_id is not None:
+        queryset = queryset.filter(data__comment_id=comment_id)
+    elif thread_id is not None:
+        queryset = queryset.filter(data__thread_id=thread_id)
+    else:
+        queryset = queryset.filter(data__page_id__in=page_ids)
+    queryset.delete()

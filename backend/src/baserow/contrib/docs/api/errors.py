@@ -39,3 +39,23 @@ ERROR_DOCS_LAST_PAGE_CANNOT_BE_DELETED = (
     HTTP_400_BAD_REQUEST,
     "The last page of a docs application can't be deleted.",
 )
+ERROR_DOCS_COMMENT_THREAD_DOES_NOT_EXIST = (
+    "ERROR_DOCS_COMMENT_THREAD_DOES_NOT_EXIST",
+    HTTP_404_NOT_FOUND,
+    "The requested comment thread does not exist.",
+)
+ERROR_DOCS_COMMENT_DOES_NOT_EXIST = (
+    "ERROR_DOCS_COMMENT_DOES_NOT_EXIST",
+    HTTP_404_NOT_FOUND,
+    "The requested comment does not exist.",
+)
+ERROR_INVALID_DOCS_COMMENT = (
+    "ERROR_INVALID_DOCS_COMMENT",
+    HTTP_400_BAD_REQUEST,
+    "The comment is not valid, or mentions a user outside the workspace.",
+)
+ERROR_USER_NOT_DOCS_COMMENT_AUTHOR = (
+    "ERROR_USER_NOT_DOCS_COMMENT_AUTHOR",
+    HTTP_400_BAD_REQUEST,
+    "Only the author of a comment can change or delete it.",
+)

@@ -1,62 +1,97 @@
 <template>
-  <div ref="scroll" class="docs-page">
-    <div class="docs-page__body">
-      <DocsPagePresence :others="presenceOthers" />
-      <div v-if="status" class="docs-page__status" role="status">
-        {{ status }}
-      </div>
-      <textarea
-        ref="title"
-        class="docs-page__title"
-        rows="1"
-        :value="page.title"
-        :readonly="!editable"
-        :placeholder="$t('docsPageEditor.untitled')"
-        :aria-label="$t('docsPageEditor.titleLabel')"
-        @input="fitTitle"
-        @change="$emit('rename', $event.target.value.replace(/\s*\n\s*/g, ' '))"
-        @keydown.enter.prevent="focusContent"
-      />
-      <div v-if="loading" class="loading"></div>
-      <div v-else-if="loadFailed" class="docs-page__error">
-        {{ $t('docsPageEditor.loadFailed') }}
-        <Button type="secondary" @click="reload">
-          {{ $t('docsPageEditor.reload') }}
-        </Button>
-      </div>
-      <template v-else>
-        <div v-if="unknownBlocks" class="docs-page__error" role="alert">
-          {{ $t('docsPageEditor.unknownBlocks') }}
+  <div class="docs-page-layout">
+    <div ref="scroll" class="docs-page">
+      <div class="docs-page__body">
+        <DocsPagePresence :others="presenceOthers" />
+        <div class="docs-page__toolbar">
+          <div v-if="status" class="docs-page__status" role="status">
+            {{ status }}
+          </div>
+          <button
+            v-if="!loading && !loadFailed"
+            v-tooltip="$t('docsComments.title')"
+            type="button"
+            class="docs-page__comments-toggle"
+            :class="{ 'docs-page__comments-toggle--active': commentsOpen }"
+            :aria-label="$t('docsComments.title')"
+            :aria-pressed="commentsOpen"
+            @click="commentsOpen = !commentsOpen"
+          >
+            <i class="iconoir-chat-bubble-empty"></i>
+            <span v-if="openThreadCount">{{ openThreadCount }}</span>
+          </button>
+        </div>
+        <textarea
+          ref="title"
+          class="docs-page__title"
+          rows="1"
+          :value="page.title"
+          :readonly="!editable"
+          :placeholder="$t('docsPageEditor.untitled')"
+          :aria-label="$t('docsPageEditor.titleLabel')"
+          @input="fitTitle"
+          @change="
+            $emit('rename', $event.target.value.replace(/\s*\n\s*/g, ' '))
+          "
+          @keydown.enter.prevent="focusContent"
+        />
+        <div v-if="loading" class="loading"></div>
+        <div v-else-if="loadFailed" class="docs-page__error">
+          {{ $t('docsPageEditor.loadFailed') }}
           <Button type="secondary" @click="reload">
             {{ $t('docsPageEditor.reload') }}
           </Button>
         </div>
-        <div v-else-if="saveError" class="docs-page__error" role="alert">
-          {{ $t('docsPageEditor.saveFailed', { reason: saveError }) }}
-          <Button type="secondary" @click="reload">
-            {{ $t('docsPageEditor.reload') }}
-          </Button>
-        </div>
-        <EditorContent class="docs-page__content" :editor="editor" />
-      </template>
-      <!-- One wrapper, because the bubble menus move their own elements, which
+        <template v-else>
+          <div v-if="unknownBlocks" class="docs-page__error" role="alert">
+            {{ $t('docsPageEditor.unknownBlocks') }}
+            <Button type="secondary" @click="reload">
+              {{ $t('docsPageEditor.reload') }}
+            </Button>
+          </div>
+          <div v-else-if="saveError" class="docs-page__error" role="alert">
+            {{ $t('docsPageEditor.saveFailed', { reason: saveError }) }}
+            <Button type="secondary" @click="reload">
+              {{ $t('docsPageEditor.reload') }}
+            </Button>
+          </div>
+          <EditorContent class="docs-page__content" :editor="editor" />
+        </template>
+        <!-- One wrapper, because the bubble menus move their own elements, which
       leaves Vue without a place to toggle them when a save is refused. -->
-      <div v-if="editor && editable">
-        <RichTextEditorBubbleMenu
+        <div v-if="editor && editable">
+          <RichTextEditorBubbleMenu
+            :editor="editor"
+            :visible="!tableMenuOpen && !blockMenuOpen && !blockSelected"
+            :scroll-target="scrollElement"
+          >
+            <DocsColorMenu :editor="editor" />
+            <DocsCommentButton v-if="canComment" @comment="startComment" />
+          </RichTextEditorBubbleMenu>
+          <DocsTableMenu :editor="editor" />
+          <DocsBlockHandle
+            :editor="editor"
+            @menu-open="blockMenuOpen = $event"
+          />
+          <DocsTableHandles
+            :editor="editor"
+            @menu-open="tableMenuOpen = $event"
+          />
+        </div>
+        <DocsCommentBubble
+          v-if="editor && !editable && canComment"
           :editor="editor"
-          :visible="!tableMenuOpen && !blockMenuOpen && !blockSelected"
-          :scroll-target="scrollElement"
-        >
-          <DocsColorMenu :editor="editor" />
-        </RichTextEditorBubbleMenu>
-        <DocsTableMenu :editor="editor" />
-        <DocsBlockHandle :editor="editor" @menu-open="blockMenuOpen = $event" />
-        <DocsTableHandles
-          :editor="editor"
-          @menu-open="tableMenuOpen = $event"
+          @comment="startComment"
         />
       </div>
     </div>
+    <DocsCommentsPanel
+      v-if="commentsOpen"
+      :comments="comments"
+      :workspace-id="workspaceId"
+      :can-comment="canComment"
+      @close="closeComments"
+    />
   </div>
 </template>
 
@@ -71,6 +106,7 @@ import {
   watch,
 } from 'vue'
 import { useNuxtApp } from '#imports'
+import { useRoute } from 'vue-router'
 import { EditorContent } from '@tiptap/vue-3'
 import { Collaboration } from '@tiptap/extension-collaboration'
 import { TableKit } from '@tiptap/extension-table'
@@ -113,11 +149,16 @@ import {
 } from '@baserow/modules/docs/editor/toggle'
 import DocsPagePresence from '@baserow/modules/docs/components/DocsPagePresence'
 import { useDocsPresence } from '@baserow/modules/docs/utils/presence'
+import { useDocsComments } from '@baserow/modules/docs/utils/comments'
+import DocsCommentsPanel from '@baserow/modules/docs/components/DocsCommentsPanel'
+import DocsCommentButton from '@baserow/modules/docs/components/DocsCommentButton'
+import DocsCommentBubble from '@baserow/modules/docs/components/DocsCommentBubble'
 
 const props = defineProps({
   page: { type: Object, required: true },
   workspaceId: { type: Number, required: true },
   readOnly: { type: Boolean, default: false },
+  canComment: { type: Boolean, default: false },
 })
 defineEmits(['rename'])
 
@@ -138,6 +179,58 @@ const editor = shallowRef(null)
 const { others: presenceOthers, extension: presenceExtension } =
   useDocsPresence({ page: props.page, editor })
 const title = ref(null)
+const comments = useDocsComments({
+  page: props.page,
+  editor,
+  onComment: () => props.canComment && startComment(),
+})
+const route = useRoute()
+// A link to a comment, like from a notification, opens it.
+const commentsOpen = ref(Boolean(route.query.comment))
+const openThreadCount = computed(
+  () => comments.threads.value.filter((thread) => !thread.resolved).length
+)
+
+// Opens the thread a link points at, like one in a notification. The page can
+// already be open when the link is followed, so it's checked again then.
+async function openLinkedComment() {
+  const linked = parseInt(route.query.comment)
+  if (Number.isNaN(linked)) return
+  if (!comments.threads.value.some((thread) => thread.id === linked)) {
+    // Started after the threads were loaded, and missed while offline.
+    await comments.load()
+  }
+  if (comments.threads.value.some((thread) => thread.id === linked)) {
+    commentsOpen.value = true
+    comments.open(linked)
+  }
+}
+watch(
+  () => route.query.comment,
+  () => {
+    if (!loading.value) openLinkedComment()
+  }
+)
+
+// Comments on the selected text. Returns whether text was selected.
+function startComment() {
+  const started = comments.startThread()
+  if (started) {
+    commentsOpen.value = true
+    // The text stays selected while the comment is written; its formatting
+    // menu would sit over the page.
+    const e = editor.value
+    e.view.dispatch(e.state.tr.setMeta('inlineBubbleMenu', 'hide'))
+  }
+  return started
+}
+
+function closeComments() {
+  commentsOpen.value = false
+  comments.cancelDraft()
+  comments.activeId.value = null
+}
+
 const loadFailed = ref(false)
 // Why the backend refused an edit. Later edits build on the refused one, so
 // the page stops taking edits until it's reloaded, rather than losing them
@@ -271,6 +364,7 @@ onMounted(async () => {
   // The title wraps again when the page gets narrower, like a rotated phone.
   titleResize = new ResizeObserver(() => fitTitle())
   titleResize.observe(scroll.value)
+  const commentsLoaded = comments.load()
   try {
     await sync.load()
   } catch {
@@ -314,6 +408,7 @@ onMounted(async () => {
       getPages: () => getDocsPages($store, props.page.docs_id),
     }),
     presenceExtension,
+    comments.extension,
     // Typing @ tags a workspace member, who the backend then notifies.
     createMention({
       loggedUserId: $store.getters['auth/getUserId'],
@@ -358,6 +453,8 @@ onMounted(async () => {
     }
   })
   loading.value = false
+  await commentsLoaded
+  await openLinkedComment()
   // A page just added from the sidebar starts with its title.
   const { state } = window.history
   if (state?.focusDocsTitle) {

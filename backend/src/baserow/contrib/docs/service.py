@@ -2,6 +2,7 @@ import base64
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
+from django.db.models import DateTimeField, Func
 
 from baserow.core.feature_flags import FF_DOCS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
@@ -11,15 +12,24 @@ from baserow.core.trash.handler import TrashHandler
 from baserow.ws.registries import page_registry
 from baserow.ws.tasks import broadcast_to_channel_group
 
-from .exceptions import DocsLastPageCannotBeDeleted
+from .exceptions import DocsLastPageCannotBeDeleted, UserNotDocsCommentAuthor
 from .handler import DocsHandler
-from .models import Docs, DocsPage
-from .notification_types import DocsPageMentionNotificationType
+from .models import Docs, DocsComment, DocsCommentThread, DocsPage
+from .notification_types import (
+    DocsCommentMentionNotificationType,
+    DocsCommentNotificationType,
+    DocsPageMentionNotificationType,
+    delete_comment_notifications,
+)
 from .operations import (
+    CreateDocsCommentOperationType,
     CreateDocsPageOperationType,
+    DeleteDocsCommentOperationType,
     DeleteDocsPageOperationType,
     OrderDocsPagesOperationType,
+    ReadDocsCommentsOperationType,
     ReadDocsPagesOperationType,
+    UpdateDocsCommentOperationType,
     UpdateDocsPageOperationType,
 )
 from .trash_types import DocsPageTrashableItemType
@@ -150,3 +160,203 @@ class DocsService:
             )
         )
         return page
+
+    # Comments
+
+    def _broadcast(self, user: AbstractUser, docs_id: int, payload: dict):
+        """
+        Sends a comment change to everyone else who has the docs open, once the
+        change is saved.
+        """
+
+        web_socket_id = getattr(user, "web_socket_id", None)
+        group_name = page_registry.get("docs").get_group_name(docs_id=docs_id)
+        transaction.on_commit(
+            lambda: broadcast_to_channel_group.delay(group_name, payload, web_socket_id)
+        )
+
+    def _thread_changed(
+        self, user: AbstractUser, thread: DocsCommentThread
+    ) -> DocsCommentThread:
+        """
+        Loads the thread with its comments, as the API returns it, and sends it
+        to everyone else who has the docs open.
+
+        :param thread: The changed thread, with its page.
+
+        :return: The thread with its comments.
+        """
+
+        from .api.serializers import DocsCommentThreadSerializer
+
+        docs_id = thread.page.docs_id
+        # Every change moves `updated_on` on. The update waits for the row lock
+        # of any other change to the thread, and takes the time after it, so
+        # clients can tell an older copy that arrives late from a newer one.
+        DocsCommentThread.objects.filter(id=thread.id).update(
+            updated_on=Func(function="CLOCK_TIMESTAMP", output_field=DateTimeField())
+        )
+        thread = self.handler.get_comment_threads().get(id=thread.id)
+        self._broadcast(
+            user,
+            docs_id,
+            {
+                "type": "docs_comment_thread_updated",
+                "docs_id": docs_id,
+                "page_id": thread.page_id,
+                "thread": DocsCommentThreadSerializer(thread).data,
+            },
+        )
+        return thread
+
+    def _get_comment_thread(
+        self, user: AbstractUser, thread_id: int, operation: str
+    ) -> DocsCommentThread:
+        # Locked, so a reply can't land in a thread being deleted with its last
+        # comment.
+        thread = self.handler.get_comment_thread(
+            thread_id,
+            base_queryset=DocsCommentThread.objects.select_for_update(of=("self",)),
+        )
+        docs = thread.page.docs
+        self.check_access(user, operation, docs.workspace, docs)
+        return thread
+
+    def _get_own_comment(
+        self, user: AbstractUser, comment_id: int, operation: str
+    ) -> DocsComment:
+        """
+        :raises UserNotDocsCommentAuthor: If someone else wrote the comment.
+        """
+
+        comment = self.handler.get_comment(comment_id)
+        docs = comment.thread.page.docs
+        self.check_access(user, operation, docs.workspace, docs)
+        if comment.user_id != user.id:
+            raise UserNotDocsCommentAuthor
+        return comment
+
+    def list_comment_threads(
+        self, user: AbstractUser, page_id: int
+    ) -> list[DocsCommentThread]:
+        """
+        :return: Every comment thread of the page, resolved ones included, with
+            their comments.
+        """
+
+        page = self._get_page(user, page_id, ReadDocsCommentsOperationType.type)
+        return list(self.handler.get_comment_threads().filter(page=page))
+
+    def create_comment_thread(
+        self,
+        user: AbstractUser,
+        page_id: int,
+        message: dict,
+        quote: str = "",
+        anchor: str = "",
+    ) -> DocsCommentThread:
+        """
+        Starts a comment thread on a page and notifies the users it mentions.
+
+        :return: The thread with its first comment.
+        """
+
+        page = self._get_page(user, page_id, CreateDocsCommentOperationType.type)
+        thread, comment, mentions = self.handler.create_comment_thread(
+            user, page, message, quote=quote, anchor=anchor
+        )
+        DocsCommentMentionNotificationType.notify_users(
+            user, comment, {mention.id for mention in mentions}
+        )
+        return self._thread_changed(user, thread)
+
+    def create_comment(
+        self, user: AbstractUser, thread_id: int, message: dict
+    ) -> DocsCommentThread:
+        """
+        Replies to a comment thread. The users the reply mentions get a mention
+        notification, and the others taking part in the thread a reply one.
+
+        :return: The thread with all its comments.
+        """
+
+        thread = self._get_comment_thread(
+            user, thread_id, CreateDocsCommentOperationType.type
+        )
+        comment, mentions = self.handler.create_comment(user, thread, message)
+        mentioned_ids = {mention.id for mention in mentions}
+        DocsCommentMentionNotificationType.notify_users(user, comment, mentioned_ids)
+        participant_ids = set(
+            thread.comments.exclude(user=None).values_list("user_id", flat=True)
+        )
+        if thread.created_by_id is not None:
+            participant_ids.add(thread.created_by_id)
+        DocsCommentNotificationType.notify_users(
+            user, comment, participant_ids - mentioned_ids
+        )
+        return self._thread_changed(user, thread)
+
+    def update_comment(
+        self, user: AbstractUser, comment_id: int, message: dict
+    ) -> DocsCommentThread:
+        """
+        Changes the message of one's own comment, and notifies only the users
+        the edit newly mentions.
+
+        :return: The thread with all its comments.
+        """
+
+        comment = self._get_own_comment(
+            user, comment_id, UpdateDocsCommentOperationType.type
+        )
+        comment, new_mentions = self.handler.update_comment(comment, message)
+        DocsCommentMentionNotificationType.notify_users(
+            user, comment, {mention.id for mention in new_mentions}
+        )
+        return self._thread_changed(user, comment.thread)
+
+    def resolve_comment_thread(
+        self, user: AbstractUser, thread_id: int, resolved: bool
+    ) -> DocsCommentThread:
+        """
+        Resolves or reopens a comment thread.
+
+        :return: The thread with all its comments.
+        """
+
+        thread = self._get_comment_thread(
+            user, thread_id, UpdateDocsCommentOperationType.type
+        )
+        thread = self.handler.resolve_comment_thread(user, thread, resolved)
+        return self._thread_changed(user, thread)
+
+    def delete_comment(self, user: AbstractUser, comment_id: int) -> None:
+        """
+        Deletes one's own comment with its notifications. Deleting the last
+        comment of a thread deletes the thread.
+        """
+
+        comment = self._get_own_comment(
+            user, comment_id, DeleteDocsCommentOperationType.type
+        )
+        thread = comment.thread
+        comment_id = comment.id
+        thread_id = thread.id
+        thread_deleted = self.handler.delete_comment(comment)
+        if not thread_deleted:
+            delete_comment_notifications(comment_id=comment_id)
+            self._thread_changed(user, thread)
+            return
+
+        delete_comment_notifications(thread_id=thread_id)
+        docs_id = thread.page.docs_id
+        self._broadcast(
+            user,
+            docs_id,
+            {
+                "type": "docs_comment_thread_deleted",
+                "docs_id": docs_id,
+                "page_id": thread.page_id,
+                "thread_id": thread_id,
+            },
+        )
