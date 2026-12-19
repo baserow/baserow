@@ -660,6 +660,8 @@ class CollectionFieldType(
         """
 
         # We don't save the new instance intentionally to be able to bulk create them
+        if serialized_values.get("styles", {}) is None:
+            serialized_values["styles"] = {}
         return CollectionField(**serialized_values)
 
     def import_serialized(

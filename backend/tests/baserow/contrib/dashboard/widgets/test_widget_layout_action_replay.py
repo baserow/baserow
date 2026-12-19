@@ -82,7 +82,7 @@ def test_layout_replay_preserves_newly_hidden_widgets(
 @pytest.mark.parametrize("command", ["undo", "redo"])
 @pytest.mark.parametrize("hidden_count", [1, 2])
 @pytest.mark.parametrize("hide_all", [False, True])
-def test_layout_replay_preserves_hidden_uninitialized_widgets(
+def test_layout_replay_preserves_hidden_legacy_widgets(
     data_fixture, stub_check_permissions, command, hidden_count, hide_all
 ):
     user = data_fixture.create_user(session_id="layout-session")
@@ -101,7 +101,7 @@ def test_layout_replay_preserves_hidden_uninitialized_widgets(
     widget.refresh_from_db()
     before_widget = Widget.objects.filter(id=widget.id).values().get()
 
-    # A process still running the pre-grid version inserts the database defaults.
+    # Hidden widgets with legacy geometry remain fixed obstacles.
     hidden_ids = [
         data_fixture.create_summary_widget(
             dashboard=dashboard,
@@ -109,7 +109,6 @@ def test_layout_replay_preserves_hidden_uninitialized_widgets(
             grid_y=0,
             grid_width=6,
             grid_height=9,
-            grid_layout_initialized=False,
         ).id
         for _ in range(hidden_count)
     ]

@@ -76,6 +76,7 @@ def test_can_create_a_table_element_with_fields(api_client, data_fixture):
     assert response.status_code == HTTP_200_OK
     fields = response.json()["fields"]
     assert [field["name"] for field in fields] == ["Name", "Link"]
+    assert fields[0]["styles"] == {}
     assert fields[0]["value"]["formula"] == "'Horse'"
     assert fields[1]["link_name"]["formula"] == "'Go'"
 
@@ -97,6 +98,7 @@ def test_can_update_a_table_element_fields(api_client, data_fixture):
                     "type": "text",
                     "value": "get('data_source.123')",
                     "uid": uuids[0],
+                    "styles": None,
                 },
                 {
                     "name": "Color",

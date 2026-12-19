@@ -2265,3 +2265,23 @@ def test_local_baserow_upsert_row_field_mappings_with(data_fixture):
     assert enabled[name.id] == (True, "'b'")
     assert enabled[new.id] == (True, "'n'")
     assert list(enabled)[-1] == new.id
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "enabled,expected", [(None, False), (False, False), (True, True)]
+)
+def test_import_legacy_null_mapping_stays_disabled(data_fixture, enabled, expected):
+    """Legacy NULL imports must not activate a previously disabled mapping."""
+    service = data_fixture.create_local_baserow_upsert_row_service()
+    field = data_fixture.create_text_field()
+    service_type = LocalBaserowUpsertRowServiceType()
+    config = ImportExportConfig(include_permission_data=False)
+    serialized = service_type.export_serialized(service, config)
+    serialized["field_mappings"] = [
+        {"field_id": field.pk, "enabled": enabled, "value": ""}
+    ]
+    imported = service_type.import_serialized(
+        None, serialized, {}, import_export_config=config
+    )
+    assert imported.field_mappings.get().enabled is expected
