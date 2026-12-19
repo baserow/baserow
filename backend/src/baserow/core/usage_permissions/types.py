@@ -17,6 +17,8 @@ UsagePolicy = list[UsageSubject] | None
 class UsageSubjectQueryParams(TypedDict):
     """Validated subject search parameters; pagination fields are optional."""
 
+    application_id: NotRequired[int]
+    integration_id: NotRequired[int]
     search: str
     page: NotRequired[int]
     size: NotRequired[int]

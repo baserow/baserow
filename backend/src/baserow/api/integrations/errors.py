@@ -23,3 +23,9 @@ ERROR_INTEGRATION_CREDENTIAL_REQUIRED = (
     HTTP_400_BAD_REQUEST,
     "The credential must be provided again when the connection target changes.",
 )
+
+ERROR_INTEGRATION_EDITOR_SELF_EXCLUSION = (
+    "ERROR_INTEGRATION_EDITOR_SELF_EXCLUSION",
+    HTTP_400_BAD_REQUEST,
+    "You must keep permission to edit this integration.",
+)

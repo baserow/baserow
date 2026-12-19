@@ -274,7 +274,9 @@ class AutomationWorkflowService:
             context=workflow,
         )
 
-        workflow_clone = self.handler.duplicate_workflow(workflow, progress_builder)
+        workflow_clone = self.handler.duplicate_workflow(
+            workflow, progress_builder, copied_by=user
+        )
 
         automation_workflow_created.send(self, workflow=workflow_clone, user=user)
 

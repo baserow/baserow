@@ -303,7 +303,7 @@ class ServiceType(
         :return: The updated values.
         """
 
-        return self.prepare_integration_values(values)
+        return self.check_association_permissions(values, user, instance)
 
     def export_prepared_values(self, instance: Service):
         """

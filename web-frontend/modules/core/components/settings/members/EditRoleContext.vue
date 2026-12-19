@@ -154,7 +154,7 @@ export default {
       const allRoles = Object.values(this.$registry.getAll('roles'))
       return allRoles
         .find((r) => r.getUid() === role.uid)
-        .getDeactivatedClickModal()
+        ?.getDeactivatedClickModal()
     },
     clickOnDeactivatedItem(value) {
       const ref = this.$refs[`deactivatedClickModal-${value}`]

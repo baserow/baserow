@@ -3,13 +3,16 @@ from typing import Any, Dict, List, Optional, Tuple
 from django.contrib.auth.models import AbstractUser
 
 from baserow.core.exceptions import CannotCalculateIntermediateOrder, PermissionDenied
+from baserow.core.feature_flags import FF_USAGE_PERMISSIONS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.integrations.exceptions import (
+    IntegrationEditorSelfExclusion,
     IntegrationNotInSameApplication,
 )
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.models import Integration
 from baserow.core.integrations.operations import (
+    AssociateIntegrationOperationType,
     CreateIntegrationOperationType,
     CreateIntegrationWorkspaceOperationType,
     DeleteIntegrationOperationType,
@@ -33,15 +36,64 @@ from baserow.core.integrations.signals import (
     integration_updated,
 )
 from baserow.core.integrations.types import IntegrationForUpdate, UpdatedIntegration
-from baserow.core.models import Application, SharedApplication, Workspace
+from baserow.core.integrations.usage_permissions import (
+    IntegrationUsagePermissionsHandler,
+)
+from baserow.core.models import Application, SharedApplication, User, Workspace
 from baserow.core.registries import application_type_registry
 from baserow.core.trash.handler import TrashHandler
+from baserow.core.types import PermissionCheck
+from baserow.core.usage_permissions.handler import UsagePermissions
 from baserow.core.utils import extract_undo_redo_values
 
 
 class IntegrationService:
     def __init__(self):
         self.handler = IntegrationHandler()
+
+    @staticmethod
+    def _validate_permissions(
+        user: AbstractUser,
+        application: Application,
+        values: dict,
+        integration: Integration | None = None,
+    ) -> None:
+        """Validate both policies and prevent an editor from locking themselves out."""
+        from baserow.core.usage_permissions.permission_manager import (
+            UsagePermissionsPermissionManagerType,
+        )
+
+        workspace = application.workspace
+        for field in ("usage_permissions", "edit_permissions"):
+            if field not in values:
+                continue
+            policy = values[field]
+            UsagePermissions.validate(
+                policy, workspace, getattr(integration, field, None), field_name=field
+            )
+            if (
+                field == "edit_permissions"
+                and policy
+                and not UsagePermissionsPermissionManagerType.allows_edit_policy(
+                    user, workspace, policy
+                )
+            ):
+                raise IntegrationEditorSelfExclusion()
+
+    @staticmethod
+    def can_edit(user: AbstractUser, integration: Integration) -> bool:
+        """Return the effective edit right for the current viewer."""
+        application = integration.application
+        workspace = application.workspace
+        if workspace is None or not isinstance(user, User):
+            return False
+        return CoreHandler().check_permissions(
+            user,
+            IntegrationHandler().get_update_operation(integration),
+            workspace=workspace,
+            context=integration,
+            raise_permission_exceptions=False,
+        )
 
     def get_default_integration(
         self, user: AbstractUser, application: Application, integration_type: str | None
@@ -61,11 +113,13 @@ class IntegrationService:
         ):
             return None
 
-        integrations = [
-            integration
-            for integration in self.handler.get_usable_integrations(application)
-            if integration.get_type().type == integration_type
+        candidates = [
+            item
+            for item in self.handler.get_usable_integrations(application)
+            if item.get_type().type == integration_type
         ]
+        permissions = self.get_association_permissions(user, candidates)
+        integrations = [item for item in candidates if permissions[item.id]]
         if not integrations:
             return None
         own = [
@@ -148,6 +202,54 @@ class IntegrationService:
             context=integration,
         )
 
+    @classmethod
+    def can_associate(cls, user: AbstractUser | None, integration: Integration) -> bool:
+        """Check the viewer's eligibility or restrict shared events to public details."""
+        if user is None:
+            return cls.is_unrestricted(integration)
+        return cls.get_association_permissions(user, [integration])[integration.id]
+
+    @staticmethod
+    def is_unrestricted(integration: Integration) -> bool:
+        """Shared events can include details only when no recipient needs a grant."""
+        if not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+            return True
+        current = IntegrationUsagePermissionsHandler.get_integrations(
+            [integration.id]
+        ).get(integration.id)
+        return (
+            current is not None
+            and not current.usage_permissions
+            and not current.edit_permissions
+        )
+
+    @staticmethod
+    def get_association_permissions(
+        user: AbstractUser, integrations: List[Integration]
+    ) -> dict[int, bool]:
+        """Resolve eligibility for one response without retaining actor decisions."""
+        permissions = {}
+        by_workspace = {}
+        for integration in integrations:
+            workspace = integration.application.workspace
+            if workspace is None or not feature_flag_is_enabled(FF_USAGE_PERMISSIONS):
+                permissions[integration.id] = True
+            else:
+                by_workspace.setdefault(workspace.id, (workspace, []))[1].append(
+                    integration
+                )
+        for workspace, items in by_workspace.values():
+            checks = [
+                PermissionCheck(user, AssociateIntegrationOperationType.type, item)
+                for item in items
+            ]
+            decisions = CoreHandler().check_multiple_permissions(
+                checks, workspace=workspace
+            )
+            for check in checks:
+                permissions[check.context.id] = decisions[check]
+        return permissions
+
     def get_integration(self, user: AbstractUser, integration_id: int) -> Integration:
         """
         Returns an integration instance from the database. Also checks the user
@@ -158,7 +260,7 @@ class IntegrationService:
         :return: The integration instance.
         """
 
-        integration = self.handler.get_integration(integration_id)
+        integration = self.handler.get_integration(integration_id, with_cache=True)
 
         CoreHandler().check_permissions(
             user,
@@ -200,9 +302,17 @@ class IntegrationService:
             workspace=application.workspace,
         )
 
-        return self.handler.get_integrations(
-            application=application, base_queryset=user_integrations
+        integrations = list(
+            self.handler.get_integrations(
+                application=application,
+                base_queryset=user_integrations,
+                with_cache=True,
+            )
         )
+
+        # Prime the request-local inputs once for all serializer checks.
+        self.get_association_permissions(user, integrations)
+        return integrations
 
     def check_can_use_workspace_integrations(
         self,
@@ -250,7 +360,9 @@ class IntegrationService:
         user: AbstractUser,
         integration: Integration,
         application: Application,
-    ):
+        *,
+        existing_integration_id: int | None = None,
+    ) -> None:
         """
         Checks that the user may use the integration from the given application:
         read it when it is one of the application's own, and see the workspace
@@ -261,9 +373,20 @@ class IntegrationService:
         :param user: The user to check.
         :param integration: The integration the user wants to use.
         :param application: The application the integration is used from.
+        :param existing_integration_id: The integration ID already stored on the
+            consumer, if any. Retaining it skips association permissions while
+            preserving the general read and workspace checks.
         :raises PermissionException: When the user isn't allowed.
         """
 
+        if integration.id != existing_integration_id:
+            if integration.application.workspace_id is not None:
+                CoreHandler().check_permissions(
+                    user,
+                    AssociateIntegrationOperationType.type,
+                    workspace=integration.application.workspace,
+                    context=integration,
+                )
         if integration.application_id == application.id:
             CoreHandler().check_permissions(
                 user,
@@ -307,17 +430,15 @@ class IntegrationService:
         if shared_application is None:
             return None, integration_types, []
 
-        return (
-            shared_application,
-            integration_types,
-            [
-                integration
-                for integration in self.handler.get_integrations(
-                    application=shared_application
-                )
-                if integration.get_type().type in integration_types
-            ],
-        )
+        integrations = [
+            integration
+            for integration in self.handler.get_integrations(
+                application=shared_application, with_cache=True
+            )
+            if integration.get_type().type in integration_types
+        ]
+        self.get_association_permissions(user, integrations)
+        return shared_application, integration_types, integrations
 
     def create_integration(
         self,
@@ -351,6 +472,7 @@ class IntegrationService:
             context=context,
         )
 
+        self._validate_permissions(user, application, kwargs)
         prepared_values = integration_type.prepare_values(
             kwargs, user, application=application
         )
@@ -464,6 +586,10 @@ class IntegrationService:
                 workspace=target_application.workspace,
                 context=context,
             )
+
+        self._validate_permissions(
+            user, target_application or integration.application, kwargs, integration
+        )
 
         integration_type = integration.get_type()
 

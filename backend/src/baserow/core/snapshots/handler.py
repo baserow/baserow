@@ -920,7 +920,7 @@ class SnapshotHandler:
             reduce_disk_space_usage=False,
             is_duplicate=True,
             exclude_sensitive_data=False,
-            restored_by=restored_by,
+            restored_by=restored_by or snapshot.created_by,
             rows_in_temporary_file=True,
         )
         # Temporary set the workspace for the application so that the permissions can

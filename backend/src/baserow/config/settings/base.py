@@ -1913,6 +1913,8 @@ PERMISSION_MANAGERS = [
     "element_visibility",
     "allow_public_builder",
     "member",
+    # Association decisions require membership and must be final before RBAC.
+    "usage_permissions",
     "token",
     "agent_participation",
     "write_field_values",

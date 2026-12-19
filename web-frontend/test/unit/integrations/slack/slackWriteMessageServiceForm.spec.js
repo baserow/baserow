@@ -35,6 +35,7 @@ describe('SlackWriteMessageServiceForm', () => {
         id: 9,
         application_id: APPLICATION_ID,
         type: 'slack_bot',
+        can_associate: true,
         name: 'Bot',
         order: '1',
       },
@@ -60,6 +61,7 @@ describe('SlackWriteMessageServiceForm', () => {
       .reply(200, {
         id: 7,
         type: 'slack_bot',
+        can_associate: true,
         name: 'Bot',
         order: '1',
         token: 'xoxb-made-up',

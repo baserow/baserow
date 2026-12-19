@@ -15,6 +15,7 @@ const SHARED_APPLICATION_ID = 99
 
 // What the API returns: `application_id` tells the levels apart.
 const own = (values) => ({
+  can_associate: true,
   type: SlackBotIntegrationType.getType(),
   application_id: APPLICATION.id,
   ...values,
@@ -22,6 +23,7 @@ const own = (values) => ({
 const ofWorkspace = (values) => ({
   type: SlackBotIntegrationType.getType(),
   application_id: SHARED_APPLICATION_ID,
+  can_associate: true,
   ...values,
 })
 
@@ -49,6 +51,27 @@ describe('IntegrationDropdown', () => {
         ...props,
       },
     })
+
+  test('only a retained forbidden ID appears with a generic label', async () => {
+    const wrapper = await mountDropdown({
+      integrations: [
+        ofWorkspace({ id: 12, name: 'Private canary', can_associate: false }),
+      ],
+      autoSelectFirst: true,
+    })
+    await wrapper.findComponent({ name: 'Dropdown' }).vm.show()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findComponent({ name: 'DropdownItem' }).exists()).toBe(false)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    await wrapper.setProps({ modelValue: 12 })
+    const item = wrapper.findComponent({ name: 'DropdownItem' })
+    expect(item.props('name')).toBe('integrationDropdown.restricted')
+    expect(wrapper.text()).not.toContain('Private canary')
+    await wrapper.setProps({ integrations: [{ id: 12, can_associate: false }] })
+    expect(wrapper.findComponent({ name: 'DropdownItem' }).props('name')).toBe(
+      'integrationDropdown.restricted'
+    )
+  })
 
   test('creating an integration selects it through the v-model event', async () => {
     // A parent binds this with `v-model`, which in Vue 3 listens for

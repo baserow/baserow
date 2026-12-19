@@ -67,6 +67,8 @@ class UsagePermissionsField(serializers.ListField):
 
 
 class UsageSubjectParamsSerializer(serializers.Serializer):
+    application_id = serializers.IntegerField(required=False, min_value=1)
+    integration_id = serializers.IntegerField(required=False, min_value=1)
     search = serializers.CharField(required=False, default="", allow_blank=True)
     page = serializers.IntegerField(required=False, min_value=1)
     size = serializers.IntegerField(required=False, min_value=1, max_value=200)

@@ -312,9 +312,7 @@ def test_google_identity_must_be_verified(verified):
 def test_google_export_uses_shared_privacy_policy(google, omit_client_secret):
     """Redacted and omitted client secrets import without restoring credentials."""
     user, app, integration = google
-    serialized = (
-        integration.get_type().get_serializer(integration, IntegrationSerializer).data
-    )
+    serialized = IntegrationSerializer.for_user(user, integration).data
     assert serialized["connected"]
     assert not {"access_token", "refresh_token", "client_secret"} & serialized.keys()
     exported = IntegrationHandler().export_integration(

@@ -2,7 +2,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { expect, test } from 'vitest'
 
-import ShareScopeInput from '@baserow_enterprise/components/invitation/ShareScopeInput'
+import ShareScopeInput from '@baserow/modules/core/components/invitation/ShareScopeInput'
 
 const roles = [
   { uid: 'EDITOR', name: 'Editor', isVisible: true, isDeactivated: false },

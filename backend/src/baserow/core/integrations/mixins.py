@@ -1,4 +1,4 @@
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from django.contrib.auth.models import AbstractUser
 
@@ -10,6 +10,10 @@ from baserow.core.integrations.exceptions import (
 )
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.models import Application
+
+if TYPE_CHECKING:
+    from baserow.core.services.models import Service
+    from baserow.core.user_sources.models import UserSource
 
 
 def _invalid_integration(detail: str) -> RequestBodyValidationException:
@@ -79,6 +83,33 @@ class IntegrationConsumerMixin:
                 except IntegrationDoesNotExist as exc:
                     raise _integration_does_not_exist(integration_id) from exc
 
+        return values
+
+    def check_association_permissions(
+        self,
+        values: dict[str, Any],
+        user: AbstractUser,
+        instance: "Service | UserSource | None" = None,
+    ) -> dict[str, Any]:
+        """Check delegation only when assigning a new or different integration."""
+
+        values = self.prepare_integration_values(values)
+        integration = values.get("integration")
+        if integration is not None and (
+            instance is None or instance.integration_id != integration.id
+        ):
+            if integration.application.workspace_id is not None:
+                from baserow.core.handler import CoreHandler
+                from baserow.core.integrations.operations import (
+                    AssociateIntegrationOperationType,
+                )
+
+                CoreHandler().check_permissions(
+                    user,
+                    AssociateIntegrationOperationType.type,
+                    workspace=integration.application.workspace,
+                    context=integration,
+                )
         return values
 
     def resolve_integration(
