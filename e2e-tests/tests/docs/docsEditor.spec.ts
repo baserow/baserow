@@ -1,0 +1,82 @@
+import { expect, test } from "../baserowTest";
+
+// Keep docs/testing/docs-test-plan.md in sync with these cases.
+
+test.describe("Docs writing and blocks", () => {
+  test("2.1 typed text is saved and still there after a reload", async ({
+    page,
+    docsPagePage,
+  }) => {
+    await docsPagePage.typeAtEnd("Welcome to the team.");
+    await docsPagePage.waitUntilSaved();
+
+    await page.reload();
+    await expect(docsPagePage.content).toHaveText("Welcome to the team.");
+  });
+
+  test("2.2 Markdown shortcuts turn into blocks", async ({ docsPagePage }) => {
+    const { content, page } = docsPagePage;
+    await docsPagePage.typeAtEnd("# First week");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("- Laptop");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("[] Meet the team");
+
+    await expect(content.locator("h1")).toHaveText("First week");
+    await expect(content.locator("ul li").first()).toHaveText("Laptop");
+    await expect(content.locator('ul[data-type="taskList"] li')).toHaveText(
+      "Meet the team"
+    );
+    await docsPagePage.waitUntilSaved();
+    await page.reload();
+    await expect(docsPagePage.content.locator("h1")).toHaveText("First week");
+  });
+
+  test("2.3 the slash menu inserts callout, toggle and code blocks", async ({
+    docsPagePage,
+  }) => {
+    const { content, page } = docsPagePage;
+    await docsPagePage.typeAtEnd("");
+
+    await page.keyboard.type("/call");
+    const menu = page.getByRole("listbox", { name: "Blocks" });
+    // Typing filters the menu down to the matching blocks.
+    await expect(menu.getByRole("option")).toHaveText(["Callout"]);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Read this first");
+    await expect(content.locator(".docs-callout")).toHaveText(
+      /Read this first/
+    );
+
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await docsPagePage.insertBlock("Toggle");
+    await page.keyboard.type("Details");
+    await expect(content.locator(".docs-toggle")).toContainText("Details");
+
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter");
+    await docsPagePage.insertBlock("Code");
+    await page.keyboard.type("const answer = 42");
+    await expect(content.locator(".docs-code-block code")).toHaveText(
+      "const answer = 42"
+    );
+  });
+
+  test("2.4 the block handle turns a paragraph into a heading", async ({
+    docsPagePage,
+  }) => {
+    const { content, page } = docsPagePage;
+    await docsPagePage.typeAtEnd("Benefits");
+    await content.getByText("Benefits").hover();
+    await page.getByLabel("Drag to move, click for options").click();
+    await page
+      .locator(".docs-block-handle__menu")
+      .getByText("Heading 2", { exact: true })
+      .click();
+
+    await expect(content.locator("h2")).toHaveText("Benefits");
+  });
+});

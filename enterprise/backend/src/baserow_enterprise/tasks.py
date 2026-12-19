@@ -62,16 +62,22 @@ def unsubscribe_subject_from_tables_currently_subscribed_to_task(
     :param workspace_id: The id of the workspace in which context this is executed
     """
 
+    from baserow.contrib.docs.tasks import unsubscribe_subject_from_docs
     from baserow_enterprise.role.permission_manager import RolePermissionManagerType
 
-    unsubscribe_subject_from_tables_currently_subscribed_to(
-        subject_id,
-        subject_type_name,
-        scope_id,
-        scope_type_name,
-        workspace_id,
-        RolePermissionManagerType(),
-    )
+    # Docs pages receive live edits too, so readers who lost access leave them.
+    for unsubscribe in (
+        unsubscribe_subject_from_tables_currently_subscribed_to,
+        unsubscribe_subject_from_docs,
+    ):
+        unsubscribe(
+            subject_id,
+            subject_type_name,
+            scope_id,
+            scope_type_name,
+            workspace_id,
+            RolePermissionManagerType(),
+        )
 
 
 __all__ = [

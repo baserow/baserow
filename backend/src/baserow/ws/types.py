@@ -32,6 +32,7 @@ class BroadcastToChannelGroupMessage(TypedDict, total=False):
     payload: dict[str, Any]
     ignore_web_socket_id: str | None
     exclude_user_ids: list[int] | None
+    record: bool
 
 
 PayloadMap = dict[str, Any]

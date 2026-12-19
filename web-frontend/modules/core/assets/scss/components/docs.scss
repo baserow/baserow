@@ -1,0 +1,1497 @@
+.docs-page {
+  height: 100%;
+  overflow: auto;
+  background-color: $white;
+}
+
+.docs-page__body {
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 64px 40px 120px;
+}
+
+// The page and, when open, its comments side by side.
+.docs-page-layout {
+  display: flex;
+  height: 100%;
+}
+
+.docs-page-layout > .docs-page {
+  flex: 1;
+  min-width: 0;
+}
+
+// Save state and the comments button above the title, like Notion's.
+.docs-page__toolbar {
+  position: absolute;
+  top: 18px;
+  right: 40px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.docs-page__status {
+  font-size: 12px;
+  line-height: 20px;
+  color: $palette-neutral-700;
+  pointer-events: none;
+}
+
+.docs-page__comments-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: $rounded;
+  background: none;
+  color: $palette-neutral-900;
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover,
+  &--active {
+    background-color: $palette-neutral-100;
+    color: $palette-neutral-1200;
+  }
+
+  i {
+    font-size: 16px;
+  }
+}
+
+.docs-page__title {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 0;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: $palette-neutral-1200;
+
+  &::placeholder {
+    color: $palette-neutral-400;
+  }
+}
+
+.docs-page__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background-color: $palette-red-50;
+  color: $palette-red-900;
+  font-size: 14px;
+}
+
+.docs-page__content {
+  font-size: 16px;
+  line-height: 1.6;
+  color: $palette-neutral-1200;
+
+  /* stylelint-disable-next-line selector-class-pattern */
+  .ProseMirror {
+    min-height: 300px;
+    outline: none;
+  }
+
+  p {
+    margin: 4px 0;
+    color: inherit;
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 24px 0 8px;
+  }
+
+  ul,
+  ol {
+    padding-inline-start: 24px;
+  }
+
+  ul {
+    list-style-type: disc;
+  }
+
+  ul[data-type='taskList'] {
+    padding-inline-start: 2px;
+    list-style-type: none;
+
+    li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+
+      > label {
+        display: flex;
+        margin-top: 5px;
+      }
+
+      > div {
+        flex: 1 1 auto;
+      }
+    }
+  }
+
+  blockquote {
+    @extend %rich-text-editor-content-blockquote;
+  }
+
+  pre {
+    padding: 16px;
+    background-color: $palette-neutral-100;
+    border-radius: $rounded;
+  }
+
+  table {
+    width: 100%;
+    margin: 16px 0;
+    border-collapse: collapse;
+    table-layout: fixed;
+    overflow: hidden;
+  }
+
+  td,
+  th {
+    position: relative;
+    min-width: 60px;
+    padding: 6px 8px;
+    border: 1px solid $palette-neutral-300;
+    vertical-align: top;
+  }
+
+  th {
+    background-color: $palette-neutral-50;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  // On phones, columns keep room for their words and the table scrolls
+  // sideways in its wrapper instead, like in Notion.
+  @media screen and (max-width: 480px) {
+    /* stylelint-disable-next-line selector-class-pattern */
+    .tableWrapper {
+      overflow-x: auto;
+
+      table {
+        table-layout: auto;
+      }
+
+      td,
+      th {
+        min-width: 120px;
+      }
+    }
+  }
+
+  /* stylelint-disable-next-line selector-class-pattern */
+  .selectedCell::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: $palette-blue-100;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  /* stylelint-disable-next-line selector-class-pattern */
+  .column-resize-handle {
+    position: absolute;
+    top: 0;
+    right: -2px;
+    bottom: -2px;
+    width: 4px;
+    background-color: $palette-blue-500;
+    pointer-events: none;
+  }
+}
+
+.docs-slash-menu {
+  min-width: 220px;
+  max-height: 320px;
+  padding: 4px;
+  overflow: auto;
+  background-color: $white;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-md;
+  box-shadow: 0 4px 16px rgba($palette-neutral-1200, 0.1);
+}
+
+.docs-slash-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: $palette-neutral-1200;
+  cursor: pointer;
+
+  &--selected,
+  &:hover,
+  &:focus-visible {
+    background-color: $palette-neutral-100;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+    outline-offset: -2px;
+  }
+}
+
+.docs-slash-menu__icon {
+  width: 16px;
+  font-size: 16px;
+  color: $palette-neutral-700;
+  text-align: center;
+}
+
+// Above the table handles (z-index 1), so their "+" bars never take a click
+// meant for the open menu.
+.docs-table-menu {
+  z-index: 2;
+}
+
+.docs-table-menu__handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded;
+  background-color: $white;
+  color: $palette-neutral-700;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible,
+  &--open {
+    background-color: $palette-neutral-100;
+  }
+}
+
+.docs-table-menu__list {
+  position: absolute;
+  top: 26px;
+  right: 0;
+}
+
+.docs-table-menu__item--danger {
+  color: $palette-red-700;
+
+  .docs-slash-menu__icon {
+    color: inherit;
+  }
+}
+
+.docs-table-handles {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
+
+.docs-table-handles__grip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded;
+  background-color: $white;
+  color: $palette-neutral-700;
+  font-size: 14px;
+  cursor: grab;
+
+  &--column {
+    width: 24px;
+    height: 16px;
+  }
+
+  &--row {
+    width: 16px;
+    height: 24px;
+  }
+
+  &:hover,
+  &:focus-visible,
+  &--active {
+    background-color: $palette-blue-500;
+    border-color: $palette-blue-500;
+    color: $white;
+  }
+}
+
+.docs-table-handles__add {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: $rounded;
+  background-color: $palette-neutral-50;
+  color: $palette-neutral-600;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.6;
+
+  &--row {
+    height: 16px;
+  }
+
+  &--column {
+    width: 16px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background-color: $palette-neutral-100;
+    color: $palette-neutral-900;
+    opacity: 1;
+  }
+}
+
+.docs-table-handles__menu {
+  position: absolute;
+  z-index: 1;
+}
+
+.docs-table-handles__drop {
+  position: absolute;
+  background-color: $palette-blue-500;
+  pointer-events: none;
+
+  &--row {
+    height: 3px;
+  }
+
+  &--column {
+    width: 3px;
+  }
+}
+
+// The grip left of the hovered block, like Notion's. It sits left of the
+// table row grips, which are on the table's edge.
+.docs-block-handle {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
+
+.docs-block-handle__grip {
+  position: absolute;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  cursor: grab;
+
+  // Six dots, like the grid view's row grip.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 4px 5px 5px 6px;
+    background-image: radial-gradient(
+      $palette-neutral-600 1.5px,
+      transparent 1.5px
+    );
+    background-size: 5px 5px;
+  }
+
+  &:hover,
+  &:focus-visible,
+  &--active {
+    background-color: $palette-neutral-100;
+  }
+}
+
+.docs-block-handle__menu {
+  position: absolute;
+  z-index: 2;
+  max-height: 420px;
+}
+
+.docs-block-handle__label {
+  padding: 8px 8px 4px;
+  font-size: 12px;
+  color: $palette-neutral-700;
+}
+
+// The block the drag handle menu acts on.
+/* stylelint-disable-next-line selector-class-pattern */
+.docs-page__content .ProseMirror-selectednode:not(.docs-database-view) {
+  border-radius: $rounded;
+  background-color: rgba($palette-blue-100, 0.5);
+}
+
+.docs-callout {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 12px 16px 12px 12px;
+  border-radius: $rounded-md;
+}
+
+.docs-callout__aside {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.docs-callout__icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  font-size: 18px;
+  line-height: 28px;
+  color: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible,
+  &:hover:not(:disabled) {
+    background-color: rgba($palette-neutral-1200, 0.06);
+  }
+}
+
+.docs-callout__content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.docs-callout__menu {
+  position: absolute;
+  top: 32px;
+  left: 0;
+  z-index: 3;
+  width: 200px;
+}
+
+.docs-callout__menu-label {
+  padding: 4px 4px 0;
+  font-size: 12px;
+  color: $palette-neutral-700;
+}
+
+.docs-callout__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+}
+
+.docs-callout__choice {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: $rounded;
+  background: none;
+  font-size: 16px;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: $palette-neutral-300;
+  }
+
+  &--active,
+  &--active:hover {
+    border-color: $palette-blue-500;
+  }
+}
+
+.docs-callout__swatch {
+  border-color: $palette-neutral-200;
+}
+
+// Whether a toggle is open is up to each reader, see `DocsToggle.vue`.
+.docs-toggle {
+  position: relative;
+  margin: 4px 0;
+  padding-left: 26px;
+}
+
+.docs-toggle__button {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  color: $palette-neutral-900;
+  cursor: pointer;
+
+  i {
+    transition: transform 0.15s;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background-color: $palette-neutral-100;
+  }
+
+  .docs-toggle--open > & i {
+    transform: rotate(90deg);
+  }
+}
+
+// Closed toggles hide their blocks, and the blocks of toggles inside them.
+.docs-toggle:not(.docs-toggle--open)
+  > .docs-toggle__body
+  .docs-toggle__content {
+  display: none;
+}
+
+.docs-code-block {
+  position: relative;
+  margin: 8px 0;
+  border-radius: $rounded;
+  background-color: $palette-neutral-100;
+}
+
+.docs-code-block__header {
+  position: relative;
+  display: flex;
+  padding: 6px 8px 0;
+}
+
+.docs-code-block__language {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  font-family: inherit;
+  font-size: 12px;
+  color: $palette-neutral-900;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible,
+  &:hover:not(:disabled) {
+    background-color: $palette-neutral-200;
+  }
+}
+
+.docs-code-block__menu {
+  position: absolute;
+  top: 30px;
+  left: 8px;
+  z-index: 3;
+  min-width: 180px;
+}
+
+.docs-page__content .docs-code-block__pre {
+  margin: 0;
+  padding: 8px 16px 16px;
+  overflow-x: auto;
+  background: none;
+  font-size: 14px;
+  line-height: 1.5;
+
+  // Syntax colours for lowlight's highlight.js classes.
+  /* stylelint-disable selector-class-pattern */
+  .hljs-comment,
+  .hljs-quote {
+    color: $palette-neutral-800;
+    font-style: italic;
+  }
+
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-literal,
+  .hljs-built_in {
+    color: $palette-purple-800;
+  }
+
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-addition {
+    color: $palette-green-900;
+  }
+
+  .hljs-number,
+  .hljs-symbol,
+  .hljs-bullet {
+    color: $palette-magenta-800;
+  }
+
+  .hljs-title,
+  .hljs-section,
+  .hljs-name {
+    color: $palette-blue-800;
+  }
+
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-variable,
+  .hljs-template-variable,
+  .hljs-property {
+    color: $palette-cyan-900;
+  }
+
+  .hljs-type,
+  .hljs-meta {
+    color: $palette-yellow-900;
+  }
+
+  .hljs-deletion,
+  .hljs-tag {
+    color: $palette-red-800;
+  }
+  /* stylelint-enable selector-class-pattern */
+}
+
+.docs-color-menu {
+  position: relative;
+
+  & .docs-color-menu__arrow {
+    font-size: 10px;
+  }
+}
+
+.docs-color-menu__letter {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 2px;
+  border-radius: $rounded;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+// Above the formatting menu, so the selected text stays in sight.
+.docs-color-menu__popup {
+  position: absolute;
+  bottom: 38px;
+  left: -140px;
+  z-index: 1;
+  padding: 4px;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-md;
+  background-color: $white;
+  box-shadow: 0 4px 16px rgba($palette-neutral-1200, 0.1);
+}
+
+.docs-color-menu__label {
+  padding: 4px;
+  font-size: 12px;
+  color: $palette-neutral-700;
+}
+
+.docs-color-menu__row {
+  display: flex;
+  gap: 1px;
+}
+
+// The `DOCS_COLORS` of `docs/editor/colors.js`: text colour, then the
+// background of highlights and callouts.
+$docs-colors: (
+  'gray': $palette-neutral-900 $palette-neutral-100,
+  'red': $palette-red-800 $palette-red-100,
+  'yellow': $palette-yellow-900 $palette-yellow-100,
+  'green': $palette-green-900 $palette-green-100,
+  'cyan': $palette-cyan-900 $palette-cyan-100,
+  'blue': $palette-blue-800 $palette-blue-100,
+  'purple': $palette-purple-800 $palette-purple-100,
+  'pink': $palette-magenta-800 $palette-magenta-100,
+);
+
+@each $name, $colors in $docs-colors {
+  .docs-text-color--#{$name} {
+    color: nth($colors, 1);
+  }
+
+  .docs-text-background--#{$name} {
+    border-radius: 3px;
+    background-color: nth($colors, 2);
+  }
+
+  .docs-callout--#{$name} {
+    background-color: nth($colors, 2);
+  }
+}
+
+.docs-database-view {
+  margin: 16px 0;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-md;
+  background-color: $white;
+  overflow: hidden;
+
+  &--selected {
+    border-color: $palette-blue-500;
+  }
+}
+
+.docs-database-view__picker {
+  padding: 12px;
+}
+
+.docs-database-view__picker-title,
+.docs-database-view__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: $palette-neutral-900;
+}
+
+.docs-database-view__header {
+  padding: 8px 12px;
+  border-bottom: 1px solid $palette-neutral-200;
+
+  // Leaves phones as much room as possible for the table and view names.
+  @media screen and (max-width: 480px) {
+    gap: 6px;
+    padding: 8px;
+
+    .docs-database-view__icon {
+      display: none;
+    }
+
+    .button--small {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+  }
+}
+
+.docs-database-view__icon,
+.docs-database-view__separator {
+  flex-shrink: 0;
+}
+
+.docs-database-view__separator {
+  color: $palette-neutral-400;
+}
+
+// The table and view names give way to the "Open" button on narrow screens,
+// and are cut off with an ellipsis.
+.docs-database-view__name {
+  flex: 0 2 auto;
+  min-width: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docs-database-view__switcher {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.docs-database-view__view {
+  gap: 4px;
+  overflow: hidden;
+
+  .button__icon {
+    flex-shrink: 0;
+  }
+}
+
+.docs-database-view__view-label,
+.docs-database-view__view-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docs-database-view__open {
+  flex-shrink: 0;
+}
+
+// The block's own filter and sort buttons; on phones only their icons show.
+.docs-database-view__rule {
+  flex-shrink: 0;
+
+  &--set {
+    border-color: $palette-green-200;
+    background-color: $palette-green-50;
+  }
+
+  @media screen and (max-width: 480px) {
+    .docs-database-view__rule-label {
+      display: none;
+    }
+  }
+}
+
+.docs-database-view__rules {
+  max-width: calc(100vw - 16px);
+}
+
+.docs-database-view-filters__hint,
+.docs-database-view-sorts__hint {
+  padding: 12px 16px 0;
+  font-size: 12px;
+  color: $palette-neutral-800;
+}
+
+.docs-database-view__table-button {
+  margin-top: 8px;
+}
+
+.docs-database-view__menu {
+  max-width: calc(100vw - 16px);
+
+  .menu-list {
+    min-width: min(280px, calc(100vw - 16px));
+  }
+}
+
+.docs-database-view__empty {
+  padding: 12px;
+  font-size: 13px;
+  color: $palette-neutral-600;
+}
+
+.docs-database-view__loading {
+  margin: 16px auto;
+}
+
+.docs-database-view__scroll {
+  max-height: 360px;
+  overflow: auto;
+}
+
+.docs-page__content .docs-database-view__grid {
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  table-layout: auto;
+
+  // Page tables hide their overflow, which would stop the header row from
+  // sticking to the top while the rows scroll.
+  overflow: visible;
+
+  th,
+  td {
+    max-width: 260px;
+    padding: 6px 10px;
+    border-width: 0 1px 1px 0;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    color: $palette-neutral-700;
+    font-weight: 500;
+
+    i {
+      margin-right: 4px;
+    }
+  }
+}
+
+// Stays in sight while the rows scroll, so the reader can tell when not all
+// rows are shown.
+.docs-database-view__footer {
+  position: sticky;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border-top: 1px solid $palette-neutral-200;
+  background-color: $palette-neutral-0;
+  font-size: 12px;
+  color: $palette-neutral-600;
+}
+
+.docs-page__content .docs-database-view__grid td {
+  &.docs-database-view__cell--editable {
+    cursor: text;
+
+    &:hover {
+      background-color: $palette-neutral-50;
+    }
+  }
+
+  &.docs-database-view__cell--editing {
+    min-width: 240px;
+    max-width: 360px;
+    padding: 4px;
+    white-space: normal;
+    overflow: visible;
+    background-color: $white;
+    box-shadow: inset 0 0 0 2px $palette-blue-500;
+
+    .form-group {
+      margin: 0;
+    }
+  }
+}
+
+// Field editors in the block render lists, such as select options, which must
+// not pick up the page's bullet list styles.
+.docs-page__content .docs-database-view ul {
+  padding-inline-start: 0;
+  list-style-type: none;
+}
+
+// The others on the page, above its title. The avatars are presence badges.
+.docs-page-presence {
+  position: absolute;
+  top: 18px;
+  left: 40px;
+  display: flex;
+  align-items: center;
+}
+
+// Another person's cursor, in their colour, with their name above it.
+.docs-remote-caret {
+  position: relative;
+  margin: 0 -1px;
+  border-left: 2px solid;
+  pointer-events: none;
+  word-break: normal;
+}
+
+.docs-remote-caret__label {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  padding: 1px 4px;
+  border-radius: 3px 3px 3px 0;
+  font-size: 11px;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 14px;
+  color: $white;
+  white-space: nowrap;
+  user-select: none;
+
+  &::after {
+    content: attr(data-name);
+  }
+}
+
+.docs-remote-selection {
+  border-radius: 2px;
+}
+
+// Image blocks: an uploaded image with a width and an optional caption.
+.docs-image {
+  margin: 12px 0;
+}
+
+.docs-image__empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: $rounded-md;
+  background-color: $palette-neutral-50;
+  color: $palette-neutral-700;
+  font-size: 13px;
+
+  .docs-image--selected & {
+    outline: 2px solid $palette-blue-500;
+  }
+}
+
+.docs-image__empty-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.docs-image__loading {
+  position: relative;
+  width: 16px;
+  height: 16px;
+}
+
+.docs-image__picker {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.docs-image__file {
+  display: none;
+}
+
+.docs-image__url {
+  flex: 1;
+  min-width: 160px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded;
+  font-family: inherit;
+  font-size: 13px;
+
+  &:focus {
+    outline: none;
+    border-color: $palette-blue-500;
+  }
+}
+
+.docs-image__figure {
+  margin: 0;
+}
+
+.docs-image__frame {
+  position: relative;
+  max-width: 100%;
+  margin: 0 auto;
+  width: fit-content;
+}
+
+.docs-image__img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: $rounded;
+
+  .docs-image--selected & {
+    outline: 2px solid $palette-blue-500;
+  }
+}
+
+.docs-image__widths {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  padding: 2px;
+  border-radius: $rounded;
+  background-color: rgba($palette-neutral-1200, 0.7);
+  opacity: 0;
+  transition: opacity 0.1s;
+
+  .docs-image--selected &,
+  .docs-image__frame:hover & {
+    opacity: 1;
+  }
+}
+
+.docs-image__width {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: $rounded;
+  background: none;
+  color: $white;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover,
+  &--active {
+    background-color: rgba($white, 0.2);
+  }
+}
+
+// Dragging the right edge resizes the image.
+.docs-image__resize {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 6px;
+  height: 48px;
+  max-height: 50%;
+  border-radius: 3px;
+  background-color: rgba($palette-neutral-1200, 0.6);
+  border: 1px solid $white;
+  transform: translateY(-50%);
+  cursor: ew-resize;
+  opacity: 0;
+  transition: opacity 0.1s;
+
+  .docs-image--selected &,
+  .docs-image__frame:hover & {
+    opacity: 1;
+  }
+}
+
+.docs-image__caption {
+  margin-top: 6px;
+  color: $palette-neutral-700;
+  font-size: 13px;
+  text-align: center;
+}
+
+.docs-image__caption-input {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: center;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+// Links to other pages of the docs, which show the page's current title.
+.docs-page-link {
+  border-radius: $rounded;
+
+  &--selected {
+    background-color: $palette-blue-50;
+  }
+}
+
+.docs-page-link__link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: $palette-neutral-1200;
+  text-decoration: none;
+  cursor: pointer;
+
+  .docs-page-link--deleted & {
+    color: $palette-neutral-600;
+    cursor: default;
+  }
+}
+
+.docs-page-link__icon {
+  align-self: center;
+  font-size: 14px;
+  color: $palette-neutral-700;
+}
+
+.docs-page-link__title {
+  border-bottom: 1px solid $palette-neutral-300;
+  font-weight: 500;
+
+  .docs-page-link--deleted & {
+    text-decoration: line-through;
+  }
+
+  .docs-page-link__link:hover & {
+    border-bottom-color: $palette-neutral-900;
+  }
+}
+
+.docs-page-picker__heading {
+  padding: 4px 8px;
+  color: $palette-neutral-700;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+// Text someone commented on.
+.docs-comment {
+  border-bottom: 2px solid $palette-yellow-400;
+  background-color: rgba($palette-yellow-200, 0.5);
+  cursor: pointer;
+}
+
+.docs-comment--active {
+  background-color: $palette-yellow-300;
+}
+
+.docs-comments {
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  flex-shrink: 0;
+  border-left: 1px solid $palette-neutral-200;
+  background-color: $white;
+}
+
+.docs-comments__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid $palette-neutral-200;
+}
+
+.docs-comments__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: $palette-neutral-1200;
+}
+
+.docs-comments__tabs {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+}
+
+.docs-comments__tab,
+.docs-comments__close {
+  padding: 2px 8px;
+  border: none;
+  border-radius: $rounded;
+  background: none;
+  font-size: 13px;
+  color: $palette-neutral-900;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $palette-neutral-100;
+  }
+}
+
+.docs-comments__tab--active {
+  background-color: $palette-neutral-100;
+  color: $palette-neutral-1200;
+}
+
+.docs-comments__body {
+  flex: 1;
+  overflow: auto;
+  padding: 12px;
+}
+
+.docs-comments__page-composer {
+  margin-bottom: 12px;
+}
+
+.docs-comments__empty {
+  padding: 24px 8px;
+  text-align: center;
+  font-size: 13px;
+  color: $palette-neutral-800;
+}
+
+.docs-comment-thread {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-md;
+  cursor: pointer;
+
+  &:hover {
+    border-color: $palette-neutral-400;
+  }
+}
+
+.docs-comment-thread--active {
+  border-color: $palette-yellow-500;
+  box-shadow: 0 2px 8px rgba($palette-neutral-1200, 0.08);
+  cursor: default;
+
+  &:hover {
+    border-color: $palette-yellow-500;
+  }
+}
+
+.docs-comment-thread--resolved {
+  opacity: 0.8;
+}
+
+.docs-comment-thread__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.docs-comment-thread__quote,
+.docs-comment-thread__page {
+  flex: 1;
+  min-width: 0;
+  padding-left: 8px;
+  border-left: 3px solid $palette-yellow-400;
+  font-size: 13px;
+  color: $palette-neutral-900;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.docs-comment-thread__page {
+  border-left-color: $palette-neutral-300;
+}
+
+.docs-comment-thread__quote--deleted {
+  text-decoration: line-through;
+}
+
+.docs-comment-thread__resolve {
+  border: none;
+  background: none;
+  font-size: 16px;
+  color: $palette-neutral-800;
+  cursor: pointer;
+
+  &:hover {
+    color: $palette-green-700;
+  }
+}
+
+.docs-comment-thread__note {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: $palette-neutral-800;
+}
+
+.docs-comment-thread__more {
+  margin: 0 0 8px 28px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 12px;
+  color: $palette-blue-700;
+  cursor: pointer;
+}
+
+.docs-comment-item {
+  margin-bottom: 10px;
+}
+
+.docs-comment-item__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.docs-comment-item__name {
+  font-weight: 600;
+  color: $palette-neutral-1200;
+}
+
+.docs-comment-item__time {
+  font-size: 12px;
+  color: $palette-neutral-800;
+}
+
+.docs-comment-item__actions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  visibility: hidden;
+}
+
+.docs-comment-item__head:hover .docs-comment-item__actions,
+.docs-comment-item__head:focus-within .docs-comment-item__actions {
+  visibility: visible;
+}
+
+.docs-comment-item__action {
+  padding: 2px 4px;
+  border: none;
+  border-radius: $rounded;
+  background: none;
+  color: $palette-neutral-800;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $palette-neutral-100;
+    color: $palette-neutral-1200;
+  }
+}
+
+.docs-comment-item__message {
+  padding-left: 28px;
+  font-size: 14px;
+}
+
+.docs-comment-composer {
+  padding: 8px;
+  border: 1px solid $palette-neutral-300;
+  border-radius: $rounded-md;
+  background-color: $white;
+  cursor: text;
+
+  &:focus-within {
+    border-color: $palette-blue-500;
+  }
+}
+
+.docs-comment-composer__input {
+  min-height: 24px;
+  max-height: 200px;
+  overflow: auto;
+  font-size: 14px;
+}
+
+.docs-comment-composer__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+@media screen and (max-width: 900px) {
+  .docs-comments {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    width: min(340px, 100%);
+    box-shadow: -4px 0 16px rgba($palette-neutral-1200, 0.1);
+  }
+
+  .docs-page-layout {
+    position: relative;
+  }
+}

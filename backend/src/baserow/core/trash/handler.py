@@ -12,6 +12,7 @@ from loguru import logger
 from baserow.core.exceptions import (
     ApplicationDoesNotExist,
     ApplicationNotInWorkspace,
+    FeatureDisabledException,
     TrashItemDoesNotExist,
     WorkspaceDoesNotExist,
     is_max_lock_exceeded_exception,
@@ -196,7 +197,15 @@ class TrashHandler:
         :raises CannotRestoreChildBeforeParent: If the item has a trashed parent.
         :raises CannotRestoreItemNotOwnedByUser: If the item is owned by
             another user.
+        :raises FeatureDisabledException: If the user can't use the type of the
+            application the item is in.
         """
+
+        application = trash_entry.application
+        if application is not None and not application.get_type().is_enabled_for_user(
+            user
+        ):
+            raise FeatureDisabledException()
 
         if TrashHandler.item_has_a_trashed_parent(trash_item):
             raise CannotRestoreChildBeforeParent()
@@ -706,7 +715,8 @@ def _get_applications_excluding_perm_deleted(
             raise_permission_exceptions=False,
             include_trash=True,
         )
-        if can_view_application:
+        # Their items can't be restored either, see `_restore_trash_entry`.
+        if can_view_application and application.get_type().is_enabled_for_user(user):
             filtered_applications.append(application)
     return filtered_applications
 

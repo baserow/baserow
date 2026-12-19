@@ -234,6 +234,18 @@ from baserow.contrib.database.webhooks.operations import (
 from baserow.contrib.database.workflow_actions.operations import (
     DispatchDatabaseWorkflowActionOperationType,
 )
+from baserow.contrib.docs.operations import (
+    CreateDocsCommentOperationType,
+    CreateDocsPageOperationType,
+    DeleteDocsCommentOperationType,
+    DeleteDocsPageOperationType,
+    OrderDocsPagesOperationType,
+    ReadDocsCommentsOperationType,
+    ReadDocsPagesOperationType,
+    RestoreDocsPageOperationType,
+    UpdateDocsCommentOperationType,
+    UpdateDocsPageOperationType,
+)
 from baserow.core.identities.operations import (
     BindIdentityOperationType,
     CreateIdentityOperationType,
@@ -471,6 +483,8 @@ default_roles[VIEWER_ROLE_UID].extend(
         ReadDashboardDataSourceOperationType,
         ListRowsDatabaseTableOperationType,
         ListViewRowsOperationType,
+        ReadDocsPagesOperationType,
+        ReadDocsCommentsOperationType,
     ]
 )
 default_roles[COMMENTER_ROLE_UID].extend(
@@ -487,6 +501,9 @@ default_roles[COMMENTER_ROLE_UID].extend(
         DeleteViewRowCommentOperationType,
         RestoreViewRowCommentOperationType,
         ReadDatabaseRowHistoryOperationType,
+        CreateDocsCommentOperationType,
+        UpdateDocsCommentOperationType,
+        DeleteDocsCommentOperationType,
     ]
 )
 default_roles[EDITOR_ROLE_UID].extend(
@@ -513,6 +530,11 @@ default_roles[EDITOR_ROLE_UID].extend(
         DeleteViewRowOperationType,
         ReadViewDefaultValuesOperationType,
         DispatchDatabaseWorkflowActionOperationType,
+        CreateDocsPageOperationType,
+        UpdateDocsPageOperationType,
+        DeleteDocsPageOperationType,
+        RestoreDocsPageOperationType,
+        OrderDocsPagesOperationType,
     ]
 )
 default_roles[BUILDER_ROLE_UID].extend(

@@ -512,6 +512,18 @@ class ApplicationType(
     # by subclasses for runtime formula validation to work correctly.
     data_provider_type_registry = None
 
+    def is_enabled_for_user(self, user: "AbstractUser") -> bool:
+        """
+        Whether the user can use applications of this type, for example when the
+        type is behind a feature flag. Applications of a type that isn't enabled
+        are left out of the user's applications list and can't be duplicated.
+
+        :param user: The user to check for.
+        :return: True if the user can use applications of this type.
+        """
+
+        return True
+
     def get_imported_identity_keys(
         self,
         serialized_values: Dict[str, Any],

@@ -1,0 +1,172 @@
+{
+  "docsPageEditor": {
+    "untitled": "Untitled",
+    "placeholder": "Type '/' for blocks, {'@'} to mention someone…",
+    "titleLabel": "Page title",
+    "contentLabel": "Page content",
+    "loadFailed": "This page couldn't be loaded.",
+    "saveFailed": "Your latest changes couldn't be saved: {reason} Reload the page to keep editing.",
+    "saveFailedUnknown": "the server refused them.",
+    "saveTooLarge": "they make the page too large.",
+    "reload": "Reload",
+    "unknownBlocks": "This page has blocks this version can't show. Reload to get the latest version.",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "offline": "Offline — changes will sync when you're back",
+    "deleted": "This page was deleted by someone else."
+  },
+  "sidebarComponentDocs": {
+    "createPage": "Add page",
+    "pageOptions": "Page options",
+    "exportMarkdown": "Export as Markdown"
+  },
+  "docsImage": {
+    "add": "Add an image",
+    "upload": "Upload",
+    "or": "or",
+    "urlPlaceholder": "Paste an image link…",
+    "embed": "Embed",
+    "uploading": "Uploading…",
+    "resize": "Drag to resize",
+    "captionPlaceholder": "Add a caption…",
+    "notAnImageTitle": "Not an image",
+    "notAnImage": "\"{name}\" isn't an image that can be shown."
+  },
+  "docsPageLink": {
+    "pickerLabel": "Link to page",
+    "deleted": "Deleted page"
+  },
+  "docsPageMentionNotification": {
+    "title": "{sender} mentioned you in {pageTitle} in {docsName}",
+    "deletedUser": "A deleted user"
+  },
+  "docsSlashMenu": {
+    "label": "Blocks",
+    "text": "Text",
+    "heading1": "Heading 1",
+    "heading2": "Heading 2",
+    "heading3": "Heading 3",
+    "bulletList": "Bulleted list",
+    "orderedList": "Numbered list",
+    "taskList": "To-do list",
+    "table": "Table",
+    "quote": "Quote",
+    "code": "Code",
+    "divider": "Divider",
+    "databaseView": "Database view",
+    "image": "Image",
+    "pageLink": "Link to page",
+    "callout": "Callout",
+    "toggle": "Toggle"
+  },
+  "docsCallout": {
+    "options": "Callout icon and color",
+    "icon": "Icon",
+    "color": "Color"
+  },
+  "docsToggle": {
+    "open": "Open toggle",
+    "close": "Close toggle"
+  },
+  "docsCodeBlock": {
+    "language": "Code language",
+    "plainText": "Plain text"
+  },
+  "docsColorMenu": {
+    "color": "Color",
+    "textColor": "Text color",
+    "textBackground": "Background color"
+  },
+  "docsColor": {
+    "default": "Default",
+    "gray": "Gray",
+    "red": "Red",
+    "yellow": "Yellow",
+    "green": "Green",
+    "cyan": "Cyan",
+    "blue": "Blue",
+    "purple": "Purple",
+    "pink": "Pink"
+  },
+  "docsBlockHandle": {
+    "options": "Drag to move, click for options",
+    "duplicate": "Duplicate",
+    "delete": "Delete",
+    "turnInto": "Turn into"
+  },
+  "docsTableMenu": {
+    "options": "Table options",
+    "rowOptions": "Row options",
+    "columnOptions": "Column options",
+    "insertRowAbove": "Insert row above",
+    "insertRowBelow": "Insert row below",
+    "insertColumnLeft": "Insert column left",
+    "insertColumnRight": "Insert column right",
+    "toggleHeaderRow": "Toggle header row",
+    "toggleHeaderColumn": "Toggle header column",
+    "deleteRow": "Delete row",
+    "deleteColumn": "Delete column",
+    "deleteTable": "Delete table",
+    "addRow": "Add row",
+    "addColumn": "Add column"
+  },
+  "docsDatabaseView": {
+    "choose": "Choose a table to show",
+    "notChosen": "No table chosen yet.",
+    "noTables": "This workspace has no tables yet.",
+    "open": "Open",
+    "unavailable": "This view is not available. It may have been deleted, or you may not have access to it. Pick another view above.",
+    "rowCount": "No rows | 1 row | {count} rows",
+    "rowCountPartial": "{loaded} of {count} rows",
+    "loadMore": "Load more",
+    "chooseTable": "Choose table",
+    "searchTables": "Search tables",
+    "noTablesFound": "No tables found",
+    "chooseView": "Choose a view",
+    "noGridViews": "\"{table}\" has no grid view to show. Add one in the table, or choose another table.",
+    "filter": "Filter | 1 filter | {count} filters",
+    "sort": "Sort | 1 sort | {count} sorts",
+    "filtersHint": "These filters only apply to this block, on top of the view's own. The view isn't changed.",
+    "sortsHint": "These sorts only apply to this block, before the view's own. The view isn't changed.",
+    "noFiltersTitle": "No filters in this block",
+    "noFiltersText": "Add a filter to only show the rows that match it.",
+    "noSortsTitle": "No sorts in this block",
+    "noSortsText": "Add a sort to order the rows by a field.",
+    "addFilter": "Add filter",
+    "addSort": "Choose a field to sort by"
+  },
+  "trashType": {
+    "docs_page": "page"
+  },
+  "docsPresence": {
+    "unknownUser": "Unknown"
+  },
+  "docsComments": {
+    "title": "Comments",
+    "comment": "Comment",
+    "open": "Open",
+    "resolved": "Resolved",
+    "close": "Close comments",
+    "add": "Add a comment…",
+    "addOnPage": "Comment on this page…",
+    "reply": "Reply…",
+    "send": "Comment",
+    "save": "Save",
+    "edit": "Edit comment",
+    "delete": "Delete comment",
+    "edited": "(edited)",
+    "deletedUser": "Deleted user",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "resolvedBy": "Resolved by {name}",
+    "onPage": "On this page",
+    "textDeleted": "The commented text was deleted.",
+    "moreReplies": "Show {count} more reply | Show {count} more replies",
+    "empty": "No open comments. Select text and click Comment to start one.",
+    "emptyResolved": "No resolved comments."
+  },
+  "docsCommentNotification": {
+    "mention": "{sender} mentioned you in a comment on {pageTitle} in {docsName}",
+    "reply": "{sender} replied to a comment on {pageTitle} in {docsName}"
+  }
+}

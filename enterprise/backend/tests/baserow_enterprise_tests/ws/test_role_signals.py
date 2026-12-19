@@ -629,3 +629,30 @@ async def test_unsubscribe_user_from_tables_and_rows_when_team_trashed(
 
     assert communicator.output_queue.qsize() == 0
     await communicator.disconnect()
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.websockets
+async def test_unsubscribe_subject_from_docs_new_role_no_access(data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(members=[user])
+    docs = data_fixture.create_docs_application(workspace=workspace)
+    no_access_role = Role.objects.get(uid="NO_ACCESS")
+
+    communicator = WebsocketCommunicator(
+        application,
+        f"ws/core/?jwt_token={token}",
+        headers=[(b"origin", b"http://localhost")],
+    )
+    await communicator.connect()
+    await communicator.receive_json_from()
+    await communicator.send_json_to({"page": "docs", "docs_id": docs.id})
+    assert await received_message(communicator, "page_add") is True
+
+    await sync_to_async(RoleAssignmentHandler().assign_role)(
+        user, workspace, no_access_role, docs.application_ptr
+    )
+
+    assert await received_message(communicator, "page_discard") is True
+    await communicator.disconnect()
