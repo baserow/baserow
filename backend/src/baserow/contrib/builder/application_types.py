@@ -38,6 +38,7 @@ from baserow.core.handler import CoreHandler
 from baserow.core.import_export.untrusted_content import defer_untrusted_content_update
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.models import Integration
+from baserow.core.integrations.service import IntegrationService
 from baserow.core.models import Application, Workspace
 from baserow.core.registries import ApplicationType, ImportExportConfig
 from baserow.core.storage import ExportZipFile
@@ -395,6 +396,11 @@ class BuilderApplicationType(ApplicationType):
 
         imported_integrations: List[Integration] = []
 
+        cache["copy_binding_permissions"] = (
+            IntegrationService.get_copy_binding_permissions(
+                builder.workspace, serialized_integrations, import_export_config
+            )
+        )
         for serialized_integration in serialized_integrations:
             integration = IntegrationHandler().import_integration(
                 builder,

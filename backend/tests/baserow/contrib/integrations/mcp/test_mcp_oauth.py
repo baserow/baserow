@@ -789,8 +789,24 @@ def test_tool_and_account_changes_are_audited_and_sent_to_other_editors(
         "disconnect_mcp_server_account",
     ]
     assert audited[1][1]["enabled_tools"] == ["search"]
-    sent = [call.args[4]["type"] for call in broadcast.call_args_list]
-    assert sent.count("integration_updated") == 3
+    events = [
+        call.args[4]
+        for call in broadcast.call_args_list
+        if call.args[4]["type"] == "integration_invalidated"
+    ]
+    assert (
+        events
+        == [
+            {
+                "type": "integration_invalidated",
+                "change_type": "updated",
+                "integration_id": integration.id,
+                "application_id": integration.application_id,
+                "workspace_id": integration.application.workspace_id,
+            }
+        ]
+        * 3
+    )
 
 
 @pytest.mark.parametrize(

@@ -1,13 +1,27 @@
 import pytest
 from rest_framework.exceptions import ValidationError
 
+from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.integrations.service import IntegrationService
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.usage_permissions.handler import UsagePermissions
 
 
 def association_allowed(owner, user):
-    return IntegrationService.can_associate(user, owner)
+    from baserow.core.handler import CoreHandler
+    from baserow.core.identities.handler import IdentityHandler
+    from baserow.core.integrations.models import Integration
+
+    if isinstance(owner, Integration):
+        return IntegrationService.get_association_permissions(user, [owner])[owner.id]
+    membership = IdentityHandler.get_workspace_user(owner)
+    return CoreHandler().check_permissions(
+        user,
+        "identity.associate",
+        workspace=membership.workspace,
+        context=membership,
+        raise_permission_exceptions=False,
+    )
 
 
 @pytest.mark.django_db
@@ -20,10 +34,8 @@ def test_team_usage_tracks_live_membership(enterprise_data_fixture, enable_enter
     team = fixture.create_team(workspace=workspace)
     policy = [{"subject_type": "baserow_enterprise.Team", "subject_id": team.id}]
     UsagePermissions.validate(policy, workspace)
-    owner = fixture.create_smtp_integration(
-        application=fixture.create_shared_application(workspace=workspace),
-        usage_permissions=policy,
-    )
+    owner = fixture.create_identity(workspace=workspace)
+    IdentityUsagePermissionsHandler.set(owner, policy)
     assert association_allowed(owner, admin)
     assert not association_allowed(owner, member)
     membership = fixture.create_subject(team=team, subject=member)
@@ -51,8 +63,9 @@ def test_usage_rejects_teams_from_another_workspace(enterprise_data_fixture):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("resource", ["identity", "integration"])
 def test_metadata_updates_preserve_deleted_team_restrictions(
-    enterprise_data_fixture, enable_enterprise, api_client
+    enterprise_data_fixture, enable_enterprise, api_client, resource
 ):
     """A deleted team remains an explicit restriction, while new references validate."""
     from django.urls import reverse
@@ -67,11 +80,16 @@ def test_metadata_updates_preserve_deleted_team_restrictions(
     workspace = fixture.create_workspace(user=admin, members=[member])
     team = fixture.create_team(workspace=workspace)
     policy = [{"subject_type": "baserow_enterprise.Team", "subject_id": team.id}]
-    owner = fixture.create_smtp_integration(
-        application=fixture.create_shared_application(workspace=workspace)
-    )
-    handler = IntegrationUsagePermissionsHandler
-    url = reverse("api:integrations:item", kwargs={"integration_id": owner.id})
+    if resource == "identity":
+        owner = fixture.create_identity(workspace=workspace)
+        handler = IdentityUsagePermissionsHandler
+        url = reverse("api:identities:item", kwargs={"identity_id": owner.id})
+    else:
+        owner = fixture.create_smtp_integration(
+            application=fixture.create_shared_application(workspace=workspace)
+        )
+        handler = IntegrationUsagePermissionsHandler
+        url = reverse("api:integrations:item", kwargs={"integration_id": owner.id})
     handler.set(owner, policy)
     team.delete()
     response = api_client.patch(

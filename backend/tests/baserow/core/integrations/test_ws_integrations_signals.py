@@ -20,8 +20,9 @@ def test_integration_created(mock_broadcast, data_fixture):
 
     mock_broadcast.delay.assert_called_once()
     args = mock_broadcast.delay.call_args
-    assert args[0][4]["type"] == "integration_created"
-    assert args[0][4]["integration"]["id"] == integration.id
+    assert args[0][4]["type"] == "integration_invalidated"
+    assert args[0][4]["change_type"] == "created"
+    assert args[0][4]["integration_id"] == integration.id
 
 
 @pytest.mark.django_db(transaction=True)
@@ -34,8 +35,10 @@ def test_integration_updated(mock_broadcast, data_fixture):
 
     mock_broadcast.delay.assert_called_once()
     args = mock_broadcast.delay.call_args
-    assert args[0][4]["type"] == "integration_updated"
-    assert args[0][4]["integration"]["name"] == "Updated"
+    assert args[0][4]["type"] == "integration_invalidated"
+    assert args[0][4]["change_type"] == "updated"
+    assert args[0][4]["integration_id"] == integration.id
+    assert "Updated" not in str(args[0][4])
 
 
 @pytest.mark.django_db(transaction=True)
@@ -52,6 +55,7 @@ def test_integration_updated_when_promoted(
         user=user,
     )
 
+    previous_application_id = integration.application_id
     IntegrationService().update_integration(
         user, integration, application_id=shared_application.id
     )
@@ -61,8 +65,10 @@ def test_integration_updated_when_promoted(
     mock_workspace_broadcast.delay.assert_called_once()
     args = mock_workspace_broadcast.delay.call_args
     assert args[0][0] == workspace.id
-    assert args[0][1]["type"] == "integration_updated"
-    assert args[0][1]["integration"]["application_id"] == shared_application.id
+    assert args[0][1]["type"] == "integration_invalidated"
+    assert args[0][1]["change_type"] == "updated"
+    assert args[0][1]["application_id"] == shared_application.id
+    assert args[0][1]["previous_application_id"] == previous_application_id
 
 
 @pytest.mark.django_db(transaction=True)
@@ -90,8 +96,10 @@ def test_integration_updated_when_moved_back_from_the_workspace(
     mock_workspace_broadcast.delay.assert_called_once()
     args = mock_workspace_broadcast.delay.call_args
     assert args[0][0] == workspace.id
-    assert args[0][1]["type"] == "integration_updated"
-    assert args[0][1]["integration"]["application_id"] == application.id
+    assert args[0][1]["type"] == "integration_invalidated"
+    assert args[0][1]["change_type"] == "updated"
+    assert args[0][1]["application_id"] == application.id
+    assert args[0][1]["previous_application_id"] == shared_application.id
 
 
 @pytest.mark.django_db(transaction=True)
@@ -115,10 +123,11 @@ def test_workspace_integration_events_go_to_whoever_can_see_them_from_an_applica
     mock_broadcast.delay.assert_not_called()
     calls = mock_workspace_broadcast.delay.call_args_list
     assert [call[0][0] for call in calls] == [workspace.id] * 3
-    assert [call[0][1]["type"] for call in calls] == [
-        "integration_created",
-        "integration_updated",
-        "integration_deleted",
+    assert [call[0][1]["type"] for call in calls] == ["integration_invalidated"] * 3
+    assert [call[0][1]["change_type"] for call in calls] == [
+        "created",
+        "updated",
+        "deleted",
     ]
     assert calls[2][0][1]["application_id"] == shared_application.id
     # So only the applications that can use the type count.
@@ -157,7 +166,8 @@ def test_integration_deleted(mock_broadcast, data_fixture):
 
     mock_broadcast.delay.assert_called_once()
     args = mock_broadcast.delay.call_args
-    assert args[0][4]["type"] == "integration_deleted"
+    assert args[0][4]["type"] == "integration_invalidated"
+    assert args[0][4]["change_type"] == "deleted"
     assert args[0][4]["integration_id"] == integration_id
 
 
@@ -172,6 +182,36 @@ def test_integration_updated_does_not_broadcast_secret(mock_broadcast, data_fixt
     IntegrationService().update_integration(user, integration, name="Updated")
 
     mock_broadcast.delay.assert_called_once()
-    payload = mock_broadcast.delay.call_args[0][4]["integration"]
-    assert "password" not in payload
-    assert payload["has_password"] is True
+    payload = mock_broadcast.delay.call_args[0][4]
+    assert payload == {
+        "type": "integration_invalidated",
+        "change_type": "updated",
+        "integration_id": integration.id,
+        "application_id": integration.application_id,
+        "workspace_id": integration.application.workspace_id,
+    }
+    assert "supersecret" not in str(payload)
+    assert "Updated" not in str(payload)
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("rollback", [False, True])
+@patch("baserow.core.integrations.ws.signals.broadcast_to_permitted_users")
+def test_integration_invalidation_waits_for_commit(
+    mock_broadcast, data_fixture, rollback
+):
+    """No invalidation may escape a rolled-back integration mutation."""
+    from django.db import transaction
+
+    user = data_fixture.create_user()
+    integration = data_fixture.create_smtp_integration(user=user)
+    with transaction.atomic():
+        IntegrationService().update_integration(user, integration, name="Canary name")
+        mock_broadcast.delay.assert_not_called()
+        if rollback:
+            transaction.set_rollback(True)
+    if rollback:
+        mock_broadcast.delay.assert_not_called()
+    else:
+        mock_broadcast.delay.assert_called_once()
+        assert "Canary" not in str(mock_broadcast.delay.call_args)

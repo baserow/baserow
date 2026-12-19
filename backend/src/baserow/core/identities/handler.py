@@ -1,14 +1,16 @@
 import uuid
+from collections.abc import Iterable
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Prefetch, QuerySet, prefetch_related_objects
 from django.utils import timezone
 
 from baserow.core.cache import global_cache
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.exceptions import IdentityDoesNotExist
 from baserow.core.identities.registries import identity_extension_type_registry
+from baserow.core.identities.usage_permissions import IdentityUsagePermissionsHandler
 from baserow.core.models import User, UserProfile, Workspace, WorkspaceUser
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.user.identity import (
@@ -61,7 +63,7 @@ class IdentityHandler:
                 profile__user_type=UserProfile.UserType.IDENTITY,
                 profile__trashed=False,
             )
-            .select_related("profile")
+            .select_related("profile", "identity_usage_permissions")
             .prefetch_related(
                 Prefetch(
                     "workspaceuser_set",
@@ -71,6 +73,24 @@ class IdentityHandler:
                 )
             )
         )
+
+    @staticmethod
+    def get_identities(base_queryset: Iterable[User]) -> list[User]:
+        """Resolve a filtered identity page with its delegate display data.
+
+        Existing queryset relation loading is retained, and materialized pages
+        keep their instances and ordering without another identity query.
+        """
+        identities = list(base_queryset)
+        prefetch_related_objects(identities, "identity_usage_permissions")
+        policies = [
+            IdentityUsagePermissionsHandler.get(identity) for identity in identities
+        ]
+        IdentityUsagePermissionsHandler.subjects(
+            [entry for policy in policies if policy for entry in policy],
+            with_cache=True,
+        )
+        return identities
 
     def get_queryset(
         self, workspace: Workspace, *, for_selection: bool = False
@@ -115,7 +135,7 @@ class IdentityHandler:
         except User.DoesNotExist as exc:
             raise IdentityDoesNotExist() from exc
         self.get_workspace_user(identity)
-        return identity
+        return identity if for_update else self.get_identities([identity])[0]
 
     @transaction.atomic
     def create_identity(self, workspace: Workspace, **values: Any) -> User:
@@ -139,6 +159,7 @@ class IdentityHandler:
             timezone="UTC",
             email_notification_frequency=UserProfile.EmailNotificationFrequencyOptions.NEVER,
         )
+        IdentityUsagePermissionsHandler.set(identity, values.get("usage_permissions"))
         WorkspaceUser.objects.create(
             user=identity,
             workspace=workspace,
@@ -161,6 +182,8 @@ class IdentityHandler:
         """
 
         membership = self.get_workspace_user(identity)
+        if "usage_permissions" in values:
+            IdentityUsagePermissionsHandler.set(identity, values["usage_permissions"])
         if "name" in values:
             identity.first_name = values["name"]
             identity.save(update_fields=["first_name"])

@@ -119,7 +119,10 @@ class AgentApplicationType(ApplicationType):
             return None, None
         if workspace is None:
             return run_as
-        if not IdentityService().can_copy_binding(workspace, import_export_config):
+        identity = AgentHandler().get_run_as_subject(*run_as, include_trash=True)
+        if not IdentityService().can_copy_binding(
+            workspace, import_export_config, identity=identity
+        ):
             return None, None
         resolution = AgentHandler().resolve_run_as_subject(*run_as, workspace)
         if resolution.status in {AgentRunAsState.ACTIVE, AgentRunAsState.TRASHED}:

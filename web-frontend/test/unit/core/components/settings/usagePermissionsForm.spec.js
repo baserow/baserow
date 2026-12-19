@@ -2,7 +2,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, test, vi } from 'vitest'
 import UsagePermissionsForm from '@baserow/modules/core/components/settings/UsagePermissionsForm'
-
+import { UsagePermissionsIdentitySettingsType } from '@baserow/modules/core/identitySettingsTypes'
 import { Registry } from '@baserow/modules/core/registry'
 import {
   SubjectType,
@@ -329,5 +329,15 @@ describe('UsagePermissionsForm', () => {
     expect(await acceptChange(wrapper)).toBeNull()
     expect(chips(wrapper)).toEqual(['usagePermissions.everyone'])
     wrapper.unmount()
+  })
+
+  test('identity settings preserve the everyone default and submit the policy', () => {
+    const setting = new UsagePermissionsIdentitySettingsType({
+      app: { $featureFlagIsEnabled: () => true },
+    })
+    expect(setting.getInitialValues(null)).toEqual({ usage_permissions: null })
+    expect(
+      setting.getSubmitValues({ name: 'Identity', usage_permissions: [member] })
+    ).toEqual({ usage_permissions: [member] })
   })
 })

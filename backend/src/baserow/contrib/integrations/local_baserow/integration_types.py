@@ -140,12 +140,10 @@ class LocalBaserowIntegrationType(IntegrationType):
                 # An unavailable subject must not silently grant the editor's authority.
                 values.pop("authorized_subject_id", None)
                 values.pop("authorized_subject_type", None)
-                return super().prepare_values(
-                    values, user, application=application, instance=instance
-                )
-            subject_type = subject_type_registry.get_by_model(user)
-            values["authorized_subject_type"] = subject_type.type
-            values["authorized_subject_id"] = user.id
+            else:
+                subject_type = subject_type_registry.get_by_model(user)
+                values["authorized_subject_type"] = subject_type.type
+                values["authorized_subject_id"] = user.id
         elif subject_id is None or subject_type_name is None:
             raise serializers.ValidationError(
                 "authorized_subject_id and authorized_subject_type must be provided together."
@@ -172,6 +170,18 @@ class LocalBaserowIntegrationType(IntegrationType):
             ) == (subject_type_name, subject_id)
             if is_identity(subject) and not is_current_binding:
                 IdentityService().check_can_bind(user, workspace)
+                from baserow.core.handler import CoreHandler
+                from baserow.core.identities.handler import IdentityHandler
+                from baserow.core.identities.operations import (
+                    AssociateIdentityOperationType,
+                )
+
+                CoreHandler().check_permissions(
+                    user,
+                    AssociateIdentityOperationType.type,
+                    workspace=workspace,
+                    context=IdentityHandler.get_workspace_user(subject),
+                )
 
         return super().prepare_values(
             values, user, application=application, instance=instance
@@ -236,6 +246,7 @@ class LocalBaserowIntegrationType(IntegrationType):
         workspace: Optional[Workspace],
         serialized_values: Dict[str, Any],
         import_export_config: Optional[ImportExportConfig],
+        cache: dict,
     ) -> bool:
         """
         Says whether a copy may not keep the identity its original acts as. A
@@ -246,6 +257,7 @@ class LocalBaserowIntegrationType(IntegrationType):
             published application, which keep their subject.
         :param serialized_values: The exported integration.
         :param import_export_config: How the integration is imported.
+        :param cache: Shared decisions for this application import.
         :return: Whether the copy must be authorized as someone else.
         """
 
@@ -259,12 +271,17 @@ class LocalBaserowIntegrationType(IntegrationType):
             or not subject_id
         ):
             return False
-        subject = subject_type_registry.get_subject(
-            subject_type, subject_id, include_trash=True
-        )
-        return is_identity(subject) and not IdentityService().can_copy_binding(
-            workspace, import_export_config
-        )
+        from baserow.core.integrations.service import IntegrationService
+
+        reference = (subject_type, subject_id)
+        permissions = cache.get("copy_binding_permissions", {})
+        if reference not in permissions:
+            permissions = IntegrationService.get_copy_binding_permissions(
+                workspace,
+                [{**serialized_values, "type": LocalBaserowIntegrationType.type}],
+                import_export_config,
+            )
+        return not permissions[reference]
 
     def import_serialized(
         self,
@@ -310,7 +327,7 @@ class LocalBaserowIntegrationType(IntegrationType):
                 serialized_values["authorized_subject_id"] = legacy_authorized_user.id
 
         if self._copy_loses_identity(
-            application.workspace, serialized_values, import_export_config
+            application.workspace, serialized_values, import_export_config, cache
         ):
             person = import_export_config.copied_by or import_export_config.restored_by
             serialized_values["authorized_subject_type"] = (

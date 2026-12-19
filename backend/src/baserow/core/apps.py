@@ -352,10 +352,12 @@ class CoreConfig(AppConfig):
         operation_type_registry.register(CreateIdentityOperationType())
         operation_type_registry.register(UpdateIdentityOperationType())
         operation_type_registry.register(DeleteIdentityOperationType())
+        from baserow.core.identities.operations import AssociateIdentityOperationType
         from baserow.core.integrations.operations import (
             AssociateIntegrationOperationType,
         )
 
+        operation_type_registry.register(AssociateIdentityOperationType())
         operation_type_registry.register(AssociateIntegrationOperationType())
         operation_type_registry.register(BindIdentityOperationType())
         operation_type_registry.register(CreateScopedIdentityOperationType())
