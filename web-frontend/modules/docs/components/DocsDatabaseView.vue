@@ -206,7 +206,15 @@ import {
 
 const props = defineProps(nodeViewProps)
 
-const { $client, $registry, $store, $hasPermission, $i18n } = useNuxtApp()
+const {
+  $client,
+  $registry,
+  $store,
+  $hasPermission,
+  $i18n,
+  $realtime,
+  $router,
+} = useNuxtApp()
 // Rows fetched at a time; the reader loads more from the footer.
 const ROW_LIMIT = 50
 
@@ -448,6 +456,119 @@ async function loadMore() {
   }
 }
 
+// Changes from other people come in as realtime events of the table. Rather
+// than working out whether a row matches the view's filters and where its
+// sorts put it, the rows on screen are fetched again, a short while after the
+// last event so a burst of changes is one fetch.
+const REFRESH_DELAY = 300
+let refreshTimeout = null
+let refreshing = false
+let refreshAgain = false
+let refreshFields = false
+
+function scheduleRefresh({ fields: fieldsChanged }) {
+  refreshFields ||= fieldsChanged
+  clearTimeout(refreshTimeout)
+  refreshTimeout = setTimeout(refresh, REFRESH_DELAY)
+}
+
+async function refresh() {
+  refreshTimeout = null
+  if (refreshing) {
+    refreshAgain = true
+    return
+  }
+  const { tableId, viewId } = props.node.attrs
+  if (!viewId || failed.value) return
+  const withFields = refreshFields
+  refreshFields = false
+  refreshing = true
+  const id = loadId
+  // At least a page, so a row added to a short view shows up. The API caps a
+  // page, so the rows on screen are fetched a page at a time.
+  const shown = Math.max(rows.value.length, ROW_LIMIT)
+  const offsets = []
+  for (let offset = 0; offset < shown; offset += ROW_LIMIT) {
+    offsets.push(offset)
+  }
+  try {
+    const [fieldsResponse, ...pages] = await Promise.all([
+      withFields ? FieldService($client).fetchAll(tableId, viewId) : null,
+      ...offsets.map((offset) =>
+        GridService($client).fetchRows({
+          gridId: viewId,
+          offset,
+          limit: ROW_LIMIT,
+          includeFieldOptions: withFields && offset === 0,
+          includeRowMetadata: false,
+        })
+      ),
+    ])
+    if (id !== loadId) return
+    if (withFields) {
+      const options = pages[0].data.field_options
+      allFields.value = fieldsResponse.data.map((f) =>
+        populateField(f, $registry)
+      )
+      fields.value = allFields.value
+        .filter(filterVisibleFieldsFunction(options))
+        .sort(sortFieldsByOrderAndIdFunction(options, true))
+    }
+    // Keeps the row objects on screen, and the value of a cell being edited,
+    // so an open editor isn't reset under the reader.
+    const current = new Map(rows.value.map((row) => [row.id, row]))
+    const seen = new Set()
+    const fresh = pages
+      .flatMap(({ data }) => data.results)
+      .filter((row) => !seen.has(row.id) && seen.add(row.id))
+      .map((row) => {
+        const old = current.get(row.id)
+        if (!old) return row
+        const values = { ...row }
+        if (editing.value?.rowId === row.id) {
+          delete values[`field_${editing.value.fieldId}`]
+        }
+        return Object.assign(old, values)
+      })
+    // Rows loaded with "Load more" while this was fetching stay.
+    fresh.push(...rows.value.slice(shown).filter((row) => !seen.has(row.id)))
+    if (!fresh.some((row) => row.id === editing.value?.rowId)) {
+      editing.value = null
+    }
+    rows.value = fresh
+    count.value = pages[0].data.count
+  } catch {
+    // The next change or a reload tries again.
+  } finally {
+    refreshing = false
+    if (refreshAgain) {
+      refreshAgain = false
+      refresh()
+    }
+  }
+}
+
+// `$realtime` doesn't send the events of a change back to the tab that made
+// it, so the blocks in this tab are told directly.
+function notifyOtherBlocks() {
+  notifyTable(
+    Number(props.node.attrs.tableId),
+    { fields: false },
+    scheduleRefresh
+  )
+}
+
+let stopListening = null
+
+function listen() {
+  stopListening?.()
+  stopListening = null
+  const tableId = Number(props.node.attrs.tableId)
+  if (tableId) {
+    stopListening = listenToTable($realtime, $router, tableId, scheduleRefresh)
+  }
+}
+
 // Rows are edited with the reader's own database permissions, the same ones
 // the grid view uses, whether or not they can edit the page.
 const canUpdateRows = computed(() => {
@@ -509,6 +630,7 @@ async function saveCell(row, field, value, oldValue) {
       props.node.attrs.viewId
     )
     Object.assign(row, data)
+    notifyOtherBlocks()
   } catch (error) {
     row[key] = oldValue
     notifyIf(error, 'row')
@@ -553,11 +675,129 @@ onMounted(() => {
   props.editor.on('update', syncEditable)
   if (props.node.attrs.tableId) loadViews()
   load()
+  listen()
 })
 onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onPageMouseDown)
   props.editor.off('update', syncEditable)
+  clearTimeout(refreshTimeout)
+  stopListening?.()
+  stopListening = null
 })
-watch(() => props.node.attrs.tableId, loadViews)
+watch(
+  () => props.node.attrs.tableId,
+  () => {
+    loadViews()
+    listen()
+  }
+)
 watch(() => props.node.attrs.viewId, load)
+</script>
+
+<script>
+// Shared by every database view block, so several blocks on the same table
+// share one realtime subscription.
+
+// The table ids of row and field events, which tell the blocks to refresh.
+const TABLE_EVENTS = {
+  rows_created: (data) => data.table_id,
+  rows_updated: (data) => data.table_id,
+  rows_deleted: (data) => data.table_id,
+  row_orders_recalculated: (data) => data.table_id,
+  field_created: (data) => data.field?.table_id,
+  field_updated: (data) => data.field?.table_id,
+  field_restored: (data) => data.field?.table_id,
+  field_deleted: (data) => data.table_id,
+}
+const FIELD_EVENTS = new Set([
+  'field_created',
+  'field_updated',
+  'field_restored',
+  'field_deleted',
+])
+
+// Table id to the refresh callbacks of the blocks showing it.
+const tableListeners = new Map()
+// Tables whose `table` page the blocks subscribed to themselves. When the
+// page was already subscribed, by the grid, it's left to the grid.
+const ownedTables = new Set()
+// The realtime handlers the events were registered with; they can't be
+// unregistered, so it's done once.
+const registeredHandlers = new WeakSet()
+
+function registerTableEvents(realtime) {
+  if (registeredHandlers.has(realtime)) return
+  registeredHandlers.add(realtime)
+  for (const [type, getTableId] of Object.entries(TABLE_EVENTS)) {
+    realtime.registerEvent(type, (context, data) =>
+      notifyTable(getTableId(data), { fields: FIELD_EVENTS.has(type) })
+    )
+  }
+}
+
+function notifyTable(tableId, change, except = null) {
+  for (const listener of tableListeners.get(tableId) ?? []) {
+    if (listener !== except) listener(change)
+  }
+}
+
+function tablePageSubscribed(realtime, tableId) {
+  return realtime.pages.some(
+    ({ page, parameters }) =>
+      page === 'table' &&
+      Object.keys(parameters ?? {}).length === 1 &&
+      parameters.table_id === tableId
+  )
+}
+
+/**
+ * Calls `listener` when rows or fields of the table change, and returns the
+ * function that stops it. `$realtime.unsubscribe` drops the page for every
+ * subscriber, so the page is only dropped when the blocks subscribed to it,
+ * the last block on the table goes, and the reader isn't moving to the
+ * table's grid, which subscribes to the same page before the block unmounts.
+ */
+function listenToTable(realtime, router, tableId, listener) {
+  registerTableEvents(realtime)
+  let listeners = tableListeners.get(tableId)
+  if (!listeners) {
+    listeners = new Set()
+    tableListeners.set(tableId, listeners)
+    if (!tablePageSubscribed(realtime, tableId)) {
+      realtime.subscribe('table', { table_id: tableId })
+      ownedTables.add(tableId)
+    }
+  }
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size || tableListeners.get(tableId) !== listeners) return
+    tableListeners.delete(tableId)
+    if (!ownedTables.delete(tableId)) return
+    const unsubscribe = () => {
+      // A block that mounted since has subscribed again.
+      if (!tableListeners.has(tableId)) {
+        realtime.unsubscribe('table', { table_id: tableId })
+      }
+    }
+    if (!isTableRoute(router.currentRoute.value, tableId)) {
+      unsubscribe()
+      return
+    }
+    // The grid unsubscribes when the reader leaves it; this covers a grid
+    // that never mounted, such as one that redirected away.
+    const stop = router.afterEach((to) => {
+      if (isTableRoute(to, tableId)) return
+      stop()
+      unsubscribe()
+    })
+  }
+}
+
+function isTableRoute(route, tableId) {
+  return (
+    String(route.name ?? '').startsWith('database-table') &&
+    Number(route.params.tableId) === tableId
+  )
+}
 </script>

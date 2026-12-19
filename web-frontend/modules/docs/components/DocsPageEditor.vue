@@ -1,12 +1,15 @@
 <template>
   <div ref="scroll" class="docs-page">
     <div class="docs-page__body">
+      <div v-if="status" class="docs-page__status" role="status">
+        {{ status }}
+      </div>
       <textarea
         ref="title"
         class="docs-page__title"
         rows="1"
         :value="page.title"
-        :readonly="readOnly"
+        :readonly="!editable"
         :placeholder="$t('docsPageEditor.untitled')"
         :aria-label="$t('docsPageEditor.titleLabel')"
         @input="fitTitle"
@@ -21,7 +24,13 @@
         </Button>
       </div>
       <template v-else>
-        <div v-if="saveError" class="docs-page__error" role="alert">
+        <div v-if="unknownBlocks" class="docs-page__error" role="alert">
+          {{ $t('docsPageEditor.unknownBlocks') }}
+          <Button type="secondary" @click="reload">
+            {{ $t('docsPageEditor.reload') }}
+          </Button>
+        </div>
+        <div v-else-if="saveError" class="docs-page__error" role="alert">
           {{ $t('docsPageEditor.saveFailed', { reason: saveError }) }}
           <Button type="secondary" @click="reload">
             {{ $t('docsPageEditor.reload') }}
@@ -64,6 +73,9 @@ import { TableKit } from '@tiptap/extension-table'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { Dropcursor } from '@tiptap/extension-dropcursor'
 import { Gapcursor } from '@tiptap/extension-gapcursor'
+import { TrailingNode } from '@tiptap/extensions'
+import { getSchema } from '@tiptap/core'
+import * as Y from 'yjs'
 import { NodeSelection, Selection } from '@tiptap/pm/state'
 
 import { createRichTextContentExtensions } from '@baserow/modules/core/editor/richTextExtensions'
@@ -103,8 +115,33 @@ const loadFailed = ref(false)
 // the page stops taking edits until it's reloaded, rather than losing them
 // without a word.
 const saveError = ref(null)
-const editable = computed(() => !props.readOnly && !saveError.value)
+// The page has blocks this version doesn't know. The editor would drop them,
+// so it only shows the page, and never sends that to everyone else.
+const unknownBlocks = ref(false)
+const editable = computed(
+  () => !props.readOnly && !saveError.value && !unknownBlocks.value
+)
 const sync = new DocsPageSync($client, props.page.id)
+sync.readOnly = props.readOnly
+const unsaved = ref(false)
+// Shown once something was typed, so opening a page says nothing.
+const edited = ref(false)
+const online = ref(true)
+sync.onChange = () => {
+  unsaved.value = sync.hasUnsavedChanges
+  edited.value ||= unsaved.value
+}
+const status = computed(() => {
+  if (!editable.value) return null
+  if (!online.value) return $i18n.t('docsPageEditor.offline')
+  if (unsaved.value) return $i18n.t('docsPageEditor.saving')
+  return edited.value ? $i18n.t('docsPageEditor.saved') : null
+})
+function updateOnline() {
+  online.value = navigator.onLine
+  // Sends what was typed offline now, instead of at the next retry.
+  if (online.value) sync.flush()
+}
 sync.onError = (error) => {
   // Both the request size limit and the page size limit mean the edit is too
   // large, like a huge paste.
@@ -139,6 +176,26 @@ watch(
   () => nextTick(fitTitle)
 )
 
+// Edits wait a moment to be sent together, which a closing tab doesn't give
+// them, so they're sent at once in a request that outlives the tab.
+function onLeave(event) {
+  if (event.type === 'pagehide' || document.visibilityState === 'hidden') {
+    sync.flushBeforeLeaving()
+  }
+}
+
+// Whether the document has elements the editor's schema doesn't know, which
+// it would remove from the document when it shows it.
+function hasUnknownElements(fragment, schema) {
+  return fragment
+    .toArray()
+    .some(
+      (child) =>
+        child instanceof Y.XmlElement &&
+        (!schema.nodes[child.nodeName] || hasUnknownElements(child, schema))
+    )
+}
+
 // Asks before closing the tab while edits are still being saved.
 function onBeforeUnload(event) {
   if (sync.hasUnsavedChanges) {
@@ -158,6 +215,11 @@ function focusContent() {
 
 onMounted(async () => {
   window.addEventListener('beforeunload', onBeforeUnload)
+  window.addEventListener('pagehide', onLeave)
+  document.addEventListener('visibilitychange', onLeave)
+  window.addEventListener('online', updateOnline)
+  window.addEventListener('offline', updateOnline)
+  online.value = navigator.onLine
   scrollElement.value = scroll.value
   fitTitle()
   // The title wraps again when the page gets narrower, like a rotated phone.
@@ -171,32 +233,53 @@ onMounted(async () => {
     loading.value = false
     return
   }
+  const extensions = [
+    ...createRichTextContentExtensions({
+      openLinksOnClick: props.readOnly,
+      autolink: true,
+    }),
+    Dropcursor,
+    Gapcursor,
+    // Keeps a paragraph after a last table or block, to type below it.
+    TrailingNode,
+    TableKit.configure({ table: { resizable: true } }),
+    Placeholder.configure({
+      placeholder: $i18n.t('docsPageEditor.placeholder'),
+    }),
+    createSlashCommands($i18n),
+    DatabaseView.configure({ workspaceId: props.workspaceId }),
+    // Typing @ tags a workspace member, who the backend then notifies.
+    createMention({
+      loggedUserId: $store.getters['auth/getUserId'],
+      users: getMembers,
+      suggestion: suggestion({
+        users: () => getSelectableCollaborators(getMembers(), false),
+      }),
+    }),
+    // Replaces the editor's own history: undo only reverts your own edits.
+    Collaboration.configure({ document: sync.doc }),
+  ]
+  const schema = getSchema(extensions)
+  const fragment = sync.doc.getXmlFragment('default')
+  const checkUnknownBlocks = () => {
+    if (!unknownBlocks.value && hasUnknownElements(fragment, schema)) {
+      unknownBlocks.value = true
+      sync.readOnly = true
+      editor.value?.setEditable(false)
+    }
+  }
+  checkUnknownBlocks()
+  // Someone on a newer version can add such blocks while the page is open.
+  // This runs before the editor sees them, so removing them isn't sent.
+  sync.doc.on('beforeObserverCalls', (transaction) => {
+    if (!transaction.local) checkUnknownBlocks()
+  })
   editor.value = new DocsEditor({
-    editable: !props.readOnly,
+    editable: editable.value,
     editorProps: {
       attributes: { 'aria-label': $i18n.t('docsPageEditor.contentLabel') },
     },
-    extensions: [
-      ...createRichTextContentExtensions({ openLinksOnClick: props.readOnly }),
-      Dropcursor,
-      Gapcursor,
-      TableKit.configure({ table: { resizable: true } }),
-      Placeholder.configure({
-        placeholder: $i18n.t('docsPageEditor.placeholder'),
-      }),
-      createSlashCommands($i18n),
-      DatabaseView.configure({ workspaceId: props.workspaceId }),
-      // Typing @ tags a workspace member, who the backend then notifies.
-      createMention({
-        loggedUserId: $store.getters['auth/getUserId'],
-        users: getMembers,
-        suggestion: suggestion({
-          users: () => getSelectableCollaborators(getMembers(), false),
-        }),
-      }),
-      // Replaces the editor's own history: undo only reverts your own edits.
-      Collaboration.configure({ document: sync.doc }),
-    ],
+    extensions,
   })
   editor.value.on('selectionUpdate', async ({ editor: e }) => {
     blockSelected.value = e.state.selection instanceof NodeSelection
@@ -207,10 +290,24 @@ onMounted(async () => {
     }
   })
   loading.value = false
+  // A page just added from the sidebar starts with its title.
+  const { state } = window.history
+  if (state?.focusDocsTitle) {
+    // Only once, not again when the page is reloaded.
+    window.history.replaceState({ ...state, focusDocsTitle: false }, '')
+    if (editable.value) {
+      title.value.focus()
+      title.value.select()
+    }
+  }
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onBeforeUnload)
+  window.removeEventListener('pagehide', onLeave)
+  document.removeEventListener('visibilitychange', onLeave)
+  window.removeEventListener('online', updateOnline)
+  window.removeEventListener('offline', updateOnline)
   titleResize?.disconnect()
   editor.value?.destroy()
   sync.destroy()

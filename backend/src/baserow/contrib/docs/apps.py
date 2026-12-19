@@ -57,4 +57,10 @@ class DocsConfig(AppConfig):
 
         notification_type_registry.register(DocsPageMentionNotificationType())
 
+        from baserow.core.search.registries import workspace_search_registry
+
+        from .search_types import DocsPageSearchType
+
+        workspace_search_registry.register(DocsPageSearchType())
+
         import baserow.contrib.docs.receivers  # noqa: F401

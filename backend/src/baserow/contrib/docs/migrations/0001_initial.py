@@ -35,6 +35,7 @@ class Migration(migrations.Migration):
                 ('title', models.CharField(blank=True, default='', max_length=255)),
                 ('order', models.PositiveIntegerField()),
                 ('content', models.BinaryField(default=bytes, help_text='The Yjs document of the page, every edit merged into one state. The editor in the browser reads and writes this format.')),
+                ('text', models.TextField(blank=True, db_default='', default='', help_text='The plain text of the page, kept in sync with the content so the page can be searched.')),
                 ('docs', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='pages', to='docs.docs')),
             ],
             options={

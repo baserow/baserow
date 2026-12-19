@@ -53,6 +53,7 @@ from baserow.core.exceptions import (
     ApplicationDoesNotExist,
     ApplicationOperationNotSupported,
     DuplicateApplicationMaxLocksExceededException,
+    FeatureDisabledException,
     InstallTemplateMaxLocksExceededException,
     PermissionDenied,
     PermissionException,
@@ -151,6 +152,8 @@ class DuplicateApplicationJobType(JobType):
         # would when it runs.
         if not application.get_type().is_user_managed:
             raise ApplicationOperationNotSupported()
+        if not application.get_type().is_enabled_for_user(user):
+            raise FeatureDisabledException()
 
         return {
             "original_application": application,

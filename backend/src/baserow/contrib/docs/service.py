@@ -51,9 +51,9 @@ class DocsService:
         with_content: bool = False,
     ) -> DocsPage:
         # The content can be megabytes, so it's only loaded when it's needed.
-        base_queryset = DocsPage.objects
+        base_queryset = DocsPage.objects.defer("text")
         if not with_content:
-            base_queryset = base_queryset.defer("content")
+            base_queryset = base_queryset.defer("content", "text")
         page = self.handler.get_page(page_id, base_queryset=base_queryset)
         self.check_access(user, operation, page.docs.workspace, page.docs)
         return page

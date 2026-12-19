@@ -10,6 +10,10 @@ class InvalidDocsPageUpdate(Exception):
     """Raised when an update can't be merged into the content of a page."""
 
 
+class DocsPageUpdateOutOfSync(Exception):
+    """Raised when an update builds on edits the page doesn't have."""
+
+
 class DocsPageContentTooLarge(Exception):
     """Raised when an update would make the content of a page too large."""
 

@@ -29,6 +29,13 @@ class DocsPage(
         help_text="The Yjs document of the page, every edit merged into one state. "
         "The editor in the browser reads and writes this format.",
     )
+    text = models.TextField(
+        blank=True,
+        default="",
+        db_default="",
+        help_text="The plain text of the page, kept in sync with the content so "
+        "the page can be searched.",
+    )
 
     class Meta:
         ordering = ("order", "id")

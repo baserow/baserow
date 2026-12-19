@@ -34,14 +34,22 @@ export class DocsPageSync {
     this.pending = []
     this.flushTimeout = null
     this.inFlight = null
+    // The update the running request sends.
+    this.sending = null
     this.refused = false
+    // A read-only page never sends anything, even when the editor changes the
+    // document on its own, like dropping blocks it doesn't know.
+    this.readOnly = false
     // Called with the error when the backend refuses an update.
     this.onError = null
+    // Called when `hasUnsavedChanges` may have changed.
+    this.onChange = null
     this.destroyed = false
     this.onUpdate = (update, origin) => {
-      if (origin !== REMOTE) {
+      if (origin !== REMOTE && !this.readOnly) {
         this.pending.push(update)
         this.scheduleFlush(FLUSH_DELAY_MS)
+        this.onChange?.()
       }
     }
     this.doc.on('update', this.onUpdate)
@@ -76,33 +84,44 @@ export class DocsPageSync {
    * Sends the pending edits. While a send is running, it also sends edits
    * typed in the meantime, so calling this again just waits for it.
    */
-  flush() {
+  flush(keepalive = false) {
     if (!this.inFlight && !this.refused && this.pending.length > 0) {
-      this.inFlight = this.send().finally(() => (this.inFlight = null))
+      this.inFlight = this.send(keepalive).finally(() => {
+        this.inFlight = null
+        this.onChange?.()
+      })
+      this.onChange?.()
     }
     return this.inFlight ?? Promise.resolve()
   }
 
-  async send() {
+  /**
+   * Sends the pending edits right away in a request that outlives the tab, for
+   * when the tab is hidden or closed before the next batch is sent.
+   */
+  flushBeforeLeaving() {
+    clearTimeout(this.flushTimeout)
+    this.flushTimeout = null
+    if (this.refused || (this.pending.length === 0 && !this.sending)) {
+      return
+    }
+    if (!this.sending) {
+      this.flush(true)
+      return
+    }
+    // The running request may be cancelled when the tab closes, and the send
+    // only picks up newer edits after it. Updates can be applied twice, so
+    // its update goes out again along with them.
+    const update = Y.mergeUpdates([this.sending, ...this.pending])
+    this.pending = []
+    this.post(update, true)
+  }
+
+  async send(keepalive = false) {
     while (this.pending.length > 0) {
       const update = Y.mergeUpdates(this.pending)
       this.pending = []
-      try {
-        await this.service.sendUpdate(this.pageId, toBase64(update))
-      } catch (error) {
-        this.pending.unshift(update)
-        const status = error.response?.status
-        // Throttled or timed out requests succeed when sent again later.
-        if (status >= 400 && status < 500 && ![408, 429].includes(status)) {
-          // Sending it again would fail the same way, for example after the
-          // page was deleted, access was removed or the edit was too large.
-          // Later edits build on this one, so sending stops until the page
-          // is reloaded.
-          this.refused = true
-          this.onError?.(error)
-        } else {
-          this.scheduleFlush(RETRY_DELAY_MS)
-        }
+      if (!(await this.post(update, keepalive))) {
         return
       }
       // Batches the next edits, unless the page is closing.
@@ -112,6 +131,32 @@ export class DocsPageSync {
         }
         return
       }
+    }
+  }
+
+  /** Sends one update, and returns whether it was saved. */
+  async post(update, keepalive = false) {
+    this.sending = update
+    try {
+      await this.service.sendUpdate(this.pageId, toBase64(update), keepalive)
+      return true
+    } catch (error) {
+      this.pending.unshift(update)
+      const status = error.response?.status
+      // Throttled or timed out requests succeed when sent again later.
+      if (status >= 400 && status < 500 && ![408, 429].includes(status)) {
+        // Sending it again would fail the same way, for example after the
+        // page was deleted, access was removed or the edit was too large.
+        // Later edits build on this one, so sending stops until the page
+        // is reloaded.
+        this.refused = true
+        this.onError?.(error)
+      } else {
+        this.scheduleFlush(RETRY_DELAY_MS)
+      }
+      return false
+    } finally {
+      this.sending = null
     }
   }
 

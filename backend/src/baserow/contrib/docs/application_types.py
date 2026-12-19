@@ -15,7 +15,7 @@ from baserow.core.storage import ExportZipFile
 from baserow.core.utils import ChildProgressBuilder
 
 from .exceptions import DocsPageContentTooLarge, InvalidDocsPageUpdate
-from .handler import MAX_PAGE_CONTENT_SIZE, iter_elements
+from .handler import MAX_PAGE_CONTENT_SIZE, get_page_text, iter_elements
 from .models import Docs, DocsPage
 
 
@@ -44,7 +44,7 @@ class DocsApplicationType(ApplicationType):
     def enhance_queryset(self, queryset):
         # The page list only needs titles. Content is loaded per page.
         return queryset.prefetch_related(
-            Prefetch("pages", queryset=DocsPage.objects.defer("content"))
+            Prefetch("pages", queryset=DocsPage.objects.defer("content", "text"))
         )
 
     def enhance_and_filter_queryset_for_workspaces(self, queryset, user, workspaces):
@@ -59,6 +59,9 @@ class DocsApplicationType(ApplicationType):
             "id", flat=True
         )
         DocsPageMentionNotificationType.delete_page_notifications(list(page_ids))
+
+    def is_enabled_for_user(self, user) -> bool:
+        return feature_flag_is_enabled(FF_DOCS, user=user)
 
     def create_application(self, user, workspace, init_with_data=False, **kwargs):
         feature_flag_is_enabled(FF_DOCS, user=user, raise_if_disabled=True)
@@ -99,6 +102,12 @@ class DocsApplicationType(ApplicationType):
         storage: Storage | None = None,
         progress_builder: ChildProgressBuilder | None = None,
     ) -> Application:
+        user = (
+            import_export_config.copied_by
+            or import_export_config.imported_by
+            or import_export_config.restored_by
+        )
+        feature_flag_is_enabled(FF_DOCS, user=user, raise_if_disabled=True)
         serialized_pages = serialized_values.pop("pages", [])
         docs = super().import_serialized(
             workspace,
@@ -119,6 +128,7 @@ class DocsApplicationType(ApplicationType):
                 title=serialized_page["title"],
                 order=serialized_page["order"],
                 content=content,
+                text=get_page_text(content),
             )
             id_mapping["docs_pages"][serialized_page["id"]] = page.id
         return docs

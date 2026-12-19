@@ -74,6 +74,11 @@ export const getSlashCommands = (i18n) => [
   },
 ]
 
+const filterCommands = (i18n, query) =>
+  getSlashCommands(i18n).filter((item) =>
+    item.name.toLowerCase().includes(query.toLowerCase())
+  )
+
 const render = () => {
   let popup
   let component
@@ -130,12 +135,17 @@ export const createSlashCommands = (i18n) =>
           editor: this.editor,
           char: '/',
           pluginKey: new PluginKey('docsSlashCommands'),
+          // Block names have spaces, like "Heading 1".
+          allowSpaces: true,
           // Not inside tables: their own controls handle rows and columns.
-          allow: ({ editor }) => !editor.isActive('table'),
-          items: ({ query }) =>
-            getSlashCommands(i18n).filter((item) =>
-              item.name.toLowerCase().includes(query.toLowerCase())
-            ),
+          // Closes once nothing matches, so typing on after a `/` is text.
+          allow: ({ editor, state, range }) =>
+            !editor.isActive('table') &&
+            filterCommands(
+              i18n,
+              state.doc.textBetween(range.from + 1, range.to)
+            ).length > 0,
+          items: ({ query }) => filterCommands(i18n, query),
           command: ({ editor, range, props }) =>
             props.run(editor.chain().focus().deleteRange(range)),
           render,

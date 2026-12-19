@@ -12,7 +12,7 @@ class DocsPageListSerializer(serializers.ListSerializer):
         if isinstance(data, models.Manager) and "pages" not in getattr(
             data.instance, "_prefetched_objects_cache", {}
         ):
-            data = data.defer("content")
+            data = data.defer("content", "text")
         return super().to_representation(data)
 
 

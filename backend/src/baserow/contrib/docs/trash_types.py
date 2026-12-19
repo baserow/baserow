@@ -1,5 +1,7 @@
 from typing import Any, Optional
 
+from django.utils.translation import gettext
+
 from baserow.contrib.docs.models import DocsPage
 from baserow.contrib.docs.operations import RestoreDocsPageOperationType
 from baserow.core.models import TrashEntry
@@ -15,7 +17,8 @@ class DocsPageTrashableItemType(TrashableItemType):
         return trashed_item.docs
 
     def get_name(self, trashed_item: DocsPage) -> str:
-        return f"{trashed_item.title} ({trashed_item.id})".strip()
+        title = trashed_item.title or gettext("Untitled")
+        return f"{title} ({trashed_item.id})"
 
     def trash(self, item_to_trash: DocsPage, requesting_user, trash_entry: TrashEntry):
         super().trash(item_to_trash, requesting_user, trash_entry)

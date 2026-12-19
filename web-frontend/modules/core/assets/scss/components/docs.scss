@@ -11,6 +11,17 @@
   padding: 64px 40px 120px;
 }
 
+// Quiet save state above the title, like Notion's.
+.docs-page__status {
+  position: absolute;
+  top: 24px;
+  right: 40px;
+  font-size: 12px;
+  line-height: 20px;
+  color: $palette-neutral-700;
+  pointer-events: none;
+}
+
 .docs-page__title {
   display: block;
   width: 100%;

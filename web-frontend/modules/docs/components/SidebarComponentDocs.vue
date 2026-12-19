@@ -90,6 +90,8 @@ async function createPage() {
     await router.push({
       name: 'docs-page',
       params: { docsId: props.application.id, pageId: data.id },
+      // The new page focuses its title, to name it right away.
+      state: { focusDocsTitle: true },
     })
   } catch (error) {
     notifyIf(error, 'docs')
@@ -101,16 +103,18 @@ async function createPage() {
 async function deletePage(page) {
   try {
     await service.deletePage(page.id)
-    await setPages(props.application.pages.filter((p) => p.id !== page.id))
+    // Moves away first: a page that disappears while open says that someone
+    // else deleted it.
     if (selectedPageId.value === page.id) {
       await router.push({
         name: 'docs-page',
         params: {
           docsId: props.application.id,
-          pageId: orderedPages.value[0].id,
+          pageId: orderedPages.value.find((p) => p.id !== page.id).id,
         },
       })
     }
+    await setPages(props.application.pages.filter((p) => p.id !== page.id))
     await store.dispatch('toast/restore', {
       trash_item_type: 'docs_page',
       trash_item_id: page.id,

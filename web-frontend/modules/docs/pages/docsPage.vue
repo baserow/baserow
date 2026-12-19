@@ -33,7 +33,7 @@ definePageMeta({
 const store = useStore()
 const route = useRoute()
 const router = useRouter()
-const { $client, $hasPermission, $realtime } = useNuxtApp()
+const { $client, $hasPermission, $i18n: i18n, $realtime } = useNuxtApp()
 
 // Read once: the next route's middleware selects another application before
 // this page unmounts, which would unsubscribe from the wrong docs.
@@ -48,11 +48,18 @@ if (!page.value) {
 
 // The page can disappear while open, when someone deletes it or an undo removes
 // it. The reader then moves to the first page instead of a blank screen.
+// Leaving for another route also clears the page, so that is ignored.
 watch(page, (current) => {
   const [first] = [...(docs.value?.pages || [])].sort(
     (a, b) => a.order - b.order || a.id - b.id
   )
-  if (!current && first) {
+  const stillHere =
+    route.name === 'docs-page' &&
+    parseInt(route.params.docsId) === docs.value?.id
+  if (!current && first && stillHere) {
+    store.dispatch('toast/info', {
+      title: i18n.t('docsPageEditor.deleted'),
+    })
     router.replace({
       name: 'docs-page',
       params: { docsId: docs.value.id, pageId: first.id },

@@ -25,6 +25,7 @@ from baserow.contrib.docs.exceptions import (
     DocsPageContentTooLarge,
     DocsPageDoesNotExist,
     DocsPageNotInDocs,
+    DocsPageUpdateOutOfSync,
     InvalidDocsPageUpdate,
 )
 from baserow.contrib.docs.service import DocsService
@@ -38,6 +39,7 @@ from .errors import (
     ERROR_DOCS_PAGE_CONTENT_TOO_LARGE,
     ERROR_DOCS_PAGE_DOES_NOT_EXIST,
     ERROR_DOCS_PAGE_NOT_IN_DOCS,
+    ERROR_DOCS_PAGE_UPDATE_OUT_OF_SYNC,
     ERROR_INVALID_DOCS_PAGE_UPDATE,
 )
 from .serializers import (
@@ -53,6 +55,7 @@ DOCS_ERRORS = {
     DocsDoesNotExist: ERROR_DOCS_DOES_NOT_EXIST,
     DocsPageDoesNotExist: ERROR_DOCS_PAGE_DOES_NOT_EXIST,
     InvalidDocsPageUpdate: ERROR_INVALID_DOCS_PAGE_UPDATE,
+    DocsPageUpdateOutOfSync: ERROR_DOCS_PAGE_UPDATE_OUT_OF_SYNC,
     DocsPageContentTooLarge: ERROR_DOCS_PAGE_CONTENT_TOO_LARGE,
     DocsPageNotInDocs: ERROR_DOCS_PAGE_NOT_IN_DOCS,
     DocsLastPageCannotBeDeleted: ERROR_DOCS_LAST_PAGE_CANNOT_BE_DELETED,
@@ -73,6 +76,7 @@ ERROR_RESPONSES = {
     404: get_error_schema(
         ["ERROR_DOCS_DOES_NOT_EXIST", "ERROR_DOCS_PAGE_DOES_NOT_EXIST"]
     ),
+    409: get_error_schema(["ERROR_DOCS_PAGE_UPDATE_OUT_OF_SYNC"]),
 }
 
 

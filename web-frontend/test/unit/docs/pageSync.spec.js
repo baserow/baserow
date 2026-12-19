@@ -134,6 +134,21 @@ describe('DocsPageSync', () => {
     expect(sync.hasUnsavedChanges).toBe(false)
   })
 
+  test('never sends when the page is read-only', async () => {
+    const client = { post: vi.fn(() => Promise.resolve({ data: {} })) }
+    const sync = new DocsPageSync(client, 7)
+    sync.readOnly = true
+
+    // Like the editor dropping blocks it doesn't know when it opens the page.
+    sync.doc.getText('t').insert(0, 'Changed')
+    await vi.advanceTimersByTimeAsync(3000)
+    sync.flushBeforeLeaving()
+    await sync.destroy()
+
+    expect(client.post).not.toHaveBeenCalled()
+    expect(sync.hasUnsavedChanges).toBe(false)
+  })
+
   test('does not send edits that came from someone else', async () => {
     const client = { post: vi.fn(() => Promise.resolve({ data: {} })) }
     const sync = new DocsPageSync(client, 2)

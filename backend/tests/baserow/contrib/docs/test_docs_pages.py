@@ -15,6 +15,7 @@ from rest_framework.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_403_FORBIDDEN,
     HTTP_404_NOT_FOUND,
+    HTTP_409_CONFLICT,
 )
 
 from baserow.contrib.database.application_types import DatabaseApplicationType
@@ -26,6 +27,7 @@ from baserow.contrib.docs.exceptions import (
 )
 from baserow.contrib.docs.handler import DocsHandler
 from baserow.contrib.docs.models import DocsPage
+from baserow.core.exceptions import FeatureDisabledException
 from baserow.core.handler import CoreHandler
 from baserow.core.models import TrashEntry
 from baserow.core.notifications.models import NotificationRecipient
@@ -128,6 +130,65 @@ def test_invalid_update_is_rejected_and_content_kept(api_client, data_fixture):
     assert response.status_code == HTTP_400_BAD_REQUEST
     assert response.json()["error"] == "ERROR_INVALID_DOCS_PAGE_UPDATE"
     assert paragraph_texts(get_content(api_client, token, page.id)) == ["Kept"]
+
+
+@pytest.mark.django_db
+def test_update_building_on_missing_edits_is_refused(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    docs = data_fixture.create_docs_application(user=user)
+    page = DocsPage.objects.create(docs=docs, order=1)
+
+    editor = Doc()
+    first = add_paragraph(editor, "First")
+    second = add_paragraph(editor, "Second")
+    # Deletes the first paragraph, which the server doesn't have either.
+    before = editor.get_state()
+    del editor.get("default", type=XmlFragment).children[0]
+    delete_first = editor.get_update(before)
+
+    for update in (second, delete_first):
+        response = post_update(api_client, token, page.id, update)
+        assert response.status_code == HTTP_409_CONFLICT
+        assert response.json()["error"] == "ERROR_DOCS_PAGE_UPDATE_OUT_OF_SYNC"
+    assert get_content(api_client, token, page.id) == b""
+
+    for update in (first, second, delete_first):
+        response = post_update(api_client, token, page.id, update)
+        assert response.status_code == HTTP_204_NO_CONTENT
+    assert paragraph_texts(get_content(api_client, token, page.id)) == ["Second"]
+
+
+@pytest.mark.django_db
+def test_docs_are_hidden_and_not_duplicated_without_the_feature_flag(
+    api_client, data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    docs = data_fixture.create_docs_application(user=user, workspace=workspace)
+
+    def listed_ids():
+        response = api_client.get(
+            reverse("api:applications:list"), HTTP_AUTHORIZATION=f"JWT {token}"
+        )
+        return [app["id"] for app in response.json() if app["type"] != "shared"]
+
+    with override_settings(FEATURE_FLAGS=[]):
+        assert listed_ids() == [database.id]
+
+        response = api_client.post(
+            reverse(
+                "api:applications:async_duplicate",
+                kwargs={"application_id": docs.id},
+            ),
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
+        assert response.status_code == HTTP_403_FORBIDDEN
+        assert response.json()["error"] == "ERROR_FEATURE_DISABLED"
+        with pytest.raises(FeatureDisabledException):
+            CoreHandler().duplicate_application(user, docs)
+
+    assert listed_ids() == [database.id, docs.id]
 
 
 @pytest.mark.django_db
@@ -489,3 +550,43 @@ def test_saves_running_at_the_same_time_are_all_kept(data_fixture):
 
     page.refresh_from_db()
     assert sorted(paragraph_texts(bytes(page.content))) == ["A", "B"]
+
+
+@pytest.mark.django_db
+def test_pages_are_found_by_title_and_text(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    _, outsider_token = data_fixture.create_user_and_token()
+    docs = data_fixture.create_docs_application(user=user, name="Handbook")
+    in_text = DocsPage.objects.create(docs=docs, title="", order=1)
+    in_title = DocsPage.objects.create(docs=docs, title="Laptop setup", order=2)
+    trashed = DocsPage.objects.create(docs=docs, title="Old laptop", order=3)
+    TrashHandler.trash(user, docs.workspace, docs, trashed)
+    long_intro = "Welcome aboard. " * 10
+    post_update(
+        api_client,
+        token,
+        in_text.id,
+        add_paragraph(Doc(), f"{long_intro}Pick up your LAPTOP at the desk."),
+    )
+    url = reverse(
+        "api:search:workspace_search", kwargs={"workspace_id": docs.workspace_id}
+    )
+
+    response = api_client.get(f"{url}?query=laptop", HTTP_AUTHORIZATION=f"JWT {token}")
+    assert response.status_code == HTTP_200_OK, response.json()
+    results = [r for r in response.json()["results"] if r["type"] == "docs_page"]
+
+    # Title matches come first; the text shown starts near the match. Neither
+    # the untitled page nor the page without text breaks the results.
+    assert [r["title"] for r in results] == ["Laptop setup", "Untitled"]
+    assert results[1]["subtitle"] == "Handbook"
+    assert results[1]["metadata"]["page_id"] == in_text.id
+    assert "Pick up your LAPTOP" in results[1]["description"]
+    assert not results[1]["description"].startswith("Welcome")
+
+    response = api_client.get(
+        f"{url}?query=laptop", HTTP_AUTHORIZATION=f"JWT {outsider_token}"
+    )
+    assert response.status_code != HTTP_200_OK or not [
+        r for r in response.json()["results"] if r["type"] == "docs_page"
+    ]

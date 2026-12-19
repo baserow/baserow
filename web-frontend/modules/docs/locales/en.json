@@ -8,7 +8,12 @@
     "saveFailed": "Your latest changes couldn't be saved: {reason} Reload the page to keep editing.",
     "saveFailedUnknown": "the server refused them.",
     "saveTooLarge": "they make the page too large.",
-    "reload": "Reload"
+    "reload": "Reload",
+    "unknownBlocks": "This page has blocks this version can't show. Reload to get the latest version.",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "offline": "Offline — changes will sync when you're back",
+    "deleted": "This page was deleted by someone else."
   },
   "sidebarComponentDocs": {
     "createPage": "Add page"

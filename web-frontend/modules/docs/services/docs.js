@@ -15,8 +15,14 @@ export default (client) => {
     getContent(pageId) {
       return client.get(`/docs/pages/${pageId}/content/`)
     },
-    sendUpdate(pageId, content) {
-      return client.post(`/docs/pages/${pageId}/content/`, { content })
+    // `keepalive` lets the request finish after the tab closes. It needs the
+    // fetch adapter, and keeps the client's auth headers, unlike sendBeacon.
+    sendUpdate(pageId, content, keepalive = false) {
+      return client.post(
+        `/docs/pages/${pageId}/content/`,
+        { content },
+        keepalive ? { adapter: 'fetch', fetchOptions: { keepalive: true } } : {}
+      )
     },
   }
 }

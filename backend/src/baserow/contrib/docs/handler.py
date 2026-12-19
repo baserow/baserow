@@ -1,6 +1,6 @@
 from django.db.models import QuerySet
 
-from pycrdt import Doc, XmlElement, XmlFragment
+from pycrdt import Doc, XmlElement, XmlFragment, get_update
 
 from baserow.core.exceptions import IdDoesNotExist
 from baserow.core.telemetry.utils import baserow_trace_handler
@@ -10,6 +10,7 @@ from .exceptions import (
     DocsPageContentTooLarge,
     DocsPageDoesNotExist,
     DocsPageNotInDocs,
+    DocsPageUpdateOutOfSync,
     InvalidDocsPageUpdate,
 )
 from .models import Docs, DocsPage
@@ -19,16 +20,63 @@ from .models import Docs, DocsPage
 MAX_PAGE_CONTENT_SIZE = 20 * 1024 * 1024
 
 
+def _read_varuint(data: bytes, position: int) -> tuple[int, int]:
+    value = shift = 0
+    while True:
+        byte = data[position]
+        position += 1
+        value |= (byte & 0x7F) << shift
+        shift += 7
+        if byte < 0x80:
+            return value, position
+
+
+def _has_missing_dependencies(doc: Doc, update: bytes) -> bool:
+    """
+    pycrdt keeps the parts of an update that build on edits the doc doesn't have
+    as pending, without saying so, and leaves them out of `doc.get_update()`.
+
+    :param doc: The doc the update was applied to.
+    :param update: The applied update.
+    :return: Whether part of the update is pending: an insert the doc's state
+        doesn't contain, or a delete of something past the doc's state.
+    """
+
+    state = doc.get_state()
+    # Holds the inserts the state doesn't contain, then every delete of the update.
+    rest = get_update(update, state)
+    insert_clients, position = _read_varuint(rest, 0)
+    if insert_clients:
+        return True
+
+    clocks = {}
+    count, state_position = _read_varuint(state, 0)
+    for _ in range(count):
+        client, state_position = _read_varuint(state, state_position)
+        clocks[client], state_position = _read_varuint(state, state_position)
+
+    delete_clients, position = _read_varuint(rest, position)
+    for _ in range(delete_clients):
+        client, position = _read_varuint(rest, position)
+        ranges, position = _read_varuint(rest, position)
+        for _ in range(ranges):
+            clock, position = _read_varuint(rest, position)
+            length, position = _read_varuint(rest, position)
+            if clock + length > clocks.get(client, 0):
+                return True
+    return False
+
+
 def merge_content(content: bytes, update: bytes) -> bytes:
     """
     Merges a Yjs update into the Yjs state of a page. Updates can be merged more
     than once, and edits that several people make at the same time are all kept.
-    An update that builds on edits the page doesn't have yet is dropped, so
-    editors must send their updates in order, as the docs editor does.
 
     :param content: The current Yjs state of the page, empty for a new page.
     :param update: The Yjs update sent by an editor.
     :raises InvalidDocsPageUpdate: If the update isn't a valid Yjs update.
+    :raises DocsPageUpdateOutOfSync: If the update builds on edits the page
+        doesn't have, which would otherwise be dropped silently.
     :return: The merged Yjs state.
     """
 
@@ -39,6 +87,8 @@ def merge_content(content: bytes, update: bytes) -> bytes:
         doc.apply_update(update)
     except ValueError as exc:
         raise InvalidDocsPageUpdate(str(exc)) from exc
+    if _has_missing_dependencies(doc, update):
+        raise DocsPageUpdateOutOfSync
     return doc.get_update()
 
 
@@ -80,6 +130,8 @@ def get_mentioned_user_ids(content: bytes) -> set[int]:
 
 # Mention snippets in emails are cut to about two lines.
 MAX_SNIPPET_LENGTH = 200
+# Searching matches the first 100k characters of a page.
+MAX_PAGE_TEXT_LENGTH = 100_000
 
 
 def _mention_user_id(element: XmlElement) -> int | None:
@@ -88,6 +140,36 @@ def _mention_user_id(element: XmlElement) -> int | None:
         return int(float(element.attributes.get("id")))
     except (TypeError, ValueError, OverflowError):
         return None
+
+
+def _text_of(element: XmlElement) -> str:
+    """
+    :return: The text directly inside an element, such as a paragraph, with
+        mentions written as "@name".
+    """
+
+    parts = []
+    for child in element.children:
+        if isinstance(child, XmlElement) and child.tag == "mention":
+            parts.append(f"@{child.attributes.get('label') or ''}")
+        elif not isinstance(child, XmlElement):
+            # `str()` would write formatting such as bold as tags.
+            parts.extend(text for text, _ in child.diff() if isinstance(text, str))
+    return "".join(parts).strip()
+
+
+def get_page_text(content: bytes) -> str:
+    """
+    :param content: The Yjs state of a page.
+    :return: The plain text of the page, one line per block, for search. It's cut
+        at MAX_PAGE_TEXT_LENGTH so searching stays fast on huge pages.
+    """
+
+    doc = Doc()
+    if content:
+        doc.apply_update(content)
+    lines = (_text_of(element) for element in iter_elements(doc))
+    return "\n".join(line for line in lines if line)[:MAX_PAGE_TEXT_LENGTH]
 
 
 def get_mention_snippets(content: bytes) -> dict[int, str]:
@@ -101,16 +183,6 @@ def get_mention_snippets(content: bytes) -> dict[int, str]:
     if content:
         doc.apply_update(content)
 
-    def text_of(element: XmlElement) -> str:
-        parts = []
-        for child in element.children:
-            if isinstance(child, XmlElement) and child.tag == "mention":
-                parts.append(f"@{child.attributes.get('label') or ''}")
-            elif not isinstance(child, XmlElement):
-                # `str()` would write formatting such as bold as tags.
-                parts.extend(text for text, _ in child.diff() if isinstance(text, str))
-        return "".join(parts).strip()
-
     snippets = {}
     for element in iter_elements(doc):
         for child in element.children:
@@ -118,7 +190,7 @@ def get_mention_snippets(content: bytes) -> dict[int, str]:
                 continue
             user_id = _mention_user_id(child)
             if user_id is not None and user_id not in snippets:
-                text = text_of(element)
+                text = _text_of(element)
                 if len(text) > MAX_SNIPPET_LENGTH:
                     text = text[: MAX_SNIPPET_LENGTH - 1].rstrip() + "…"
                 snippets[user_id] = text
@@ -227,7 +299,8 @@ class DocsHandler:
         page.content = merge_content(previous, update)
         if len(page.content) > MAX_PAGE_CONTENT_SIZE:
             raise DocsPageContentTooLarge
-        page.save(update_fields=["content", "updated_on"])
+        page.text = get_page_text(page.content)
+        page.save(update_fields=["content", "text", "updated_on"])
         newly_mentioned = get_mentioned_user_ids(page.content) - get_mentioned_user_ids(
             previous
         )
