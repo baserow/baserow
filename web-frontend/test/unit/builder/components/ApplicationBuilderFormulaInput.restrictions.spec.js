@@ -75,17 +75,17 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
     return wrapper
   }
 
-  async function seeWhy(count) {
-    const body = testApp.body
-    const footer = body.get('.node-explorer__restrictions')
-    expect(footer.text()).toContain(`nodeExplorer.unavailableCount - ${count}`)
-    await footer.get('button').trigger('click')
-    const panel = body.get('.node-explorer-restrictions')
-    for (const toggle of panel.findAll('[aria-expanded="false"]')) {
-      await toggle.trigger('click')
-    }
-    return panel
+  const locked = '.node-explorer-content__restriction'
+  const lockedName = locked + ' .node-explorer-content__name'
+  function explorerWithLocks(count) {
+    const tree = testApp.body.get('.node-explorer__content')
+    expect(tree.findAll(locked)).toHaveLength(count)
+    return tree
   }
+  const explanations = (tree) =>
+    tree
+      .findAll(locked)
+      .map((item) => item.attributes('aria-label').split(' — ').at(-1))
 
   test.each([undefined, { id: 8, name: 'Orders' }])(
     'keeps the page of a source modal that inherits a shared element (%s)',
@@ -180,10 +180,17 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
       expect(body.get('.formula-input-error-context').text()).toContain(
         `dataRestrictions.${reason}`
       )
-      expect(body.find('[data-node-path]').exists()).toBe(false)
+      expect(
+        body
+          .find(
+            '.node-explorer-content:not(.node-explorer-content--level-0) [data-node-path]'
+          )
+          .exists()
+      ).toBe(false)
       expect(body.html()).not.toContain('Shared value')
-      const panel = await seeWhy(4)
-      expect(panel.text()).toContain(`dataRestrictions.${place}`)
+      const panel = explorerWithLocks(4)
+      expect(panel.text()).toContain('dataRestrictions.inputSharedTag')
+      expect(panel.text()).toContain('dataRestrictions.parameterSharedTag')
       for (const name of ['Local name', 'Shared name', 'id', 'city']) {
         expect(panel.text()).toContain(name)
       }
@@ -217,10 +224,8 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
       expect(testApp.body.get('.formula-input-error-context').text()).toContain(
         `dataRestrictions.${reason}`
       )
-      const panel = await seeWhy(3)
-      expect(panel.get('[tabindex="0"]').attributes('aria-label')).toBe(
-        `dataRestrictions.${reason}`
-      )
+      const panel = explorerWithLocks(3)
+      expect(explanations(panel)[0]).toBe(`dataRestrictions.${reason}`)
       expect(panel.text()).toContain('Address')
       expect(panel.text()).toContain('Customer')
       expect(panel.text()).toContain('elementType.inputText')
@@ -255,22 +260,27 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
     expect(testApp.body.find('[data-node-path="form_data.6"]').exists()).toBe(
       false
     )
-    const panel = await seeWhy(5)
-    expect(panel.text()).toContain('dataRestrictions.element')
+    const panel = explorerWithLocks(5)
     expect(
-      panel.findAll('[tabindex="0"]').map((tag) => tag.attributes('aria-label'))
-    ).toEqual([
+      panel
+        .findAll('.node-explorer-content__name')
+        .slice(1)
+        .map((name) => name.text())
+    ).toEqual(['Sibling', 'Ancestor', 'Selected', 'Name', 'Name', 'Outside'])
+    expect(explanations(panel)).toEqual([
       'dataRestrictions.inputRepeat',
       'dataRestrictions.inputSelf',
       'dataRestrictions.inputOrder',
+      'dataRestrictions.inputOrder',
       'dataRestrictions.inputRepeat',
     ])
-    expect(
-      panel
-        .findAll('.node-explorer-restrictions__item')
-        .map((item) => item.text())
-    ).toEqual(['Sibling', 'Selected', 'Name', 'Name', 'Outside'])
-    await panel.get('.node-explorer-restrictions__back').trigger('click')
+    expect(panel.findAll(lockedName).map((item) => item.text())).toEqual([
+      'Sibling',
+      'Selected',
+      'Name',
+      'Name',
+      'Outside',
+    ])
     const [later] = page.orderedElements.splice(6, 1)
     page.orderedElements.splice(5, 0, later)
     await nextTick()
@@ -304,9 +314,8 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
       expect(testApp.body.find('[data-node-path="form_data.2"]').exists()).toBe(
         false
       )
-      const panel = await seeWhy(1)
+      const panel = explorerWithLocks(1)
       expect(panel.text()).toContain('Address')
-      await panel.get('.node-explorer-restrictions__back').trigger('click')
       await wrapper.setProps({
         applicationContextAdditions: {
           element: form,
@@ -315,9 +324,7 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
           dataScope: DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
         },
       })
-      expect(testApp.body.find('.node-explorer__restrictions').exists()).toBe(
-        false
-      )
+      expect(testApp.body.find(locked).exists()).toBe(false)
       expect(wrapper.find('.formula-input-field--error').exists()).toBe(false)
       expect(preview('form_data.2').text()).toBe('Brussels')
       expect(wrapper.emitted('input')).toBeUndefined()
@@ -333,16 +340,14 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
       providers: ['current_record'],
       formula: "get('current_record.field_1')",
     })
-    expect(testApp.body.find('.node-explorer__restrictions').exists()).toBe(
-      false
-    )
+    expect(testApp.body.find(locked).exists()).toBe(false)
     page.orderedElements.push(element(4, 'table'), element(5, 'repeat'))
     await nextTick()
     expect(testApp.body.get('.formula-input-error-context').text()).toContain(
       'dataRestrictions.recordOutside'
     )
-    const panel = await seeWhy(1)
-    expect(panel.get('.node-explorer-restrictions__item').text()).toBe(
+    const panel = explorerWithLocks(1)
+    expect(panel.get(lockedName).text()).toBe(
       'currentRecordDataProviderType.chipSourceName'
     )
     expect(wrapper.get('.get-formula-component').text()).toContain('field_1')
@@ -401,25 +406,20 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
       expect(
         body.find('[data-node-path="current_record.order"]').exists()
       ).toBe(false)
-      const panel = await seeWhy(1)
-      expect(panel.get('[tabindex="0"]').attributes('aria-label')).toBe(
-        'dataRestrictions.recordUnbound'
-      )
-      await panel.get('.node-explorer-restrictions__back').trigger('click')
+      const panel = explorerWithLocks(1)
+      expect(explanations(panel)[0]).toBe('dataRestrictions.recordUnbound')
       page.elementMap[2].schema_property = 'deleted'
       await nextTick()
       expect(body.get('.formula-input-error-context').text()).toContain(
         'dataRestrictions.recordUnbound'
       )
-      expect(body.get('.node-explorer__restrictions').text()).toContain(
-        'nodeExplorer.unavailableCount - 1'
-      )
+      expect(explanations(body)).toEqual(['dataRestrictions.recordUnbound'])
       page.elementMap[2].schema_property = 'lines'
       await nextTick()
       expect(row('current_record.sku').text()).toContain('SKU')
       expect(preview('current_record.sku').exists()).toBe(false)
       expect(preview('current_record.__idx__').exists()).toBe(false)
-      expect(body.find('.node-explorer__restrictions').exists()).toBe(false)
+      expect(body.find(locked).exists()).toBe(false)
       expect(wrapper.find('.formula-input-field--error').exists()).toBe(false)
       expect(wrapper.emitted('input')).toBeUndefined()
     }
@@ -448,7 +448,7 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
     expect(testApp.body.get('.formula-input-error-context').text()).toContain(
       'dataRestrictions.sharedInput'
     )
-    const panel = await seeWhy(2)
+    const panel = explorerWithLocks(2)
     expect(panel.text()).toContain('elementType.inputText')
     expect(panel.text()).toContain('Address')
     expect(wrapper.emitted('input')).toBeUndefined()
@@ -523,10 +523,8 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
     expect(testApp.body.get('.formula-input-error-context').text()).toContain(
       'dataRestrictions.workflowOrder'
     )
-    const panel = await seeWhy(3)
-    expect(
-      panel.findAll('[tabindex="0"]').map((tag) => tag.attributes('aria-label'))
-    ).toEqual([
+    const panel = explorerWithLocks(3)
+    expect(explanations(panel)).toEqual([
       'dataRestrictions.actionSelf',
       'dataRestrictions.actionOrder',
       'dataRestrictions.workflowOrder',
@@ -558,23 +556,17 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
     expect(row('previous_action.1').text()).toContain(
       'dataProviderType.requiresTesting'
     )
-    const panel = await seeWhy(3)
-    expect(panel.get('.node-explorer-restrictions__location').text()).toBe(
-      'dataRestrictions.action'
-    )
-    expect(
-      panel.findAll('[tabindex="0"]').map((tag) => tag.attributes('aria-label'))
-    ).toEqual(['dataRestrictions.actionSelf', 'dataRestrictions.actionOrder'])
-    expect(
-      panel
-        .findAll('.node-explorer-restrictions__item')
-        .map((item) => item.text())
-    ).toEqual([
+    const panel = explorerWithLocks(3)
+    expect(explanations(panel)).toEqual([
+      'dataRestrictions.actionSelf',
+      'dataRestrictions.actionOrder',
+      'dataRestrictions.actionOrder',
+    ])
+    expect(panel.findAll(lockedName).map((item) => item.text())).toEqual([
       'serviceType.localBaserowUpdateRow',
       'serviceType.localBaserowCreateRow',
       'serviceType.localBaserowCreateRow',
     ])
-    await panel.get('.node-explorer-restrictions__back').trigger('click')
     await testApp.store.dispatch('builderWorkflowAction/forceOrder', {
       page,
       elementId: target.id,
@@ -588,9 +580,7 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
     expect(row('previous_action.3').text()).toContain(
       'dataProviderType.requiresTesting'
     )
-    expect(body.get('.node-explorer__restrictions').text()).toContain(
-      'nodeExplorer.unavailableCount - 2'
-    )
+    expect(body.findAll(locked)).toHaveLength(2)
     expect(wrapper.emitted('input')).toBeUndefined()
   })
 
@@ -637,24 +627,28 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
     expect(body.get('.formula-input-error-context').text()).toContain(
       'eventTypes.clickLabel - Ship'
     )
-    expect(body.find('[data-node-path]').exists()).toBe(false)
-    const panel = await seeWhy(9)
     expect(
-      panel.findAll('[tabindex="0"]').map((tag) => tag.attributes('aria-label'))
-    ).toEqual([
+      body
+        .find(
+          '.node-explorer-content:not(.node-explorer-content--level-0) [data-node-path]'
+        )
+        .exists()
+    ).toBe(false)
+    const panel = explorerWithLocks(9)
+    expect(explanations(panel)).toEqual([
       'eventTypes.clickLabel - Ship',
       'dataRestrictions.actionSelf',
+      'eventTypes.clickLabel - Ship',
       'eventTypes.clickLabel - Cancel',
-      'dataRestrictions.actionNoOutput',
+      ...Array(5).fill('dataRestrictions.actionNoOutput'),
     ])
-    await panel.get('.node-explorer-restrictions__back').trigger('click')
     await flushPromises()
     const search = body.get('.select__search-input')
     search.element.focus()
     vi.useFakeTimers()
     await search.setValue('openPage')
     await vi.advanceTimersByTimeAsync(300)
-    const matches = body.get('.node-explorer-tab__unavailable')
+    const matches = body.get(locked)
     expect(matches.text()).toContain('workflowActionTypes.openPageLabel')
     expect(matches.text()).toContain('dataRestrictions.actionNoOutput')
     expect(wrapper.emitted('input')).toBeUndefined()

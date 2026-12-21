@@ -34,10 +34,6 @@
     "errorDataSourceDispatch": "Failed to load \"{name}\" data: "
   },
   "dataRestrictions": {
-    "header": "In the header",
-    "footer": "In the footer",
-    "element": "In “{name}”",
-    "action": "In the “{name}” action",
     "actionSelfTag": "Self-reference",
     "actionSelf": "An action can’t use its own result.",
     "actionOrderTag": "Runs later",
@@ -68,8 +64,6 @@
     "inputShared": "Headers and footers can’t read form inputs, including inputs in the header or footer.",
     "parameterSharedTag": "Page only",
     "parameterShared": "Shared items run on every page and can’t use parameters from a specific page.",
-    "source": "In the data source “{name}”",
-    "sourceFilter": "In the filter of “{name}”",
     "sourceSelfTag": "Self-reference",
     "sourceSelf": "A data source can’t use its own results.",
     "sourceSharedTag": "Page only",

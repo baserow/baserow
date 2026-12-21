@@ -20,7 +20,6 @@ import {
 export function useDataRestrictions(inheritedContext, props) {
   const { $store, $registry, $i18n } = useNuxtApp()
   const currentPage = inject('currentPage', null)
-  const filterForm = inject('serviceFilterForm', null)
   const editingName = inject('editingDataSourceName', null)
   const showDataSourceOrder = inject('showDataSourceOrder', null)
   const sourceType = DataSourceDataProviderType.getType()
@@ -73,15 +72,9 @@ export function useDataRestrictions(inheritedContext, props) {
     }
   }
 
-  function restriction(
-    provider,
-    id,
-    name,
-    { reason, tag, explanation, targetId = '' }
-  ) {
+  function restriction(provider, id, name, { tag, explanation }) {
     return {
-      key: `${provider}:${id}`,
-      groupKey: `${provider}:${reason}:${targetId}`,
+      identifier: String(id),
       providerName: $registry.get('builderDataProvider', provider).name,
       name,
       tag,
@@ -98,14 +91,12 @@ export function useDataRestrictions(inheritedContext, props) {
 
     if (candidate === current) {
       return restriction(sourceType, id, sourceName.value, {
-        reason: 'sourceSelf',
         tag: $i18n.t('dataRestrictions.sourceSelfTag'),
         explanation: $i18n.t('dataRestrictions.sourceSelf'),
       })
     }
     if (page.shared && candidate.owner.id !== page.id) {
       return restriction(sourceType, id, candidate.source.name, {
-        reason: 'sourceShared',
         tag: $i18n.t('dataRestrictions.sourceSharedTag'),
         explanation: $i18n.t('dataRestrictions.sourceShared'),
       })
@@ -115,8 +106,6 @@ export function useDataRestrictions(inheritedContext, props) {
       candidate.order > current.order
     ) {
       const item = restriction(sourceType, id, candidate.source.name, {
-        reason: 'sourceOrder',
-        targetId: dataSource.id,
         tag: $i18n.t('dataRestrictions.sourceOrderTag'),
         explanation: $i18n.t('dataRestrictions.sourceOrder', {
           target: sourceName.value,
@@ -139,14 +128,12 @@ export function useDataRestrictions(inheritedContext, props) {
     if (!input || !$registry.get('element', input.type).isFormElement) return
     if (inDataSource.value) {
       return restriction(formType, input.id, inputName(input), {
-        reason: 'inputSource',
         tag: $i18n.t('dataRestrictions.inputSourceTag'),
         explanation: $i18n.t('dataRestrictions.inputSource'),
       })
     }
     if (inOptionSuffix.value) {
       return restriction(formType, input.id, inputName(input), {
-        reason: 'inputOptionSuffix',
         tag: $i18n.t('dataRestrictions.inputOptionSuffixTag'),
         explanation: $i18n.t('dataRestrictions.inputOptionSuffix'),
       })
@@ -173,8 +160,6 @@ export function useDataRestrictions(inheritedContext, props) {
     }
     const tag = reason === 'sharedInput' ? 'inputShared' : reason
     return restriction(formType, input.id, inputName(input), {
-      reason,
-      targetId,
       tag: $i18n.t(`dataRestrictions.${tag}Tag`),
       explanation: $i18n.t(`dataRestrictions.${reason}`, params),
     })
@@ -195,7 +180,6 @@ export function useDataRestrictions(inheritedContext, props) {
       pageParameters.value.has(name)
     ) {
       return restriction(parameterType, name, name, {
-        reason: 'parameterShared',
         tag: $i18n.t('dataRestrictions.parameterSharedTag'),
         explanation: $i18n.t('dataRestrictions.parameterShared'),
       })
@@ -226,12 +210,10 @@ export function useDataRestrictions(inheritedContext, props) {
         name,
         collection
           ? {
-              reason: 'recordUnbound',
               tag: $i18n.t('dataRestrictions.recordUnboundTag'),
               explanation: $i18n.t('dataRestrictions.recordUnbound'),
             }
           : {
-              reason: 'recordOutside',
               tag: $i18n.t('dataRestrictions.recordOutsideTag'),
               explanation: $i18n.t('dataRestrictions.recordOutside'),
             }
@@ -275,8 +257,6 @@ export function useDataRestrictions(inheritedContext, props) {
     const { event } = candidate.action
     if (event !== current.action.event) {
       return restriction(actionType, id, type.label, {
-        reason: 'actionEvent',
-        targetId: event,
         tag: $i18n.t('dataRestrictions.actionEventTag'),
         explanation: $i18n.t('dataRestrictions.actionEvent', {
           event: eventNames.value.get(event) || event,
@@ -285,14 +265,12 @@ export function useDataRestrictions(inheritedContext, props) {
     }
     if (type.returnsData === false) {
       return restriction(actionType, id, type.label, {
-        reason: 'actionNoOutput',
         tag: $i18n.t('dataRestrictions.actionNoOutputTag'),
         explanation: $i18n.t('dataRestrictions.actionNoOutput'),
       })
     }
     if (candidate === current) {
       return restriction(actionType, id, type.label, {
-        reason: 'actionSelf',
         tag: $i18n.t('dataRestrictions.actionSelfTag'),
         explanation: $i18n.t('dataRestrictions.actionSelf'),
       })
@@ -303,8 +281,6 @@ export function useDataRestrictions(inheritedContext, props) {
       const startsWorkflow = candidate.action.type === 'start_workflow'
       const target = actionName.value
       return restriction(actionType, id, type.label, {
-        reason: startsWorkflow ? 'workflowOrder' : 'actionOrder',
-        targetId: current.action.id,
         tag: $i18n.t('dataRestrictions.actionOrderTag'),
         explanation: startsWorkflow
           ? $i18n.t('dataRestrictions.workflowOrder', { target })
@@ -322,56 +298,62 @@ export function useDataRestrictions(inheritedContext, props) {
     )
   }
 
-  function elementLocation() {
-    const { element, page } = applicationContext.value
-    if (!element?.type) return
-    if (page.shared) {
-      const root = $store.getters['element/getAncestors'](page, element, {
-        includeSelf: true,
-      })[0]
-      if (root.type === 'header') return $i18n.t('dataRestrictions.header')
-      if (root.type === 'footer') return $i18n.t('dataRestrictions.footer')
-    }
-    return $i18n.t('dataRestrictions.element', { name: inputName(element) })
-  }
+  // Build display-only leaves when the picker opens. Keep them out of the
+  // hierarchy used to resolve chips, validate paths and read sample values.
+  function getExplorerDataNodes(nodes) {
+    const groups = new Map(nodes.map((group) => [group.identifier, group]))
 
-  function getRestrictions() {
-    const items = []
-    let location
-    if (inDataSource.value) {
-      const name = sourceName.value
-      location = filterForm
-        ? $i18n.t('dataRestrictions.sourceFilter', { name })
-        : $i18n.t('dataRestrictions.source', { name })
-      for (const index of sourceIndexes.value) {
-        for (const id of index.keys()) {
-          const item = sourceRestriction(id, showDataSourceOrder)
-          if (item) items.push(item)
+    // Walk the original order once, since locked inputs and actions can
+    // sit between usable siblings. Reuse the existing nodes and their schemas.
+    function mergeGroup(type, entries, getRestriction) {
+      const group = groups.get(type)
+      const available = new Map(
+        group?.nodes.map((node) => [node.identifier, node])
+      )
+      const children = []
+      for (const entry of entries) {
+        const id = String(entry.id ?? entry)
+        const existing = available.get(id) || available.get(`hint_${id}`)
+        if (existing) {
+          children.push(existing)
+          continue
+        }
+        const item = getRestriction(entry)
+        if (item) {
+          children.push({
+            identifier: item.identifier,
+            name: item.name,
+            restriction: item,
+          })
         }
       }
-    } else if (currentAction.value) {
-      location = $i18n.t('dataRestrictions.action', { name: actionName.value })
-      for (const id of actions.value.keys()) {
-        const item = actionRestriction(id)
-        if (item) items.push(item)
+      if (children.length) {
+        groups.set(type, {
+          ...group,
+          identifier: type,
+          name: group?.name ?? $registry.get('builderDataProvider', type).name,
+          nodes: children,
+        })
       }
-    } else {
-      location = elementLocation()
+    }
+
+    if (inDataSource.value) {
+      mergeGroup(
+        sourceType,
+        sourceIndexes.value.flatMap((index) => [...index.keys()]),
+        (id) => sourceRestriction(id, showDataSourceOrder)
+      )
+    } else if (currentAction.value) {
+      mergeGroup(actionType, actions.value.keys(), actionRestriction)
     }
     if (!isProviderAllowed(formType) || applicationContext.value.element) {
-      for (const page of pages.value) {
-        for (const element of $store.getters['element/getElementsOrdered'](
-          page
-        ) || []) {
-          const item = inputRestriction(element)
-          if (item) items.push(item)
-        }
-      }
+      const elements = pages.value.flatMap(
+        (page) => $store.getters['element/getElementsOrdered'](page) || []
+      )
+      mergeGroup(formType, elements, inputRestriction)
     }
     if (!isProviderAllowed(parameterType)) {
-      for (const name of pageParameters.value) {
-        items.push(parameterRestriction(name))
-      }
+      mergeGroup(parameterType, pageParameters.value, parameterRestriction)
     }
     if (props.dataProvidersAllowed.includes(recordType) || inDataSource.value) {
       const item = recordRestriction()
@@ -383,9 +365,9 @@ export function useDataRestrictions(inheritedContext, props) {
           )
         )
       )
-        items.push(item)
+        mergeGroup(recordType, [recordType], () => item)
     }
-    return { items, location }
+    return [...groups.values()]
   }
 
   function getPathRestriction(path) {
@@ -407,7 +389,7 @@ export function useDataRestrictions(inheritedContext, props) {
 
   return {
     applicationContext,
-    getRestrictions,
+    getExplorerDataNodes,
     getPathRestriction,
     isProviderAllowed,
   }

@@ -71,7 +71,6 @@ describe('ApplicationBuilderFormulaInput sources', () => {
           applicationContext: { builder, page: owner, dataSource },
           currentPage: page,
           elementPage: owner,
-          serviceFilterForm: {},
           showDataSourceOrder,
         },
       },
@@ -81,50 +80,37 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     return { wrapper, page }
   }
 
-  test('explains unavailable sources separately and restores the expanded tree', async () => {
+  const locked = '.node-explorer-content--restricted'
+  const restriction = '.node-explorer-content__restriction'
+  const names = () =>
+    testApp.body
+      .findAll('.node-explorer-content__name')
+      .map((node) => node.text())
+
+  test('keeps locked sources under Data records without inserting or expanding them', async () => {
     const { wrapper } = await mountSourceEditor()
     const body = testApp.body
-    await row('data_source.8').trigger('click')
-    expect(preview('data_source.8.field_1').text()).toBe('0')
-    expect(body.get('.node-explorer__restrictions').text()).toContain(
-      'nodeExplorer.unavailableCount - 2'
-    )
-    const viewport = body.get('.node-explorer-tab__scrollable').element
-    viewport.scrollTop = 42
-    const why = body.get('.node-explorer__restrictions button')
-    await why.trigger('click')
-    const panel = body.get('.node-explorer-restrictions')
-    expect(panel.text()).toContain('dataRestrictions.sourceFilter')
-    expect(panel.text()).toContain('Order lines')
-    expect(panel.text()).not.toContain('Invoices')
-    const groups = panel.findAll('[aria-expanded]')
-    expect(groups.map((group) => group.attributes('aria-expanded'))).toEqual([
-      'true',
-      'false',
+    expect(names()).toEqual([
+      'dataProviderType.dataSource',
+      'Settings',
+      'Customers',
+      'Order lines',
+      'Invoices',
     ])
-    await groups[1].trigger('click')
-    expect(panel.text()).toContain('Invoices')
-    const tags = panel.findAll('[tabindex="0"]')
-    expect(tags.map((tag) => tag.attributes('aria-label'))).toEqual([
-      'dataRestrictions.sourceSelf',
-      'dataRestrictions.sourceOrder',
-    ])
-    await panel.get('.node-explorer-restrictions__item').trigger('click')
+    const rows = body.findAll(locked)
+    expect(rows).toHaveLength(2)
+    expect(rows[0].text()).toContain('dataRestrictions.sourceSelfTag')
+    expect(rows[1].text()).toContain('dataRestrictions.sourceOrderTag')
+    for (const item of rows) {
+      expect(item.get('.iconoir-lock').exists()).toBe(true)
+      expect(item.get(restriction).attributes('aria-disabled')).toBe('true')
+      expect(item.find('[data-node-path]').exists()).toBe(false)
+      expect(item.find('.node-explorer-content__value').exists()).toBe(false)
+      await item.get(restriction).trigger('click')
+    }
     expect(wrapper.emitted('input')).toBeUndefined()
-    expect(body.text()).not.toContain(
-      'formulaInputExplorerContext.useAdvancedInput'
-    )
-    expect(body.get('.formula-input-explorer-context__format').exists()).toBe(
-      true
-    )
-    await panel.get('.node-explorer-restrictions__back').trigger('click')
-    await nextTick()
-    expect(document.activeElement).toBe(
-      body.get('.node-explorer__restrictions button').element
-    )
-    expect(body.get('.node-explorer-tab__scrollable').element.scrollTop).toBe(
-      42
-    )
+    expect(names()).not.toContain('Amount')
+    await row('data_source.8').trigger('click')
     expect(preview('data_source.8.field_1').text()).toBe('0')
     expect(body.text()).toContain(
       'formulaInputExplorerContext.useAdvancedInput'
@@ -132,7 +118,7 @@ describe('ApplicationBuilderFormulaInput sources', () => {
   })
 
   test.each([false, true])(
-    'searches only source names and separates locked matches (shared owner: %s)',
+    'searches locked and usable names in the same group (shared owner: %s)',
     async (shared) => {
       const { wrapper, page } = await mountSourceEditor({ shared })
       const body = testApp.body
@@ -142,12 +128,11 @@ describe('ApplicationBuilderFormulaInput sources', () => {
         await input.setValue(term)
         await vi.advanceTimersByTimeAsync(300)
       }
-      const matches = () => body.find('.node-explorer-tab__unavailable')
+      const matches = () => body.find(locked)
       await search('  INV ')
-      expect(body.text()).toContain('nodeExplorer.noUsableResults')
+      expect(names()).toEqual(['dataProviderType.dataSource', 'Invoices'])
       expect(matches().text()).toContain('Invoices')
-      expect(matches().text()).toContain('dataProviderType.dataSource')
-      expect(matches().text()).toContain(
+      expect(matches().get(restriction).attributes('aria-label')).toContain(
         shared
           ? 'dataRestrictions.sourceShared'
           : 'dataRestrictions.sourceOrder'
@@ -159,7 +144,7 @@ describe('ApplicationBuilderFormulaInput sources', () => {
         true
       )
       expect(matches().find('button').exists()).toBe(false)
-      await matches().get('li').trigger('click')
+      await matches().get(restriction).trigger('click')
       expect(wrapper.emitted('input')).toBeUndefined()
       await search('Amount')
       expect(matches().exists()).toBe(false)
@@ -169,14 +154,16 @@ describe('ApplicationBuilderFormulaInput sources', () => {
           .get('.node-explorer__content--empty .button')
           .trigger('click')
         expect(input.element.value).toBe('')
-        expect(body.get('.node-explorer__restrictions').text()).toContain(
-          'nodeExplorer.unavailableCount - 4'
-        )
+        expect(body.findAll(locked)).toHaveLength(4)
       } else {
         expect(row('data_source.8.field_1').text()).toContain('Amount')
         page.dataSources[0].name = 'Invoice customers'
         await search('inv')
-        expect(body.text()).not.toContain('nodeExplorer.noUsableResults')
+        expect(names()).toEqual([
+          'dataProviderType.dataSource',
+          'Invoice customers',
+          'Invoices',
+        ])
         expect(row('data_source.8').text()).toContain('Invoice customers')
         expect(matches().text()).toContain('Invoices')
       }
@@ -184,7 +171,7 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     }
   )
 
-  test('bounds long groups and searches, keeping the next page in focus', async () => {
+  test('windows thousands of locked sources including search results', async () => {
     const { wrapper, page } = await mountSourceEditor()
     page.dataSources.push(
       ...Array.from({ length: 1999 }, (_, i) => ({
@@ -194,37 +181,28 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     )
     await nextTick()
     const body = testApp.body
-    const lastPage = async (container) => {
-      const items = () => container.findAll('li')
-      expect(items()).toHaveLength(40)
-      expect(items()[0].text()).toContain('Invoices')
-      await container.get('.paginator__content-input').setValue('50')
-      await nextTick()
-      expect(items()).toHaveLength(40)
-      expect(items().at(-1).text()).toContain('Invoice 1999')
-      expect(document.activeElement).toBe(items()[0].element)
+    const viewport = body.get('.node-explorer-tab__scrollable')
+    const scrollToEnd = async () => {
+      const tree = body.get('.node-explorer__content--windowed')
+      expect(body.findAll(locked).length).toBeLessThan(80)
+      expect(names()).toContain('Invoices')
+      expect(names()).not.toContain('Invoice 1999')
+      viewport.element.scrollTop = parseInt(tree.element.style.height) - 240
+      await viewport.trigger('scroll')
+      expect(names()).toContain('Invoice 1999')
+      expect(names()).not.toContain('Invoices')
+      expect(body.findAll(locked).length).toBeLessThan(80)
     }
-
-    expect(body.get('.node-explorer__restrictions').text()).toContain(
-      'nodeExplorer.unavailableCount - 2001'
-    )
-    await body.get('.node-explorer__restrictions button').trigger('click')
-    const panel = body.get('.node-explorer-restrictions')
-    const groups = panel.findAll('[aria-expanded]')
-    expect(groups[1].text()).toContain('(2000)')
-    await groups[0].trigger('click')
-    await groups[1].trigger('click')
-    await lastPage(panel)
-    await panel.get('.node-explorer-restrictions__back').trigger('click')
-
+    await scrollToEnd()
     const input = body.get('.select__search-input')
     vi.useFakeTimers()
     await input.setValue('inv')
     await vi.advanceTimersByTimeAsync(300)
-    await lastPage(body.get('.node-explorer-tab__unavailable'))
-    await input.setValue('invoice 1')
+    await scrollToEnd()
+    await input.setValue('invoice 1999')
     await vi.advanceTimersByTimeAsync(300)
-    expect(body.get('.paginator__content-input').element.value).toBe('1')
+    expect(viewport.element.scrollTop).toBe(0)
+    expect(names()).toEqual(['dataProviderType.dataSource', 'Invoice 1999'])
     expect(wrapper.emitted('input')).toBeUndefined()
   })
 
@@ -260,15 +238,16 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     const body = testApp.body
     const input = body.get('.select__search-input')
     vi.useFakeTimers()
+    expect(body.get(locked + ' button').text()).toBe(
+      'dataRestrictions.reorderSources'
+    )
     await input.setValue('Order lines')
     await vi.advanceTimersByTimeAsync(300)
-    expect(
-      body.get('.node-explorer-tab__unavailable').find('button').exists()
-    ).toBe(false)
+    expect(body.get(locked).find('button').exists()).toBe(false)
 
     await input.setValue('inv')
     await vi.advanceTimersByTimeAsync(300)
-    const link = body.get('.node-explorer-tab__unavailable button')
+    const link = body.get(locked + ' button')
     expect(link.text()).toBe('dataRestrictions.reorderSources')
     expect(showDataSourceOrder).not.toHaveBeenCalled()
     await link.trigger('click')
@@ -277,51 +256,6 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     expect(wrapper.emitted('input')).toBeUndefined()
     expect(body.find('.node-explorer').exists()).toBe(false)
   })
-
-  test.each(['pointer', 'keyboard'])(
-    'Back keeps the explorer open when activated by %s',
-    async (activation) => {
-      await mountSourceEditor()
-      const body = testApp.body
-      const why = body.get('.node-explorer__restrictions button')
-      await why.trigger('mousedown')
-      await why.trigger('mouseup')
-      await why.trigger('click')
-      const back = body.get('.node-explorer-restrictions__back')
-
-      // Browsers can flush Vue's update between the button and body listeners.
-      // Synthetic events run both synchronously, so reproduce the unmount here.
-      back.element.addEventListener(
-        'click',
-        (event) => {
-          // happy-dom recomputes the path from the live DOM on every call.
-          // Keep the original dispatch path as browsers do.
-          const path = event.composedPath()
-          event.composedPath = () => path
-          back.element.remove()
-        },
-        { once: true }
-      )
-      if (activation === 'pointer') {
-        await back.trigger('mousedown')
-        await back.trigger('mouseup')
-      }
-      await back.trigger('click', { detail: activation === 'pointer' ? 1 : 0 })
-      await nextTick()
-      expect(document.activeElement).toBe(why.element)
-
-      // A keyboard click has no mousedown to replace Back's detached target.
-      await why.trigger('keydown', { key: 'Enter' })
-      await why.trigger('click', { detail: 0 })
-      await why.trigger('keyup', { key: 'Enter' })
-      expect(body.find('.node-explorer-restrictions').exists()).toBe(true)
-
-      await body.trigger('mousedown')
-      await body.trigger('mouseup')
-      await body.trigger('click')
-      expect(body.find('.formula-input-explorer-context').exists()).toBe(false)
-    }
-  )
 
   test('keeps focus in the teleported explorer and handles Escape before a parent modal', async () => {
     const { wrapper } = await mountSourceEditor()
@@ -332,9 +266,7 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     search.element.focus()
     await nextTick()
     expect(document.activeElement).toBe(search.element)
-    const why = body.get('.node-explorer__restrictions button')
-    await why.trigger('click')
-    const tag = body.get('.node-explorer-restrictions__tag')
+    const tag = body.get(restriction)
     tag.element.focus()
     expect(body.get('.tooltip__content').text()).toBe(
       'dataRestrictions.sourceSelf'
@@ -348,9 +280,6 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     window.addEventListener('keyup', modal)
     try {
       await escape(tag)
-      expect(body.find('.node-explorer-restrictions').exists()).toBe(false)
-      expect(document.activeElement).toBe(why.element)
-      await escape(why)
       expect(body.find('.formula-input-explorer-context').exists()).toBe(false)
       expect(modal).not.toHaveBeenCalled()
     } finally {
@@ -380,9 +309,8 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     expect(wrapper.find('.formula-input-field--error').exists()).toBe(false)
     expect(chip().classes()).not.toContain('get-formula-component--error')
     expect(row('data_source.10').text()).toContain('Renamed')
-    expect(body.get('.node-explorer__restrictions').text()).toContain(
-      'nodeExplorer.unavailableCount - 1'
-    )
+    expect(body.findAll(locked)).toHaveLength(1)
+    expect(body.get(locked).text()).toContain('Order lines')
     page.dataSources.splice(1, 1)
     await nextTick()
     expect(chip().classes()).toContain('get-formula-component--error')

@@ -1566,11 +1566,6 @@
   "nodeExplorer": {
     "noResults": "No results found",
     "resetSearch": "Reset search",
-    "noUsableResults": "No usable data matches “{query}”",
-    "unavailableMatches": "Matches you can’t use here",
-    "unavailableCount": "{count} item can’t be used here | {count} items can’t be used here",
-    "seeWhy": "See why",
-    "unavailable": "Can’t be used here",
     "noDataAvailable": "No data is available for this expression."
   },
   "dataExplorer": {

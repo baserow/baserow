@@ -84,7 +84,7 @@
       ref="formulaInputExplorerContext"
       :node-selected="nodeSelected"
       :reveal-node="revealNode"
-      :get-restrictions="getRestrictions"
+      :get-explorer-data-nodes="getExplorerDataNodes"
       :loading="loading"
       :mode="activeMode"
       :has-value="Boolean(value && value.length)"
@@ -310,7 +310,7 @@ export default {
       required: false,
       default: null,
     },
-    getRestrictions: {
+    getExplorerDataNodes: {
       type: Function,
       default: null,
     },
@@ -943,10 +943,8 @@ export default {
       if (!explorer) return
       // The enclosing modal also listens on keyup.
       event.stopPropagation()
-      if (!explorer.back()) {
-        this.editor.view.focus()
-        this.editor.commands.hideContext()
-      }
+      this.editor.view.focus()
+      this.editor.commands.hideContext()
     },
     onContextMouseDown() {
       this.editor?.commands.handleContextMouseDown()

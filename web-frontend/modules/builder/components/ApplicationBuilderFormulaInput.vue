@@ -7,7 +7,7 @@
     :format="localFormat"
     :loading="dataExplorerLoading"
     :nodes-hierarchy="nodesHierarchy"
-    :get-restrictions="getRestrictions"
+    :get-explorer-data-nodes="getExplorerDataNodes"
     :get-missing-node-name="getMissingNodeName"
     :context-position="isInSidePanel ? 'left' : 'bottom'"
     :validation-context="{
@@ -67,7 +67,7 @@ const { applicationContext: inheritedContext } = useApplicationContext(props)
 
 const {
   applicationContext,
-  getRestrictions,
+  getExplorerDataNodes,
   getPathRestriction,
   isProviderAllowed,
 } = useDataRestrictions(inheritedContext, props)

@@ -8,7 +8,6 @@
     :hide-on-click-outside="false"
   >
     <NodeExplorer
-      v-show="!explaining"
       ref="explorer"
       :node-selected="nodeSelected"
       :reveal-node="revealNode"
@@ -21,34 +20,6 @@
       @node-unselected="$emit('node-unselected')"
       @example-click="$emit('example-click', $event)"
     />
-    <NodeExplorerRestrictions
-      v-if="explaining"
-      :items="restrictions.items"
-      :location="restrictions.location"
-      @back="back"
-    />
-    <div
-      v-if="!loading && view === 'data' && restrictedCount"
-      v-show="!explaining"
-      class="node-explorer__restrictions"
-    >
-      <i class="iconoir-lock" aria-hidden="true" />
-      {{
-        $t(
-          'nodeExplorer.unavailableCount',
-          { count: restrictedCount },
-          restrictedCount
-        )
-      }}
-      <ButtonText
-        ref="seeWhy"
-        size="small"
-        button-type="button"
-        @click="explaining = true"
-      >
-        {{ $t('nodeExplorer.seeWhy') }}
-      </ButtonText>
-    </div>
     <div v-if="showFooter" class="formula-input-explorer-context__footer">
       <ButtonText
         v-if="modeToggleEnabled"
@@ -96,7 +67,6 @@
 
 <script>
 import context from '@baserow/modules/core/mixins/context'
-import NodeExplorerRestrictions from '@baserow/modules/core/components/nodeExplorer/NodeExplorerRestrictions'
 import NodeExplorer from '@baserow/modules/core/components/nodeExplorer/NodeExplorer'
 import FormulaInputModeChangeModal from '@baserow/modules/core/components/formula/FormulaInputModeChangeModal'
 import {
@@ -108,7 +78,6 @@ export default {
   name: 'FormulaInputExplorerContext',
   components: {
     NodeExplorer,
-    NodeExplorerRestrictions,
     FormulaInputModeChangeModal,
   },
   mixins: [context],
@@ -127,7 +96,7 @@ export default {
       required: false,
       default: null,
     },
-    getRestrictions: {
+    getExplorerDataNodes: {
       type: Function,
       default: null,
     },
@@ -203,42 +172,26 @@ export default {
   data() {
     return {
       view: null,
-      explaining: false,
     }
   },
   computed: {
-    restrictions() {
-      return this.getRestrictions?.()
-    },
-    restrictedCount() {
-      return this.restrictions?.items.length || 0
-    },
     explorerHierarchy() {
-      if (!this.restrictedCount) return this.nodesHierarchy
+      if (!this.getExplorerDataNodes) return this.nodesHierarchy
       const data = this.nodesHierarchy.find((node) => node.type === 'data')
-      const restrictedItems = this.restrictions.items
+      const nodes = this.getExplorerDataNodes(data?.nodes || [])
       if (!data) {
+        if (!nodes.length) return this.nodesHierarchy
         return [
           {
             name: this.$t('runtimeFormulaTypes.formulaTypeData'),
             type: 'data',
-            nodes: [],
-            restrictedItems,
+            nodes,
           },
           ...this.nodesHierarchy,
         ]
       }
-
-      // Keep the tree mounted so expanded array indexes and scroll survive
-      // the round trip, but stop resolving examples while it's hidden.
       return this.nodesHierarchy.map((node) =>
-        node === data
-          ? {
-              ...data,
-              restrictedItems,
-              getValue: this.explaining ? null : data.getValue,
-            }
-          : node
+        node === data ? { ...data, nodes } : node
       )
     },
     /**
@@ -248,8 +201,7 @@ export default {
      */
     modeToggleEnabled() {
       return (
-        !this.explaining &&
-        (!this.getRestrictions || this.view !== 'search') &&
+        (!this.getExplorerDataNodes || this.view !== 'search') &&
         this.enabledModes.includes('simple') &&
         this.enabledModes.includes('advanced')
       )
@@ -273,11 +225,6 @@ export default {
       return index === -1 ? 0 : index
     },
   },
-  watch: {
-    restrictedCount(count) {
-      if (!count) this.explaining = false
-    },
-  },
   methods: {
     show(
       targetElement,
@@ -298,15 +245,7 @@ export default {
       this.$refs.context.hide()
     },
     focusSearch() {
-      return !this.explaining && this.$refs.explorer?.focusSearch()
-    },
-    back() {
-      if (!this.explaining) return false
-      this.explaining = false
-      this.$nextTick(() =>
-        this.$refs.seeWhy?.$el.focus({ preventScroll: true })
-      )
-      return true
+      return this.$refs.explorer?.focusSearch()
     },
     toggleMode() {
       if (this.mode === 'advanced') {
