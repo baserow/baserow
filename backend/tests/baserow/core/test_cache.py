@@ -7,12 +7,16 @@ from django.http import HttpRequest
 from django.test import override_settings
 
 import pytest
+from celery.exceptions import SoftTimeLimitExceeded
+from redis.exceptions import LockError
 
+from baserow.config.celery import _TaskRun
 from baserow.core.cache import (
     GLOBAL_CACHE_VERSION,
     LocalCacheMiddleware,
     global_cache,
     local_cache,
+    redis_lock,
 )
 from baserow.version import VERSION
 
@@ -349,3 +353,39 @@ def test_global_get_recomputes_when_the_lock_expires_before_the_computation_ends
     worker.join(timeout=5)
 
     assert value == "computed by waiter"
+
+
+def test_acquired_redis_lock_is_released_when_task_expires_during_acquisition():
+    run = _TaskRun("redis")
+    run.set_time_limits(10, None, None)
+    lock = Mock(blocking=True)
+
+    def acquire(blocking):
+        run.check_time_limits(float("inf"))
+        return True
+
+    lock.acquire.side_effect = acquire
+
+    def wait():
+        with redis_lock(lock):
+            pytest.fail("Started protected work after expiry")
+
+    with pytest.raises(SoftTimeLimitExceeded):
+        run.call(wait)
+    lock.release.assert_called_once_with()
+
+
+def test_redis_lock_preserves_a_shorter_local_wait():
+    run = _TaskRun("redis")
+    run.set_time_limits(10, None, None)
+    lock = Mock(blocking=True, sleep=0.1, blocking_timeout=0.01)
+    lock.acquire.return_value = False
+
+    def wait():
+        with redis_lock(lock):
+            pytest.fail("Entered without owning the lock")
+
+    with pytest.raises(LockError):
+        run.call(wait)
+    lock.acquire.assert_called_once_with(blocking=False)
+    lock.release.assert_not_called()

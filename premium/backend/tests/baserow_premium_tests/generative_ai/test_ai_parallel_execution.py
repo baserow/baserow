@@ -6,10 +6,13 @@ from types import SimpleNamespace
 from unittest import mock
 
 import pytest
+from celery.exceptions import SoftTimeLimitExceeded
 
+from baserow.config.celery import _TaskRun
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.core.generative_ai.exceptions import GenerativeAIPromptError
 from baserow.core.storage import get_default_storage
+from baserow.core.task_limits import task_checkpoint
 from baserow.core.user_files.handler import UserFileHandler
 from baserow_premium.config.settings.settings import setup
 from baserow_premium.fields.job_types import AIValueGenerator
@@ -186,3 +189,46 @@ def test_concurrent_generations_share_one_thread_limit(premium_data_fixture):
 
     assert [generator.finished for generator in generators] == [10, 10, 10]
     assert max(peak) == 2
+
+
+@pytest.mark.django_db
+def test_job_stops_polling_and_cancels_queued_rows_on_timeout(premium_data_fixture):
+    user = premium_data_fixture.create_user()
+    field = premium_data_fixture.create_ai_field(
+        table=premium_data_fixture.create_database_table(user=user)
+    )
+    progress = mock.Mock()
+    generator = AIValueGenerator(user, field, on_progress=progress)
+    generator.max_concurrency = 2
+    rows = SimpleNamespace(
+        iterator=lambda chunk_size: iter([SimpleNamespace(id=1), SimpleNamespace(id=2)])
+    )
+    release = threading.Event()
+    started = []
+
+    def generate(field, row, *args, **kwargs):
+        started.append((row.id, task_checkpoint()))
+        release.wait(3)
+        return "late"
+
+    run = _TaskRun("ai")
+    with (
+        ThreadPoolExecutor(1) as executor,
+        mock.patch("baserow_premium.fields.job_types._generation_executor", executor),
+        mock.patch(
+            "baserow_premium.fields.handler.AIFieldHandler.generate_value_with_ai",
+            side_effect=generate,
+        ),
+    ):
+        run.set_time_limits(0.3, 5, None)
+        try:
+            with pytest.raises(SoftTimeLimitExceeded):
+                run.call(generator.process, rows)
+            assert generator.in_process[2].cancelled()
+            assert len(started) == 1
+            assert started[0][0] == 1
+            assert started[0][1] <= time.monotonic()
+        finally:
+            release.set()
+        assert executor.submit(task_checkpoint).result(timeout=3) is None
+    progress.assert_not_called()

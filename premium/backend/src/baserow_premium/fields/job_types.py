@@ -9,6 +9,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import DEFAULT_DB_ALIAS
 from django.db.models import Exists, OuterRef, QuerySet
 
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
 from rest_framework import serializers
 
@@ -55,6 +56,7 @@ from baserow.core.job_types import _empty_transaction_context
 from baserow.core.jobs.exceptions import MaxJobCountExceeded
 from baserow.core.jobs.models import JobQuerySet
 from baserow.core.jobs.registries import JobType
+from baserow.core.task_limits import task_checkpoint, use_task_deadline
 from baserow.core.utils import ChildProgressBuilder
 from baserow_premium.api.fields.errors import (
     ERROR_AI_FIELD_PROMPT_INVALID,
@@ -447,8 +449,7 @@ class AIValueGenerator:
         # A counter of processed rows. This doesn't include rows being still processed.
         self.finished = 0
 
-        # Keeps track of currently processing row ids.
-        self.in_process = set()
+        self.in_process = {}
 
         # A marker to know if we should schedule more rows. This can be set to `False`
         # in two cases: when rows iterator finishes, and when there's an error and
@@ -499,7 +500,9 @@ class AIValueGenerator:
         # database, so the usage receivers load what they need here.
         notify_ai_usage_preparing(self.workspace, AI_FIELD_USAGE_FEATURE)
 
-    def generate_value_for(self, row: GeneratedTableModel):
+    def generate_value_for(
+        self, row: GeneratedTableModel, deadline: float | None = None
+    ):
         """
         Runs value generation for a single row using AI model.
 
@@ -513,7 +516,7 @@ class AIValueGenerator:
         start = datetime.now(tz=timezone.utc)
         try:
             # Runs on a worker thread, see `prepare`.
-            with ai_usage_context(database_allowed=False):
+            with use_task_deadline(deadline), ai_usage_context(database_allowed=False):
                 result = AIFieldHandler.generate_value_with_ai(
                     self.ai_field,
                     row,
@@ -599,35 +602,37 @@ class AIValueGenerator:
         one row failed.
         """
 
-        rows_iter = iter(rows.iterator(chunk_size=200))
+        try:
+            self._process_rows(iter(rows.iterator(chunk_size=200)))
+        finally:
+            for future in self.in_process.values():
+                future.cancel()
+        self.raise_if_error()
 
-        while True:
+    def _process_rows(self, rows_iter):
+        while not self.is_finished():
+            task_checkpoint()
             try:
-                # Allow to schedule only a limited number of futures, so we don't
-                # populate executor's backlog with an excessive amount of rows
-                # to process. We add new rows to process only if there's a
-                # 'free slot' in the executor.
                 while self.can_schedule_next():
                     self.schedule_next_row(rows_iter, _generation_executor)
-
             except StopIteration:
                 self.stop_scheduling_rows()
 
+            if not self.in_process:
+                break
             try:
-                processed = self.results_queue.get(block=True, timeout=0.01)
-                self.handle_result(processed)
-
-            # Queue is empty, no processed results available yet; continue polling.
+                processed = self.results_queue.get(timeout=0.01)
             except Empty:
-                pass
+                continue
+
+            task_checkpoint()
+            try:
+                self.handle_result(processed)
+            except (SoftTimeLimitExceeded, TimeLimitExceeded):
+                raise
             except Exception as e:
                 logger.opt(exception=e).error(f"Error when handing result: {e}")
                 self.stop_scheduling_rows()
-
-            if self.is_finished():
-                break
-
-        self.raise_if_error()
 
     def stop_scheduling_rows(self):
         """
@@ -669,10 +674,12 @@ class AIValueGenerator:
             self.handle_error(str(exc), from_provider=is_provider_fault(exc))
 
         self.finished += 1
-        self.in_process.remove(result.row.id)
+        del self.in_process[result.row.id]
         if self.on_progress:
             try:
                 self.on_progress(result)
+            except (SoftTimeLimitExceeded, TimeLimitExceeded):
+                raise
             except (
                 PermissionException,
                 AIFieldReadOnlyError,
@@ -690,5 +697,6 @@ class AIValueGenerator:
         """
 
         row = next(rows_iter)
-        executor.submit(self.generate_value_for, row)
-        self.in_process.add(row.id)
+        self.in_process[row.id] = executor.submit(
+            self.generate_value_for, row, task_checkpoint()
+        )

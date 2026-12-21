@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
+import time
+from contextlib import contextmanager, nullcontext
 from typing import TYPE_CHECKING, Callable, TypeVar
 
 from django.conf import settings
@@ -8,11 +9,14 @@ from django.core.cache import cache
 
 from asgiref.local import Local
 from loguru import logger
-from redis.exceptions import LockNotOwnedError
+from redis.exceptions import LockError, LockNotOwnedError
 
+from baserow.core.task_limits import task_checkpoint, task_timeout
 from baserow.version import VERSION as BASEROW_VERSION
 
 if TYPE_CHECKING:
+    from redis.lock import Lock
+
     from baserow.core.models import Settings
 
 T = TypeVar("T")
@@ -197,6 +201,33 @@ class LocalCacheMiddleware:
 SENTINEL = object()
 
 
+@contextmanager
+def redis_lock(lock: Lock):
+    """Acquire a Redis lock within the task budget and release only our lease."""
+    if task_checkpoint() is None or not lock.blocking:
+        if not lock.acquire():
+            raise LockError("Could not acquire the Redis lock.")
+    else:
+        # A lease can be renewed indefinitely while other tasks wait for ownership.
+        started = time.monotonic()
+        while not lock.acquire(blocking=False):
+            wait = task_timeout(lock.sleep)
+            if lock.blocking_timeout is not None:
+                remaining = lock.blocking_timeout - (time.monotonic() - started)
+                if remaining < wait:
+                    raise LockError("Could not acquire the Redis lock.")
+            time.sleep(wait)
+            task_checkpoint()
+    try:
+        task_checkpoint()
+        yield
+    finally:
+        try:
+            lock.release()
+        except LockNotOwnedError:
+            pass
+
+
 class GlobalCache:
     """
     A global cache wrapper around the Django cache system that provides
@@ -299,13 +330,7 @@ class GlobalCache:
         cached = cache.get(cache_key_to_use, SENTINEL)
 
         if cached is SENTINEL:
-            use_lock = hasattr(cache, "lock")
-            if use_lock:
-                cache_lock = cache.lock(
-                    f"{cache_key_to_use}__lock", timeout=lock_timeout
-                )
-                cache_lock.acquire()
-            try:
+            with self._lock(cache_key_to_use, lock_timeout):
                 cached = cache.get(cache_key_to_use, SENTINEL)
                 # We check again to make sure it hasn't been populated in the meantime
                 # while acquiring the lock
@@ -324,18 +349,15 @@ class GlobalCache:
                     )
                 else:
                     logger.debug(f"Global cache hit for: {key}")
-            finally:
-                if use_lock:
-                    try:
-                        cache_lock.release()
-                    except LockNotOwnedError:
-                        # If the lock release fails, it might be because of the timeout
-                        # and it's been stolen so we don't really care
-                        pass
         else:
             logger.debug(f"Global cache hit for: {key}")
 
         return cached
+
+    def _lock(self, key: str, timeout: int):
+        if not hasattr(cache, "lock"):
+            return nullcontext()
+        return redis_lock(cache.lock(f"{key}__lock", timeout=timeout))
 
     def update(
         self,
@@ -348,12 +370,7 @@ class GlobalCache:
     ) -> T:
         cache_key_to_use = self._get_versioned_cache_key(key, invalidate_key)
 
-        use_lock = hasattr(cache, "lock")
-        if use_lock:
-            cache_lock = cache.lock(f"{cache_key_to_use}__lock", timeout=lock_timeout)
-            cache_lock.acquire()
-
-        try:
+        with self._lock(cache_key_to_use, lock_timeout):
             default = default_value() if callable(default_value) else default_value
             current_cached_value = cache.get(cache_key_to_use, default)
             new_value = callback(current_cached_value)
@@ -362,15 +379,6 @@ class GlobalCache:
                 new_value,
                 timeout=timeout,
             )
-        finally:
-            if use_lock:
-                try:
-                    cache_lock.release()
-                except LockNotOwnedError:
-                    # If the lock release fails, it might be because of the timeout
-                    # and it's been stolen so we don't really care
-                    pass
-
         return new_value
 
     def invalidate(self, key: None | str = None, invalidate_key: None | str = None):

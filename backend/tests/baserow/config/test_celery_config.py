@@ -20,6 +20,12 @@ from baserow.config.celery import (
     recover_from_open_db_transaction,
 )
 from baserow.core.models import Workspace
+from baserow.core.task_limits import (
+    task_checkpoint,
+    task_deadline,
+    task_timeout,
+    use_task_deadline,
+)
 
 
 @pytest.mark.django_db
@@ -284,6 +290,7 @@ def _queues(command):
 def test_worker_pool_and_subscriptions(pool, concurrency, minimal, combined):
     worker = _worker_command("celery-worker", pool, concurrency, minimal)
     export = _worker_command("celery-exportworker", pool, concurrency, minimal)
+    assert ("--disable-prefetch" in worker) == (pool == "threads")
     regular_queues = {"celery", "automation_workflow"}
     export_queues = {"export", "chat_run"}
     probe = _worker_command(
@@ -667,3 +674,107 @@ def test_prefork_child_reports_one_slot_and_ignores_nested_eager_tasks(monkeypat
     finally:
         _send_task_postrun(task)
     assert _slot_counts()["available"] == 1
+
+
+def test_task_waits_keep_shorter_local_limits_and_share_one_budget():
+    run = _TaskRun("budget")
+    run.set_time_limits(10, 30, None)
+
+    def task():
+        deadline = task_checkpoint()
+        with use_task_deadline(deadline + 5):
+            assert task_checkpoint() == deadline
+        with use_task_deadline(deadline - 5):
+            assert task_checkpoint() == deadline - 5
+        assert task_deadline(deadline + 5) == deadline
+        assert task_deadline(deadline - 5) == deadline - 5
+        assert task_timeout(1) == 1
+        with patch(
+            "baserow.core.task_limits.time.monotonic", return_value=deadline - 2
+        ):
+            assert task_timeout(10) == 2
+
+    run.call(task)
+    assert task_checkpoint() is None
+    assert task_timeout(20) == 20
+
+
+@pytest.mark.parametrize("timeout", [0, -1, float("inf"), float("nan")])
+def test_task_timeout_rejects_unbounded_or_invalid_waits(timeout):
+    with pytest.raises(ValueError):
+        task_timeout(timeout)
+
+
+@pytest.mark.parametrize("deadline", [float("inf"), float("nan")])
+def test_task_deadline_rejects_nonfinite_deadlines(deadline):
+    with pytest.raises(ValueError):
+        task_deadline(deadline)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_checkpoint_and_watchdog_deliver_each_limit_once(limits_reached):
+    run = _TaskRun("loop")
+    callback = Mock()
+    run.set_time_limits(10, 20, callback)
+
+    def task():
+        soft = task_checkpoint()
+        with patch("baserow.core.task_limits.time.monotonic", return_value=soft):
+            with pytest.raises(SoftTimeLimitExceeded):
+                task_timeout(30)
+        run.check_time_limits(soft)
+        _query()
+        assert task_checkpoint() == soft + 10
+        run.check_time_limits(soft + 10)
+        with pytest.raises(TimeLimitExceeded):
+            task_checkpoint()
+        _query()
+        with pytest.raises(TimeLimitExceeded):
+            task_timeout(1)
+
+    run.call(task)
+    callback.assert_called_once_with(True, 10)
+    assert limits_reached() == (["soft", "hard"], 0)
+
+
+def test_two_slots_keep_independent_deadlines_and_clear_after_return():
+    pool = ThreadsPool(limit=2)
+    barrier = threading.Barrier(2, timeout=3)
+
+    def wait():
+        barrier.wait()
+        return task_timeout(100)
+
+    try:
+        short = _apply(pool, wait, timeout=10)
+        long = _apply(pool, wait, timeout=40)
+        assert 0 < short.get(timeout=5) <= 10
+        assert 30 < long.get(timeout=5) <= 40
+        assert _apply(pool, task_checkpoint).get(timeout=5) is None
+    finally:
+        pool.on_stop()
+
+
+def test_child_thread_receives_only_an_explicit_deadline(threads_pool):
+    run = _TaskRun("parent")
+    run.set_time_limits(10, 20, None)
+
+    def parent():
+        deadline = task_checkpoint()
+
+        def child():
+            assert task_checkpoint() is None
+            with use_task_deadline(deadline):
+                assert task_checkpoint() == deadline
+                assert 0 < task_timeout(40) <= 10
+            with pytest.raises(TimeoutError), use_task_deadline(time.monotonic() - 1):
+                pytest.fail("Started work after the deadline")
+            assert task_checkpoint() is None
+
+        threads_pool.executor.submit(child).result(timeout=5)
+        assert task_checkpoint() == deadline
+        raise ValueError("aborted")
+
+    with pytest.raises(ValueError, match="aborted"):
+        run.call(parent)
+    assert task_checkpoint() is None
