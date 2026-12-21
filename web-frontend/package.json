@@ -113,7 +113,7 @@
     "moment-timezone": "0.5.43",
     "normalize.css": "^8.0.1",
     "nuxt": "^4.6.4",
-    "papaparse": "5.5.4",
+    "papaparse": "5.7.1",
     "path-to-regexp": "8.4.0",
     "posthog-js": "^1.422.5",
     "sass": "1.105.0",
