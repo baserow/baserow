@@ -17,6 +17,10 @@ Run `just` from the repo root. `just b <recipe>` runs from `backend/`, `just f <
 
 More in `docs/development/`: `running-tests.md`, `running-the-dev-env-locally.md`, `e2e-testing.md`, `debugging.md`.
 
+## Skills
+
+Agent skills for this repo come from the `baserow/baserow-dev-skills` plugins. If none are installed, point the user to `docs/development/agent-skills.md`.
+
 ## Translations
 
 Only edit the English locale files; other languages come from Weblate. Keep translation keys to one level of nesting.
