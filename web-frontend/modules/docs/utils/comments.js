@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNuxtApp } from '#imports'
 
 import { notifyIf } from '@baserow/modules/core/utils/error'
@@ -61,9 +61,18 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
   // so a thread deleted here doesn't come back and an older copy of a thread
   // doesn't replace a newer one.
   const deletedIds = new Set()
+  // A copy sent before a comment was deleted here can still arrive later,
+  // and it's newer than the thread this browser has.
+  const deletedCommentIds = new Set()
 
   function upsert(thread) {
     if (deletedIds.has(thread.id)) return
+    if (thread.comments.some((c) => deletedCommentIds.has(c.id))) {
+      thread = {
+        ...thread,
+        comments: thread.comments.filter((c) => !deletedCommentIds.has(c.id)),
+      }
+    }
     const index = threads.value.findIndex((t) => t.id === thread.id)
     if (index === -1) {
       threads.value = [...threads.value, thread]
@@ -80,7 +89,8 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
     if (activeId.value === threadId) activeId.value = null
   }
 
-  openPages.set(page.id, { upsert, remove })
+  // Only in the browser: a server render never unmounts, so it would stay.
+  onMounted(() => openPages.set(page.id, { upsert, remove }))
   onBeforeUnmount(() => openPages.delete(page.id))
 
   // Resolved threads leave the page, like in Notion.
@@ -166,6 +176,7 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
       notifyIf(error, 'docs')
       return
     }
+    deletedCommentIds.add(comment.id)
     const comments = thread.comments.filter((c) => c.id !== comment.id)
     // The last comment takes the thread with it.
     if (comments.length === 0) {

@@ -97,6 +97,21 @@ def load_doc(content: bytes | Doc) -> Doc:
     return doc
 
 
+def apply_update(doc: Doc, update: bytes) -> None:
+    """
+    Applies a Yjs update that comes from outside, such as an editor or an
+    import file.
+
+    :raises InvalidDocsPageUpdate: If the update isn't a valid Yjs update.
+    """
+
+    try:
+        doc.apply_update(update)
+    # pycrdt raises RuntimeError for some updates that decode but don't fit.
+    except (ValueError, RuntimeError) as exc:
+        raise InvalidDocsPageUpdate(str(exc)) from exc
+
+
 def merge_content(doc: Doc, update: bytes) -> bytes:
     """
     Merges a Yjs update into the loaded document of a page. Updates can be merged
@@ -111,10 +126,7 @@ def merge_content(doc: Doc, update: bytes) -> bytes:
     :return: The merged Yjs state.
     """
 
-    try:
-        doc.apply_update(update)
-    except ValueError as exc:
-        raise InvalidDocsPageUpdate(str(exc)) from exc
+    apply_update(doc, update)
     if _has_missing_dependencies(doc, update):
         raise DocsPageUpdateOutOfSync
     return doc.get_update()

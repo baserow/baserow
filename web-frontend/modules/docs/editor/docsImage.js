@@ -106,10 +106,10 @@ export const DocsImageNode = Node.create({
   draggable: true,
 
   addOptions() {
-    // `imageUrls` holds the current URL of each image file, by file name, as the
+    // `getImageUrl` gives the current URL of an image file by its name, as the
     // page's content endpoint returns them. A stored `src` can expire, like a
-    // signed S3 link, so it's only used for images not in it.
-    return { client: null, store: null, i18n: null, imageUrls: {} }
+    // signed S3 link, so it's only used for images without one.
+    return { client: null, store: null, i18n: null, getImageUrl: null }
   },
 
   addAttributes() {

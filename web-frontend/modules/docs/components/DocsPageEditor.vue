@@ -243,8 +243,17 @@ const unknownBlocks = ref(false)
 const editable = computed(
   () => !props.readOnly && !saveError.value && !unknownBlocks.value
 )
-const sync = new DocsPageSync($client, props.page.id)
+const sync = new DocsPageSync($client, props.page.id, props.page.docs_id)
 sync.readOnly = props.readOnly
+// Someone whose role changes while the page is open can edit, or stops
+// editing, right away instead of having every save refused.
+watch(
+  () => props.readOnly,
+  (readOnly) => {
+    sync.readOnly = readOnly || unknownBlocks.value
+    editor.value?.setEditable(editable.value)
+  }
+)
 const unsaved = ref(false)
 // Shown once something was typed, so opening a page says nothing.
 const edited = ref(false)
@@ -353,6 +362,10 @@ function focusContent() {
   view.focus()
 }
 
+// Set when the page closes, which can happen while it's still loading, like
+// when clicking quickly through pages.
+let unmounted = false
+
 onMounted(async () => {
   window.addEventListener('beforeunload', onBeforeUnload)
   window.addEventListener('pagehide', onLeave)
@@ -374,6 +387,7 @@ onMounted(async () => {
     loading.value = false
     return
   }
+  if (unmounted) return
   const extensions = [
     ...createRichTextContentExtensions({
       openLinksOnClick: props.readOnly,
@@ -402,7 +416,7 @@ onMounted(async () => {
       client: $client,
       store: $store,
       i18n: $i18n,
-      imageUrls: sync.imageUrls,
+      getImageUrl: (name) => sync.imageUrls[name],
     }),
     // Typing [[ links another page of these docs.
     PageLinkNode.configure({
@@ -456,6 +470,7 @@ onMounted(async () => {
   })
   loading.value = false
   await commentsLoaded
+  if (unmounted) return
   await openLinkedComment()
   // A page just added from the sidebar starts with its title.
   const { state } = window.history
@@ -470,6 +485,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  unmounted = true
   window.removeEventListener('beforeunload', onBeforeUnload)
   window.removeEventListener('pagehide', onLeave)
   document.removeEventListener('visibilitychange', onLeave)

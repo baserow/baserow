@@ -150,11 +150,20 @@ def test_comment_thread_flow(api_client, data_fixture):
     assert response.status_code == HTTP_200_OK
     other_thread_id = response.json()["id"]
 
-    response = create_thread(
-        api_client, author_token, page.id, {"message": {"type": "nope"}}
-    )
-    assert response.status_code == HTTP_400_BAD_REQUEST
-    assert response.json()["error"] == "ERROR_INVALID_DOCS_COMMENT"
+    for invalid in [
+        {"type": "nope"},
+        {"foo": 1},
+        {"type": "doc", "content": [1]},
+        {
+            "type": "doc",
+            "content": [{"type": "paragraph", "content": [{"type": "text"}]}],
+        },
+    ]:
+        response = create_thread(
+            api_client, author_token, page.id, {"message": invalid}
+        )
+        assert response.status_code == HTTP_400_BAD_REQUEST
+        assert response.json()["error"] == "ERROR_INVALID_DOCS_COMMENT"
 
     response = reply(api_client, member_token, thread["id"], message("Yes"))
     assert response.status_code == HTTP_200_OK

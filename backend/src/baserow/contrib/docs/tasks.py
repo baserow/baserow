@@ -58,7 +58,9 @@ def unsubscribe_subject_from_docs(
     subject = subject_type_registry.get_subject(
         subject_type_name, subject_id, include_trash=True
     )
-    scope = scope_type.model_class.objects.get(pk=scope_id)
+    model = scope_type.model_class
+    # The docs may have been trashed since the role changed.
+    scope = getattr(model, "objects_and_trash", model.objects).get(pk=scope_id)
     users = subject_type.get_users_included_in_subject(subject)
     # Trashed docs too: one restored later would otherwise reach them again.
     all_docs = Docs.objects_and_trash.filter(

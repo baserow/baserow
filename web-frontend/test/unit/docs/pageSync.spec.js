@@ -1,7 +1,10 @@
 import * as Y from 'yjs'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { DocsPageSync } from '@baserow/modules/docs/utils/pageSync'
+import {
+  DocsPageSync,
+  registerRealtimeEvents,
+} from '@baserow/modules/docs/utils/pageSync'
 
 const decode = (content) =>
   Uint8Array.from(atob(content), (char) => char.charCodeAt(0))
@@ -191,5 +194,28 @@ describe('DocsPageSync', () => {
 
     expect(sync.doc.getText('t').toString()).toBe('Remote')
     expect(client.post).not.toHaveBeenCalled()
+  })
+
+  test('fetches again only the open pages of the docs that resubscribed', async () => {
+    const events = {}
+    registerRealtimeEvents({
+      registerEvent: (type, callback) => (events[type] = callback),
+    })
+    const client = {
+      get: vi.fn(() => Promise.resolve({ data: { content: '' } })),
+    }
+    const here = new DocsPageSync(client, 10, 1)
+    const elsewhere = new DocsPageSync(client, 20, 2)
+    await here.load()
+    await elsewhere.load()
+    client.get.mockClear()
+
+    events.page_add({}, { page: 'docs', parameters: { docs_id: 1 } })
+
+    expect(client.get.mock.calls.map(([url]) => url)).toEqual([
+      expect.stringContaining('/pages/10/'),
+    ])
+    await here.destroy()
+    await elsewhere.destroy()
   })
 })

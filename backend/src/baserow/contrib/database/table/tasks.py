@@ -54,7 +54,10 @@ def unsubscribe_subject_from_tables_currently_subscribed_to(
     subject = subject_type_registry.get_subject(
         subject_type_name, subject_id, include_trash=True
     )
-    scope = scope_type.model_class.objects.get(pk=scope_id)
+    model = scope_type.model_class
+    # The scope may have been trashed since the role changed, like docs that
+    # have no tables.
+    scope = getattr(model, "objects_and_trash", model.objects).get(pk=scope_id)
 
     users = subject_type.get_users_included_in_subject(subject)
     tables = DatabaseTableObjectScopeType().get_all_context_objects_in_scope(scope)

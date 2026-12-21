@@ -22,7 +22,13 @@ from baserow.core.user_files.models import UserFile, deconstruct_user_file_regex
 from baserow.core.utils import ChildProgressBuilder
 
 from .exceptions import DocsPageContentTooLarge, InvalidDocsPageUpdate
-from .handler import MAX_PAGE_CONTENT_SIZE, get_page_text, iter_elements
+from .handler import (
+    MAX_PAGE_CONTENT_SIZE,
+    _mention_user_id,
+    apply_update,
+    get_page_text,
+    iter_elements,
+)
 from .models import Docs, DocsComment, DocsCommentThread, DocsPage
 
 if TYPE_CHECKING:
@@ -157,7 +163,8 @@ class DocsApplicationType(ApplicationType):
 
     def create_application(self, user, workspace, init_with_data=False, **kwargs):
         feature_flag_is_enabled(FF_DOCS, user=user, raise_if_disabled=True)
-        return super().create_application(user, workspace, init_with_data, **kwargs)
+        # Docs always have a page, even when created without example data.
+        return super().create_application(user, workspace, True, **kwargs)
 
     def init_application(self, user, application: Docs) -> None:
         DocsPage.objects.create(docs=application, title="", order=1)
@@ -256,13 +263,16 @@ class DocsApplicationType(ApplicationType):
 
         content = bytes(page.content)
         images = []
+        mentioned = set()
         if content:
             doc = Doc()
             doc.apply_update(content)
             names = set()
             changed = False
             for element in iter_elements(doc):
-                if element.tag == "docsImage":
+                if element.tag == "mention":
+                    mentioned.add(_mention_user_id(element))
+                elif element.tag == "docsImage":
                     name = element.attributes.get("userFileName")
                     if isinstance(name, str) and deconstruct_user_file_regex.match(
                         name
@@ -290,12 +300,27 @@ class DocsApplicationType(ApplicationType):
                     )
                     for user_file in UserFile.objects.all().name(*names)
                 ]
+        # The import finds the mentioned users by e-mail, like comments do.
+        # Templates and structure-only copies leave the e-mails out, like
+        # comments, so their mentions keep only the names.
+        mentioned.discard(None)
+        mentions = (
+            {
+                str(user.id): user.email
+                for user in get_user_model().objects_and_identities.filter(
+                    id__in=mentioned
+                )
+            }
+            if with_comments and mentioned
+            else {}
+        )
         return {
             "id": page.id,
             "title": page.title,
             "order": page.order,
             "content": base64.b64encode(content).decode(),
             "images": images,
+            "mentions": mentions,
             "comment_threads": (
                 self._export_comment_threads(page) if with_comments else []
             ),
@@ -316,7 +341,9 @@ class DocsApplicationType(ApplicationType):
             or import_export_config.imported_by
             or import_export_config.restored_by
         )
-        feature_flag_is_enabled(FF_DOCS, user=user, raise_if_disabled=True)
+        # Snapshots are taken by the system, of docs that already exist.
+        if user is not None:
+            feature_flag_is_enabled(FF_DOCS, user=user, raise_if_disabled=True)
         serialized_pages = serialized_values.pop("pages", [])
         docs = super().import_serialized(
             workspace,
@@ -329,6 +356,8 @@ class DocsApplicationType(ApplicationType):
         )
         id_mapping.setdefault("docs_pages", {})
         # Filters of database view blocks look their users up in it.
+        # Snapshots are imported without a workspace.
+        workspace = workspace or import_export_config.workspace_for_user_references
         id_mapping.setdefault("workspace_id", workspace.id)
         # Links between pages need the ids of all imported pages, so the pages
         # are created first and get their content after.
@@ -341,9 +370,25 @@ class DocsApplicationType(ApplicationType):
             )
             id_mapping["docs_pages"][serialized_page["id"]] = page.id
             pages.append(page)
+        emails = {
+            email
+            for serialized_page in serialized_pages
+            for email in serialized_page.get("mentions", {}).values()
+        }
+        members = (
+            {
+                user.email: user.id
+                for user in CoreHandler()
+                .get_workspace_collaborators(workspace, include_identities=True)
+                .filter(email__in=emails)
+            }
+            if emails
+            else {}
+        )
         for page, serialized_page in zip(pages, serialized_pages):
             page.content = self._import_page_content(
                 serialized_page,
+                members,
                 id_mapping,
                 import_export_config,
                 files_zip,
@@ -443,6 +488,7 @@ class DocsApplicationType(ApplicationType):
     def _import_page_content(
         self,
         serialized_page: dict,
+        members: dict[str, int],
         id_mapping: dict,
         import_export_config: ImportExportConfig,
         files_zip: ExportZipFile | None = None,
@@ -450,7 +496,8 @@ class DocsApplicationType(ApplicationType):
     ) -> bytes:
         """
         Rejects content that isn't valid Yjs, which every later edit of the page
-        would fail to merge into, or that is too large to edit. Database view
+        would fail to merge into, or that is too large to edit. Mentions are
+        pointed at the `members` with the mentioned e-mails. Database view
         blocks are pointed at the imported copy of their table, links at the
         imported copy of their page and images at the imported copy of their file.
         """
@@ -465,19 +512,22 @@ class DocsApplicationType(ApplicationType):
         if not update:
             return b""
         doc = Doc()
-        try:
-            doc.apply_update(update)
-        except ValueError as exc:
-            raise InvalidDocsPageUpdate(str(exc)) from exc
+        apply_update(doc, update)
         images = self._import_images(
             serialized_page.get("images", []), files_zip, storage
         )
         pages = id_mapping["docs_pages"]
+        mention_emails = serialized_page.get("mentions", {})
         for element in iter_elements(doc):
             if element.tag == "databaseView":
                 self._import_database_view(element, id_mapping, import_export_config)
             elif element.tag == "dashboardView":
                 self._import_dashboard_view(element, id_mapping, import_export_config)
+            elif element.tag == "mention":
+                # Someone outside the workspace keeps their name, without a link.
+                email = mention_emails.get(str(_mention_user_id(element)))
+                user_id = members.get(email)
+                element.attributes["id"] = None if user_id is None else float(user_id)
             elif element.tag == "pageLink":
                 # Links only point at pages of the same docs, so a page that
                 # wasn't exported, like a trashed one, is gone in the copy.

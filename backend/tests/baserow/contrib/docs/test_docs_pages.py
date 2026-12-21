@@ -20,6 +20,9 @@ from rest_framework.status import (
 
 from baserow.contrib.dashboard.application_types import DashboardApplicationType
 from baserow.contrib.database.application_types import DatabaseApplicationType
+from baserow.contrib.database.table.tasks import (
+    unsubscribe_subject_from_tables_currently_subscribed_to,
+)
 from baserow.contrib.docs import handler as docs_handler
 from baserow.contrib.docs.application_types import DocsApplicationType
 from baserow.contrib.docs.exceptions import (
@@ -28,12 +31,17 @@ from baserow.contrib.docs.exceptions import (
 )
 from baserow.contrib.docs.handler import DocsHandler
 from baserow.contrib.docs.models import DocsPage
+from baserow.contrib.docs.tasks import unsubscribe_subject_from_docs
 from baserow.core.exceptions import FeatureDisabledException
 from baserow.core.handler import CoreHandler
 from baserow.core.models import TrashEntry
 from baserow.core.notifications.models import NotificationRecipient
+from baserow.core.object_scopes import ApplicationObjectScopeType
 from baserow.core.registries import ImportExportConfig
+from baserow.core.snapshots.handler import SnapshotHandler
+from baserow.core.subjects import UserSubjectType
 from baserow.core.trash.handler import TrashHandler
+from baserow.core.utils import Progress
 
 
 def b64(data: bytes) -> str:
@@ -119,14 +127,29 @@ def test_edits_made_at_the_same_time_are_all_kept(api_client, data_fixture):
     assert sorted(texts[1:]) == ["Alice", "Bob"]
 
 
+# A corrupted update that decodes, but whose blocks point at a parent that
+# doesn't exist. pycrdt raises RuntimeError for it instead of ValueError.
+ORPHAN_BLOCK_UPDATE = bytes.fromhex(
+    "010ec7daa69fcd9c870b0007010764656661756c7403097061726135726170680700c7daa69f"
+    "cd9c870b00060400c7daa69fcd9c870b010b68656c6c6f0f776f726c6487c7daa69fcd9c870b"
+    "0003097061726167726170680700c7daa69fcd9c870b0d060400c7daa69fcd9c870b0e0b7365"
+    "636f6e64207061726187c7daa69fcd9c870b0d03097061726167726170680700c7daa69fcd9c"
+    "870b1a060400c7daa69fcd9c870b0305746869726487c7daa69fcd9c870b1a030a62756c6c65"
+    "744c6973740700c7daa69fcd9c870b2103086c6973744974656d0700c7daa69fcd9c870b2203"
+    "097061726167726170680700c7daa69fcd9c870b23060400c7daa69fcd9c870b24046974656d"
+    "00"
+)
+
+
 @pytest.mark.django_db
-def test_invalid_update_is_rejected_and_content_kept(api_client, data_fixture):
+@pytest.mark.parametrize("update", [b"not a yjs update", ORPHAN_BLOCK_UPDATE])
+def test_invalid_update_is_rejected_and_content_kept(api_client, data_fixture, update):
     user, token = data_fixture.create_user_and_token()
     docs = data_fixture.create_docs_application(user=user)
     page = DocsPage.objects.create(docs=docs, order=1)
     post_update(api_client, token, page.id, add_paragraph(Doc(), "Kept"))
 
-    response = post_update(api_client, token, page.id, b"not a yjs update")
+    response = post_update(api_client, token, page.id, update)
 
     assert response.status_code == HTTP_400_BAD_REQUEST
     assert response.json()["error"] == "ERROR_INVALID_DOCS_PAGE_UPDATE"
@@ -351,6 +374,16 @@ def test_ordering_pages_of_another_docs_is_rejected(api_client, data_fixture):
 
     assert response.status_code == HTTP_400_BAD_REQUEST
     assert response.json()["error"] == "ERROR_DOCS_PAGE_NOT_IN_DOCS"
+
+    response = api_client.post(
+        reverse("api:docs:order_pages", kwargs={"docs_id": docs.id}),
+        {"page_ids": [page.id, page.id]},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_REQUEST_BODY_VALIDATION"
 
 
 @pytest.mark.django_db
@@ -642,3 +675,117 @@ def test_pages_are_found_by_title_and_text(api_client, data_fixture):
     assert response.status_code != HTTP_200_OK or not [
         r for r in response.json()["results"] if r["type"] == "docs_page"
     ]
+
+
+@pytest.mark.django_db
+def test_docs_created_without_example_data_have_a_page(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+
+    response = api_client.post(
+        reverse("api:applications:list", kwargs={"workspace_id": workspace.id}),
+        {"name": "Wiki", "type": "docs"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    assert DocsPage.objects.filter(docs_id=response.json()["id"]).count() == 1
+
+
+@pytest.mark.django_db
+def test_snapshots_keep_pages_and_comments(data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    docs = data_fixture.create_docs_application(workspace=workspace)
+    page = DocsPage.objects.create(
+        docs=docs, title="Plan", order=1, content=add_paragraph(Doc(), "Ship it")
+    )
+    DocsHandler().create_comment_thread(
+        user,
+        page,
+        {
+            "type": "doc",
+            "content": [
+                {"type": "paragraph", "content": [{"type": "text", "text": "Ok"}]}
+            ],
+        },
+    )
+    snapshot = data_fixture.create_snapshot(
+        snapshot_from_application=docs, name="Before launch", created_by=user
+    )
+
+    SnapshotHandler().perform_create(snapshot, Progress(total=100))
+    snapshot.refresh_from_db()
+    restored = SnapshotHandler().perform_restore(snapshot, Progress(total=100))
+
+    restored_page = restored.specific.pages.get()
+    assert restored_page.title == "Plan"
+    assert paragraph_texts(bytes(restored_page.content)) == ["Ship it"]
+    thread = restored_page.comment_threads.get()
+    assert thread.comments.get().user == user
+
+
+@pytest.mark.django_db
+def test_role_changes_on_trashed_docs_close_their_pages(data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    docs = data_fixture.create_docs_application(workspace=workspace)
+    TrashHandler.trash(user, workspace, docs, docs)
+
+    # The role task closes table pages first, then docs pages.
+    with patch("baserow.contrib.docs.tasks.send_messages_to_channel_group") as send:
+        for unsubscribe in (
+            unsubscribe_subject_from_tables_currently_subscribed_to,
+            unsubscribe_subject_from_docs,
+        ):
+            unsubscribe(
+                user.id,
+                UserSubjectType.type,
+                docs.id,
+                ApplicationObjectScopeType.type,
+                workspace.id,
+            )
+
+    [(_, messages), _] = send.call_args
+    assert [m.message["user_ids_to_remove"] for m in messages] == [[user.id]]
+
+
+@pytest.mark.django_db
+def test_import_keeps_only_mentions_of_members_of_the_workspace(data_fixture):
+    user = data_fixture.create_user()
+    stays = data_fixture.create_user()
+    left_behind = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(members=[user, stays, left_behind])
+    docs = data_fixture.create_docs_application(workspace=workspace)
+    doc = Doc()
+    add_mention(doc, stays.id)
+    add_mention(doc, left_behind.id)
+    DocsPage.objects.create(docs=docs, order=1, content=doc.get_update())
+    other = data_fixture.create_workspace(members=[user, stays])
+    application_type = DocsApplicationType()
+    config = ImportExportConfig(include_permission_data=False)
+
+    def copy_to(target, config=config):
+        exported = application_type.export_serialized(docs, config)
+        return application_type.import_serialized(target, exported, config, {})
+
+    copy = copy_to(other)
+    duplicate = copy_to(workspace)
+    # Templates don't carry anyone's e-mail, so no mention links to a person.
+    template = copy_to(
+        workspace,
+        ImportExportConfig(include_permission_data=False, is_user_template=True),
+    )
+
+    content = bytes(copy.pages.get().content)
+    assert docs_handler.get_mentioned_user_ids(content) == {stays.id}
+    # The other mention keeps its name, so the text still reads the same.
+    assert docs_handler.get_page_text(content).count("@Someone") == 2
+    assert docs_handler.get_mentioned_user_ids(
+        bytes(duplicate.pages.get().content)
+    ) == {stays.id, left_behind.id}
+    assert (
+        docs_handler.get_mentioned_user_ids(bytes(template.pages.get().content))
+        == set()
+    )

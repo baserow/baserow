@@ -133,7 +133,7 @@ const width = computed(() => dragWidth.value ?? props.node.attrs.width)
 // The URL comes from the shared page, so only web URLs are loaded.
 const safeSrc = computed(() => {
   const src =
-    props.extension.options.imageUrls?.[props.node.attrs.userFileName] ??
+    props.extension.options.getImageUrl?.(props.node.attrs.userFileName) ??
     props.node.attrs.src
   return /^https?:\/\//i.test(src) ? src : null
 })

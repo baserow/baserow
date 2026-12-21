@@ -38,6 +38,11 @@ class OrderDocsPagesSerializer(serializers.Serializer):
         child=serializers.IntegerField(), help_text="Page ids in the new order."
     )
 
+    def validate_page_ids(self, page_ids):
+        if len(set(page_ids)) != len(page_ids):
+            raise serializers.ValidationError("Each page can only be listed once.")
+        return page_ids
+
 
 # The largest update one request may send, base64 encoded. The editor sends a
 # few edits at a time, so only a huge paste comes near it.

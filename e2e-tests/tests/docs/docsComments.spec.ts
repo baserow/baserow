@@ -163,12 +163,15 @@ test.describe("Docs comments", () => {
       await page.getByRole("button", { name: "Comment", exact: true }).click();
       await composerFocused(panel(page));
       await page.keyboard.type(`Thoughts @${member.name.split(" ")[0]}`);
-      await expect(
-        page.locator(".rich-text-editor__mention-list-item.is-selected")
-      ).toContainText(member.name);
-      // Enter picks the member, the next one posts the comment.
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("Enter");
+      // Random names can share their first word, like "Mr.", so the member is
+      // picked by their whole name.
+      await page
+        .locator(".rich-text-editor__mention-list-item")
+        .filter({ hasText: member.name })
+        .click();
+      await panel(page)
+        .getByRole("button", { name: "Comment", exact: true })
+        .click();
       await expect(
         thread(page, "two engineers").locator(".docs-comment-item")
       ).toContainText(`@${member.name}`);

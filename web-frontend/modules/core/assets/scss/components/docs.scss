@@ -137,13 +137,52 @@
       align-items: flex-start;
       gap: 8px;
 
+      // Where the first line of text is, after its paragraph's margin, so the
+      // box sits in the middle of it.
       > label {
         display: flex;
-        margin-top: 5px;
+        align-items: center;
+        flex: 0 0 auto;
+        height: 1.6em;
+        margin-top: 4px;
+      }
+
+      // Looks like Baserow's own checkbox instead of the browser's.
+      input[type='checkbox'] {
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        border: 1px solid $palette-neutral-400;
+        border-radius: $rounded;
+        background: $white center / 12px no-repeat;
+        box-shadow: 0 1px 2px 0 rgba(7, 8, 16, 0.1);
+        cursor: pointer;
+
+        &:checked {
+          background-color: $palette-blue-500;
+          background-image: url('data:image/svg+xml;charset=utf-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>');
+          border-color: $palette-blue-500;
+          box-shadow: none;
+        }
+
+        &:focus-visible {
+          outline: 2px solid $palette-blue-300;
+          outline-offset: 1px;
+        }
+
+        &:disabled {
+          cursor: default;
+        }
       }
 
       > div {
         flex: 1 1 auto;
+      }
+
+      &[data-checked='true'] > div {
+        color: $palette-neutral-800;
+        text-decoration: line-through;
       }
     }
   }
