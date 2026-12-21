@@ -1,7 +1,11 @@
 <template>
   <div
     class="calendar-card"
+    role="button"
+    tabindex="0"
     @click="$emit('edit-row', row)"
+    @keydown.enter.self="$emit('edit-row', row)"
+    @keydown.space.self.prevent="$emit('edit-row', row)"
     @contextmenu.prevent="$emit('row-context', { row, event: $event })"
   >
     <RecursiveWrapper

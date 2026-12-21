@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Calendar event cards, the calendar's day add button and the previous and next arrows of calendar and timeline views can now be reached and used with the keyboard.",
+    "issue_origin": "github",
+    "issue_number": 7213,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-18"
+}
