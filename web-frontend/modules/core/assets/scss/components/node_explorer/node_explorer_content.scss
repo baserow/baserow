@@ -17,7 +17,8 @@
 // The value gives way before the name does, down to what it needs to be read:
 // its own length when it's short, otherwise its share of the row. A long name
 // next to a short value therefore gets the room the value doesn't use.
-.node-explorer-content__name--with-value {
+.node-explorer-content__name--with-value,
+.node-explorer-content--restricted .node-explorer-content__name {
   flex: 0 1 auto;
   min-width: 0;
 }
