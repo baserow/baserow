@@ -12,6 +12,11 @@ They are grouped into five plugins:
 | `baserow-workflow` | Changelog entries |
 | `baserow-review` | Reviewing pull requests |
 
+Builder skills point at `baserow-registry` for how registries work, and
+`review-pr` links to `manage-backend-layers` and `silk-profiler`. Install
+`baserow-backend` alongside `baserow-builder` or `baserow-review`, and add
+those skills too when you install `review-pr` on its own.
+
 ## Claude Code
 
 This repo's `.claude/settings.json` registers the marketplace, so after you
@@ -45,11 +50,18 @@ Install the skills you want for your user, so they work in every checkout and
 worktree:
 
 ```
-npx skills add baserow/baserow-dev-skills -g
+npx skills add baserow/baserow-dev-skills -g -a codex -a cursor
 ```
 
 It lists the skills to pick from; `--skill <name>` picks one directly and
-`--skill '*'` takes all of them. `npx skills update -g` pulls new versions.
+`--skill '*'` takes all of them. `npx skills update -g` pulls new versions. Leave out `-a claude-code` if you
+already use the plugins, or Claude Code gets a second copy that does not
+auto-update.
+
+## Cloud and headless sessions
+
+Plugins installed on your machine do not reach Claude Code on the web,
+scheduled runs or CI, so those sessions run without the skills.
 
 ## Changing a skill
 

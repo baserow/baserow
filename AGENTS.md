@@ -19,7 +19,7 @@ More in `docs/development/`: `running-tests.md`, `running-the-dev-env-locally.md
 
 ## Skills
 
-Agent skills for this repo come from the `baserow/baserow-dev-skills` plugins. If none are installed, point the user to `docs/development/agent-skills.md`.
+Agent skills for this repo come from the `baserow/baserow-dev-skills` plugins. If skills such as `review-pr` or `write-backend-unit-test` are not available, point the user to `docs/development/agent-skills.md`.
 
 ## Translations
 
