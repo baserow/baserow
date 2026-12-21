@@ -84,7 +84,7 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
   }
   const explanations = (tree) =>
     tree
-      .findAll(locked)
+      .findAll(locked + ' .node-explorer-content__info')
       .map((item) => item.attributes('aria-label').split(' — ').at(-1))
 
   test.each([undefined, { id: 8, name: 'Orders' }])(
@@ -189,8 +189,8 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
       ).toBe(false)
       expect(body.html()).not.toContain('Shared value')
       const panel = explorerWithLocks(4)
-      expect(panel.text()).toContain('dataRestrictions.inputSharedTag')
-      expect(panel.text()).toContain('dataRestrictions.parameterSharedTag')
+      expect(explanations(panel)).toContain('dataRestrictions.inputShared')
+      expect(explanations(panel)).toContain('dataRestrictions.parameterShared')
       for (const name of ['Local name', 'Shared name', 'id', 'city']) {
         expect(panel.text()).toContain(name)
       }
@@ -649,8 +649,8 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
     await search.setValue('openPage')
     await vi.advanceTimersByTimeAsync(300)
     const matches = body.get(locked)
-    expect(matches.text()).toContain('workflowActionTypes.openPageLabel')
-    expect(matches.text()).toContain('dataRestrictions.actionNoOutput')
+    expect(matches.text()).toBe('workflowActionTypes.openPageLabel')
+    expect(explanations(body)).toContain('dataRestrictions.actionNoOutput')
     expect(wrapper.emitted('input')).toBeUndefined()
   })
 })

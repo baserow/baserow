@@ -1,19 +1,28 @@
 <template>
   <div
-    v-tooltip:[tooltipOptions]="item.explanation"
     class="node-explorer-content node-explorer-content--restricted"
-    tabindex="0"
-    role="button"
     aria-disabled="true"
-    :aria-label="item.name + ' — ' + item.explanation"
   >
     <i class="iconoir-lock" aria-hidden="true" />
     <span class="node-explorer-content__name">{{ item.name }}</span>
-    <span class="node-explorer-content__reason">{{ item.tag }}</span>
+    <i
+      v-tooltip:[tooltipOptions]="item.explanation"
+      class="iconoir-info-circle node-explorer-content__info"
+      tooltip-position="top"
+      tabindex="0"
+      role="img"
+      :aria-label="item.name + ' — ' + item.explanation"
+    />
   </div>
 </template>
 
 <script setup>
 defineProps({ item: { type: Object, required: true } })
-const tooltipOptions = { showOnFocus: true }
+const tooltipOptions = {
+  showOnFocus: true,
+  contentClasses: [
+    'tooltip__content--expandable',
+    'node-explorer-content__tooltip',
+  ],
+}
 </script>

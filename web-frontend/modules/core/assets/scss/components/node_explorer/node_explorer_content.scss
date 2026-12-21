@@ -124,12 +124,6 @@
   padding: 0 10px;
   color: $palette-neutral-900;
   font-size: 13px;
-  cursor: help;
-
-  &:focus-visible {
-    outline: 2px solid $palette-blue-500;
-    outline-offset: -2px;
-  }
 
   .iconoir-lock {
     text-align: center;
@@ -137,14 +131,28 @@
   }
 }
 
-.node-explorer-content__reason {
-  background: $palette-neutral-100;
-  color: $palette-neutral-1000;
-  padding: 0 6px;
-  line-height: 18px;
-  font-size: 11px;
-  max-width: 65%;
+.node-explorer-content__info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  height: 20px;
+  font-size: 16px;
+  cursor: help;
 
   @include rounded($rounded);
-  @extend %ellipsis;
+
+  &:hover,
+  &:focus-visible {
+    color: $palette-neutral-1300;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+  }
+}
+
+.tooltip__content.node-explorer-content__tooltip {
+  max-width: min(260px, 100vw - 16px);
+  overflow-wrap: anywhere;
 }

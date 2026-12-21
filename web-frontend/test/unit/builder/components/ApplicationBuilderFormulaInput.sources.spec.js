@@ -76,6 +76,7 @@ describe('ApplicationBuilderFormulaInput sources', () => {
   }
 
   const locked = '.node-explorer-content--restricted'
+  const info = '.node-explorer-content__info'
   const names = () =>
     testApp.body
       .findAll('.node-explorer-content__name')
@@ -93,11 +94,12 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     ])
     const rows = body.findAll(locked)
     expect(rows).toHaveLength(2)
-    expect(rows[0].text()).toContain('dataRestrictions.sourceSelfTag')
-    expect(rows[1].text()).toContain('dataRestrictions.sourceOrderTag')
+    expect(rows.map((item) => item.text())).toEqual(['Order lines', 'Invoices'])
     for (const item of rows) {
       expect(item.get('.iconoir-lock').exists()).toBe(true)
       expect(item.attributes('aria-disabled')).toBe('true')
+      expect(item.attributes('tabindex')).toBeUndefined()
+      expect(item.get(info).attributes('tabindex')).toBe('0')
       expect(item.find('button, a').exists()).toBe(false)
       expect(item.find('[data-node-path]').exists()).toBe(false)
       expect(item.find('.node-explorer-content__value').exists()).toBe(false)
@@ -110,6 +112,24 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     expect(body.text()).toContain(
       'formulaInputExplorerContext.useAdvancedInput'
     )
+  })
+
+  test('shows the explanation only on the info icon of a locked row', async () => {
+    const { wrapper } = await mountSourceEditor()
+    const body = testApp.body
+    const invoices = body.findAll(locked)[1]
+    await invoices.trigger('mouseenter')
+    await invoices.get('.node-explorer-content__name').trigger('mouseenter')
+    expect(body.find('.tooltip').exists()).toBe(false)
+
+    const icon = invoices.get(info)
+    await icon.trigger('mouseenter')
+    expect(body.get('.tooltip__content').text()).toBe(
+      'dataRestrictions.sourceOrder'
+    )
+    await icon.trigger('click')
+    expect(wrapper.emitted('input')).toBeUndefined()
+    expect(body.find('.node-explorer').exists()).toBe(true)
   })
 
   test.each([false, true])(
@@ -126,12 +146,12 @@ describe('ApplicationBuilderFormulaInput sources', () => {
       const matches = () => body.find(locked)
       await search('  INV ')
       expect(names()).toEqual(['dataProviderType.dataSource', 'Invoices'])
-      expect(matches().text()).toContain('Invoices')
-      expect(matches().attributes('aria-label')).toContain(
-        shared
-          ? 'dataRestrictions.sourceShared'
-          : 'dataRestrictions.sourceOrder'
-      )
+      expect(matches().text()).toBe('Invoices')
+      const icon = matches().get(info)
+      const explanation = shared
+        ? 'dataRestrictions.sourceShared'
+        : 'dataRestrictions.sourceOrder'
+      expect(icon.attributes('aria-label')).toBe(`Invoices — ${explanation}`)
       expect(body.text()).not.toContain(
         'formulaInputExplorerContext.useAdvancedInput'
       )
@@ -139,16 +159,9 @@ describe('ApplicationBuilderFormulaInput sources', () => {
         true
       )
       expect(matches().find('button, a').exists()).toBe(false)
-      if (!shared) {
-        expect(matches().get('.node-explorer-content__reason').text()).toBe(
-          'dataRestrictions.sourceOrderTag'
-        )
-        matches().element.focus()
-        expect(body.get('.tooltip__content').text()).toBe(
-          'dataRestrictions.sourceOrder'
-        )
-        input.element.focus()
-      }
+      icon.element.focus()
+      expect(body.get('.tooltip__content').text()).toBe(explanation)
+      input.element.focus()
       await matches().trigger('click')
       expect(wrapper.emitted('input')).toBeUndefined()
       await search('Amount')
@@ -246,8 +259,8 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     search.element.focus()
     await nextTick()
     expect(document.activeElement).toBe(search.element)
-    const tag = body.get(locked)
-    tag.element.focus()
+    const icon = body.get(locked).get(info)
+    icon.element.focus()
     expect(body.get('.tooltip__content').text()).toBe(
       'dataRestrictions.sourceSelf'
     )
@@ -259,7 +272,7 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     const modal = vi.fn()
     window.addEventListener('keyup', modal)
     try {
-      await escape(tag)
+      await escape(icon)
       expect(body.find('.formula-input-explorer-context').exists()).toBe(false)
       expect(modal).not.toHaveBeenCalled()
     } finally {
