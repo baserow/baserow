@@ -92,6 +92,8 @@ Baserow provides various APIs detailed below:
 
 ## Technical Overviews
 
+* [Writing Celery tasks for threaded workers](technical/celery-threads.md) covers
+  blocking I/O, task deadlines, cleanup and recovery.
 * [Introduction](technical/introduction.md): An introduction to some important technical
   concepts in Baserow.
 * [Database plugin](technical/database-plugin.md) An introduction to the database plugin

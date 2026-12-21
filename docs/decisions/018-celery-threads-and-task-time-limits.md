@@ -9,9 +9,10 @@
 
 ## Summary
 
-Run the development queues and beat in one threaded Celery worker. Production workers can opt
-in with `BASEROW_CELERY_POOL=threads`. Prefork remains the production
-default and the appropriate choice when a task requires forced termination.
+Run the development queues and beat in one threaded Celery worker. The
+production goal is to run every queue on threads to reduce memory use.
+Docker still defaults to prefork during the rollout. Set
+`BASEROW_CELERY_POOL=threads` to enable the threaded pool.
 
 ## Context
 
@@ -30,12 +31,16 @@ acquires a lock can leave the lock held. Restarting the process would interrupt
 every task in the worker.
 
 On threads, Baserow delivers a pending time limit at the task thread's next
-ordinary Django query. At the hard limit it also asks PostgreSQL to cancel a
-query already running on that thread's connections. Code waiting elsewhere can
-continue past either limit. The worker reports a task still running 60 seconds
-after its hard limit and keeps serving work on its remaining slots.
+ordinary Django query or explicit checkpoint. At the hard limit it also asks
+PostgreSQL to cancel a query already running on that thread's connections.
+Code waiting elsewhere can continue past either limit. The worker reports a
+task still running 60 seconds after its hard limit and keeps serving work on
+its remaining slots.
 
 ### Contract for task authors
+
+See [Writing Celery tasks for threaded workers](../technical/celery-threads.md)
+for the shared helpers and examples.
 
 - **Bound blocking calls where they happen.** Give network and other blocking
   I/O finite timeouts. For multiple calls or retries, carry a deadline through
@@ -56,12 +61,16 @@ after its hard limit and keeps serving work on its remaining slots.
 A cooperative task can stop at a safe boundary. If a library blocks indefinitely
 or ignores cancellation, the slot stays occupied until the task exits. Use the
 overdue metric and Sentry report to identify that task and fix the blocking
-operation. Workloads that need their local execution stopped independently
-belong on prefork. Neither pool can recall an external request or undo a
-committed write.
+operation. If an operation requires a guaranteed stop, the component doing
+the work must enforce that limit. Neither pool can recall an external
+request or undo a committed write.
 
 Threads also share CPU and the worker's process memory limit. A process crash
 loses all active tasks in that worker, and increasing concurrency can open more
 database connections. Before changing the production default, use the opt-in
 rollout to evaluate overdue tasks, worker memory, connection use and queue wait
 times. [Production rollout](https://github.com/baserow/baserow/issues/6931)
+
+Run `./tests/celery/run.sh` to exercise the worker under failures with
+isolated PostgreSQL and Redis instances. The [test guide](https://github.com/baserow/baserow/blob/develop/tests/celery/README.md)
+lists the expected outcomes and the checks that still need staging.

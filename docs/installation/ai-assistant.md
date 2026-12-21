@@ -306,9 +306,9 @@ Background runs use the existing worker infrastructure:
   or reply to finish. If `BASEROW_RUN_MINIMAL` combines all queues on that
   single slot, a reply also delays other background tasks, including real-time
   updates.
-- **Dedicated chat capacity.** To run chat on threads, start a separate
+- **Dedicated chat capacity.** To reserve slots for chat, start a separate
   `celery-exportworker -Q chat_run` container with `BASEROW_CELERY_POOL=threads`
-  and minimal mode unset. Once it serves replies, roll the prefork export workers
+  and minimal mode unset. Once it serves replies, roll the other export workers
   to `celery-exportworker -X chat_run`. Kuma, workspace agents and public chats
   then share the threaded chat worker. Give that worker the model and tool
   configuration its runs need. [Threaded workers](configuration.md#threaded-workers)
@@ -323,60 +323,30 @@ Background runs use the existing worker infrastructure:
   for a worker, or when a run lost its worker and wasn't cleaned up (check that
   `celery-beat` runs).
 
-### First rollout from HTTP execution
+### Upgrading to Baserow 3.0
 
-Existing HTTP replies finish in the process that accepted them. They are never
-converted to runs or sent to a worker again. Existing chats, messages, predictions
-and model history keep their format; this change has no schema migration or
-backfill. The next accepted message starts the chat's first background run.
+Use this one-time procedure to preserve in-progress Kuma replies when
+upgrading from an earlier release to Baserow 3.0 or later. Skip it for
+fresh installs and upgrades from 3.0 or later.
 
-Use a brief admission pause for Kuma messages during this first cutover:
+Before 3.0, the HTTP backend finished each reply. A background worker
+cannot take over an active reply. Briefly pause new messages so the old
+and new backends cannot overwrite each other’s updates to the same chat.
+Existing chats need no backfill.
 
-1. At the ingress, temporarily reject **new POST requests** to
-   `/assistant/chat/<uuid>/messages/` with HTTP 503 and `Retry-After`. Apply this
-   before forwarding or reading the streaming response, so rejected prompts are
-   neither saved nor executed. Keep existing connections, history GETs, Stop
-   DELETEs and the rest of Baserow available. Do not automatically retry POSTs:
-   a lost response does not prove that the original prompt was rejected.
-2. Leave the old HTTP backends alive until every accepted Kuma response finishes.
-   Measure active requests at the proxy/backend; `AssistantChat.status` does not
-   track these replies, and absence of a `ChatRun` does not mean a chat is idle.
-   Verify that the final messages and history are saved before proceeding. A
-   Gunicorn, proxy or pod shutdown timeout is not a drain confirmation. If a
-   reply takes longer, keep waiting or postpone the cutover; do not kill it to
-   meet a rollout deadline.
-3. While admission remains paused, upgrade **all Celery workers**, including
-   export/chat-run consumers and workers running sweep/prune tasks, then the beat
-   process. Wait for old consumers to exit and their reserved tasks to finish.
-   An old worker knows the shared `execute_chat_run` task but not Kuma's
-   `assistant` run type, so it can claim and fail a new Kuma run. Confirm the new
-   workers load `AssistantChatRunType`, consume `chat_run`, and have the selected
-   model's credentials. Check `/api/_health/celery-queue/?queue=chat_run` returns
-   200; queue health alone does not verify the adapter or model configuration.
-4. Upgrade every HTTP backend and switch traffic while admission stays paused.
-   Only then remove the ingress rule. New POSTs now create runs; an old browser
-   tab can keep using the original content/UI-context request and cumulative JSON
-   response. Stop still accepts the original DELETE URL.
-5. Deploy the frontend last. New frontend assets require the new backends; do not
-   send them to an old backend pool. Verify a new prompt completes, refreshing
-   follows that same run, and the next prompt in an existing chat retains its
-   earlier context without repeating tools.
+1. At the proxy, return HTTP 503 with `Retry-After` for new
+   `POST /assistant/chat/<uuid>/messages/` requests before forwarding them.
+   Keep existing streams, history and Stop available. Never replay prompts
+   automatically.
+2. Keep the old backends running until the proxy shows all accepted replies
+   have finished. Verify the final messages and history were saved.
+3. Upgrade all Celery workers, then beat. Wait for old workers to exit.
+   They cannot handle Kuma runs. Confirm the new workers consume `chat_run`,
+   load `AssistantChatRunType` and have the model credentials.
+4. Switch all HTTP backends to the new version, resume messages, then deploy
+   the frontend. Send a follow-up in an existing chat and refresh mid-reply.
+   Verify the chat retains its context and resumes the same run.
 
-Old and new writers must not answer the same chat concurrently: the old HTTP
-path has no shared admission lock and can overwrite a background run's history.
-The pause and complete drain avoid adding a second execution path, a backfill or
-a rollout flag to the application. After the cutover, requests always use runs.
-
-If continuous admission is required, first ship a separate preparation release
-that makes old HTTP sends participate in shared admission tracking. Do not skip
-the drain and rely on a normal mixed-version rolling restart.
-
-Before reopening admission, rollback consists of restoring the old HTTP pool
-while keeping the pause in place until it is ready. Once runs have been accepted,
-pause new sends again and drain their queue and active executions on the new
-workers before reverting any backend or worker. Keep the schema and saved chat
-data; do not reverse the shared engine migration, recreate runs, or replay prompts.
-Keep the new workers/backends if runs cannot be drained safely and fix forward.
-Already loaded new browser assets also need the new API; a full rollback needs a
-controlled client reload. Prefer reverting the frontend alone while keeping the
-new backend's compatible POST response.
+If you need to roll back after accepting new runs, pause messages again
+and let queued and active runs finish before reverting workers or backends.
+Keep the new API available while browsers still use the new frontend.
