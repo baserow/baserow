@@ -1,4 +1,7 @@
-import { registerRealtimeEvents } from '@baserow/modules/dashboard/realtime'
+import {
+  dashboardStorePrefixes,
+  registerRealtimeEvents,
+} from '@baserow/modules/dashboard/realtime'
 
 const getHandlers = () => {
   const handlers = {}
@@ -18,6 +21,11 @@ const buildStore = (dashboardId = 42) => ({
 })
 
 describe('dashboard realtime', () => {
+  beforeEach(() => {
+    dashboardStorePrefixes.clear()
+    dashboardStorePrefixes.add('')
+  })
+
   test('refetches permission-filtered state after a layout invalidation', async () => {
     const handlers = getHandlers()
     const store = buildStore()
@@ -102,5 +110,27 @@ describe('dashboard realtime', () => {
     )
 
     expect(store.dispatch).toHaveBeenCalledTimes(1)
+  })
+
+  test('updates every store showing the dashboard, and only those', async () => {
+    const handlers = getHandlers()
+    dashboardStorePrefixes.clear()
+    dashboardStorePrefixes.add('docsA/')
+    dashboardStorePrefixes.add('docsB/')
+    const store = {
+      getters: {
+        // The dashboard page's store still has the dashboard, but was closed.
+        'dashboardApplication/getDashboardId': 42,
+        'docsA/dashboardApplication/getDashboardId': 42,
+        'docsB/dashboardApplication/getDashboardId': 7,
+      },
+      dispatch: vi.fn().mockResolvedValue(),
+    }
+
+    await handlers.widgets_layout_updated({ store }, { dashboard_id: 42 })
+
+    expect(store.dispatch.mock.calls).toEqual([
+      ['docsA/dashboardApplication/handleWidgetsLayoutUpdated'],
+    ])
   })
 })

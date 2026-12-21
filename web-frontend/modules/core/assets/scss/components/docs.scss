@@ -1495,3 +1495,73 @@ $docs-colors: (
     position: relative;
   }
 }
+
+.docs-table-menu__heading {
+  padding: 6px 8px 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: $palette-neutral-600;
+}
+
+.docs-dashboard-view {
+  margin: 16px 0;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-md;
+  background-color: $white;
+  overflow: hidden;
+
+  &--selected {
+    border-color: $palette-blue-500;
+  }
+}
+
+.docs-dashboard-view__picker {
+  padding: 12px;
+}
+
+.docs-dashboard-view__title,
+.docs-dashboard-view__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: $palette-neutral-900;
+}
+
+.docs-dashboard-view__header {
+  padding: 8px 12px;
+  border-bottom: 1px solid $palette-neutral-200;
+}
+
+.docs-dashboard-view__icon {
+  flex-shrink: 0;
+}
+
+.docs-dashboard-view__name {
+  flex: 1 1 auto;
+  min-width: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docs-dashboard-view__choose {
+  margin-top: 8px;
+}
+
+.docs-dashboard-view__menu {
+  max-width: calc(100vw - 16px);
+}
+
+.docs-dashboard-view__empty {
+  padding: 12px;
+  font-size: 13px;
+  color: $palette-neutral-600;
+}
+
+// The widgets get the dashboard's own grey backdrop.
+.docs-dashboard-view__board {
+  padding: 12px;
+  background-color: $palette-neutral-50;
+}

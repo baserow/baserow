@@ -112,6 +112,8 @@ class DocsApplicationType(ApplicationType):
     model_class = Docs
     serializer_field_names = ["pages"]
     request_serializer_field_names = []
+    # Pages point at databases and dashboards, so those are imported first.
+    import_application_priority = -1
 
     @property
     def serializer_field_overrides(self):
@@ -474,6 +476,8 @@ class DocsApplicationType(ApplicationType):
         for element in iter_elements(doc):
             if element.tag == "databaseView":
                 self._import_database_view(element, id_mapping, import_export_config)
+            elif element.tag == "dashboardView":
+                self._import_dashboard_view(element, id_mapping, import_export_config)
             elif element.tag == "pageLink":
                 # Links only point at pages of the same docs, so a page that
                 # wasn't exported, like a trashed one, is gone in the copy.
@@ -515,6 +519,25 @@ class DocsApplicationType(ApplicationType):
                 url = storage.url(handler.user_file_path(user_file.name))
                 images[serialized_image["name"]] = (user_file.name, url)
         return images
+
+    def _import_dashboard_view(
+        self,
+        element: XmlElement,
+        id_mapping: dict,
+        import_export_config: ImportExportConfig,
+    ):
+        """
+        Points a dashboard block at the dashboard imported with it. Like a
+        database view block, it keeps a dashboard that wasn't imported only in a
+        duplicate, and is cleared otherwise.
+        """
+
+        old_id = _to_int(element.attributes.get("dashboardId"))
+        new_id = id_mapping.get("applications", {}).get(old_id)
+        if new_id is None and import_export_config.keeps_unmapped_references:
+            return
+        # A float, because the editor reads Yjs integers as BigInt.
+        element.attributes["dashboardId"] = None if new_id is None else float(new_id)
 
     def _import_database_view(
         self,

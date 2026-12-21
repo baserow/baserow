@@ -68,6 +68,11 @@ export const getSlashCommands = (i18n) => [
     run: (chain) => chain.insertContent({ type: 'databaseView' }).run(),
   },
   {
+    name: i18n.t('docsSlashMenu.dashboardView'),
+    icon: 'iconoir-dashboard-speed',
+    run: (chain) => chain.insertContent({ type: 'dashboardView' }).run(),
+  },
+  {
     name: i18n.t('docsSlashMenu.image'),
     icon: 'iconoir-media-image',
     run: (chain) => chain.insertContent({ type: 'docsImage' }).run(),

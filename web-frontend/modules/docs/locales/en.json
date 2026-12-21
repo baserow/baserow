@@ -54,6 +54,7 @@
     "code": "Code",
     "divider": "Divider",
     "databaseView": "Database view",
+    "dashboardView": "Dashboard",
     "image": "Image",
     "pageLink": "Link to page",
     "callout": "Callout",
@@ -108,7 +109,26 @@
     "deleteColumn": "Delete column",
     "deleteTable": "Delete table",
     "addRow": "Add row",
-    "addColumn": "Add column"
+    "addColumn": "Add column",
+    "convert": "Turn into Baserow table",
+    "convertTo": "Add the table to",
+    "newDatabase": "New database",
+    "databaseName": "Docs tables",
+    "tableName": "Table from docs",
+    "fieldName": "Column {n}",
+    "tableChanged": "The table changed while it was converted. The new Baserow table \"{name}\" is in \"{database}\"."
+  },
+  "docsDashboardView": {
+    "choose": "Choose a dashboard to show",
+    "chooseButton": "Choose dashboard",
+    "notChosen": "No dashboard chosen yet.",
+    "noDashboards": "This workspace has no dashboards yet.",
+    "search": "Search dashboards",
+    "noneFound": "No dashboards found",
+    "open": "Open",
+    "unknown": "Dashboard",
+    "unavailable": "This dashboard is not available. It may have been deleted, or you may not have access to it.",
+    "noWidgets": "This dashboard has no widgets yet."
   },
   "docsDatabaseView": {
     "choose": "Choose a table to show",

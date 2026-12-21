@@ -68,7 +68,7 @@
             <DocsColorMenu :editor="editor" />
             <DocsCommentButton v-if="canComment" @comment="startComment" />
           </RichTextEditorBubbleMenu>
-          <DocsTableMenu :editor="editor" />
+          <DocsTableMenu :editor="editor" :workspace-id="workspaceId" />
           <DocsBlockHandle
             :editor="editor"
             @menu-open="blockMenuOpen = $event"
@@ -126,6 +126,7 @@ import { getSelectableCollaborators } from '@baserow/modules/core/utils/collabor
 import { DocsPageSync } from '@baserow/modules/docs/utils/pageSync'
 import { createSlashCommands } from '@baserow/modules/docs/editor/slashCommands'
 import { DatabaseView } from '@baserow/modules/docs/editor/databaseView'
+import { DashboardView } from '@baserow/modules/docs/editor/dashboardView'
 import { DocsImageNode } from '@baserow/modules/docs/editor/docsImage'
 import {
   PageLinkNode,
@@ -396,6 +397,7 @@ onMounted(async () => {
     }),
     createSlashCommands($i18n),
     DatabaseView.configure({ workspaceId: props.workspaceId }),
+    DashboardView.configure({ workspaceId: props.workspaceId }),
     DocsImageNode.configure({
       client: $client,
       store: $store,

@@ -30,23 +30,72 @@
       :aria-label="$t('docsTableMenu.options')"
       @keydown="onMenuKeyDown"
     >
-      <button
-        v-for="action in actions"
-        :key="action.key"
-        type="button"
-        role="menuitem"
-        class="docs-slash-menu__item"
-        :class="{ 'docs-table-menu__item--danger': action.danger }"
-        @mousedown.prevent
-        @click="run(action)"
-      >
-        <i
-          class="docs-slash-menu__icon"
-          :class="action.icon"
-          aria-hidden="true"
-        ></i>
-        {{ action.label }}
-      </button>
+      <template v-if="!picking">
+        <button
+          v-for="action in actions"
+          :key="action.key"
+          type="button"
+          role="menuitem"
+          class="docs-slash-menu__item"
+          :class="{ 'docs-table-menu__item--danger': action.danger }"
+          @mousedown.prevent
+          @click="run(action)"
+        >
+          <i
+            class="docs-slash-menu__icon"
+            :class="action.icon"
+            aria-hidden="true"
+          ></i>
+          {{ action.label }}
+        </button>
+        <button
+          v-if="canConvert"
+          type="button"
+          role="menuitem"
+          class="docs-slash-menu__item"
+          @mousedown.prevent
+          @click="picking = true"
+        >
+          <i
+            class="docs-slash-menu__icon iconoir-database"
+            aria-hidden="true"
+          ></i>
+          {{ $t('docsTableMenu.convert') }}
+        </button>
+      </template>
+      <template v-else>
+        <div class="docs-table-menu__heading">
+          {{ $t('docsTableMenu.convertTo') }}
+        </div>
+        <button
+          v-for="database in databases"
+          :key="database.id"
+          type="button"
+          role="menuitem"
+          class="docs-slash-menu__item"
+          :disabled="converting"
+          @mousedown.prevent
+          @click="convert(database)"
+        >
+          <i
+            class="docs-slash-menu__icon iconoir-database"
+            aria-hidden="true"
+          ></i>
+          {{ database.name }}
+        </button>
+        <button
+          v-if="canCreateDatabase"
+          type="button"
+          role="menuitem"
+          class="docs-slash-menu__item"
+          :disabled="converting"
+          @mousedown.prevent
+          @click="convert(null)"
+        >
+          <i class="docs-slash-menu__icon iconoir-plus" aria-hidden="true"></i>
+          {{ $t('docsTableMenu.newDatabase') }}
+        </button>
+      </template>
     </div>
   </BubbleMenu>
 </template>
@@ -56,6 +105,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNuxtApp } from '#imports'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
 
+import { notifyIf } from '@baserow/modules/core/utils/error'
+import { convertTableToDatabase } from '@baserow/modules/docs/editor/convertTable'
 import {
   getTableActions,
   onMenuKeyDown,
@@ -64,22 +115,114 @@ import {
 
 const props = defineProps({
   editor: { type: Object, required: true },
+  // Where a table turned into a Baserow table goes. Without it, tables can't
+  // be converted.
+  workspaceId: { type: Number, default: null },
 })
 
-const { $i18n } = useNuxtApp()
+const { $i18n, $store, $client, $hasPermission } = useNuxtApp()
 const open = ref(false)
+// Choosing the database a table is turned into.
+const picking = ref(false)
+const converting = ref(false)
 const handle = ref(null)
 const list = ref(null)
 
 const actions = computed(() => getTableActions($i18n, 'table'))
 
+const workspace = computed(() =>
+  props.workspaceId ? $store.getters['workspace/get'](props.workspaceId) : null
+)
+const databases = computed(() =>
+  workspace.value
+    ? $store.getters['application/getAllOfWorkspace'](workspace.value).filter(
+        (application) =>
+          application.type === 'database' &&
+          $hasPermission(
+            'database.create_table',
+            application,
+            workspace.value.id
+          )
+      )
+    : []
+)
+const canCreateDatabase = computed(
+  () =>
+    !!workspace.value &&
+    $hasPermission(
+      'workspace.create_application',
+      workspace.value,
+      workspace.value.id
+    )
+)
+const canConvert = computed(
+  () => databases.value.length > 0 || canCreateDatabase.value
+)
+
 // Moving the cursor closes the open menu, so it never shows for another table.
-const close = () => (open.value = false)
+const close = () => {
+  open.value = false
+  picking.value = false
+}
+
+// The position of the table the cursor is in.
+function tablePos() {
+  const { $from } = props.editor.state.selection
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.name === 'table') return $from.before(depth)
+  }
+  return null
+}
+
+/**
+ * Turns the table into a Baserow table, in `database` or in a new database,
+ * and shows it in the page with a database view block.
+ */
+async function convert(database) {
+  const pos = tablePos()
+  if (pos === null) return
+  converting.value = true
+  let target = database
+  try {
+    target ??= await $store.dispatch('application/create', {
+      type: 'database',
+      workspace: workspace.value,
+      values: { name: $i18n.t('docsTableMenu.databaseName') },
+      initWithData: false,
+    })
+    const { table, replaced } = await convertTableToDatabase({
+      editor: props.editor,
+      client: $client,
+      store: $store,
+      i18n: $i18n,
+      database: target,
+      pos,
+    })
+    if (!replaced) {
+      $store.dispatch('toast/info', {
+        title: $i18n.t('docsTableMenu.tableChanged', {
+          name: table.name,
+          database: target.name,
+        }),
+      })
+    }
+    close()
+  } catch (error) {
+    // A new database the table couldn't be added to would stay empty.
+    if (!database && target?.tables?.length === 0) {
+      await $store.dispatch('application/delete', target).catch(() => {})
+    }
+    notifyIf(error, 'table')
+  } finally {
+    converting.value = false
+  }
+}
 
 // Opened with the keyboard (a click without pointer), focus goes to the first
 // item so the arrow keys work.
 async function toggle(event) {
   open.value = !open.value
+  picking.value = false
   if (open.value && event.detail === 0) {
     await nextTick()
     list.value?.querySelector('button')?.focus()
@@ -96,7 +239,7 @@ function onKeyDown(event) {
   if (event.key === 'Escape' && open.value) {
     event.preventDefault()
     event.stopPropagation()
-    open.value = false
+    close()
     props.editor.commands.focus()
   }
 }

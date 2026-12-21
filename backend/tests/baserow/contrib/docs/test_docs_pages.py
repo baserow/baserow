@@ -18,6 +18,7 @@ from rest_framework.status import (
     HTTP_409_CONFLICT,
 )
 
+from baserow.contrib.dashboard.application_types import DashboardApplicationType
 from baserow.contrib.database.application_types import DatabaseApplicationType
 from baserow.contrib.docs import handler as docs_handler
 from baserow.contrib.docs.application_types import DocsApplicationType
@@ -402,6 +403,22 @@ def add_database_view(doc: Doc, view) -> bytes:
     return doc.get_update(before)
 
 
+def add_dashboard_view(doc: Doc, dashboard) -> None:
+    doc.get("default", type=XmlFragment).children.append(
+        XmlElement("dashboardView", {"dashboardId": float(dashboard.id)})
+    )
+
+
+def dashboard_ids(content: bytes) -> list:
+    doc = Doc()
+    doc.apply_update(content)
+    return [
+        element.attributes.get("dashboardId")
+        for element in docs_handler.iter_elements(doc)
+        if element.tag == "dashboardView"
+    ]
+
+
 def database_view_ids(content: bytes) -> list[tuple]:
     doc = Doc()
     doc.apply_update(content)
@@ -433,22 +450,33 @@ def test_import_points_database_view_blocks_at_the_imported_table(data_fixture):
     table = data_fixture.create_database_table(database=database)
     view = data_fixture.create_grid_view(table=table)
     other_view = data_fixture.create_grid_view(user=user)
+    dashboard = data_fixture.create_dashboard_application(workspace=workspace)
+    other_dashboard = data_fixture.create_dashboard_application(user=user)
     docs = data_fixture.create_docs_application(workspace=workspace)
     doc = Doc()
     add_database_view(doc, view)
     add_database_view(doc, other_view)
+    add_dashboard_view(doc, dashboard)
+    add_dashboard_view(doc, other_dashboard)
     DocsPage.objects.create(docs=docs, order=1, content=doc.get_update())
     config = ImportExportConfig(include_permission_data=False)
+    # Docs first, so the import has to wait for the apps its pages point at.
     exported = [
-        DatabaseApplicationType().export_serialized(database, config),
         DocsApplicationType().export_serialized(docs, config),
+        DashboardApplicationType().export_serialized(dashboard, config),
+        DatabaseApplicationType().export_serialized(database, config),
     ]
 
     applications, _ = CoreHandler().import_applications_to_workspace(
         data_fixture.create_workspace(user=user), exported, None, config
     )
 
-    database_copy, docs_copy = (app.specific for app in applications)
+    copies = {app.get_type().type: app.specific for app in applications}
+    database_copy, dashboard_copy, docs_copy = (
+        copies["database"],
+        copies["dashboard"],
+        copies["docs"],
+    )
     table_copy = database_copy.table_set.get()
     view_copy = table_copy.view_set.get()
     page = docs_copy.pages.get()
@@ -457,12 +485,17 @@ def test_import_points_database_view_blocks_at_the_imported_table(data_fixture):
         # Its table isn't part of the import.
         (None, None, None),
     ]
+    assert dashboard_ids(bytes(page.content)) == [dashboard_copy.id, None]
 
     # A duplicate stays on this instance, so blocks keep tables it didn't copy.
     duplicate = CoreHandler().duplicate_application(user, docs)
     assert database_view_ids(bytes(duplicate.specific.pages.get().content)) == [
         (database.id, table.id, view.id),
         (other_view.table.database_id, other_view.table_id, other_view.id),
+    ]
+    assert dashboard_ids(bytes(duplicate.specific.pages.get().content)) == [
+        dashboard.id,
+        other_dashboard.id,
     ]
 
 
