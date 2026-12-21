@@ -75,7 +75,7 @@ describe('ApplicationBuilderFormulaInput restrictions', () => {
     return wrapper
   }
 
-  const locked = '.node-explorer-content__restriction'
+  const locked = '.node-explorer-content--restricted'
   const lockedName = locked + ' .node-explorer-content__name'
   function explorerWithLocks(count) {
     const tree = testApp.body.get('.node-explorer__content')

@@ -120,28 +120,16 @@
 .node-explorer-content--restricted {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 0 10px;
   color: $palette-neutral-900;
-
-  .button-text {
-    color: $palette-blue-800;
-    max-width: 42%;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-}
-
-.node-explorer-content__restriction {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  flex: 1;
-  gap: 6px;
   font-size: 13px;
   cursor: help;
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+    outline-offset: -2px;
+  }
 
   .iconoir-lock {
     text-align: center;
@@ -159,10 +147,4 @@
 
   @include rounded($rounded);
   @extend %ellipsis;
-}
-
-.node-explorer-content--restricted .button-text:focus-visible,
-.node-explorer-content__restriction:focus-visible {
-  outline: 2px solid $palette-blue-500;
-  outline-offset: 1px;
 }

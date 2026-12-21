@@ -21,7 +21,6 @@ export function useDataRestrictions(inheritedContext, props) {
   const { $store, $registry, $i18n } = useNuxtApp()
   const currentPage = inject('currentPage', null)
   const editingName = inject('editingDataSourceName', null)
-  const showDataSourceOrder = inject('showDataSourceOrder', null)
   const sourceType = DataSourceDataProviderType.getType()
   const formType = FormDataProviderType.getType()
   const parameterType = PageParameterDataProviderType.getType()
@@ -82,7 +81,7 @@ export function useDataRestrictions(inheritedContext, props) {
     }
   }
 
-  function sourceRestriction(id, showOrder) {
+  function sourceRestriction(id) {
     const { dataSource, page } = applicationContext.value
     if (!dataSource?.id) return
     const candidate = findSource(id)
@@ -105,19 +104,12 @@ export function useDataRestrictions(inheritedContext, props) {
       candidate.owner.id === current.owner.id &&
       candidate.order > current.order
     ) {
-      const item = restriction(sourceType, id, candidate.source.name, {
+      return restriction(sourceType, id, candidate.source.name, {
         tag: $i18n.t('dataRestrictions.sourceOrderTag'),
         explanation: $i18n.t('dataRestrictions.sourceOrder', {
           target: sourceName.value,
         }),
       })
-      if (showOrder) {
-        item.action = {
-          label: $i18n.t('dataRestrictions.reorderSources'),
-          run: () => showOrder(candidate.source.id),
-        }
-      }
-      return item
     }
   }
 
@@ -341,7 +333,7 @@ export function useDataRestrictions(inheritedContext, props) {
       mergeGroup(
         sourceType,
         sourceIndexes.value.flatMap((index) => [...index.keys()]),
-        (id) => sourceRestriction(id, showDataSourceOrder)
+        sourceRestriction
       )
     } else if (currentAction.value) {
       mergeGroup(actionType, actions.value.keys(), actionRestriction)

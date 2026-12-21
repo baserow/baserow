@@ -49,32 +49,11 @@
         </Button>
       </div>
     </div>
-
-    <Modal ref="orderModal">
-      <h2 class="box__title">{{ $t('dataRestrictions.reorderSources') }}</h2>
-      <div v-auto-overflow-scroll class="data-source-context__order">
-        <DataSourceList
-          :page="dataSourcePage"
-          :highlighted-id="highlightedId"
-        />
-      </div>
-      <div class="actions">
-        <ButtonText
-          type="secondary"
-          icon="iconoir-nav-arrow-left"
-          button-type="button"
-          @click="$refs.orderModal.hide()"
-        >
-          {{ $t('action.back') }}
-        </ButtonText>
-      </div>
-    </Modal>
   </Modal>
 </template>
 
 <script>
 import DataSourceForm from '@baserow/modules/builder/components/dataSource/DataSourceForm'
-import DataSourceList from '@baserow/modules/builder/components/dataSource/DataSourceList'
 import { mapActions } from 'vuex'
 import _ from 'lodash'
 import error from '@baserow/modules/core/mixins/error'
@@ -83,7 +62,7 @@ import { ELEMENT_EVENTS } from '@baserow/modules/builder/enums'
 
 export default {
   name: 'DataSourceCreateEditModal',
-  components: { DataSourceForm, DataSourceList },
+  components: { DataSourceForm },
 
   mixins: [modal, error],
   provide() {
@@ -93,10 +72,7 @@ export default {
     // case, so it works.
     // May be we could change the name of the elementPage but it would be only for
     // this exception.
-    return {
-      elementPage: this.dataSourcePage,
-      showDataSourceOrder: this.showDataSourceOrder,
-    }
+    return { elementPage: this.dataSourcePage }
   },
   inject: ['builder', 'currentPage'],
   props: {
@@ -106,7 +82,6 @@ export default {
   data() {
     return {
       loading: false,
-      highlightedId: null,
       changed: false,
       currentDefaultValues: {},
       heldPages: [],
@@ -201,10 +176,6 @@ export default {
         dataSourceId: this.dataSource.id,
         builder: this.builder,
       })
-    },
-    showDataSourceOrder(id) {
-      this.highlightedId = id
-      this.$refs.orderModal.show()
     },
     onShow() {
       this.currentDefaultValues = { ...this.dataSource }

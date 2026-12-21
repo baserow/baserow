@@ -19,11 +19,7 @@ describe('ApplicationBuilderFormulaInput sources', () => {
   const row = (path) => testApp.body.get(`[data-node-path="${path}"]`)
   const preview = (path) => row(path).find('.node-explorer-content__value')
 
-  const mountSourceEditor = async ({
-    shared = false,
-    formula = '',
-    showDataSourceOrder = null,
-  } = {}) => {
+  const mountSourceEditor = async ({ shared = false, formula = '' } = {}) => {
     const source = (id, name) => ({
       id,
       name,
@@ -71,7 +67,6 @@ describe('ApplicationBuilderFormulaInput sources', () => {
           applicationContext: { builder, page: owner, dataSource },
           currentPage: page,
           elementPage: owner,
-          showDataSourceOrder,
         },
       },
     })
@@ -81,7 +76,6 @@ describe('ApplicationBuilderFormulaInput sources', () => {
   }
 
   const locked = '.node-explorer-content--restricted'
-  const restriction = '.node-explorer-content__restriction'
   const names = () =>
     testApp.body
       .findAll('.node-explorer-content__name')
@@ -103,10 +97,11 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     expect(rows[1].text()).toContain('dataRestrictions.sourceOrderTag')
     for (const item of rows) {
       expect(item.get('.iconoir-lock').exists()).toBe(true)
-      expect(item.get(restriction).attributes('aria-disabled')).toBe('true')
+      expect(item.attributes('aria-disabled')).toBe('true')
+      expect(item.find('button, a').exists()).toBe(false)
       expect(item.find('[data-node-path]').exists()).toBe(false)
       expect(item.find('.node-explorer-content__value').exists()).toBe(false)
-      await item.get(restriction).trigger('click')
+      await item.trigger('click')
     }
     expect(wrapper.emitted('input')).toBeUndefined()
     expect(names()).not.toContain('Amount')
@@ -132,7 +127,7 @@ describe('ApplicationBuilderFormulaInput sources', () => {
       await search('  INV ')
       expect(names()).toEqual(['dataProviderType.dataSource', 'Invoices'])
       expect(matches().text()).toContain('Invoices')
-      expect(matches().get(restriction).attributes('aria-label')).toContain(
+      expect(matches().attributes('aria-label')).toContain(
         shared
           ? 'dataRestrictions.sourceShared'
           : 'dataRestrictions.sourceOrder'
@@ -143,8 +138,18 @@ describe('ApplicationBuilderFormulaInput sources', () => {
       expect(body.get('.formula-input-explorer-context__format').exists()).toBe(
         true
       )
-      expect(matches().find('button').exists()).toBe(false)
-      await matches().get(restriction).trigger('click')
+      expect(matches().find('button, a').exists()).toBe(false)
+      if (!shared) {
+        expect(matches().get('.node-explorer-content__reason').text()).toBe(
+          'dataRestrictions.sourceOrderTag'
+        )
+        matches().element.focus()
+        expect(body.get('.tooltip__content').text()).toBe(
+          'dataRestrictions.sourceOrder'
+        )
+        input.element.focus()
+      }
+      await matches().trigger('click')
       expect(wrapper.emitted('input')).toBeUndefined()
       await search('Amount')
       expect(matches().exists()).toBe(false)
@@ -232,31 +237,6 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     expect(wrapper.emitted('input')).toBeUndefined()
   })
 
-  test('opens the order list for a later source without inserting it', async () => {
-    const showDataSourceOrder = vi.fn()
-    const { wrapper } = await mountSourceEditor({ showDataSourceOrder })
-    const body = testApp.body
-    const input = body.get('.select__search-input')
-    vi.useFakeTimers()
-    expect(body.get(locked + ' button').text()).toBe(
-      'dataRestrictions.reorderSources'
-    )
-    await input.setValue('Order lines')
-    await vi.advanceTimersByTimeAsync(300)
-    expect(body.get(locked).find('button').exists()).toBe(false)
-
-    await input.setValue('inv')
-    await vi.advanceTimersByTimeAsync(300)
-    const link = body.get(locked + ' button')
-    expect(link.text()).toBe('dataRestrictions.reorderSources')
-    expect(showDataSourceOrder).not.toHaveBeenCalled()
-    await link.trigger('click')
-    await vi.advanceTimersByTimeAsync(10)
-    expect(showDataSourceOrder).toHaveBeenCalledWith(10)
-    expect(wrapper.emitted('input')).toBeUndefined()
-    expect(body.find('.node-explorer').exists()).toBe(false)
-  })
-
   test('keeps focus in the teleported explorer and handles Escape before a parent modal', async () => {
     const { wrapper } = await mountSourceEditor()
     const body = testApp.body
@@ -266,7 +246,7 @@ describe('ApplicationBuilderFormulaInput sources', () => {
     search.element.focus()
     await nextTick()
     expect(document.activeElement).toBe(search.element)
-    const tag = body.get(restriction)
+    const tag = body.get(locked)
     tag.element.focus()
     expect(body.get('.tooltip__content').text()).toBe(
       'dataRestrictions.sourceSelf'

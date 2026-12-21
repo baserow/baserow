@@ -69,7 +69,6 @@
     "sourceSharedTag": "Page only",
     "sourceShared": "Shared data sources run on every page and can’t use data sources from a specific page.",
     "sourceOrderTag": "Loads later",
-    "reorderSources": "Reorder data sources",
     "sourceOrder": "This data source loads after “{target}”. Move it above “{target}” to use its results here."
   },
   "dataProviderType": {

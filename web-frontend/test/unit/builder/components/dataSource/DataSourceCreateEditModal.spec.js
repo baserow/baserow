@@ -1,7 +1,6 @@
 import { defineComponent } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { TestApp } from '@baserow/test/helpers/testApp'
 
 import DataSourceCreateEditModal from '@baserow/modules/builder/components/dataSource/DataSourceCreateEditModal'
 import { ELEMENT_EVENTS } from '@baserow/modules/builder/enums'
@@ -70,70 +69,6 @@ function callsOf(dispatch, action) {
 }
 
 describe('DataSourceCreateEditModal', () => {
-  test('reorders within the edited source’s page and keeps the form mounted', async () => {
-    const app = new TestApp()
-    const page = { id: 1, dataSources: [{ id: 1, name: 'Local' }] }
-    const shared = {
-      id: 2,
-      shared: true,
-      dataSources: [
-        { id: 3, page_id: 2, name: 'Order lines' },
-        { id: 4, page_id: 2, name: 'Invoices' },
-      ],
-    }
-    const editor = {
-      components: { DataSourceCreateEditModal },
-      template: `
-        <button @click="$refs.editor.show()">Edit</button>
-        <DataSourceCreateEditModal ref="editor" :data-source-id="3" />
-      `,
-    }
-    const form = {
-      inject: ['showDataSourceOrder'],
-      template: `
-        <div>
-          <input class="draft">
-          <button class="order" @click="showDataSourceOrder(4)">Reorder</button>
-        </div>
-      `,
-    }
-    try {
-      const wrapper = await app.mount(editor, {
-        global: {
-          provide: {
-            builder: { id: 1, pages: [page, shared] },
-            workspace: { id: 1 },
-            currentPage: page,
-          },
-          stubs: { DataSourceForm: form, Teleport: false },
-        },
-      })
-      await wrapper.get('button').trigger('click')
-      const body = app.body
-      expect(body.find('.data-source-item').exists()).toBe(false)
-      await body.get('.draft').setValue('Unsaved')
-      await body.get('.order').trigger('click')
-      const list = body.get('.data-source-context__order')
-      expect(
-        list.findAll('.presentation__title').map((el) => el.text())
-      ).toEqual(['Order lines', 'Invoices'])
-      expect(list.get('.data-source-item--highlighted').text()).toContain(
-        'Invoices'
-      )
-      expect(list.find('.data-source-item__actions').exists()).toBe(false)
-      await body
-        .findAll('.modal__wrapper')[1]
-        .get('.button-text')
-        .trigger('click')
-      await vi.waitFor(() =>
-        expect(body.find('.data-source-context__order').exists()).toBe(false)
-      )
-      expect(body.get('.draft').element.value).toBe('Unsaved')
-    } finally {
-      await app.afterEach()
-    }
-  })
-
   test('the elements fetch the data source again when the modal closes after a test saved it', async () => {
     const dispatch = vi.fn().mockResolvedValue({})
     const wrapper = await mountComponent(dispatch)

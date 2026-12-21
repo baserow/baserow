@@ -12,15 +12,6 @@
   border: 1px solid $palette-neutral-200;
   display: flex;
   cursor: pointer;
-
-  &--reorder {
-    cursor: default;
-  }
-
-  &--highlighted {
-    border-color: $palette-blue-500;
-    background-color: $palette-blue-50;
-  }
 }
 
 .data-source-item__handle {
@@ -37,7 +28,6 @@
   left: 4px;
   top: 25px;
 
-  .data-source-item--reorder &,
   .data-source-item:hover & {
     visibility: visible;
   }

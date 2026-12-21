@@ -50,7 +50,6 @@
             v-else-if="row.node.restriction"
             :item="row.node.restriction"
             :style="rowStyle(row)"
-            @action="runAction"
           />
           <NodeExplorerContent
             v-else
@@ -97,7 +96,6 @@ export default {
     NodeExplorerRestrictedRow,
   },
   mixins: [dimensionMixin],
-  inject: { hideFormulaExplorer: { default: null } },
   props: {
     hierarchyNode: {
       type: Object,
@@ -197,10 +195,6 @@ export default {
     this.dimensions.targetElement = this.$refs.viewport
   },
   methods: {
-    runAction(action) {
-      this.hideFormulaExplorer?.()
-      action.run()
-    },
     focusSearch() {
       if (!this.$refs.search) return false
       this.$refs.search.focus()

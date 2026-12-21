@@ -1,14 +1,6 @@
 <template>
   <div class="data-source-item__wrapper">
-    <div
-      ref="item"
-      class="data-source-item"
-      :class="{
-        'data-source-item--reorder': reorderOnly,
-        'data-source-item--highlighted': highlighted,
-      }"
-      :tabindex="highlighted ? -1 : undefined"
-    >
+    <div class="data-source-item">
       <div class="data-source-item__handle" data-sortable-handle />
       <Presentation
         class="flex-grow-1"
@@ -20,14 +12,29 @@
         :subtitle="subtitle"
         :rounded-icon="false"
         :avatar-color="isInError ? 'red' : 'neutral'"
-        @click="canEdit && $emit('edit', dataSource)"
+        @click="
+          $hasPermission(
+            'builder.page.data_source.update',
+            dataSource,
+            workspace.id
+          ) && $emit('edit', dataSource)
+        "
       />
       <i
         v-if="warningMessage"
         v-tooltip:[warningTooltipOptions]="warningMessage"
         class="data-source-item__warning iconoir-warning-triangle"
       ></i>
-      <div v-if="canEdit" class="data-source-item__actions">
+      <div
+        v-if="
+          $hasPermission(
+            'builder.page.data_source.update',
+            dataSource,
+            workspace.id
+          )
+        "
+        class="data-source-item__actions"
+      >
         <ButtonIcon icon="iconoir-edit" @click="$emit('edit', dataSource)" />
         <ButtonIcon
           ref="contextOpener"
@@ -44,7 +51,6 @@
         />
       </div>
       <DataSourceItemContext
-        v-if="canEdit"
         ref="dataSourceItemContext"
         :shared="shared"
         @delete="$emit('delete', dataSource)"
@@ -66,8 +72,6 @@ export default {
       type: Object,
       required: true,
     },
-    reorderOnly: { type: Boolean, default: false },
-    highlighted: { type: Boolean, default: false },
     shared: {
       type: Boolean,
       required: false,
@@ -82,16 +86,6 @@ export default {
     }
   },
   computed: {
-    canEdit() {
-      return (
-        !this.reorderOnly &&
-        this.$hasPermission(
-          'builder.page.data_source.update',
-          this.dataSource,
-          this.workspace.id
-        )
-      )
-    },
     errorMessage() {
       return this.dataSourceType?.getErrorMessage({
         service: this.dataSource,
@@ -141,10 +135,6 @@ export default {
         : this.$t('dataSourceItem.notConfigured')
     },
   },
-  mounted() {
-    if (this.highlighted) {
-      this.$refs.item.focus()
-    }
-  },
+  methods: {},
 }
 </script>
