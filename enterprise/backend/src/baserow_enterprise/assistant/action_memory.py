@@ -225,7 +225,9 @@ def _mutation_value_changed(key: str, value: Any) -> bool:
     return _has_nested_value(value)
 
 
-def _is_failed_result(result: Any, outcome: str) -> bool:
+def is_failed_tool_result(result: Any, outcome: str) -> bool:
+    """Check both the provider's outcome and errors returned by the tool itself."""
+
     if outcome != "success":
         return True
     if not isinstance(result, dict):
@@ -243,7 +245,7 @@ def _is_failed_result(result: Any, outcome: str) -> bool:
 
 def _execution_changed_data(execution: _ToolExecution) -> bool:
     result = execution.result
-    if _is_failed_result(result, execution.outcome):
+    if is_failed_tool_result(result, execution.outcome):
         return False
     if not isinstance(result, dict):
         return result not in (None, "")
@@ -375,7 +377,7 @@ def _verified_outcome(execution: _ToolExecution) -> dict[str, Any]:
         ),
         "changed": evidence.changed,
         "completed": evidence.completed,
-        "failed": _is_failed_result(execution.result, execution.outcome),
+        "failed": is_failed_tool_result(execution.result, execution.outcome),
         "_request_fingerprint": _request_fingerprint(execution.tool_name, arguments),
     }
 
@@ -483,7 +485,7 @@ def _outcome_failed(outcome: dict[str, Any]) -> bool:
     failed = outcome.get("failed")
     if isinstance(failed, bool):
         return failed
-    return _is_failed_result(outcome.get("result"), "success")
+    return is_failed_tool_result(outcome.get("result"), "success")
 
 
 def _is_reused_only(outcome: dict[str, Any]) -> bool:

@@ -10,7 +10,6 @@ from baserow.core.tools.errors import describe_failure
 
 from .buffer import close_buffer_redis
 from .constants import (
-    RUN_DEADLINE_SECONDS,
     RUN_DRAIN_SECONDS,
     ChatRunErrorCode,
     ChatRunEventKind,
@@ -31,8 +30,8 @@ class _RunEndedElsewhere(Exception):
 async def run_chat_run(run: ChatRun, run_type: ChatRunType) -> None:
     """Run inside ``execute_chat_run`` via ``async_to_sync``, outside HTTP.
 
-    Await the adapter's ``execute`` while two local asyncio tasks flush output
-    and renew the lease/check Stop. These are coroutines in this Celery task,
+    Await the adapter's ``execute`` while local asyncio tasks flush output,
+    renew the lease and watch for Stop or timeout. These run in this Celery task,
     not additional Celery jobs. Call synchronous ``_finish`` via ``sync_to_async``
     to save the outcome, then publish completion only after its commit.
     """
@@ -42,10 +41,8 @@ async def run_chat_run(run: ChatRun, run_type: ChatRunType) -> None:
     background = [
         asyncio.create_task(journal.keep_flushing()),
         asyncio.create_task(journal.keep_alive()),
+        asyncio.create_task(journal.watch_deadline()),
     ]
-    deadline = asyncio.get_running_loop().call_later(
-        RUN_DEADLINE_SECONDS, journal.request_stop, ChatRunStopReason.TIMEOUT
-    )
     execution = asyncio.create_task(run_type.execute(run, journal))
     stop = asyncio.create_task(journal.wait_for_stop())
     try:
@@ -75,7 +72,6 @@ async def run_chat_run(run: ChatRun, run_type: ChatRunType) -> None:
         if snapshot:
             await journal.publish_finished(snapshot)
     finally:
-        deadline.cancel()
         execution.cancel()
         stop.cancel()
         for task in background:

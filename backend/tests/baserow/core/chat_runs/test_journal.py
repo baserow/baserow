@@ -17,6 +17,55 @@ def _run():
     return ChatRun(run_type="fake", created_on=timezone.now())
 
 
+@pytest.mark.asyncio
+async def test_progress_extends_work_only_until_the_absolute_deadline(mocker):
+    clock = mocker.patch.object(journal_module, "monotonic", return_value=100)
+    journal = ChatRunJournal(_run())
+    journal.record_progress()
+    assert journal._time_left() == 15 * 60
+
+    for minute, deadline in [(14, 19), (18, 23), (22, 27), (26, 30), (29, 30)]:
+        clock.return_value = 100 + minute * 60
+        await asyncio.to_thread(journal.record_progress)
+        assert journal._time_left() == (deadline - minute) * 60
+
+    clock.return_value = 100 + 30 * 60
+    journal.record_progress()
+    await asyncio.wait_for(journal.watch_deadline(), 1)
+    assert journal.stop_reason == ChatRunStopReason.TIMEOUT
+
+
+@pytest.mark.asyncio
+async def test_status_lease_and_late_work_cannot_revive_a_stalled_run(mocker):
+    clock = mocker.patch.object(journal_module, "monotonic", return_value=0)
+    journal = ChatRunJournal(_run())
+    mocker.patch.object(journal, "_renew_and_observe", return_value=True)
+    clock.return_value = 14 * 60
+    journal.emit("progress", {"text": "Still waiting"})
+    journal.emit("run.heartbeat")
+    await journal.raise_if_stopping()
+    clock.return_value = 15 * 60
+    journal.record_progress()
+    with pytest.raises(asyncio.CancelledError):
+        await journal.raise_if_stopping()
+    assert journal.stop_reason == ChatRunStopReason.TIMEOUT
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "reason", [ChatRunStopReason.CANCELLED, ChatRunStopReason.LOST]
+)
+async def test_stop_wins_over_progress_and_timeout(reason, mocker):
+    clock = mocker.patch.object(journal_module, "monotonic", return_value=0)
+    journal = ChatRunJournal(_run())
+    clock.return_value = 14 * 60
+    journal.request_stop(reason)
+    journal.record_progress()
+    clock.return_value = 15 * 60
+    await asyncio.wait_for(journal.watch_deadline(), 1)
+    assert await journal.wait_for_stop() == reason
+
+
 def test_coalescing_preserves_rewrites_and_product_event_order():
     events = [
         ("progress", {"text": "Reading"}),

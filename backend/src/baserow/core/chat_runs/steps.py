@@ -551,6 +551,8 @@ class ChatRunSteps:
         held = step["id"] in self._resumed_step_ids
         self._resumed_step_ids.discard(step["id"])
         ending = _ended(part, held, held and tool_call_id in self._approved_ids)
+        if ending.status == ChatRunStepStatus.DONE:
+            self._journal.record_progress()
         updated = {**step, "status": ending.status, "facts": ending.facts}
         # An invalid call starts failed, and a result can still end it otherwise.
         updated.pop("error_code", None)

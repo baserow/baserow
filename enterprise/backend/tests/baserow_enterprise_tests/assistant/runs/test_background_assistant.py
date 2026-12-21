@@ -8,7 +8,11 @@ from django.utils.translation import gettext_lazy
 import pytest
 from asgiref.sync import async_to_sync
 from loguru import logger
-from pydantic_ai.messages import ModelMessagesTypeAdapter
+from pydantic_ai.messages import (
+    FunctionToolResultEvent,
+    ModelMessagesTypeAdapter,
+    ToolReturnPart,
+)
 
 from baserow.core.chat_runs.constants import ChatRunEventKind, ChatRunStopReason
 from baserow.core.chat_runs.models import ChatRunStatus
@@ -16,8 +20,35 @@ from baserow_enterprise.assistant.assistant import BackgroundAssistant
 from baserow_enterprise.assistant.history import NOT_STARTED_ANSWER
 from baserow_enterprise.assistant.runs import NAVIGATION_EVENT
 from baserow_enterprise.assistant.tools.navigation.utils import NAVIGATED
-from baserow_enterprise.assistant.types import WorkspaceNavigationType
+from baserow_enterprise.assistant.types import (
+    AiMessageChunk,
+    AiReasoningChunk,
+    WorkspaceNavigationType,
+)
 from baserow_enterprise_tests.assistant.runs.utils import ORDERS_TABLE
+
+
+@pytest.mark.django_db
+def test_kuma_counts_new_answer_text_and_successful_tools(background_assistant):
+    assistant = background_assistant
+    progress = assistant._journal.record_progress
+    assistant._tool_helpers.update_status("Waiting")
+    assistant._report_message(AiReasoningChunk(content="Thinking"))
+    progress.assert_not_called()
+    assistant._report_message(AiMessageChunk(content="Answer"))
+    assistant._report_message(AiMessageChunk(content="Answer"))
+    progress.assert_called_once_with()
+
+    async def events():
+        yield FunctionToolResultEvent(ToolReturnPart("read", {}, outcome="retried"))
+        yield FunctionToolResultEvent(ToolReturnPart("read", {"error": "failed"}))
+        progress.assert_called_once_with()
+        yield FunctionToolResultEvent(ToolReturnPart("read", {"rows": [1]}))
+
+    async_to_sync(assistant._consume_agent_events)(events(), asyncio.Queue())
+    assert progress.call_count == 2
+    assistant._deps.tool_context().record_progress()
+    assert progress.call_count == 3
 
 
 @pytest.mark.django_db

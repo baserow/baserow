@@ -1063,6 +1063,7 @@ def create_fields_in_table(
             if link_field is not None:
                 created_fields.append(FieldItem.from_django_orm(link_field))
             created_fields.append(FieldItem.from_django_orm(new_field))
+            ctx.record_progress()
         except InvalidFormulaFieldError as exc:
             errors.append(_formula_error(exc, field_item.name))
         except PermissionException:
@@ -1231,6 +1232,8 @@ def update_fields(
                 with transaction.atomic():
                     field_item, field_changed = update_field(ctx, field_update)
                 updated.append(field_item.model_dump())
+                if field_changed:
+                    ctx.record_progress()
                 changed = changed or field_changed
             except InvalidFormulaFieldError as exc:
                 errors.append(
@@ -1279,6 +1282,7 @@ def delete_fields(
                 with transaction.atomic():
                     delete_field(ctx, field_id)
                 deleted.append(field_id)
+                ctx.record_progress()
             except PermissionException:
                 raise
             except Exception as error:

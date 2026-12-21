@@ -1,6 +1,7 @@
 import asyncio
 import json
 import threading
+from time import monotonic
 from typing import Any, Callable
 
 from django.db import connections
@@ -14,6 +15,9 @@ from .buffer import ChatRunBuffer
 from .constants import (
     FLUSH_INTERVAL_SECONDS,
     LEASE_RENEW_INTERVAL_SECONDS,
+    RUN_INITIAL_SECONDS,
+    RUN_MAX_SECONDS,
+    RUN_PROGRESS_WINDOW_SECONDS,
     ChatRunEventKind,
     ChatRunStopReason,
 )
@@ -111,8 +115,11 @@ class ChatRunJournal:
         self._text_variant = None
         self.output_unavailable = False
         self._invalidation_attempted = False
-        # Also bound callbacks waiting to reach the loop from tool threads.
         self._thread_lock = threading.Lock()
+        started = monotonic()
+        self._deadline = started + RUN_INITIAL_SECONDS
+        self._max_deadline = started + RUN_MAX_SECONDS
+        # Also bound callbacks waiting to reach the loop from tool threads.
         self._thread_pending: list[tuple[Callable, tuple, int]] = []
         self._thread_bytes = 0
         self._thread_scheduled = False
@@ -120,6 +127,29 @@ class ChatRunJournal:
     @property
     def stop_reason(self) -> ChatRunStopReason | None:
         return self._stop_reason
+
+    def record_progress(self) -> None:
+        """Report new answer text or completed work, even from a tool thread."""
+
+        with self._thread_lock:
+            now = monotonic()
+            if self.stop_requested.is_set() or now >= self._deadline:
+                return
+            self._deadline = min(
+                self._max_deadline,
+                max(self._deadline, now + RUN_PROGRESS_WINDOW_SECONDS),
+            )
+
+    def _time_left(self) -> float:
+        with self._thread_lock:
+            return self._deadline - monotonic()
+
+    async def watch_deadline(self) -> None:
+        """Recheck only when the previous deadline arrives, even on a busy stream."""
+
+        while (remaining := self._time_left()) > 0:
+            await asyncio.sleep(remaining)
+        self.request_stop(ChatRunStopReason.TIMEOUT)
 
     def emit(
         self,
@@ -150,6 +180,8 @@ class ChatRunJournal:
 
         if self._stop_reason is None:
             await self._renew_and_observe()
+        if self._time_left() <= 0:
+            self.request_stop(ChatRunStopReason.TIMEOUT)
         if self._stop_reason is not None:
             raise asyncio.CancelledError
 
