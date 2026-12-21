@@ -47,6 +47,8 @@ yet.
 - 3.2 Tab in the last cell adds a row.
 - 3.3 A row's grip menu inserts a row below and deletes a row.
 - 3.4 TODO Dragging a column grip reorders the columns.
+- 3.5 "Turn into Baserow table" adds the table to a database, with the
+  header row as field names, and shows it in a database view block instead.
 
 ## 4. Database view block
 
@@ -84,3 +86,9 @@ yet.
   the page with the thread shown.
 - 7.5 The author can edit and delete their own comment; deleting the last
   comment removes the thread.
+
+## 8. Dashboard block
+
+- 8.1 `/dashboard` lets you pick a dashboard; the block shows its widgets,
+  keeps them after a reload and links to the dashboard.
+- 8.2 A widget renamed elsewhere changes in the block without a reload.

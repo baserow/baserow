@@ -1,4 +1,8 @@
 import { expect, test } from "../baserowTest";
+import { createDatabase } from "../../fixtures/database/database";
+import { listTables } from "../../fixtures/database/table";
+import { listRows } from "../../fixtures/database/rows";
+import { getFieldsForTable } from "../../fixtures/database/field";
 
 // Keep docs/testing/docs-test-plan.md in sync with these cases.
 
@@ -58,5 +62,53 @@ test.describe("Docs tables", () => {
     await page.getByRole("menuitem", { name: "Delete row" }).click();
     await expect(table.locator("tr")).toHaveCount(3);
     await expect(table).not.toContainText("Keep me");
+  });
+
+  test("3.5 a table turns into a Baserow table shown in its place", async ({
+    page,
+    docsPagePage,
+    workspacePage,
+  }) => {
+    const { user, workspace } = workspacePage;
+    const database = await createDatabase(user, "Shop", workspace);
+    // The menu lists the databases the page loaded with.
+    await docsPagePage.waitUntilSaved();
+    await page.reload();
+    const table = docsPagePage.content.locator("table");
+    await table.locator("th").first().click();
+    // "id" is reserved in Baserow, so its field gets another name.
+    const cells = ["Name", "id", "", "Milk", "1", "", "Cheese", "2", ""];
+    for (const [i, text] of cells.entries()) {
+      await page.keyboard.type(text);
+      if (i < cells.length - 1) await page.keyboard.press("Tab");
+    }
+    await expect(table.locator("tr").nth(2)).toContainText("Cheese");
+
+    await page.getByRole("button", { name: "Table options" }).click();
+    await page
+      .getByRole("menuitem", { name: "Turn into Baserow table" })
+      .click();
+    await page.getByRole("menuitem", { name: "Shop" }).click();
+
+    const block = page.locator(".docs-database-view");
+    await expect(
+      block.locator(".docs-database-view__grid tbody tr td:first-child")
+    ).toHaveText(["Milk", "Cheese"]);
+    // The block's own grid is a table too; the simple table had header cells.
+    await expect(docsPagePage.content.locator("table th p")).toHaveCount(0);
+    const tables = await listTables(user, database);
+    expect(tables.map((created) => created.name)).toEqual(["Table from docs"]);
+    const created = tables[0];
+    const fields = await getFieldsForTable(user, created);
+    expect(fields.map((field) => field.name)).toEqual([
+      "Name",
+      "id 2",
+      "Column 3",
+    ]);
+    const rows = await listRows(user, created);
+    expect(rows.map((row) => [row.Name, row["id 2"]])).toEqual([
+      ["Milk", "1"],
+      ["Cheese", "2"],
+    ]);
   });
 });
