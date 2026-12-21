@@ -30,6 +30,15 @@ If the install says the marketplace is missing, run
 `/reload-plugins` afterwards. The plugins update from the skills repo's
 main branch.
 
+A plugin is the smallest unit Claude Code installs. To add a single skill
+instead, install it with `npx skills` into Claude's own skills folder:
+
+```
+npx skills add baserow/baserow-dev-skills -g -a claude-code --skill review-pr
+```
+
+Skills added this way do not auto-update; run `npx skills update -g`.
+
 ## Codex, Cursor and other agents
 
 Install the skills you want for your user, so they work in every checkout and
