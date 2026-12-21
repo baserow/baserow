@@ -37,6 +37,7 @@ from baserow.contrib.integrations.utils import (
     _RequestDeadline,
     _watchdog,
     send_http_request,
+    stream_http_request,
 )
 from baserow.core.services.exceptions import (
     RedirectNotAllowedDispatchException,
@@ -967,3 +968,38 @@ def test_netrc_credentials_can_be_left_out_redirects_included(
         assert all(header.startswith("Basic ") for header in authorization)
     else:
         assert authorization == [None, None]
+
+
+def test_stream_socket_timeout_before_watchdog_is_still_a_timeout():
+    with local_server({"/": stall(seconds=3)}) as (base, _):
+        with (
+            patch.object(_watchdog, "watch"),
+            pytest.raises(request_exceptions.Timeout),
+        ):
+            with stream_http_request(
+                "GET", base + "/", deadline=time.monotonic() + 0.5, validator=None
+            ) as response:
+                list(response.iter_content(chunk_size=10))
+        assert not _pending_deadlines()
+
+
+def test_stream_deadline_does_not_accept_a_watchdog_shutdown_as_eof():
+    def no_length(handler):
+        handler.send_response(200)
+        handler.send_header("Connection", "close")
+        handler.end_headers()
+        for _ in range(30):
+            handler.wfile.write(b"x")
+            handler.wfile.flush()
+            time.sleep(0.1)
+
+    with local_server({"/": no_length}) as (base, _):
+        with pytest.raises(request_exceptions.Timeout):
+            with stream_http_request(
+                "GET",
+                base + "/",
+                deadline=time.monotonic() + 0.5,
+                validator=None,
+            ) as response:
+                list(response.iter_content(chunk_size=100))
+        assert not _pending_deadlines()

@@ -7,6 +7,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 import pytest
+from celery.exceptions import TimeLimitExceeded
 from requests import exceptions as request_exceptions
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
@@ -903,3 +904,18 @@ def test_slack_write_message_answer_that_is_not_json(data_fixture):
             service.get_type().dispatch(service, FakeDispatchContext())
 
     assert "shape Slack replies with" in str(raised.value)
+
+
+@pytest.mark.django_db
+def test_slack_propagates_task_limit_without_repeating_the_write(data_fixture):
+    service = data_fixture.create_slack_write_message_service(
+        integration=data_fixture.create_integration(SlackBotIntegration, token="test"),
+        channel="general",
+        text="'hi'",
+    )
+    with patch.object(
+        service_types_module, "send_http_request", side_effect=TimeLimitExceeded(1)
+    ) as send:
+        with pytest.raises(TimeLimitExceeded):
+            service.get_type().dispatch(service, FakeDispatchContext())
+    send.assert_called_once()

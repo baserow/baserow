@@ -7,6 +7,7 @@ import socket
 import sys
 import threading
 import time
+from collections.abc import Iterator
 from typing import Optional
 from urllib.parse import SplitResult, urljoin, urlsplit
 
@@ -45,6 +46,7 @@ from baserow.core.services.exceptions import (
     RedirectNotAllowedDispatchException,
     ResponseTooLargeDispatchException,
 )
+from baserow.core.task_limits import task_checkpoint, task_deadline
 
 
 def _read_body(response, request_deadline: "_RequestDeadline") -> None:
@@ -483,6 +485,39 @@ class _DeadlineMixin:
             # only guards `session.mount()`, untouched.
             adapter.poolmanager.pool_classes_by_scheme = self.watched_pool_classes
 
+    @contextlib.contextmanager
+    def _stream_request(self, method, url, deadline, **kwargs):
+        request_deadline = _RequestDeadline(task_deadline(deadline))
+        with self, _watch_request(request_deadline):
+            self.request_deadline = request_deadline
+            with super().request(
+                method,
+                url,
+                stream=True,
+                hooks={"response": [_discard_redirect_body]},
+                **kwargs,
+            ) as response:
+                yield response
+                # A shutdown can look like normal EOF on a close-delimited response.
+                if (
+                    request_deadline.hung_up
+                    or time.monotonic() >= request_deadline.deadline
+                ):
+                    task_checkpoint()
+                    raise request_exceptions.Timeout(
+                        "The response did not arrive in time."
+                    )
+
+    def request_page(
+        self, method, url, *, timeout: float, **kwargs
+    ) -> requests.Response:
+        """Buffer one page and release pooled sockets before the next deadline."""
+        deadline = time.monotonic() + timeout
+        with self._stream_request(method, url, deadline, **kwargs) as response:
+            # Load the body before closing the session and disarming the watchdog.
+            _ = response.content
+            return response
+
     def rebuild_auth(self, prepared_request, response):
         if self.send_netrc_credentials:
             return super().rebuild_auth(prepared_request, response)
@@ -562,6 +597,23 @@ class _DeadlineAdvocateSession(_DeadlineMixin, advocate.Session):
     }
 
 
+class ValidatingPageSessionMixin(_DeadlineMixin):
+    """For clients that supply validating adapters and read complete pages."""
+
+    watched_pool_classes = _DeadlineAdvocateSession.watched_pool_classes
+    proxy_pool_classes = _DeadlineSession.watched_pool_classes
+
+    def request(self, method, url, *, timeout: float, **kwargs):
+        return self.request_page(method, url, timeout=timeout, **kwargs)
+
+
+def request_provider_page(
+    method, url, *, timeout: float, **kwargs
+) -> requests.Response:
+    """Buffer one page from a fixed provider URL using ordinary Requests networking."""
+    return _DeadlineSession().request_page(method, url, timeout=timeout, **kwargs)
+
+
 def _effective_port(parts: SplitResult) -> int | None:
     return parts.port or {"http": 80, "https": 443}.get(parts.scheme)
 
@@ -619,6 +671,61 @@ def _no_auth(request):
     return request
 
 
+@contextlib.contextmanager
+def _watch_request(request_deadline: _RequestDeadline) -> Iterator[None]:
+    _watchdog.watch(request_deadline)
+    token = _current_request_deadline.set(request_deadline)
+    try:
+        yield
+    except request_exceptions.RequestException as exc:
+        task_checkpoint()
+        # Requests wraps a socket read timeout as ConnectionError in iter_content.
+        read_timeout = isinstance(
+            exc, request_exceptions.ConnectionError
+        ) and isinstance(exc.__context__, ReadTimeoutError)
+        if (request_deadline.hung_up or read_timeout) and not isinstance(
+            exc, request_exceptions.Timeout
+        ):
+            raise request_exceptions.Timeout(
+                "The request did not finish in time."
+            ) from exc
+        raise
+    finally:
+        _current_request_deadline.reset(token)
+        request_deadline.finish()
+
+
+def _discard_redirect_body(response, *args, **kwargs):
+    if response.is_redirect:
+        # Requests otherwise buffers the entire intermediate body before following.
+        response.close()
+        response._content = b""
+        response._content_consumed = True
+
+
+@contextlib.contextmanager
+def stream_http_request(
+    method: str,
+    url: str,
+    *,
+    deadline: float,
+    validator: advocate.AddrValidator | None,
+    **kwargs,
+) -> Iterator[requests.Response]:
+    """
+    Stream a response within one monotonic deadline including redirects.
+    Supply the caller's address validator, or explicitly pass None for plain
+    Requests. Consume the body and enforce the caller's byte limit in the block.
+    """
+    session = (
+        _DeadlineAdvocateSession(validator=validator)
+        if validator is not None
+        else _DeadlineSession()
+    )
+    with session._stream_request(method, url, deadline, **kwargs) as response:
+        yield response
+
+
 def send_http_request(
     method: str,
     url: str,
@@ -636,7 +743,7 @@ def send_http_request(
 
     :param method: The HTTP method.
     :param url: Where to send it.
-    :param deadline: The `time.monotonic()` value the request must be over by.
+    :param deadline: Absolute monotonic deadline, capped at the next task limit.
     :param operation_timeout: The longest a single connect or read may wait,
         when that is shorter than what is left until `deadline`.
     :param redirects_stay_on_host: Only follow a redirect to the same host,
@@ -668,7 +775,7 @@ def send_http_request(
         and not refuse_private_addresses
         else _DeadlineAdvocateSession
     )
-    request_deadline = _RequestDeadline(deadline)
+    request_deadline = _RequestDeadline(task_deadline(deadline))
 
     def read_redirect_body(response, *args, **hook_kwargs):
         # Requests reads a redirect's body itself before following it, with no
@@ -681,9 +788,7 @@ def send_http_request(
             if redirects_stay_on_base_url is not None:
                 _check_redirect_stays_on_base_url(response, redirects_stay_on_base_url)
 
-    _watchdog.watch(request_deadline)
-    token = _current_request_deadline.set(request_deadline)
-    try:
+    with _watch_request(request_deadline):
         # Closed on return, the same as `requests.request` does: that only
         # drops the idle connections in the pool, not the one the response is
         # streaming from.
@@ -706,8 +811,5 @@ def send_http_request(
         # hook; reading again would find the socket empty.
         if not response._content_consumed:
             _read_body(response, request_deadline)
-    finally:
-        _current_request_deadline.reset(token)
-        request_deadline.finish()
 
     return response

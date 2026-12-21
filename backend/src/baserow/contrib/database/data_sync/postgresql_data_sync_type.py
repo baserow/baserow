@@ -3,6 +3,7 @@ import ipaddress
 import os
 import socket
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from decimal import MAX_PREC, ROUND_HALF_UP, Context, Decimal, localcontext
@@ -26,6 +27,7 @@ from baserow.contrib.database.fields.models import (
 )
 from baserow.core.db import specific_iterator
 from baserow.core.psycopg import psycopg, sql
+from baserow.core.task_limits import task_checkpoint, task_timeout
 from baserow.core.utils import (
     ChildProgressBuilder,
     are_hostnames_same,
@@ -58,7 +60,7 @@ class _CursorWithDeadline:
         self._timer = None
         self._went_silent = False
         self._seconds_per_query = seconds_per_query
-        if seconds_in_total:
+        if seconds_in_total is not None:
             self._start_timer(seconds_in_total)
 
     def execute(self, *args, **kwargs):
@@ -69,11 +71,12 @@ class _CursorWithDeadline:
 
     def run_before_deadline(self, call, *args, **kwargs):
         if self._seconds_per_query:
-            self._start_timer(self._seconds_per_query)
+            self._start_timer(task_timeout(self._seconds_per_query))
         try:
             return call(*args, **kwargs)
         except psycopg.Error:
             if self._went_silent:
+                task_checkpoint()
                 logger.warning("PostgreSQL data sync source did not answer in time")
                 raise SyncError(SOURCE_SILENT_ERROR)
             raise
@@ -482,6 +485,10 @@ class PostgreSQLDataSyncType(DataSyncType):
             seconds_per_query = None
             if statement_timeout and not seconds_in_total:
                 seconds_per_query = statement_timeout + SYNC_READ_MARGIN_SECONDS
+            elif seconds_in_total:
+                seconds_in_total = task_timeout(seconds_in_total)
+            elif (deadline := task_checkpoint()) is not None:
+                seconds_in_total = deadline - time.monotonic()
             cursor = _CursorWithDeadline(
                 connection, seconds_per_query, seconds_in_total
             )
