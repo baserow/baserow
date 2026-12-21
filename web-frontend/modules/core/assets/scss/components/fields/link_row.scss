@@ -43,6 +43,10 @@
   }
 }
 
+.field-link-row__name--button {
+  @extend %button-reset;
+}
+
 .field-link-row__loading {
   margin: 5px 0 0 4px;
 
@@ -50,6 +54,8 @@
 }
 
 .field-link-row__remove {
+  @extend %button-reset;
+
   color: $color-neutral-900;
   margin-left: 5px;
   font-size: 11px;

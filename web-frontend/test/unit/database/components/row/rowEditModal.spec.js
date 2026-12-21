@@ -20,7 +20,7 @@ describe('RowEditModal', () => {
   const view = { id: 1, ownership_type: 'collaborative' }
   const row = { id: 1, _: {} }
 
-  const openModal = async () => {
+  const openModal = async (props = {}, rowId = row.id) => {
     const wrapper = await testApp.mount(RowEditModal, {
       props: {
         database,
@@ -30,12 +30,13 @@ describe('RowEditModal', () => {
         visibleFields: [],
         rows: [row],
         readOnly: true,
+        ...props,
       },
       global: {
         stubs: { RowEditModalFieldsList: true, RowEditModalSidebar: true },
       },
     })
-    wrapper.vm.show(row.id)
+    wrapper.vm.show(rowId)
     await flushPromises()
     return wrapper
   }
@@ -98,6 +99,39 @@ describe('RowEditModal', () => {
     await flushPromises()
 
     expect(wrapper.emitted('hidden')).toBeUndefined()
+  })
+
+  test('moves between rows with its buttons, keeping the focus on the pressed one unless the user moved it while loading', async () => {
+    const rows = [row, { id: 2, _: {} }, { id: 3, _: {} }]
+    const wrapper = await openModal({ rows, enableNavigation: true }, 2)
+    const nextRowButton = () =>
+      wrapper.get('button[aria-label="rowEditModal.nextRow"]')
+    const loadNextRow = async (whileLoading = () => {}) => {
+      testApp.store.commit('rowModalNavigation/SET_LOADING', true)
+      await flushPromises()
+      whileLoading()
+      testApp.store.commit('rowModalNavigation/SET_LOADING', false)
+      await flushPromises()
+    }
+    const field = document.createElement('input')
+    document.body.appendChild(field)
+
+    await wrapper
+      .get('button[aria-label="rowEditModal.previousRow"]')
+      .trigger('click')
+    await nextRowButton().trigger('click')
+    nextRowButton().element.focus()
+    await loadNextRow()
+    const focusedAfterLoad = document.activeElement
+    const nextRowButtonAfterLoad = nextRowButton().element
+    await loadNextRow(() => field.focus())
+    const focusedAfterUserMoved = document.activeElement
+    field.remove()
+
+    expect(wrapper.emitted('navigate-previous')).toEqual([[rows[0]]])
+    expect(wrapper.emitted('navigate-next')).toEqual([[rows[2]]])
+    expect(focusedAfterLoad).toBe(nextRowButtonAfterLoad)
+    expect(focusedAfterUserMoved).toBe(field)
   })
 
   test('stays open when its row leaves the view buffer', async () => {

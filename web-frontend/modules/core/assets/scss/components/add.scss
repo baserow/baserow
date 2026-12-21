@@ -1,4 +1,6 @@
 .add {
+  @extend %button-reset;
+
   padding: 0 5px;
   background-color: $color-primary-100;
   color: $color-neutral-900;

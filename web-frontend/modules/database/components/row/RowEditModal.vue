@@ -24,18 +24,24 @@
       <div v-if="enableNavigation" class="row-edit-modal__navigation">
         <div v-if="navigationLoading" class="loading"></div>
         <template v-else>
-          <a
+          <button
+            ref="previousRowButton"
+            type="button"
             class="row-edit-modal__navigation-item"
+            :aria-label="$t('rowEditModal.previousRow')"
             @click="$emit('navigate-previous', previousRow)"
           >
             <i class="iconoir-nav-arrow-up"></i>
-          </a>
-          <a
+          </button>
+          <button
+            ref="nextRowButton"
+            type="button"
             class="row-edit-modal__navigation-item"
+            :aria-label="$t('rowEditModal.nextRow')"
             @click="$emit('navigate-next', nextRow)"
           >
             <i class="iconoir-nav-arrow-down"></i>
-          </a>
+          </button>
         </template>
       </div>
       <div class="box__title">
@@ -245,6 +251,7 @@ export default {
   data() {
     return {
       presenceSpaceName: null,
+      navigationButtonToRefocus: null,
     }
   },
   computed: {
@@ -397,6 +404,21 @@ export default {
       }
       if (this.presenceFocus && newValue > 0) {
         this.presenceFocus.emitRowFocus(newValue)
+      }
+    },
+    async navigationLoading(loading) {
+      if (loading) {
+        this.navigationButtonToRefocus =
+          ['previousRowButton', 'nextRowButton'].find(
+            (ref) => this.$refs[ref] === document.activeElement
+          ) ?? null
+      } else if (this.navigationButtonToRefocus) {
+        const ref = this.navigationButtonToRefocus
+        this.navigationButtonToRefocus = null
+        await this.$nextTick()
+        if (document.activeElement === document.body) {
+          this.$refs[ref]?.focus()
+        }
       }
     },
     hasOtherPresenceMembers(hasMembers) {

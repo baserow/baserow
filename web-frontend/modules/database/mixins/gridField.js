@@ -43,6 +43,11 @@ export default {
       required: true,
     },
   },
+  computed: {
+    rowModalOpen() {
+      return Boolean(this.$store.getters['rowModalNavigation/getRow'])
+    },
+  },
   watch: {
     /**
      * It could happen that the cell is not select, but still being kept alive to
@@ -55,6 +60,19 @@ export default {
         this._select()
       } else {
         this._beforeUnSelect()
+      }
+    },
+    // Only the listeners pause: the cell stays selected for after the modal closes.
+    rowModalOpen(open) {
+      if (!this.selected) {
+        return
+      }
+      if (open) {
+        this.removeAllEventListenersOnCellSelected()
+        this.beforeUnSelect()
+      } else {
+        this.setupAllEventListenersOnCellSelected()
+        this.select()
       }
     },
   },

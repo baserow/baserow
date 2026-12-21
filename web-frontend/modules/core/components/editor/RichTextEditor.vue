@@ -95,6 +95,10 @@ export default {
       type: String,
       default: null,
     },
+    ariaLabel: {
+      type: String,
+      default: null,
+    },
     editable: {
       type: Boolean,
       default: true,
@@ -369,6 +373,10 @@ export default {
         contentType: this.getContentType(this.modelValue),
         editable: this.editable,
         editorProps: {
+          // `setOptions` drops the role tiptap sets on creation, so it is repeated.
+          ...(this.ariaLabel && {
+            attributes: { role: 'textbox', 'aria-label': this.ariaLabel },
+          }),
           // Open links in a new tab when the user clicks on them while holding Cmd/Ctrl.
           handleClickOn: (view, pos, node, nodePos, event, direct) => {
             if (

@@ -79,6 +79,7 @@
                 $store.getters['workspace/getCollaborators'](workspace.id)
               "
               :placeholder="$t('rowCommentSidebar.comment')"
+              :aria-label="$t('rowCommentSidebar.comment')"
               :enter-stop-edit="true"
               @stop-edit="postComment()"
             />

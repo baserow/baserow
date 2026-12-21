@@ -7,31 +7,33 @@
         class="field-link-row__item"
       >
         <component
-          :is="
-            readOnly || isInForeignRowEditModal || !canAccessLinkedTable
-              ? 'span'
-              : 'a'
-          "
+          :is="canOpenLinkedRow ? 'button' : 'span'"
+          :type="canOpenLinkedRow ? 'button' : undefined"
           class="field-link-row__name"
           :class="{
             'field-link-row__name--unnamed':
               item.value === null || item.value === '',
+            'field-link-row__name--button': canOpenLinkedRow,
           }"
           @click.prevent="showForeignRowModal(item)"
         >
-          {{ item.value || 'unnamed row ' + item.id }}
+          {{ linkedRowName(item) }}
         </component>
         <span
           v-if="itemLoadingId === item.id"
           class="field-link-row__loading"
         ></span>
-        <a
+        <button
           v-else-if="!shouldFetchRow && !readOnly && canAccessLinkedTable"
+          type="button"
           class="field-link-row__remove"
+          :aria-label="
+            $t('rowEditFieldLinkRow.removeLink', { name: linkedRowName(item) })
+          "
           @click.prevent.stop="removeValue($event, value, item.id)"
         >
           <i class="iconoir-xmark"></i>
-        </a>
+        </button>
       </li>
       <li
         v-if="shouldFetchRow && isFetchingRow"
@@ -40,14 +42,15 @@
         <div class="loading"></div>
       </li>
     </ul>
-    <a
+    <button
       v-if="!shouldFetchRow && !readOnly && canAddValue && canAccessLinkedTable"
+      type="button"
       class="add"
       @click.prevent="$refs.selectModal.show()"
     >
       <i class="iconoir-plus add__icon"></i>
       {{ $t('rowEditFieldLinkRow.addLink') }}
-    </a>
+    </button>
     <div v-show="removingRelationships" class="error">
       {{ $t('rowEditFieldLinkRow.keepOnlyOneValue') }}
     </div>
@@ -113,8 +116,21 @@ export default {
       }
       return false
     },
+    canOpenLinkedRow() {
+      return (
+        !this.readOnly &&
+        !this.isInForeignRowEditModal &&
+        this.canAccessLinkedTable
+      )
+    },
   },
   methods: {
+    linkedRowName(item) {
+      return (
+        item.value ||
+        this.$t('gridViewFieldLinkRow.unnamed', { value: item.id })
+      )
+    },
     getPersistentFieldOptionsKey(fieldId) {
       return getPersistentFieldOptionsKey(fieldId)
     },
@@ -127,11 +143,7 @@ export default {
       this.touch()
     },
     async showForeignRowModal(item) {
-      if (
-        this.readOnly ||
-        this.isInForeignRowEditModal ||
-        !this.canAccessLinkedTable
-      ) {
+      if (!this.canOpenLinkedRow) {
         return
       }
 

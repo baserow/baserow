@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { h, nextTick } from 'vue'
+import { h, nextTick, reactive } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import Papa from 'papaparse'
 import gridField from '@baserow/modules/database/mixins/gridField'
@@ -38,13 +38,54 @@ describe('gridField', () => {
       },
     }
     const errorHandler = vi.fn()
-    const wrapper = mount(Parent, { global: { config: { errorHandler } } })
+    const wrapper = mount(Parent, {
+      global: { config: { errorHandler }, mocks: { $store: { getters: {} } } },
+    })
 
     wrapper.vm.show = true
     await nextTick()
 
     expect(wrapper.findComponent(Cell).exists()).toBe(false)
     expect(errorHandler).not.toHaveBeenCalled()
+  })
+
+  test('a selected cell ignores the keyboard while the row modal is open', async () => {
+    const getters = reactive({ 'rowModalNavigation/getRow': null })
+    const textType = {
+      getEmptyValue: () => '',
+      canWriteFieldValues: () => true,
+      getValidationError: () => null,
+    }
+    const wrapper = mount(Cell, {
+      props: {
+        field: { id: 1 },
+        value: 'Fern',
+        selected: true,
+        readOnly: false,
+        storePrefix: '',
+      },
+      global: {
+        mocks: { $registry: { get: () => textType }, $store: { getters } },
+      },
+    })
+    const press = (key) =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key }))
+
+    getters['rowModalNavigation/getRow'] = { id: 1 }
+    await nextTick()
+    ;['Delete', 'Tab', 'x'].forEach(press)
+    await nextTick()
+    const emittedWhileOpen = ['update', 'selectNext', 'edit'].map((event) =>
+      wrapper.emitted(event)
+    )
+    getters['rowModalNavigation/getRow'] = null
+    await nextTick()
+    press('Tab')
+    const selectNextAfterClose = wrapper.emitted('selectNext')
+    wrapper.unmount()
+
+    expect(emittedWhileOpen).toEqual([undefined, undefined, undefined])
+    expect(selectNextAfterClose).toHaveLength(1)
   })
 })
 

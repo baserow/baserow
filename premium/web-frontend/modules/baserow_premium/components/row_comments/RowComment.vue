@@ -75,6 +75,7 @@
         ref="editor"
         v-model="message"
         :editable="editing"
+        :aria-label="$t('rowCommentSidebar.comment')"
         :mentionable-users="
           $store.getters['workspace/getCollaborators'](workspace.id)
         "

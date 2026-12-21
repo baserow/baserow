@@ -406,7 +406,9 @@
   "rowEditModal": {
     "addField": "Add field",
     "showHiddenFields": "Show hidden fields",
-    "hideHiddenFields": "Hide hidden fields"
+    "hideHiddenFields": "Hide hidden fields",
+    "previousRow": "Previous row",
+    "nextRow": "Next row"
   },
   "rowEditFieldMultipleSelect": {
     "addOption": "Choose an option"
@@ -427,6 +429,7 @@
   },
   "rowEditFieldLinkRow": {
     "addLink": "Choose a link",
+    "removeLink": "Remove {name}",
     "keepOnlyOneValue": "Keep only one value. This field only supports one relationship. The value is saved if there is only one relationship left."
   },
   "tableCSVImporter": {
