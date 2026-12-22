@@ -40,6 +40,7 @@ describe('GridViewGroupByRows component', () => {
     layout,
     canAddRow = false,
     includeRowDetails = true,
+    display,
   }) {
     const rowsA = [makeRow(1, 'A'), makeRow(2, 'A')]
     const rowsB = [makeRow(3, 'B')]
@@ -48,7 +49,7 @@ describe('GridViewGroupByRows component', () => {
       count: 3,
       groupBy: {
         treeNodes: [
-          { path: { field_1: 'A' }, depth: 0, row_count: 2 },
+          { path: { field_1: 'A' }, display, depth: 0, row_count: 2 },
           { path: { field_1: 'B' }, depth: 0, row_count: 1 },
         ],
         pages: {},
@@ -93,6 +94,7 @@ describe('GridViewGroupByRows component', () => {
         storePrefix: 'page/',
       },
       global: {
+        mocks: { $t: (key, params) => params?.group ?? key },
         stubs: { GridViewRow: true, GridViewGroupByBanner: true },
       },
     })
@@ -104,7 +106,7 @@ describe('GridViewGroupByRows component', () => {
     expect(buttons).toHaveLength(2)
     expect(buttons[1].attributes()).toMatchObject({
       type: 'button',
-      'aria-label': 'gridView.addRowToGroup',
+      'aria-label': 'B',
     })
     await buttons[1].trigger('click')
     expect(wrapper.emitted('add-row')).toEqual([
@@ -120,6 +122,25 @@ describe('GridViewGroupByRows component', () => {
       ],
     ])
   })
+
+  test.each([
+    ['Team name', 'Team name'],
+    [null, 'gridViewGroupByBanner.emptyValue'],
+  ])(
+    'uses the banner display value %s instead of the raw key',
+    async (value, label) => {
+      const wrapper = await mountRows({
+        layout: 'section',
+        canAddRow: true,
+        display: { field_1: value },
+      })
+      const button = wrapper.get(`button[aria-label="${label}"]`)
+      await button.trigger('click')
+      expect(wrapper.emitted('add-row')).toEqual([
+        [{ groupPath: { field_1: 'A' } }],
+      ])
+    }
+  )
 
   test('the scrolling section extends the click target without a second tab stop', async () => {
     const wrapper = await mountRows({

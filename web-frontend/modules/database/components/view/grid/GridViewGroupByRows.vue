@@ -137,6 +137,11 @@ import GridViewRowAddButton from '@baserow/modules/database/components/view/grid
 import GridViewRow from '@baserow/modules/database/components/view/grid/GridViewRow'
 import GridViewGroupByBanner from '@baserow/modules/database/components/view/grid/GridViewGroupByBanner'
 import gridViewHelpers from '@baserow/modules/database/mixins/gridViewHelpers'
+import {
+  getGroupRowValue,
+  getGroupValueText,
+} from '@baserow/modules/database/mixins/gridViewGroupByValue'
+import { getGroupByFieldsFromActiveGroupBys } from '@baserow/modules/database/utils/gridGroupBy'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import {
   pathKey,
@@ -196,11 +201,10 @@ export default {
   ],
   computed: {
     groupByFields() {
-      return this.activeGroupBys
-        .map((groupBy) =>
-          this.allFieldsInTable.find((field) => field.id === groupBy.field)
-        )
-        .filter(Boolean)
+      return getGroupByFieldsFromActiveGroupBys(
+        this.activeGroupBys,
+        this.allFieldsInTable
+      )
     },
     visibleItems() {
       return this.$store.getters[
@@ -262,13 +266,11 @@ export default {
       const values = this.groupByFields
         .filter((field) => `field_${field.id}` in path)
         .map((field) => {
-          const key = `field_${field.id}`
           const type = this.$registry.get('field', field.type)
-          const value =
-            display?.[key] ?? type.getRowValueFromGroupValue(field, path[key])
+          const value = getGroupRowValue(field, type, path, display)
           return type.isEmptyForGrouping(field, value)
             ? this.$t('gridViewGroupByBanner.emptyValue')
-            : type.toHumanReadableString(field, value)
+            : getGroupValueText(field, type, value)
         })
       return values.length
         ? this.$t('gridView.addRowToGroup', { group: values.join(' / ') })
