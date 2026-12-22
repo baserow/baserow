@@ -1405,7 +1405,7 @@ exports[`ViewFilterForm match snapshots > rating filter 1`] = `
             <div
               class="dropdown"
               role="list"
-              tabindex=""
+              tabindex="-1"
             >
               <a
                 class="dropdown__selected"
