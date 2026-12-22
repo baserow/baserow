@@ -11,10 +11,6 @@ import { NuxtPage } from '#components'
 import { useError, clearError } from '#app'
 import flushPromises from 'flush-promises'
 
-// Mock out debounce so we don't have to wait or simulate waiting for the various
-// debounces in the search functionality.
-vi.mock('lodash/debounce', { default: () => vi.fn((fn) => fn) })
-
 describe('View Tests', () => {
   let testApp = null
   let mockServer = null

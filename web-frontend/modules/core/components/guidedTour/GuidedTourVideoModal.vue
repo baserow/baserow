@@ -8,54 +8,67 @@
       @click.stop="outside()"
     >
       <div class="guided-tour-video-modal">
-        <a
+        <button
+          type="button"
+          :aria-label="$t('guidedTourVideoModal.close')"
           class="guided-tour-video-modal__close"
           :title="$t('guidedTourVideoModal.close')"
-          @click="hide()"
+          @click.stop="hide()"
         >
           <i class="iconoir-xmark"></i>
-        </a>
+        </button>
         <div class="guided-tour-video-modal__body">
-          <a
+          <button
             v-if="hasMultiple"
+            type="button"
+            :disabled="selected === 0"
             class="guided-tour-video-modal__nav guided-tour-video-modal__nav--previous"
             :class="{
               'guided-tour-video-modal__nav--disabled': selected === 0,
             }"
+            :aria-label="$t('guidedTourVideoModal.previous')"
             :title="$t('guidedTourVideoModal.previous')"
-            @click="previous()"
+            @click.stop="previous()"
           >
             <i class="iconoir-nav-arrow-left"></i>
-          </a>
+          </button>
           <div ref="playerEl" class="guided-tour-video-modal__player">
             <div ref="player"></div>
           </div>
-          <a
+          <button
             v-if="hasMultiple"
+            type="button"
+            :disabled="selected === videos.length - 1"
             class="guided-tour-video-modal__nav guided-tour-video-modal__nav--next"
             :class="{
               'guided-tour-video-modal__nav--disabled':
                 selected === videos.length - 1,
             }"
+            :aria-label="$t('guidedTourVideoModal.next')"
             :title="$t('guidedTourVideoModal.next')"
-            @click="next()"
+            @click.stop="next()"
           >
             <i class="iconoir-nav-arrow-right"></i>
-          </a>
+          </button>
         </div>
         <div class="guided-tour-video-modal__foot">
           <ul v-if="hasMultiple" class="guided-tour-video-modal__thumbnails">
             <li v-for="(video, index) in videos" :key="video">
-              <a
+              <button
+                type="button"
+                :aria-label="
+                  $t('guidedTourVideoModal.play', { number: index + 1 })
+                "
+                :aria-current="index === selected ? 'true' : undefined"
                 class="guided-tour-video-modal__thumbnail"
                 :class="{
                   'guided-tour-video-modal__thumbnail--active':
                     index === selected,
                 }"
-                @click="select(index)"
+                @click.stop="select(index)"
               >
                 <img :src="getThumbnailUrl(video)" alt="" />
-              </a>
+              </button>
             </li>
           </ul>
           <a

@@ -19,9 +19,11 @@
           <ExternalLinkBaserowLogo class="header__filter-logo" />
         </li>
         <li class="header__filter-item header__filter-item--grids">
-          <a
+          <button
             ref="viewsSelectToggle"
+            type="button"
             class="header__filter-link active"
+            :disabled="views === null"
             :class="{ 'header__filter-link--disabled': views === null }"
             data-highlight="views"
             @click="views !== null && openTableViewsContext()"
@@ -43,7 +45,7 @@
               {{ $t('table.chooseView') }}
               <i class="header__sub-icon iconoir-nav-arrow-down"></i>
             </template>
-          </a>
+          </button>
           <ViewsContext
             v-if="views !== null"
             ref="viewsContext"
@@ -60,14 +62,16 @@
           v-if="hasSelectedView && !readOnly && showViewContext"
           class="header__filter-item header__filter-item--no-margin-left"
         >
-          <a
+          <button
             ref="viewSelectToggle"
+            type="button"
             class="header__filter-link"
+            :aria-label="$t('action.moreActionsFor', { name: view.name })"
             data-highlight="view-options"
             @click="openTableViewContext"
           >
             <i class="header__filter-icon baserow-icon-more-vertical"></i>
-          </a>
+          </button>
           <ViewContext
             ref="viewContext"
             :database="database"

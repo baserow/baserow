@@ -2,6 +2,7 @@
   <div>
     <ButtonFloating
       ref="btn"
+      :aria-label="$t('workflowAddNode.displayTitle')"
       icon="iconoir-plus"
       size="small"
       :disabled="props.disabled"

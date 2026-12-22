@@ -87,9 +87,8 @@
           :style="{ left: value - 1 + 'px' }"
         ></div>
       </div>
-      <button
+      <div
         v-else-if="item.type === 'addRow' && shouldRenderAddRows"
-        type="button"
         class="grid-view__row grid-view__group-by-rows-add"
         :style="{
           top: item.y + 'px',
@@ -97,21 +96,17 @@
           height: item.height + 'px',
           width: sectionWidth + 'px',
         }"
-        @click="addRow($event, item.path)"
-        @click.right.prevent="addRows($event, item.path)"
-        @mouseover="setAddRowHover(item.path)"
-        @mouseleave="setAddRowHover(null)"
       >
-        <span
-          class="grid-view__add-row"
+        <GridViewRowAddButton
+          :include-row-details="includeRowDetails"
+          :label="includeRowDetails ? addRowLabel(item) : undefined"
           :class="{ hover: isAddRowHovered(item.path) }"
-        >
-          <i
-            v-if="includeRowDetails"
-            class="grid-view__add-row-icon iconoir-plus"
-          ></i>
-        </span>
-      </button>
+          @click="addRow($event, item.path)"
+          @contextmenu.prevent="addRows($event, item.path)"
+          @mouseover="setAddRowHover(item.path)"
+          @mouseleave="setAddRowHover(null)"
+        />
+      </div>
       <div
         v-else-if="item.type === 'groupSkeleton'"
         class="grid-view__group-by-banner grid-view__group-by-banner--skeleton"
@@ -138,6 +133,7 @@
 </template>
 
 <script>
+import GridViewRowAddButton from '@baserow/modules/database/components/view/grid/GridViewRowAddButton'
 import GridViewRow from '@baserow/modules/database/components/view/grid/GridViewRow'
 import GridViewGroupByBanner from '@baserow/modules/database/components/view/grid/GridViewGroupByBanner'
 import gridViewHelpers from '@baserow/modules/database/mixins/gridViewHelpers'
@@ -149,7 +145,7 @@ import {
 
 export default {
   name: 'GridViewGroupByRows',
-  components: { GridViewRow, GridViewGroupByBanner },
+  components: { GridViewRowAddButton, GridViewRow, GridViewGroupByBanner },
   mixins: [gridViewHelpers],
   props: {
     renderedFields: { type: Array, required: true },
@@ -261,6 +257,22 @@ export default {
         'grid-view__group-by-rows-row--selected': item.row._.selected,
         'grid-view__group-by-rows-row--group-end': item.groupEnd,
       }
+    },
+    addRowLabel({ path, display }) {
+      const values = this.groupByFields
+        .filter((field) => `field_${field.id}` in path)
+        .map((field) => {
+          const key = `field_${field.id}`
+          const type = this.$registry.get('field', field.type)
+          const value =
+            display?.[key] ?? type.getRowValueFromGroupValue(field, path[key])
+          return type.isEmptyForGrouping(field, value)
+            ? this.$t('gridViewGroupByBanner.emptyValue')
+            : type.toHumanReadableString(field, value)
+        })
+      return values.length
+        ? this.$t('gridView.addRowToGroup', { group: values.join(' / ') })
+        : this.$t('gridView.addRow')
     },
     addRow(event, path) {
       event.preventFieldCellUnselect = true

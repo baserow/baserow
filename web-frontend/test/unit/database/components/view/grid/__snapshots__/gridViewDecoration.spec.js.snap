@@ -35,9 +35,15 @@ exports[`GridView component with decoration > Default component with first_cell 
           <div
             class="grid-view__head-row-identifier"
           >
-            <i
-              class="grid-view__head-row-identifier-dropdown iconoir-numbered-list-left"
-            />
+            <button
+              aria-label="gridView.rowIdentifier"
+              class="grid-view__head-row-identifier-dropdown"
+              type="button"
+            >
+              <i
+                class="iconoir-numbered-list-left"
+              />
+            </button>
             <teleport-stub
               to="body"
             >
@@ -133,13 +139,15 @@ exports[`GridView component with decoration > Default component with first_cell 
               class="grid-view__column"
               style="width: 72px; height: 33px;"
             >
-              <a
+              <button
+                aria-label="gridView.addRow"
                 class="grid-view__add-row"
+                type="button"
               >
                 <i
                   class="grid-view__add-row-icon iconoir-plus"
                 />
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -304,14 +312,16 @@ exports[`GridView component with decoration > Default component with first_cell 
           class="grid-view__column"
           style="width: 100px;"
         >
-          <a
+          <button
+            aria-label="gridView.addField"
             class="grid-view__add-column"
             data-highlight="add-field"
+            type="button"
           >
             <i
               class="grid-view__add-column-icon iconoir-plus"
             />
-          </a>
+          </button>
           <teleport-stub
             to="body"
           >
@@ -415,11 +425,10 @@ exports[`GridView component with decoration > Default component with first_cell 
               class="grid-view__column"
               style="width: 400px; height: 33px;"
             >
-              <a
+              <div
+                aria-hidden="true"
                 class="grid-view__add-row"
-              >
-                <!--v-if-->
-              </a>
+              />
             </div>
           </div>
         </div>
@@ -520,9 +529,12 @@ exports[`GridView component with decoration > Default component with first_cell 
     </div>
   </teleport-stub>
   <button
-    class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button"
+    aria-label="gridView.addRow"
+    class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button"
+    type="button"
   >
     <i
+      aria-hidden="true"
       class="button-floating__icon iconoir-plus"
     />
   </button>
@@ -574,9 +586,15 @@ exports[`GridView component with decoration > Default component with row wrapper
           <div
             class="grid-view__head-row-identifier"
           >
-            <i
-              class="grid-view__head-row-identifier-dropdown iconoir-numbered-list-left"
-            />
+            <button
+              aria-label="gridView.rowIdentifier"
+              class="grid-view__head-row-identifier-dropdown"
+              type="button"
+            >
+              <i
+                class="iconoir-numbered-list-left"
+              />
+            </button>
             <teleport-stub
               to="body"
             >
@@ -674,13 +692,15 @@ exports[`GridView component with decoration > Default component with row wrapper
               class="grid-view__column"
               style="width: 72px; height: 33px;"
             >
-              <a
+              <button
+                aria-label="gridView.addRow"
                 class="grid-view__add-row"
+                type="button"
               >
                 <i
                   class="grid-view__add-row-icon iconoir-plus"
                 />
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -845,14 +865,16 @@ exports[`GridView component with decoration > Default component with row wrapper
           class="grid-view__column"
           style="width: 100px;"
         >
-          <a
+          <button
+            aria-label="gridView.addField"
             class="grid-view__add-column"
             data-highlight="add-field"
+            type="button"
           >
             <i
               class="grid-view__add-column-icon iconoir-plus"
             />
-          </a>
+          </button>
           <teleport-stub
             to="body"
           >
@@ -964,11 +986,10 @@ exports[`GridView component with decoration > Default component with row wrapper
               class="grid-view__column"
               style="width: 400px; height: 33px;"
             >
-              <a
+              <div
+                aria-hidden="true"
                 class="grid-view__add-row"
-              >
-                <!--v-if-->
-              </a>
+              />
             </div>
           </div>
         </div>
@@ -1069,9 +1090,12 @@ exports[`GridView component with decoration > Default component with row wrapper
     </div>
   </teleport-stub>
   <button
-    class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button"
+    aria-label="gridView.addRow"
+    class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button"
+    type="button"
   >
     <i
+      aria-hidden="true"
       class="button-floating__icon iconoir-plus"
     />
   </button>
@@ -1123,9 +1147,15 @@ exports[`GridView component with decoration > Default component with unavailable
           <div
             class="grid-view__head-row-identifier"
           >
-            <i
-              class="grid-view__head-row-identifier-dropdown iconoir-numbered-list-left"
-            />
+            <button
+              aria-label="gridView.rowIdentifier"
+              class="grid-view__head-row-identifier-dropdown"
+              type="button"
+            >
+              <i
+                class="iconoir-numbered-list-left"
+              />
+            </button>
             <teleport-stub
               to="body"
             >
@@ -1215,13 +1245,15 @@ exports[`GridView component with decoration > Default component with unavailable
               class="grid-view__column"
               style="width: 72px; height: 33px;"
             >
-              <a
+              <button
+                aria-label="gridView.addRow"
                 class="grid-view__add-row"
+                type="button"
               >
                 <i
                   class="grid-view__add-row-icon iconoir-plus"
                 />
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -1386,14 +1418,16 @@ exports[`GridView component with decoration > Default component with unavailable
           class="grid-view__column"
           style="width: 100px;"
         >
-          <a
+          <button
+            aria-label="gridView.addField"
             class="grid-view__add-column"
             data-highlight="add-field"
+            type="button"
           >
             <i
               class="grid-view__add-column-icon iconoir-plus"
             />
-          </a>
+          </button>
           <teleport-stub
             to="body"
           >
@@ -1497,11 +1531,10 @@ exports[`GridView component with decoration > Default component with unavailable
               class="grid-view__column"
               style="width: 400px; height: 33px;"
             >
-              <a
+              <div
+                aria-hidden="true"
                 class="grid-view__add-row"
-              >
-                <!--v-if-->
-              </a>
+              />
             </div>
           </div>
         </div>
@@ -1602,9 +1635,12 @@ exports[`GridView component with decoration > Default component with unavailable
     </div>
   </teleport-stub>
   <button
-    class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button"
+    aria-label="gridView.addRow"
+    class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button"
+    type="button"
   >
     <i
+      aria-hidden="true"
       class="button-floating__icon iconoir-plus"
     />
   </button>

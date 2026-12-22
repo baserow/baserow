@@ -143,6 +143,9 @@
 }
 
 .simple-grid__add-row {
+  @extend %button-focus;
+  @extend %button-reset;
+
   display: block;
   line-height: 33px;
   color: $color-neutral-900;

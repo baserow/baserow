@@ -89,6 +89,9 @@
 }
 
 .header__filter-link {
+  @extend %button-focus;
+  @extend %button-reset;
+
   display: flex;
   align-items: center;
   font-weight: 500;
@@ -152,8 +155,13 @@
 }
 
 .header--overflow .header__filter-name {
+  // Keep the translated name available when the toolbar only shows icons.
   &:not(.header__filter-name--forced) {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   &.header__filter-name--forced {
@@ -245,17 +253,7 @@
 }
 
 .header__search-clear {
-  color: $palette-neutral-900;
-  font-size: 14px;
-  line-height: 20px;
-  margin-top: -10px;
-
-  @include absolute(50%, 8px, 0, auto);
-
-  &:hover {
-    text-decoration: none;
-    color: $palette-neutral-1200;
-  }
+  @extend %clear-button;
 }
 
 .header__search-icon {

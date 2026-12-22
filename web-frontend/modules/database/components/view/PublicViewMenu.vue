@@ -3,15 +3,16 @@
     v-if="reportingEnabled || additionalMenuItems.length > 0"
     class="header__filter-item header__filter-item--no-margin-left"
   >
-    <a
+    <button
       ref="target"
+      type="button"
       class="header__filter-link"
-      href="#"
+      :aria-label="$t('publicViewMenu.moreOptions')"
       :title="$t('publicViewMenu.moreOptions')"
-      @click.prevent="$refs.context.toggle($event.target, 'bottom', 'left', 4)"
+      @click="$refs.context.toggle($event.currentTarget, 'bottom', 'left', 4)"
     >
       <i class="header__filter-icon baserow-icon-more-vertical"></i>
-    </a>
+    </button>
     <Context ref="context">
       <ul class="context__menu" @click="$refs.context.hide()">
         <component

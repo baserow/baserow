@@ -7,14 +7,14 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
       <!--v-if-->
       <ul class="header__filter">
         <!--v-if-->
-        <li class="header__filter-item header__filter-item--grids"><a class="header__filter-link active" data-highlight="views"><i class="header__filter-icon header-filter-icon--view color-primary iconoir-menu"></i><span class="header__filter-name header__filter-name--forced"><span contenteditable="false" placeholder="" class="">mock_view_1</span></span><i class="header__sub-icon iconoir-nav-arrow-down"></i></a>
+        <li class="header__filter-item header__filter-item--grids"><button type="button" class="header__filter-link active" data-highlight="views"><i class="header__filter-icon header-filter-icon--view color-primary iconoir-menu"></i><span class="header__filter-name header__filter-name--forced"><span contenteditable="false" placeholder="" class="">mock_view_1</span></span><i class="header__sub-icon iconoir-nav-arrow-down"></i></button>
           <teleport-stub to="body">
             <div class="select context visibility-hidden" header-overflow="false">
               <!--v-if-->
             </div>
           </teleport-stub>
         </li>
-        <li class="header__filter-item header__filter-item--no-margin-left"><a class="header__filter-link" data-highlight="view-options"><i class="header__filter-icon baserow-icon-more-vertical"></i></a>
+        <li class="header__filter-item header__filter-item--no-margin-left"><button type="button" class="header__filter-link" aria-label="action.moreActionsFor" data-highlight="view-options"><i class="header__filter-icon baserow-icon-more-vertical"></i></button>
           <teleport-stub to="body">
             <div views="[object Object]" class="context visibility-hidden context--overflow-scroll">
               <!--v-if-->
@@ -23,7 +23,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
         </li>
         <!--v-if-->
         <li class="header__filter-item" data-highlight="view-filters">
-          <div><a class="header__filter-link"><i class="header__filter-icon iconoir-filter"></i><span class="header__filter-name">viewFilter.filter - 0</span></a>
+          <div><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-filter"></i><span class="header__filter-name">viewFilter.filter - 0</span></button>
             <teleport-stub to="body">
               <div class="filters context visibility-hidden">
                 <!--v-if-->
@@ -32,7 +32,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           </div>
         </li>
         <li class="header__filter-item" data-highlight="view-sorts">
-          <div><a class="header__filter-link"><i class="header__filter-icon iconoir-sort"></i><span class="header__filter-name">viewSort.sort - 0</span></a>
+          <div><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-sort"></i><span class="header__filter-name">viewSort.sort - 0</span></button>
             <teleport-stub to="body">
               <div class="sortings context visibility-hidden">
                 <!--v-if-->
@@ -41,7 +41,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           </div>
         </li>
         <li class="header__filter-item" data-highlight="view-group-by">
-          <div><a class="header__filter-link"><i class="header__filter-icon iconoir-book-stack"></i><span class="header__filter-name">viewGroupBy.groupBy - 0</span></a>
+          <div><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-book-stack"></i><span class="header__filter-name">viewGroupBy.groupBy - 0</span></button>
             <teleport-stub to="body">
               <div class="group-bys context visibility-hidden">
                 <!--v-if-->
@@ -50,7 +50,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           </div>
         </li>
         <li class="header__filter-item">
-          <div><a class="header__filter-link"><i class="header__filter-icon iconoir-share-android"></i><span class="header__filter-name">shareViewLink.shareView</span></a>
+          <div><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-share-android"></i><span class="header__filter-name">shareViewLink.shareView</span></button>
             <teleport-stub to="body">
               <div class="context visibility-hidden">
                 <!--v-if-->
@@ -59,7 +59,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           </div>
         </li>
         <li class="header__filter-item">
-          <div disable-sort="false"><a class="header__filter-link"><i class="header__filter-icon iconoir-palette"></i><span class="header__filter-name">viewDecorator.decorator - 0</span></a>
+          <div disable-sort="false"><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-palette"></i><span class="header__filter-name">viewDecorator.decorator - 0</span></button>
             <teleport-stub to="body">
               <div class="context visibility-hidden">
                 <!--v-if-->
@@ -70,7 +70,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
       </ul>
       <ul class="header__filter header__filter--full-width" table="[object Object]">
         <li class="header__filter-item">
-          <div><a class="header__filter-link active active--error"><i class="header__filter-icon baserow-icon-eye-off"></i><span class="header__filter-name">gridViewHide.hideField - 1</span></a>
+          <div><button type="button" class="header__filter-link active active--error"><i class="header__filter-icon baserow-icon-eye-off"></i><span class="header__filter-name">gridViewHide.hideField - 1</span></button>
             <teleport-stub to="body">
               <div class="hidings context visibility-hidden">
                 <!--v-if-->
@@ -79,8 +79,8 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           </div>
         </li>
         <li class="header__filter-item">
-          <div><a class="header__filter-link"><i class="header__filter-icon iconoir-table-rows"></i><span class="header__filter-name">gridViewRowHeight.name</span></a>
-            <div class="dropdown dropdown--floating" tabindex="0" role="list">
+          <div><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-table-rows"></i><span class="header__filter-name">gridViewRowHeight.name</span></button>
+            <div class="dropdown dropdown--floating" tabindex="-1" role="list">
               <!--v-if-->
               <div class="dropdown__items hidden">
                 <!--v-if-->
@@ -127,7 +127,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
         </li>
         <!--v-if-->
         <li class="header__filter-item header__filter-item--only-margin-right">
-          <div class="header__search"><a class="header__filter-link"><i class="header__search-icon iconoir-search"></i> </a><a class="header__search-clear" aria-label="viewSearch.clearSearch" style="display: none;"><i class="iconoir-xmark"></i></a>
+          <div class="header__search"><button type="button" aria-label="action.search" class="header__filter-link"><i class="header__search-icon iconoir-search"></i> </button><button type="button" class="header__search-clear" aria-label="viewSearch.clearSearch" style="display: none;"><i class="iconoir-xmark"></i></button>
             <teleport-stub to="body">
               <div class="context visibility-hidden context--overflow-scroll">
                 <!--v-if-->
@@ -148,7 +148,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           <div class="grid-view__inner" style="min-width: 72px;">
             <div class="grid-view__head">
               <div class="grid-view__column grid-view__column--no-border-right" style="width: 72px;">
-                <div class="grid-view__head-row-identifier"><i class="grid-view__head-row-identifier-dropdown iconoir-numbered-list-left"></i>
+                <div class="grid-view__head-row-identifier"><button type="button" class="grid-view__head-row-identifier-dropdown" aria-label="gridView.rowIdentifier"><i class="iconoir-numbered-list-left"></i></button>
                   <teleport-stub to="body">
                     <div class="context visibility-hidden context--overflow-scroll">
                       <!--v-if-->
@@ -179,7 +179,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                   </div>
                 </div>
                 <div class="grid-view__row" style="width: 72px; height: 33px;">
-                  <div class="grid-view__column" style="width: 72px; height: 33px;"><a class="grid-view__add-row"><i class="grid-view__add-row-icon iconoir-plus"></i></a></div>
+                  <div class="grid-view__column" style="width: 72px; height: 33px;"><button type="button" class="grid-view__add-row" aria-label="gridView.addRow"><i class="grid-view__add-row-icon iconoir-plus"></i></button></div>
                 </div>
               </div>
             </div>
@@ -245,7 +245,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                   <div class="grid-view__description-width"></div>
                 </div>
               </div>
-              <div class="grid-view__column" style="width: 100px;"><a class="grid-view__add-column" data-highlight="add-field"><i class="grid-view__add-column-icon iconoir-plus"></i></a>
+              <div class="grid-view__column" style="width: 100px;"><button type="button" aria-label="gridView.addField" class="grid-view__add-column" data-highlight="add-field"><i class="grid-view__add-column-icon iconoir-plus"></i></button>
                 <teleport-stub to="body">
                   <div class="field-context context visibility-hidden">
                     <!--v-if-->
@@ -283,9 +283,9 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                   </div>
                 </div>
                 <div class="grid-view__row" style="width: 600px; height: 33px;">
-                  <div class="grid-view__column" style="width: 600px; height: 33px;"><a class="grid-view__add-row">
-                      <!--v-if-->
-                    </a></div>
+                  <div class="grid-view__column" style="width: 600px; height: 33px;">
+                    <div class="grid-view__add-row" aria-hidden="true"></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -337,7 +337,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           <div class="context visibility-hidden context--overflow-scroll">
             <!--v-if-->
           </div>
-        </teleport-stub><button class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button"><i class="button-floating__icon iconoir-plus"></i></button>
+        </teleport-stub><button class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button" type="button" aria-label="gridView.addRow"><i aria-hidden="true" class="button-floating__icon iconoir-plus"></i></button>
         <teleport-stub to="body">
           <!--v-if-->
         </teleport-stub>
@@ -359,14 +359,14 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
       <!--v-if-->
       <ul class="header__filter">
         <!--v-if-->
-        <li class="header__filter-item header__filter-item--grids"><a class="header__filter-link active" data-highlight="views"><i class="header__filter-icon header-filter-icon--view color-primary iconoir-menu"></i><span class="header__filter-name header__filter-name--forced"><span contenteditable="false" placeholder="" class="">mock_view_1</span></span><i class="header__sub-icon iconoir-nav-arrow-down"></i></a>
+        <li class="header__filter-item header__filter-item--grids"><button type="button" class="header__filter-link active" data-highlight="views"><i class="header__filter-icon header-filter-icon--view color-primary iconoir-menu"></i><span class="header__filter-name header__filter-name--forced"><span contenteditable="false" placeholder="" class="">mock_view_1</span></span><i class="header__sub-icon iconoir-nav-arrow-down"></i></button>
           <teleport-stub to="body">
             <div class="select context visibility-hidden" header-overflow="false">
               <!--v-if-->
             </div>
           </teleport-stub>
         </li>
-        <li class="header__filter-item header__filter-item--no-margin-left"><a class="header__filter-link" data-highlight="view-options"><i class="header__filter-icon baserow-icon-more-vertical"></i></a>
+        <li class="header__filter-item header__filter-item--no-margin-left"><button type="button" class="header__filter-link" aria-label="action.moreActionsFor" data-highlight="view-options"><i class="header__filter-icon baserow-icon-more-vertical"></i></button>
           <teleport-stub to="body">
             <div views="[object Object]" class="context visibility-hidden context--overflow-scroll">
               <!--v-if-->
@@ -375,7 +375,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
         </li>
         <!--v-if-->
         <li class="header__filter-item" data-highlight="view-filters">
-          <div><a class="header__filter-link"><i class="header__filter-icon iconoir-filter"></i><span class="header__filter-name">viewFilter.filter - 0</span></a>
+          <div><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-filter"></i><span class="header__filter-name">viewFilter.filter - 0</span></button>
             <teleport-stub to="body">
               <div class="filters context visibility-hidden">
                 <!--v-if-->
@@ -384,7 +384,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           </div>
         </li>
         <li class="header__filter-item" data-highlight="view-sorts">
-          <div><a class="header__filter-link"><i class="header__filter-icon iconoir-sort"></i><span class="header__filter-name">viewSort.sort - 0</span></a>
+          <div><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-sort"></i><span class="header__filter-name">viewSort.sort - 0</span></button>
             <teleport-stub to="body">
               <div class="sortings context visibility-hidden">
                 <!--v-if-->
@@ -393,7 +393,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           </div>
         </li>
         <li class="header__filter-item" data-highlight="view-group-by">
-          <div><a class="header__filter-link"><i class="header__filter-icon iconoir-book-stack"></i><span class="header__filter-name">viewGroupBy.groupBy - 0</span></a>
+          <div><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-book-stack"></i><span class="header__filter-name">viewGroupBy.groupBy - 0</span></button>
             <teleport-stub to="body">
               <div class="group-bys context visibility-hidden">
                 <!--v-if-->
@@ -402,7 +402,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           </div>
         </li>
         <li class="header__filter-item">
-          <div><a class="header__filter-link"><i class="header__filter-icon iconoir-share-android"></i><span class="header__filter-name">shareViewLink.shareView</span></a>
+          <div><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-share-android"></i><span class="header__filter-name">shareViewLink.shareView</span></button>
             <teleport-stub to="body">
               <div class="context visibility-hidden">
                 <!--v-if-->
@@ -411,7 +411,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           </div>
         </li>
         <li class="header__filter-item">
-          <div disable-sort="false"><a class="header__filter-link"><i class="header__filter-icon iconoir-palette"></i><span class="header__filter-name">viewDecorator.decorator - 0</span></a>
+          <div disable-sort="false"><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-palette"></i><span class="header__filter-name">viewDecorator.decorator - 0</span></button>
             <teleport-stub to="body">
               <div class="context visibility-hidden">
                 <!--v-if-->
@@ -422,7 +422,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
       </ul>
       <ul class="header__filter header__filter--full-width" table="[object Object]">
         <li class="header__filter-item">
-          <div><a class="header__filter-link active active--error"><i class="header__filter-icon baserow-icon-eye-off"></i><span class="header__filter-name">gridViewHide.hideField - 1</span></a>
+          <div><button type="button" class="header__filter-link active active--error"><i class="header__filter-icon baserow-icon-eye-off"></i><span class="header__filter-name">gridViewHide.hideField - 1</span></button>
             <teleport-stub to="body">
               <div class="hidings context visibility-hidden">
                 <!--v-if-->
@@ -431,8 +431,8 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           </div>
         </li>
         <li class="header__filter-item">
-          <div><a class="header__filter-link"><i class="header__filter-icon iconoir-table-rows"></i><span class="header__filter-name">gridViewRowHeight.name</span></a>
-            <div class="dropdown dropdown--floating" tabindex="0" role="list">
+          <div><button type="button" class="header__filter-link"><i class="header__filter-icon iconoir-table-rows"></i><span class="header__filter-name">gridViewRowHeight.name</span></button>
+            <div class="dropdown dropdown--floating" tabindex="-1" role="list">
               <!--v-if-->
               <div class="dropdown__items hidden">
                 <!--v-if-->
@@ -479,7 +479,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
         </li>
         <!--v-if-->
         <li class="header__filter-item header__filter-item--only-margin-right">
-          <div class="header__search"><a class="header__filter-link"><i class="header__search-icon iconoir-search"></i> </a><a class="header__search-clear" aria-label="viewSearch.clearSearch" style="display: none;"><i class="iconoir-xmark"></i></a>
+          <div class="header__search"><button type="button" aria-label="action.search" class="header__filter-link"><i class="header__search-icon iconoir-search"></i> </button><button type="button" class="header__search-clear" aria-label="viewSearch.clearSearch" style="display: none;"><i class="iconoir-xmark"></i></button>
             <teleport-stub to="body">
               <div class="context visibility-hidden context--overflow-scroll">
                 <!--v-if-->
@@ -500,7 +500,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           <div class="grid-view__inner" style="min-width: 72px;">
             <div class="grid-view__head">
               <div class="grid-view__column grid-view__column--no-border-right" style="width: 72px;">
-                <div class="grid-view__head-row-identifier"><i class="grid-view__head-row-identifier-dropdown iconoir-numbered-list-left"></i>
+                <div class="grid-view__head-row-identifier"><button type="button" class="grid-view__head-row-identifier-dropdown" aria-label="gridView.rowIdentifier"><i class="iconoir-numbered-list-left"></i></button>
                   <teleport-stub to="body">
                     <div class="context visibility-hidden context--overflow-scroll">
                       <!--v-if-->
@@ -531,7 +531,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                   </div>
                 </div>
                 <div class="grid-view__row" style="width: 72px; height: 33px;">
-                  <div class="grid-view__column" style="width: 72px; height: 33px;"><a class="grid-view__add-row"><i class="grid-view__add-row-icon iconoir-plus"></i></a></div>
+                  <div class="grid-view__column" style="width: 72px; height: 33px;"><button type="button" class="grid-view__add-row" aria-label="gridView.addRow"><i class="grid-view__add-row-icon iconoir-plus"></i></button></div>
                 </div>
               </div>
             </div>
@@ -597,7 +597,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                   <div class="grid-view__description-width"></div>
                 </div>
               </div>
-              <div class="grid-view__column" style="width: 100px;"><a class="grid-view__add-column" data-highlight="add-field"><i class="grid-view__add-column-icon iconoir-plus"></i></a>
+              <div class="grid-view__column" style="width: 100px;"><button type="button" aria-label="gridView.addField" class="grid-view__add-column" data-highlight="add-field"><i class="grid-view__add-column-icon iconoir-plus"></i></button>
                 <teleport-stub to="body">
                   <div class="field-context context visibility-hidden">
                     <!--v-if-->
@@ -635,9 +635,9 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                   </div>
                 </div>
                 <div class="grid-view__row" style="width: 600px; height: 33px;">
-                  <div class="grid-view__column" style="width: 600px; height: 33px;"><a class="grid-view__add-row">
-                      <!--v-if-->
-                    </a></div>
+                  <div class="grid-view__column" style="width: 600px; height: 33px;">
+                    <div class="grid-view__add-row" aria-hidden="true"></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -689,7 +689,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           <div class="context visibility-hidden context--overflow-scroll">
             <!--v-if-->
           </div>
-        </teleport-stub><button class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button"><i class="button-floating__icon iconoir-plus"></i></button>
+        </teleport-stub><button class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button" type="button" aria-label="gridView.addRow"><i aria-hidden="true" class="button-floating__icon iconoir-plus"></i></button>
         <teleport-stub to="body">
           <!--v-if-->
         </teleport-stub>

@@ -957,6 +957,8 @@
     "buttonColor": "Button color"
   },
   "tagsFieldForm": {
+    "useColorPicker": "Choose a color",
+    "useFormula": "Set colors with a formula",
     "fieldValuesLabel": "Values",
     "fieldValuesPlaceholder": "Enter values...",
     "fieldColorsLabel": "Colors",

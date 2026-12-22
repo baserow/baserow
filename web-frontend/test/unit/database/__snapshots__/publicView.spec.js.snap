@@ -68,9 +68,11 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
           <li
             class="header__filter-item header__filter-item--grids"
           >
-            <a
+            <button
               class="header__filter-link active header__filter-link--disabled"
               data-highlight="views"
+              disabled=""
+              type="button"
             >
               
               <i
@@ -89,22 +91,23 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
               </span>
               <!--v-if-->
               
-            </a>
+            </button>
             <!--v-if-->
           </li>
           <!--v-if-->
           <li
             class="header__filter-item header__filter-item--no-margin-left"
           >
-            <a
+            <button
+              aria-label="publicViewMenu.moreOptions"
               class="header__filter-link"
-              href="#"
               title="publicViewMenu.moreOptions"
+              type="button"
             >
               <i
                 class="header__filter-icon baserow-icon-more-vertical"
               />
-            </a>
+            </button>
             <teleport-stub
               to="body"
             >
@@ -127,8 +130,9 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
             data-highlight="view-filters"
           >
             <div>
-              <a
+              <button
                 class="header__filter-link"
+                type="button"
               >
                 <i
                   class="header__filter-icon iconoir-filter"
@@ -138,7 +142,7 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
                 >
                   viewFilter.filter - 0
                 </span>
-              </a>
+              </button>
               <teleport-stub
                 to="body"
               >
@@ -155,8 +159,9 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
             data-highlight="view-sorts"
           >
             <div>
-              <a
+              <button
                 class="header__filter-link"
+                type="button"
               >
                 <i
                   class="header__filter-icon iconoir-sort"
@@ -166,7 +171,7 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
                 >
                   viewSort.sort - 0
                 </span>
-              </a>
+              </button>
               <teleport-stub
                 to="body"
               >
@@ -183,8 +188,9 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
             data-highlight="view-group-by"
           >
             <div>
-              <a
+              <button
                 class="header__filter-link"
+                type="button"
               >
                 <i
                   class="header__filter-icon iconoir-book-stack"
@@ -194,7 +200,7 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
                 >
                   viewGroupBy.groupBy - 0
                 </span>
-              </a>
+              </button>
               <teleport-stub
                 to="body"
               >
@@ -217,8 +223,9 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
             class="header__filter-item"
           >
             <div>
-              <a
+              <button
                 class="header__filter-link active active--error"
+                type="button"
               >
                 <i
                   class="header__filter-icon baserow-icon-eye-off"
@@ -228,7 +235,7 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
                 >
                   gridViewHide.hideField - 1
                 </span>
-              </a>
+              </button>
               <teleport-stub
                 to="body"
               >
@@ -244,8 +251,9 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
             class="header__filter-item"
           >
             <div>
-              <a
+              <button
                 class="header__filter-link"
+                type="button"
               >
                 <i
                   class="header__filter-icon iconoir-table-rows"
@@ -255,11 +263,11 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
                 >
                   gridViewRowHeight.name
                 </span>
-              </a>
+              </button>
               <div
                 class="dropdown dropdown--floating"
                 role="list"
-                tabindex="0"
+                tabindex="-1"
               >
                 <!--v-if-->
                 <div
@@ -373,23 +381,26 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
             <div
               class="header__search"
             >
-              <a
+              <button
+                aria-label="action.search"
                 class="header__filter-link"
+                type="button"
               >
                 <i
                   class="header__search-icon iconoir-search"
                 />
                  
-              </a>
-              <a
+              </button>
+              <button
                 aria-label="viewSearch.clearSearch"
                 class="header__search-clear"
                 style="display: none;"
+                type="button"
               >
                 <i
                   class="iconoir-xmark"
                 />
-              </a>
+              </button>
               <teleport-stub
                 to="body"
               >

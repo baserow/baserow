@@ -123,6 +123,14 @@
 
 .modal__close,
 %modal-close {
+  @extend %button-focus;
+  @extend %button-reset;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   font-size: 20px;
   color: $color-neutral-400;
 

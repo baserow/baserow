@@ -14,9 +14,29 @@
   text-overflow: ellipsis;
 }
 
+%button-reset {
+  appearance: none;
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
 @mixin contenteditable-placeholder() {
   span[contenteditable='false'][placeholder]:empty::before {
     color: $color-neutral-500;
     content: attr(placeholder);
+  }
+}
+
+// Keep the browser's keyboard outline inside clipped toolbars and grid sections.
+%button-focus {
+  &:focus-visible {
+    outline: revert;
+    outline-offset: -2px;
   }
 }

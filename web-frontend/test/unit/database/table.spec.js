@@ -40,8 +40,13 @@ describe('Table Component Tests', () => {
       ],
     })
 
-    const button = tableComponent.find('.grid-view__add-row')
-    await button.trigger('click')
+    const buttons = tableComponent.findAll('button.grid-view__add-row')
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0].attributes()).toMatchObject({
+      type: 'button',
+      'aria-label': 'gridView.addRow',
+    })
+    await buttons[0].trigger('click')
 
     await flushPromises()
 

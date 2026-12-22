@@ -73,6 +73,11 @@ export default {
       hideRowsNotMatchingSearch: true,
       lastHide: true,
       loading: false,
+      debouncedServerSearchRefresh: debounce(this.serverSearchRefresh, 400),
+      debouncedClientSideSearchRefresh: debounce(
+        this.clientSideSearchRefresh,
+        10
+      ),
     }
   },
   watch: {
@@ -80,13 +85,22 @@ export default {
       this.searchIfChanged()
     },
   },
+  beforeUnmount() {
+    this.cancelPendingSearch()
+  },
   methods: {
+    cancelPendingSearch() {
+      this.debouncedServerSearchRefresh.cancel()
+      this.debouncedClientSideSearchRefresh.cancel()
+    },
     focus() {
       this.$nextTick(function () {
         this.$refs.activeSearchTermInput.focus()
       })
     },
     setActiveSearchTerm(value) {
+      // Clearing from the toolbar refreshes immediately, even during typing.
+      this.cancelPendingSearch()
       this.lastSearch = value
       this.lastHide = this.hideRowsNotMatchingSearch
       this.activeSearchTerm = value
@@ -94,7 +108,6 @@ export default {
       this.search(true)
     },
     searchIfChanged() {
-      this.$emit('search-changed', this.activeSearchTerm)
       if (
         this.lastSearch === this.activeSearchTerm &&
         this.lastHide === this.hideRowsNotMatchingSearch
@@ -102,6 +115,7 @@ export default {
         return
       }
 
+      this.$emit('search-changed', this.activeSearchTerm)
       this.search()
 
       this.lastSearch = this.activeSearchTerm
@@ -162,14 +176,6 @@ export default {
       )
       this.finishedLoading()
     },
-    debouncedServerSearchRefresh: debounce(function () {
-      return this.serverSearchRefresh()
-    }, 400),
-    // Debounce even the client side only refreshes as otherwise spamming the keyboard
-    // can cause many refreshes to queue up quickly bogging down the UI.
-    debouncedClientSideSearchRefresh: debounce(function () {
-      return this.clientSideSearchRefresh()
-    }, 10),
     finishedLoading() {
       this.loading = false
     },

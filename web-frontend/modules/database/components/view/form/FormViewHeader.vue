@@ -10,9 +10,10 @@
       "
       class="header__filter-item"
     >
-      <a
+      <button
         v-if="!readOnly"
         ref="modeContextLink"
+        type="button"
         class="header__filter-link"
         @click="
           $refs.modeContext.toggle($refs.modeContextLink, 'bottom', 'left', 4)
@@ -20,7 +21,7 @@
       >
         <i class="header__filter-icon iconoir-palette"></i>
         <span class="header__filter-name">{{ $t('formViewHeader.mode') }}</span>
-      </a>
+      </button>
       <FormViewModeContext
         ref="modeContext"
         :database="database"

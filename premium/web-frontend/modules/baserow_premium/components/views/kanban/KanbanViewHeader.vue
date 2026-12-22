@@ -1,8 +1,9 @@
 <template>
   <ul class="header__filter header__filter--full-width">
     <li class="header__filter-item">
-      <a
+      <button
         ref="stackedContextLink"
+        type="button"
         class="header__filter-link"
         @click="
           $refs.stackedContext.toggle(
@@ -24,7 +25,7 @@
             })
           }}</template></span
         >
-      </a>
+      </button>
       <Context
         ref="stackedContext"
         overflow-scroll
@@ -49,8 +50,9 @@
       </Context>
     </li>
     <li v-if="singleSelectFieldId !== -1" class="header__filter-item">
-      <a
+      <button
         ref="customizeContextLink"
+        type="button"
         class="header__filter-link"
         @click="
           $refs.customizeContext.toggle(
@@ -65,7 +67,7 @@
         <span class="header__filter-name">{{
           $t('kanbanViewHeader.customizeCards')
         }}</span>
-      </a>
+      </button>
       <ViewFieldsContext
         ref="customizeContext"
         :database="database"

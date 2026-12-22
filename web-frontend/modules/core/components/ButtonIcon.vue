@@ -1,24 +1,27 @@
 <template>
   <button
-    v-if="tag === 'button'"
+    v-if="!isLink"
+    type="button"
     class="button-icon"
     :class="classes"
-    :disabled="disabled"
-    v-bind="customBind"
-    :to="to"
+    :disabled="disabled || loading"
+    @keydown.enter.stop
   >
-    <i v-if="!loading" class="button-icon__icon" :class="icon" />
+    <i
+      v-if="!loading"
+      class="button-icon__icon"
+      :class="icon"
+      aria-hidden="true"
+    />
   </button>
   <component
     :is="tag"
     v-else
     class="button-icon"
     :class="classes"
-    :disabled="disabled"
-    v-bind="customBind"
-    :to="to"
+    v-bind="linkAttributes"
   >
-    <i v-if="!loading" class="button-icon__icon" :class="icon" />
+    <i class="button-icon__icon" :class="icon" aria-hidden="true" />
   </component>
 </template>
 
@@ -150,22 +153,23 @@ export default {
       }
       return classObj
     },
-    customBind() {
-      const attr = { ...this.$attrs }
-      if (this.tag === 'a') {
-        attr.href = this.href
-        attr.target = this.target
-        attr.rel = this.rel
-        attr.download = this.download
-      }
-
-      Object.keys(attr).forEach((key) => {
-        if (attr[key] === null) {
-          delete attr[key]
-        }
-      })
-
-      return attr
+    isLink() {
+      return (
+        !this.disabled &&
+        !this.loading &&
+        ((this.tag === 'a' && this.href) ||
+          (this.tag === 'nuxt-link' && this.to))
+      )
+    },
+    linkAttributes() {
+      return this.tag === 'nuxt-link'
+        ? { to: this.to }
+        : {
+            href: this.href,
+            target: this.target,
+            rel: this.rel,
+            download: this.download,
+          }
     },
   },
 }

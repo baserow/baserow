@@ -118,6 +118,13 @@
               'database.table.view.create_row'
             )
           "
+          :aria-label="
+            $t('gridView.addRowToGroup', {
+              group: option
+                ? option.value
+                : $t('kanbanViewStack.uncategorized'),
+            })
+          "
           type="primary"
           icon="iconoir-plus"
           full-width

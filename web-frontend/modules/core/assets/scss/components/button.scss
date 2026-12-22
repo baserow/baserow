@@ -134,7 +134,7 @@
   font-size: 16px;
 
   .button.button--loading & {
-    visibility: hidden;
+    opacity: 0;
   }
 }
 
@@ -143,7 +143,7 @@
   @include flex-align-items;
 
   .button.button--loading & {
-    visibility: hidden;
+    opacity: 0;
   }
 }
 
@@ -163,4 +163,30 @@
     $palette-neutral-900,
     $palette-neutral-900
   );
+}
+
+%clear-button {
+  @extend %button-focus;
+  @extend %button-reset;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: $palette-neutral-900;
+  font-size: 14px;
+  line-height: 20px;
+  margin-top: -12px;
+
+  @include absolute(50%, 3px, auto, auto);
+
+  &:hover {
+    text-decoration: none;
+    color: $palette-neutral-1200;
+  }
+}
+
+.button--icon-only {
+  @extend %button-focus;
 }

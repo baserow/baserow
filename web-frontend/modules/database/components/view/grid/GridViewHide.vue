@@ -1,7 +1,8 @@
 <template>
   <div>
-    <a
+    <button
       ref="contextLink"
+      type="button"
       class="header__filter-link"
       :class="{
         'active active--error': hiddenFields.length > 0,
@@ -14,7 +15,7 @@
           count: hiddenFields.length,
         })
       }}</span>
-    </a>
+    </button>
     <ViewFieldsContext
       ref="context"
       :database="database"

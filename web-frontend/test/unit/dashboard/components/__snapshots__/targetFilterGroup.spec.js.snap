@@ -169,7 +169,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                           <!--v-if-->
                         </div>
                       </div>
-                      <!--v-if--><button class="button-icon button-icon--secondary formula-input-field__mode-toggle formula-input-field__mode-toggle" title="formulaInputField.useFormulaMode"><i class="button-icon__icon iconoir-sigma-function"></i></button>
+                      <!--v-if--><button type="button" class="button-icon button-icon--secondary formula-input-field__mode-toggle" aria-label="formulaInputField.useFormulaMode" title="formulaInputField.useFormulaMode"><i class="button-icon__icon iconoir-sigma-function" aria-hidden="true"></i></button>
                     </div>
                     <!--v-if-->
                     <!--v-if-->
@@ -378,7 +378,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                           <!--v-if-->
                         </div>
                       </div>
-                      <!--v-if--><button class="button-icon button-icon--secondary formula-input-field__mode-toggle formula-input-field__mode-toggle" title="formulaInputField.useFormulaMode"><i class="button-icon__icon iconoir-sigma-function"></i></button>
+                      <!--v-if--><button type="button" class="button-icon button-icon--secondary formula-input-field__mode-toggle" aria-label="formulaInputField.useFormulaMode" title="formulaInputField.useFormulaMode"><i class="button-icon__icon iconoir-sigma-function" aria-hidden="true"></i></button>
                     </div>
                     <!--v-if-->
                     <!--v-if-->

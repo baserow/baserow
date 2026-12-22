@@ -35,6 +35,7 @@
   },
   "action": {
     "close": "Close",
+    "clear": "Clear",
     "upload": "Upload",
     "back": "Back",
     "backToLogin": "Back to login",
@@ -60,6 +61,8 @@
     "select": "Select",
     "retry": "Retry",
     "search": "Search",
+    "moreOptions": "More options",
+    "moreActionsFor": "More actions for {name}",
     "copy": "Copy",
     "paste": "Paste",
     "activate": "Activate",

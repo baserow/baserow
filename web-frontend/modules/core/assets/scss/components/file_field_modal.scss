@@ -24,12 +24,22 @@
 }
 
 .file-field-modal__rename {
+  @extend %button-focus;
+  @extend %button-reset;
+
+  width: 24px;
+  height: 24px;
+  line-height: 24px;
+  text-align: center;
   font-size: 12px;
   margin-left: 4px;
   color: $white;
 }
 
 .file-field-modal__close {
+  @extend %button-focus;
+  @extend %button-reset;
+
   color: $white;
 
   @include center-text(32px, 20px);
@@ -51,6 +61,9 @@
 }
 
 .file-field-modal__body-nav {
+  @extend %button-focus;
+  @extend %button-reset;
+
   width: $file-field-modal-body-nav-width;
   display: flex;
   align-items: center;
@@ -121,6 +134,9 @@
 }
 
 .file-field-modal__nav-link {
+  @extend %button-focus;
+  @extend %button-reset;
+
   display: block;
   border: solid 3px transparent;
   overflow: hidden;
@@ -165,6 +181,9 @@
 }
 
 .file-field-modal__action {
+  @extend %button-focus;
+  @extend %button-reset;
+
   position: relative;
   color: $white;
   justify-content: center;
