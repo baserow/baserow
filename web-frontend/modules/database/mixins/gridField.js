@@ -119,9 +119,15 @@ export default {
 
       // Event that is called when a key is pressed while the field is selected.
       this.keyDownEventListener = (event) => {
-        // A cell can stay selected while the user tabs through the toolbar
-        // or interacts with a field-specific modal.
-        if (isButtonOrLinkEvent(event) || !this.canKeyDown(event)) {
+        // The toolbar owns its keys. An action inside this cell only owns
+        // activation, so following a link doesn't disable grid navigation.
+        if (
+          !this.canKeyDown(event) ||
+          (isButtonOrLinkEvent(event) &&
+            (!cellElement.contains(event.target) ||
+              event.key === 'Enter' ||
+              event.key === ' '))
+        ) {
           return
         }
 

@@ -1225,6 +1225,14 @@ export default {
       }
     },
     async addRow(before = null, values = {}) {
+      // A new primary cell takes over keyboard input from the grid action.
+      const focused = document.activeElement
+      if (
+        focused instanceof HTMLButtonElement &&
+        this.$refs.gridView.contains(focused)
+      ) {
+        focused.blur()
+      }
       try {
         const groupInsertion = this.getGroupInsertionForBefore(before)
         if (groupInsertion !== null) {
@@ -1761,7 +1769,12 @@ export default {
       }
     },
     async keyDownEvent(event) {
-      if (isButtonOrLinkEvent(event)) {
+      if (
+        isButtonOrLinkEvent(event) &&
+        !this.selectedCellComponents.some((cell) =>
+          cell.getRootCell().contains(event.target)
+        )
+      ) {
         return
       }
 
