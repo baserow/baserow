@@ -313,12 +313,17 @@ class AutomationWorkflowHandler:
         It is called by undo/redo ActionHandler to store the values in a way that
         could be restored later.
 
+        The state is left out because it belongs to the published workflow.
+        `update_workflow` adds it when the update changes it.
+
         :param instance: The workflow instance to export values for.
         :return: A dict of prepared values.
         """
 
         prepared_values = {}
         for key in self.allowed_fields:
+            if key == "state":
+                continue
             if key == "notification_recipients":
                 prepared_values[key] = list(
                     workflow.notification_recipients.order_by("id").values_list(
@@ -361,6 +366,7 @@ class AutomationWorkflowHandler:
                 if published_workflow := self.get_published_workflow_for_update(
                     workflow
                 ):
+                    original_workflow_values["state"] = published_workflow.state
                     published_workflow.state = WorkflowState(state)
                     published_workflow.save(update_fields=["state"])
 
@@ -383,6 +389,9 @@ class AutomationWorkflowHandler:
         set_allowed_m2m_fields(allowed_values, m2m_fields, workflow)
 
         new_workflow_values = self.export_prepared_values(workflow)
+
+        if "state" in original_workflow_values:
+            new_workflow_values["state"] = WorkflowState(state)
 
         return UpdatedAutomationWorkflow(
             workflow, original_workflow_values, new_workflow_values
