@@ -638,6 +638,11 @@ describe('form elements reading preceding form data', () => {
       h('div', { key: column }, has ? [child] : [])
     )
 
+  const inLastColumn = (child, removed) =>
+    (removed ? [0, 1] : [0, 1, 2]).map((column, _, columns) =>
+      h('div', { key: column }, column === columns.at(-1) ? [child] : [])
+    )
+
   const LoadingElement = defineComponent({
     async setup() {
       return () => h('span')
@@ -658,6 +663,13 @@ describe('form elements reading preceding form data', () => {
       mode: 'editing',
       when: 'moved to an earlier column',
       host: inColumns,
+    },
+    {
+      element: multipleChoice(1, { default_value: { formula: "'two'" } }),
+      value: ['two'],
+      mode: 'editing',
+      when: 'its column is removed',
+      host: inLastColumn,
     },
     {
       element: multipleChoice(1, { default_value: { formula: "'two'" } }),
