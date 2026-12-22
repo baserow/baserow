@@ -38,15 +38,6 @@ describe('ViewContext', () => {
         table: { id: 10, database_id: 5 },
         database: { id: 5, workspace: { id: 9 } },
       },
-      global: {
-        stubs: {
-          ExportTableModal: true,
-          ImportFileModal: true,
-          WebhookModal: true,
-          DefaultValuesModal: true,
-          CopyViewConfigurationModal: true,
-        },
-      },
     })
     const push = vi.spyOn(wrapper.vm.$router, 'push').mockResolvedValue()
 
