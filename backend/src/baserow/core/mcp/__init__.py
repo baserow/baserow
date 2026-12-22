@@ -82,27 +82,14 @@ class BaserowMCPServer:
         return []
 
     async def get_endpoint(self):
-        from baserow.core.mcp.models import MCPEndpoint
-        from baserow.core.subjects import UserSubjectType
+        from baserow.core.mcp.auth import resolve_key
 
         endpoint = current_endpoint.get(None)
         if endpoint is not None:
             return endpoint
-        lookup = {"key": current_key.get()}
-        try:
-            endpoint = await MCPEndpoint.objects.select_related(
-                "user", "user__profile", "workspace"
-            ).aget(**lookup)
-            # This call checks if the user is active, account is not deleted, and if it
-            # belongs in the workspace. It's important to check this everytime an
-            # operation is done because the permissions could have changed.
-            check_method = UserSubjectType().is_in_workspace
-            valid = await sync_to_async(check_method)(endpoint.user, endpoint.workspace)
-            if not valid:
-                return None
-            return endpoint
-        except MCPEndpoint.DoesNotExist:
-            return None
+        # The user's workspace membership is checked on every call, because it can
+        # change while an SSE connection stays open.
+        return await resolve_key(current_key.get())
 
     async def call_tool(self, name: str, arguments):
         from mcp.types import CallToolResult, TextContent
