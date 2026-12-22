@@ -502,25 +502,42 @@ class CharFieldMatchingRegexFieldType(TextFieldMatchingRegexFieldType):
         return BaserowFormulaCharType(nullable=True)
 
 
+def _get_trashed_row_ids_for_export(
+    model: Type["GeneratedTableModel"], cache: Dict[str, Any]
+) -> Set[int]:
+    """
+    Returns the ids of all the trashed rows in the table of the model. They're kept
+    in the cache, because multiple fields can be related to the same table.
+    """
+
+    cache_entry = f"trashed_row_ids_{model._meta.db_table}"
+    if cache_entry not in cache:
+        cache[cache_entry] = set(
+            model.objects_and_trash.filter(trashed=True)
+            .order_by()
+            .values_list("id", flat=True)
+            .iterator(chunk_size=2000)
+        )
+    return cache[cache_entry]
+
+
 def _get_relations_for_export(
     row: "GeneratedTableModel",
     field_name: str,
     cache: Dict[str, Any],
-    get_queryset: Callable[[Type[models.Model], str], QuerySet],
-    value_lookup: str = "id",
-) -> List[Any]:
+    exclude_trashed: bool = False,
+) -> List[int]:
     """
-    Returns the exported relations of the row. To prevent a query for every row,
+    Returns the ids of the relations of the row. To prevent a query for every row,
     they're fetched at once for all the rows in `cache["row_ids"]`, or for the whole
     table if the cache doesn't have it.
 
     :param row: The row to return the relations of.
     :param field_name: The name of the many to many field.
     :param cache: The cache that `get_export_serialized_value` was called with.
-    :param get_queryset: Called with the through model and the name of its field
-        pointing to the relation. Returns the through model queryset to export.
-    :param value_lookup: The value of the relation that must be exported.
-    :return: The exported values, in a list.
+    :param exclude_trashed: Set to True if the relations are rows, so that the ones
+        in the trash are not returned.
+    :return: The ids, in the order the relations were added.
     """
 
     row_ids = cache.get("row_ids")
@@ -532,16 +549,22 @@ def _get_relations_for_export(
         through_model_fields = through_model._meta.get_fields()
         row_field_name = through_model_fields[1].name
         relation_field_name = through_model_fields[2].name
-        # Only the values are fetched, because a model instance for every relation
-        # takes a lot of memory for a table with many of them. The order in which the
-        # relations were added is the order they're shown in.
-        queryset = (
-            get_queryset(through_model, relation_field_name)
-            .order_by("id")
-            .values_list(
-                f"{row_field_name}_id", f"{relation_field_name}__{value_lookup}"
-            )
+        # Only the ids are fetched, because a model instance for every relation takes a
+        # lot of memory for a table with many of them. Collaborators are shown in the
+        # order they were added in, so that order must be kept.
+        queryset = through_model.objects.order_by("id").values_list(
+            f"{row_field_name}_id", f"{relation_field_name}_id"
         )
+        trashed_ids = set()
+        if exclude_trashed:
+            if relations is None:
+                queryset = queryset.filter(**{f"{relation_field_name}__trashed": False})
+            else:
+                # Joining the related table in every batch can make the database read
+                # that whole table every time. It's only worth fetching the trashed
+                # ids if there is more than one batch.
+                related_model = through_model_fields[2].related_model
+                trashed_ids = _get_trashed_row_ids_for_export(related_model, cache)
         if row_ids is None:
             queryset = queryset.iterator(chunk_size=2000)
         else:
@@ -555,8 +578,9 @@ def _get_relations_for_export(
             )
 
         relations = defaultdict(list)
-        for row_id, value in queryset:
-            relations[row_id].append(value)
+        for row_id, relation_id in queryset:
+            if relation_id not in trashed_ids:
+                relations[row_id].append(relation_id)
         cache[cache_entry] = (row_ids, relations)
 
     return relations.get(row.id, [])
@@ -4627,14 +4651,7 @@ class LinkRowFieldType(
         FieldDependencyHandler.rebuild_dependencies([field], field_cache)
 
     def get_export_serialized_value(self, row, field_name, cache, files_zip, storage):
-        return _get_relations_for_export(
-            row,
-            field_name,
-            cache,
-            lambda through_model, relation_field_name: through_model.objects.filter(
-                **{f"{relation_field_name}__trashed": False}
-            ),
-        )
+        return _get_relations_for_export(row, field_name, cache, exclude_trashed=True)
 
     def set_import_serialized_value(
         self, row, field_name, value, id_mapping, cache, files_zip, storage
@@ -6468,12 +6485,7 @@ class MultipleSelectFieldType(
         ).contribute_to_class(select_option_model, related_name)
 
     def get_export_serialized_value(self, row, field_name, cache, files_zip, storage):
-        return _get_relations_for_export(
-            row,
-            field_name,
-            cache,
-            lambda through_model, relation_field_name: through_model.objects.all(),
-        )
+        return _get_relations_for_export(row, field_name, cache)
 
     def set_import_serialized_value(
         self, row, field_name, value, id_mapping, cache, files_zip, storage
@@ -8634,17 +8646,21 @@ class MultipleCollaboratorsFieldType(
         return queryset.prefetch_related(name)
 
     def get_export_serialized_value(self, row, field_name, cache, files_zip, storage):
-        def get_queryset(through_model, relation_field_name):
-            collaborators = CoreHandler().get_workspace_collaborators(
-                row.baserow_table.database.workspace_id, include_identities=True
-            )
-            return through_model.objects.filter(
-                **{f"{relation_field_name}_id__in": collaborators.values("id")}
-            )
+        user_ids = _get_relations_for_export(row, field_name, cache)
+        if not user_ids:
+            return []
 
-        return _get_relations_for_export(
-            row, field_name, cache, get_queryset, value_lookup="email"
-        )
+        cache_entry = "workspace_collaborator_emails"
+        if cache_entry not in cache:
+            cache[cache_entry] = dict(
+                CoreHandler()
+                .get_workspace_collaborators(
+                    row.baserow_table.database.workspace_id, include_identities=True
+                )
+                .values_list("id", "email")
+            )
+        emails = cache[cache_entry]
+        return [emails[user_id] for user_id in user_ids if user_id in emails]
 
     def set_import_serialized_value(
         self, row, field_name, value, id_mapping, cache, files_zip, storage

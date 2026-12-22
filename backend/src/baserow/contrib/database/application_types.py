@@ -357,9 +357,9 @@ class DatabaseApplicationType(ApplicationType):
                             )
                     serialized_row[field_name] = value
                 yield serialized_row
-                row_progress.increment(
-                    state=EXPORT_SERIALIZED_EXPORTING_TABLE + str(table.name)
-                )
+            row_progress.increment(
+                by=len(rows), state=EXPORT_SERIALIZED_EXPORTING_TABLE + str(table.name)
+            )
 
     def _make_synced_fields_read_only(
         self, serialized_fields: List[Dict], serialized_data_sync: Dict

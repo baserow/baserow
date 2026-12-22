@@ -124,7 +124,7 @@ def test_rows_temporary_file_can_be_added_to_while_rows_are_being_read():
 def test_rows_temporary_file_splits_batches_that_are_too_large():
     rows_file = RowsTemporaryFile(batch_size=4, batch_max_bytes=1000)
     small = [{"id": index} for index in range(4)]
-    large = [{"id": index, "field_1": str(index) * 600} for index in range(4, 9)]
+    large = [{"id": index, "field_1": str(index) * 1200} for index in range(4, 9)]
 
     small_rows = rows_file.add(small)
     large_rows = rows_file.add(large)

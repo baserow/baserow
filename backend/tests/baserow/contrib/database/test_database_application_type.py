@@ -306,6 +306,53 @@ def test_export_database_fetches_relations_of_a_batch_of_rows_at_a_time(
 
 
 @pytest.mark.django_db
+def test_export_database_skips_trashed_linked_rows_in_every_batch(data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=database)
+    linked_table = data_fixture.create_database_table(database=database)
+    link_fields = [
+        data_fixture.create_link_row_field(table=table, link_row_table=linked_table)
+        for _ in range(2)
+    ]
+    kept, trashed = (
+        RowHandler().force_create_rows(user, linked_table, [{}, {}]).created_rows
+    )
+    values = {f"field_{field.id}": [trashed.id, kept.id] for field in link_fields}
+    RowHandler().force_create_rows(user, table, [values for _ in range(5)])
+    RowHandler().delete_row_by_id(user, linked_table, trashed.id)
+
+    def export(batch_size):
+        with (
+            patch(
+                "baserow.contrib.database.application_types"
+                ".EXPORT_SERIALIZED_ROWS_BATCH_SIZE",
+                batch_size,
+            ),
+            CaptureQueriesContext(connection) as queries,
+        ):
+            serialized = application_type_registry.get("database").export_serialized(
+                database, ImportExportConfig(include_permission_data=True)
+            )
+        rows = next(t for t in serialized["tables"] if t["id"] == table.id)["rows"]
+        assert len(rows) == 5
+        for row in rows:
+            for field in link_fields:
+                assert row[f"field_{field.id}"] == [kept.id]
+        linked_table_name = linked_table.get_database_table_name()
+        return [
+            query["sql"]
+            for query in queries
+            if query["sql"].endswith(f'WHERE "{linked_table_name}"."trashed"')
+        ]
+
+    # Fetched once for both fields, and not at all if there is only one batch.
+    assert len(export(batch_size=2)) == 1
+    assert len(export(batch_size=5)) == 0
+
+
+@pytest.mark.django_db
 def test_export_database_fetches_all_relations_at_once_without_the_indexes(
     data_fixture,
 ):
