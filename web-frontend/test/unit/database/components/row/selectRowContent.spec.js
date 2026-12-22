@@ -100,6 +100,68 @@ describe('SelectRowContent', () => {
     }
   }
 
+  async function mountPicker() {
+    setupStoreWithDatabase()
+    const { fetchAllRows } = setupServiceMocks()
+    fetchAllRows.mockResolvedValue({
+      data: {
+        count: 2,
+        results: [
+          { id: 1, field_100: 'Alice' },
+          { id: 2, field_100: 'Bob' },
+        ],
+      },
+    })
+    const picker = await testApp.mount(SelectRowContent, {
+      props: { tableId: TABLE_ID },
+    })
+    await vi.waitFor(() =>
+      expect(picker.find('.simple-grid').exists()).toBe(true)
+    )
+    return picker
+  }
+
+  test('arrows return from Hide fields to the picker and Enter selects the highlighted row', async () => {
+    const picker = await mountPicker()
+    const hide = picker.get('.select-row-modal__fields button')
+    hide.element.focus()
+    await hide.trigger('click')
+    await hide.trigger('click')
+    await hide.trigger('keydown', { key: 'ArrowDown' })
+    expect(
+      picker.get('.simple-grid__left .simple-grid__row--hover').text()
+    ).toContain('Alice')
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+    )
+    expect(picker.emitted('selected')).toEqual([
+      [expect.objectContaining({ row: expect.objectContaining({ id: 1 }) })],
+    ])
+  })
+
+  test('closing row creation returns keyboard navigation to the picker', async () => {
+    const picker = await mountPicker()
+    const add = picker.get('.simple-grid__add-row')
+    await add.trigger('mouseover')
+    await add.trigger('click')
+    await flushPromises()
+    const close = document.querySelector('.modal__close')
+    close.click()
+    await flushPromises()
+    expect(document.activeElement).toBe(picker.get('.simple-grid').element)
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })
+    )
+    await flushPromises()
+    const highlighted = picker.findAll(
+      '.simple-grid__left .simple-grid__row--hover'
+    )
+    expect(highlighted).toHaveLength(1)
+    expect(highlighted[0].text()).toContain('Alice')
+    await picker.get('.simple-grid').trigger('keydown', { key: 'Enter' })
+    expect(picker.emitted('selected')).toHaveLength(1)
+  })
+
   async function mountContent(valueArray = []) {
     const wrapper = await testApp.mount(SelectRowContent, {
       props: {

@@ -290,10 +290,6 @@ export default {
   },
   mounted() {
     this.keydownEvent = (event) => {
-      if (isButtonOrLinkEvent(event)) {
-        return
-      }
-
       if (
         // If we allow row hovering, we also want to allow keyboard navigation.
         this.showHoveredRow &&
@@ -311,7 +307,8 @@ export default {
       if (
         this.showHoveredRow &&
         this.currentHoveredRow &&
-        event.key === 'Enter'
+        event.key === 'Enter' &&
+        !isButtonOrLinkEvent(event)
       ) {
         event.preventDefault()
         event.stopPropagation()
@@ -346,6 +343,7 @@ export default {
       this.$refs.right.scrollLeft = left
     },
     handleUpAndDownArrowPress(event) {
+      this.addRowHover = false
       const isArrowUp = event.key === 'ArrowUp'
       let index = this.rows.findIndex((item) =>
         _.isEqual(item.id, this.currentHoveredRow)
