@@ -649,7 +649,7 @@ exports[`Dropdown component > focus 1`] = `
 <div
   class="dropdown"
   role="list"
-  tabindex=""
+  tabindex="-1"
 >
   <a
     class="dropdown__selected"
@@ -815,7 +815,7 @@ exports[`Dropdown component > interactions 1`] = `
 <div
   class="dropdown"
   role="list"
-  tabindex=""
+  tabindex="-1"
 >
   <a
     class="dropdown__selected"

@@ -265,12 +265,12 @@ export default {
       return this.getSelectedProperty(this.currentValue, 'image')
     },
     realTabindex() {
-      // We don't want to be able focus if the dropdown is disabled or if we have
-      // opened it and the search input is currently focused
-      if (this.disabled || (this.open && this.showSearch)) {
+      if (this.disabled) {
         return ''
       }
-      return this.tabindex
+      // Keep the trigger out of the tab order while searching, but allow
+      // Escape to focus it before the search input is hidden.
+      return this.open && this.showSearch ? -1 : this.tabindex
     },
   },
   watch: {
@@ -346,11 +346,13 @@ export default {
       return this.registeredDropdownItems
     },
     focusout(event) {
-      // Hide only if we loose focus in favor of another element which is not a
-      // child of this one. This will make sure the `show` and `hide` will not be
-      // called multiple times when the search of being focussed on immediately
-      // after opening.
-      if (event.relatedTarget && !isElement(this.$el, event.relatedTarget)) {
+      // Moving to the search input stays inside the dropdown. Returning to an
+      // external trigger on Escape happens after the dropdown has closed.
+      if (
+        this.open &&
+        event.relatedTarget &&
+        !isElement(this.$el, event.relatedTarget)
+      ) {
         this.hide()
       }
     },
@@ -485,12 +487,21 @@ export default {
             this.select(this.focusedDropdownItem)
           }
         }
-        // Close on escape
-        if (this.open && event.key === 'Escape') {
-          // Tells the parent components (a modal for instance) that the Escape
-          // key has already been handled.
+        if (
+          this.open &&
+          event.key === 'Escape' &&
+          !event.defaultPrevented &&
+          !event.repeat
+        ) {
           event.preventDefault()
+          // Focus before hiding so the trigger's focusin won't reopen the list.
+          if (this.showInput) {
+            this.$el.focus({ preventScroll: true })
+          }
           this.hide()
+          if (!this.showInput) {
+            this.opener?.focus({ preventScroll: true })
+          }
         }
       }
       document.body.addEventListener('keydown', keydownEvent)

@@ -70,6 +70,17 @@ describe('GuidedTourVideoModal component', () => {
     ).toBe(true)
   })
 
+  test('arrow keys navigate on release and Escape closes the player', async () => {
+    await mountAndShow(['abc', 'def'])
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    expect(player.loadVideoById).not.toHaveBeenCalled()
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight' }))
+    expect(player.loadVideoById).toHaveBeenCalledWith('def')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(player.destroy).toHaveBeenCalledTimes(1)
+  })
+
   test('the navigation does not wrap around', async () => {
     const wrapper = await mountAndShow(['abc', 'def'])
 

@@ -1,5 +1,19 @@
 import { getModalTeleportedElement } from '@baserow/modules/core/utils/dom'
 
+// Modals can be siblings in the component tree even when one covers another.
+const openModals = new Set()
+
+function onKeydown(event) {
+  // A dropdown can consume this keydown before it reaches the window.
+  if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) {
+    return
+  }
+  const modal = [...openModals].at(-1)
+  if (modal?.canClose) {
+    modal.hide()
+  }
+}
+
 export default {
   mixins: [],
   provide() {
@@ -35,7 +49,6 @@ export default {
       type: Boolean,
       default: true,
       required: false,
-      mouseDownEvent: null,
     },
   },
   mounted() {
@@ -46,7 +59,7 @@ export default {
   },
   beforeUnmount() {
     this.$bus.$off('close-modals', this.hide)
-    window.removeEventListener('keyup', this.keyup)
+    this.removeModalListeners()
     if (this.parentUnregisterModal) {
       this.parentUnregisterModal(this)
     }
@@ -77,16 +90,18 @@ export default {
      */
     show() {
       this.open = true
-      this.$emit('show')
-      window.addEventListener('keyup', this.keyup)
-      document.body.classList.add('prevent-scroll')
-      const mouseDownEvent = (event) => {
-        this.downElement = event.target
+      openModals.add(this)
+      window.addEventListener('keydown', onKeydown)
+      // File and video previews navigate on arrow key release.
+      if (this.onModalKeyup) {
+        window.addEventListener('keyup', this.onModalKeyup)
       }
-      document.body.addEventListener('mousedown', mouseDownEvent)
-
-      // store the handler for later removal
-      this.mouseDownEvent = mouseDownEvent
+      document.body.classList.add('prevent-scroll')
+      document.body.addEventListener('mousedown', this.onBodyMousedown)
+      this.$emit('show')
+    },
+    onBodyMousedown(event) {
+      this.downElement = event.target
     },
     /**
      * Hide the modal.
@@ -96,13 +111,8 @@ export default {
         return
       }
 
-      const hasOpenChild = this.children.some((child) => child.open === true)
-
-      // When the `esc` key is pressed and multiple modals are open, then we don't
-      // want to close them all. Only last opened modal should close. This will make
-      // sure that if there is an open child (modal or context), it will not hide
-      // the parent modal.
-      if (hasOpenChild) {
+      // A child context or modal may be teleported outside the parent.
+      if (this.children.some((child) => child.open === true)) {
         return
       }
 
@@ -113,19 +123,27 @@ export default {
       // anymore it thinks it was outside, so is closes the context menu which we don't
       // want automatically.
       setTimeout(() => {
-        this.open = false
+        if (!openModals.has(this)) {
+          this.open = false
+        }
       })
 
-      // cleanup
-      if (this.mouseDownEvent) {
-        document.body.removeEventListener('mousedown', this.mouseDownEvent)
-        this.mouseDownEvent = null
-      }
-      document.body.classList.remove('prevent-scroll')
-      window.removeEventListener('keyup', this.keyup)
-
+      this.removeModalListeners()
       if (emit) {
         this.$emit('hidden')
+      }
+    },
+    removeModalListeners() {
+      if (!openModals.delete(this)) {
+        return
+      }
+      document.body.removeEventListener('mousedown', this.onBodyMousedown)
+      if (this.onModalKeyup) {
+        window.removeEventListener('keyup', this.onModalKeyup)
+      }
+      if (openModals.size === 0) {
+        document.body.classList.remove('prevent-scroll')
+        window.removeEventListener('keydown', onKeydown)
       }
     },
     registerChild(child) {
@@ -143,14 +161,6 @@ export default {
      */
     outside() {
       if (this.downElement === this.$refs.modalEl && this.canClose) {
-        this.hide()
-      }
-    },
-    /**
-     * When the escape key is pressed the modal needs to be hidden.
-     */
-    keyup(event) {
-      if (event.key === 'Escape' && this.canClose) {
         this.hide()
       }
     },
